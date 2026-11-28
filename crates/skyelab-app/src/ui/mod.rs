@@ -594,6 +594,8 @@ pub use command_list::{CommandGroup, CommandItem, CommandList, CommandListState,
 #[cfg(test)]
 mod command_list_parity_test;
 #[cfg(test)]
+mod command_list_pick_test;
+#[cfg(test)]
 mod command_list_regress_test;
 #[cfg(test)]
 mod command_list_test;

@@ -138,6 +138,10 @@ patching around it.
   scroll top moved by as many rows as the highlight moved, then a reveal one draw later, once measured.
   `bounds_for_item` and the scrollbar's content size both leave out the list's padding (`PaddedList` adds it, or the
   wheel stops short of the end). Test long lists (over the 1000 px overdraw), not 30 rows.
+- One pick per gesture and per shown set of rows: a click with `click_count() > 1` picks nothing, Enter picks on
+  its key-down only when it isn't an auto-repeat (`Confirm` notes the row and lets the key go on, because an action
+  can't see `is_held`), and after a pick nothing more picks until other rows are shown. A double-click on Add
+  project's "Add <folder>" once bound the folder on the account page the first click opened.
 - Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
   reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
 - Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`

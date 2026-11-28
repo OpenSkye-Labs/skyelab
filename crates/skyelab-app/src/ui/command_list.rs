@@ -110,6 +110,10 @@ pub struct CommandListState {
     inset: Pixels,
     measured: bool,
     pressed: Option<SharedString>,
+    /// Set by a pick until other rows are shown: a second pick on the same rows (a repeat) is ignored.
+    picked: bool,
+    /// Enter's pick, made on its key-down once that is known not to be an auto-repeat.
+    enter: Option<ListIx>,
 }
 
 impl Default for CommandListState {
@@ -130,6 +134,8 @@ impl CommandListState {
             inset: px(0.),
             measured: false,
             pressed: None,
+            picked: false,
+            enter: None,
         }
     }
 
@@ -212,6 +218,7 @@ impl CommandListState {
             self.scroll = Some(Scroll::First);
         }
         if changed {
+            self.picked = false;
             let mut top = self.list.logical_scroll_top();
             self.list.reset(keys.len());
             if let (Some(from), Some(to)) = (kept_from, self.selected_row()) {
@@ -373,7 +380,18 @@ impl CommandList {
     }
 }
 
-fn confirm(on_confirm: &Option<OnConfirm>, ix: ListIx, window: &mut Window, cx: &mut App) {
+/// One pick per shown set of rows: a double-click or a held Enter must not also pick from the rows the first pick
+/// showed (Add project's account page would bind the folder).
+fn confirm(
+    state: &Entity<CommandListState>,
+    on_confirm: &Option<OnConfirm>,
+    ix: ListIx,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if state.update(cx, |s, _| std::mem::replace(&mut s.picked, true)) {
+        return;
+    }
     if let Some(f) = on_confirm.clone() {
         window.defer(cx, move |window, cx| f(ix, window, cx));
     }
@@ -433,12 +451,12 @@ fn row_element(
                     // A row replaced between the press and the release must not be picked.
                     let pressed = click.update(cx, |s, _| s.pressed.take());
                     if matches!(event, gpui::ClickEvent::Mouse(_))
-                        && pressed.as_ref() != Some(&label)
+                        && (pressed.as_ref() != Some(&label) || event.click_count() > 1)
                     {
                         return;
                     }
                     click.update(cx, |s, cx| s.hover(ix, cx));
-                    confirm(&on_confirm, ix, window, cx);
+                    confirm(&click, &on_confirm, ix, window, cx);
                 })
                 .child((item.render)(window, cx))
                 .into_any_element()
@@ -478,7 +496,8 @@ impl RenderOnce for CommandList {
         let empty = rows.is_empty();
         let rows = Rc::new(rows);
         let on_confirm = self.on_confirm;
-        let (prev, next, enter) = (state.clone(), state.clone(), state.clone());
+        let (prev, next, enter, held) =
+            (state.clone(), state.clone(), state.clone(), state.clone());
         let confirm_with = on_confirm.clone();
         v_flex()
             .key_context(KEY_CONTEXT)
@@ -486,9 +505,16 @@ impl RenderOnce for CommandList {
             .track_focus(&focus)
             .on_action(move |_: &SelectPrev, _, cx| prev.update(cx, |s, cx| s.step(-1, cx)))
             .on_action(move |_: &SelectNext, _, cx| next.update(cx, |s, cx| s.step(1, cx)))
-            .on_action(move |_: &Confirm, window, cx| {
-                if let Some(ix) = enter.read(cx).selected {
-                    confirm(&confirm_with, ix, window, cx);
+            // Actions can't see a held key: Enter only notes its row, and the key-down below picks it.
+            .on_action(move |_: &Confirm, _, cx| {
+                cx.propagate();
+                enter.update(cx, |s, _| s.enter = s.selected);
+            })
+            .on_key_down(move |event, window, cx| {
+                let pick = held.update(cx, |s, _| s.enter.take());
+                if let Some(ix) = pick.filter(|_| !event.is_held) {
+                    cx.stop_propagation();
+                    confirm(&held, &confirm_with, ix, window, cx);
                 }
             })
             .w_full()
