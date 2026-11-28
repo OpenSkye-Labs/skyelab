@@ -94,16 +94,19 @@ patching around it.
 - The owner owns the query field and puts it in `header` (the palette's large one) or `search(&field)` (the file
   picker's, gpui-component's medium `Input` with a search icon), so the list's `SkyeCommandList` keys (Up, Down, Enter)
   reach it: the field's own bindings propagate, and GPUI then tries the next binding for the key.
-- When the query changes, call `select_first()`: a redraw keeps the highlight on an item that still exists, so
-  nothing else puts it back on the best row. Escape is the dialog's (`ui::DismissDialog`); capture it to go back.
+- When the query changes, call `select_first()` (it picks from the rows drawn next): a redraw keeps the highlight on
+  an item that still exists, so nothing else puts it back on the best row. Escape is the dialog's (`ui::DismissDialog`); capture it to go back.
 - Rows sit in GPUI's `list` with `ListSizingBehavior::Infer` and `max_h` on the list itself (the measured height is
-  capped there, and its padding works as scroll padding). New rows go in with `ListState::splice` and the old
-  logical scroll top put back: a splice over every row moves the scroll anchor to the top, so search results landing
-  after a few Downs would scroll the highlight out of view.
+  capped there, and its padding works as scroll padding).
+- `ListState` traps: an unmeasured row counts as 0 px in `scroll_to_reveal_item`, so Up from the first of 200 rows
+  revealed nothing until `.measure_all()`; new rows go in with `reset` (which measures again; `splice` doesn't), the
+  scroll top moved by as many rows as the highlight moved, then a reveal one draw later, once measured.
+  `bounds_for_item` and the scrollbar's content size both leave out the list's padding (`PaddedList` adds it, or the
+  wheel stops short of the end). Test long lists (over the 1000 px overdraw), not 30 rows.
 - Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
   reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
 - Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`
-  (stage 6). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
+  (stage 6) with its search glyph (`SkyeIcon::SearchField`, kept only for that field's look; use `Search` elsewhere). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
 
 ## Windows
 

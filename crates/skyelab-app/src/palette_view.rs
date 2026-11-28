@@ -128,7 +128,6 @@ fn open_with(
     let state = cx.new(|_| CommandListState::new());
     let field = cx.new(|cx| InputState::new(window, cx));
     let palette = cx.new(|cx| {
-        // Typing drives the palette; a new query puts the highlight back on the best row.
         let sub = cx.subscribe_in(
             &field,
             window,
@@ -136,7 +135,6 @@ fn open_with(
                 if matches!(e, InputEvent::Change) {
                     let query = field.read(cx).value();
                     p.set_query(&query, cx);
-                    p.state.update(cx, |s, cx| s.select_first(cx));
                 }
             },
         );
@@ -282,6 +280,7 @@ impl Palette {
         }
         self.arrange();
         self.find_more(cx);
+        self.state.update(cx, |s, cx| s.select_first(cx));
         cx.notify();
     }
 }
@@ -377,11 +376,7 @@ fn push_page(palette: &Entity<Palette>, page: Page, window: &mut Window, cx: &mu
 
 /// Puts `query` in the field as if typed (a folder browsed into), the caret at its end.
 fn set_field(palette: &Entity<Palette>, query: SharedString, window: &mut Window, cx: &mut App) {
-    let state = palette.update(cx, |p, cx| {
-        p.set_query(&query, cx);
-        p.state.clone()
-    });
-    state.update(cx, |s, cx| s.select_first(cx));
+    palette.update(cx, |p, cx| p.set_query(&query, cx));
     sync_field(palette, query, window, cx);
 }
 
@@ -398,12 +393,10 @@ fn complete(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> boo
 
 /// Shows `page` (or the root for `None`) with an empty query.
 fn show_page(palette: &Entity<Palette>, page: Option<Page>, window: &mut Window, cx: &mut App) {
-    let state = palette.update(cx, |p, cx| {
+    palette.update(cx, |p, cx| {
         p.page = page;
         p.set_query("", cx);
-        p.state.clone()
     });
-    state.update(cx, |s, cx| s.select_first(cx));
     sync_field(palette, "".into(), window, cx);
 }
 
@@ -516,7 +509,7 @@ impl Render for Palette {
                     cx.stop_propagation();
                 }
             })
-            // Before the dialog's own Escape: a page goes back instead of closing.
+            // Before the dialog's own Escape: a page goes back, the root closes with focus given back.
             .capture_action(move |_: &crate::ui::DismissDialog, window, cx| {
                 if let Some(p) = on_escape.upgrade() {
                     cx.stop_propagation();

@@ -343,3 +343,6 @@ mod remote_delegation_tests;
 
 #[cfg(all(test, unix))]
 mod palette_highlight_reset_test;
+
+#[cfg(all(test, unix))]
+mod palette_click_focus_test;

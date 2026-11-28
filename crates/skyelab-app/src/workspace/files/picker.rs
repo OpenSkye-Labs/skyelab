@@ -96,7 +96,6 @@ pub(in crate::workspace) fn open(
         f
     });
     let picker = cx.new(|cx| {
-        // A new query ranks again and puts the highlight back on the best match.
         let sub = cx.subscribe_in(
             &field,
             window,

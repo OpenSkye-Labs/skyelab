@@ -6,12 +6,13 @@
 use super::ActiveTheme as _;
 use super::v_flex;
 use gpui::{
-    AnyElement, App, Context, DefiniteLength, Entity, Hsla, InteractiveElement as _, IntoElement,
-    KeyBinding, ListAlignment, ListOffset, ListSizingBehavior, ListState, ParentElement as _,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, actions,
-    div, list, prelude::FluentBuilder as _, px, rems,
+    AnyElement, App, Context, DefiniteLength, Entity, FocusHandle, Hsla, InteractiveElement as _,
+    IntoElement, KeyBinding, ListAlignment, ListOffset, ListSizingBehavior, ListState,
+    ParentElement as _, Pixels, Point, RenderOnce, Role, SharedString, Size,
+    StatefulInteractiveElement as _, Styled as _, Window, actions, div, list,
+    prelude::FluentBuilder as _, px, rems,
 };
-use gpui_base::TestSupportExt as _;
+use gpui_base::{ScrollbarHandle, TestSupportExt as _};
 use gpui_component::input::{Input, InputState};
 use std::rc::Rc;
 
@@ -36,7 +37,7 @@ pub struct ListIx {
 
 type RenderRow = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// One row the caller draws; `label` is its accessible name.
+/// One row the caller draws; `label` is its accessible name and tells it from the row it replaces.
 pub struct CommandItem {
     label: SharedString,
     render: RenderRow,
@@ -59,7 +60,6 @@ impl CommandItem {
     }
 }
 
-/// Items under an optional heading.
 #[derive(Default)]
 pub struct CommandGroup {
     label: Option<SharedString>,
@@ -97,18 +97,19 @@ impl Row {
 }
 
 enum Scroll {
-    Top,
+    First,
     Reveal,
 }
 
-/// What the list keeps across frames: its scroll, the rows it last drew and the highlight.
 pub struct CommandListState {
     list: ListState,
+    focus: Option<FocusHandle>,
     keys: Vec<(bool, SharedString)>,
-    /// Each item and the row it sits on.
     items: Vec<(ListIx, usize)>,
     selected: Option<ListIx>,
     scroll: Option<Scroll>,
+    inset: Pixels,
+    measured: bool,
 }
 
 impl Default for CommandListState {
@@ -120,15 +121,17 @@ impl Default for CommandListState {
 impl CommandListState {
     pub fn new() -> Self {
         Self {
-            list: ListState::new(0, ListAlignment::Top, px(1000.)),
+            list: ListState::new(0, ListAlignment::Top, px(1000.)).measure_all(),
+            focus: None,
             keys: Vec::new(),
             items: Vec::new(),
             selected: None,
             scroll: None,
+            inset: px(0.),
+            measured: false,
         }
     }
 
-    /// The highlighted item; `None` only while the list has none.
     pub fn selected(&self) -> Option<ListIx> {
         self.selected
     }
@@ -140,10 +143,10 @@ impl CommandListState {
         cx.notify();
     }
 
-    /// Highlights the first item and scrolls to the top: call it when the query changes.
+    /// Highlights the first item of the rows drawn next and scrolls to the top: call it when the query changes.
     pub fn select_first(&mut self, cx: &mut Context<Self>) {
-        self.selected = self.items.first().map(|&(ix, _)| ix);
-        self.scroll = Some(Scroll::Top);
+        self.scroll = Some(Scroll::First);
+        self.selected = None;
         cx.notify();
     }
 
@@ -169,18 +172,31 @@ impl CommandListState {
         self.select(self.items[next as usize].0, cx);
     }
 
-    /// Takes the rows about to be drawn: keeps the scroll and a highlight that still exists, else highlights the first.
-    fn install(&mut self, rows: &[Row]) {
+    fn selected_row(&self) -> Option<usize> {
+        let found = self
+            .items
+            .iter()
+            .find(|&&(ix, _)| Some(ix) == self.selected);
+        found.map(|&(_, row)| row)
+    }
+
+    /// GPUI's `bounds_for_item` leaves out the list's top padding, so both edges here are one inset off.
+    fn in_view(&self, row: usize) -> bool {
+        let view = self.list.viewport_bounds();
+        self.list.bounds_for_item(row).is_some_and(|b| {
+            b.top() >= view.top() && b.bottom() + self.inset * 2. <= view.bottom() + px(0.01)
+        })
+    }
+
+    /// Takes the rows about to be drawn. True when they need one more frame, to reveal a row once it is measured.
+    fn install(&mut self, rows: &[Row], inset: Pixels) -> bool {
+        self.inset = inset;
+        let kept_from = self.selected_row().filter(|&row| self.in_view(row));
         let keys: Vec<_> = rows
             .iter()
             .map(|r| (r.key().0, r.key().1.clone()))
             .collect();
-        if keys != self.keys {
-            let top = self.list.logical_scroll_top();
-            self.list.splice(0..self.keys.len(), keys.len());
-            self.list.scroll_to(top);
-            self.keys = keys;
-        }
+        let changed = keys != self.keys;
         self.items = rows
             .iter()
             .enumerate()
@@ -189,23 +205,69 @@ impl CommandListState {
                 Row::Heading(_) => None,
             })
             .collect();
-        if !self.items.iter().any(|&(ix, _)| Some(ix) == self.selected) {
+        if self.selected_row().is_none() {
             self.selected = self.items.first().map(|&(ix, _)| ix);
-            self.scroll = Some(Scroll::Top);
+            self.scroll = Some(Scroll::First);
+        }
+        if changed {
+            let mut top = self.list.logical_scroll_top();
+            self.list.reset(keys.len());
+            if let (Some(from), Some(to)) = (kept_from, self.selected_row()) {
+                top.item_ix = (top.item_ix + to).saturating_sub(from);
+                self.scroll.get_or_insert(Scroll::Reveal);
+            }
+            self.list.scroll_to(top);
+            self.keys = keys;
+            self.measured = false;
         }
         match self.scroll.take() {
-            Some(Scroll::Top) => self.list.scroll_to(ListOffset::default()),
+            Some(Scroll::First) => self.list.scroll_to(ListOffset::default()),
+            Some(Scroll::Reveal) if !self.measured => {
+                self.scroll = Some(Scroll::Reveal);
+                self.measured = true;
+                return true;
+            }
             Some(Scroll::Reveal) => {
-                if let Some(&(_, row)) = self
-                    .items
-                    .iter()
-                    .find(|&&(ix, _)| Some(ix) == self.selected)
-                {
+                if let Some(row) = self.selected_row().filter(|&row| !self.in_view(row)) {
                     self.list.scroll_to_reveal_item(row);
                 }
             }
             None => {}
         }
+        self.measured = true;
+        false
+    }
+}
+
+/// `ListState` reports its content without the list's padding, so the wheel and the thumb would stop short of the end.
+#[derive(Clone)]
+struct PaddedList(ListState, Pixels);
+
+impl ScrollbarHandle for PaddedList {
+    fn viewport_bounds(&self) -> gpui::Bounds<Pixels> {
+        self.0.viewport_bounds()
+    }
+
+    fn offset(&self) -> Point<Pixels> {
+        self.0.offset()
+    }
+
+    fn set_offset(&self, offset: Point<Pixels>) {
+        self.0.set_offset(offset);
+    }
+
+    fn content_size(&self) -> Size<Pixels> {
+        let mut size = self.0.content_size();
+        size.height += self.1 * 2.;
+        size
+    }
+
+    fn start_drag(&self) {
+        self.0.start_drag();
+    }
+
+    fn end_drag(&self) {
+        self.0.end_drag();
     }
 }
 
@@ -247,7 +309,6 @@ impl CommandList {
         self
     }
 
-    /// Items with no heading, as one group.
     pub fn items(self, items: impl IntoIterator<Item = CommandItem>) -> Self {
         self.group(CommandGroup::new().items(items))
     }
@@ -303,6 +364,7 @@ fn confirm(on_confirm: &Option<OnConfirm>, ix: ListIx, window: &mut Window, cx: 
 }
 
 fn row_element(
+    n: usize,
     row: &Row,
     state: &Entity<CommandListState>,
     on_confirm: &Option<OnConfirm>,
@@ -326,7 +388,8 @@ fn row_element(
             let (accent, on_accent, radius) = (theme.accent, theme.accent_foreground, theme.radius);
             let (hover, click, on_confirm) = (state.clone(), state.clone(), on_confirm.clone());
             div()
-                .id(("command-row", ix.section * 1_000_000 + ix.row))
+                // The label too: a press on a row that is replaced before the release must not pick the new one.
+                .id((item.label.clone(), n))
                 .test_support()
                 .role(Role::ListBoxOption)
                 .aria_label(item.label.clone())
@@ -358,7 +421,7 @@ fn row_element(
 }
 
 impl RenderOnce for CommandList {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let mut rows = Vec::new();
         for (section, group) in self.groups.into_iter().enumerate() {
             if group.items.is_empty() {
@@ -374,7 +437,14 @@ impl RenderOnce for CommandList {
             );
         }
         let state = self.state.clone();
-        state.update(cx, |s, _| s.install(&rows));
+        let inset = window.rem_size() * 0.25;
+        if state.update(cx, |s, _| s.install(&rows, inset)) {
+            let id = state.entity_id();
+            window.defer(cx, move |_, cx| cx.notify(id));
+        }
+        let focus = state.update(cx, |s, cx| {
+            s.focus.get_or_insert_with(|| cx.focus_handle()).clone()
+        });
         let list_state = state.read(cx).list.clone();
         let theme = cx.theme();
         let (popover, on_popover, border) = (theme.popover, theme.popover_foreground, theme.border);
@@ -386,6 +456,8 @@ impl RenderOnce for CommandList {
         let confirm_with = on_confirm.clone();
         v_flex()
             .key_context(KEY_CONTEXT)
+            // A click on a row keeps the keys on the list, not on the dialog above it.
+            .track_focus(&focus)
             .on_action(move |_: &SelectPrev, _, cx| prev.update(cx, |s, cx| s.step(-1, cx)))
             .on_action(move |_: &SelectNext, _, cx| next.update(cx, |s, cx| s.step(1, cx)))
             .on_action(move |_: &Confirm, window, cx| {
@@ -430,18 +502,19 @@ impl RenderOnce for CommandList {
                     .when(!empty, |this| {
                         let shown = rows.clone();
                         let list = list(list_state.clone(), move |n, window, cx| {
-                            row_element(&shown[n], &state, &on_confirm, window, cx)
+                            row_element(n, &shown[n], &state, &on_confirm, window, cx)
                         })
                         .with_sizing_behavior(ListSizingBehavior::Infer)
                         .w_full()
                         .max_h(self.max_h)
                         .p_1();
+                        let padded = PaddedList(list_state.clone(), inset);
                         this.child(gpui_base::ScrollBounce::new(
                             "command-scroll-bounce",
-                            &list_state,
+                            &padded,
                             list,
                         ))
-                        .child(gpui_component::scroll::Scrollbar::vertical(&list_state))
+                        .child(gpui_component::scroll::Scrollbar::vertical(&padded))
                     }),
             )
             .children(self.footer)
