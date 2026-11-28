@@ -180,29 +180,19 @@ fn edits_and_undo_as_theirs(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_mouse_picks_what_theirs_picks(cx: &mut TestAppContext) {
-    // Offsets: 55 is in "ab" (row 3), 60 in "quick" on the last paragraph, 3 in "alpha".
+    let at = |word: &str| PARAGRAPHS.find(word).expect("in the text") + 1;
+    let click = |at, clicks, extend| Step::Click { at, clicks, extend };
+    // "zeta" is on the first paragraph's wrapped second row, "ab" on the short line, "quick" on the last paragraph.
     let steps = vec![
-        Step::Click {
-            at: 60,
-            clicks: 1,
-            extend: false,
-        },
-        Step::Drag(3, 60),
-        Step::Click {
-            at: 55,
-            clicks: 1,
-            extend: true,
-        },
-        Step::Click {
-            at: 62,
-            clicks: 2,
-            extend: false,
-        },
-        Step::Click {
-            at: 62,
-            clicks: 3,
-            extend: false,
-        },
+        click(at("quick"), 1, false),
+        click(at("zeta"), 1, false),
+        click(at("ab\n"), 1, false),
+        Step::Drag(at("alpha"), at("quick")),
+        click(at("zeta"), 1, true),
+        click(at("zeta"), 2, false),
+        click(at("quick"), 2, false),
+        click(at("quick"), 3, false),
+        click(at("zeta"), 3, false),
     ];
     same_as_theirs(cx, PARAGRAPHS, steps);
 }
