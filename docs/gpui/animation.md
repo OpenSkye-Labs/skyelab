@@ -108,6 +108,10 @@ things that switch, get selected or go away change at once.
 - A drag whose source disappears mid-drag (the hidden sidebar's restore handle, gone once the sidebar shows) keeps
   working if the `on_drag_move::<T>` listener sits on an element that stays drawn, such as the workspace root: it
   fires on every move while a `T` is dragged, wherever the pointer is.
+- **`transition("name", ..)` keys its state by the element-id path where it runs, plus the name.** Called while a view
+  renders (not inside an element's own layout), two components drawn by the same view share one animation, and an
+  idle one pulls the other's value back every frame: key it by the component's id, `transition((id, "name"), ..)`
+  (`ui/dock/handle.rs`; a reduce-motion test can't see it, `each_handle_animates_its_own_pill` pumps frames).
 - **Building an element that calls gpui-base's `transition` outside a draw panics** (it reads element state). Keep the
   plain style part in its own fn (`ui/dock/handle.rs` `band`) so a unit test can read `style().mouse_cursor` without a
   window.
