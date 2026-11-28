@@ -362,7 +362,7 @@ mod diff_viewer_page_up_test;
 mod diff_viewer_drag_out_test;
 #[cfg(test)]
 mod diff_viewer_midpoint_test;
-#[cfg(test)]
+#[cfg(all(test, unix))] // uses publish_test's fixture (the fake gh is a shell script)
 mod text_areas_moved_test;
 #[cfg(all(test, unix))]
 mod add_project_double_pick_test;
