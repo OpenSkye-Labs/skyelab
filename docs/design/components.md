@@ -55,7 +55,9 @@ reaches for these.
 - **`TextField`** (`ui/text_field.rs`): a single-line field with our chrome around our `TextInput`
   (`small`, `xsmall`, `prefix`, `suffix`, `cleanable`, `disabled`, `invalid`, `accessibility_label`, `accessibility_id`).
   Inside a chrome of its own (the settings search, find-in-thread) it is `.bare()`, in the palette `.bare_large()`.
-  The composer is still gpui-component's `Textarea` with `appearance(false)`.
+  Over a `TextInput::new(..).auto_grow(min, max)` it is a text area (commit message, PR body, comments, prompts) in
+  gpui-component's textarea look, which the areas kept. The composer is still gpui-component's `Textarea` with
+  `appearance(false)`.
 - **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`.
   **`AccountBadge`**, **`StatusDot`**, **`SectionHeader`**, **`EmptyState`**, **`KeyHint`** are in `ui/components.rs`.
 - **`provider_logo(provider, size, cx)`** (`ui/provider_logo.rs`): a provider's own logo file drawn as an image in
@@ -98,7 +100,7 @@ reaches for these.
 
 ## Still gpui-component
 
-- **`Input` / `Textarea`**: text editing. GPUI has no text input of its own.
+- **`Textarea`** in the composer (stage 6c) and **`EditorState`** in the file preview (6d).
 - **The dock and its tab bars**, and **`TextView`** (markdown).
 - **`Command`** (the palette's and file picker's list; ours in own-UI-kit stage 4b): its own query field is private and a fixed medium size, so the palette turns
   it off (`searchable(false)`) and draws a large field of ours in the header that drives `CommandState::set_query`.
