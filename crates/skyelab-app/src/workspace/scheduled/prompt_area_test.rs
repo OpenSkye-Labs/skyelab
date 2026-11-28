@@ -36,6 +36,28 @@ fn the_prompt_keeps_lines_and_typing_clears_the_error(cx: &mut TestAppContext) {
         prompt.read_with(cx, |i, _| (i.rows(), i.drawn_size(), i.value().to_string()));
     assert_eq!((rows, size), ((3, 8), Size::Md));
     assert_eq!(value, "first\nsecond");
+    // Past eight lines it is 8/3 times as tall as empty (to a device pixel), the caret in view.
+    let tall = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        prompt.read_with(cx, |i, _| i.text_bounds().expect("drawn").size.height)
+    };
+    prompt.update_in(cx, |i, window, cx| i.set_value("", window, cx));
+    let row = tall(cx) / 3.;
+    cx.update(|window, cx| {
+        let f = prompt.focus_handle(cx);
+        window.focus(&f, cx);
+    });
+    for _ in 0..10 {
+        cx.simulate_keystrokes("enter z");
+    }
+    let full = tall(cx);
+    assert!(
+        (full - row * 8.).abs() <= gpui::px(1.),
+        "{full:?} for 8 rows of {row:?}"
+    );
+    let (text, caret) = prompt.read_with(cx, |i, _| (i.text_bounds(), i.caret_bounds()));
+    let (text, caret) = (text.expect("drawn"), caret.expect("a caret"));
+    assert!(text.contains(&caret.origin) && text.contains(&caret.bottom_left()));
 
     prompt.update_in(cx, |i, window, cx| i.set_value("", window, cx));
     page.update(cx, |p, cx| p.save(cx));

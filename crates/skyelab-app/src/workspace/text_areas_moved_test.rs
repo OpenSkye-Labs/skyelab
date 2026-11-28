@@ -53,6 +53,22 @@ fn caret_stays_in(input: &Entity<TextInput>, max: usize, cx: &mut VisualTestCont
     );
 }
 
+/// Past its maximum its text box is `max / min` times as tall as when empty (to a device pixel), the caret still in
+/// view; it is left empty.
+fn grows_between(input: &Entity<TextInput>, (min, max): (usize, usize), cx: &mut VisualTestContext) {
+    let tall = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        input.read_with(cx, |i, _| i.text_bounds().expect("drawn").size.height)
+    };
+    input.update_in(cx, |i, window, cx| i.set_value("", window, cx));
+    let row = tall(cx) / min as f32;
+    caret_stays_in(input, max, cx);
+    let full = tall(cx);
+    let want = row * max as f32;
+    assert!((full - want).abs() <= gpui::px(1.), "past the maximum: {full:?}, {max} rows of {row:?}");
+    input.update_in(cx, |i, window, cx| i.set_value("", window, cx));
+}
+
 #[gpui::test]
 fn the_commit_message_and_pr_body_take_lines(cx: &mut TestAppContext) {
     let f = fixture();
@@ -65,8 +81,7 @@ fn the_commit_message_and_pr_body_take_lines(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("f i x enter b o d y");
     assert_eq!(value(&message, cx), "fix\nbody");
     assert_eq!(head(), before, "Enter adds a line; nothing is committed");
-    message.update_in(cx, |i, window, cx| i.set_value("", window, cx));
-    caret_stays_in(&message, 6, cx);
+    grows_between(&message, (1, 6), cx);
 
     changes.update(cx, |c, cx| {
         c.pr_form = true;
@@ -77,6 +92,7 @@ fn the_commit_message_and_pr_body_take_lines(cx: &mut TestAppContext) {
     focus(&body, cx);
     cx.simulate_keystrokes("a enter b");
     assert_eq!(value(&body, cx), "a\nb");
+    grows_between(&body, (2, 6), cx);
 }
 
 fn diff() -> Changes {
@@ -146,6 +162,8 @@ fn a_diff_comment_takes_lines_and_cmd_enter_keeps_it(cx: &mut TestAppContext) {
 
     view.update_in(cx, |v, window, cx| v.open_draft(4, 4, window, cx));
     cx.run_until_parked();
+    let input = view.read_with(cx, |v, _| v.draft.as_ref().expect("a draft").input.clone());
+    grows_between(&input, (2, 6), cx);
     cx.simulate_keystrokes("x escape");
     cx.run_until_parked();
     assert!(
@@ -171,6 +189,7 @@ fn the_issue_comment_turns_comment_on_and_rests_while_busy(cx: &mut TestAppConte
     cx.run_until_parked();
     let body = dialog.read_with(cx, |d, _| d.body.clone());
     assert_eq!(shape(&body, cx), ((3, 8), Size::Sm));
+    grows_between(&body, (3, 8), cx);
     let comment_disabled = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
         cx.update(|window, _| {
@@ -279,5 +298,5 @@ fn the_remote_prompt_follows_the_send_shortcut(cx: &mut TestAppContext) {
     }
     let (view, cx) = remote(cx);
     let prompt = view.read_with(cx, |v, _| v.prompt.clone());
-    caret_stays_in(&prompt, 10, cx);
+    grows_between(&prompt, (2, 10), cx);
 }
