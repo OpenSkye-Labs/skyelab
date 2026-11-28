@@ -112,7 +112,13 @@ impl CenterSkin {
                         window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, _| {
                             let mut now = d.get();
                             let pressed = e.pressed_button == Some(MouseButton::Left);
-                            if !phase.capture() || now.start.is_none() || !pressed {
+                            if !phase.capture() || now.start.is_none() {
+                                return;
+                            }
+                            if !pressed {
+                                // The release never reached the window, and the skin ended the resize: disarm.
+                                d.take();
+                                window.refresh();
                                 return;
                             }
                             let hide = e.position.x - bounds.left() < HIDE_BELOW;
