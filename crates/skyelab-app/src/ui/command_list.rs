@@ -110,6 +110,7 @@ pub struct CommandListState {
     scroll: Option<Scroll>,
     inset: Pixels,
     measured: bool,
+    pressed: Option<SharedString>,
 }
 
 impl Default for CommandListState {
@@ -129,6 +130,7 @@ impl CommandListState {
             scroll: None,
             inset: px(0.),
             measured: false,
+            pressed: None,
         }
     }
 
@@ -184,7 +186,8 @@ impl CommandListState {
     fn in_view(&self, row: usize) -> bool {
         let view = self.list.viewport_bounds();
         self.list.bounds_for_item(row).is_some_and(|b| {
-            b.top() >= view.top() && b.bottom() + self.inset * 2. <= view.bottom() + px(0.01)
+            b.top() >= view.top() - px(0.01)
+                && b.bottom() + self.inset * 2. <= view.bottom() + px(0.01)
         })
     }
 
@@ -213,7 +216,11 @@ impl CommandListState {
             let mut top = self.list.logical_scroll_top();
             self.list.reset(keys.len());
             if let (Some(from), Some(to)) = (kept_from, self.selected_row()) {
-                top.item_ix = (top.item_ix + to).saturating_sub(from);
+                if top.item_ix + to < from {
+                    top = ListOffset::default();
+                } else {
+                    top.item_ix = top.item_ix + to - from;
+                }
                 self.scroll.get_or_insert(Scroll::Reveal);
             }
             self.list.scroll_to(top);
@@ -229,7 +236,15 @@ impl CommandListState {
             }
             Some(Scroll::Reveal) => {
                 if let Some(row) = self.selected_row().filter(|&row| !self.in_view(row)) {
-                    self.list.scroll_to_reveal_item(row);
+                    let view = self.list.viewport_bounds();
+                    // `scroll_to_reveal_item` only scrolls down for a row under the top one.
+                    match self.list.bounds_for_item(row) {
+                        Some(b) if b.top() < view.top() => self.list.scroll_to(ListOffset {
+                            item_ix: row,
+                            offset_in_item: px(0.),
+                        }),
+                        _ => self.list.scroll_to_reveal_item(row),
+                    }
                 }
             }
             None => {}
@@ -258,7 +273,9 @@ impl ScrollbarHandle for PaddedList {
 
     fn content_size(&self) -> Size<Pixels> {
         let mut size = self.0.content_size();
-        size.height += self.1 * 2.;
+        if self.0.is_scrolled_to_end().is_some() {
+            size.height += self.1 * 2.;
+        }
         size
     }
 
@@ -387,9 +404,9 @@ fn row_element(
             let selected = state.read(cx).selected == Some(ix);
             let (accent, on_accent, radius) = (theme.accent, theme.accent_foreground, theme.radius);
             let (hover, click, on_confirm) = (state.clone(), state.clone(), on_confirm.clone());
+            let (press, pressed, label) = (state.clone(), item.label.clone(), item.label.clone());
             div()
-                // The label too: a press on a row that is replaced before the release must not pick the new one.
-                .id((item.label.clone(), n))
+                .id(("command-row", n))
                 .test_support()
                 .role(Role::ListBoxOption)
                 .aria_label(item.label.clone())
@@ -410,7 +427,17 @@ fn row_element(
                         hover.update(cx, |s, cx| s.hover(ix, cx));
                     }
                 })
-                .on_click(move |_, window, cx| {
+                .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                    press.update(cx, |s, _| s.pressed = Some(pressed.clone()));
+                })
+                .on_click(move |event, window, cx| {
+                    // A row replaced between the press and the release must not be picked.
+                    let pressed = click.update(cx, |s, _| s.pressed.take());
+                    if matches!(event, gpui::ClickEvent::Mouse(_))
+                        && pressed.as_ref() != Some(&label)
+                    {
+                        return;
+                    }
                     click.update(cx, |s, cx| s.hover(ix, cx));
                     confirm(&on_confirm, ix, window, cx);
                 })

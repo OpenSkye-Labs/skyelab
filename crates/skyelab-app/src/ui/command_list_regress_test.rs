@@ -216,3 +216,67 @@ fn select_first_picks_from_the_new_rows(cx: &mut TestAppContext) {
         "STALE_FIRST"
     );
 }
+
+fn wheel(vcx: &mut VisualTestContext, position: gpui::Point<Pixels>, by: Pixels) {
+    vcx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), -by)),
+        touch_phase: gpui::TouchPhase::Started,
+        ..Default::default()
+    });
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+}
+
+#[gpui::test]
+fn shorter_rows_keep_the_highlight_in_view(cx: &mut TestAppContext) {
+    let (host, vcx) = open(cx, vec![rows("tall", 20)]);
+    let first = row(vcx, "tall 0").expect("SETUP_ROW");
+    wheel(vcx, first.center(), first.size.height * 5. + px(65.));
+    let state = host.read_with(vcx, |h, _| h.state.clone());
+    state.update(vcx, |s, cx| s.select(ListIx { section: 0, row: 6 }, cx));
+    vcx.run_until_parked();
+    vcx.simulate_mouse_move(point(px(700.), px(500.)), None, Modifiers::none());
+    assert!(in_view(vcx, "tall 6"), "SETUP_HIGHLIGHT_IN_VIEW");
+    set(&host, vcx, vec![rows("a", 20)]);
+    assert_eq!(
+        selected(&host, vcx),
+        Some(ListIx { section: 0, row: 6 }),
+        "SETUP_KEPT"
+    );
+    assert!(in_view(vcx, "a 6"), "KEPT_ROW_ABOVE_THE_VIEW");
+}
+
+#[gpui::test]
+fn a_list_that_fits_does_not_bounce(cx: &mut TestAppContext) {
+    let (_, vcx) = open(cx, vec![rows("row", 2)]);
+    let before = row(vcx, "row 1").expect("SETUP_ROW");
+    wheel(vcx, before.center(), px(300.));
+    assert_eq!(row(vcx, "row 1"), Some(before), "SHORT_LIST_BOUNCED");
+}
+
+#[gpui::test]
+fn select_first_wins_over_a_resting_pointer(cx: &mut TestAppContext) {
+    let (host, vcx) = open(cx, vec![rows("old", 4)]);
+    let at = row(vcx, "old 2").expect("SETUP_ROW").center();
+    vcx.simulate_mouse_move(at, None, Modifiers::none());
+    vcx.simulate_click(at, Modifiers::none());
+    vcx.run_until_parked();
+    assert_eq!(
+        selected(&host, vcx),
+        Some(ListIx { section: 0, row: 2 }),
+        "SETUP_HOVER"
+    );
+    host.update(vcx, |h, cx| {
+        h.groups = vec![rows("new", 4)];
+        h.state.update(cx, |s, cx| s.select_first(cx));
+        cx.notify();
+    });
+    vcx.run_until_parked();
+    let first = Some(ListIx { section: 0, row: 0 });
+    assert_eq!(
+        selected(&host, vcx),
+        first,
+        "RESTING_POINTER_TOOK_THE_HIGHLIGHT"
+    );
+}
