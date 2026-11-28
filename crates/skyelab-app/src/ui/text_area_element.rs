@@ -208,8 +208,14 @@ impl Element for TextAreaElement {
                 scroll_y: px(0.),
                 caret: None,
             };
-            let content = size(bounds.size.width, lines.content_height());
-            area.scroll.update(bounds, content);
+            // The scrollbar covers the padded box, as gpui-base's did: the padding above, below and to the right.
+            let (pad_x, pad_y) = super::text_input::area_padding(input.frame.size);
+            let viewport = Bounds::new(
+                point(bounds.left(), bounds.top() - pad_y),
+                size(bounds.size.width + pad_x, bounds.size.height + pad_y * 2.),
+            );
+            area.scroll
+                .update(viewport, bounds.size.height, lines.content_height());
             // A move or an edit since the last frame brings the caret into view.
             let head = input.buffer.head();
             let selection = (input.buffer.anchor(), head);

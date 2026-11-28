@@ -10,10 +10,25 @@ pub(super) const RIGHT_MARGIN: Pixels = px(10.);
 
 #[derive(Default)]
 struct ScrollState {
+    /// The padded box the scrollbar covers.
     viewport: Bounds<Pixels>,
-    content: Size<Pixels>,
+    /// The text's own box height (the padding left out) and the rows' height.
+    shown: Pixels,
+    rows: Pixels,
     /// How far the text is scrolled down, at least 0.
     y: Pixels,
+}
+
+impl ScrollState {
+    /// The scrollbar measures in the padded box: the rows and the offset grow by it, so its thumb has the
+    /// shown/rows proportion and travel gpui-base's textarea gave it.
+    fn scale(&self) -> f32 {
+        if self.shown > px(0.) {
+            self.viewport.size.height / self.shown
+        } else {
+            1.
+        }
+    }
 }
 
 /// The vertical scroll, shared with the scrollbar drawn over the field.
@@ -28,20 +43,19 @@ impl Scroll {
     /// Scrolls to `y`, held inside the content; whether it moved.
     pub fn set_y(&self, y: Pixels) -> bool {
         let mut s = self.0.borrow_mut();
-        let max = (s.content.height - s.viewport.size.height).max(px(0.));
+        let max = (s.rows - s.shown).max(px(0.));
         let y = y.clamp(px(0.), max);
         std::mem::replace(&mut s.y, y) != y
     }
 
-    pub fn update(&self, viewport: Bounds<Pixels>, content: Size<Pixels>) {
+    pub fn update(&self, viewport: Bounds<Pixels>, shown: Pixels, rows: Pixels) {
         let mut s = self.0.borrow_mut();
-        s.viewport = viewport;
-        s.content = content;
+        (s.viewport, s.shown, s.rows) = (viewport, shown, rows);
     }
 
     pub fn overflows(&self) -> bool {
         let s = self.0.borrow();
-        s.content.height > s.viewport.size.height
+        s.rows > s.shown
     }
 }
 
@@ -51,15 +65,18 @@ impl ScrollbarHandle for Scroll {
     }
 
     fn offset(&self) -> Point<Pixels> {
-        point(px(0.), -self.y())
+        let s = self.0.borrow();
+        point(px(0.), -s.y * s.scale())
     }
 
     fn set_offset(&self, offset: Point<Pixels>) {
-        self.set_y(-offset.y);
+        let scale = self.0.borrow().scale();
+        self.set_y(-offset.y / scale);
     }
 
     fn content_size(&self) -> Size<Pixels> {
-        self.0.borrow().content
+        let s = self.0.borrow();
+        Size::new(s.viewport.size.width, s.rows * s.scale())
     }
 }
 

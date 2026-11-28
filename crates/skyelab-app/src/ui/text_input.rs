@@ -425,7 +425,7 @@ impl Render for TextInput {
 }
 
 /// A text area's (sides, top and bottom) padding inside its frame, per size, as gpui-component's textarea had.
-fn area_padding(size: Size) -> (Pixels, Pixels) {
+pub(super) fn area_padding(size: Size) -> (Pixels, Pixels) {
     match size {
         Size::Xs => (px(4.), px(0.)),
         Size::Sm => (px(8.), px(2.)),
