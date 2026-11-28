@@ -98,6 +98,16 @@ patching around it.
   16 px, so a pixel size moves them), tabs 32 px. `dock_engine_parity_test` draws gpui-base's
   engine under gpui-component's skin beside ours at a 14 px rem; stage 8 retires it with those crates.
 
+## Diff viewer (`workspace/diff_viewer.rs`, `workspace/diff_viewer_select.rs`)
+
+- A whole change to read is a `DiffViewer` entity (`DiffViewer::new(path, lines, breaks, cx)`; the approval's View all):
+  the approval card's rows (`diff_view::row_frame`), every line, nothing folded, only the rows in view built. Give it a
+  bounded height and the focus.
+- Keys live in the `SkyeDiff` context: arrows, Page Up / Down, Home, End, select all, copy. Copy gives code alone,
+  tabs as tabs.
+- Syntax is parsed in the background, each MultiEdit edit on its own, lines over 1,000 bytes not at all.
+- Never import gpui-component's `diff`: `kit_boundaries_test` fails on it. Markdown is still theirs until stage 7b.
+
 ## Small pieces (`ui/spinner.rs`, `ui/copy_button.rs`, `ui/status_bar.rs`, `ui/toast.rs`)
 
 - `ui::Spinner` turns `SkyeIcon::Loader` through `with_animation` and `Icon::transform`; GPUI holds it still under
@@ -114,6 +124,34 @@ patching around it.
   remembered.
 - Never import gpui-component's or gpui-base's spinner, clipboard, status bar or notification: `kit_boundaries_test`
   fails on it. The command list (the palette, the file picker) is still theirs until stage 4b.
+
+## Text input (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
+
+- A one-line field is a `ui::TextInput` entity (`TextInput::new(window, cx).placeholder(..)`) drawn by
+  `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
+  or `Input`: `kit_boundaries_test` fails on it. Text areas, the composer and the code editor are still theirs
+  (stages 6b to 6d).
+- `text_edit::Buffer` holds the text, selection, composition and undo with no GPUI types; test editing rules there.
+  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` (line breaks and tabs dropped,
+  64 KiB at most). `bounds_for_range` answers from the last frame even right after an edit: the input method asks
+  before the next frame, and `None` puts its window at the screen's corner.
+- Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
+  both sets are tested on any host). A binding that should reach a field names that context; `Input` is
+  gpui-component's text areas. A test that presses editing keys calls `ui::bind_keys`.
+- Enter emits `PressEnter` and propagates; Escape only ends a composition and propagates; Backspace and Left at the
+  start, Right at the end and Copy with nothing selected propagate (the window's text selection copies then).
+- A surface that closes on `on_mouse_down_out` and can hold a field skips presses for which `ui::on_field_menu`
+  is true: the field's right-click menu hangs outside it (`popover.rs`, `details_panel.rs`, `composer_picker.rs`).
+- A press on a control inside the field (the ×) calls `window.prevent_default()` on mouse-down, or GPUI focuses
+  whatever focusable holds the field.
+- A composition's marked steps emit no `Change`; its commit, unmark or Escape emits one when the text differs from
+  before it began, so lists never filter on half-typed Pinyin. `set_value` emits no `Change` and clears undo. `Blur` is what Settings and the tab rename save on, so the field's own
+  right-click menu taking the focus is not a blur (`blur_held`).
+- A mouse-down handler that moves the focus (opening a menu) calls `window.prevent_default()`: GPUI focuses the
+  pressed `track_focus` element after the handler and would take it back.
+- The input is a view of its own and never notifies from layout or paint; a blink notifies only it.
+- A drag listens on the window (`window.on_mouse_event` in paint), so it goes on outside the field.
+- A selection is filled as a path: a quad antialiases fractional edges differently from gpui-component's text areas.
 
 ## Windows
 
