@@ -4,7 +4,7 @@
 
 use super::text_area::Area;
 use super::text_area_element::TextAreaElement;
-use super::text_edit::{Buffer, Intent, fit, fit_lines, one_line};
+use super::text_edit::{Buffer, Intent, fit, fit_lines, line_breaks, one_line};
 use super::text_input_blink::Blink;
 use super::text_input_element::{Layout, TextElement};
 use super::{PopupMenu, Size, text_input_a11y, text_input_keys};
@@ -138,6 +138,10 @@ impl TextInput {
     }
 
     fn set_submit(&mut self, submit: bool) {
+        debug_assert!(
+            self.area.is_some(),
+            "submit_on_enter is for text areas: call auto_grow first"
+        );
         if let Some(area) = self.area.as_mut() {
             area.submit_on_enter = submit;
         }
@@ -176,10 +180,7 @@ impl TextInput {
     /// `value` as this input holds it: one line, or line breaks as `\n`.
     fn held<'a>(&self, value: &'a str) -> std::borrow::Cow<'a, str> {
         match self.area {
-            Some(_) if value.contains('\r') => {
-                value.replace("\r\n", "\n").replace('\r', "\n").into()
-            }
-            Some(_) => value.into(),
+            Some(_) => line_breaks(value),
             None => one_line(value),
         }
     }
@@ -198,8 +199,9 @@ impl TextInput {
     ) {
         self.buffer.set_text(&self.held(value.as_ref()));
         self.scroll_x = px(0.);
-        if let Some(area) = &self.area {
+        if let Some(area) = self.area.as_mut() {
             area.scroll.set_y(px(0.));
+            (area.goal_x, area.line_end, area.swallow_newline) = (None, false, false);
         }
         self.revealed = Some((self.buffer.anchor(), self.buffer.head()));
         window.notify_text_input_changed(&self.focus);
@@ -299,8 +301,7 @@ impl TextInput {
     /// The text and the caret may have changed: the caret shows, the view follows it and the platform hears of it.
     pub(super) fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(area) = self.area.as_mut() {
-            area.goal_x = None;
-            area.line_end = false;
+            (area.goal_x, area.line_end, area.swallow_newline) = (None, false, false);
         }
         self.pause_blink(cx);
         self.revealed = None;

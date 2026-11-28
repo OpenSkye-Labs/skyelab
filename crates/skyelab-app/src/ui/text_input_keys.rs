@@ -153,7 +153,13 @@ impl TextInput {
         }
     }
 
-    fn go(&mut self, to: usize, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go(
+        &mut self,
+        to: usize,
+        select: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if select {
             self.buffer.select_to(to);
         } else {

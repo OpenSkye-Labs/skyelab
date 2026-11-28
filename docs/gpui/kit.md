@@ -169,8 +169,8 @@ patching around it.
 - The input method's `bounds_for_range` for a range across rows is on the start's row, at least 1 px wide, as
   theirs: a test comparing the two moves ours to the text's origin, since theirs answers from the bounds it is given.
 - `text_edit::Buffer` holds the text, selection, composition and undo with no GPUI types; test editing rules there.
-  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` (line breaks and tabs dropped,
-  64 KiB at most). `bounds_for_range` answers from the last frame even right after an edit: the input method asks
+  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` on one line (line breaks and
+  tabs dropped) or `fit_lines` in a text area (both kept, `\r` as `\n`), 64 KiB at most. `bounds_for_range` answers from the last frame even right after an edit: the input method asks
   before the next frame, and `None` puts its window at the screen's corner.
 - Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
   both sets are tested on any host). A binding that should reach a field names that context; `Input` is

@@ -184,7 +184,7 @@ impl Lines {
                 let row = &self.rows[r];
                 let from = self.x_in(r, range.start.max(row.range.start));
                 let mut to = self.x_in(r, range.end.min(row.range.end));
-                // A selected line break shows as a space's width past the row's text.
+                // A selected line break shows a quarter row height past the row's text.
                 if range.end > row.range.end && !self.continues(r + 1) {
                     to += self.line_height / 4.;
                 }

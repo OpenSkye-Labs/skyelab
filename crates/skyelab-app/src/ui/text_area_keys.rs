@@ -101,12 +101,7 @@ impl TextInput {
         } else {
             lines.offset_in_row(target, goal)
         };
-        if select {
-            self.buffer.select_to(to);
-        } else {
-            self.buffer.move_to(to);
-        }
-        self.moved(window, cx);
+        self.go(to, select, window, cx);
         if let Some(area) = self.area.as_mut() {
             area.goal_x = Some(goal);
             area.line_end = to_line_end;
@@ -118,20 +113,8 @@ impl TextInput {
         lines.map_or(1, |l| l.page() as isize)
     }
 
-    fn jump_to_edge(
-        &mut self,
-        end: bool,
-        select: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let to = if end { self.buffer.text().len() } else { 0 };
-        if select {
-            self.buffer.select_to(to);
-        } else {
-            self.buffer.move_to(to);
-        }
-        self.moved(window, cx);
+    fn text_end(&self) -> usize {
+        self.buffer.text().len()
     }
 }
 
@@ -148,12 +131,10 @@ pub(super) fn on_actions(el: Stateful<Div>, cx: &mut Context<TextInput>) -> Stat
             let page = this.page();
             this.vertical(page, false, w, cx)
         }))
+        .on_action(cx.listener(|this, _: &MoveToStart, w, cx| this.go(0, false, w, cx)))
+        .on_action(cx.listener(|this, _: &MoveToEnd, w, cx| this.go(this.text_end(), false, w, cx)))
+        .on_action(cx.listener(|this, _: &SelectToStart, w, cx| this.go(0, true, w, cx)))
         .on_action(
-            cx.listener(|this, _: &MoveToStart, w, cx| this.jump_to_edge(false, false, w, cx)),
+            cx.listener(|this, _: &SelectToEnd, w, cx| this.go(this.text_end(), true, w, cx)),
         )
-        .on_action(cx.listener(|this, _: &MoveToEnd, w, cx| this.jump_to_edge(true, false, w, cx)))
-        .on_action(
-            cx.listener(|this, _: &SelectToStart, w, cx| this.jump_to_edge(false, true, w, cx)),
-        )
-        .on_action(cx.listener(|this, _: &SelectToEnd, w, cx| this.jump_to_edge(true, true, w, cx)))
 }

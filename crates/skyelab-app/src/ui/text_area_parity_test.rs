@@ -18,7 +18,7 @@ const PARAGRAPHS: &str =
 enum Step {
     Keys(String),
     Paste(&'static str),
-    /// A press at the left half of the UTF-16 offset's character, `clicks` times, with shift if `extend`.
+    /// A press 1 px into the character at the UTF-16 offset, `clicks` times, with shift if `extend`.
     Click {
         at: usize,
         clicks: usize,
@@ -32,7 +32,7 @@ fn keys(k: impl Into<String>) -> Step {
     Step::Keys(k.into())
 }
 
-/// The left quarter of the character at UTF-16 `offset`, vertically centered on its row, as theirs draws it.
+/// 1 px into the character at UTF-16 `offset`, vertically centered on its row, as theirs draws it.
 fn place(
     view: &gpui::Entity<super::text_area_harness::Area>,
     vcx: &mut VisualTestContext,

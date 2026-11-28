@@ -7,10 +7,9 @@ use super::text_area::{Lines, RIGHT_MARGIN, Row};
 use super::text_input::{DISABLED_TEXT, TextInput};
 use super::text_wrap::wrap;
 use gpui::{
-    App, AvailableSpace, Bounds, DispatchPhase, Element, ElementId, ElementInputHandler, Entity,
-    Font, GlobalElementId, Hsla, InspectorElementId, LayoutId, MouseButton, MouseMoveEvent,
-    MouseUpEvent, PathBuilder, Pixels, SharedString, Style, TextAlign, TextRun, UnderlineStyle,
-    Window, fill, point, px, relative, size,
+    App, AvailableSpace, Bounds, Element, ElementId, ElementInputHandler, Entity, Font,
+    GlobalElementId, Hsla, InspectorElementId, LayoutId, PathBuilder, Pixels, SharedString, Style,
+    TextAlign, TextRun, UnderlineStyle, Window, fill, point, px, relative, size,
 };
 use std::ops::Range;
 
@@ -96,7 +95,8 @@ impl Element for TextAreaElement {
         let id = window.request_measured_layout(layout, move |known, available, window, cx| {
             let width = known.width.unwrap_or(match available.width {
                 AvailableSpace::Definite(w) => w,
-                _ => px(0.),
+                // Sized to its content: each paragraph on one row.
+                _ => px(f32::MAX / 2.),
             });
             let (text, area_rows) = {
                 let i = input.read(cx);
@@ -258,7 +258,7 @@ impl Element for TextAreaElement {
             ElementInputHandler::new(bounds, self.input.clone()),
             cx,
         );
-        self.on_drag(window);
+        super::text_input_element::listen_to_drag(&self.input, window);
         self.input.update(cx, |input, _| {
             let caret = input.area.as_ref().and_then(|a| a.lines.as_ref()?.caret);
             if std::mem::replace(&mut input.ime_anchor, caret) != caret && caret.is_some() {
@@ -304,30 +304,5 @@ impl Element for TextAreaElement {
             caret.origin.x = (caret.origin.x * scale).round() / scale;
             window.paint_quad(fill(caret, caret_color));
         }
-    }
-}
-
-impl TextAreaElement {
-    /// A drag keeps selecting outside the field, so it listens to the window.
-    fn on_drag(&self, window: &mut Window) {
-        let input = self.input.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || !input.read(cx).selecting {
-                return;
-            }
-            input.update(cx, |input, cx| {
-                if event.pressed_button == Some(MouseButton::Left) {
-                    input.drag_to(event.position, window, cx);
-                } else {
-                    input.selecting = false;
-                }
-            });
-        });
-        let input = self.input.clone();
-        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-            if phase == DispatchPhase::Capture && input.read(cx).selecting {
-                input.update(cx, |input, _| input.selecting = false);
-            }
-        });
     }
 }
