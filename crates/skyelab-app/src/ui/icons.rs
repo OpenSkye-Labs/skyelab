@@ -127,6 +127,7 @@ icons! {
     Rows2 => "rows2",
     Rows3 => "rows3",
     Search => "search",
+    SearchField => "search-field",
     Settings => "settings",
     Settings2 => "settings2",
     ShieldOff => "shield-off",

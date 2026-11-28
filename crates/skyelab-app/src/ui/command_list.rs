@@ -407,7 +407,10 @@ impl RenderOnce for CommandList {
                         .border_color(border)
                         .child(
                             Input::new(&field)
-                                .prefix(super::Icon::new(super::SkyeIcon::Search).text_color(muted))
+                                .prefix(
+                                    super::Icon::new(super::SkyeIcon::SearchField)
+                                        .text_color(muted),
+                                )
                                 .appearance(false)
                                 .p_0(),
                         ),

@@ -333,3 +333,17 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[test]
+fn the_search_field_glyph_is_the_one_it_drew_before() {
+    use gpui::AssetSource as _;
+    let ours = super::AppAssets
+        .load(&super::SkyeIcon::SearchField.path())
+        .expect("load")
+        .expect("embedded");
+    let before = gpui_kit_assets::Assets
+        .load("icons/search.svg")
+        .expect("load")
+        .expect("in gpui-kit-assets");
+    assert_eq!(ours, before);
+}
