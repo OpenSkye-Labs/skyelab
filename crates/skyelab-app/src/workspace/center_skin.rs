@@ -26,8 +26,6 @@ use std::rc::Rc;
 
 /// T3 hides its sidebar once the pointer is under a quarter of the minimum width (`SIDEBAR_COLLAPSE_DRAG_RATIO`).
 pub(super) const HIDE_BELOW: Pixels = gpui::px(25.); // a quarter of the dock's PANEL_MIN_SIZE (100 px)
-/// The dock's resize handle: its hit area hugs the trailing edge this deep (gpui-base's `HANDLE_SIZE` + padding).
-const HANDLE_W: Pixels = gpui::px(5.);
 
 /// A drag of the sidebar's edge: the width it had when pressed, and whether a release now hides it.
 #[derive(Clone, Copy, Default)]
@@ -92,7 +90,10 @@ impl CenterSkin {
                     // popover) covers the handle.
                     |bounds: Bounds<Pixels>, window, _| {
                         let strip = Bounds::from_corners(
-                            gpui::point(bounds.right() - HANDLE_W, bounds.top()),
+                            gpui::point(
+                                bounds.right() - crate::ui::dock::HANDLE_DEPTH,
+                                bounds.top(),
+                            ),
                             bounds.bottom_right(),
                         );
                         window.insert_hitbox(strip, gpui::HitboxBehavior::Normal)
@@ -112,7 +113,13 @@ impl CenterSkin {
                         window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, _| {
                             let mut now = d.get();
                             let pressed = e.pressed_button == Some(MouseButton::Left);
-                            if !phase.capture() || now.start.is_none() || !pressed {
+                            if !phase.capture() || now.start.is_none() {
+                                return;
+                            }
+                            if !pressed {
+                                // The release never reached the window, and the skin ended the resize: disarm.
+                                d.take();
+                                window.refresh();
                                 return;
                             }
                             let hide = e.position.x - bounds.left() < HIDE_BELOW;

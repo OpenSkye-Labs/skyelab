@@ -16,12 +16,19 @@ mod dock_engine_resize_test;
 #[cfg(test)]
 mod dock_engine_test;
 #[cfg(test)]
+mod dock_handle_lost_release_test;
+#[cfg(test)]
+mod dock_handle_parity_test;
+#[cfg(test)]
+mod dock_handle_test;
+#[cfg(test)]
 mod dock_redraw_test;
 #[cfg(test)]
 mod dock_skin_test;
 
 pub use area::{DockArea, DockEvent, DockLayout};
 pub use group::{DockAreaRenderer, TabGroupContext, TabGroupRenderer};
+pub use handle::HANDLE_DEPTH;
 pub use resize::{CLOSED_BOTTOM_STRIP, DockContext, PANEL_MIN_SIZE};
 pub use skin::Skin;
 
