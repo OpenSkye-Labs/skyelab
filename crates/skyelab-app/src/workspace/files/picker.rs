@@ -8,13 +8,14 @@ use crate::ui::SkyeIcon;
 use crate::ui::{Icon, h_flex};
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, IntoElement, KeyBinding,
-    ParentElement as _, Render, SharedString, Styled as _, Task, Window, actions, div, prelude::*,
-    px,
+    ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, actions,
+    div, prelude::*, px,
 };
-use gpui_component::command::{Command, CommandItem, CommandState};
+use gpui_component::input::{InputEvent, InputState};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use ui::{CommandItem, CommandList, CommandListState};
 
 actions!(skyelab, [OpenPickedInEditor]);
 
@@ -44,13 +45,17 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
 pub(in crate::workspace) type OnPick = Rc<dyn Fn(PathBuf, bool, &mut Window, &mut App)>;
 
 pub(in crate::workspace) struct FilePicker {
-    state: Entity<CommandState>,
+    state: Entity<CommandListState>,
+    field: Entity<InputState>,
+    /// Until the folder's files are listed.
+    loading: bool,
     pub(in crate::workspace) files: Arc<Vec<String>>,
     /// Indexes into `files`, as listed.
     pub(in crate::workspace) shown: Vec<usize>,
     prev: FocusHandle,
     on_pick: OnPick,
     _rank: Option<Task<()>>,
+    _field: Subscription,
 }
 
 /// Indexes of the files `query` fuzzy-matches, best first, at most `limit`. The file name counts more than its folder.
@@ -84,14 +89,36 @@ pub(in crate::workspace) fn open(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<FilePicker> {
-    let state = cx.new(|cx| CommandState::new(window, cx));
-    let picker = cx.new(|_| FilePicker {
-        state: state.clone(),
-        files: Arc::default(),
-        shown: Vec::new(),
-        prev,
-        on_pick,
-        _rank: None,
+    let state = cx.new(|_| CommandListState::new());
+    let field = cx.new(|cx| {
+        let mut f = InputState::new(window, cx).placeholder("Search files");
+        f.set_loading(true, window, cx);
+        f
+    });
+    let picker = cx.new(|cx| {
+        // A new query ranks again and puts the highlight back on the best match.
+        let sub = cx.subscribe_in(
+            &field,
+            window,
+            |p: &mut FilePicker, field, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::Change) {
+                    let query = field.read(cx).value().to_string();
+                    p.rank(query, cx);
+                    p.state.update(cx, |s, cx| s.select_first(cx));
+                }
+            },
+        );
+        FilePicker {
+            state,
+            field: field.clone(),
+            loading: true,
+            files: Arc::default(),
+            shown: Vec::new(),
+            prev,
+            on_pick,
+            _rank: None,
+            _field: sub,
+        }
     });
     let list = cx.background_spawn(async move {
         // A folder git doesn't know (or no git) is walked instead, still skipping ignored files.
@@ -102,15 +129,15 @@ pub(in crate::workspace) fn open(
             })
             .unwrap_or_else(|_| skyelab_core::files::walk(&root, MAX_FILES))
     });
-    state.update(cx, |s, cx| s.set_loading(true, window, cx));
     let weak = picker.downgrade();
     window
         .spawn(cx, async move |cx| {
             let files = list.await;
             let _ = weak.update_in(cx, |p, window, cx| {
                 p.files = Arc::new(files);
-                p.state.update(cx, |s, cx| s.set_loading(false, window, cx));
-                let query = p.state.read(cx).query(cx).to_string();
+                p.loading = false;
+                p.field.update(cx, |f, cx| f.set_loading(false, window, cx));
+                let query = p.field.read(cx).value().to_string();
                 p.rank(query, cx);
             });
         })
@@ -123,7 +150,7 @@ pub(in crate::workspace) fn open(
             .close_button(false)
             .content(move |content, _, _| content.child(picker.clone()))
     });
-    state.update(cx, |state, cx| state.focus(window, cx));
+    field.update(cx, |f, cx| f.focus(window, cx));
     picker
 }
 
@@ -164,7 +191,7 @@ impl FilePicker {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(ix) = self.state.read(cx).selected_index() {
+        if let Some(ix) = self.state.read(cx).selected() {
             self.pick(ix.row, true, window, cx);
         }
     }
@@ -207,35 +234,27 @@ impl Render for FilePicker {
             .filter_map(|&i| self.files.get(i))
             .map(|path| {
                 let path = path.clone();
-                CommandItem::new()
-                    .label(path.clone())
-                    .child(move |_, cx| row(&path, cx))
+                CommandItem::new(path.clone()).child(move |_, cx| row(&path, cx))
             });
         let this = cx.entity().downgrade();
-        let on_query = this.clone();
         div()
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::pick_in_editor))
             .child(
-                Command::new(&self.state)
-                    .filterable(false)
-                    .bordered(false)
-                    .placeholder("Search files")
+                CommandList::new(&self.state)
+                    .search(&self.field)
+                    .loading(self.loading)
                     .items(items)
                     // The palette's key hints, so both pickers look alike.
-                    .footer(|_, _, cx| crate::palette::footer(false, false, cx))
-                    .empty(|state, _, _| {
-                        let text = if state.is_loading() {
-                            "Listing files…"
-                        } else {
-                            "No matching files."
-                        };
-                        div().py_6().text_center().text_size(ui::BODY).child(text)
-                    })
-                    .on_query(move |query, _, cx| {
-                        let query = query.to_owned();
-                        _ = on_query.update(cx, |p, cx| p.rank(query, cx));
-                    })
+                    .footer(crate::palette::footer(false, false, cx).into_any_element())
+                    .empty(
+                        div()
+                            .py_6()
+                            .text_center()
+                            .text_size(ui::BODY)
+                            .child("No matching files.")
+                            .into_any_element(),
+                    )
                     .on_confirm(move |ix, window, cx| {
                         _ = this.update(cx, |p, cx| p.pick(ix.row, false, window, cx));
                     }),

@@ -22,7 +22,7 @@ fn picker_escape_closes_at_once(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(
-        !cx.update(|window, cx| crate::ui::has_active_dialog(window, cx)),
+        !cx.update(crate::ui::has_active_dialog),
         "one Escape closes the picker, query or not"
     );
     assert!(picked.borrow().is_empty(), "nothing was picked");
@@ -44,8 +44,14 @@ fn picker_typing_resets_the_highlight(cx: &mut TestAppContext) {
         picker.read_with(cx, |p, _| p.shown.first().map(|&i| p.files[i].clone()))
             == Some("notes.md".into())
     });
-    assert!(picker.read_with(cx, |p, _| p.shown.len()) >= 2, "two matches, so a kept highlight would pick the second");
+    assert!(
+        picker.read_with(cx, |p, _| p.shown.len()) >= 2,
+        "two matches, so a kept highlight would pick the second"
+    );
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(*picked.borrow(), [(std::path::PathBuf::from("notes.md"), false)]);
+    assert_eq!(
+        *picked.borrow(),
+        [(std::path::PathBuf::from("notes.md"), false)]
+    );
 }

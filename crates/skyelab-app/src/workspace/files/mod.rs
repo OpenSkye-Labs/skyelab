@@ -8,6 +8,8 @@ mod links_angle_test;
 mod links_test;
 mod picker;
 #[cfg(test)]
+mod picker_escape_test;
+#[cfg(test)]
 mod picker_test;
 mod preview;
 #[cfg(test)]

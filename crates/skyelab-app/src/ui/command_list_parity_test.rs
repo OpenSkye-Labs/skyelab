@@ -30,8 +30,14 @@ type Groups = &'static [(Option<&'static str>, &'static [(&'static str, f32)])];
 
 const GROUPED: Groups = &[
     (None, &[("page-a", 20.), ("page-b", 36.)]),
-    (Some("Actions"), &[("act-a", 20.), ("act-b", 20.), ("act-c", 28.)]),
-    (Some("Threads"), &[("th-a", 36.), ("th-b", 20.), ("th-c", 20.), ("th-d", 20.)]),
+    (
+        Some("Actions"),
+        &[("act-a", 20.), ("act-b", 20.), ("act-c", 28.)],
+    ),
+    (
+        Some("Threads"),
+        &[("th-a", 36.), ("th-b", 20.), ("th-c", 20.), ("th-d", 20.)],
+    ),
 ];
 const FLAT: Groups = &[(None, &[("f-a", 20.), ("f-b", 20.), ("f-c", 20.)])];
 
@@ -47,12 +53,66 @@ struct Case {
 }
 
 const CASES: &[(&str, Case)] = &[
-    ("grouped, header, footer, scrolled max height", Case { groups: GROUPED, search: false, loading: false, chrome: true, max_h: Some(200.) }),
-    ("grouped, default max height", Case { groups: GROUPED, search: false, loading: false, chrome: false, max_h: None }),
-    ("flat with the search field", Case { groups: FLAT, search: true, loading: false, chrome: false, max_h: None }),
-    ("empty with an empty slot", Case { groups: &[], search: false, loading: false, chrome: true, max_h: None }),
-    ("empty with the field, loading", Case { groups: &[], search: true, loading: true, chrome: true, max_h: None }),
-    ("empty with the field, not loading", Case { groups: &[], search: true, loading: false, chrome: true, max_h: None }),
+    (
+        "grouped, header, footer, scrolled max height",
+        Case {
+            groups: GROUPED,
+            search: false,
+            loading: false,
+            chrome: true,
+            max_h: Some(200.),
+        },
+    ),
+    (
+        "grouped, default max height",
+        Case {
+            groups: GROUPED,
+            search: false,
+            loading: false,
+            chrome: false,
+            max_h: None,
+        },
+    ),
+    (
+        "flat with the search field",
+        Case {
+            groups: FLAT,
+            search: true,
+            loading: false,
+            chrome: false,
+            max_h: None,
+        },
+    ),
+    (
+        "empty with an empty slot",
+        Case {
+            groups: &[],
+            search: false,
+            loading: false,
+            chrome: true,
+            max_h: None,
+        },
+    ),
+    (
+        "empty with the field, loading",
+        Case {
+            groups: &[],
+            search: true,
+            loading: true,
+            chrome: true,
+            max_h: None,
+        },
+    ),
+    (
+        "empty with the field, not loading",
+        Case {
+            groups: &[],
+            search: true,
+            loading: false,
+            chrome: true,
+            max_h: None,
+        },
+    ),
 ];
 
 fn chrome(side: &'static str, case: usize, part: &'static str) -> AnyElement {
@@ -109,7 +169,7 @@ fn their_list(state: &Entity<theirs::CommandState>, n: usize, case: Case) -> Any
     for (label, rows) in case.groups {
         let items = rows.iter().map(move |&(key, h)| {
             theirs::CommandItem::new()
-                .label(format!("theirs {key}"))
+                .label(format!("theirs {n} {key}"))
                 .child(move |_, _| content("theirs", n, key, h))
         });
         let group = theirs::CommandGroup::new().items(items);
@@ -142,7 +202,8 @@ fn our_list(
     }
     for (label, rows) in case.groups {
         let items = rows.iter().map(move |&(key, h)| {
-            CommandItem::new(format!("ours {key}")).child(move |_, _| content("ours", n, key, h))
+            CommandItem::new(format!("ours {n} {key}"))
+                .child(move |_, _| content("ours", n, key, h))
         });
         let group = CommandGroup::new().items(items);
         list = list.group(match label {
@@ -162,12 +223,14 @@ impl Render for Pairs {
             col = col
                 .child(
                     div()
+                        .id(("theirs", n))
                         .w(px(560.))
                         .debug_selector(move || sel(format!("theirs-{n}")).into())
                         .child(their_list(&self.theirs[n], n, *case)),
                 )
                 .child(
                     div()
+                        .id(("ours", n))
                         .w(px(560.))
                         .debug_selector(move || sel(format!("ours-{n}")).into())
                         .child(our_list(&self.ours[n], &self.fields[n], n, *case)),
@@ -189,7 +252,7 @@ fn options(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<(String, Bo
     let outer = vcx
         .debug_bounds(sel(format!("{side}-{n}")))
         .expect("case drawn");
-    let prefix = format!("{side} ");
+    let prefix = format!("{side} {n} ");
     let mut out: Vec<_> = vcx
         .update(|window, _| snapshots(window))
         .into_iter()
@@ -210,21 +273,44 @@ fn options(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<(String, Bo
 fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
     let (_, vcx) = cx.add_window_view(Pairs::new);
+    // Every case on screen: a row drawn off the window reads as not visible.
+    vcx.simulate_resize(gpui::size(px(800.), px(3000.)));
     vcx.run_until_parked();
     for (n, (name, case)) in CASES.iter().enumerate() {
-        let a = vcx.debug_bounds(sel(format!("theirs-{n}"))).expect("theirs drawn");
-        let b = vcx.debug_bounds(sel(format!("ours-{n}"))).expect("ours drawn");
+        let a = vcx
+            .debug_bounds(sel(format!("theirs-{n}")))
+            .expect("theirs drawn");
+        let b = vcx
+            .debug_bounds(sel(format!("ours-{n}")))
+            .expect("ours drawn");
         assert_eq!(a.size, b.size, "{name}: the whole list");
         for part in ["header", "footer", "empty"] {
-            assert_eq!(rel(vcx, "theirs", n, part), rel(vcx, "ours", n, part), "{name}: {part}");
+            assert_eq!(
+                rel(vcx, "theirs", n, part),
+                rel(vcx, "ours", n, part),
+                "{name}: {part}"
+            );
         }
         for (_, rows) in case.groups {
             for (key, _) in *rows {
-                assert_eq!(rel(vcx, "theirs", n, key), rel(vcx, "ours", n, key), "{name}: row {key}");
+                match (rel(vcx, "theirs", n, key), rel(vcx, "ours", n, key)) {
+                    (Some(t), Some(o)) => assert_eq!(t, o, "{name}: row {key}"),
+                    // Only one list drew it: then it lies past the visible part, under the list's edge.
+                    (Some(only), None) | (None, Some(only)) => {
+                        assert!(
+                            only.top() >= b.size.height,
+                            "{name}: row {key} drawn by one list only"
+                        )
+                    }
+                    (None, None) => {}
+                }
             }
         }
         let (theirs, ours) = (options(vcx, "theirs", n), options(vcx, "ours", n));
         assert_eq!(theirs, ours, "{name}: the rows' frames");
-        assert!(case.groups.is_empty() || !ours.is_empty(), "{name}: rows drawn");
+        assert!(
+            case.groups.is_empty() || !ours.is_empty(),
+            "{name}: rows drawn"
+        );
     }
 }

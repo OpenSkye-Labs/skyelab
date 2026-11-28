@@ -1,0 +1,446 @@
+//! SkyeLab's command list (the palette's and the file picker's): headed groups of rows the caller draws, a highlight
+//! that Up/Down move (wrapping) and hover sets, Enter or a click to pick, and the highlighted row kept in view.
+//! The caller ranks the rows and owns the query field, which it puts in the header (or `search`) so the list's keys
+//! reach it.
+
+use super::ActiveTheme as _;
+use super::v_flex;
+use gpui::{
+    AnyElement, App, Context, DefiniteLength, Entity, Hsla, InteractiveElement as _, IntoElement,
+    KeyBinding, ListAlignment, ListOffset, ListSizingBehavior, ListState, ParentElement as _,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, actions,
+    div, list, prelude::FluentBuilder as _, px, rems,
+};
+use gpui_base::TestSupportExt as _;
+use gpui_component::input::{Input, InputState};
+use std::rc::Rc;
+
+actions!(skyelab_command_list, [SelectPrev, SelectNext, Confirm]);
+
+const KEY_CONTEXT: &str = "SkyeCommandList";
+
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("up", SelectPrev, Some(KEY_CONTEXT)),
+        KeyBinding::new("down", SelectNext, Some(KEY_CONTEXT)),
+        KeyBinding::new("enter", Confirm, Some(KEY_CONTEXT)),
+    ]);
+}
+
+/// An item's place: its group (counting every group given, empty ones too) and its row in that group.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ListIx {
+    pub section: usize,
+    pub row: usize,
+}
+
+type RenderRow = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// One row the caller draws; `label` is its accessible name.
+pub struct CommandItem {
+    label: SharedString,
+    render: RenderRow,
+}
+
+impl CommandItem {
+    pub fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            render: Rc::new(|_, _| div().into_any_element()),
+        }
+    }
+
+    pub fn child<E: IntoElement>(
+        mut self,
+        f: impl Fn(&mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.render = Rc::new(move |window, cx| f(window, cx).into_any_element());
+        self
+    }
+}
+
+/// Items under an optional heading.
+#[derive(Default)]
+pub struct CommandGroup {
+    label: Option<SharedString>,
+    items: Vec<CommandItem>,
+}
+
+impl CommandGroup {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    pub fn items(mut self, items: impl IntoIterator<Item = CommandItem>) -> Self {
+        self.items.extend(items);
+        self
+    }
+}
+
+enum Row {
+    Heading(SharedString),
+    Item(ListIx, CommandItem),
+}
+
+impl Row {
+    fn key(&self) -> (bool, &SharedString) {
+        match self {
+            Row::Heading(label) => (false, label),
+            Row::Item(_, item) => (true, &item.label),
+        }
+    }
+}
+
+enum Scroll {
+    Top,
+    Reveal,
+}
+
+/// What the list keeps across frames: its scroll, the rows it last drew and the highlight.
+pub struct CommandListState {
+    list: ListState,
+    keys: Vec<(bool, SharedString)>,
+    /// Each item and the row it sits on.
+    items: Vec<(ListIx, usize)>,
+    selected: Option<ListIx>,
+    scroll: Option<Scroll>,
+}
+
+impl Default for CommandListState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CommandListState {
+    pub fn new() -> Self {
+        Self {
+            list: ListState::new(0, ListAlignment::Top, px(1000.)),
+            keys: Vec::new(),
+            items: Vec::new(),
+            selected: None,
+            scroll: None,
+        }
+    }
+
+    /// The highlighted item; `None` only while the list has none.
+    pub fn selected(&self) -> Option<ListIx> {
+        self.selected
+    }
+
+    /// Highlights `ix` and scrolls it into view.
+    pub fn select(&mut self, ix: ListIx, cx: &mut Context<Self>) {
+        self.selected = Some(ix);
+        self.scroll = Some(Scroll::Reveal);
+        cx.notify();
+    }
+
+    /// Highlights the first item and scrolls to the top: call it when the query changes.
+    pub fn select_first(&mut self, cx: &mut Context<Self>) {
+        self.selected = self.items.first().map(|&(ix, _)| ix);
+        self.scroll = Some(Scroll::Top);
+        cx.notify();
+    }
+
+    fn hover(&mut self, ix: ListIx, cx: &mut Context<Self>) {
+        if self.selected != Some(ix) {
+            self.selected = Some(ix);
+            cx.notify();
+        }
+    }
+
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        let len = self.items.len() as isize;
+        if len == 0 {
+            return;
+        }
+        let at = self
+            .items
+            .iter()
+            .position(|&(ix, _)| Some(ix) == self.selected);
+        let next = at.map_or(if by > 0 { 0 } else { len - 1 }, |at| {
+            (at as isize + by).rem_euclid(len)
+        });
+        self.select(self.items[next as usize].0, cx);
+    }
+
+    /// Takes the rows about to be drawn: keeps the scroll and a highlight that still exists, else highlights the first.
+    fn install(&mut self, rows: &[Row]) {
+        let keys: Vec<_> = rows
+            .iter()
+            .map(|r| (r.key().0, r.key().1.clone()))
+            .collect();
+        if keys != self.keys {
+            let top = self.list.logical_scroll_top();
+            self.list.splice(0..self.keys.len(), keys.len());
+            self.list.scroll_to(top);
+            self.keys = keys;
+        }
+        self.items = rows
+            .iter()
+            .enumerate()
+            .filter_map(|(n, r)| match r {
+                Row::Item(ix, _) => Some((*ix, n)),
+                Row::Heading(_) => None,
+            })
+            .collect();
+        if !self.items.iter().any(|&(ix, _)| Some(ix) == self.selected) {
+            self.selected = self.items.first().map(|&(ix, _)| ix);
+            self.scroll = Some(Scroll::Top);
+        }
+        match self.scroll.take() {
+            Some(Scroll::Top) => self.list.scroll_to(ListOffset::default()),
+            Some(Scroll::Reveal) => {
+                if let Some(&(_, row)) = self
+                    .items
+                    .iter()
+                    .find(|&&(ix, _)| Some(ix) == self.selected)
+                {
+                    self.list.scroll_to_reveal_item(row);
+                }
+            }
+            None => {}
+        }
+    }
+}
+
+type OnConfirm = Rc<dyn Fn(ListIx, &mut Window, &mut App)>;
+
+/// The list, built each frame by its owner over a [`CommandListState`] it keeps.
+#[derive(IntoElement)]
+pub struct CommandList {
+    state: Entity<CommandListState>,
+    groups: Vec<CommandGroup>,
+    header: Option<AnyElement>,
+    search: Option<Entity<InputState>>,
+    footer: Option<AnyElement>,
+    empty: Option<AnyElement>,
+    loading: bool,
+    max_h: DefiniteLength,
+    bg: Option<Hsla>,
+    on_confirm: Option<OnConfirm>,
+}
+
+impl CommandList {
+    pub fn new(state: &Entity<CommandListState>) -> Self {
+        Self {
+            state: state.clone(),
+            groups: Vec::new(),
+            header: None,
+            search: None,
+            footer: None,
+            empty: None,
+            loading: false,
+            max_h: rems(18.75).into(),
+            bg: None,
+            on_confirm: None,
+        }
+    }
+
+    pub fn group(mut self, group: CommandGroup) -> Self {
+        self.groups.push(group);
+        self
+    }
+
+    /// Items with no heading, as one group.
+    pub fn items(self, items: impl IntoIterator<Item = CommandItem>) -> Self {
+        self.group(CommandGroup::new().items(items))
+    }
+
+    pub fn header(mut self, header: AnyElement) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// The query field at the file picker's size, a search icon before it, under the header.
+    pub fn search(mut self, field: &Entity<InputState>) -> Self {
+        self.search = Some(field.clone());
+        self
+    }
+
+    pub fn footer(mut self, footer: AnyElement) -> Self {
+        self.footer = Some(footer);
+        self
+    }
+
+    /// Shown instead of the rows when there are none, unless loading.
+    pub fn empty(mut self, empty: AnyElement) -> Self {
+        self.empty = Some(empty);
+        self
+    }
+
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    pub fn max_h(mut self, max_h: impl Into<DefiniteLength>) -> Self {
+        self.max_h = max_h.into();
+        self
+    }
+
+    pub fn bg(mut self, bg: impl Into<Hsla>) -> Self {
+        self.bg = Some(bg.into());
+        self
+    }
+
+    /// Runs after the key press or click that picked `ListIx`.
+    pub fn on_confirm(mut self, f: impl Fn(ListIx, &mut Window, &mut App) + 'static) -> Self {
+        self.on_confirm = Some(Rc::new(f));
+        self
+    }
+}
+
+fn confirm(on_confirm: &Option<OnConfirm>, ix: ListIx, window: &mut Window, cx: &mut App) {
+    if let Some(f) = on_confirm.clone() {
+        window.defer(cx, move |window, cx| f(ix, window, cx));
+    }
+}
+
+fn row_element(
+    row: &Row,
+    state: &Entity<CommandListState>,
+    on_confirm: &Option<OnConfirm>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let theme = cx.theme();
+    match row {
+        Row::Heading(label) => div()
+            .w_full()
+            .px_2()
+            .py_1p5()
+            .text_xs()
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .text_color(theme.muted_foreground)
+            .child(label.clone())
+            .into_any_element(),
+        Row::Item(ix, item) => {
+            let ix = *ix;
+            let selected = state.read(cx).selected == Some(ix);
+            let (accent, on_accent, radius) = (theme.accent, theme.accent_foreground, theme.radius);
+            let (hover, click, on_confirm) = (state.clone(), state.clone(), on_confirm.clone());
+            div()
+                .id(("command-row", ix.section * 1_000_000 + ix.row))
+                .test_support()
+                .role(Role::ListBoxOption)
+                .aria_label(item.label.clone())
+                .aria_selected(selected)
+                .flex()
+                .flex_row()
+                .items_center()
+                .w_full()
+                .gap_2()
+                .px_2()
+                .py_1p5()
+                .text_sm()
+                .rounded(radius)
+                .when(selected, |r| r.bg(accent).text_color(on_accent))
+                .cursor_default()
+                .on_hover(move |hovered, _, cx| {
+                    if *hovered {
+                        hover.update(cx, |s, cx| s.hover(ix, cx));
+                    }
+                })
+                .on_click(move |_, window, cx| {
+                    click.update(cx, |s, cx| s.hover(ix, cx));
+                    confirm(&on_confirm, ix, window, cx);
+                })
+                .child((item.render)(window, cx))
+                .into_any_element()
+        }
+    }
+}
+
+impl RenderOnce for CommandList {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let mut rows = Vec::new();
+        for (section, group) in self.groups.into_iter().enumerate() {
+            if group.items.is_empty() {
+                continue;
+            }
+            rows.extend(group.label.map(Row::Heading));
+            rows.extend(
+                group
+                    .items
+                    .into_iter()
+                    .enumerate()
+                    .map(|(row, item)| Row::Item(ListIx { section, row }, item)),
+            );
+        }
+        let state = self.state.clone();
+        state.update(cx, |s, _| s.install(&rows));
+        let list_state = state.read(cx).list.clone();
+        let theme = cx.theme();
+        let (popover, on_popover, border) = (theme.popover, theme.popover_foreground, theme.border);
+        let muted = theme.muted_foreground;
+        let empty = rows.is_empty();
+        let rows = Rc::new(rows);
+        let on_confirm = self.on_confirm;
+        let (prev, next, enter) = (state.clone(), state.clone(), state.clone());
+        let confirm_with = on_confirm.clone();
+        v_flex()
+            .key_context(KEY_CONTEXT)
+            .on_action(move |_: &SelectPrev, _, cx| prev.update(cx, |s, cx| s.step(-1, cx)))
+            .on_action(move |_: &SelectNext, _, cx| next.update(cx, |s, cx| s.step(1, cx)))
+            .on_action(move |_: &Confirm, window, cx| {
+                if let Some(ix) = enter.read(cx).selected {
+                    confirm(&confirm_with, ix, window, cx);
+                }
+            })
+            .w_full()
+            .overflow_hidden()
+            .bg(self.bg.unwrap_or(popover))
+            .text_color(on_popover)
+            .children(self.header)
+            .when_some(self.search, |this, field| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .px_3()
+                        .border_b_1()
+                        .border_color(border)
+                        .child(
+                            Input::new(&field)
+                                .prefix(super::Icon::new(super::SkyeIcon::Search).text_color(muted))
+                                .appearance(false)
+                                .p_0(),
+                        ),
+                )
+            })
+            .child(
+                v_flex()
+                    .id("command-list-container")
+                    .test_support()
+                    .role(Role::ListBox)
+                    .relative()
+                    .flex_1()
+                    .when(empty && !self.loading, |this| this.p_1())
+                    .max_h(self.max_h)
+                    .overflow_hidden()
+                    .when(empty && !self.loading, |this| this.children(self.empty))
+                    .when(!empty, |this| {
+                        let shown = rows.clone();
+                        let list = list(list_state.clone(), move |n, window, cx| {
+                            row_element(&shown[n], &state, &on_confirm, window, cx)
+                        })
+                        .with_sizing_behavior(ListSizingBehavior::Infer)
+                        .w_full()
+                        .max_h(self.max_h)
+                        .p_1();
+                        this.child(gpui_base::ScrollBounce::new(
+                            "command-scroll-bounce",
+                            &list_state,
+                            list,
+                        ))
+                        .child(gpui_component::scroll::Scrollbar::vertical(&list_state))
+                    }),
+            )
+            .children(self.footer)
+    }
+}

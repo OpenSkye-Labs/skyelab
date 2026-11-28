@@ -21,7 +21,7 @@ struct Host {
 }
 
 impl Render for Host {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(px(14.));
         let (confirmed, state) = (self.confirmed.clone(), self.state.clone());
         let mut list = CommandList::new(&self.state)
@@ -104,17 +104,28 @@ fn ix(section: usize, row: usize) -> Option<ListIx> {
 }
 
 fn two_groups() -> Vec<(Option<&'static str>, Vec<String>)> {
-    vec![(Some("First"), rows("a", 2)), (Some("Second"), rows("b", 2))]
+    vec![
+        (Some("First"), rows("a", 2)),
+        (Some("Second"), rows("b", 2)),
+    ]
 }
 
 #[gpui::test]
 fn keys_move_wrap_and_confirm(cx: &mut TestAppContext) {
     let (host, confirmed, vcx) = window(cx, two_groups());
-    assert_eq!(selected(&host, vcx), ix(0, 0), "the first item starts highlighted");
+    assert_eq!(
+        selected(&host, vcx),
+        ix(0, 0),
+        "the first item starts highlighted"
+    );
     keys(vcx, "down");
     assert_eq!(selected(&host, vcx), ix(0, 1));
     keys(vcx, "down");
-    assert_eq!(selected(&host, vcx), ix(1, 0), "past the heading of the next group");
+    assert_eq!(
+        selected(&host, vcx),
+        ix(1, 0),
+        "past the heading of the next group"
+    );
     keys(vcx, "down down");
     assert_eq!(selected(&host, vcx), ix(0, 0), "wraps at the end");
     keys(vcx, "up");
@@ -136,15 +147,31 @@ fn hover_selects_and_click_confirms(cx: &mut TestAppContext) {
         .collect();
     let top = visible
         .iter()
-        .min_by(|a, b| a.bounds().top().partial_cmp(&b.bounds().top()).expect("finite"))
+        .min_by(|a, b| {
+            a.bounds()
+                .top()
+                .partial_cmp(&b.bounds().top())
+                .expect("finite")
+        })
         .expect("rows drawn");
     let label = top.label().expect("named").to_owned();
     let before = top.bounds();
-    let at = gpui::point(before.center().x, before.bottom().max(listed.top()) - px(2.));
+    let at = gpui::point(
+        before.center().x,
+        before.bottom().max(listed.top()) - px(2.),
+    );
     vcx.simulate_mouse_move(at, None, Modifiers::none());
     vcx.run_until_parked();
-    let row: usize = label.rsplit(' ').next().and_then(|n| n.parse().ok()).expect("row n");
-    assert_eq!(selected(&host, vcx), ix(0, row), "hover highlights the row under the pointer");
+    let row: usize = label
+        .rsplit(' ')
+        .next()
+        .and_then(|n| n.parse().ok())
+        .expect("row n");
+    assert_eq!(
+        selected(&host, vcx),
+        ix(0, row),
+        "hover highlights the row under the pointer"
+    );
     assert_eq!(
         node(vcx, &label).map(|s| s.bounds()),
         Some(before),
@@ -179,7 +206,11 @@ fn the_highlight_stays_in_view(cx: &mut TestAppContext) {
         keys(vcx, "up");
         check(vcx, &host, &format!("up {n}"));
     }
-    assert_eq!(selected(&host, vcx), ix(0, 38), "wrapped to the end and back up");
+    assert_eq!(
+        selected(&host, vcx),
+        ix(0, 38),
+        "wrapped to the end and back up"
+    );
 }
 
 #[gpui::test]
@@ -193,9 +224,15 @@ fn redraws_keep_or_reset_the_highlight(cx: &mut TestAppContext) {
         cx.notify();
     });
     vcx.run_until_parked();
-    assert_eq!(selected(&host, vcx), ix(0, 28), "the same item index stays highlighted");
+    assert_eq!(
+        selected(&host, vcx),
+        ix(0, 28),
+        "the same item index stays highlighted"
+    );
     let listed = list_bounds(vcx);
-    let shown = node(vcx, "new 28").expect("the kept row is still drawn").bounds();
+    let shown = node(vcx, "new 28")
+        .expect("the kept row is still drawn")
+        .bounds();
     assert!(
         shown.top() >= listed.top() && shown.bottom() <= listed.bottom(),
         "new rows keep the highlighted row in view: {shown:?} inside {listed:?}"
@@ -206,7 +243,11 @@ fn redraws_keep_or_reset_the_highlight(cx: &mut TestAppContext) {
         cx.notify();
     });
     vcx.run_until_parked();
-    assert_eq!(selected(&host, vcx), ix(0, 0), "a gone item hands the highlight to the first");
+    assert_eq!(
+        selected(&host, vcx),
+        ix(0, 0),
+        "a gone item hands the highlight to the first"
+    );
     // Back to many, scrolled to the end, then select_first: the first row is highlighted and in view.
     host.update(vcx, |h, cx| {
         h.groups = vec![(None, rows("row", 30))];
@@ -219,7 +260,10 @@ fn redraws_keep_or_reset_the_highlight(cx: &mut TestAppContext) {
     state.update(vcx, |s, cx| s.select_first(cx));
     vcx.run_until_parked();
     assert_eq!(selected(&host, vcx), ix(0, 0));
-    assert!(node(vcx, "row 0").is_some(), "select_first scrolls back to the top");
+    assert!(
+        node(vcx, "row 0").is_some(),
+        "select_first scrolls back to the top"
+    );
     // No rows: nothing is highlighted.
     host.update(vcx, |h, cx| {
         h.groups = Vec::new();
@@ -233,10 +277,16 @@ fn redraws_keep_or_reset_the_highlight(cx: &mut TestAppContext) {
 fn rows_are_named_options_of_a_listbox(cx: &mut TestAppContext) {
     let (_, _, vcx) = window(cx, two_groups());
     keys(vcx, "down");
-    let options: Vec<_> = tree(vcx)
+    let mut options: Vec<_> = tree(vcx)
         .into_iter()
         .filter(|s| s.role() == Some(Role::ListBoxOption) && s.visible())
         .collect();
+    options.sort_by(|a, b| {
+        a.bounds()
+            .top()
+            .partial_cmp(&b.bounds().top())
+            .expect("finite")
+    });
     let names: Vec<_> = options.iter().filter_map(|s| s.label()).collect();
     assert_eq!(names, ["a 0", "a 1", "b 0", "b 1"]);
     let picked: Vec<_> = options
