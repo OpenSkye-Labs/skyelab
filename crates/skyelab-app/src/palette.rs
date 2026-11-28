@@ -1,6 +1,6 @@
 //! The command palette (T3's CommandPalette): one key to find and run any action, switch project, open a thread or
 //! focus a tab. Entries come from the workspace; this file groups and ranks them and draws them, T3's way, in
-//! gpui-component's `Command` (its virtual list, arrow keys and hover) inside a dialog.
+//! `ui::CommandList` inside a dialog.
 
 use crate::ui::{Kbd, SkyeIcon};
 use gpui::{App, KeyBinding, NoAction, SharedString, Task, Window, actions};

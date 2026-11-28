@@ -67,6 +67,19 @@ const ROWS: &[Row] = &[
         allowed: &["dock_engine_parity_test.rs"],
     },
     Row {
+        stage: "5c resize handle",
+        crates: &["gpui_base"],
+        names: &[
+            "resize_handle",
+            "ResizeHandle",
+            "ResizeHandleContext",
+            "ResizeHandleState",
+            "ResizeHandleRenderer",
+            "HandleEdge",
+        ],
+        allowed: &["dock_handle_parity_test.rs"],
+    },
+    Row {
         stage: "4a small pieces",
         crates: &["gpui_component", "gpui_base"],
         names: &[
@@ -80,6 +93,20 @@ const ROWS: &[Row] = &[
             "Notification",
         ],
         allowed: &["small_pieces_parity_test.rs"],
+    },
+    Row {
+        stage: "4b command list",
+        crates: &["gpui_component", "gpui_base"],
+        names: &[
+            "command",
+            "Command",
+            "CommandState",
+            "CommandGroup",
+            "CommandItem",
+            "CommandEntry",
+            "IndexPath",
+        ],
+        allowed: &["command_list_parity_test.rs"],
     },
     Row {
         stage: "6a single-line text",

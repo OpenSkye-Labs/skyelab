@@ -73,8 +73,12 @@ patching around it.
 - One entity, `ui::dock::DockArea`, for the one shape SkyeLab has: a center plus a left, right and bottom dock, one
   tab group each, nothing dragged between them. `area.rs` holds panels, shown tabs, open docks, zoom and the lock;
   `resize.rs` the sizes; `group.rs` draws the structure and has the renderer traits; `Skin` is the look. The app imports
-  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`). The resize
-  handle element is still gpui-base's (stage 5c).
+  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`).
+- The resize handle (`handle.rs`) is ours: a 5 px band inside the dock's inner edge (the 1 px hairline is the dock's
+  outermost pixel, 4 px of grab room inward), occluding, `ResizeColumn` / `ResizeRow` cursor. Its state (idle,
+  hovered, pressed, dragging: the pill) is keyed element state (`window.use_keyed_state`), so it drops with the band
+  and a dock closed mid-hover reopens at rest; it is read from the band's own hitbox, so a sheet over the band hides it. The band only starts GPUI's drag; the skin's window listeners resize, and a move
+  with no button held ends a drag whose mouse-up the window never got. Mouse-only, as in T3: no role or keyboard.
 - A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
   `ui::PopupMenu`, `zoom_control`, `title_bar`) and is installed with `ui::dock::panel_handle(entity)`.
 - `set_active` arrives on the next tick, net of everything one update did, because a native webview shown and hidden
@@ -119,7 +123,33 @@ patching around it.
   for it. Our tags start `skyelab/notification/`; a click on any other tag runs nothing, and only the newest 100 are
   remembered.
 - Never import gpui-component's or gpui-base's spinner, clipboard, status bar or notification: `kit_boundaries_test`
-  fails on it. The command list (the palette, the file picker) is still theirs until stage 4b.
+  fails on it.
+
+## Command list (`ui/command_list.rs`)
+
+- `ui::CommandList::new(&state)` is built each frame by its owner, which keeps a `ui::CommandListState` entity. Rows
+  come in `CommandGroup`s (an optional heading) or flat `items`; each `CommandItem` is named by its label and drawn by
+  its `child`. The owner ranks the rows; the list never filters.
+- The owner owns the query field and puts it in `header` (the palette's large one) or `search(&field)` (the file
+  picker's, gpui-component's medium `Input` with a search icon), so the list's `SkyeCommandList` keys (Up, Down, Enter)
+  reach it: the field's own bindings propagate, and GPUI then tries the next binding for the key.
+- When the query changes, call `select_first()` (it picks from the rows drawn next): a redraw keeps the highlight on
+  an item that still exists, so nothing else puts it back on the best row. Escape is the dialog's (`ui::DismissDialog`); capture it to go back.
+- Rows sit in GPUI's `list` with `ListSizingBehavior::Infer` and `max_h` on the list itself (the measured height is
+  capped there, and its padding works as scroll padding).
+- `ListState` traps: an unmeasured row counts as 0 px in `scroll_to_reveal_item`, so Up from the first of 200 rows
+  revealed nothing until `.measure_all()`; new rows go in with `reset` (which measures again; `splice` doesn't), the
+  scroll top moved by as many rows as the highlight moved, then a reveal one draw later, once measured.
+  `bounds_for_item` and the scrollbar's content size both leave out the list's padding (`PaddedList` adds it, or the
+  wheel stops short of the end). Test long lists (over the 1000 px overdraw), not 30 rows.
+- One pick per gesture and per shown set of rows: a click with `click_count() > 1` picks nothing, Enter picks on
+  its key-down only when it isn't an auto-repeat (`Confirm` notes the row and lets the key go on, because an action
+  can't see `is_held`), and after a pick nothing more picks until other rows are shown. A double-click on Add
+  project's "Add <folder>" once bound the folder on the account page the first click opened.
+- Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
+  reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
+- Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`
+  (stage 6) with its search glyph (`SkyeIcon::SearchField`, kept only for that field's look; use `Search` elsewhere). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
 
 ## Text input (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
 

@@ -344,6 +344,12 @@ mod tab_context_menu_test;
 mod timeline_menu_test;
 #[cfg(all(test, unix))]
 mod remote_delegation_tests;
+
+#[cfg(all(test, unix))]
+mod palette_highlight_reset_test;
+
+#[cfg(all(test, unix))]
+mod palette_click_focus_test;
 #[cfg(all(test, unix))]
 mod dock_tab_name_test;
 #[cfg(all(test, unix))]
@@ -358,3 +364,5 @@ mod diff_viewer_drag_out_test;
 mod diff_viewer_midpoint_test;
 #[cfg(test)]
 mod text_areas_moved_test;
+#[cfg(all(test, unix))]
+mod add_project_double_pick_test;

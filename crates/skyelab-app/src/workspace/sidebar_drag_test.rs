@@ -196,3 +196,18 @@ fn clicking_the_left_edge_brings_the_sidebar_back_at_its_last_width(cx: &mut Tes
     cx.run_until_parked();
     assert_eq!(sidebar(&r, cx), (true, px(256.)));
 }
+
+#[gpui::test]
+fn a_lost_release_disarms_the_hide(cx: &mut TestAppContext) {
+    let (r, cx) = setup(cx);
+    let edge = RAIL + 256. - 2.5;
+    down(edge, cx);
+    drag(edge + 1., cx);
+    drag(58., cx);
+    assert!(hide_pending(&r, cx), "dimmed, ready to hide");
+    // The button came up outside the window: the next move arrives with no button held.
+    cx.simulate_mouse_move(point(px(600.), px(Y)), None, Modifiers::none());
+    cx.run_until_parked();
+    assert!(!hide_pending(&r, cx), "no longer dimmed");
+    assert!(sidebar(&r, cx).0, "still shown");
+}

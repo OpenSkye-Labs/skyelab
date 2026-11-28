@@ -1,8 +1,8 @@
-//! The palette's view: T3's card in a dialog, with gpui-component's `Command` for the list (its virtual list, arrow
-//! keys that wrap, hover select and keep-in-view), our rows, pages for submenus, and the footer of key hints.
+//! The palette's view: T3's card in a dialog, with our `ui::CommandList` for the list (arrow keys that wrap, hover
+//! select and keep-in-view), our rows, pages for submenus, and the footer of key hints.
 
 use super::{Entry, Group, Kind, PLACEHOLDER, Search, arrange, flatten, rank};
-use crate::ui::RADIUS_XL;
+use crate::ui::{CommandGroup, CommandItem, CommandList, CommandListState, ListIx, RADIUS_XL};
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Task, WeakEntity, Window, div, prelude::*, px,
@@ -15,10 +15,6 @@ use rows::{back_row, row, search_field};
 use crate::ui::ActiveTheme as _;
 use crate::ui::{TextInput, TextInputEvent};
 use gpui::Subscription;
-use gpui_component::{
-    IndexPath,
-    command::{Command, CommandGroup, CommandItem, CommandState},
-};
 
 /// A page to open: its title, fixed rows, the rows found for each query (the empty one too), the field's hint.
 #[derive(Clone)]
@@ -73,8 +69,8 @@ impl Page {
 }
 
 struct Palette {
-    state: Entity<CommandState>,
-    /// The search field: ours, at T3's large size (the Command's own field is a fixed medium one).
+    state: Entity<CommandListState>,
+    /// The search field, at T3's large size.
     field: Entity<TextInput>,
     /// The root's entries: top-level, then submenu items from `nested`, then the last search's from `fixed`.
     entries: Vec<Entry>,
@@ -129,18 +125,16 @@ fn open_with(
 ) {
     let nested = entries.len();
     let entries = flatten(entries);
-    let state = cx.new(|cx| CommandState::new(window, cx));
+    let state = cx.new(|_| CommandListState::new());
     let field = cx.new(|cx| TextInput::new(window, cx));
     let palette = cx.new(|cx| {
-        // Typing in our field drives the palette and keeps the Command's query (its Escape and empty state) in step.
         let sub = cx.subscribe_in(
             &field,
             window,
-            |p: &mut Palette, field, e: &TextInputEvent, window, cx| {
+            |p: &mut Palette, field, e: &TextInputEvent, _, cx| {
                 if matches!(e, TextInputEvent::Change) {
                     let query = field.read(cx).value();
                     p.set_query(&query, cx);
-                    p.state.update(cx, |s, cx| s.set_query(query, window, cx));
                 }
             },
         );
@@ -234,7 +228,7 @@ impl Palette {
         };
     }
 
-    fn entry_at(&self, ix: IndexPath) -> Option<&Entry> {
+    fn entry_at(&self, ix: ListIx) -> Option<&Entry> {
         let i = *self.groups.get(ix.section)?.rows.get(ix.row)?;
         self.list().get(i)
     }
@@ -286,6 +280,7 @@ impl Palette {
         }
         self.arrange();
         self.find_more(cx);
+        self.state.update(cx, |s, cx| s.select_first(cx));
         cx.notify();
     }
 }
@@ -319,10 +314,15 @@ pub fn shown(cx: &App) -> Option<Shown> {
     let list = p.list();
     let mut rows = Vec::new();
     let mut selected = None;
-    let at = p.state.read(cx).selected_index();
+    let at = p.state.read(cx).selected();
     for (gi, g) in p.groups.iter().enumerate() {
         for (ri, &i) in g.rows.iter().enumerate() {
-            if at == Some(IndexPath::default().section(gi).row(ri)) {
+            if at
+                == Some(ListIx {
+                    section: gi,
+                    row: ri,
+                })
+            {
                 selected = Some(rows.len());
             }
             let e = &list[i];
@@ -338,7 +338,7 @@ pub fn shown(cx: &App) -> Option<Shown> {
     }
     Some(Shown {
         page: p.page.as_ref().map(|pg| pg.title.to_string()),
-        query: p.state.read(cx).query(cx).to_string(),
+        query: p.query.to_string(),
         rows,
         selected,
     })
@@ -376,21 +376,14 @@ fn push_page(palette: &Entity<Palette>, page: Page, window: &mut Window, cx: &mu
 
 /// Puts `query` in the field as if typed (a folder browsed into), the caret at its end.
 fn set_field(palette: &Entity<Palette>, query: SharedString, window: &mut Window, cx: &mut App) {
-    let state = palette.update(cx, |p, cx| {
-        p.set_query(&query, cx);
-        p.state.clone()
-    });
-    state.update(cx, |s, cx| {
-        s.set_query(query.clone(), window, cx);
-        s.set_selected_index(Some(IndexPath::default()), window, cx);
-    });
+    palette.update(cx, |p, cx| p.set_query(&query, cx));
     sync_field(palette, query, window, cx);
 }
 
 /// Tab: the highlighted row's folder into the field.
 fn complete(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> bool {
     let p = palette.read(cx);
-    let ix = p.state.read(cx).selected_index().unwrap_or_default();
+    let ix = p.state.read(cx).selected().unwrap_or_default();
     let Some(query) = p.entry_at(ix).and_then(|e| e.browse.clone()) else {
         return false;
     };
@@ -400,16 +393,9 @@ fn complete(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> boo
 
 /// Shows `page` (or the root for `None`) with an empty query.
 fn show_page(palette: &Entity<Palette>, page: Option<Page>, window: &mut Window, cx: &mut App) {
-    let state = palette.update(cx, |p, cx| {
+    palette.update(cx, |p, cx| {
         p.page = page;
         p.set_query("", cx);
-        p.state.clone()
-    });
-    // Outside the palette's update: the query callback updates the palette. An unchanged (empty) query keeps the
-    // old highlight, so start the new list at its first row.
-    state.update(cx, |s, cx| {
-        s.set_query("", window, cx);
-        s.set_selected_index(Some(IndexPath::default()), window, cx);
     });
     sync_field(palette, "".into(), window, cx);
 }
@@ -430,7 +416,7 @@ fn back(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) {
     }
 }
 
-fn choose(palette: &WeakEntity<Palette>, ix: IndexPath, window: &mut Window, cx: &mut App) {
+fn choose(palette: &WeakEntity<Palette>, ix: ListIx, window: &mut Window, cx: &mut App) {
     let Some(palette) = palette.upgrade() else {
         return;
     };
@@ -469,9 +455,7 @@ impl Render for Palette {
                 };
                 group.items(g.rows.iter().map(|&i| {
                     let (entry, query) = (list[i].clone(), self.query.clone());
-                    CommandItem::new()
-                        .label(entry.label.clone())
-                        .child(move |_, _| row(&entry, &query))
+                    CommandItem::new(entry.label.clone()).child(move |_, _| row(&entry, &query))
                 }))
             })
             .collect();
@@ -479,14 +463,10 @@ impl Render for Palette {
         let paged = self.page.as_ref().map(|p| p.title.clone());
         let completes = self.page.as_ref().is_some_and(|p| p.search.is_some());
         let stacked = !self.stack.is_empty();
-        let mut command = Command::new(&self.state)
-            .filterable(false)
-            // Our own field in the header instead (T3's large search field); it drives the query.
-            .searchable(false)
-            .bordered(false)
+        let mut command = CommandList::new(&self.state)
             .bg(gpui::transparent_black())
             .max_h(px(420.))
-            .empty(|_, _, cx| {
+            .empty(
                 div()
                     .py_10()
                     .w_full()
@@ -494,26 +474,28 @@ impl Render for Palette {
                     .text_size(crate::ui::BODY)
                     .text_color(cx.theme().muted_foreground)
                     .child("No matching commands, projects, or threads.")
-            })
-            .footer({
-                // A page opened on its own has no root to go back to: its keys close.
-                let back = paged.is_some() && (stacked || !self.entries.is_empty());
-                move |_, _, cx| footer(back, completes, cx)
-            })
+                    .into_any_element(),
+            )
+            // A page opened on its own has no root to go back to: its keys close.
+            .footer(
+                footer(
+                    paged.is_some() && (stacked || !self.entries.is_empty()),
+                    completes,
+                    cx,
+                )
+                .into_any_element(),
+            )
             .on_confirm({
                 let this = this.clone();
                 move |ix, window, cx| choose(&this, ix, window, cx)
             });
         let field = self.field.clone();
-        command = command.header({
-            let this = this.clone();
-            move |_, _, cx| {
-                crate::ui::v_flex()
-                    .children(paged.clone().map(|t| back_row(t, this.clone(), cx)))
-                    .child(search_field(&field, cx))
-                    .into_any_element()
-            }
-        });
+        command = command.header(
+            crate::ui::v_flex()
+                .children(paged.map(|t| back_row(t, this.clone(), cx)))
+                .child(search_field(&field, cx))
+                .into_any_element(),
+        );
         for group in groups {
             command = command.group(group);
         }
@@ -527,8 +509,8 @@ impl Render for Palette {
                     cx.stop_propagation();
                 }
             })
-            // Before the Command's own Escape, which first clears the query: T3 closes (or goes back) at once.
-            .capture_action(move |_: &gpui_base::actions::Cancel, window, cx| {
+            // Before the dialog's own Escape: a page goes back, the root closes with focus given back.
+            .capture_action(move |_: &crate::ui::DismissDialog, window, cx| {
                 if let Some(p) = on_escape.upgrade() {
                     cx.stop_propagation();
                     back(&p, window, cx);
@@ -540,7 +522,7 @@ impl Render for Palette {
                         return;
                     };
                     let read = p.read(cx);
-                    if read.page.is_some() && read.state.read(cx).query(cx).is_empty() {
+                    if read.page.is_some() && read.query.is_empty() {
                         cx.stop_propagation();
                         back(&p, window, cx);
                     }
