@@ -16,6 +16,10 @@ mod dock_engine_resize_test;
 #[cfg(test)]
 mod dock_engine_test;
 #[cfg(test)]
+mod dock_handle_lost_release_test;
+#[cfg(test)]
+mod dock_handle_parity_test;
+#[cfg(test)]
 mod dock_handle_test;
 #[cfg(test)]
 mod dock_redraw_test;

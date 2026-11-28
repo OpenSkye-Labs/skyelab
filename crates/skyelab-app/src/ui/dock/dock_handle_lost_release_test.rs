@@ -25,6 +25,10 @@ fn a_lost_release_stops_the_resize_and_saves(cx: &mut TestAppContext) {
     }
     rig.drain();
     let size = rig.area.read_with(rig.vcx, |a, _| a.dock_size(RIGHT));
-    assert_eq!(size, Some(px(448.)), "the dock stays where the drag left it");
+    assert_eq!(
+        size,
+        Some(px(448.)),
+        "the dock stays where the drag left it"
+    );
     assert_eq!(rig.events(), 1, "the size it ended at is saved once");
 }
