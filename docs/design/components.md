@@ -99,7 +99,7 @@ reaches for these.
 ## Still gpui-component
 
 - **`Input` / `Textarea`**: text editing. GPUI has no text input of its own.
-- **The dock and its tab bars**, and **`TextView`** (markdown).
+- **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
 - **`Command`** (the palette's and file picker's list; ours in own-UI-kit stage 4b): its own query field is private and a fixed medium size, so the palette turns
   it off (`searchable(false)`) and draws a large field of ours in the header that drives `CommandState::set_query`.
 - **The browser crate** (`skyelab-browser`) keeps gpui-component's buttons, `h_flex` and `Icon`, since it can't depend on the app's `ui`.
