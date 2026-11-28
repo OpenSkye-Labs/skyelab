@@ -301,3 +301,20 @@ fn rows_are_named_options_of_a_listbox(cx: &mut TestAppContext) {
         .count();
     assert_eq!(list, 1, "one listbox");
 }
+
+#[gpui::test]
+fn enter_confirms_after_the_dispatch(cx: &mut TestAppContext) {
+    let (_, confirmed, vcx) = window(cx, two_groups());
+    let enter = gpui::Keystroke::parse("enter").expect("a key");
+    let log = confirmed.clone();
+    let during = vcx.update(move |window, cx| {
+        window.dispatch_keystroke(enter, cx);
+        log.borrow().len()
+    });
+    assert_eq!(
+        during, 0,
+        "nothing is confirmed while the key is dispatched"
+    );
+    vcx.run_until_parked();
+    assert_eq!(*confirmed.borrow(), vec![ListIx { section: 0, row: 0 }]);
+}
