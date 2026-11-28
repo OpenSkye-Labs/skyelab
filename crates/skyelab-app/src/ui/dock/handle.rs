@@ -18,6 +18,8 @@ const PILL: Pixels = px(3.);
 const LINE: Pixels = px(1.);
 /// Grab room inward of the hairline.
 const PAD: Pixels = px(4.);
+/// How deep the band reaches into its dock.
+pub const HANDLE_DEPTH: Pixels = px(5.); // LINE + PAD
 
 /// The edge of its dock a handle hugs: `Leading` is where the axis starts (left, top).
 #[derive(Clone, Copy, Debug)]
@@ -71,7 +73,7 @@ pub(super) fn band(id: impl Into<ElementId>, axis: Axis, edge: Edge) -> Stateful
             .cursor_col_resize()
             .top_0()
             .h_full()
-            .w(LINE + PAD)
+            .w(HANDLE_DEPTH)
             .map(|b| match edge {
                 Edge::Leading => b.left_0().pr(PAD),
                 Edge::Trailing => b.right_0().pl(PAD),
@@ -80,7 +82,7 @@ pub(super) fn band(id: impl Into<ElementId>, axis: Axis, edge: Edge) -> Stateful
             .cursor_row_resize()
             .left_0()
             .w_full()
-            .h(LINE + PAD)
+            .h(HANDLE_DEPTH)
             .map(|b| match edge {
                 Edge::Leading => b.top_0().pb(PAD),
                 Edge::Trailing => b.bottom_0().pt(PAD),

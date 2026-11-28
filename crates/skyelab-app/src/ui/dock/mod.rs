@@ -28,6 +28,7 @@ mod dock_skin_test;
 
 pub use area::{DockArea, DockEvent, DockLayout};
 pub use group::{DockAreaRenderer, TabGroupContext, TabGroupRenderer};
+pub use handle::HANDLE_DEPTH;
 pub use resize::{CLOSED_BOTTOM_STRIP, DockContext, PANEL_MIN_SIZE};
 pub use skin::Skin;
 
