@@ -26,7 +26,7 @@ use std::rc::Rc;
 
 /// T3 hides its sidebar once the pointer is under a quarter of the minimum width (`SIDEBAR_COLLAPSE_DRAG_RATIO`).
 pub(super) const HIDE_BELOW: Pixels = gpui::px(25.); // a quarter of the dock's PANEL_MIN_SIZE (100 px)
-/// The dock's resize handle: its hit area hugs the trailing edge this deep (gpui-base's `HANDLE_SIZE` + padding).
+/// The dock's resize handle: its hit area hugs the trailing edge this deep (`ui::dock` handle.rs: 1 px line + 4 px padding).
 const HANDLE_W: Pixels = gpui::px(5.);
 
 /// A drag of the sidebar's edge: the width it had when pressed, and whether a release now hides it.

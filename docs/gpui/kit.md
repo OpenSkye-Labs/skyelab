@@ -73,8 +73,12 @@ patching around it.
 - One entity, `ui::dock::DockArea`, for the one shape SkyeLab has: a center plus a left, right and bottom dock, one
   tab group each, nothing dragged between them. `area.rs` holds panels, shown tabs, open docks, zoom and the lock;
   `resize.rs` the sizes; `group.rs` draws the structure and has the renderer traits; `Skin` is the look. The app imports
-  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`). The resize
-  handle element is still gpui-base's (stage 5c).
+  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`).
+- The resize handle (`handle.rs`) is ours: a 5 px band inside the dock's inner edge (the 1 px hairline is the dock's
+  outermost pixel, 4 px of grab room inward), occluding, `ResizeColumn` / `ResizeRow` cursor. Its state (idle,
+  hovered, pressed, dragging: the pill) lives in `Skin`, one cell per dock, and is read from the band's own hitbox, so
+  a sheet over the band hides it. The band only starts GPUI's drag; the skin's window listeners resize, and a move
+  with no button held ends a drag whose mouse-up the window never got. Mouse-only, as in T3: no role or keyboard.
 - A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
   `ui::PopupMenu`, `zoom_control`, `title_bar`) and is installed with `ui::dock::panel_handle(entity)`.
 - `set_active` arrives on the next tick, net of everything one update did, because a native webview shown and hidden

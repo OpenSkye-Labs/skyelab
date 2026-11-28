@@ -15,3 +15,7 @@ Rules for popups and hover-only controls, each with the bug that taught it.
   restore it in a `cx.defer` only while the hidden field is still focused (`composer_picker_keys::close_picker`).
 - **Reset a list highlight on the field's `InputEvent::Change`, not on `cx.observe`**: an `InputState` notifies on focus
   and on every cursor blink, so an observer resets the highlight all the time.
+- **"Is the pointer really on me" comes from a hitbox, not bounds.** Bounds read true through a sheet painted over the
+  element; `hitbox.is_hovered_at(pos, window)` says no. An element whose div already occludes can still get its own
+  answer from a child `canvas` that inserts a `HitboxBehavior::Normal` hitbox at prepaint: a child's hitbox sits over
+  its parent's (`ui/dock/handle.rs`).
