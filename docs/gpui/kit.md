@@ -160,7 +160,9 @@ patching around it.
 - A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
   continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
   own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),
-  so it never notifies from layout to grow. Up/Down keep an x (`goal_x`); a caret at a soft wrap keeps `line_end`
+  so it never notifies from layout to grow. A content-sized pass (`MinContent` / `MaxContent`, no known width) measures at
+  no limit but returns width 0: the width it returns is its flex basis, and an unbounded one pushed the commit
+  message over its sparkle button (`text_area_flex_test.rs`). Up/Down keep an x (`goal_x`); a caret at a soft wrap keeps `line_end`
   to stay on the earlier row. Home/End are the paragraph's; Cmd-Up/Down (Ctrl-Home/End) the text's.
 - Enter in a text area adds a line (`PressEnter` emitted, not propagated); Cmd/Ctrl-Enter, or a plain Enter with
   `submit_on_enter`, adds nothing, propagates and drops that keystroke's platform text (`swallow_newline`), so no
