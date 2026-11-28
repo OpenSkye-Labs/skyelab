@@ -4,8 +4,8 @@
 use crate::ui::ActiveTheme as _;
 use crate::ui::motion::{FADE_FAST, ease_out_quad_bezier};
 use gpui::{
-    AnyElement, App, Axis, IntoElement, ParentElement as _, Pixels, Styled as _, Window, deferred,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Axis, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    Styled as _, Window, deferred, div, prelude::FluentBuilder as _, px,
 };
 use gpui_base::{ResizeHandleContext, ResizeHandleState, Transition, transition};
 
@@ -45,6 +45,7 @@ pub(super) fn render(
     div()
         .flex_none()
         .flex()
+        .debug_selector(|| "dock-handle-line".into())
         .bg(theme.border)
         .map(|d| match axis {
             Axis::Horizontal => d.w(px(1.)).h_full().items_center(),
@@ -54,6 +55,7 @@ pub(super) fn render(
             let pill = div()
                 .flex_none()
                 .rounded_full()
+                .debug_selector(|| "dock-handle-pill".into())
                 .bg(theme.muted_foreground)
                 .opacity(opacity)
                 // Centered across the hairline by hand: flex can't center an item that overflows it.
