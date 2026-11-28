@@ -35,8 +35,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - Register app SVGs in `ui/icons.rs` and use `SkyeIcon` at the call site. The registry
   embeds the file and supplies the same path to `AppAssets::load` and `AppAssets::list`.
   GPUI tints the SVG with the element's text color. Check the glyph in a live screenshot.
-- Text input is not built into GPUI. One line: `ui::TextField` over `ui::TextInput` (kit.md); text areas and the
-  code editor are `gpui_component::input` until stages 6b to 6d.
+- Text input is not built into GPUI. One line or a text area: `ui::TextField` over `ui::TextInput` (kit.md); the
+  composer and the code editor are `gpui_component::input` until stages 6c and 6d.
 - `img()` takes its height from its width and the image's aspect ratio, even with `.h(..)` set: a wide box draws a
   square image as tall as the box is wide. Cap it with `.max_h(..)` (the image viewer does), and check a fit in a live
   screenshot, not only by reading the layout.

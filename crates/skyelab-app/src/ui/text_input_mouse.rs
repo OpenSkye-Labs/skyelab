@@ -21,7 +21,21 @@ pub fn on_field_menu(at: Point<Pixels>, cx: &App) -> bool {
 }
 
 impl TextInput {
-    fn offset_at(&self, at: Point<Pixels>) -> usize {
+    /// The offset under `at`, and whether it is the end of a soft-wrapped row (where the caret then stays).
+    fn hit(&self, at: Point<Pixels>) -> (usize, bool) {
+        if let Some(area) = &self.area {
+            return match area.lines.as_ref().filter(|l| l.text == self.buffer.text()) {
+                Some(lines) => {
+                    let (offset, line_end) = lines.offset_at(at);
+                    (self.buffer.snap(offset), line_end)
+                }
+                None => (self.buffer.head(), false),
+            };
+        }
+        (self.layout_offset_at(at), false)
+    }
+
+    fn layout_offset_at(&self, at: Point<Pixels>) -> usize {
         let Some(layout) = self.layout.as_ref() else {
             return 0;
         };
@@ -40,7 +54,7 @@ impl TextInput {
         self.focus.focus(window, cx);
         // The window's own text selection (the timeline's) must not start a drag from here.
         gpui_base::GlobalState::suppress_text_selection(cx);
-        let at = self.offset_at(event.position);
+        let (at, line_end) = self.hit(event.position);
         if event.button == MouseButton::Right {
             if !self.buffer.range().contains(&at) {
                 self.buffer.move_to(at);
@@ -54,7 +68,10 @@ impl TextInput {
         self.selecting = true;
         self.word = None;
         match event.click_count {
-            3.. => self.buffer.select(0, self.buffer.text().len()),
+            3.. => {
+                let (start, end) = (self.line_start(at), self.line_end(at));
+                self.buffer.select(start, end);
+            }
             2 => {
                 let word = self.buffer.word_at(at);
                 self.buffer.select(word.start, word.end);
@@ -64,6 +81,13 @@ impl TextInput {
             _ => self.buffer.move_to(at),
         }
         self.moved(window, cx);
+        self.keep_line_end(line_end && event.click_count < 2);
+    }
+
+    fn keep_line_end(&mut self, line_end: bool) {
+        if let Some(area) = self.area.as_mut() {
+            area.line_end = line_end;
+        }
     }
 
     /// The pointer moved with the button down, anywhere in the window.
@@ -73,7 +97,7 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let at = self.offset_at(at);
+        let (at, line_end) = self.hit(at);
         match self.word.clone() {
             Some(word) if at < word.start => {
                 self.buffer.select(word.end, self.buffer.word_at(at).start);
@@ -86,6 +110,7 @@ impl TextInput {
             None => self.buffer.select_to(at),
         }
         self.moved(window, cx);
+        self.keep_line_end(line_end && self.word.is_none());
     }
 
     pub(super) fn wheel(
@@ -94,10 +119,18 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let delta = event.delta.pixel_delta(window.line_height());
+        if let Some(area) = &self.area {
+            // A scroll that moves nothing here is the page's.
+            if area.scroll.set_y(area.scroll.y() - delta.y) {
+                cx.stop_propagation();
+                cx.notify();
+            }
+            return;
+        }
         let Some(layout) = self.layout.as_ref() else {
             return;
         };
-        let delta = event.delta.pixel_delta(window.line_height());
         let x = layout.clamp_scroll(self.scroll_x + delta.x);
         // A scroll that moves nothing here is the page's.
         if x != self.scroll_x {

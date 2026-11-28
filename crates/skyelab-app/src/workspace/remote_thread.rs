@@ -9,12 +9,12 @@ use super::thread_model::{Record, apply, stamp_done};
 use crate::environment::{ConnState, EnvEvent, RemoteEnv};
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
+use crate::ui::{TextField, TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     IntoElement, ListState, SharedString, Subscription, Window, actions, div, list, prelude::*, px,
 };
-use gpui_component::input::{InputEvent, Textarea, TextareaState};
 use skyelab_client::{Client, Pending, Thread, ThreadEvent, WatchId};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -47,8 +47,8 @@ pub struct RemoteThreadView {
     /// The last seq shown. The client delivers each event once, but watching again replays from the start.
     last_seq: i64,
     skipped: usize,
-    pub(super) prompt: Entity<TextareaState>,
-    error: Option<SharedString>,
+    pub(super) prompt: Entity<TextInput>,
+    pub(in crate::workspace) error: Option<SharedString>,
     starting: bool,
     find: Find,
     /// AskUserQuestion picks not yet sent, by request id.
@@ -69,7 +69,7 @@ impl RemoteThreadView {
         cx: &mut Context<Self>,
     ) -> Self {
         let prompt = cx.new(|cx| {
-            TextareaState::new(window, cx)
+            TextInput::new(window, cx)
                 .auto_grow(2, 10)
                 .placeholder("Ask the agent on the other machine…")
                 .submit_on_enter(
@@ -82,17 +82,22 @@ impl RemoteThreadView {
             cx.subscribe_in(
                 &prompt,
                 window,
-                |this, prompt, e: &InputEvent, window, cx| {
-                    use crate::workspace::thread as tw;
-                    match e {
-                        InputEvent::Change | InputEvent::Focus => {
-                            tw::follow_send_shortcut(prompt, cx)
-                        }
-                        InputEvent::PressEnter { .. } if tw::enter_sends(e, prompt, cx) => {
+                |this, prompt, e: &TextInputEvent, window, cx| match e {
+                    TextInputEvent::Change | TextInputEvent::Focus => {
+                        let shortcut =
+                            crate::workspace::thread_extras::prefs::get(cx).send_shortcut;
+                        prompt.update(cx, |p, cx| {
+                            let sends = shortcut.enter_sends(&p.value());
+                            p.set_submit_on_enter(sends, cx);
+                        });
+                    }
+                    TextInputEvent::PressEnter { secondary, shift } => {
+                        let text = prompt.read(cx).value();
+                        if crate::workspace::thread::sends(*secondary, *shift, &text, cx) {
                             this.send(&SendRemotePrompt, window, cx)
                         }
-                        _ => {}
                     }
+                    TextInputEvent::Blur => {}
                 },
             ),
             cx.subscribe(&env, |this, _, e: &EnvEvent, cx| match e {
@@ -446,11 +451,9 @@ impl Render for RemoteThreadView {
                     .gap_2()
                     .items_end()
                     .child(
-                        div()
-                            .flex_1()
-                            // A submitting Enter propagates out of the textarea; stop it before it is typed as a new line.
-                            .on_action(|_: &gpui_component::input::Enter, _, _| {})
-                            .child(Textarea::new(&self.prompt).aria_label("Remote prompt")),
+                        div().flex_1().child(
+                            TextField::new(&self.prompt).accessibility_label("Remote prompt"),
+                        ),
                     )
                     // Interrupt sits with the composer, as on a local thread; the header has no stop.
                     .when(self.thread_id.is_some(), |this| {

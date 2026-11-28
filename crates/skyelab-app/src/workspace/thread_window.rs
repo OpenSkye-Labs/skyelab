@@ -32,7 +32,7 @@ pub(super) fn new_prompt(
 /// Settings → Chat's send shortcut on `prompt` for its text now: with submit-on-enter the field leaves a plain Enter
 /// to us (no new line); Shift-Enter still adds one. Called on every change and focus, so a setting changed elsewhere
 /// applies by the next keystroke.
-pub(in crate::workspace) fn follow_send_shortcut(prompt: &Entity<TextareaState>, cx: &mut App) {
+fn follow_send_shortcut(prompt: &Entity<TextareaState>, cx: &mut App) {
     let shortcut = prefs::get(cx).send_shortcut;
     prompt.update(cx, |p, cx| {
         let sends = shortcut.enter_sends(&p.value());
@@ -42,21 +42,19 @@ pub(in crate::workspace) fn follow_send_shortcut(prompt: &Entity<TextareaState>,
 
 /// Whether `e` sends the prompt: Cmd/Ctrl-Enter always, a plain Enter when the send shortcut lets it. The field has
 /// already added the new line for an Enter that doesn't send, so its text then says "multiline".
-pub(in crate::workspace) fn enter_sends(
-    e: &InputEvent,
-    prompt: &Entity<TextareaState>,
-    cx: &App,
-) -> bool {
+fn enter_sends(e: &InputEvent, prompt: &Entity<TextareaState>, cx: &App) -> bool {
     match e {
         InputEvent::PressEnter { secondary, shift } => {
-            *secondary
-                || (!shift
-                    && prefs::get(cx)
-                        .send_shortcut
-                        .enter_sends(&prompt.read(cx).value()))
+            sends(*secondary, *shift, &prompt.read(cx).value(), cx)
         }
         _ => false,
     }
+}
+
+/// Whether an Enter with these modifiers sends `text`: Cmd/Ctrl-Enter always, a plain Enter when the send shortcut
+/// lets it.
+pub(in crate::workspace) fn sends(secondary: bool, shift: bool, text: &str, cx: &App) -> bool {
+    secondary || (!shift && prefs::get(cx).send_shortcut.enter_sends(text))
 }
 
 /// Send on Enter per the send shortcut, and draft handling on every change; runs in `window`.

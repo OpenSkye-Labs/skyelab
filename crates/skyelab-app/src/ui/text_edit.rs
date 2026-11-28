@@ -46,6 +46,23 @@ pub(super) fn fit(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// What an insert into a text area adds: its line breaks as `\n`, at most [`MAX_INSERT`].
+pub(super) fn fit_lines(text: &str) -> Cow<'_, str> {
+    match line_breaks(text) {
+        Cow::Borrowed(text) => Cow::Borrowed(clip(text)),
+        Cow::Owned(text) => Cow::Owned(clip(&text).to_owned()),
+    }
+}
+
+/// `text` with every `\r\n` and lone `\r` as `\n`.
+pub(super) fn line_breaks(text: &str) -> Cow<'_, str> {
+    if text.contains('\r') {
+        Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 /// `text` without what a single line can't hold.
 pub(super) fn one_line(text: &str) -> Cow<'_, str> {
     if text.contains(['\n', '\r', '\t']) {
@@ -123,7 +140,7 @@ impl Buffer {
     /// New text from the program: the caret at its end, nothing to undo.
     pub(super) fn set_text(&mut self, text: &str) {
         *self = Self {
-            text: one_line(text).into_owned(),
+            text: text.to_owned(),
             ..Self::default()
         };
         self.anchor = self.text.len();

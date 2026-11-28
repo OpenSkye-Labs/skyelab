@@ -48,7 +48,7 @@ pub(super) fn set_input(
 
 /// [`set_input`] for a multi-line field (the commit message).
 pub(super) fn set_text(
-    input: &Entity<gpui_component::input::TextareaState>,
+    input: &Entity<crate::ui::TextInput>,
     text: &str,
     cx: &mut VisualTestContext,
 ) {

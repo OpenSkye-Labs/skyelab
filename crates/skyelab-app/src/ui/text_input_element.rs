@@ -217,7 +217,7 @@ impl Element for TextElement {
             ElementInputHandler::new(bounds, self.input.clone()),
             cx,
         );
-        self.on_drag(window);
+        listen_to_drag(&self.input, window);
         // The input method's window opens at the caret, and moves only when the platform is told to ask again.
         self.input.update(cx, |input, _| {
             let caret = input.layout.as_ref().and_then(|l| l.caret);
@@ -258,27 +258,25 @@ impl Element for TextElement {
     }
 }
 
-impl TextElement {
-    /// A drag keeps selecting outside the field, so it listens to the window.
-    fn on_drag(&self, window: &mut Window) {
-        let input = self.input.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || !input.read(cx).selecting {
-                return;
-            }
-            input.update(cx, |input, cx| {
-                if event.pressed_button == Some(MouseButton::Left) {
-                    input.drag_to(event.position, window, cx);
-                } else {
-                    input.selecting = false;
-                }
-            });
-        });
-        let input = self.input.clone();
-        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-            if phase == DispatchPhase::Capture && input.read(cx).selecting {
-                input.update(cx, |input, _| input.selecting = false);
+/// A drag keeps selecting outside the field, so it listens to the window.
+pub(super) fn listen_to_drag(input: &Entity<TextInput>, window: &mut Window) {
+    let on_move = input.clone();
+    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+        if phase != DispatchPhase::Bubble || !on_move.read(cx).selecting {
+            return;
+        }
+        on_move.update(cx, |input, cx| {
+            if event.pressed_button == Some(MouseButton::Left) {
+                input.drag_to(event.position, window, cx);
+            } else {
+                input.selecting = false;
             }
         });
-    }
+    });
+    let on_up = input.clone();
+    window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+        if phase == DispatchPhase::Capture && on_up.read(cx).selecting {
+            on_up.update(cx, |input, _| input.selecting = false);
+        }
+    });
 }

@@ -7,8 +7,8 @@ use super::{DISABLED_OPACITY, Icon, Size, SkyeIcon, TextInput};
 use crate::ui::ActiveTheme as _;
 use crate::ui::h_flex;
 use gpui::{
-    AnyElement, App, Div, Entity, Focusable as _, IntoElement, ParentElement as _, RenderOnce,
-    Role, SharedString, Styled as _, Window, div, prelude::*, px, rems,
+    AnyElement, App, Div, Entity, Focusable as _, IntoElement, ParentElement as _, Pixels,
+    RenderOnce, Role, SharedString, Styled as _, Window, div, prelude::*, px, rems,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -128,7 +128,11 @@ impl RenderOnce for TextField {
             state.frame.label = label;
             state.frame.accessibility_id = id;
             state.frame.disabled = disabled;
+            state.frame.size = self.size;
         });
+        if self.state.read(cx).is_multi_line() && self.chrome == Chrome::Field {
+            return area_frame(self.state, focused, disabled, cx).into_any_element();
+        }
         let theme = cx.theme();
         let dim = |el: Div| el.when(disabled, |d| d.opacity(DISABLED_TEXT));
         let has_suffix = clear || self.suffix.is_some();
@@ -213,4 +217,53 @@ fn clear_button(state: Entity<TextInput>, cx: &App) -> impl IntoElement {
                 state.focus(window, cx);
             });
         })
+}
+
+/// A text area's frame: gpui-component's textarea look, which the areas kept (input hairline, theme radius, the
+/// ring and its 3 px halo while focused). Its padding is inside the input, so the text scrolls under it.
+fn area_frame(
+    state: Entity<TextInput>,
+    focused: bool,
+    disabled: bool,
+    cx: &App,
+) -> impl IntoElement {
+    use gpui_component::Colorize as _;
+    const HALO: Pixels = px(3.);
+    let theme = cx.theme();
+    let clear = gpui::transparent_black();
+    let bg = match () {
+        _ if disabled => theme.input.mix_oklab(clear, 0.8).opacity(0.5),
+        _ if theme.is_dark() => theme.input.mix_oklab(clear, 0.3),
+        _ => theme.background,
+    };
+    let radius = theme.radius;
+    let field = h_flex()
+        .id(("text-area", state.entity_id()))
+        .relative()
+        .w_full()
+        .line_height(rems(1.25))
+        .text_size(rems(0.875))
+        .text_color(theme.foreground)
+        .bg(bg)
+        .rounded(radius)
+        .border_1()
+        .border_color(if focused { theme.ring } else { theme.input })
+        .when(disabled, |d| {
+            d.capture_any_mouse_down(|_, _, cx| cx.stop_propagation())
+        })
+        .when(focused, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top(-(HALO + px(1.)))
+                    .left(-(HALO + px(1.)))
+                    .right(-(HALO + px(1.)))
+                    .bottom(-(HALO + px(1.)))
+                    .border(HALO)
+                    .border_color(theme.ring.alpha(0.5))
+                    .rounded(radius + HALO),
+            )
+        })
+        .child(state);
+    crate::settings::scroll::track_focused(focused, field)
 }

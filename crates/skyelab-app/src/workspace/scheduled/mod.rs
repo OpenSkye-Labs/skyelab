@@ -369,3 +369,6 @@ fn start_run(
         eprintln!("scheduled task {}: {e:#}", task.id);
     }
 }
+
+#[cfg(test)]
+mod prompt_area_test;

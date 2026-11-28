@@ -155,11 +155,24 @@ patching around it.
 
 - A one-line field is a `ui::TextInput` entity (`TextInput::new(window, cx).placeholder(..)`) drawn by
   `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
-  or `Input`: `kit_boundaries_test` fails on it. Text areas, the composer and the code editor are still theirs
-  (stages 6b to 6d).
+  or `Input`: `kit_boundaries_test` fails on it. A text area is the same entity with `.auto_grow(min, max)`
+  (`ui/text_area*.rs`); `Textarea` / `TextareaState` stay only in the composer (6c), the code editor is 6d.
+- A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
+  continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
+  own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),
+  so it never notifies from layout to grow. A content-sized pass (`MinContent` / `MaxContent`, no known width) measures at
+  no limit but returns width 0: the width it returns is its flex basis, and an unbounded one pushed the commit
+  message over its sparkle button (`text_area_flex_test.rs`). Up/Down keep an x (`goal_x`); a caret at a soft wrap keeps `line_end`
+  to stay on the earlier row. Home/End are the paragraph's; Cmd-Up/Down (Ctrl-Home/End) the text's.
+- Enter in a text area adds a line (`PressEnter` emitted, not propagated); Cmd/Ctrl-Enter, or a plain Enter with
+  `submit_on_enter`, adds nothing, propagates and drops that keystroke's platform text (`swallow_newline`), so no
+  ancestor no-op is needed. Enter during a composition commits it and submits nothing. A pasted `\r\n` or `\r`
+  becomes `\n` (theirs kept `\r`); a typed line break ends the undo step's typing run, as theirs did.
+- The input method's `bounds_for_range` for a range across rows is on the start's row, at least 1 px wide, as
+  theirs: a test comparing the two moves ours to the text's origin, since theirs answers from the bounds it is given.
 - `text_edit::Buffer` holds the text, selection, composition and undo with no GPUI types; test editing rules there.
-  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` (line breaks and tabs dropped,
-  64 KiB at most). `bounds_for_range` answers from the last frame even right after an edit: the input method asks
+  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` on one line (line breaks and
+  tabs dropped) or `fit_lines` in a text area (both kept, `\r` as `\n`), 64 KiB at most. `bounds_for_range` answers from the last frame even right after an edit: the input method asks
   before the next frame, and `None` puts its window at the screen's corner.
 - Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
   both sets are tested on any host). A binding that should reach a field names that context; `Input` is

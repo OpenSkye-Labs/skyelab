@@ -185,10 +185,13 @@ fn typing_clears_the_error_and_the_form_replaces_the_empty_card(cx: &mut TestApp
         page.read_with(cx, |p, _| p.editor.as_ref().and_then(|e| e.error.clone()))
     };
     assert!(why(cx).is_some(), "an empty prompt is refused");
-    page.update_in(cx, |p, window, cx| {
-        let prompt = p.editor.as_ref().expect("editor").prompt.clone();
-        prompt.update(cx, |s, cx| s.insert("tidy up", window, cx));
+    let prompt = page.read_with(cx, |p, _| p.editor.as_ref().expect("editor").prompt.clone());
+    cx.update(|window, cx| {
+        let focus = gpui::Focusable::focus_handle(prompt.read(cx), cx);
+        window.focus(&focus, cx);
     });
+    cx.run_until_parked();
+    cx.simulate_input("tidy up");
     cx.run_until_parked();
     assert!(why(cx).is_none(), "typing cleared it");
     cx.update(|window, _| window.refresh());
