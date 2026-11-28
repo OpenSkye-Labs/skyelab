@@ -28,7 +28,7 @@ impl Render for Host {
             .max_h(px(200.))
             .header(Input::new(&self.field).into_any_element())
             .on_confirm(move |ix, _, cx| {
-                // Runs after the dispatch: the list's state is free to update here.
+                // Picking may update the list it came from.
                 state.update(cx, |s, cx| s.select(ix, cx));
                 confirmed.borrow_mut().push(ix);
             });

@@ -269,6 +269,18 @@ fn options(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<(String, Bo
     out
 }
 
+/// The text fields drawn in a case box, relative to it.
+fn fields(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<Bounds<Pixels>> {
+    let outer = vcx
+        .debug_bounds(sel(format!("{side}-{n}")))
+        .expect("case drawn");
+    vcx.update(|window, _| snapshots(window))
+        .into_iter()
+        .filter(|s| s.role() == Some(gpui::Role::TextInput) && outer.contains(&s.bounds().origin))
+        .map(|s| Bounds::new(s.bounds().origin - outer.origin, s.bounds().size))
+        .collect()
+}
+
 #[gpui::test]
 fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
@@ -308,6 +320,13 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
         }
         let (theirs, ours) = (options(vcx, "theirs", n), options(vcx, "ours", n));
         assert_eq!(theirs, ours, "{name}: the rows' frames");
+        let (their_fields, our_fields) = (fields(vcx, "theirs", n), fields(vcx, "ours", n));
+        assert_eq!(their_fields, our_fields, "{name}: the query field");
+        assert_eq!(
+            our_fields.len(),
+            usize::from(case.search),
+            "{name}: a field only with search"
+        );
         assert!(
             case.groups.is_empty() || !ours.is_empty(),
             "{name}: rows drawn"
