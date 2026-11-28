@@ -2,7 +2,7 @@
 //! goes on the clipboard as a real `text/html` table (pasting into mail or a doc gives a table) with the TSV as the
 //! plain text.
 
-pub(super) use gpui_component::text::TableData;
+pub(super) use crate::ui::markdown::TableData;
 
 #[cfg(test)]
 #[path = "table_copy_test.rs"]

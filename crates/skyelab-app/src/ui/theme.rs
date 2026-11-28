@@ -70,6 +70,10 @@ pub struct Theme {
     pub sidebar_accent: Hsla,
     pub sidebar_accent_foreground: Hsla,
     pub sidebar_border: Hsla,
+    /// Markdown table header row and hovered row.
+    pub table_head: Hsla,
+    pub table_head_foreground: Hsla,
+    pub table_hover: Hsla,
     pub red: Hsla,
     pub green: Hsla,
     pub blue: Hsla,
@@ -88,8 +92,8 @@ pub struct Theme {
     /// Cards and code blocks.
     pub radius: Pixels,
     pub radius_lg: Pixels,
-    /// gpui-component's highlighter still paints code, so its style travels with ours until the text stage.
-    pub highlight_theme: Arc<gpui_component::highlighter::HighlightTheme>,
+    /// Code colors (code blocks and diff rows).
+    pub highlight_theme: Arc<super::HighlightTheme>,
 }
 
 impl Theme {

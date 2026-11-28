@@ -66,7 +66,10 @@ fn our_default_code_colors_are_gpui_components() {
             TheirTheme::default_light()
         };
         assert_eq!(ours.dark, dark);
-        for name in NAMES.iter().chain(&["keyword.control", "string.quoted.double", "nothing"]) {
+        for name in NAMES
+            .iter()
+            .chain(&["keyword.control", "string.quoted.double", "nothing"])
+        {
             assert_eq!(ours.style(name), theirs.style(name), "{name}, dark {dark}");
         }
     }
@@ -132,6 +135,9 @@ fn unknown_and_plain_languages_stay_uncolored() {
     let theme = HighlightTheme::default(false);
     // `shell` too: gpui-component's syntect lookup doesn't know it (the reference spike).
     for lang in ["", "text", "plain", "shell", "no-such-language"] {
-        assert!(markdown::highlight_code(lang, "let x = 1;", &theme).is_empty(), "{lang:?}");
+        assert!(
+            markdown::highlight_code(lang, "let x = 1;", &theme).is_empty(),
+            "{lang:?}"
+        );
     }
 }

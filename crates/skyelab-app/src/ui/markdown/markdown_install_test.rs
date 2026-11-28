@@ -18,7 +18,10 @@ fn install_alone_sets_the_highlighter_and_inherited_text_color(cx: &mut TestAppC
         markdown::install(cx);
         let d = Defaults::global(cx);
         assert!(d.has_code_block_highlighter(), "code blocks get our colors");
-        assert!(d.inherit_text_color(), "text follows its container's color, as today");
+        assert!(
+            d.inherit_text_color(),
+            "text follows its container's color, as today"
+        );
     });
 }
 

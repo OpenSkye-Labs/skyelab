@@ -60,14 +60,24 @@ fn frame(cx: &mut VisualTestContext) -> Frame {
             .map(|q| {
                 format!(
                     "{:?} {:?} {:?} {:?} {:?} {:?}",
-                    q.bounds, q.background, q.border_color, q.border_widths, q.corner_radii, q.border_style
+                    q.bounds,
+                    q.background,
+                    q.border_color,
+                    q.border_widths,
+                    q.corner_radii,
+                    q.border_style
                 )
             })
             .collect();
         let lines = window
             .painted_underlines()
             .iter()
-            .map(|u| format!("{:?} {:?} {:?} {:?}", u.bounds, u.color, u.thickness, u.wavy))
+            .map(|u| {
+                format!(
+                    "{:?} {:?} {:?} {:?}",
+                    u.bounds, u.color, u.thickness, u.wavy
+                )
+            })
             .collect();
         (quads, lines)
     })
@@ -75,7 +85,11 @@ fn frame(cx: &mut VisualTestContext) -> Frame {
 
 fn settings(dark: bool) -> AppearanceSettings {
     AppearanceSettings {
-        mode: if dark { ColorMode::Dark } else { ColorMode::Light },
+        mode: if dark {
+            ColorMode::Dark
+        } else {
+            ColorMode::Light
+        },
         ..Default::default()
     }
 }
@@ -102,7 +116,7 @@ fn both(
     cx: &mut TestAppContext,
     dark: bool,
     mark: fn(&mut TextViewState, &mut Context<TextViewState>),
-) -> (Frame, Frame) {
+) -> (Frame, Frame, Entity<Doc>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
@@ -124,10 +138,13 @@ fn both(
     let _ = frame(cx);
     state.update(cx, mark);
     let ours = frame(cx);
-    (theirs, ours)
+    (theirs, ours, view, cx)
 }
 
-fn assert_same(what: &str, (theirs, ours): (Frame, Frame)) {
+fn assert_same(
+    what: &str,
+    (theirs, ours, ..): (Frame, Frame, Entity<Doc>, &mut VisualTestContext),
+) {
     assert!(!theirs.0.is_empty(), "{what}: theirs painted quads");
     assert_eq!(theirs.0, ours.0, "{what}: quads");
     assert_eq!(theirs.1, ours.1, "{what}: underlines");
@@ -142,7 +159,8 @@ fn find_marks(s: &mut TextViewState, cx: &mut Context<TextViewState>) {
         .map(|(i, m)| RangeHighlight::new(i..i + m.len(), gpui::red().opacity(0.25)))
         .collect();
     assert!(marks.len() >= 2, "the doc has matches");
-    s.set_range_highlights(marks, cx).expect("marks in the rendered text");
+    s.set_range_highlights(marks, cx)
+        .expect("marks in the rendered text");
 }
 
 fn select_all(s: &mut TextViewState, cx: &mut Context<TextViewState>) {
@@ -173,21 +191,19 @@ fn a_selection_paints_the_same(cx: &mut TestAppContext) {
 /// selection and the code blocks take them.
 #[gpui::test]
 fn ours_follows_our_theme(cx: &mut TestAppContext) {
-    let (theirs, ours) = both(cx, false, select_all);
+    let (theirs, ours, view, cx) = both(cx, false, select_all);
     assert_eq!(theirs.0, ours.0);
     let probe = gpui::hsla(0.5, 1., 0.5, 0.3);
     let code = gpui::hsla(0.8, 1., 0.5, 1.);
-    cx.update(|cx| {
+    cx.update(|_, cx| {
         let mut theme = ui::ActiveTheme::theme(cx).clone();
         theme.selection = probe;
         theme.muted = code;
         cx.set_global(theme);
         markdown::install(cx);
     });
-    let window = cx.windows()[0];
-    let mut cx = VisualTestContext::from_window(window, cx);
-    cx.refresh().expect("window open");
-    let (quads, _) = frame(&mut cx);
+    view.update(cx, |_, cx| cx.notify());
+    let (quads, _) = frame(cx);
     let probe = format!("{:?}", gpui::Background::from(probe));
     assert!(
         quads.iter().any(|q| q.contains(&probe)),

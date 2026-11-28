@@ -61,6 +61,7 @@ mod dropdown_keys_test;
 pub mod gallery;
 #[cfg(test)]
 mod gallery_test;
+mod highlight_theme;
 #[cfg(test)]
 mod icon_layout_test;
 mod kbd;
@@ -97,6 +98,8 @@ mod theme_bridge;
 #[cfg(test)]
 mod theme_font_test;
 pub(crate) mod theme_load;
+pub use highlight_theme::HighlightTheme;
+pub mod markdown;
 #[cfg(test)]
 mod theme_load_test;
 #[cfg(test)]

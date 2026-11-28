@@ -120,7 +120,7 @@ fn the_count_equals_the_marks_in_the_rendered_text(cx: &mut gpui::TestAppContext
         ("fix the <Button> now", "button"),
         ("fix the <Button> now", "the now"),
     ] {
-        let state = cx.new(|cx| gpui_component::text::TextViewState::markdown(source, cx));
+        let state = cx.new(|cx| crate::ui::markdown::TextViewState::markdown(source, cx));
         cx.run_until_parked();
         let rendered = state.read_with(cx, |s, _| s.rendered_text().as_str().to_owned());
         assert_eq!(

@@ -124,7 +124,7 @@ fn a_drag_selects_a_reply_s_text_for_copy(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
     cx.run_until_parked();
     // Copy reads this (the window root's copy binding isn't part of the harness's window).
-    let selected = cx.update(|window, cx| gpui_base::TextSelection::selected_text(window, cx));
+    let selected = cx.update(gpui_base::TextSelection::selected_text);
     assert_eq!(selected.trim(), "alpha beta gamma");
 }
 

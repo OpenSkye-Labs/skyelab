@@ -19,3 +19,8 @@ text passes SkyeLab's contrast floor (the script prints which).
 
 The theme names belong to their projects; SkyeLab uses them to say where a palette comes from, not to claim it.
 SkyeLab, Classic, Skye, Graphite, Dawn and Grove are SkyeLab's own.
+
+## Code colors
+
+`crates/skyelab-app/src/ui/code_colors.json` (the default code colors in light and dark) is the `highlight` data of
+[gpui-component](https://github.com/longbridge/gpui-kit) 0.11.0's default theme, © Longbridge, Apache-2.0.

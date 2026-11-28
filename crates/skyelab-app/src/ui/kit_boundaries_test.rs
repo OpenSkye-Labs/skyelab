@@ -87,6 +87,28 @@ const ROWS: &[Row] = &[
         names: &["diff", "Diff", "DiffFile", "DiffState"],
         allowed: &[],
     },
+    Row {
+        stage: "7b markdown skin",
+        crates: &["gpui_component", "gpui_base"],
+        names: &[
+            "text",
+            "highlighter",
+            "HighlightTheme",
+            "HighlightThemeStyle",
+            "TextView",
+            "TextViewState",
+            "TextViewDefaults",
+            "TextViewStyle",
+            "TextViewMotion",
+        ],
+        allowed: &[
+            "markdown.rs",
+            "markdown_parity_test.rs",
+            "markdown_code_test.rs",
+            "markdown_install_test.rs",
+            "theme_match_test.rs",
+        ],
+    },
 ];
 
 fn uses(src: &str, crates: &[&str]) -> Vec<(usize, String)> {

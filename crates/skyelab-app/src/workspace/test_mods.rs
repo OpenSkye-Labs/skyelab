@@ -356,3 +356,5 @@ mod diff_viewer_page_up_test;
 mod diff_viewer_drag_out_test;
 #[cfg(test)]
 mod diff_viewer_midpoint_test;
+#[cfg(test)]
+mod markdown_skin_test;
