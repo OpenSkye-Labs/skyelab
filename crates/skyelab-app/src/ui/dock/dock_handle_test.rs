@@ -284,3 +284,23 @@ fn each_handle_animates_its_own_pill(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn a_reopened_dock_starts_its_handle_at_rest(cx: &mut TestAppContext) {
+    let mut rig = three_docks(cx);
+    hover(&mut rig, at(650., 100.));
+    assert_eq!(pill(&mut rig, true), Some(20.));
+    // Closed by the keyboard with the pointer still on the band, the dock's handle isn't drawn while the pointer moves.
+    rig.toggle(RIGHT);
+    hover(&mut rig, at(400., 300.));
+    rig.toggle(RIGHT);
+    assert_eq!(pill(&mut rig, true), None, "reopened at rest");
+    press(&mut rig, at(650., 100.));
+    rig.toggle(RIGHT);
+    rig.toggle(RIGHT);
+    assert_eq!(
+        pill(&mut rig, true),
+        None,
+        "closed mid-press, reopened at rest"
+    );
+}

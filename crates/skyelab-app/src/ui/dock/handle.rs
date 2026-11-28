@@ -50,11 +50,14 @@ pub(super) fn resize_handle(
     id: impl Into<ElementId>,
     axis: Axis,
     edge: Edge,
-    state: Rc<Cell<HandleState>>,
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
     let id = id.into();
+    // Kept only while the band is drawn, so a dock closed mid-hover or mid-press reopens at rest.
+    let key = ElementId::NamedChild(id.clone().into(), "state".into());
+    let state = window.use_keyed_state(key, cx, |_, _| Rc::<Cell<HandleState>>::default());
+    let state = state.read(cx).clone();
     band(id.clone(), axis, edge)
         .child(render(id, axis, state.get(), window, cx))
         .child(tracker(state))

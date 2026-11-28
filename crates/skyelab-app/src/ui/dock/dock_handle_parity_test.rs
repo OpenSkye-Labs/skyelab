@@ -40,7 +40,7 @@ impl Render for Case {
                 .debug_selector(|| "band".into())
                 .into_any_element()
         } else {
-            handle::resize_handle("band", axis, edge, Rc::default(), window, cx)
+            handle::resize_handle("band", axis, edge, window, cx)
                 .debug_selector(|| "band".into())
                 .into_any_element()
         };

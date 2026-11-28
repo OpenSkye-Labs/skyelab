@@ -1,6 +1,6 @@
 //! Our dock look: each dock's resize handle and the closed bottom dock's strip. Tab groups are drawn by `tabs.rs`.
 
-use super::handle::{Edge, HandleState};
+use super::handle::Edge;
 use super::{
     CLOSED_BOTTOM_STRIP, DockArea, DockAreaRenderer, DockContext, DockPlacement, TabGroupRenderer,
 };
@@ -15,15 +15,12 @@ use std::{cell::Cell, rc::Rc};
 pub struct Skin {
     /// The dock whose handle is being dragged; only one can be.
     resizing: Rc<Cell<Option<DockPlacement>>>,
-    /// Each dock's handle state (left, right, bottom, center); the skin lives as long as the area.
-    handles: [Rc<Cell<HandleState>>; 4],
 }
 
 impl Skin {
     pub fn new(_: &mut Context<DockArea>) -> Rc<Self> {
         Rc::new(Self {
             resizing: Rc::default(),
-            handles: Default::default(),
         })
     }
 }
@@ -84,14 +81,12 @@ impl Skin {
             DockPlacement::Center => "resize-handle-center",
         };
         // The dock clips to its box, so each handle hugs the dock's edge toward the center.
-        let (edge, slot) = match placement {
-            DockPlacement::Left => (Edge::Trailing, 0),
-            DockPlacement::Right => (Edge::Leading, 1),
-            DockPlacement::Bottom => (Edge::Leading, 2),
-            DockPlacement::Center => (Edge::Leading, 3),
+        let edge = match placement {
+            DockPlacement::Left => Edge::Trailing,
+            _ => Edge::Leading,
         };
-        let (state, resizing) = (self.handles[slot].clone(), self.resizing.clone());
-        super::handle::resize_handle(id, placement.axis(), edge, state, window, cx).on_drag(
+        let resizing = self.resizing.clone();
+        super::handle::resize_handle(id, placement.axis(), edge, window, cx).on_drag(
             ResizeDock,
             move |drag, _, _, cx| {
                 cx.stop_propagation();
