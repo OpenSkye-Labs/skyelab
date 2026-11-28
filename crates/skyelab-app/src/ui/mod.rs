@@ -178,6 +178,7 @@ pub use dialog::{
 };
 pub fn bind_keys(cx: &mut gpui::App) {
     dialog_layer::bind_keys(cx);
+    command_list::bind_keys(cx);
     menu::bind_keys(cx);
     popover::bind_keys(cx);
     text_input_keys::bind_keys(cx);
@@ -585,7 +586,19 @@ pub use spinner::Spinner;
 mod copy_button;
 pub use copy_button::CopyButton;
 mod status_bar;
+pub use dialog_layer::DismissDialog;
 pub use status_bar::StatusBar;
+mod command_list;
+pub use command_list::{CommandGroup, CommandItem, CommandList, CommandListState, ListIx};
+
+#[cfg(test)]
+mod command_list_parity_test;
+#[cfg(test)]
+mod command_list_pick_test;
+#[cfg(test)]
+mod command_list_regress_test;
+#[cfg(test)]
+mod command_list_test;
 
 #[cfg(test)]
 mod os_notification_test;

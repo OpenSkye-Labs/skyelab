@@ -82,6 +82,20 @@ const ROWS: &[Row] = &[
         allowed: &["small_pieces_parity_test.rs"],
     },
     Row {
+        stage: "4b command list",
+        crates: &["gpui_component", "gpui_base"],
+        names: &[
+            "command",
+            "Command",
+            "CommandState",
+            "CommandGroup",
+            "CommandItem",
+            "CommandEntry",
+            "IndexPath",
+        ],
+        allowed: &["command_list_parity_test.rs"],
+    },
+    Row {
         stage: "6a single-line text",
         crates: &["gpui_component", "gpui_base"],
         names: &["InputState", "Input"],

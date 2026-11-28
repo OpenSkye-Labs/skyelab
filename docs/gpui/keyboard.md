@@ -61,10 +61,12 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - `window.focus` sets `window.focused()` at once, not at the next frame, so when several views may take the focus in
   one draw (side chat panes on a Compare page each getting a question), "only while nothing is focused" lets the first
   one win and keeps the rest from stealing it back (`focus_new_question`).
-- To override a gpui-component widget's own key action (Command's Escape first clears the query), wrap it in a div
-  with `.capture_action::<gpui_base::actions::Cancel>` and `cx.stop_propagation()`: capture runs root-down before the
-  widget's bubble handler (`palette_view.rs`). Don't call a widget's `set_query` inside your own view's `update` when its
-  query callback updates that view: do it after the update (`show_page`).
+- To override an ancestor's key action (the dialog's Escape, on a palette page that should go back), wrap your view in
+  a div with `.capture_action::<ui::DismissDialog>` and `cx.stop_propagation()`: capture runs root-down before the
+  bubble handler (`palette_view.rs`).
+- A view whose keys live in a key context must `track_focus` on that element. A mouse-down on anything unfocusable in
+  it focuses the nearest tracked ancestor; without one inside the context that is the dialog, and the view's keys and
+  captures go dead after one click (`ui/command_list.rs`).
 - A dock panel that wraps another view (a side chat around a `ThreadView`) must return that view's focus handle from
   `Focusable`: F6 and the dock focus a panel by that handle, and a handle of the wrapper's own leaves the inner
   view's key context (`Thread`) off the dispatch path, so mod+F, Esc and the rest do nothing (`side_chat.rs`).

@@ -15,6 +15,7 @@ use gpui::{
 enum Chrome {
     Field,
     Bare,
+    BareMedium,
     BareLarge,
 }
 
@@ -51,6 +52,12 @@ impl TextField {
     /// No border, fill or control height: the box around it draws those (a search strip).
     pub fn bare(mut self) -> Self {
         self.chrome = Chrome::Bare;
+        self
+    }
+
+    /// [`Self::bare`] at the file picker's size: small text in a 32 px row, no padding.
+    pub fn bare_medium(mut self) -> Self {
+        self.chrome = Chrome::BareMedium;
         self
     }
 
@@ -134,6 +141,7 @@ impl RenderOnce for TextField {
             .map(|line| match self.chrome {
                 Chrome::Field => line.gap(px(6.)).text_size(self.size.text()),
                 Chrome::Bare => line.gap_1().h_6().px(px(8.)).py(px(2.)).text_sm(),
+                Chrome::BareMedium => line.gap(px(6.)).h_8().text_sm(),
                 Chrome::BareLarge => line.gap_2().h_11().text_base(),
             })
             .when(disabled, |line| {
