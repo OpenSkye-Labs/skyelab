@@ -93,11 +93,12 @@ impl Element for TextAreaElement {
         let mut layout = Style::default();
         layout.size.width = relative(1.).into();
         let id = window.request_measured_layout(layout, move |known, available, window, cx| {
-            let width = known.width.unwrap_or(match available.width {
-                AvailableSpace::Definite(w) => w,
-                // Sized to its content: each paragraph on one row.
-                _ => px(f32::MAX / 2.),
+            let width = known.width.or(match available.width {
+                AvailableSpace::Definite(w) => Some(w),
+                _ => None,
             });
+            // Sized to its content, it asks for no width and wraps nowhere: each paragraph on one row.
+            let wrap = width.unwrap_or(px(f32::MAX / 2.));
             let (text, area_rows) = {
                 let i = input.read(cx);
                 let a = i
@@ -106,11 +107,11 @@ impl Element for TextAreaElement {
                     .expect("a text area element draws a multi-line input");
                 (i.buffer.text().to_owned(), (a.min_rows, a.max_rows))
             };
-            let rows = rows_of(&text, width - RIGHT_MARGIN, &font, font_size, window).len();
+            let rows = rows_of(&text, wrap - RIGHT_MARGIN, &font, font_size, window).len();
             let rows = rows.clamp(area_rows.0, area_rows.1);
             // Whole device pixels, or the box snaps shorter than its rows at fractional scales.
             let height = ((line_height * rows as f32 * scale).ceil()) / scale;
-            size(width, height)
+            size(width.unwrap_or_default(), height)
         });
         (id, ())
     }

@@ -148,3 +148,5 @@ mod text_area_line_delete_test;
 mod text_area_click_wrap_test;
 #[cfg(test)]
 mod text_area_a11y_trailing_break_test;
+#[cfg(test)]
+mod text_area_flex_test;
