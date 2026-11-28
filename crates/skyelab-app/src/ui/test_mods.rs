@@ -142,3 +142,5 @@ mod toggle_disabled_regress_test;
 mod toggle_focus_regress_test;
 #[cfg(test)]
 mod toggle_keys_test;
+#[cfg(test)]
+mod text_area_line_delete_test;

@@ -226,10 +226,18 @@ pub(super) fn on_actions(
             }),
         )
         .on_action(cx.listener(|this, _: &DeleteToStart, window, cx| {
-            this.delete(Intent::Atomic, |_, at| 0..at, window, cx);
+            // In a text area the line's start; at it, the line break before it (gpui-base's rule).
+            let reach = |t: &TextInput, at| match t.line_start(at) {
+                start if start == at => t.buffer.prev_grapheme(at)..at,
+                start => start..at,
+            };
+            this.delete(Intent::Atomic, reach, window, cx);
         }))
         .on_action(cx.listener(|this, _: &DeleteToEnd, window, cx| {
-            let reach = |t: &TextInput, at| at..t.buffer.text().len();
+            let reach = |t: &TextInput, at| match t.line_end(at) {
+                end if end == at => at..t.buffer.next_grapheme(at),
+                end => at..end,
+            };
             this.delete(Intent::Atomic, reach, window, cx);
         }))
         .on_action(cx.listener(|this, _: &Cut, window, cx| {
