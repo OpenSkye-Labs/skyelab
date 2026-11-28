@@ -84,7 +84,26 @@ patching around it.
   for it. Our tags start `skyelab/notification/`; a click on any other tag runs nothing, and only the newest 100 are
   remembered.
 - Never import gpui-component's or gpui-base's spinner, clipboard, status bar or notification: `kit_boundaries_test`
-  fails on it. The command list (the palette, the file picker) is still theirs until stage 4b.
+  fails on it.
+
+## Command list (`ui/command_list.rs`)
+
+- `ui::CommandList::new(&state)` is built each frame by its owner, which keeps a `ui::CommandListState` entity. Rows
+  come in `CommandGroup`s (an optional heading) or flat `items`; each `CommandItem` is named by its label and drawn by
+  its `child`. The owner ranks the rows; the list never filters.
+- The owner owns the query field and puts it in `header` (the palette's large one) or `search(&field)` (the file
+  picker's, gpui-component's medium `Input` with a search icon), so the list's `SkyeCommandList` keys (Up, Down, Enter)
+  reach it: the field's own bindings propagate, and GPUI then tries the next binding for the key.
+- When the query changes, call `select_first()`: a redraw keeps the highlight on an item that still exists, so
+  nothing else puts it back on the best row. Escape is the dialog's (`ui::DismissDialog`); capture it to go back.
+- Rows sit in GPUI's `list` with `ListSizingBehavior::Infer` and `max_h` on the list itself (the measured height is
+  capped there, and its padding works as scroll padding). New rows go in with `ListState::splice` and the old
+  logical scroll top put back: a splice over every row moves the scroll anchor to the top, so search results landing
+  after a few Downs would scroll the highlight out of view.
+- Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
+  reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
+- Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`
+  (stage 6). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
 
 ## Windows
 
