@@ -53,14 +53,14 @@ fn capture(
             }
         })
         .collect::<Vec<Character>>();
-    // A run per line (after each line break) and per RUN characters of a line.
+    // A run per line (after each line break, so a trailing one opens an empty last line) and per RUN characters.
     let mut starts = vec![(0, false)];
     let mut line_start = 0;
-    for n in 1..characters.len() {
+    for n in 1..=characters.len() {
         if characters[n - 1].text == "\n" {
             starts.push((n, false));
             line_start = n;
-        } else if (n - line_start) % RUN == 0 {
+        } else if n < characters.len() && (n - line_start) % RUN == 0 {
             starts.push((n, true));
         }
     }
