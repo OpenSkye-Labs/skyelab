@@ -3,12 +3,12 @@
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
+use crate::ui::dock::{BasePanel, Panel};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
     Action, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, SharedString,
     Window, div, prelude::*,
 };
-use gpui_component::dock::{BasePanel, Panel, PanelEvent};
 use skyelab_browser::BrowserView;
 
 /// The dock traits every panel needs: its `panel_name` id, tab title, closability and title bar.
@@ -20,7 +20,6 @@ macro_rules! panel {
         panel!($ty, $name, closable: $closable, title_bar: $title_bar, removed: |_this, _window, _cx| {}, |$this| $title);
     };
     ($ty:ty, $name:literal, closable: $closable:literal, title_bar: $title_bar:literal, removed: |$rthis:ident, $rwindow:ident, $rcx:ident| $removed:block, |$this:ident| $title:expr) => {
-        impl EventEmitter<PanelEvent> for $ty {}
         impl BasePanel for $ty {
             fn panel_name(&self) -> &'static str {
                 $name
@@ -34,6 +33,10 @@ macro_rules! panel {
             }
         }
         impl Panel for $ty {
+            fn tab_name(&self, _: &App) -> Option<SharedString> {
+                let $this = self;
+                Some(($title).into())
+            }
             fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
                 let $this = &*self;
                 let title: SharedString = ($title).into();
@@ -279,7 +282,6 @@ pub struct AgentOwner {
 pub struct CloseBrowser;
 
 impl EventEmitter<CloseBrowser> for BrowserPanel {}
-impl EventEmitter<PanelEvent> for BrowserPanel {}
 impl BasePanel for BrowserPanel {
     fn panel_name(&self) -> &'static str {
         "Browser"
@@ -297,6 +299,9 @@ impl BasePanel for BrowserPanel {
     }
 }
 impl Panel for BrowserPanel {
+    fn tab_name(&self, cx: &App) -> Option<SharedString> {
+        Some(self.tab_title(cx))
+    }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         {
             let title = self.tab_title(cx);

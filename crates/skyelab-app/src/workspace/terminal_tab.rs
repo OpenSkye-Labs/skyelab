@@ -6,15 +6,12 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
 use crate::ui::TextField;
-use crate::ui::{Icon, h_flex};
+use crate::ui::dock::{BasePanel, Panel};
+use crate::ui::{Icon, PopupMenu, PopupMenuItem, h_flex};
+use crate::ui::{TextInput, TextInputEvent};
 use gpui::{
-    App, ClickEvent, Context, EventEmitter, Focusable as _, IntoElement, KeyBinding, SharedString,
-    Window, actions, div, prelude::*, px,
-};
-use gpui_component::{
-    dock::{BasePanel, Panel, PanelEvent},
-    input::{InputEvent, InputState},
-    menu::{PopupMenu, PopupMenuItem},
+    App, ClickEvent, Context, Focusable as _, IntoElement, KeyBinding, SharedString, Window,
+    actions, div, prelude::*, px,
 };
 
 actions!(skyelab, [CancelTerminalRename]);
@@ -58,9 +55,9 @@ impl TerminalPanel {
     /// Opens the inline rename field over the title, holding the current title.
     pub fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let title = self.tab_label();
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(title));
-        let sub = cx.subscribe_in(&input, window, |this, _, e: &InputEvent, _, cx| {
-            if matches!(e, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+        let input = cx.new(|cx| TextInput::new(window, cx).default_value(title));
+        let sub = cx.subscribe_in(&input, window, |this, _, e: &TextInputEvent, _, cx| {
+            if matches!(e, TextInputEvent::PressEnter { .. } | TextInputEvent::Blur) {
                 this.finish_rename(true, cx);
             }
         });
@@ -219,8 +216,6 @@ impl TerminalPanel {
     }
 }
 
-impl EventEmitter<PanelEvent> for TerminalPanel {}
-
 impl BasePanel for TerminalPanel {
     fn panel_name(&self) -> &'static str {
         "Terminal"
@@ -232,6 +227,9 @@ impl BasePanel for TerminalPanel {
 }
 
 impl Panel for TerminalPanel {
+    fn tab_name(&self, _: &App) -> Option<SharedString> {
+        Some(self.tab_label())
+    }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         super::tab_context_menu::tab_title(
             cx.entity_id().into(),
@@ -242,8 +240,8 @@ impl Panel for TerminalPanel {
     fn title_suffix(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         Some(self.controls(cx))
     }
-    /// The "…" menu (gpui-component always draws it, with Zoom) also holds the drawer's own controls, so it is
-    /// never a menu of one item.
+    /// The "…" menu (the dock always draws it, with Zoom) also holds the drawer's own controls, so it is never a
+    /// menu of one item.
     fn dropdown_menu(
         &mut self,
         menu: PopupMenu,

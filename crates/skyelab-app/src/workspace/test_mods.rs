@@ -242,6 +242,8 @@ mod terminal_owner_test;
 #[cfg(all(test, unix))]
 mod login_terminal_test;
 #[cfg(all(test, unix))]
+mod terminal_restore_order_test;
+#[cfg(all(test, unix))]
 mod terminal_restore_test;
 #[cfg(test)]
 mod terminal_split_test;
@@ -319,6 +321,8 @@ mod devices_toggle_test;
 #[cfg(all(test, unix))]
 mod dock_menu_test;
 #[cfg(all(test, unix))]
+mod dock_terminal_menu_test;
+#[cfg(all(test, unix))]
 mod terminal_controls_test;
 #[cfg(all(test, unix))]
 mod onboarding_docks_test;
@@ -346,3 +350,15 @@ mod palette_highlight_reset_test;
 
 #[cfg(all(test, unix))]
 mod palette_click_focus_test;
+#[cfg(all(test, unix))]
+mod dock_tab_name_test;
+#[cfg(all(test, unix))]
+mod approval_view_all_test;
+#[cfg(test)]
+mod diff_viewer_test;
+#[cfg(test)]
+mod diff_viewer_page_up_test;
+#[cfg(test)]
+mod diff_viewer_drag_out_test;
+#[cfg(test)]
+mod diff_viewer_midpoint_test;

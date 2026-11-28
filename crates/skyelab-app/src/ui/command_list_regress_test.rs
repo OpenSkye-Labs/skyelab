@@ -1,16 +1,16 @@
 use super::{CommandGroup, CommandItem, CommandList, CommandListState, ListIx};
+use super::{TextField, TextInput};
 use gpui::{
     AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
     Modifiers, MouseButton, ParentElement as _, Pixels, Render, Role, ScrollDelta, ScrollEvent,
     Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
 use gpui_base::test_support::{ElementSnapshot, snapshots};
-use gpui_component::input::{Input, InputState};
 
 struct Host {
     outer: FocusHandle,
     state: Entity<CommandListState>,
-    field: Entity<InputState>,
+    field: Entity<TextInput>,
     groups: Vec<Vec<String>>,
     ran: Vec<String>,
 }
@@ -21,7 +21,7 @@ impl Render for Host {
         let this = cx.entity().downgrade();
         let mut list = CommandList::new(&self.state)
             .max_h(px(200.))
-            .header(Input::new(&self.field).into_any_element())
+            .header(TextField::new(&self.field).into_any_element())
             .on_confirm(move |ix, _, cx| {
                 _ = this.update(cx, |h, _| {
                     let row = h.groups[ix.section][ix.row].clone();
@@ -53,7 +53,7 @@ fn open(
     let (host, vcx) = cx.add_window_view(|window, cx| Host {
         outer: cx.focus_handle(),
         state: cx.new(|_| CommandListState::new()),
-        field: cx.new(|cx| InputState::new(window, cx)),
+        field: cx.new(|cx| TextInput::new(window, cx)),
         groups,
         ran: Vec::new(),
     });

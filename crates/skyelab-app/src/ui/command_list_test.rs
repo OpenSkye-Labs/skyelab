@@ -2,19 +2,19 @@
 //! keys, pointer, scrolling, redraws and accessibility, driven by keystrokes and clicks.
 
 use super::{CommandGroup, CommandItem, CommandList, CommandListState, ListIx};
+use super::{TextField, TextInput};
 use gpui::{
     AppContext as _, Bounds, Context, Entity, IntoElement, Modifiers, ParentElement as _, Pixels,
     Render, Role, Styled as _, TestAppContext, VisualTestContext, Window, div, px,
 };
 use gpui_base::test_support::{ElementSnapshot, snapshots};
-use gpui_component::input::{Input, InputState};
 use std::{cell::RefCell, rc::Rc};
 
 type Confirmed = Rc<RefCell<Vec<ListIx>>>;
 
 struct Host {
     state: Entity<CommandListState>,
-    field: Entity<InputState>,
+    field: Entity<TextInput>,
     /// Each group: an optional heading and its rows' labels.
     groups: Vec<(Option<&'static str>, Vec<String>)>,
     confirmed: Confirmed,
@@ -26,7 +26,7 @@ impl Render for Host {
         let (confirmed, state) = (self.confirmed.clone(), self.state.clone());
         let mut list = CommandList::new(&self.state)
             .max_h(px(200.))
-            .header(Input::new(&self.field).into_any_element())
+            .header(TextField::new(&self.field).into_any_element())
             .on_confirm(move |ix, _, cx| {
                 // Picking may update the list it came from.
                 state.update(cx, |s, cx| s.select(ix, cx));
@@ -60,7 +60,7 @@ fn window<'a>(
     let log = confirmed.clone();
     let (host, vcx) = cx.add_window_view(move |window, cx| Host {
         state: cx.new(|_| CommandListState::new()),
-        field: cx.new(|cx| InputState::new(window, cx)),
+        field: cx.new(|cx| TextInput::new(window, cx)),
         groups,
         confirmed: log,
     });

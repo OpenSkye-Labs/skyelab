@@ -13,7 +13,6 @@ use gpui::{
     prelude::FluentBuilder as _, px, rems,
 };
 use gpui_base::{ScrollbarHandle, TestSupportExt as _};
-use gpui_component::input::{Input, InputState};
 use std::rc::Rc;
 
 actions!(skyelab_command_list, [SelectPrev, SelectNext, Confirm]);
@@ -296,7 +295,7 @@ pub struct CommandList {
     state: Entity<CommandListState>,
     groups: Vec<CommandGroup>,
     header: Option<AnyElement>,
-    search: Option<Entity<InputState>>,
+    search: Option<Entity<super::TextInput>>,
     footer: Option<AnyElement>,
     empty: Option<AnyElement>,
     loading: bool,
@@ -336,7 +335,7 @@ impl CommandList {
     }
 
     /// The query field at the file picker's size, a search icon before it, under the header.
-    pub fn search(mut self, field: &Entity<InputState>) -> Self {
+    pub fn search(mut self, field: &Entity<super::TextInput>) -> Self {
         self.search = Some(field.clone());
         self
     }
@@ -505,13 +504,15 @@ impl RenderOnce for CommandList {
                         .border_b_1()
                         .border_color(border)
                         .child(
-                            Input::new(&field)
+                            super::TextField::new(&field)
+                                .bare_medium()
                                 .prefix(
                                     super::Icon::new(super::SkyeIcon::SearchField)
                                         .text_color(muted),
                                 )
-                                .appearance(false)
-                                .p_0(),
+                                .when(self.loading, |f| {
+                                    f.suffix(super::Spinner::new().size(rems(1.)).color(muted))
+                                }),
                         ),
                 )
             })

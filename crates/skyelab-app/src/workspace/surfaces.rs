@@ -7,12 +7,12 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Kbd;
 use crate::ui::SkyeIcon;
+use crate::ui::dock::{BasePanel, Panel, PanelControl};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
-    Action, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding,
-    Render, Subscription, Window, actions, div, prelude::*,
+    Action, App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
+    Subscription, Window, actions, div, prelude::*,
 };
-use gpui_component::dock::{BasePanel, Panel, PanelControl, PanelEvent};
 
 actions!(
     skyelab,
@@ -101,8 +101,6 @@ impl SurfacesPanel {
     }
 }
 
-impl EventEmitter<PanelEvent> for SurfacesPanel {}
-
 impl BasePanel for SurfacesPanel {
     fn panel_name(&self) -> &'static str {
         "Surfaces"
@@ -113,6 +111,9 @@ impl BasePanel for SurfacesPanel {
 }
 
 impl Panel for SurfacesPanel {
+    fn tab_name(&self, _: &App) -> Option<gpui::SharedString> {
+        Some("Open a surface".into())
+    }
     // T3's "+" that opens this list.
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::workspace::tab_context_menu::tab_title(
@@ -264,19 +265,11 @@ impl Render for SurfacesPanel {
 impl Workspace {
     /// How many tabs the right dock holds (Open a surface counts as one).
     pub(super) fn right_tab_count(&self, cx: &App) -> usize {
-        let mut n = 0;
-        if let Some(layout) = self
+        let group = self
             .dock
             .read(cx)
-            .layout(gpui_component::dock::DockPlacement::Right)
-        {
-            layout.root().walk(&mut |node| {
-                if let gpui_component::dock::PaneRef::Tabs { panels, .. } = node.kind() {
-                    n += panels.len();
-                }
-            });
-        }
-        n
+            .tabs(crate::ui::dock::DockPlacement::Right);
+        group.map_or(0, |g| g.panels.len())
     }
 
     pub(super) fn surface_actions(

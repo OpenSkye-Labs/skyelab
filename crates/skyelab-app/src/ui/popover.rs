@@ -3,12 +3,13 @@
 
 use super::menu::POPUP_PRIORITY;
 use super::menu_render::popover_surface;
+use super::popup_place::popup_place;
 use super::v_flex;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Context, Edges, ElementId, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement as _, Pixels,
-    Point, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled, Task,
-    Window, actions, anchored, canvas, deferred, div, point, prelude::FluentBuilder as _, px,
+    Anchor, AnyElement, App, Bounds, Context, ElementId, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyBinding, MouseButton, ParentElement as _, Pixels, Point, RenderOnce, Role,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Task, Window, actions, canvas,
+    deferred, div, point, prelude::FluentBuilder as _, px,
 };
 use std::{rc::Rc, time::Duration};
 
@@ -64,18 +65,17 @@ fn host(
                 .left_0(),
         )
         .when_some(content, |d, content| {
-            let corner = position(anchor, Bounds::new(Point::default(), bounds.size), offset);
+            // Relative to the placer, which flows right below the trigger.
+            let trigger = Bounds::new(point(px(0.), -bounds.size.height), bounds.size);
+            let corner = position(anchor, trigger, offset);
             d.child(
-                div().absolute().top_0().left_0().size_0().child(
-                    deferred(
-                        anchored()
-                            .anchor(anchor)
-                            .offset(corner)
-                            .snap_to_window_with_margin(Edges::all(WINDOW_MARGIN))
-                            .child(div().occlude().child(content)),
-                    )
-                    .with_priority(POPUP_PRIORITY),
-                ),
+                deferred(popup_place(
+                    anchor,
+                    corner,
+                    WINDOW_MARGIN,
+                    div().occlude().child(content),
+                ))
+                .with_priority(POPUP_PRIORITY),
             )
         })
 }
@@ -243,7 +243,10 @@ impl RenderOnce for Popover {
                         .menu
                         .as_ref()
                         .is_some_and(|m| m.read(cx).chain_contains(e.position, cx));
-                    if !in_menu && !outside.read(cx).bounds.contains(&e.position) {
+                    if !in_menu
+                        && !super::on_field_menu(e.position, cx)
+                        && !outside.read(cx).bounds.contains(&e.position)
+                    {
                         outside.update(cx, |s, cx| s.set_open(false, window, cx));
                     }
                 })

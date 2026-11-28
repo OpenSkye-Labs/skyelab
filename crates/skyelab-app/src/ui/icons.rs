@@ -63,6 +63,7 @@ icons! {
     CircleDot => "circle-dot",
     CircleUser => "circle-user",
     CircleX => "circle-x",
+    Clear => "clear",
     ClipboardList => "clipboard-list",
     Clock => "clock",
     Close => "close",
@@ -74,6 +75,7 @@ icons! {
     // ui::CopyButton only: the glyphs it drew under gpui-component, kept for look parity.
     CopyButton => "copy-button",
     CopyButtonDone => "copy-button-done",
+    Ellipsis => "ellipsis",
     Expand => "expand",
     ExternalLink => "external-link",
     File => "file",

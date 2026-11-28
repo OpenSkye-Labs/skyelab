@@ -11,7 +11,6 @@ use gpui::{
     ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, actions,
     div, prelude::*, px,
 };
-use gpui_component::input::{InputEvent, InputState};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -46,7 +45,7 @@ pub(in crate::workspace) type OnPick = Rc<dyn Fn(PathBuf, bool, &mut Window, &mu
 
 pub(in crate::workspace) struct FilePicker {
     state: Entity<CommandListState>,
-    field: Entity<InputState>,
+    field: Entity<ui::TextInput>,
     /// Until the folder's files are listed.
     loading: bool,
     pub(in crate::workspace) files: Arc<Vec<String>>,
@@ -90,17 +89,13 @@ pub(in crate::workspace) fn open(
     cx: &mut App,
 ) -> Entity<FilePicker> {
     let state = cx.new(|_| CommandListState::new());
-    let field = cx.new(|cx| {
-        let mut f = InputState::new(window, cx).placeholder("Search files");
-        f.set_loading(true, window, cx);
-        f
-    });
+    let field = cx.new(|cx| ui::TextInput::new(window, cx).placeholder("Search files"));
     let picker = cx.new(|cx| {
         let sub = cx.subscribe_in(
             &field,
             window,
-            |p: &mut FilePicker, field, e: &InputEvent, _, cx| {
-                if matches!(e, InputEvent::Change) {
+            |p: &mut FilePicker, field, e: &ui::TextInputEvent, _, cx| {
+                if matches!(e, ui::TextInputEvent::Change) {
                     let query = field.read(cx).value().to_string();
                     p.rank(query, cx);
                     p.state.update(cx, |s, cx| s.select_first(cx));
@@ -132,10 +127,9 @@ pub(in crate::workspace) fn open(
     window
         .spawn(cx, async move |cx| {
             let files = list.await;
-            let _ = weak.update_in(cx, |p, window, cx| {
+            let _ = weak.update_in(cx, |p, _, cx| {
                 p.files = Arc::new(files);
                 p.loading = false;
-                p.field.update(cx, |f, cx| f.set_loading(false, window, cx));
                 let query = p.field.read(cx).value().to_string();
                 p.rank(query, cx);
             });

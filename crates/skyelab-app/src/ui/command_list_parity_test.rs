@@ -1,6 +1,7 @@
 //! Own UI kit, stage 4b (.agent/plans/2026-11-29-own-ui-kit-command-list.md), criterion 1: our command list takes the
 //! same room as gpui-component's `Command` with the same content, drawn side by side at the app's 14 px rem.
 
+use super::TextInput;
 use super::{CommandGroup, CommandItem, CommandList, CommandListState};
 use gpui::{
     AnyElement, AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement,
@@ -9,7 +10,6 @@ use gpui::{
 };
 use gpui_base::test_support::snapshots;
 use gpui_component::command as theirs;
-use gpui_component::input::InputState;
 
 fn sel(name: String) -> &'static str {
     Box::leak(name.into_boxed_str())
@@ -126,7 +126,7 @@ fn chrome(side: &'static str, case: usize, part: &'static str) -> AnyElement {
 struct Pairs {
     theirs: Vec<Entity<theirs::CommandState>>,
     ours: Vec<Entity<CommandListState>>,
-    fields: Vec<Entity<InputState>>,
+    fields: Vec<Entity<TextInput>>,
 }
 
 impl Pairs {
@@ -138,10 +138,9 @@ impl Pairs {
         };
         for (_, case) in CASES {
             let state = cx.new(|cx| theirs::CommandState::new(window, cx));
-            let field = cx.new(|cx| InputState::new(window, cx).placeholder("Search files"));
+            let field = cx.new(|cx| TextInput::new(window, cx).placeholder("Search files"));
             if case.loading {
                 state.update(cx, |s, cx| s.set_loading(true, window, cx));
-                field.update(cx, |f, cx| f.set_loading(true, window, cx));
             }
             pairs.theirs.push(state);
             pairs.ours.push(cx.new(|_| CommandListState::new()));
@@ -183,7 +182,7 @@ fn their_list(state: &Entity<theirs::CommandState>, n: usize, case: Case) -> Any
 
 fn our_list(
     state: &Entity<CommandListState>,
-    field: &Entity<InputState>,
+    field: &Entity<TextInput>,
     n: usize,
     case: Case,
 ) -> AnyElement {

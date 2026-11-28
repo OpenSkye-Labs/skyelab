@@ -7,6 +7,7 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::dock::{BasePanel, Panel};
 use crate::ui::{h_flex, v_flex};
 use crate::workspace::thread_find::{
     CloseFind, Find, FindInThread, FindNext, FindPrevious, find_bar, open_bar,
@@ -16,10 +17,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, ObjectFit,
     SharedString, Task, Window, div, img, prelude::*,
 };
-use gpui_component::{
-    dock::{BasePanel, Panel, PanelEvent},
-    input::{Editor, EditorState, Position},
-};
+use gpui_component::input::{Editor, EditorState, Position};
 use skyelab_core::files::Preview;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -308,8 +306,6 @@ pub(in crate::workspace) fn image(full: &Path) -> anyhow::Result<Arc<gpui::Image
     };
     Ok(Arc::new(gpui::Image::from_bytes(format, bytes)))
 }
-
-impl EventEmitter<PanelEvent> for PreviewPanel {}
 impl EventEmitter<OpenInEditor> for PreviewPanel {}
 
 impl BasePanel for PreviewPanel {
@@ -333,6 +329,9 @@ impl BasePanel for PreviewPanel {
 }
 
 impl Panel for PreviewPanel {
+    fn tab_name(&self, _: &App) -> Option<SharedString> {
+        Some(self.title_text())
+    }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::workspace::tab_context_menu::tab_title(
             cx.entity_id().into(),

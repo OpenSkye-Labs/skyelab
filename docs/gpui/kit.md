@@ -66,8 +66,43 @@ patching around it.
   toggles it, a press outside or Escape closes it. `ui::HoverCard` opens after its open delay on hover and stays
   while the pointer is on the trigger or the card.
 - GPUI has no `aria_disabled`: wrap the element last with `a11y_disabled(el, disabled)` (`ui/a11y_disabled.rs`).
-- Never import gpui-component's or gpui-base's menu, popover or hover card: `kit_boundaries_test` fails on it. The
-  one exception is `workspace/terminal_tab.rs`, which fills the "…" menu gpui-component's dock draws (stage 5).
+- Never import gpui-component's or gpui-base's menu, popover or hover card: `kit_boundaries_test` fails on it.
+
+## Dock (`ui/dock/`)
+
+- One entity, `ui::dock::DockArea`, for the one shape SkyeLab has: a center plus a left, right and bottom dock, one
+  tab group each, nothing dragged between them. `area.rs` holds panels, shown tabs, open docks, zoom and the lock;
+  `resize.rs` the sizes; `group.rs` draws the structure and has the renderer traits; `Skin` is the look. The app imports
+  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`). The resize
+  handle element is still gpui-base's (stage 5c).
+- A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
+  `ui::PopupMenu`, `zoom_control`, `title_bar`) and is installed with `ui::dock::panel_handle(entity)`.
+- `set_active` arrives on the next tick, net of everything one update did, because a native webview shown and hidden
+  in one update flashes. A removed panel hears `on_removed` instead, and a focus move made there is kept; otherwise
+  the focus follows to the tab that shows next. Only a tab click moves the focus: adding, selecting and toggling
+  never do, so an agent opening a browser tab can't take the keys from the composer.
+- A group gets its `TabGroupRenderer` once and keeps it, because it holds the tab bar's scroll: one made per render
+  snaps a wheeled bar back, one shared by groups scrolls their bars together.
+- Each group is a `RenderOnce` component, not built inside `DockArea::render`: GPUI renders it once that returns, so a
+  panel's title, toolbar, `focus_handle` and `closable` may read the dock while it draws. `closable` and `zoomable`
+  are also asked while a close or a zoom updates the dock, so a panel must not read the dock there yet (none does). Built inline it panics ("cannot read … while it is already being updated").
+- Groups are drawn by one entity, so anything keyed by element id carries the group's placement
+  (`("tab-panel", placement)`), or two groups share a menu's open state.
+- The "…" menu's Zoom and Close are sent as `ToggleZoom` / `ClosePanel` from the shown panel's focus handle, so a
+  panel's own handler (an unsaved preview) runs before the group's. A locked dock (the workspace's) offers no Close.
+- Sizes follow gpui-component's, so the app looks the same: the toolbar buttons are 1.25 rem (the app's rem is under
+  16 px, so a pixel size moves them), tabs 32 px. `dock_engine_parity_test` draws gpui-base's
+  engine under gpui-component's skin beside ours at a 14 px rem; stage 8 retires it with those crates.
+
+## Diff viewer (`workspace/diff_viewer.rs`, `workspace/diff_viewer_select.rs`)
+
+- A whole change to read is a `DiffViewer` entity (`DiffViewer::new(path, lines, breaks, cx)`; the approval's View all):
+  the approval card's rows (`diff_view::row_frame`), every line, nothing folded, only the rows in view built. Give it a
+  bounded height and the focus.
+- Keys live in the `SkyeDiff` context: arrows, Page Up / Down, Home, End, select all, copy. Copy gives code alone,
+  tabs as tabs.
+- Syntax is parsed in the background, each MultiEdit edit on its own, lines over 1,000 bytes not at all.
+- Never import gpui-component's `diff`: `kit_boundaries_test` fails on it. Markdown is still theirs until stage 7b.
 
 ## Small pieces (`ui/spinner.rs`, `ui/copy_button.rs`, `ui/status_bar.rs`, `ui/toast.rs`)
 
@@ -107,6 +142,34 @@ patching around it.
   reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
 - Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`
   (stage 6) with its search glyph (`SkyeIcon::SearchField`, kept only for that field's look; use `Search` elsewhere). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
+
+## Text input (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
+
+- A one-line field is a `ui::TextInput` entity (`TextInput::new(window, cx).placeholder(..)`) drawn by
+  `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
+  or `Input`: `kit_boundaries_test` fails on it. Text areas, the composer and the code editor are still theirs
+  (stages 6b to 6d).
+- `text_edit::Buffer` holds the text, selection, composition and undo with no GPUI types; test editing rules there.
+  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` (line breaks and tabs dropped,
+  64 KiB at most). `bounds_for_range` answers from the last frame even right after an edit: the input method asks
+  before the next frame, and `None` puts its window at the screen's corner.
+- Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
+  both sets are tested on any host). A binding that should reach a field names that context; `Input` is
+  gpui-component's text areas. A test that presses editing keys calls `ui::bind_keys`.
+- Enter emits `PressEnter` and propagates; Escape only ends a composition and propagates; Backspace and Left at the
+  start, Right at the end and Copy with nothing selected propagate (the window's text selection copies then).
+- A surface that closes on `on_mouse_down_out` and can hold a field skips presses for which `ui::on_field_menu`
+  is true: the field's right-click menu hangs outside it (`popover.rs`, `details_panel.rs`, `composer_picker.rs`).
+- A press on a control inside the field (the ×) calls `window.prevent_default()` on mouse-down, or GPUI focuses
+  whatever focusable holds the field.
+- A composition's marked steps emit no `Change`; its commit, unmark or Escape emits one when the text differs from
+  before it began, so lists never filter on half-typed Pinyin. `set_value` emits no `Change` and clears undo. `Blur` is what Settings and the tab rename save on, so the field's own
+  right-click menu taking the focus is not a blur (`blur_held`).
+- A mouse-down handler that moves the focus (opening a menu) calls `window.prevent_default()`: GPUI focuses the
+  pressed `track_focus` element after the handler and would take it back.
+- The input is a view of its own and never notifies from layout or paint; a blink notifies only it.
+- A drag listens on the window (`window.on_mouse_event` in paint), so it goes on outside the field.
+- A selection is filled as a path: a quad antialiases fractional edges differently from gpui-component's text areas.
 
 ## Windows
 

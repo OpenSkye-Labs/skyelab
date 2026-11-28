@@ -61,7 +61,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   inside it notifies. Uncached ancestors don't refresh anything. So the cache boundary goes on the expensive part,
   with no cached view above it that a frequent notifier also sits under. Zed works the same way: its panes aren't
   cached views, so an editor's caret blink re-renders the pane but not the cached views beside it.
-- gpui-component's skin draws every dock panel cached (`render_active_panel` in its `tab_panel.rs`). The center's
+- Our dock skin draws every dock panel cached (`render_active_panel` in `ui/dock/tabs.rs`, as gpui-component's did). The center's
   thread page has a frequent notifier, the composer: gpui-base's text area is a view of its own (`InputBaseState`
   is `Render`) and notifies on each caret blink phase. With `Center` cached, each blink missed the cache and
   rebuilt every visible timeline row, and a cached timeline view under it didn't help (measured on branch
@@ -73,6 +73,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   frames, 4,902 to 266 timeline rows, 0 rows in the seconds the caret blinks. Tests: `blink_redraw_test.rs`, `side_chat_blink_test.rs`.
 - The list inside `TimelineView` notifies `TimelineView` on a wheel scroll (the view that drew it), not `ThreadView`.
   Whatever reads the scroll position each frame (the minimap's current tick) is drawn by `TimelineView` too.
+- `Window::focus` refreshes the window, and a refreshing window misses every cached view. A redraw test that means
+  to prove a cache holds must not move the focus on the way (select a dock tab with `select_panel`, not a click), and
+  asserts that the changed view rendered exactly once, or a view that never redraws passes too (`dock_redraw_test.rs`).
 - Subscriptions to a view that can close live in a map keyed by its `EntityId` and are removed when it closes. A
   one-shot wait removes its own `Subscription` once it fires.
 
