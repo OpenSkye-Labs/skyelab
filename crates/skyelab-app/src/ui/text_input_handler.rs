@@ -1,6 +1,6 @@
 //! The platform's side of the text input: typed text and input method composition, in UTF-16 offsets.
 
-use super::text_edit::{Intent, bytes_of_utf16, fit};
+use super::text_edit::{Intent, bytes_of_utf16, fit, fit_lines};
 use super::text_input::TextInput;
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window};
 use std::ops::Range;
@@ -49,9 +49,21 @@ impl EntityInputHandler for TextInput {
         if self.is_disabled() {
             return;
         }
+        let swallowed = self
+            .area
+            .as_mut()
+            .map(|a| std::mem::take(&mut a.swallow_newline));
+        if swallowed == Some(true) && matches!(text, "\n" | "\r" | "\r\n") {
+            return;
+        }
         let range = self.target(range);
         if self.buffer.marked().is_some() {
-            self.buffer.commit(range, &fit(text));
+            let text = if self.is_multi_line() {
+                fit_lines(text)
+            } else {
+                fit(text)
+            };
+            self.buffer.commit(range, &text);
             self.end_composition(window, cx);
         } else {
             self.edit(range, text, Intent::Typing, window, cx);
@@ -70,7 +82,11 @@ impl EntityInputHandler for TextInput {
             return;
         }
         let range = self.target(range);
-        let new = fit(new_text);
+        let new = if self.is_multi_line() {
+            fit_lines(new_text)
+        } else {
+            fit(new_text)
+        };
         let caret = new_selected_range.map(|r| bytes_of_utf16(&new, &r));
         if self.composing_from.is_none() {
             self.composing_from = Some(self.buffer.text().to_owned());
@@ -89,6 +105,10 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         // Asked right after an edit, before the next frame: the last frame's line is the best place known.
+        if let Some(area) = &self.area {
+            let lines = area.lines.as_ref()?;
+            return Some(lines.range_bounds(&bytes_of_utf16(&lines.text, &range_utf16)));
+        }
         let layout = self.layout.as_ref()?;
         Some(layout.range_bounds(&bytes_of_utf16(&layout.text, &range_utf16)))
     }
@@ -99,6 +119,14 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
+        if let Some(area) = &self.area {
+            let lines = area.lines.as_ref()?;
+            let fresh = lines.text == self.buffer.text() && lines.bounds.contains(&point);
+            return fresh.then(|| {
+                self.buffer
+                    .to_utf16(self.buffer.snap(lines.offset_at(point).0))
+            });
+        }
         let layout = self.layout.as_ref()?;
         (layout.text == self.buffer.text() && layout.bounds.contains(&point)).then(|| {
             self.buffer

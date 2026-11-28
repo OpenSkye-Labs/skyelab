@@ -45,10 +45,14 @@ actions!(
 );
 
 pub(crate) const KEY_CONTEXT: &str = "SkyeTextInput";
+/// A text area's element context, and the predicate its own keys bind in.
+pub(super) const AREA_KEY_CONTEXT: &str = "SkyeTextInput multi_line";
+pub(crate) const AREA_CONTEXT: &str = "SkyeTextInput && multi_line";
 
 pub(super) fn bind_keys(cx: &mut App) {
-    let keys = bindings(cfg!(target_os = "macos"));
-    cx.bind_keys(keys);
+    let mac = cfg!(target_os = "macos");
+    cx.bind_keys(bindings(mac));
+    cx.bind_keys(super::text_area_keys::bindings(mac));
 }
 
 /// The keys on macOS (`mac`) or elsewhere; a parameter so tests load both on any host.
@@ -166,7 +170,20 @@ impl TextInput {
         self.selected_text().is_some()
     }
 
-    fn enter(&mut self, secondary: bool, shift: bool, cx: &mut Context<Self>) {
+    fn enter(&mut self, secondary: bool, shift: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(area) = self.area.as_mut() {
+            if self.buffer.marked().is_some() {
+                // The input method's Enter confirms the composition; it sends nothing.
+                return self.end_composition(window, cx);
+            }
+            if !secondary && (shift || !area.submit_on_enter) {
+                self.edit(self.buffer.range(), "\n", Intent::Typing, window, cx);
+                // A line break closes the typing run it ends, as gpui-component's text areas did.
+                self.buffer.end_step();
+                return cx.emit(TextInputEvent::PressEnter { secondary, shift });
+            }
+            area.swallow_newline = true;
+        }
         self.buffer.end_step();
         // A dialog's confirm, a picker's choice: whoever binds Enter outside the field still gets it.
         cx.propagate();
@@ -236,9 +253,9 @@ pub(super) fn on_actions(
             let changed = this.buffer.redo();
             this.edited(changed, window, cx);
         }))
-        .on_action(cx.listener(|this, _: &Enter, _, cx| this.enter(false, false, cx)))
-        .on_action(cx.listener(|this, _: &SecondaryEnter, _, cx| this.enter(true, false, cx)))
-        .on_action(cx.listener(|this, _: &ShiftEnter, _, cx| this.enter(false, true, cx)))
+        .on_action(cx.listener(|this, _: &Enter, w, cx| this.enter(false, false, w, cx)))
+        .on_action(cx.listener(|this, _: &SecondaryEnter, w, cx| this.enter(true, false, w, cx)))
+        .on_action(cx.listener(|this, _: &ShiftEnter, w, cx| this.enter(false, true, w, cx)))
         .on_action(cx.listener(|this, _: &Escape, window, cx| {
             if this.buffer.marked().is_some() {
                 this.end_composition(window, cx);
@@ -271,9 +288,11 @@ pub(super) fn on_actions(
     .on_action(cx.listener(|this, _: &WordRight, window, cx| {
         this.go(this.buffer.next_word(this.buffer.head()), false, window, cx);
     }))
-    .on_action(cx.listener(|this, _: &Home, window, cx| this.go(0, false, window, cx)))
+    .on_action(cx.listener(|this, _: &Home, window, cx| {
+        this.go(this.line_start(this.buffer.head()), false, window, cx);
+    }))
     .on_action(cx.listener(|this, _: &End, window, cx| {
-        this.go(this.buffer.text().len(), false, window, cx);
+        this.go(this.line_end(this.buffer.head()), false, window, cx);
     }))
     .on_action(cx.listener(|this, _: &SelectLeft, window, cx| {
         this.go(
@@ -297,9 +316,11 @@ pub(super) fn on_actions(
     .on_action(cx.listener(|this, _: &SelectWordRight, window, cx| {
         this.go(this.buffer.next_word(this.buffer.head()), true, window, cx);
     }))
-    .on_action(cx.listener(|this, _: &SelectHome, window, cx| this.go(0, true, window, cx)))
+    .on_action(cx.listener(|this, _: &SelectHome, window, cx| {
+        this.go(this.line_start(this.buffer.head()), true, window, cx);
+    }))
     .on_action(cx.listener(|this, _: &SelectEnd, window, cx| {
-        this.go(this.buffer.text().len(), true, window, cx);
+        this.go(this.line_end(this.buffer.head()), true, window, cx);
     }))
     .on_action(cx.listener(|this, _: &SelectAll, window, cx| this.select_all(window, cx)))
     .on_action(

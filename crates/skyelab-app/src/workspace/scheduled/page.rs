@@ -9,7 +9,6 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, SharedString, Subscription,
     Window,
 };
-use gpui_component::input::{InputEvent, TextareaState};
 use skyelab_agent::Mode;
 use skyelab_core::AccountsConfig;
 use skyelab_store::Project;
@@ -36,7 +35,7 @@ pub(crate) struct Row {
 pub(crate) struct Editor {
     pub draft: Draft,
     pub title: Entity<TextInput>,
-    pub prompt: Entity<TextareaState>,
+    pub prompt: Entity<TextInput>,
     pub value: Entity<TextInput>,
     pub model: Entity<TextInput>,
     pub error: Option<SharedString>,
@@ -140,7 +139,7 @@ impl ScheduledPage {
             };
         let prompt = draft.prompt.clone();
         let prompt = cx.new(|cx| {
-            let mut state = TextareaState::new(window, cx)
+            let mut state = TextInput::new(window, cx)
                 .auto_grow(3, 8)
                 .placeholder("What should the agent do each time this runs?");
             state.set_value(prompt, window, cx);
@@ -162,7 +161,7 @@ impl ScheduledPage {
                 clear(this, *e == TextInputEvent::Change, cx)
             }),
             cx.subscribe(&prompt, move |this, _, e, cx| {
-                clear(this, matches!(e, InputEvent::Change), cx)
+                clear(this, *e == TextInputEvent::Change, cx)
             }),
             cx.subscribe(&value, move |this, _, e, cx| {
                 clear(this, *e == TextInputEvent::Change, cx)

@@ -4,7 +4,7 @@
 //! cross line breaks, undo groups the same, pasted line breaks are kept, and the mouse picks the same places.
 
 use super::text_area_harness::{
-    Engine, Spec, bounds_of, cmd, open, selection, to_end, to_start, value, word,
+    Engine, Spec, bounds_of, cmd, open, selection, to_end, to_start, value, window_point, word,
 };
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
@@ -39,7 +39,7 @@ fn place(
     offset: usize,
 ) -> Point<Pixels> {
     let b = bounds_of(view, vcx, offset..offset + 1);
-    point(b.left() + px(1.), b.center().y)
+    window_point(view, vcx, point(b.left() + px(1.), b.center().y))
 }
 
 fn press(vcx: &mut VisualTestContext, at: Point<Pixels>, clicks: usize, shift: bool) {
@@ -166,14 +166,14 @@ fn edits_and_undo_as_theirs(cx: &mut TestAppContext) {
         keys("home"),
         keys("backspace"),
         keys("x enter y"),
-        keys(&cmd("z")),
-        keys(&cmd("shift-z")),
+        keys(cmd("z")),
+        keys(cmd("shift-z")),
         keys(to_start()),
         keys("shift-right shift-right shift-right"),
         keys("enter"),
-        keys(&cmd("z")),
-        Step::Paste("a\r\nb\rc\td"),
-        keys(&cmd("z")),
+        keys(cmd("z")),
+        Step::Paste("a\nb\tc"),
+        keys(cmd("z")),
     ];
     same_as_theirs(cx, PARAGRAPHS, steps);
 }

@@ -41,7 +41,8 @@ fn a_point_on_the_third_row_names_its_character(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx, Spec::new(Engine::Ours, "one\ntwo\nthree"));
     let input = ours(&view, vcx);
     let t = bounds_of(&view, vcx, 8..9);
-    let at = point(t.left() + px(1.), t.center().y);
+    let at =
+        super::text_area_harness::window_point(&view, vcx, point(t.left() + px(1.), t.center().y));
     let whole = super::text_area_harness::box_bounds(vcx);
     let index = vcx
         .update(|window, cx| input.update(cx, |i, cx| i.character_index_for_point(at, window, cx)));

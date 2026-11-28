@@ -91,6 +91,25 @@ pub mod syntax;
 mod terminal_colors_test;
 #[cfg(test)]
 mod tests;
+mod text_area;
+#[cfg(test)]
+mod text_area_a11y_test;
+mod text_area_element;
+#[cfg(test)]
+mod text_area_harness;
+#[cfg(test)]
+mod text_area_ime_test;
+mod text_area_keys;
+#[cfg(test)]
+mod text_area_keys_test;
+#[cfg(test)]
+mod text_area_look_test;
+#[cfg(test)]
+mod text_area_parity_test;
+#[cfg(test)]
+mod text_area_passed_keys_test;
+#[cfg(test)]
+mod text_area_scroll_test;
 mod text_edit;
 #[cfg(test)]
 mod text_edit_tests;
@@ -142,6 +161,7 @@ mod text_input_scroll_test;
 mod text_input_select_end_scroll_test;
 #[cfg(test)]
 mod text_input_undo_test;
+mod text_wrap;
 pub mod theme;
 mod theme_bridge;
 #[cfg(test)]

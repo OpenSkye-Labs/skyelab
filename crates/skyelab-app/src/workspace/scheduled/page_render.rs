@@ -14,7 +14,6 @@ use gpui::{
     AnyElement, Context, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
     Window, div, prelude::*,
 };
-use gpui_component::input::Textarea;
 use skyelab_agent::Mode;
 use skyelab_core::schedule::Schedule;
 
@@ -252,8 +251,8 @@ impl ScheduledPage {
             )
             .child(field(
                 "Prompt",
-                Textarea::new(&e.prompt)
-                    .aria_label("Task prompt")
+                TextField::new(&e.prompt)
+                    .accessibility_label("Task prompt")
                     .into_any_element(),
             ))
             .child(

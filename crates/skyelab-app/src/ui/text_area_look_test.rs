@@ -30,16 +30,23 @@ fn texts() -> Vec<String> {
 /// The places a test compares, relative to the box: every line's first and last character, a selection over two
 /// rows and the caret at the end.
 fn places(text: &str) -> Vec<std::ops::Range<usize>> {
-    let mut out = vec![text.len()..text.len()];
+    // An empty field has no text to place (theirs answers its element origin): its box is compared. Theirs lays
+    // out only the rows in view, so places past the sixth row (the maximum) are left out.
+    let in_view = text.split('\n').count() <= 6;
+    let mut out = if text.is_empty() || !in_view {
+        vec![]
+    } else {
+        std::iter::once(text.len()..text.len()).collect()
+    };
     let mut start = 0;
-    for line in text.split('\n') {
+    for line in text.split('\n').take(6) {
         if !line.is_empty() {
             out.push(start..start + 1);
             out.push(start + line.len() - 1..start + line.len());
         }
         start += line.len() + 1;
     }
-    if text.len() > 6 {
+    if text.len() > 6 && in_view {
         out.push(2..text.len() - 2);
     }
     out
@@ -100,18 +107,21 @@ fn past_the_maximum_it_scrolls_to_the_caret_as_theirs(cx: &mut TestAppContext) {
     let text = lines(10);
     for engine in [Engine::Theirs, Engine::Ours] {
         let (view, vcx) = open(cx, Spec::new(engine, &text));
-        let whole = box_bounds(vcx);
+        vcx.simulate_keystrokes(to_start());
+        let first = bounds_of(&view, vcx, 0..1);
+        // Places are from the top of the rows in view; six rows show (the maximum).
+        let shown = first.size.height * 6.;
         vcx.simulate_keystrokes(to_end());
         let caret = bounds_of(&view, vcx, text.len()..text.len());
         assert!(
-            whole.contains(&caret.origin) && whole.contains(&caret.bottom_left()),
-            "{engine:?}: caret {caret:?} inside {whole:?}"
+            caret.top() >= Pixels::ZERO && caret.bottom() <= shown,
+            "{engine:?}: caret {caret:?} inside the {shown:?} in view"
         );
         vcx.simulate_keystrokes(to_start());
-        let first = bounds_of(&view, vcx, 0..1);
-        assert!(
-            first.top() > whole.top() && first.top() < whole.top() + first.size.height,
-            "{engine:?}: the first row is back at the top: {first:?} in {whole:?}"
+        assert_eq!(
+            bounds_of(&view, vcx, 0..1),
+            first,
+            "{engine:?}: back at the top"
         );
     }
 }

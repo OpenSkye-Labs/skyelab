@@ -22,6 +22,12 @@ pub fn on_field_menu(at: Point<Pixels>, cx: &App) -> bool {
 
 impl TextInput {
     fn offset_at(&self, at: Point<Pixels>) -> usize {
+        if let Some(area) = &self.area {
+            return match area.lines.as_ref().filter(|l| l.text == self.buffer.text()) {
+                Some(lines) => self.buffer.snap(lines.offset_at(at).0),
+                None => self.buffer.head(),
+            };
+        }
         let Some(layout) = self.layout.as_ref() else {
             return 0;
         };
@@ -54,7 +60,10 @@ impl TextInput {
         self.selecting = true;
         self.word = None;
         match event.click_count {
-            3.. => self.buffer.select(0, self.buffer.text().len()),
+            3.. => {
+                let (start, end) = (self.line_start(at), self.line_end(at));
+                self.buffer.select(start, end);
+            }
             2 => {
                 let word = self.buffer.word_at(at);
                 self.buffer.select(word.start, word.end);
@@ -94,10 +103,18 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let delta = event.delta.pixel_delta(window.line_height());
+        if let Some(area) = &self.area {
+            // A scroll that moves nothing here is the page's.
+            if area.scroll.set_y(area.scroll.y() - delta.y) {
+                cx.stop_propagation();
+                cx.notify();
+            }
+            return;
+        }
         let Some(layout) = self.layout.as_ref() else {
             return;
         };
-        let delta = event.delta.pixel_delta(window.line_height());
         let x = layout.clamp_scroll(self.scroll_x + delta.x);
         // A scroll that moves nothing here is the page's.
         if x != self.scroll_x {

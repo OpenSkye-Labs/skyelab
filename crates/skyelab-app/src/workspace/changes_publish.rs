@@ -15,7 +15,6 @@ use crate::ui::{h_flex, v_flex};
 use anyhow::{Context as _, Result, bail};
 use gpui::Focusable as _;
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
-use gpui_component::{Sizable as _, input::Textarea};
 use skyelab_core::AccountsConfig;
 use skyelab_git::GitHub;
 use std::path::PathBuf;
@@ -349,9 +348,9 @@ impl ChangesView {
                     .gap_2()
                     .child(
                         div().flex_1().child(
-                            Textarea::new(&self.commit_message)
+                            TextField::new(&self.commit_message)
                                 .small()
-                                .aria_label("Commit message"),
+                                .accessibility_label("Commit message"),
                         ),
                     )
                     .children(self.generate_button(Gen::Commit, cx)),
@@ -424,9 +423,9 @@ impl ChangesView {
                             )),
                     )
                     .child(
-                        Textarea::new(&self.pr_body)
+                        TextField::new(&self.pr_body)
                             .small()
-                            .aria_label("Pull request description"),
+                            .accessibility_label("Pull request description"),
                     ),
             })
             .children(self.publish_error.clone().map(|e| {

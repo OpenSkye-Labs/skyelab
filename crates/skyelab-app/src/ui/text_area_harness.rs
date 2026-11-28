@@ -7,7 +7,7 @@ use crate::ui::{self, Size, TextField, TextInput, TextInputEvent};
 use gpui::{
     AnyElement, AppContext as _, Bounds, Context, Entity, EntityInputHandler as _, Focusable as _,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Pixels, Render,
-    Styled as _, Subscription, TestAppContext, VisualTestContext, Window, div, px,
+    Styled as _, Subscription, TestAppContext, VisualTestContext, Window, div, point, px,
 };
 use gpui_component::Sizable as _;
 use gpui_component::input::{Textarea, TextareaState};
@@ -102,7 +102,7 @@ impl Render for Area {
             .id("area-parent")
             .key_context("AreaParent")
             .on_action(move |_: &Passed, _, _| passed.set(passed.get() + 1))
-            .on_scroll_wheel(move |_, _, _| wheels.set(wheels.get() + 1))
+            .on_scroll(move |_, _, _| wheels.set(wheels.get() + 1))
             .size_full()
             .child(
                 div()
@@ -171,10 +171,7 @@ pub(super) fn watch(cx: &mut TestAppContext, keys: &[&str]) {
 }
 
 /// A window holding `spec`'s field, focused, the caret where `set_value` left it (the end).
-pub(super) fn open<'a>(
-    cx: &'a mut TestAppContext,
-    spec: Spec,
-) -> (Entity<Area>, &'a mut VisualTestContext) {
+pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Area>, &mut VisualTestContext) {
     ui::button_test::setup(cx);
     let made: Rc<RefCell<Option<Entity<Area>>>> = Rc::default();
     let out = made.clone();
@@ -248,7 +245,8 @@ pub(super) fn box_bounds(vcx: &mut VisualTestContext) -> Bounds<Pixels> {
     vcx.debug_bounds("area-field").expect("the field is drawn")
 }
 
-/// Where the UTF-16 `range` is drawn, as the platform's input method asks either engine.
+/// Where the UTF-16 `range` is drawn, relative to the text's origin, as the platform's input method asks either
+/// engine: theirs answers from the element bounds it is given (here the origin), ours in window coordinates.
 pub(super) fn bounds_of(
     view: &Entity<Area>,
     vcx: &mut VisualTestContext,
@@ -258,16 +256,41 @@ pub(super) fn bounds_of(
         Field::Ours(i) => Field::Ours(i.clone()),
         Field::Theirs(s) => Field::Theirs(s.clone()),
     });
-    let whole = box_bounds(vcx);
-    vcx.update(|window, cx| match field {
+    vcx.run_until_parked();
+    let none = Bounds::default();
+    let b = vcx.update(|window, cx| match field {
         Field::Ours(i) => i.update(cx, |i, cx| {
-            i.bounds_for_range(range.clone(), whole, window, cx)
+            let origin = i.text_bounds().expect("drawn").origin;
+            let b = i.bounds_for_range(range.clone(), none, window, cx)?;
+            Some(Bounds::new(
+                point(b.left() - origin.x, b.top() - origin.y),
+                b.size,
+            ))
         }),
         Field::Theirs(s) => s.update(cx, |s, cx| {
-            s.bounds_for_range(range.clone(), whole, window, cx)
+            s.bounds_for_range(range.clone(), none, window, cx)
         }),
-    })
-    .unwrap_or_else(|| panic!("{range:?} was drawn"))
+    });
+    // To 1/100 px: ours is measured in the window and moved back by the text's origin.
+    let r = |p: Pixels| px((f32::from(p) * 100.).round() / 100.);
+    let b = b.unwrap_or_else(|| panic!("{range:?} was drawn"));
+    Bounds::new(
+        point(r(b.left()), r(b.top())),
+        gpui::size(r(b.size.width), r(b.size.height)),
+    )
+}
+
+/// The window point `at` (relative to the text's origin) of a field drawn by `view`: the box plus its border and
+/// padding (1 px, then 8 by 2 small or 10 by 8 default, gpui-component's textarea insets).
+pub(super) fn window_point(
+    view: &Entity<Area>,
+    vcx: &mut VisualTestContext,
+    at: gpui::Point<Pixels>,
+) -> gpui::Point<Pixels> {
+    let small = view.read_with(vcx, |a, _| a.spec.small);
+    let (x, y) = if small { (9., 3.) } else { (11., 9.) };
+    let b = box_bounds(vcx);
+    point(b.left() + px(x) + at.x, b.top() + px(y) + at.y)
 }
 
 /// The platform's command key plus `k` (`cmd-` on macOS, `ctrl-` elsewhere).

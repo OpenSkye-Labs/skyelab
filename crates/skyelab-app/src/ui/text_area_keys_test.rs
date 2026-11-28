@@ -126,3 +126,12 @@ fn enter_commits_an_open_composition_before_it_submits(cx: &mut TestAppContext) 
     assert_eq!(passed(&view, vcx), 1, "the next Enter submits");
     assert_eq!(value(&view, vcx), "か");
 }
+
+#[gpui::test]
+fn pasted_carriage_returns_become_line_breaks(cx: &mut TestAppContext) {
+    // gpui-component's text areas kept a pasted `\r`; ours keeps it out of commit messages and PR bodies.
+    let (view, vcx) = open(cx, Spec::new(Engine::Ours, ""));
+    vcx.write_to_clipboard(gpui::ClipboardItem::new_string("a\r\nb\rc\td".into()));
+    vcx.simulate_keystrokes(&cmd("v"));
+    assert_eq!(value(&view, vcx), "a\nb\nc\td");
+}

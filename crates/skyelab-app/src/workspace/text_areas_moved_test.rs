@@ -156,14 +156,14 @@ fn a_diff_comment_takes_lines_and_cmd_enter_keeps_it(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_issue_comment_turns_comment_on_and_rests_while_busy(cx: &mut TestAppContext) {
-    let f = fixture();
-    let (_ws, _thread, cx) = super::worktree_thread_test::open_thread(&f, cx);
+    // The Issues page's rig: its window has the dialog layer.
+    let (_rig, cx) = super::manage_harness::rig(cx);
     let target = super::issue_actions::Target {
         url: "https://github.com/acme/demo/issues/31".into(),
         number: 31,
         title: "Crash".into(),
         closed: false,
-        dir: f.project.clone(),
+        dir: std::env::temp_dir(),
         account: "acme".into(),
         config: Default::default(),
     };
@@ -194,10 +194,11 @@ fn the_issue_comment_turns_comment_on_and_rests_while_busy(cx: &mut TestAppConte
         cx.notify();
     });
     cx.run_until_parked();
-    cx.update(|window, _| window.blur());
-    focus(&body, cx);
+    cx.update(|window, cx| window.blur(cx));
+    let at = body.read_with(cx, |i, _| i.text_bounds()).expect("drawn").center();
+    cx.simulate_click(at, gpui::Modifiers::none());
     let focused = cx.update(|window, cx| body.focus_handle(cx).is_focused(window));
-    assert!(!focused, "a busy dialog's field takes no focus");
+    assert!(!focused, "a busy dialog's field takes no focus from a click");
     cx.simulate_keystrokes("y");
     assert_eq!(value(&body, cx), "x");
 }
