@@ -29,7 +29,13 @@ impl Render for Case {
             gpui_base::resize_handle::<(), gpui::Empty>("band", axis)
                 .inside(edge)
                 .with_appearance(Rc::new(move |_, window, cx| {
-                    Some(handle::render(axis, HandleState::Idle, window, cx))
+                    Some(handle::render(
+                        "band".into(),
+                        axis,
+                        HandleState::Idle,
+                        window,
+                        cx,
+                    ))
                 }))
                 .debug_selector(|| "band".into())
                 .into_any_element()

@@ -257,3 +257,30 @@ fn a_press_on_the_band_never_reaches_the_dock_content(cx: &mut TestAppContext) {
     release(&mut rig, at(700., 300.));
     assert_eq!(count.get(), 1, "beside the band the content gets it");
 }
+
+#[gpui::test]
+fn each_handle_animates_its_own_pill(cx: &mut TestAppContext) {
+    let mut rig = three_docks(cx);
+    rig.vcx.update(|_, cx| cx.set_reduce_motion(false));
+    for (p, vertical, which) in [
+        (at(246., 100.), true, "left"),
+        (at(650., 100.), true, "right"),
+        (at(400., 502.), false, "bottom"),
+    ] {
+        hover(&mut rig, p);
+        // Frames as the app draws them: the pill eases in over `FADE_FAST`. Shared with the idle handles, it would be
+        // pulled back to 0 every frame.
+        for _ in 0..30 {
+            rig.vcx
+                .executor()
+                .advance_clock(std::time::Duration::from_millis(16));
+            rig.vcx.update(|window, _| window.refresh());
+            rig.vcx.run_until_parked();
+        }
+        assert_eq!(
+            pill(&mut rig, vertical),
+            Some(20.),
+            "{which} pill, eased in"
+        );
+    }
+}

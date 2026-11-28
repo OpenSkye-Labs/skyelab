@@ -54,8 +54,9 @@ pub(super) fn resize_handle(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    band(id, axis, edge)
-        .child(render(axis, state.get(), window, cx))
+    let id = id.into();
+    band(id.clone(), axis, edge)
+        .child(render(id, axis, state.get(), window, cx))
         .child(tracker(state))
 }
 
@@ -157,8 +158,10 @@ fn pill(state: HandleState) -> (Pixels, f32) {
     }
 }
 
-/// The hairline and its pill.
+/// The hairline and its pill. Its animation is keyed by the band's `id`: it runs while the dock draws, outside the
+/// band's element, so a plain key would give every dock's handle one shared pill.
 pub(super) fn render(
+    id: ElementId,
     axis: Axis,
     state: HandleState,
     window: &mut Window,
@@ -168,14 +171,20 @@ pub(super) fn render(
     let policy = Transition::new(FADE_FAST).easing(ease_out_quad_bezier());
     // Sampled every frame, moving or not, so the next hover starts from where the pill really is.
     let len = transition(
-        "dock-handle-pill-length",
+        (id.clone(), "dock-handle-pill-length"),
         to_len,
         policy.clone(),
         window,
         cx,
     );
-    let opacity =
-        transition("dock-handle-pill-opacity", to_opacity, policy, window, cx).clamp(0., 1.);
+    let opacity = transition(
+        (id, "dock-handle-pill-opacity"),
+        to_opacity,
+        policy,
+        window,
+        cx,
+    )
+    .clamp(0., 1.);
     let theme = cx.theme();
     div()
         .flex_none()
