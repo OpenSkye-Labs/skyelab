@@ -24,7 +24,11 @@ impl TextInput {
     /// The offset under `at`, and whether it is the end of a soft-wrapped row (where the caret then stays).
     fn hit(&self, at: Point<Pixels>) -> (usize, bool) {
         if let Some(area) = &self.area {
-            return match area.lines.as_ref().filter(|l| l.text == self.buffer.text()) {
+            return match area
+                .lines
+                .as_ref()
+                .filter(|l| l.version == self.buffer.version())
+            {
                 Some(lines) => {
                     let (offset, line_end) = lines.offset_at(at);
                     (self.buffer.snap(offset), line_end)
@@ -93,7 +97,7 @@ impl TextInput {
         self.keep_line_end(line_end && event.click_count < 2);
     }
 
-    fn keep_line_end(&mut self, line_end: bool) {
+    pub(super) fn keep_line_end(&mut self, line_end: bool) {
         if let Some(area) = self.area.as_mut() {
             area.line_end = line_end;
         }
@@ -128,7 +132,13 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let delta = event.delta.pixel_delta(window.line_height());
+        // A code editor's rows aren't the window's line height: a wheel line is one of its rows.
+        let code_rows = (self.is_code())
+            .then(|| self.area.as_ref()?.lines.as_ref().map(|l| l.line_height))
+            .flatten();
+        let delta = event
+            .delta
+            .pixel_delta(code_rows.unwrap_or_else(|| window.line_height()));
         if let Some(area) = &self.area {
             // A scroll that moves nothing here is the page's.
             if area.scroll.set_y(area.scroll.y() - delta.y) {

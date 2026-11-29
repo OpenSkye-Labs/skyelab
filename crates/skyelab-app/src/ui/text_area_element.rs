@@ -31,12 +31,17 @@ pub(super) fn text_color(input: &TextInput, text: Hsla, placeholder: Hsla) -> Hs
     }
 }
 
-fn shape(text: &str, font_size: Pixels, runs: &[TextRun], window: &mut Window) -> gpui::ShapedLine {
+pub(super) fn shape(
+    text: &str,
+    font_size: Pixels,
+    runs: &[TextRun],
+    window: &mut Window,
+) -> gpui::ShapedLine {
     let s: SharedString = text.to_owned().into();
     window.text_system().shape_line(s, font_size, runs, None)
 }
 
-fn plain(len: usize, font: &Font) -> TextRun {
+pub(super) fn plain(len: usize, font: &Font) -> TextRun {
     TextRun {
         len,
         font: font.clone(),
@@ -253,9 +258,10 @@ impl Element for TextAreaElement {
                     x,
                     width: line.width,
                     line: Some(line),
+                    tab: false,
                 }
             };
-            let rows = ranges
+            let rows: Vec<Row> = ranges
                 .into_iter()
                 .map(|(range, x)| {
                     let mut pieces = Vec::new();
@@ -275,6 +281,7 @@ impl Element for TextAreaElement {
                             x: px_at,
                             width,
                             line: None,
+                            tab: false,
                         });
                         px_at += width;
                         at = c.end;
@@ -293,9 +300,13 @@ impl Element for TextAreaElement {
                 .area
                 .as_mut()
                 .expect("a text area element draws a multi-line input");
+            let total = rows.len();
             let mut lines = Lines {
-                text,
+                version: input.buffer.version(),
+                empty,
                 rows,
+                first: 0,
+                total,
                 bounds,
                 line_height,
                 scroll_y: px(0.),

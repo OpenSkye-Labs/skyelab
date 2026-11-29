@@ -4,6 +4,8 @@
 
 #[path = "gallery_chips.rs"]
 mod chips;
+#[path = "gallery_code.rs"]
+mod code;
 #[path = "gallery_sections.rs"]
 mod sections;
 use super::A11yScrollArea as _;
@@ -62,6 +64,7 @@ pub struct UiGallery {
     invalid: Entity<TextInput>,
     locked: Entity<TextInput>,
     chips: chips::Chips,
+    code: code::CodeSample,
     /// The pointer is over the loading button: only then does its spinner turn, so an open gallery idles.
     spinning: bool,
     /// Counter bumped by "Replay row appear" so `appear_row` runs on demand (0 idle frames when untouched).
@@ -82,6 +85,7 @@ impl UiGallery {
             invalid: cx.new(|cx| TextInput::new(window, cx).default_value("not a host")),
             locked: cx.new(|cx| TextInput::new(window, cx).placeholder("Disabled")),
             chips: chips::Chips::new(window, cx),
+            code: code::CodeSample::new(window, cx),
             spinning: false,
             appear_seq: 0,
             appear_at: None,
@@ -366,6 +370,7 @@ impl Render for UiGallery {
                     .child(section("Segmented control and tabs", choices))
                     .child(section("Text field", fields))
                     .child(section("Text area with chips", self.chips_sample(cx)))
+                    .child(section("Code editor", self.code_sample(cx)))
                     .child(section("Card, divider, empty state", surfaces))
                     .child(section("Motion", motion_box))
                     .child(section("Toasts", toasts(cx))),

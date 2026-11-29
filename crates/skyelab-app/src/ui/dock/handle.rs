@@ -3,13 +3,12 @@
 //! is the skin's (`skin.rs`); the band only starts GPUI's drag and tracks how far the pointer has gone.
 
 use crate::ui::ActiveTheme as _;
-use crate::ui::motion::{FADE_FAST, ease_out_quad_bezier};
+use crate::ui::motion::{FADE_FAST, Transition, ease_out_quad_bezier, transition};
 use gpui::{
     AnyElement, App, Axis, Div, ElementId, HitboxBehavior, InteractiveElement as _, IntoElement,
     MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
     Pixels, Stateful, Styled as _, Window, canvas, deferred, div, prelude::FluentBuilder as _, px,
 };
-use gpui_base::{Transition, transition};
 use std::{cell::Cell, rc::Rc};
 
 /// How thick the pill is across the divider.
@@ -173,15 +172,15 @@ pub(super) fn render(
     cx: &mut App,
 ) -> AnyElement {
     let (to_len, to_opacity) = pill(state);
-    let policy = Transition::new(FADE_FAST).easing(ease_out_quad_bezier());
+    let policy = Transition::new(FADE_FAST).ease(ease_out_quad_bezier);
     // Sampled every frame, moving or not, so the next hover starts from where the pill really is.
-    let len = transition(
+    let len = px(transition(
         (id.clone(), "dock-handle-pill-length"),
-        to_len,
-        policy.clone(),
+        f32::from(to_len),
+        policy,
         window,
         cx,
-    );
+    ));
     let opacity = transition(
         (id, "dock-handle-pill-opacity"),
         to_opacity,

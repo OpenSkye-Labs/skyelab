@@ -1,0 +1,319 @@
+//! What a code editor's frame draws besides its rows, and the painting: the caret line's fill, indent guides (one per
+//! level at a line's first row; an empty line keeps the ones above it), line numbers, find matches (all in a faded
+//! selection color, the current one in the selection color too), the selection, the text and the caret.
+
+use super::code_editor::Code;
+use super::code_element::{FOLD_LANE, NUMBER_GAP, TAB_SIZE, next_stop};
+use super::text_area::{Lines, Piece};
+use super::text_area_element::{plain, shape};
+use super::{HighlightTheme, TextInput, Theme};
+use gpui::{
+    App, Bounds, Entity, Font, Hsla, PathBuilder, Pixels, Point, ShapedLine, TextAlign, TextRun,
+    UnderlineStyle, Window, fill, point, px, size,
+};
+use std::ops::Range;
+
+/// How rows are drawn: the code font, its color, the theme's colors and the tab stop width.
+pub(super) struct RowStyle<'a> {
+    pub font: &'a Font,
+    pub size: Pixels,
+    pub color: Hsla,
+    pub theme: &'a Theme,
+    pub stop: Pixels,
+}
+
+/// The frame being laid out: the editor's box, the rows in view and the caret's line.
+pub(super) struct Frame {
+    pub bounds: Bounds<Pixels>,
+    pub view: Range<usize>,
+    pub active: usize,
+}
+
+#[derive(Default)]
+pub(super) struct Painted {
+    active: Option<(Bounds<Pixels>, Hsla)>,
+    guides: Vec<Bounds<Pixels>>,
+    guide_color: Hsla,
+    numbers: Vec<(Point<Pixels>, ShapedLine)>,
+    matches: Vec<(Bounds<Pixels>, bool)>,
+}
+
+/// Columns of leading whitespace, a tab to the next multiple of the tab size.
+fn indent_count(line: &str) -> usize {
+    let mut n = 0;
+    for c in line.chars() {
+        match c {
+            '\t' => n += TAB_SIZE - n % TAB_SIZE,
+            ' ' => n += 1,
+            _ => break,
+        }
+    }
+    n
+}
+
+/// The runs for the bytes `at` of the text: the spans' colors (byte ranges of the row) and the composition's underline.
+fn runs(
+    at: Range<usize>,
+    row_start: usize,
+    spans: &[(Range<usize>, &'static str)],
+    marked: &Range<usize>,
+    style: &RowStyle,
+) -> Vec<TextRun> {
+    let (font, color, highlight): (&Font, Hsla, &HighlightTheme) =
+        (style.font, style.color, &style.theme.highlight_theme);
+    let mut cuts = vec![at.start, at.end];
+    for (r, _) in spans {
+        cuts.extend([row_start + r.start, row_start + r.end]);
+    }
+    cuts.extend([marked.start, marked.end]);
+    cuts.retain(|c| at.start <= *c && *c <= at.end);
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.windows(2)
+        .map(|w| {
+            let (a, b) = (w[0], w[1]);
+            let style = spans
+                .iter()
+                .find(|(r, _)| row_start + r.start <= a && b <= row_start + r.end)
+                .and_then(|(_, n)| highlight.style(n));
+            let mut f = font.clone();
+            let mut c = color;
+            if let Some(s) = style {
+                c = s.color.unwrap_or(color);
+                f.weight = s.font_weight.unwrap_or(f.weight);
+                f.style = s.font_style.unwrap_or(f.style);
+            }
+            let underline = (marked.start <= a && b <= marked.end && !marked.is_empty()).then_some(
+                UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(c),
+                    wavy: false,
+                },
+            );
+            TextRun {
+                color: c,
+                underline,
+                ..plain(b - a, &f)
+            }
+        })
+        .collect()
+}
+
+/// A row's pieces: shaped text between its tabs, each tab widened to the next stop from the row's start.
+pub(super) fn row_pieces(
+    text: &str,
+    range: Range<usize>,
+    spans: &[(Range<usize>, &'static str)],
+    marked: &Range<usize>,
+    style: &RowStyle,
+    window: &mut Window,
+) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut x = px(0.);
+    let mut at = range.start;
+    let shaped = |from: usize, to: usize, x: &mut Pixels, window: &mut Window| {
+        let runs = runs(from..to, range.start, spans, marked, style);
+        let line = shape(&text[from..to], style.size, &runs, window);
+        let piece = Piece {
+            range: from..to,
+            x: *x,
+            width: line.width,
+            line: Some(line),
+            tab: false,
+        };
+        *x += piece.width;
+        piece
+    };
+    for (i, _) in text[range.clone()].match_indices('\t') {
+        let tab = range.start + i;
+        if at < tab {
+            pieces.push(shaped(at, tab, &mut x, window));
+        }
+        let width = next_stop(x, style.stop) - x;
+        pieces.push(Piece {
+            range: tab..tab + 1,
+            x,
+            width,
+            line: None,
+            tab: true,
+        });
+        x += width;
+        at = tab + 1;
+    }
+    if at < range.end || pieces.is_empty() {
+        pieces.push(shaped(at, range.end, &mut x, window));
+    }
+    pieces
+}
+
+/// The fills, guides, numbers and matches for rows `view` (those in view) of `lines`.
+pub(super) fn layout_painted(
+    code: &Code,
+    lines: &Lines,
+    frame: Frame,
+    text: &str,
+    style: &RowStyle,
+    window: &mut Window,
+) -> Painted {
+    let Frame {
+        bounds,
+        view,
+        active,
+    } = frame;
+    let (theme, font, stop) = (style.theme, style.font, style.stop);
+    let lh = lines.line_height;
+    let top = |r: usize| lines.bounds.top() - lines.scroll_y + lh * r as f32;
+    let mut painted = Painted {
+        guide_color: theme.border.opacity(0.85),
+        ..Painted::default()
+    };
+    let map = &code.map;
+    if let Some(color) = theme.highlight_theme.active_line {
+        let first = map.first_row(active);
+        let rows = map.wrap(active).count();
+        painted.active = Some((
+            Bounds::new(
+                point(bounds.left(), top(first)),
+                size(bounds.size.width, lh * rows as f32),
+            ),
+            color,
+        ));
+    }
+    let numbers_right = lines.bounds.left() - FOLD_LANE - NUMBER_GAP;
+    let mut last_indents: Vec<Pixels> = Vec::new();
+    for r in view {
+        let (line, k) = map.line_of_row(r);
+        if k > 0 {
+            continue;
+        }
+        let label = (line + 1).to_string();
+        let color = if line == active {
+            theme.foreground
+        } else {
+            theme.muted_foreground
+        };
+        let shaped = shape(
+            &label,
+            style.size,
+            &[TextRun {
+                color,
+                ..plain(label.len(), font)
+            }],
+            window,
+        );
+        painted
+            .numbers
+            .push((point(numbers_right - shaped.width, top(r)), shaped));
+        let start = map.line_start(line);
+        let raw = text[start..].split('\n').next().unwrap_or_default();
+        let indents = match raw.is_empty() {
+            true => last_indents.clone(),
+            false => (0..indent_count(raw))
+                .step_by(TAB_SIZE)
+                .map(|o| lines.bounds.left() + stop * (o / TAB_SIZE) as f32)
+                .collect(),
+        };
+        painted.guides.extend(
+            indents
+                .iter()
+                .map(|x| Bounds::new(point(*x, top(r)), size(px(1.), lh))),
+        );
+        last_indents = indents;
+    }
+    let first = lines.row(lines.first).range.start;
+    let last = lines.row(lines.last_built()).range.end;
+    let matches = code.search.matches();
+    let from = matches.partition_point(|m| m.end < first);
+    for (i, m) in matches.iter().enumerate().skip(from) {
+        if m.start > last {
+            break;
+        }
+        let current = i == code.search.current;
+        painted
+            .matches
+            .extend(lines.row_boxes(m).into_iter().map(|b| (b, current)));
+    }
+    painted
+}
+
+fn fill_path(b: Bounds<Pixels>, color: Hsla, window: &mut Window) {
+    let mut path = PathBuilder::fill();
+    path.move_to(b.origin);
+    for corner in [b.top_right(), b.bottom_right(), b.bottom_left()] {
+        path.line_to(corner);
+    }
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+
+pub(super) fn paint(
+    input: &Entity<TextInput>,
+    bounds: Bounds<Pixels>,
+    painted: &mut Painted,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    use super::ActiveTheme as _;
+    let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
+    let active = window.is_window_active();
+    let (texts, selection, caret, lh) = {
+        let input = input.read(cx);
+        let Some(lines) = input.area.as_ref().and_then(|a| a.lines.as_ref()) else {
+            return;
+        };
+        let lh = lines.line_height;
+        let mut texts = Vec::new();
+        for (i, row) in lines.rows.iter().enumerate() {
+            let top = lines.bounds.top() - lines.scroll_y + lh * (lines.first + i) as f32;
+            if top + lh < bounds.top() || top > bounds.bottom() {
+                continue;
+            }
+            texts.extend(row.pieces.iter().filter_map(|p| {
+                let at = point(lines.bounds.left() + row.x + p.x, top);
+                Some((at, p.line.clone()?))
+            }));
+        }
+        let selected = input.buffer.range();
+        let shows = input.focus.is_focused(window) || input.menu.is_some();
+        let selection =
+            match active && shows && !selected.is_empty() && input.buffer.marked().is_none() {
+                true => lines.row_boxes(&selected),
+                false => Vec::new(),
+            };
+        let caret = lines.caret.filter(|_| active && input.blink.visible);
+        (texts, selection, caret, lh)
+    };
+    window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+        if let Some((b, color)) = painted.active {
+            window.paint_quad(fill(b, color));
+        }
+        for g in &painted.guides {
+            window.paint_quad(fill(*g, painted.guide_color));
+        }
+        if active {
+            let faded = Hsla {
+                s: 0.1,
+                ..selection_color
+            };
+            for (b, current) in &painted.matches {
+                fill_path(*b, faded, window);
+                if *current {
+                    fill_path(*b, selection_color, window);
+                }
+            }
+        }
+        for b in selection {
+            fill_path(b, selection_color, window);
+        }
+        for (at, line) in texts.iter().chain(&painted.numbers) {
+            _ = line.paint(*at, lh, TextAlign::Left, None, window, cx);
+        }
+        if let Some(mut caret) = caret {
+            let scale = window.scale_factor();
+            caret.origin.x = (caret.origin.x * scale).round() / scale;
+            window.paint_quad(fill(caret, caret_color));
+        }
+    });
+}

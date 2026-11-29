@@ -24,6 +24,12 @@ pub fn cached_view(
 }
 mod button;
 mod choice;
+mod code_editor;
+mod code_element;
+mod code_keys;
+mod code_layout;
+mod code_paint;
+mod code_syntax;
 mod command_row;
 mod components;
 mod dialog;
@@ -36,6 +42,7 @@ mod kbd;
 mod menu;
 mod menu_render;
 pub mod motion;
+mod motion_spring;
 mod popover;
 mod popup_place;
 mod surface;
@@ -85,6 +92,7 @@ pub fn bind_keys(cx: &mut gpui::App) {
     popover::bind_keys(cx);
     text_input_keys::bind_keys(cx);
 }
+pub use code_editor::CodeEditor;
 pub use kbd::{Kbd, keys};
 pub use menu::{PopupMenu, PopupMenuItem};
 pub use popover::{HoverCard, Popover};

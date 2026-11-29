@@ -20,6 +20,7 @@ gpui-base.workspace = true
 arboard.workspace = true
 gpui-kit-assets.workspace = true
 syntect.workspace = true
+memchr.workspace = true
 two-face.workspace = true
 unicode-segmentation.workspace = true
 data-url.workspace = true
@@ -101,6 +102,9 @@ rustls.workspace = true
 # The fake https remote (skyelab-git's tests/support/https_remote.rs) for the clone test.
 base64.workspace = true
 rcgen.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_apple.workspace = true
 
 [package.metadata.packager]
 product-name = "SkyeLab"

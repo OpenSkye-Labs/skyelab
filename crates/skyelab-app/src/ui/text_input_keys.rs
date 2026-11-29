@@ -53,6 +53,7 @@ pub(super) fn bind_keys(cx: &mut App) {
     let mac = cfg!(target_os = "macos");
     cx.bind_keys(bindings(mac));
     cx.bind_keys(super::text_area_keys::bindings(mac));
+    cx.bind_keys(super::code_keys::bindings(mac));
 }
 
 /// The keys on macOS (`mac`) or elsewhere; a parameter so tests load both on any host.
@@ -177,6 +178,11 @@ impl TextInput {
     }
 
     fn enter(&mut self, secondary: bool, shift: bool, window: &mut Window, cx: &mut Context<Self>) {
+        // A read-only code editor leaves Enter to the view around it, as gpui-component's did.
+        if self.is_code() && !self.is_editable() {
+            cx.propagate();
+            return cx.emit(TextInputEvent::PressEnter { secondary, shift });
+        }
         if let Some(area) = self.area.as_mut() {
             if self.buffer.marked().is_some() {
                 // The input method's Enter confirms the composition; it sends nothing.
@@ -312,11 +318,9 @@ pub(super) fn on_actions(
         this.go(this.buffer.next_word(this.buffer.head()), false, window, cx);
     }))
     .on_action(cx.listener(|this, _: &Home, window, cx| {
-        this.go(this.line_start(this.buffer.head()), false, window, cx);
+        this.go(this.home_target(this.buffer.head()), false, window, cx);
     }))
-    .on_action(cx.listener(|this, _: &End, window, cx| {
-        this.go(this.line_end(this.buffer.head()), false, window, cx);
-    }))
+    .on_action(cx.listener(|this, _: &End, window, cx| this.go_end(false, window, cx)))
     .on_action(cx.listener(|this, _: &SelectLeft, window, cx| {
         this.go(
             this.buffer.prev_grapheme(this.buffer.head()),
@@ -340,11 +344,9 @@ pub(super) fn on_actions(
         this.go(this.buffer.next_word(this.buffer.head()), true, window, cx);
     }))
     .on_action(cx.listener(|this, _: &SelectHome, window, cx| {
-        this.go(this.line_start(this.buffer.head()), true, window, cx);
+        this.go(this.home_target(this.buffer.head()), true, window, cx);
     }))
-    .on_action(cx.listener(|this, _: &SelectEnd, window, cx| {
-        this.go(this.line_end(this.buffer.head()), true, window, cx);
-    }))
+    .on_action(cx.listener(|this, _: &SelectEnd, window, cx| this.go_end(true, window, cx)))
     .on_action(cx.listener(|this, _: &SelectAll, window, cx| this.select_all(window, cx)))
     .on_action(
         cx.listener(|this, _: &Copy, _, cx| match this.selected_text() {

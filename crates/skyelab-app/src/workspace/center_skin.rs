@@ -188,7 +188,7 @@ impl CenterSkin {
     ) -> AnyElement {
         let mut drawn = cell.get();
         let closed = self.skin.closed_dock_extent(at);
-        let now = gpui_base::spring(
+        let now = crate::ui::motion::spring(
             extent_id(at),
             closed,
             crate::ui::motion::SPRING_PX,
@@ -242,7 +242,7 @@ impl DockAreaRenderer for CenterSkin {
             let size = dock.size();
             // The spring sits on the open size (no travel while open, so a resize drag never lags), and a close
             // starts from it.
-            gpui_base::spring(
+            crate::ui::motion::spring(
                 extent_id(at),
                 size,
                 crate::ui::motion::SPRING_PX.with_travel(false),

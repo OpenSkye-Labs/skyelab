@@ -104,7 +104,10 @@ impl EntityInputHandler for TextInput {
         // Asked right after an edit, before the next frame: the last frame's line is the best place known.
         if let Some(area) = &self.area {
             let lines = area.lines.as_ref()?;
-            return Some(lines.range_bounds(&bytes_of_utf16(&lines.text, &range_utf16)));
+            let range = bytes_of_utf16(self.buffer.text(), &range_utf16);
+            // Right after an edit the last frame is the best place known, held to its rows or not.
+            let stale = lines.version != self.buffer.version();
+            return (stale || lines.holds(range.start)).then(|| lines.range_bounds(&range));
         }
         let layout = self.layout.as_ref()?;
         Some(layout.range_bounds(&bytes_of_utf16(&layout.text, &range_utf16)))
@@ -118,7 +121,7 @@ impl EntityInputHandler for TextInput {
     ) -> Option<usize> {
         if let Some(area) = &self.area {
             let lines = area.lines.as_ref()?;
-            let fresh = lines.text == self.buffer.text() && lines.bounds.contains(&point);
+            let fresh = lines.version == self.buffer.version() && lines.bounds.contains(&point);
             return fresh.then(|| {
                 self.buffer
                     .to_utf16(self.buffer.snap(lines.offset_at(point).0))

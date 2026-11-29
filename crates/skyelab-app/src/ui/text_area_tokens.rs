@@ -120,7 +120,7 @@ pub(super) fn place_chips(
             .take(lines.page() + 2)
         {
             let top = lines.bounds.top() - lines.scroll_y + lines.line_height * r as f32;
-            for p in row.pieces.iter().filter(|p| p.line.is_none()) {
+            for p in row.pieces.iter().filter(|p| p.line.is_none() && !p.tab) {
                 if let Some(span) = i.tokens().iter().find(|s| s.range() == p.range) {
                     places.push((
                         span.clone(),

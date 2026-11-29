@@ -61,6 +61,8 @@ pub struct HighlightTheme {
     pub name: String,
     pub dark: bool,
     styles: HashMap<&'static str, HighlightStyle>,
+    /// The code editor's caret line fill (`editor.active_line.background`).
+    pub active_line: Option<Hsla>,
 }
 
 impl HighlightTheme {
@@ -82,10 +84,18 @@ impl HighlightTheme {
                 style(entry).with_context(|| format!("syntax {key}"))?,
             );
         }
+        let active_line = match highlight.get("editor.active_line.background") {
+            Some(c) if !c.is_null() => Some(
+                serde_json::from_value::<Hsla>(c.clone())
+                    .context("editor.active_line.background")?,
+            ),
+            _ => None,
+        };
         Ok(Self {
             name: name.to_owned(),
             dark,
             styles,
+            active_line,
         })
     }
 
