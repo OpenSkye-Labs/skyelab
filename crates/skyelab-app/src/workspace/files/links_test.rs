@@ -18,19 +18,19 @@ fn root() -> PathBuf {
 fn linkify_links_paths_in_the_folder() {
     let r = root();
     assert_eq!(
-        linkify("see src/a.rs:12, then", &r),
+        linkify("see src/a.rs:12, then", &r, &|_| true),
         "see [src/a.rs:12](src/a.rs:12), then"
     );
     assert_eq!(
-        linkify("(src/a.rs:3:4)", &r),
+        linkify("(src/a.rs:3:4)", &r, &|_| true),
         "([src/a.rs:3:4](src/a.rs:3:4))"
     );
     assert_eq!(
-        linkify("open `src/a.rs`", &r),
+        linkify("open `src/a.rs`", &r, &|_| true),
         "open [`src/a.rs`](src/a.rs)"
     );
     let abs = format!("{}/lib.rs:9", r.display());
-    assert_eq!(linkify(&abs, &r), format!("[{abs}]({abs})"));
+    assert_eq!(linkify(&abs, &r, &|_| true), format!("[{abs}]({abs})"));
     // A bare path needs a line to count; prose with colons and code that isn't a path stay as they are.
     for same in [
         "src/a.rs",
@@ -40,7 +40,7 @@ fn linkify_links_paths_in_the_folder() {
         "https://x.dev/a.rs:3",
         "[docs](src/a.rs:2)",
     ] {
-        assert_eq!(linkify(same, &r), same);
+        assert_eq!(linkify(same, &r, &|_| true), same);
     }
 }
 
@@ -54,17 +54,17 @@ fn linkify_leaves_outside_paths_as_text() {
         "`../x.rs`",
         "`/etc/hosts`",
     ] {
-        assert_eq!(linkify(same, &r), same);
+        assert_eq!(linkify(same, &r, &|_| true), same);
     }
     // A markdown link to a file elsewhere keeps only its label.
     assert_eq!(
-        linkify("read [the key](/etc/ssh/key) now", &r),
+        linkify("read [the key](/etc/ssh/key) now", &r, &|_| true),
         "read the key now"
     );
-    assert_eq!(linkify("[up](../x.rs:2)", &r), "up");
+    assert_eq!(linkify("[up](../x.rs:2)", &r, &|_| true), "up");
     // Web links stay links.
     assert_eq!(
-        linkify("[site](https://x.dev)", &r),
+        linkify("[site](https://x.dev)", &r, &|_| true),
         "[site](https://x.dev)"
     );
 }
@@ -73,7 +73,7 @@ fn linkify_leaves_outside_paths_as_text() {
 fn linkify_skips_fenced_code() {
     let text = "```\nsrc/a.rs:1\n```\nsrc/b.rs:2\n";
     assert_eq!(
-        linkify(text, &root()),
+        linkify(text, &root(), &|_| true),
         "```\nsrc/a.rs:1\n```\n[src/b.rs:2](src/b.rs:2)\n"
     );
 }

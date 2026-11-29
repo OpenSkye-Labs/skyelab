@@ -15,8 +15,8 @@ fn root() -> PathBuf {
 fn angle_bracket_outside_links_lose_their_link() {
     let r = root();
     assert_eq!(
-        linkify("read [the key](</etc/ssh/key>) now", &r),
+        linkify("read [the key](</etc/ssh/key>) now", &r, &|_| true),
         "read the key now"
     );
-    assert_eq!(linkify("[up](<../x.rs:2>)", &r), "up");
+    assert_eq!(linkify("[up](<../x.rs:2>)", &r, &|_| true), "up");
 }

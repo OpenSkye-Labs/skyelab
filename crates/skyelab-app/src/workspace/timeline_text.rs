@@ -33,15 +33,27 @@ pub(super) fn markdown<V: ItemsView>(
             if hit.source == text && hit.root == root {
                 hit.linked.clone()
             } else {
-                let linked: SharedString = linkify(text, root).into();
                 cache.update(cx, |c, _| {
+                    if c.root != root {
+                        c.files.clear();
+                    }
+                    // A streamed reply relinks on every delta: each path is looked up once.
+                    let files = std::cell::RefCell::new(std::mem::take(&mut c.files));
+                    let exists = |p: &std::path::Path| {
+                        *files
+                            .borrow_mut()
+                            .entry(p.to_path_buf())
+                            .or_insert_with(|| p.is_file())
+                    };
+                    let linked: SharedString = linkify(text, root, &exists).into();
                     *c = Linked {
                         source: text.to_owned(),
                         root: root.to_path_buf(),
-                        linked: linked.clone(),
-                    }
-                });
-                linked
+                        linked,
+                        files: files.into_inner(),
+                    };
+                    c.linked.clone()
+                })
             }
         }
     };
@@ -150,6 +162,8 @@ struct Linked {
     source: String,
     root: std::path::PathBuf,
     linked: SharedString,
+    /// Whether each path looked up so far is a file.
+    files: std::collections::HashMap<std::path::PathBuf, bool>,
 }
 
 /// A markdown link target that names a file (`src/a.rs`, `/abs/b.rs:12`), without its line suffix. Anything with a

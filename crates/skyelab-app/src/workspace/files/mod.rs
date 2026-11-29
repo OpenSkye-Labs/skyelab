@@ -5,6 +5,8 @@ mod links;
 #[cfg(test)]
 mod links_angle_test;
 #[cfg(test)]
+mod links_exist_test;
+#[cfg(test)]
 mod links_test;
 mod picker;
 #[cfg(test)]
