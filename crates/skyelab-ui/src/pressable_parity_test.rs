@@ -192,8 +192,8 @@ fn key(cx: &mut VisualTestContext, key: &str, down: bool) {
 fn snap(
     cx: &mut VisualTestContext,
     id: &'static str,
-) -> Option<gpui_base::test_support::ElementSnapshot> {
-    cx.update(|window, _| gpui_base::test_support::find(window, &[], &id.into()))
+) -> Option<crate::test_support::reference::ElementSnapshot> {
+    cx.update(|window, _| crate::test_support::reference::find(window, &[], &id.into()))
 }
 
 /// One row of the table: what the step logged, who has focus, the subject's color and its snapshot facts.

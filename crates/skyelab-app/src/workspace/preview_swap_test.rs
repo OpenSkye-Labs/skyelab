@@ -4,9 +4,9 @@
 //! typing until Edit is on, and the editor's accessibility node carries the file's text and its name.
 
 use super::*;
+use crate::ui::test_support::snapshots;
 use crate::workspace::worktree_thread_test::{fixture, open_thread_with};
 use gpui::VisualTestContext;
-use gpui_base::test_support::snapshots;
 
 const RUST: &str =
     "// a file\nfn main() {\n    let a = 1;\n    let b = 2;\n    println!(\"{a}{b}\");\n}\n";

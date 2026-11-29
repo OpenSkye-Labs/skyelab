@@ -217,7 +217,7 @@ fn clipboard(cx: &mut VisualTestContext) -> Option<String> {
 
 /// The copy button's description: "Copied" while it shows the check (the same flag picks the icon), else none.
 fn description(cx: &mut VisualTestContext) -> Option<String> {
-    let snaps = cx.update(|window, _| gpui_base::test_support::snapshots(window));
+    let snaps = cx.update(|window, _| crate::test_support::reference::snapshots(window));
     let node = snaps
         .iter()
         .find(|s| s.label() == Some("Copy"))
@@ -273,7 +273,7 @@ fn it_is_a_button_named_copy_unless_named(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
     let (_, cx) = cx.add_window_view(|_, _| Two);
     cx.run_until_parked();
-    let snaps = cx.update(|window, _| gpui_base::test_support::snapshots(window));
+    let snaps = cx.update(|window, _| crate::test_support::reference::snapshots(window));
     for name in ["Copy", "Copy reply: hi"] {
         let s = snaps
             .iter()

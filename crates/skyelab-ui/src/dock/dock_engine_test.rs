@@ -432,7 +432,7 @@ fn each_group_keeps_its_own_tab_bar_scroll_across_redraws(cx: &mut TestAppContex
     let named = |rig: &mut Rig<'_>, name: &str| {
         let all = rig
             .vcx
-            .update(|window, _| gpui_base::test_support::snapshots(window));
+            .update(|window, _| crate::test_support::snapshots(window));
         let tab = all
             .iter()
             .find(|s| s.role() == Some(gpui::Role::Tab) && s.label() == Some(name));
