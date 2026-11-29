@@ -221,9 +221,37 @@ const ROWS: &[Row] = &[
         allowed: &[
             // Hands gpui-component's inputs our caret blink.
             "theme_bridge.rs",
-            // `keep_text_selection` is text selection, 8g.
-            "composer_quote.rs",
+            // `keep_text_selection` for gpui-base's text, until 8g-2.
+            "selection.rs",
             "leftovers_parity_test.rs",
+        ],
+    },
+    Row {
+        stage: "8g selection",
+        crates: &["gpui_base", "gpui_component"],
+        names: &[
+            "TextSelection",
+            "TextSelectionHandle",
+            "TextSelectionRegistration",
+            "TextSelectionRun",
+            "TextSelectionContentKey",
+            "SelectableText",
+            "GlobalState",
+            "keep_text_selection",
+        ],
+        allowed: &[
+            // The facade drives gpui-base's selection for the text still on it.
+            "selection.rs",
+            // 8g-2 moves the diff viewer; 7d-2 the markdown engine (it names none of these).
+            "diff_viewer.rs",
+            "diff_viewer_select.rs",
+            "diff_viewer_drag_out_test.rs",
+            "markdown_skin_test.rs",
+            // Reference and coexistence tests against gpui-base's selection.
+            "dialog_test.rs",
+            "dialog_selection_test.rs",
+            "selection_rig.rs",
+            "selection_parity_test.rs",
         ],
     },
     Row {

@@ -49,6 +49,7 @@ mod motion_spring;
 mod popover;
 mod popup_place;
 mod pressable;
+pub mod selection;
 mod surface;
 pub mod syntax;
 mod text_area;
@@ -93,6 +94,7 @@ pub use dialog::{
 };
 pub fn bind_keys(cx: &mut gpui::App) {
     dialog_layer::bind_keys(cx);
+    selection::bind_keys(cx);
     command_list::bind_keys(cx);
     menu::bind_keys(cx);
     popover::bind_keys(cx);

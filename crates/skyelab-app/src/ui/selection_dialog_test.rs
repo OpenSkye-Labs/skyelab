@@ -31,4 +31,13 @@ fn opening_a_dialog_clears_our_selection_behind_it(cx: &mut TestAppContext) {
         !copied.contains("Text behind"),
         "cmd-c copied text from behind the dialog: {copied:?}"
     );
+
+    // A selection hidden while the dialog is open is still gone once it closes.
+    vcx.simulate_keystrokes("escape");
+    vcx.run_until_parked();
+    assert_eq!(
+        ours_selected(vcx),
+        "",
+        "the selection came back after the dialog closed"
+    );
 }

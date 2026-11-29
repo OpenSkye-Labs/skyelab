@@ -49,6 +49,15 @@ pub(super) fn theirs(id: &'static str, text: &'static str) -> AnyElement {
         .into_any_element()
 }
 
+/// `text` on gpui-base's engine at `order` in its document, as the app's gpui-base users set it: without one,
+/// gpui-base joins a copy of several texts in no fixed order.
+pub(super) fn theirs_at(order: u64, id: &'static str, text: &'static str) -> AnyElement {
+    div()
+        .debug_selector(move || id.into())
+        .child(gpui_base::SelectableText::new(id, text).document_order(order))
+        .into_any_element()
+}
+
 /// A page of `items` in a column, 360 px wide, as the app's text sits.
 pub(super) fn column(items: Vec<AnyElement>) -> AnyElement {
     div()

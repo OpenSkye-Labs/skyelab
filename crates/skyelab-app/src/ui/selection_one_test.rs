@@ -17,7 +17,7 @@ fn page(cx: &mut TestAppContext) -> &mut VisualTestContext {
 }
 
 fn select(vcx: &mut VisualTestContext, id: &'static str) {
-    let (from, to) = (at(vcx, id, 0.02, 0.5), at(vcx, id, 0.98, 0.5));
+    let (from, to) = (at(vcx, id, 0.0, 0.5), at(vcx, id, 0.98, 0.5));
     drag(vcx, from, to);
 }
 

@@ -3,7 +3,7 @@
 //! 14 px rem, and compares what is selected and what Cmd-C copies.
 
 use super::selection_rig::{
-    at, click, column, copy, drag, ours, ours_selected, theirs, theirs_selected, window,
+    at, click, column, copy, drag, ours, ours_selected, theirs_at, theirs_selected, window,
 };
 use gpui::{
     AnyElement, IntoElement as _, ParentElement as _, Styled as _, TestAppContext,
@@ -87,14 +87,14 @@ const ROWS: &[(&str, &[Step])] = &[
     ),
 ];
 
-fn page(engine: fn(&'static str, &'static str) -> AnyElement) -> impl Fn() -> AnyElement {
+fn page(engine: fn(u64, &'static str, &'static str) -> AnyElement) -> impl Fn() -> AnyElement {
     move || {
         column(vec![
-            engine(IDS[0], ONE),
-            engine(IDS[1], TWO),
+            engine(0, IDS[0], ONE),
+            engine(1, IDS[1], TWO),
             gpui::div()
                 .w(px(220.))
-                .child(engine(IDS[2], WRAPPED))
+                .child(engine(2, IDS[2], WRAPPED))
                 .into_any_element(),
         ])
     }
@@ -119,7 +119,7 @@ fn run(vcx: &mut VisualTestContext, steps: &[Step]) {
 fn every_row_selects_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
     let mut differ = Vec::new();
     for (name, steps) in ROWS {
-        let build = page(theirs);
+        let build = page(theirs_at);
         let vcx = window(cx, move |_, _| build());
         run(vcx, steps);
         let reference = (theirs_selected(vcx), copy(vcx));
@@ -128,7 +128,7 @@ fn every_row_selects_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
             "{name}: gpui-base's page selected nothing of ours"
         );
 
-        let build = page(ours);
+        let build = page(|_, id, text| ours(id, text));
         let vcx = window(cx, move |_, _| build());
         run(vcx, steps);
         let got = (ours_selected(vcx), copy(vcx));
@@ -148,7 +148,7 @@ fn the_table_selects_something(cx: &mut TestAppContext) {
     // A table where gpui-base selects nothing proves nothing: most rows must select text in theirs.
     let mut empty = Vec::new();
     for (name, steps) in ROWS {
-        let build = page(theirs);
+        let build = page(theirs_at);
         let vcx = window(cx, move |_, _| build());
         run(vcx, steps);
         if theirs_selected(vcx).trim().is_empty() {

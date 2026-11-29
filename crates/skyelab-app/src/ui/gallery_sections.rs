@@ -71,6 +71,21 @@ fn caption(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
         .child(text.into())
 }
 
+/// Two paragraphs on our window selection: drag, double or triple click across them, then Cmd-C.
+pub(super) fn selectable_text() -> impl IntoElement {
+    v_flex()
+        .gap_1()
+        .debug_selector(|| "gallery-selectable".into())
+        .child(crate::ui::selection::SelectableText::new(
+            "gallery-selectable-1",
+            "Drag across these lines, or double-click a word, to select it; Cmd-C copies what is highlighted.",
+        ))
+        .child(crate::ui::selection::SelectableText::new(
+            "gallery-selectable-2",
+            "A second paragraph joins the same selection, so a drag can run from one into the other.",
+        ))
+}
+
 pub(super) fn buttons(loading: impl IntoElement, cx: &App) -> impl IntoElement {
     let grid = VARIANTS.iter().map(|&(v, name)| {
         h_flex()

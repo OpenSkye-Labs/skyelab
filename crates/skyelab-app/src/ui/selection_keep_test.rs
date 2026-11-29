@@ -4,7 +4,7 @@
 use super::selection::KeepSelection as _;
 use super::selection_rig::{at, column, drag, ours, theirs, window};
 use gpui::{
-    AnyElement, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    AnyElement, InteractiveElement as _, IntoElement as _,
     StatefulInteractiveElement as _, Styled as _, TestAppContext, VisualTestContext, div, px,
 };
 

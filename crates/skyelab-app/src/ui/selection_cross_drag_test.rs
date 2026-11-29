@@ -9,14 +9,15 @@ use gpui::TestAppContext;
 
 #[gpui::test]
 fn a_drag_across_both_engines_leaves_one_selection(cx: &mut TestAppContext) {
-    for (from, to) in [("ours", "theirs"), ("theirs", "ours")] {
+    // Ours sits above theirs: down from our start, or up from inside their text (up from a start selects nothing; past a line end is blank space).
+    for (from, fx, to, tx) in [("ours", 0.0, "theirs", 0.98), ("theirs", 0.4, "ours", 0.02)] {
         let vcx = window(cx, |_, _| {
             column(vec![
                 ours("ours", "Our text on our engine"),
                 theirs("theirs", "Their text on gpui-base"),
             ])
         });
-        let (a, b) = (at(vcx, from, 0.02, 0.5), at(vcx, to, 0.98, 0.5));
+        let (a, b) = (at(vcx, from, fx, 0.5), at(vcx, to, tx, 0.5));
         drag(vcx, a, b);
         let (o, t) = (ours_selected(vcx), theirs_selected(vcx));
         assert!(
