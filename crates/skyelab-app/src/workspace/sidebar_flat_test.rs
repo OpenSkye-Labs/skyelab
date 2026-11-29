@@ -146,7 +146,7 @@ fn rows_show_the_last_reply_branch_and_pull_request_under_date_sections(cx: &mut
     let sidebar = r.ws.read_with(cx, |ws, _| ws.sidebar.clone());
     sidebar.read_with(cx, |s, _| {
         let marks = &s.marks[&SharedString::from(format!("thread-{t}"))];
-        assert_eq!(marks.preview.as_deref(), Some("Done The parser is fixed."));
+        assert_eq!(marks.preview.as_ref().map(|(p, _)| p.as_ref()), Some("Done The parser is fixed."));
         assert_eq!(marks.branch.as_deref(), Some("skyelab/fix-parser"));
         assert_eq!(marks.pr.as_ref().map(|p| p.label.as_ref()), Some("#24"));
         let titles: Vec<&str> = s.sections.iter().map(|s| s.title.as_ref()).collect();
@@ -182,7 +182,7 @@ fn previews_are_plain_text_and_pr_labels_are_numbers() {
         preview_text(
             "# Title\n\n- **one** `a_b`\n> quote\n\n```rust\nlet x = 1;\n```\n---\n| a | b |"
         ),
-        "Title one a_b quote a b"
+        "Title one a_b quote a, b"
     );
     assert_eq!(
         preview_text("#24 is merged"),

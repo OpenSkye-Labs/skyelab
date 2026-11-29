@@ -86,7 +86,7 @@ pub(super) fn remote_row(
             .as_deref()
             .map(preview_text)
             .filter(|p| !p.is_empty())
-            .map(Into::into),
+            .map(|p| (p.into(), Vec::new())),
         card: Some(std::rc::Rc::new(card)),
         shelf: Some(super::panels::RowShelf {
             id: t.id,

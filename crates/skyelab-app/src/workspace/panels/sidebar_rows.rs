@@ -242,16 +242,13 @@ fn thread_row(
                 .when(marks.scheduled, |this| this.child(scheduled_badge()))
                 .child(right),
         )
-        .children(marks.preview.clone().filter(|_| searching).map(|p| {
-            div()
-                .id("preview")
-                .text_size(ui::META)
-                .line_height(gpui::px(16.))
-                .text_color(muted)
-                .line_clamp(2)
-                .text_ellipsis()
-                .child(p)
-        }))
+        .children(
+            marks
+                .preview
+                .clone()
+                .filter(|_| searching)
+                .map(|(p, words)| super::sidebar_preview::preview(p, words, muted, theme)),
+        )
         .child(
             h_flex()
                 .h(gpui::px(18.))

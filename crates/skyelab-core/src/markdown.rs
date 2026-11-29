@@ -7,10 +7,12 @@ mod html;
 mod html_bounds;
 mod html_space;
 mod inline;
+mod plain;
 mod rendered;
 mod segments;
 mod table;
 
+pub use plain::plain_line;
 pub use rendered::Rendered;
 pub use table::TableData;
 

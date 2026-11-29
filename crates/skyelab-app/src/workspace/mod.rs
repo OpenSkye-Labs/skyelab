@@ -214,7 +214,8 @@ pub use keys::init;
 pub(crate) use keys::*;
 
 /// Thread id → the matched line of its message (none for a title match).
-type SearchHits = std::collections::HashMap<i64, Option<String>>;
+/// Each matched thread's snippet and where the typed words sit in it.
+type SearchHits = std::collections::HashMap<i64, Option<(String, Vec<std::ops::Range<usize>>)>>;
 
 pub struct Workspace {
     /// Debug mode's overlay, while shown (docs/debugging.md).
