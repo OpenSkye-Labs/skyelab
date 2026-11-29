@@ -144,33 +144,48 @@ pub(super) fn open_thread_on<'a>(
 
 pub(super) use crate::test_wait::wait_until;
 
-/// The thread's stored events hold all of `needles` in one payload.
+/// The thread's stored events after `after` (a seq), and the last seq stored.
 #[cfg(unix)]
-fn seen(f: &Fixture, thread: &Entity<ThreadView>, needles: &[&str], cx: &mut VisualTestContext) -> bool {
+fn events(f: &Fixture, thread: &Entity<ThreadView>, after: i64, cx: &mut VisualTestContext) -> Vec<String> {
     let Some(id) = thread.read_with(cx, |t, _| t.thread.as_ref().map(|t| t.id)) else {
-        return false;
+        return Vec::new();
     };
     let store = f.store.lock().expect("store lock");
-    store
-        .events_since(id, 0)
-        .expect("events")
-        .iter()
-        .any(|e| needles.iter().all(|n| e.payload_json.contains(n)))
+    let events = store.events_since(id, after).expect("events");
+    events.into_iter().map(|e| e.payload_json).collect()
+}
+
+#[cfg(unix)]
+fn last_seq(f: &Fixture, thread: &Entity<ThreadView>, cx: &mut VisualTestContext) -> i64 {
+    let Some(id) = thread.read_with(cx, |t, _| t.thread.as_ref().map(|t| t.id)) else {
+        return 0;
+    };
+    let store = f.store.lock().expect("store lock");
+    store.events_since(id, 0).expect("events").last().map_or(0, |e| e.seq)
 }
 
 /// A turn the app counts as running and the fake holds until an interrupt. The fake replays a canned turn before it
 /// reads the first prompt (docs/gpui.md, Testing), so a plain turn goes first and ends; then `hang` is held, which
-/// the fake's echo of it shows.
+/// the fake's echo of it shows. Each wait reads only the events stored after its own send: an earlier hold's answer
+/// and echo are already there.
 #[cfg(unix)] // the fake agent is a shell script
 pub(super) fn hold_turn(f: &Fixture, thread: &Entity<ThreadView>, cx: &mut VisualTestContext) {
+    let seen = |after: i64, needles: &[&str], cx: &mut VisualTestContext| {
+        events(f, thread, after, cx)
+            .iter()
+            .any(|e| needles.iter().all(|n| e.contains(n)))
+    };
+    let after = last_seq(f, thread, cx);
     super::threads_test::resume::send_text(thread, "turn", cx);
-    wait_until(cx, "the first turn's answer", |cx| {
-        seen(f, thread, &[r#""result":"Turn done.""#], cx)
+    wait_until(cx, "the plain turn's answer", |cx| {
+        seen(after, &[r#""result":"Turn done.""#], cx)
     });
+    wait_until(cx, "the plain turn ended", |cx| !thread.read_with(cx, |t, _| t.working()));
+    let after = last_seq(f, thread, cx);
     super::threads_test::resume::send_text(thread, "hang", cx);
     wait_until(cx, "the fake holds the hang turn", |cx| {
         thread.read_with(cx, |t, _| t.working())
-            && seen(f, thread, &[r#""content":"hang""#, "Unknown"], cx)
+            && seen(after, &[r#""content":"hang""#, "Unknown"], cx)
     });
 }
 
