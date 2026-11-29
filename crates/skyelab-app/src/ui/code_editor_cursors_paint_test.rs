@@ -1,5 +1,6 @@
 //! Own UI kit, stage 6d-2b-1, criterion 7: with several cursors in view every caret is painted where
-//! gpui-component's code editor paints it, and the active line fill only on the primary's line. Each selection's
+//! gpui-component's code editor paints it, and the active line fill only on the primary's line (ours alone: theirs
+//! paints it only with a theme color the test theme leaves out). Each selection's
 //! fill is painted over its own range (our recorded fills against our own range bounds; theirs paints paths a test
 //! can't read, so the fills' look is the live Gallery check's).
 
@@ -80,7 +81,14 @@ fn every_caret_and_one_active_line_are_painted_as_theirs(cx: &mut TestAppContext
         let o = painted(cx, Engine::Ours, &acts);
         let t = painted(cx, Engine::Theirs, &acts);
         assert_eq!(o.0, t.0, "carets after {acts:?}");
-        assert_eq!(o.1, t.1, "active line fills after {acts:?}");
+        // Theirs paints its active line only with a theme color the test theme leaves out: ours must paint one,
+        // on the primary's row (the first caret listed is the primary's, painted first).
+        assert_eq!(o.1.len(), 1, "one active line after {acts:?}: {:?}", o.1);
+        let primary = o.0.first().expect("a caret");
+        assert!(
+            o.1[0][1] <= primary[1] && primary[1] < o.1[0][1] + o.1[0][3],
+            "the active line holds the primary's caret after {acts:?}"
+        );
         assert!(o.0.len() >= 2, "several carets after {acts:?}: {:?}", o.0);
     }
 }

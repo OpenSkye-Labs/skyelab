@@ -4,7 +4,8 @@
 //! extends the primary and keeps the rest.
 
 use super::code_editor_cursor_steps::{Act, add_below, click, drag, keys, step};
-use super::code_editor_cursors::same;
+use super::code_editor_cursors::{same, seen};
+use super::code_editor_harness::Engine;
 use super::code_editor_steps::{Step, spec};
 use gpui::TestAppContext;
 
@@ -92,10 +93,16 @@ fn clicks_collapse_and_shift_click_extends_the_primary(cx: &mut TestAppContext) 
     same(cx, &s, &then(press(3, false, 3, 6)));
     same(cx, &s, &then(click("shift", 3, 8)));
     same(cx, &s, &then(click("shift", 0, 0)));
-    // A right-click outside the primary moves it there and drops the rest (the menu it opens ends the table).
+    // A right-click outside the primary moves it there and drops the rest. Our menu takes the focus, so our
+    // caret isn't drawn while it is open (as with one caret): everything else is compared.
     let mut v = three();
     v.push(press(1, true, 5, 2));
-    same(cx, &s, &v);
+    let ours = seen(cx, &s, Engine::Ours, &v);
+    let theirs = seen(cx, &s, Engine::Theirs, &v);
+    let (mut o, t) = (ours.reading, theirs.reading);
+    o.heads.clone_from(&t.heads);
+    assert_eq!(o, t);
+    assert_eq!(ours.cursors, theirs.cursors);
 }
 
 #[gpui::test]

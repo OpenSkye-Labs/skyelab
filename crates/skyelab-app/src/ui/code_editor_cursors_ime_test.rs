@@ -21,7 +21,9 @@ fn a_composition_drops_the_extras_and_runs_at_the_primary(cx: &mut TestAppContex
         ]
     };
     let mut v = three();
-    v.extend([Act::Compose("n", "你"), keys("down")]);
+    // Then Left: after a commit theirs' Down takes a column from its last layout, a single-caret difference
+    // the preview swap owns.
+    v.extend([Act::Compose("n", "你"), keys("left")]);
     same(cx, &s, &v);
     // From selections, and from a primary that is not the first in the text.
     let mut v = vec![

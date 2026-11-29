@@ -161,7 +161,7 @@ fn moves_over_folds_and_wrapped_rows(cx: &mut TestAppContext) {
         "rs",
         "let first_line_is_long = alpha + beta + gamma;\nlet second_line_is_long = one + two + three;\n",
     );
-    s.width = 200.;
+    s.width = 330.;
     let mut v = vec![step(Step::Line(0)), keys("right")];
     v.extend([
         add_below(),

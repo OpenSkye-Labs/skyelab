@@ -9,12 +9,15 @@ use gpui_base::test_support::snapshots;
 
 const TEXT: &str = "let a = 1;\nlet b = 2;\nlet c = 3;\n";
 
+/// (role, value, the text runs' selection as (anchor, focus) characters).
+type Node = (Option<Role>, Option<String>, (usize, usize));
+
 /// The node named "Code": its role and value, the text runs' selection (anchor, focus in characters), and how many
 /// selections the editor holds.
 fn node(
     cx: &mut TestAppContext,
     acts: &[Act],
-) -> ((Option<Role>, Option<String>, (usize, usize)), usize) {
+) -> (Node, usize) {
     let mut s = spec("rs", TEXT);
     s.engine = Engine::Ours;
     let (view, vcx) = open(cx, s);

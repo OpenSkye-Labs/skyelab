@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-1, criterion 4: with several cursors Escape collapses them to the primary and stays in
-//! the editor, Left at the text's start and Right at its end stay in it (gpui-component's code editor lets them
+//! the editor (read-only it does neither, as theirs), Left at the text's start and Right at its end stay in it (gpui-component's code editor lets them
 //! through only with one caret), and the add-cursor keys work read-only; with one caret Escape reaches the parent.
 
 use super::code_editor_cursor_steps::{Act, add_below, add_key, keys, run_act, step};
@@ -44,12 +44,10 @@ fn escape_collapses_several_and_passes_one(cx: &mut TestAppContext) {
         let mut s = spec("rs", TEXT);
         s.read_only = read_only;
         let several = [step(Step::Line(0)), keys("right"), add_below(), add_below()];
+        // Read-only, theirs' Escape keeps the cursors and lets the key through.
         let (ours, theirs) = both(cx, &s, &several, "escape");
-        assert_eq!(
-            (ours, theirs),
-            (0, 0),
-            "several cursors, read-only {read_only}"
-        );
+        assert_eq!(ours, theirs, "several cursors, read-only {read_only}");
+        assert_eq!(ours, usize::from(read_only), "read-only {read_only}");
         let (ours, theirs) = both(cx, &s, &[step(Step::Line(0))], "escape");
         assert_eq!(ours, theirs, "one caret, read-only {read_only}");
         let mut steps = several.to_vec();

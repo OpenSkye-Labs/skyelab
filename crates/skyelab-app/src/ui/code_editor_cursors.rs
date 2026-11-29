@@ -146,6 +146,7 @@ fn painted_heads(view: &Entity<Host>, vcx: &mut VisualTestContext, text: &str) -
         .collect();
     // (offset, x, top, bottom)
     let mut stops: Vec<(usize, f32, f32, f32)> = Vec::new();
+    let (mut width, mut last) = (0., None::<(f32, f32)>);
     let mut units = 0;
     for (i, c) in text.char_indices().chain([(text.len(), ' ')]) {
         let len = if i == text.len() { 0 } else { c.len_utf16() };
@@ -161,9 +162,17 @@ fn painted_heads(view: &Entity<Host>, vcx: &mut VisualTestContext, text: &str) -
             && c != '\n'
             && let Some(b) = bounds_of(view, vcx, units..units + len)
         {
-            let (top, bottom) = (f32::from(b.top()), f32::from(b.bottom()));
-            stops.push((i, f32::from(b.left()), top, bottom));
-            stops.push((i + c.len_utf8(), f32::from(b.right()), top, bottom));
+            let (left, top) = (f32::from(b.left()), f32::from(b.top()));
+            // A character's advance is the step from the one before it on its row (theirs' boxes are narrower);
+            // a row's last character's box runs on to the next row, so only its top is its own.
+            if let Some((t, l)) = last
+                && t == top
+            {
+                width = left - l;
+            }
+            last = Some((top, left));
+            stops.push((i, left, top, top + row));
+            stops.push((i + c.len_utf8(), left + width, top, top + row));
         }
         units += len;
     }
@@ -175,7 +184,10 @@ fn painted_heads(view: &Entity<Host>, vcx: &mut VisualTestContext, text: &str) -
                 .filter(|s| s.2 <= y && y <= s.3)
                 .min_by(|a, b| (a.1 - x).abs().total_cmp(&(b.1 - x).abs()))
                 .filter(|s| (s.1 - x).abs() <= 1.5);
-            near.unwrap_or_else(|| panic!("no offset under the caret at {x},{y}"))
+            near.unwrap_or_else(|| {
+                let row: Vec<_> = stops.iter().filter(|s| s.2 <= y && y <= s.3).collect();
+                panic!("no offset under the caret at {x},{y} in {text:?}; stops on its row: {row:?}")
+            })
                 .0
         })
         .collect();
