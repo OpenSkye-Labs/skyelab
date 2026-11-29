@@ -493,10 +493,10 @@ impl Buffer {
     }
 
     pub(super) fn undo(&mut self) -> bool {
+        self.extras.clear();
         let Some(step) = self.undo.pop() else {
             return false;
         };
-        self.extras.clear();
         let end = step.start + step.inserted.len();
         self.text.replace_range(step.start..end, &step.removed);
         self.changed(step.start, step.inserted.len(), step.removed.len());
@@ -509,10 +509,10 @@ impl Buffer {
     }
 
     pub(super) fn redo(&mut self) -> bool {
+        self.extras.clear();
         let Some(step) = self.redo.pop() else {
             return false;
         };
-        self.extras.clear();
         let end = step.start + step.removed.len();
         self.text.replace_range(step.start..end, &step.inserted);
         self.changed(step.start, step.removed.len(), step.inserted.len());

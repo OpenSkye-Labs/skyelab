@@ -92,6 +92,8 @@ fn selects_run_over_every_cursor_and_merge(cx: &mut TestAppContext) {
                 "shift-down",
                 "shift-up",
                 sel_word,
+                &sel_word.replace("right", "left"),
+                &sel_word.replace("right", "left"),
             ],
         ),
     );
@@ -170,6 +172,9 @@ fn moves_over_folds_and_wrapped_rows(cx: &mut TestAppContext) {
         keys("end"),
         keys("end"),
         keys("up"),
+        keys("home"),
+        keys("home"),
+        keys("down"),
     ]);
     same(cx, &s, &v);
 }

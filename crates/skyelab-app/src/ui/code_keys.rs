@@ -53,6 +53,7 @@ impl TextInput {
         if !self.is_editable() {
             return cx.propagate();
         }
+        self.buffer.set_extras(Vec::new());
         let range = self.buffer.range();
         let head = self.buffer.head();
         if !lines && range.is_empty() {

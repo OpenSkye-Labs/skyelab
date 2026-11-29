@@ -44,9 +44,17 @@ fn an_edit_with_several_cursors_acts_at_the_primary_only(cx: &mut TestAppContext
         vec![cmd("v")],
         vec!["x".into(), cmd("z")],
         vec!["x".into(), cmd("z"), cmd("shift-z")],
+        // Edits that change nothing drop the extras too: nothing to undo or redo.
+        vec![cmd("z")],
+        vec![cmd("shift-z")],
     ];
-    for edit in edits {
-        let start = [step(Step::Line(1)), keys("right right right right right")];
+    // Line 0 has no indent, so Shift-Tab there changes nothing.
+    let cases = edits
+        .into_iter()
+        .map(|e| (1, e))
+        .chain([(0, vec!["shift-tab".to_owned()])]);
+    for (line, edit) in cases {
+        let start = [step(Step::Line(line)), keys("right right right right right")];
         let mut several = start.to_vec();
         several.extend([add_below(), add_below()]);
         several.extend(edit.iter().map(|k| keys(k.as_str())));
