@@ -256,3 +256,9 @@ mod text_input_cursors_off_test;
 mod code_editor_cursors_mouse_test;
 #[cfg(test)]
 mod code_editor_cursors_pointer_test;
+#[cfg(test)]
+mod code_editor_cursors_crlf_test;
+#[cfg(test)]
+mod code_editor_cursors_wrap_down_test;
+#[cfg(test)]
+mod code_editor_cursors_offview_home_test;

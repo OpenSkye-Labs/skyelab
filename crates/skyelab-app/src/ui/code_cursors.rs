@@ -268,7 +268,9 @@ impl TextInput {
         let space = code.ascii.as_ref().map_or(px(0.), |a| a.space());
         let (offset, line_end) = lines.offset_at(p);
         let row = lines.row(lines.row_of(offset, line_end)).range.clone();
-        if space <= px(0.) || row.end != self.line_end(row.start) {
+        let end = self.line_end(row.start);
+        let end = end - usize::from(self.buffer.text()[..end].ends_with('\r'));
+        if space <= px(0.) || row.end != end {
             return 0;
         }
         let past = p.x - lines.place(row.end, true).x;

@@ -120,7 +120,11 @@ impl TextInput {
                 };
                 (from, false, true)
             }
-            _ if code => (range.end, false, true),
+            // From the end, the caret's line-end affinity comes along when the end is the head.
+            _ if code => {
+                let line_end = area.line_end && range.end == self.buffer.head();
+                (range.end, line_end, true)
+            }
             _ if rows < 0 => (range.start, false, false),
             _ => (range.end, false, false),
         };
@@ -129,7 +133,7 @@ impl TextInput {
         let row = unbuilt.unwrap_or_else(|| lines.row_of(from, line_end));
         // A code editor takes the column from the offset's own row, not the one a soft wrap's end keeps it on, as
         // gpui-component's code editor did: after End, Down goes to the next row's start.
-        let column_row = if self.is_code() {
+        let column_row = if self.is_code() && !fresh {
             lines.row_of(from, false)
         } else {
             row
