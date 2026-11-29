@@ -210,14 +210,7 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
         .file_name()
         .map_or(path.clone(), |n| n.to_string_lossy().into_owned());
     let open_path = path.clone();
-    // The edit's approval, when it had one: this card carries it, so the timeline draws no second row.
-    let asked = super::shell_card::approval_of(this.items(), tool).map_or(String::new(), |a| {
-        if a.decision.is_none() && tool.result.is_none() {
-            "waiting for approval".into()
-        } else {
-            super::ask_approval::decision_text(a)
-        }
-    });
+    let asked = super::shell_card::ask_status(this.items(), tool).unwrap_or_default();
     let head = h_flex()
         .gap_2()
         .px_3()

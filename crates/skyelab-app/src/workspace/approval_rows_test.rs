@@ -143,26 +143,59 @@ fn the_tool_row_says_what_was_decided() {
     assert_eq!(call_status(&plain, t, false), "interrupted");
 }
 
-/// The same command twice in a turn: an ask belongs to the call right before it, never to an earlier one.
+/// Two calls with the same command asked in one turn: each ask goes to its own call, in order, and both fold.
 #[test]
-fn an_ask_belongs_to_the_nearest_call() {
-    let first = ToolItem {
-        id: "toolu_1".into(),
-        result: Some("ok".into()),
+fn twin_calls_each_get_their_own_ask() {
+    let first = call(deploy());
+    let second = ToolItem {
+        id: "toolu_2".into(),
         ..call(deploy())
     };
-    let a = ask(deploy(), Some(Decision::Deny));
+    let allowed = ask(deploy(), Some(Decision::AllowOnce));
+    let denied = ApprovalItem {
+        id: "perm-2".into(),
+        ..ask(deploy(), Some(Decision::Deny))
+    };
     let items: Items = vec![
         Item::Prompt("p".into()),
         Item::Tool(first.clone()),
-        Item::Tool(call(deploy())),
-        Item::Approval(a.clone()),
+        Item::Tool(second.clone()),
+        Item::Approval(allowed.clone()),
+        Item::Approval(denied.clone()),
     ]
     .into();
-    assert_eq!(approval_of(&items, &first).map(|a| a.id.as_str()), None);
-    assert_eq!(call_status(&items, &first, true), "");
-    let Item::Tool(second) = &items[2] else {
-        unreachable!()
+    assert_eq!(call_status(&items, &first, true), "Allowed once");
+    assert_eq!(call_status(&items, &second, true), "Denied");
+    assert!(folded(&items, &allowed) && folded(&items, &denied));
+}
+
+/// An ask for another tool with the same input, and a question or a plan, never fold into a call's row.
+#[test]
+fn only_the_same_tool_carries_an_ask() {
+    let mcp = ToolItem {
+        name: "mcp__srv__exec".into(),
+        ..call(deploy())
     };
-    assert_eq!(call_status(&items, second, true), "Denied");
+    let a = ask(deploy(), Some(Decision::AllowOnce));
+    let items: Items = vec![Item::Prompt("p".into()), Item::Tool(mcp.clone()), Item::Approval(a.clone())].into();
+    assert!(!folded(&items, &a));
+    assert_eq!(call_status(&items, &mcp, true), "running");
+    let raw = json!({"questions": [{"question": "Which?", "options": []}]});
+    let question = ToolItem {
+        name: skyelab_agent::QUESTION_TOOL.into(),
+        result: Some("red".into()),
+        ..call(raw.clone())
+    };
+    let answered = ApprovalItem {
+        tool: skyelab_agent::QUESTION_TOOL.into(),
+        ..ask(raw, Some(Decision::AllowOnce))
+    };
+    let items: Items = vec![
+        Item::Prompt("p".into()),
+        Item::Tool(question.clone()),
+        Item::Approval(answered.clone()),
+    ]
+    .into();
+    assert_eq!(call_status(&items, &question, true), "");
+    assert!(!folded(&items, &answered));
 }
