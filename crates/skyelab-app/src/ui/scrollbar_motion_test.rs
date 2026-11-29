@@ -5,7 +5,7 @@
 use super::scrollbar_reference::{Painted, RefBar, RefMode};
 use crate::ui::ScrollbarMode;
 use gpui::{
-    AppContext as _, Context, Hsla, IntoElement, ListAlignment, ListState, Modifiers, MouseButton,
+    Context, Hsla, IntoElement, ListAlignment, ListState, Modifiers, MouseButton,
     ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
     TestAppContext, VisualTestContext, Window, div, list, point, px, size,
 };
@@ -118,9 +118,18 @@ impl Rig<'_> {
             (thumb, scale)
         });
         let base = if want.hot { self.colors.1 } else { self.colors.0 };
+        // GPUI snaps each quad edge to device pixels, halves toward zero (gpui-pre util.rs round_to_device_pixel).
+        let snap = |v: f32| {
+            let d = v * scale;
+            let r = if (d - d.trunc()).abs() == 0.5 { d.trunc() } else { d.round() };
+            r / scale
+        };
+        let want_w = f32::from(want.width);
+        let left = f32::from(PANE.x + px(SIDE - 4.) + want.slide) - want_w;
+        let clipped = left >= f32::from(PANE.x) + SIDE;
         match thumb {
             None => assert!(
-                base.a * want.opacity == 0.,
+                base.a * want.opacity == 0. || clipped,
                 "{what}: no thumb drawn, the reference shows it at {want:?}"
             ),
             Some(q) => {
@@ -128,11 +137,10 @@ impl Rig<'_> {
                 let a = base.a * want.opacity;
                 assert!((got.a - a).abs() <= 1e-4, "{what}: alpha {} want {a} ({want:?})", got.a);
                 let w = q.bounds.size.width.0 / scale;
-                let want_w = f32::from(want.width);
+                let want_w = snap(left + want_w) - snap(left);
                 assert!((w - want_w).abs() <= 0.01, "{what}: width {w} want {want:?}");
-                let right = f32::from(PANE.x + px(SIDE - 4.) + want.slide);
-                let x = q.bounds.origin.x.0 / scale + w;
-                assert!((x - right).abs() <= 0.01, "{what}: right edge {x} want {right}");
+                let x = q.bounds.origin.x.0 / scale;
+                assert!((x - snap(left)).abs() <= 0.01, "{what}: left edge {x} want {left} ({want:?})");
             }
         }
     }
@@ -152,9 +160,9 @@ impl Rig<'_> {
         asked
     }
 
-    /// The bar settles, then 3 s more of clock ask for no frame and change nothing.
+    /// The bar settles (a fresh 2 s hold and the 500 ms fade fit in 3 s), then 3 s more ask for no frame.
     fn rests(&mut self, what: &str) {
-        self.run(1200, what);
+        self.run(3000, what);
         let asked = self.run(3000, what);
         assert_eq!(asked, 0, "{what}: frames still asked for once settled");
     }

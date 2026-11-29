@@ -72,6 +72,10 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
     let number = |key: &str| t[key].as_f64().map(|n| px(n as f32));
     let (background, danger) = (color("background")?, color("danger.background")?);
     let blue = color("base.blue")?;
+    let thumb = match first(&["scrollbar.thumb.background"]) {
+        Some(c) => c,
+        None => color("accent.background")?,
+    };
     // A selection stays see-through enough to read the text under it.
     let selection = color("selection.background")?;
     let selection = selection.alpha(selection.a.min(0.3));
@@ -141,6 +145,9 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
             Some(c) => c,
             None => color("accent.background")?.opacity(0.6),
         },
+        scrollbar: first(&["scrollbar.background"]).unwrap_or(background),
+        scrollbar_thumb: thumb,
+        scrollbar_thumb_hover: first(&["scrollbar.thumb.hover.background"]).unwrap_or(thumb),
         red: color("base.red")?,
         green: color("base.green")?,
         blue,

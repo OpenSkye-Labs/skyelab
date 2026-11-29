@@ -3,7 +3,7 @@
 
 use crate::debug_renders::take_test_count;
 use gpui::{
-    AnyElement, AppContext as _, Context, IntoElement, ListAlignment, ListState, Modifiers,
+    AnyElement, Context, IntoElement, ListAlignment, ListState, Modifiers,
     MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
     TestAppContext, TouchPhase, VisualTestContext, Window, div, list, point, px, size,
 };

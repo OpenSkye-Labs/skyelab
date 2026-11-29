@@ -465,13 +465,13 @@ impl TextInput {
                 super::code_keys::on_actions(super::text_area_keys::on_actions(el, cx), cx)
                     .child(super::code_element::CodeElement::new(cx.entity()))
                     .when(area.scroll.overflows(), |d| {
-                        d.child(gpui_base::Scrollbar::vertical(&area.scroll))
+                        d.child(super::Scrollbar::vertical(&area.scroll))
                     })
             }
             Some(area) => super::text_area_keys::on_actions(el, cx)
                 .child(TextAreaElement::new(cx.entity()))
                 .when(area.scroll.overflows(), |d| {
-                    d.child(gpui_base::Scrollbar::vertical(&area.scroll))
+                    d.child(super::Scrollbar::vertical(&area.scroll))
                 }),
             None => el.child(TextElement::new(cx.entity())),
         };

@@ -141,7 +141,6 @@ struct VisibilityAnimation {
 pub(super) struct VisibilitySample {
     pub opacity: f32,
     pub position: f32,
-    pub running: bool,
 }
 
 impl VisibilityAnimation {
@@ -156,7 +155,7 @@ impl VisibilityAnimation {
     fn sample(&self, now: Instant) -> VisibilitySample {
         let entering =
             self.opacity.target > self.opacity.from || self.position.target > self.position.from;
-        let (opacity, opacity_running) = self.opacity.sample(now, |from, target, linear| {
+        let (opacity, _) = self.opacity.sample(now, |from, target, linear| {
             let factor = if entering {
                 linear
             } else {
@@ -164,7 +163,7 @@ impl VisibilityAnimation {
             };
             from + (target - from) * factor
         });
-        let (position, position_running) = self.position.sample(now, |from, target, linear| {
+        let (position, _) = self.position.sample(now, |from, target, linear| {
             let factor = if entering {
                 ease_out_cubic(linear)
             } else {
@@ -175,7 +174,6 @@ impl VisibilityAnimation {
         VisibilitySample {
             opacity,
             position,
-            running: opacity_running || position_running,
         }
     }
 
@@ -247,7 +245,6 @@ pub(super) struct Painted {
     pub slide: Pixels,
     /// Whether the paint pass would install the mouse-down handler and track hover (`is_visible`, 1675).
     pub visible: bool,
-    pub running: bool,
     /// Painted in the hovered-thumb color (`style_for_hovered_thumb` / `style_for_active`).
     pub hot: bool,
 }
@@ -325,13 +322,12 @@ impl RefBar {
         } else {
             THUMB_WIDTH
         };
-        let (width, width_running) = self.width.set_target(thumb_width, expand, now);
+        let (width, _) = self.width.set_target(thumb_width, expand, now);
         let painted = Painted {
             opacity: v.opacity,
             width,
             slide: TRACK * (1.0 - v.position.clamp(0.0, 1.0)),
             visible: visible || v.opacity > 0.0,
-            running: v.running || width_running,
             hot: self.dragged || self.hovered_on_thumb,
         };
         self.last = Some(painted);

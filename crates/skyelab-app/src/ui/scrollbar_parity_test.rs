@@ -4,7 +4,7 @@
 
 use crate::ui::ScrollbarMode;
 use gpui::{
-    AppContext as _, Context, InteractiveElement as _, IntoElement, ListAlignment, ListState,
+    Context, InteractiveElement as _, IntoElement, ListAlignment, ListState,
     Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent,
     Styled as _, TestAppContext, VisualTestContext, Window, div, list, point,
     prelude::FluentBuilder as _, px, size,
@@ -161,8 +161,10 @@ impl Rig<'_> {
         PANE.y + px(4. + (off / extent).clamp(0., 1.) * (SIDE - length))
     }
 
+    /// A point on the bar at `y`, inside both the bar's hitbox and the thumb's hit area (which ends 4 px short of the
+    /// edge).
     fn at(&self, y: Pixels) -> Point<Pixels> {
-        point(PANE.x + px(SIDE - 4.), y)
+        point(PANE.x + px(SIDE - 6.), y)
     }
 
     fn mv(&mut self, p: Point<Pixels>, pressed: bool) {
@@ -257,11 +259,13 @@ fn main_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, 
     r.record("f dragged past the end");
     r.up(grab + point(px(0.), px(2000.)));
     r.record("f released");
-    r.mv(r.at(PANE.y + px(40.)), false);
-    r.down(r.at(PANE.y + px(40.)));
-    r.up(r.at(PANE.y + px(40.)));
+    // Mid-track points, so the jump lands short of either end and shows the thumb centred on the click.
+    let above = r.at(PANE.y + px(120.));
+    r.mv(above, false);
+    r.down(above);
+    r.up(above);
     r.record("g track above the thumb");
-    let below = r.at(PANE.y + px(SIDE - 8.));
+    let below = r.at(PANE.y + px(250.));
     r.down(below);
     r.up(below);
     r.record("g track below the thumb");

@@ -2,11 +2,11 @@
 //! the executor's clock, so each side runs the same wheel script in its own window and every frame must match.
 
 use gpui::{
-    AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, ListAlignment,
+    AnyElement, Context, IntoElement, ListAlignment,
     ListState, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
-    TestAppContext, TouchPhase, VisualTestContext, Window, div, list, point, px, size,
+    TestAppContext, TouchPhase, VisualTestContext, Window, canvas, div, list, point, px, size,
 };
-use std::time::Duration;
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 const PANE: Point<Pixels> = point(px(20.), px(20.));
 const SIDE: f32 = 300.;
@@ -20,12 +20,22 @@ struct Host {
     reference: bool,
     outer: ListState,
     inner: Option<ListState>,
+    tops: [Rc<Cell<f32>>; 2],
 }
 
-fn rows(state: &ListState, tag: &'static str) -> AnyElement {
+/// The list inside a box whose top a canvas reports at prepaint, unrounded: the bounce moves the whole box.
+fn rows(state: &ListState, top: &Rc<Cell<f32>>) -> AnyElement {
+    let top = top.clone();
     div()
-        .debug_selector(move || format!("{tag}-content"))
         .size_full()
+        .relative()
+        .child(
+            canvas(move |b, _, _| top.set(f32::from(b.origin.y)), |_, _, _, _| {})
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(px(1.)),
+        )
         .child(
             list(state.clone(), |ix, _, _| {
                 div().h(px(ROW)).child(format!("row {ix}")).into_any_element()
@@ -47,7 +57,7 @@ impl Host {
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let mut content = div().size_full().relative().child(rows(&self.outer, "outer"));
+        let mut content = div().size_full().relative().child(rows(&self.outer, &self.tops[0]));
         if let Some(inner) = &self.inner {
             content = content.child(
                 div()
@@ -56,7 +66,7 @@ impl Render for Host {
                     .top(px(SIDE / 2.))
                     .w(px(SIDE / 2.))
                     .h(px(SIDE / 2.))
-                    .child(self.bounce("inner-bounce", inner, rows(inner, "inner"))),
+                    .child(self.bounce("inner-bounce", inner, rows(inner, &self.tops[1]))),
             );
         }
         div().size_full().relative().child(
@@ -75,6 +85,7 @@ struct Rig<'a> {
     vcx: &'a mut VisualTestContext,
     outer: ListState,
     inner: Option<ListState>,
+    tops: [Rc<Cell<f32>>; 2],
     out: Vec<String>,
 }
 
@@ -84,15 +95,15 @@ impl Rig<'_> {
         self.vcx.update(|window, cx| window.simulate_next_frame(cx));
         self.vcx.run_until_parked();
         let mut line = format!(
-            "outer {:.3} shift {:.3}",
+            "outer {:.3} shift {:.4}",
             f32::from(self.outer.scroll_px_offset_for_scrollbar().y),
-            shift(self.vcx, "outer-content", PANE.y)
+            shift(&self.tops[0], PANE.y)
         );
         if let Some(inner) = &self.inner {
             line += &format!(
-                " inner {:.3} shift {:.3}",
+                " inner {:.3} shift {:.4}",
                 f32::from(inner.scroll_px_offset_for_scrollbar().y),
-                shift(self.vcx, "inner-content", PANE.y + px(SIDE / 2.))
+                shift(&self.tops[1], PANE.y + px(SIDE / 2.))
             );
         }
         self.out.push(line);
@@ -125,7 +136,7 @@ impl Rig<'_> {
         }
     }
 
-    fn to_end(&mut self) {
+    fn scroll_to_end(&mut self) {
         self.outer.scroll_to_end();
         self.vcx.run_until_parked();
         self.frame();
@@ -133,9 +144,8 @@ impl Rig<'_> {
 }
 
 /// How far the content is drawn from where its list put it (the bounce's stretch), 0 when within rounding.
-fn shift(vcx: &mut VisualTestContext, tag: &'static str, top: Pixels) -> f32 {
-    let b = vcx.debug_bounds(tag).expect("the content is drawn");
-    let d = f32::from(b.origin.y - top);
+fn shift(drawn: &Cell<f32>, top: Pixels) -> f32 {
+    let d = drawn.get() - f32::from(top);
     if d.abs() < 5e-4 { 0. } else { d }
 }
 
@@ -145,14 +155,16 @@ fn run(reference: bool, rows: usize, nested: bool, reduce: bool, script: Script,
     cx.update(|cx| cx.set_reduce_motion(reduce));
     let outer = ListState::new(rows, ListAlignment::Top, px(1000.));
     let inner = nested.then(|| ListState::new(40, ListAlignment::Top, px(1000.)));
+    let tops: [Rc<Cell<f32>>; 2] = Default::default();
     let (_, vcx) = cx.add_window_view({
-        let (outer, inner) = (outer.clone(), inner.clone());
+        let (outer, inner, tops) = (outer.clone(), inner.clone(), tops.clone());
         move |window, cx| {
             window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
             Host {
                 reference,
                 outer,
                 inner,
+                tops,
             }
         }
     });
@@ -162,6 +174,7 @@ fn run(reference: bool, rows: usize, nested: bool, reduce: bool, script: Script,
         vcx,
         outer,
         inner,
+        tops,
         out: Vec::new(),
     };
     r.frame();
@@ -189,7 +202,7 @@ fn pull_top(r: &mut Rig) {
 }
 
 fn hold_bottom(r: &mut Rig) {
-    r.to_end();
+    r.scroll_to_end();
     r.px(0., TouchPhase::Started);
     for _ in 0..8 {
         r.px(-40., TouchPhase::Moved);
@@ -295,6 +308,6 @@ fn a_nested_area_takes_its_own_wheel_on_both(cx: &mut TestAppContext) {
 fn gpui_base_s_bounce_stretches_in_the_harness(cx: &mut TestAppContext) {
     crate::ui::button_test::setup(cx);
     let theirs = run(true, 40, false, false, pull_top, cx);
-    let moved = theirs.iter().any(|l| !l.contains("shift 0.000"));
+    let moved = theirs.iter().any(|l| !l.contains("shift 0.0000"));
     assert_eq!(moved, cfg!(target_os = "macos"), "stretched: {theirs:#?}");
 }
