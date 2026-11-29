@@ -37,6 +37,11 @@ gpui-component moves to the official `gpui` crate; then we move with it.
   views holding `Entity`s of each other. Keep the returned `Subscription` in a field, or it is dropped and stops firing.
 - Shared app-wide state (settings, accounts): `impl Global` and `cx.set_global` / `cx.global::<T>()`, sparingly.
 - Never `observe` something that you then `notify` from in the same chain. That's an infinite re-render.
+- Never call back into an entity while it is being updated: a callback run from inside `x.update(..)` or `x`'s
+  render (a paste hook, a panel's title, a submenu dismissing its parent) that reads or updates `x` panics with
+  "already being updated". Run the callback before or after the update, draw that part as a `RenderOnce`, or let
+  each entity change only itself (the child menu closes itself, then tells its parent). Test the callback that
+  touches the owner; it came up in the menus, the dock and the text input (stages 3, 5b, 6c-1).
 - An entity lives while anything holds a strong `Entity` to it (another view, a test, a task), so dropping your own
   handle doesn't run its `Drop`. A resource that must end when the user leaves it (a remote machine's forwarded ports
   and their listeners) is released explicitly at that point (`switch_environment` calls `drop_forwards`), not only
