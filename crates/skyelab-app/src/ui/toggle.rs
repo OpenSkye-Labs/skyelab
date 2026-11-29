@@ -84,7 +84,7 @@ impl Toggle {
             self.id
         );
         let id = self.id.clone();
-        let button = super::a11y_scroll::scrolls_into_view(gpui_base::Button::new(self.id))
+        let button = super::a11y_scroll::scrolls_into_view(super::Pressable::new(self.id))
             .role(role)
             .disabled(self.disabled)
             .flex_shrink_0()

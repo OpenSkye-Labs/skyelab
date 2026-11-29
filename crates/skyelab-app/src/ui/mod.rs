@@ -48,6 +48,7 @@ pub mod motion;
 mod motion_spring;
 mod popover;
 mod popup_place;
+mod pressable;
 mod surface;
 pub mod syntax;
 mod text_area;
@@ -491,6 +492,7 @@ mod layout;
 pub use icon::Icon;
 pub(crate) use icons::SkyeIcon;
 pub use layout::{h_flex, on_prepaint, v_flex};
+pub(crate) use pressable::Pressable;
 mod provider_logo;
 pub use provider_logo::provider_logo;
 
