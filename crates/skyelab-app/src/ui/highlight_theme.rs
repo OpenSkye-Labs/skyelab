@@ -67,10 +67,16 @@ impl HighlightTheme {
     /// `highlight` is a theme file's `highlight` object; names outside [`NAMES`] are ignored.
     pub fn from_json(name: &str, dark: bool, highlight: &Value) -> anyhow::Result<Self> {
         let mut styles = HashMap::new();
-        for (key, entry) in highlight["syntax"].as_object().into_iter().flatten() {
+        let syntax = highlight["syntax"]
+            .as_object()
+            .context("no syntax colors")?;
+        for (key, entry) in syntax {
             let Some(name) = NAMES.iter().find(|n| **n == key) else {
                 continue;
             };
+            if entry.is_null() {
+                continue;
+            }
             styles.insert(
                 *name,
                 style(entry).with_context(|| format!("syntax {key}"))?,
@@ -132,9 +138,10 @@ fn style(entry: &Value) -> anyhow::Result<HighlightStyle> {
         None => None,
     };
     let font_weight = match entry.get("font_weight") {
-        Some(w) if !w.is_null() => Some(FontWeight(
-            w.as_u64().context("font_weight is a number")? as f32
-        )),
+        Some(w) if !w.is_null() => match w.as_u64() {
+            Some(n @ 100..=900) if n % 100 == 0 => Some(FontWeight(n as f32)),
+            _ => anyhow::bail!("font_weight {w} is not 100, 200, ... 900"),
+        },
         _ => None,
     };
     Ok(HighlightStyle {

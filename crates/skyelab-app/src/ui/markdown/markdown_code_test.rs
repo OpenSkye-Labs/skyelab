@@ -6,55 +6,11 @@
 //! reference spike), because its highlighter is private to it.
 
 use crate::ui::HighlightTheme;
+use crate::ui::highlight_theme::NAMES;
 use crate::ui::markdown;
 use gpui::HighlightStyle;
 use gpui_component::highlighter::HighlightTheme as TheirTheme;
 use std::ops::Range;
-
-/// Every highlight name gpui-component's themes define.
-const NAMES: [&str; 41] = [
-    "attribute",
-    "boolean",
-    "comment",
-    "comment.doc",
-    "constant",
-    "constructor",
-    "embedded",
-    "emphasis",
-    "emphasis.strong",
-    "enum",
-    "function",
-    "hint",
-    "keyword",
-    "label",
-    "link_text",
-    "link_uri",
-    "number",
-    "operator",
-    "predictive",
-    "preproc",
-    "primary",
-    "property",
-    "punctuation",
-    "punctuation.bracket",
-    "punctuation.delimiter",
-    "punctuation.list_marker",
-    "punctuation.special",
-    "string",
-    "string.escape",
-    "string.regex",
-    "string.special",
-    "string.special.symbol",
-    "tag",
-    "tag.doctype",
-    "text.code.span",
-    "text.literal",
-    "title",
-    "type",
-    "variable",
-    "variable.special",
-    "variant",
-];
 
 #[test]
 fn our_default_code_colors_are_gpui_components() {
@@ -101,7 +57,7 @@ fn theirs(case: &Case, theme: &TheirTheme) -> Vec<(Range<usize>, HighlightStyle)
         out.push((*start..*end, theme.style(name).unwrap_or_default()));
         at = *end;
     }
-    // Every fixture language is one syntect knows, so the whole block is covered.
+    // gpui-component pads to the block's end for a language it knows, and every fixture language is one.
     if at < case.code.len() {
         out.push((at..case.code.len(), HighlightStyle::default()));
     }
@@ -139,5 +95,36 @@ fn unknown_and_plain_languages_stay_uncolored() {
             markdown::highlight_code(lang, "let x = 1;", &theme).is_empty(),
             "{lang:?}"
         );
+    }
+}
+
+/// A theme file's `highlight` loads, or is refused, as gpui-component's own reading of it does.
+#[test]
+fn highlight_objects_load_where_gpui_component_s_do() {
+    use gpui_component::highlighter::HighlightThemeStyle;
+    use serde_json::json;
+    let cases = [
+        json!({"syntax": {"comment": {"color": "#ff0000"}, "comment.doc": null}}),
+        json!({"syntax": {"keyword": {"font_weight": 700, "font_style": "italic"}}}),
+        json!({"syntax": {"keyword": {"font_weight": 650}}}),
+        json!({"syntax": {"keyword": {"font_style": "oblique"}}}),
+        json!({"syntax": {"keyword": {"color": "not a color"}}}),
+        json!({"editor.background": "#ffffff"}),
+    ];
+    for case in &cases {
+        let theirs = serde_json::from_value::<HighlightThemeStyle>(case.clone());
+        let ours = HighlightTheme::from_json("t", false, case);
+        assert_eq!(
+            ours.is_ok(),
+            theirs.is_ok(),
+            "{case}: ours {:?}",
+            ours.err()
+        );
+        if let (Ok(ours), Ok(theirs)) = (ours, theirs) {
+            let theirs = theirs.syntax;
+            for name in NAMES {
+                assert_eq!(ours.style(name), theirs.style(name), "{case}: {name}");
+            }
+        }
     }
 }
