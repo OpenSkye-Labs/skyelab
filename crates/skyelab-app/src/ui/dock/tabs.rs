@@ -257,7 +257,7 @@ impl Tabs {
         let group_ = group.clone();
         let focus = panel.focus_handle(cx);
         let last_active = self.last_active.clone();
-        list.tab(ix, label, selected)
+        list.tab(ix, label)
             .focus_visible(move |s| {
                 s.shadow(vec![gpui::BoxShadow {
                     color: ring,

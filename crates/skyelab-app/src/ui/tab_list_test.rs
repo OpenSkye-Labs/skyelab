@@ -1,6 +1,4 @@
-//! Own UI kit, stage 8f, criterion 5: `ui::TabList` alone is one tab stop of `Role::Tab` tabs in a `Role::TabList`,
-//! named and selected as told, centering its content on a one-line box, and a pressed tab or an arrow key takes the
-//! focus without its parent hearing it.
+//! `ui::TabList` on its own, outside the dock.
 
 use super::TabList;
 use gpui::{
@@ -28,7 +26,7 @@ impl Render for Harness {
         let (downs, keys) = (self.parent_downs.clone(), self.parent_keys.clone());
         let tabs = (0..self.len).map(|ix| {
             let clicks = self.clicks.clone();
-            list.tab(ix, NAMES[ix], ix == 1)
+            list.tab(ix, NAMES[ix])
                 .w(px(60.))
                 .h(px(30.))
                 .on_click(move |_, _, _| clicks[ix].set(clicks[ix].get() + 1))
@@ -71,7 +69,7 @@ fn window(cx: &mut TestAppContext) -> (gpui::Entity<Harness>, &mut VisualTestCon
 }
 
 /// Tab (or Shift-Tab): a test window has no root to bind it, so step the window's tab stops as the app's does.
-fn tab(vcx: &mut VisualTestContext, forward: bool) {
+pub(super) fn tab(vcx: &mut VisualTestContext, forward: bool) {
     vcx.update(|window, cx| {
         if forward {
             window.focus_next(cx)
@@ -173,7 +171,6 @@ fn a_pressed_tab_takes_the_focus_and_its_parent_never_hears_it(cx: &mut TestAppC
     });
     assert_eq!(clicks, [1, 0, 0], "one click, on Alpha");
     assert_eq!(downs, 0, "the tab stops the press");
-    // The focused tab is now the list's only stop, so one Tab leaves it.
     tab(vcx, true);
     assert!(focused(&view, vcx, "after"), "Tab leaves from the focused tab");
 }

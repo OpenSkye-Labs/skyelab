@@ -1,5 +1,5 @@
-//! Stage 8f reference: the dock's tab bar as main drew it before 8f (main 196c70d29, `ui/dock/tabs.rs`), on gpui-base's
-//! `Tabs`, `Tab` and `ScrollableMask`. Frozen: `dock_tabs_parity_test` draws it beside ours. Never edit it to match.
+//! The dock's tab bar as main drew it on gpui-base's `Tabs`, `Tab` and `ScrollableMask`, for `dock_tabs_parity_test`
+//! to draw beside ours. It is the reference: fix ours to match it, not the other way.
 
 use super::{
     ClosePanel, PanelControl, TabGroupContext, TabGroupRenderer, ToggleZoom, zoom_control,

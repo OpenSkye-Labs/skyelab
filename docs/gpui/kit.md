@@ -119,13 +119,15 @@ patching around it.
 
 ## Tab list (`ui/tab_list.rs`)
 
-- `TabList::new(id, len, selected, window, cx)` per frame, then `root(div)` for the list and `tab(ix, label,
-  selected)` per tab. It is the ARIA tabs keyboard with manual activation: one tab stop (the focused tab, else the
+- `TabList::new(id, len, selected, window, cx)` per frame, then `root(div)` for the list and `tab(ix, label)` per
+  tab. It is the ARIA tabs keyboard with manual activation: one tab stop (the focused tab, else the
   selected one, else the first), Left/Right wrap, Home/End, Enter/Space click (GPUI's keyboard click), and moving the
   focus never selects. A press focuses the tab and stops there; a handled key stops at the list.
 - The stop is picked at render, not synced in prepaint as gpui-base did: `Window::focus` refreshes the window, so the
   next frame sees the move. `id` keys the focus handles, so two lists need two ids (the dock uses the placement).
 - A tab's `flex items_center justify_center line_height(1)` come first, so styles set after `tab()` win.
+- A new row of tabs uses `TabList`. `ui::Tabs` (`choice.rs`, Settings) still makes every tab its own tab stop with
+  no arrow keys; moving it onto `TabList` is its own change.
 
 ## Diff viewer (`workspace/diff_viewer.rs`, `workspace/diff_viewer_select.rs`)
 

@@ -7,9 +7,7 @@ use gpui::{
     relative,
 };
 
-/// An invisible layer over its parent, a sibling of the scrolled strip so it doesn't move with it. Only an
-/// unoccluded wheel's vertical lines are taken, and only while the strip can move that way; everything else (a
-/// trackpad, a horizontal wheel, a strip at its edge) goes on to the strip or the parent.
+/// An invisible layer over its parent, a sibling of the scrolled strip so it doesn't move with it.
 pub(super) struct SidewaysWheel {
     scroll: ScrollHandle,
 }
@@ -79,7 +77,7 @@ impl Element for SidewaysWheel {
         let (view, scroll, hitbox) = (window.current_view(), self.scroll.clone(), hitbox.id);
         let line_height = window.line_height();
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-            // The capture phase, so an ancestor scroller can't take the wheel first; never under an occluding layer.
+            // Capture phase: a scroller registered later (`gpui::list`) would take the lines first in the bubble phase.
             if !(phase.capture() && hitbox.should_handle_scroll(window)) {
                 return;
             }

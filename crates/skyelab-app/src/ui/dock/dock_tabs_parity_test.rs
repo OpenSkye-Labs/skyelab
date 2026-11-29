@@ -1,7 +1,5 @@
-//! Stage 8f acceptance: our dock tab bar draws, scrolls, reads and takes keys as main's did on gpui-base's `Tabs`,
-//! `Tab` and `ScrollableMask` (`dock_tabs_reference_test.rs`, frozen). The same fixture panels are drawn by our engine
-//! under each tab bar, at the app's 14 px rem in a 1048x732 window, and every state must match: the `Tab` nodes
-//! (label, selected, focused, bounds, visible), the toolbar buttons' bounds and every painted quad.
+//! Our dock tab bar beside main's on gpui-base's `Tabs`, `Tab` and `ScrollableMask` (`dock_tabs_reference_test.rs`):
+//! the same fixture panels, drawn by our engine under each bar at the app's rem, must match in every state.
 
 use super::dock_tabs_reference_test::RefTabs;
 use super::{
@@ -25,7 +23,6 @@ const BOTTOM: [&str; 25] = [
 ];
 const LEFT: [&str; 2] = ["L0", "L1"];
 
-/// Over each dock's tab bar: the right dock (300 px), the bottom dock (200 px high) and the left dock (256 px).
 const OVER_RIGHT: Point<Pixels> = point(px(900.), px(16.));
 const OVER_BOTTOM: Point<Pixels> = point(px(500.), px(548.));
 const OVER_LEFT: Point<Pixels> = point(px(100.), px(16.));
@@ -72,7 +69,6 @@ impl Panel for Fix {
     }
 }
 
-/// Our skin, with main's tab bar instead of ours.
 struct RefSkin(Rc<Skin>);
 
 impl DockAreaRenderer for RefSkin {
@@ -94,8 +90,8 @@ impl DockAreaRenderer for RefSkin {
 }
 
 /// The area, and an occluding overlay over the whole window when `cover` is set (a context menu's backdrop).
-/// `reached` counts the wheel events the bar let through to a vertical scroller above it, which takes a wheel's
-/// lines as `gpui::list` does: its listener is registered after the bar's, so in the bubble phase it runs first.
+/// `reached` counts the wheels the bar let through to a scroller registered after it, which takes a wheel's lines
+/// first in the bubble phase, as `gpui::list` does.
 struct Host {
     area: Entity<DockArea>,
     cover: Rc<Cell<bool>>,
@@ -245,7 +241,6 @@ impl Drawn<'_> {
         self.vcx.run_until_parked();
     }
 
-    /// Everything that must match: the tab nodes by name, the toolbar buttons and every painted quad.
     fn frame(&mut self) -> Vec<String> {
         self.vcx.run_until_parked();
         let mut out: Vec<String> = self.vcx.update(|window, _| {
@@ -296,10 +291,8 @@ impl Drawn<'_> {
     }
 
     fn press(&mut self, key: &str) {
-        // A test window has no root to bind Tab: step the window's tab stops as the app's does.
         if key == "tab" {
-            self.vcx.update(|window, cx| window.focus_next(cx));
-            self.vcx.run_until_parked();
+            crate::ui::tab_list_test::tab(self.vcx, true);
             return;
         }
         let stroke = self.vcx.update(|_, cx| {
@@ -334,7 +327,6 @@ impl Drawn<'_> {
 const LINES_DOWN: ScrollDelta = ScrollDelta::Lines(point(0., -3.));
 const LINES_UP: ScrollDelta = ScrollDelta::Lines(point(0., 3.));
 
-/// Each named state of the scroll walk, in order.
 fn scroll_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, Vec<String>)> {
     let mut d = draw(reference, ALL, cx);
     let mut out = vec![("a first draw", d.frame())];

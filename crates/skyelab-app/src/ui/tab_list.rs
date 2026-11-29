@@ -13,6 +13,7 @@ use std::rc::Rc;
 /// One frame's tab list: each tab's focus handle, kept across frames, and which tab is the list's one tab stop.
 pub struct TabList {
     handles: Rc<[FocusHandle]>,
+    selected: Option<usize>,
     stop: usize,
 }
 
@@ -39,7 +40,11 @@ impl TabList {
             .position(|h| h.is_focused(window))
             .or(selected.filter(|&ix| ix < len))
             .unwrap_or(0);
-        Self { handles, stop }
+        Self {
+            handles,
+            selected,
+            stop,
+        }
     }
 
     /// The list's root: role `TabList`, and the arrow, Home and End keys while a tab has the focus.
@@ -49,7 +54,7 @@ impl TabList {
             .role(accesskit::Role::TabList)
             .aria_orientation(accesskit::Orientation::Horizontal)
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if let Some(target) = step(&handles, event, window) {
+                if let Some(target) = arrow_target(&handles, event, window) {
                     window.focus(&handles[target], cx);
                     cx.stop_propagation();
                 }
@@ -58,12 +63,7 @@ impl TabList {
 
     /// Tab `ix`, named `label`: role `Tab`, focusable, and a press that takes the focus and goes no further.
     /// Styles set on it after this call win over its centered defaults.
-    pub fn tab(
-        &self,
-        ix: usize,
-        label: impl Into<SharedString>,
-        selected: bool,
-    ) -> ObservedElement<Stateful<Div>> {
+    pub fn tab(&self, ix: usize, label: impl Into<SharedString>) -> ObservedElement<Stateful<Div>> {
         let handle = self.handles[ix].clone().tab_stop(ix == self.stop);
         let pressed = handle.clone();
         div()
@@ -76,7 +76,7 @@ impl TabList {
             .justify_center()
             .line_height(relative(1.))
             .aria_label(label.into())
-            .aria_selected(selected)
+            .aria_selected(self.selected == Some(ix))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 // A control inside the tab may already have taken the press's focus.
                 if !window.default_prevented() {
@@ -88,8 +88,7 @@ impl TabList {
     }
 }
 
-/// The tab an unmodified arrow, Home or End moves the focus to from the focused tab.
-fn step(handles: &[FocusHandle], event: &KeyDownEvent, window: &Window) -> Option<usize> {
+fn arrow_target(handles: &[FocusHandle], event: &KeyDownEvent, window: &Window) -> Option<usize> {
     if event.keystroke.modifiers.modified() {
         return None;
     }
