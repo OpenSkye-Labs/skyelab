@@ -34,9 +34,27 @@ const WANT: &[(&str, &str, &[&str])] = &[
     (
         "skyelab::CancelDictation",
         "ComposerDictation > SkyeTextInput",
-        &["escape"],
+        // Dictation exists only where the platform has a recognizer.
+        if skyelab_speech_sys::SUPPORTED {
+            &["escape"]
+        } else {
+            &[]
+        },
     ),
 ];
+
+/// A keystroke as `ctrl-alt-shift-cmd-key`, so a binding that gained a modifier doesn't pass for the plain key.
+fn spelled(k: &gpui::Keystroke) -> String {
+    let m = &k.modifiers;
+    let mods = [
+        (m.control, "ctrl-"),
+        (m.alt, "alt-"),
+        (m.shift, "shift-"),
+        (m.platform, "cmd-"),
+    ];
+    let prefix: String = mods.iter().filter(|(on, _)| *on).map(|(_, p)| *p).collect();
+    format!("{prefix}{}", k.key)
+}
 
 #[gpui::test]
 fn composer_keys_bind_in_our_text_field_context(cx: &mut gpui::TestAppContext) {
@@ -48,7 +66,7 @@ fn composer_keys_bind_in_our_text_field_context(cx: &mut gpui::TestAppContext) {
             .bindings()
             .map(|b| {
                 let context = b.predicate().map(|p| p.to_string()).unwrap_or_default();
-                let keys: Vec<&str> = b.keystrokes().iter().map(|k| k.key()).collect();
+                let keys: Vec<String> = b.keystrokes().iter().map(|k| spelled(k.inner())).collect();
                 (b.action().name().to_owned(), context, keys.join(" "))
             })
             .collect()
