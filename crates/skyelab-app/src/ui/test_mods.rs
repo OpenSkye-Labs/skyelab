@@ -55,6 +55,8 @@ mod popover_follow_test;
 #[cfg(test)]
 mod popover_test;
 #[cfg(test)]
+mod pressable_parity_test;
+#[cfg(test)]
 mod terminal_colors_test;
 #[cfg(test)]
 mod tests;
@@ -208,3 +210,47 @@ mod code_editor_caps_test;
 mod text_edit_version_test;
 #[cfg(test)]
 mod code_editor_review_test;
+#[cfg(test)]
+mod tab_list_test;
+#[cfg(test)]
+mod code_editor_steps;
+#[cfg(test)]
+mod code_editor_pairs_test;
+#[cfg(test)]
+mod code_editor_indent_rules_test;
+#[cfg(test)]
+mod code_editor_pairs_passed_keys_test;
+#[cfg(test)]
+mod code_editor_fold_test;
+#[cfg(test)]
+mod code_editor_fold_edit_test;
+#[cfg(test)]
+mod code_editor_fold_a11y_test;
+#[cfg(test)]
+mod code_editor_fold_stale_test;
+#[cfg(test)]
+mod code_editor_fold_ime_stale_test;
+#[cfg(test)]
+mod selection_rig;
+#[cfg(test)]
+mod selection_one_test;
+#[cfg(test)]
+mod selection_cross_drag_test;
+#[cfg(test)]
+mod selection_parity_test;
+#[cfg(test)]
+mod selection_suppress_test;
+#[cfg(test)]
+mod selection_keep_test;
+#[cfg(test)]
+mod selection_dialog_test;
+#[cfg(test)]
+mod selection_scope_test;
+#[cfg(all(test, target_os = "macos"))]
+mod selection_ctrl_c_review_test;
+#[cfg(test)]
+mod selection_focus_bindings_review_test;
+#[cfg(test)]
+mod selection_root_focus_review_test;
+#[cfg(test)]
+mod selection_their_suppress_test;

@@ -1,11 +1,11 @@
 //! SkyeLab's button, after T3's (`ui/button.tsx`): sized by [`Size`], colored by [`Variant`] through [`colors`].
-//! Built on gpui-base's headless button (role, focus, Enter/Space, the disabled click guard). Stateless: a `RenderOnce`
+//! Built on our headless [`super::Pressable`] (role, focus, Enter/Space, the disabled click guard). Stateless: a `RenderOnce`
 //! builder, no entity, hover and press drawn by GPUI's own styles. `.dropdown_menu(..)` opens a
 //! [`super::PopupMenu`] from it.
 
 use super::{DISABLED_OPACITY, Kbd, Size, SkyeIcon, Tooltip};
+use crate::ui::ActiveTheme as _;
 use crate::ui::Icon;
-use crate::ui::{ActiveTheme as _, Theme};
 use gpui::{
     Action, AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, Interactivity, IntoElement,
     ParentElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
@@ -17,108 +17,10 @@ use std::rc::Rc;
 #[cfg(test)]
 gpui::actions!(skye_button_test, [A11yPress]);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Variant {
-    /// The one main action of a surface: Send, Save, Create.
-    Primary,
-    /// A quieter filled action beside a primary one.
-    Secondary,
-    /// Toolbar and row actions: no box until hovered.
-    Ghost,
-    /// A standalone neutral action: Cancel, Choose…, Log in.
-    #[default]
-    Outline,
-    /// Destroys or ends something: Delete, Force stop, Discard.
-    Danger,
-    /// Asks you to look again before going on (T3's `warning-outline`): Re-confirm.
-    Warning,
-}
-
-/// One variant's colors over theme fields. Geometry comes from [`Size`]; this is where a variant's colors change.
-pub(crate) struct Colors {
-    pub bg: Hsla,
-    pub hover: Hsla,
-    pub active: Hsla,
-    pub fg: Hsla,
-    pub icon: Hsla,
-    pub border: Hsla,
-}
-
-pub(crate) fn colors(variant: Variant, selected: bool, theme: &Theme) -> Colors {
-    let clear = gpui::transparent_black();
-    let c = match variant {
-        Variant::Primary => Colors {
-            bg: theme.primary,
-            hover: theme.primary_hover,
-            active: theme.primary_active,
-            fg: theme.primary_foreground,
-            icon: theme.primary_foreground,
-            border: theme.primary,
-        },
-        Variant::Secondary => Colors {
-            bg: theme.secondary,
-            hover: theme.secondary_hover,
-            active: theme.secondary_active,
-            fg: theme.secondary_foreground,
-            icon: theme.secondary_foreground,
-            border: clear,
-        },
-        Variant::Ghost => Colors {
-            bg: clear,
-            hover: theme.accent,
-            active: theme.accent,
-            fg: theme.foreground,
-            icon: theme.muted_foreground,
-            border: clear,
-        },
-        Variant::Outline => Colors {
-            bg: if theme.is_dark() {
-                theme.input.opacity(0.32)
-            } else {
-                theme.popover
-            },
-            hover: if theme.is_dark() {
-                theme.input.opacity(0.64)
-            } else {
-                theme.accent.opacity(0.5)
-            },
-            active: theme.accent,
-            fg: theme.foreground,
-            icon: theme.muted_foreground,
-            border: theme.input,
-        },
-        Variant::Danger => Colors {
-            bg: theme.danger,
-            hover: theme.danger_hover,
-            active: theme.danger_active,
-            fg: theme.danger_foreground,
-            icon: theme.danger_foreground,
-            border: theme.danger,
-        },
-        Variant::Warning => Colors {
-            bg: theme
-                .warning
-                .opacity(if theme.is_dark() { 0.16 } else { 0.08 }),
-            hover: theme
-                .warning
-                .opacity(if theme.is_dark() { 0.24 } else { 0.16 }),
-            active: theme.warning.opacity(0.24),
-            fg: super::ink(theme, theme.warning),
-            icon: super::ink(theme, theme.warning),
-            border: theme.warning.opacity(0.32),
-        },
-    };
-    // Selected (a toggle that is on, a trigger whose menu is open): the hover fill held, like T3's `data-pressed`.
-    if selected {
-        Colors {
-            bg: c.hover,
-            icon: c.fg,
-            ..c
-        }
-    } else {
-        c
-    }
-}
+#[path = "button_colors.rs"]
+mod variant_colors;
+pub use variant_colors::Variant;
+pub(crate) use variant_colors::colors;
 
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type ActionRef = (Rc<dyn Action>, Option<SharedString>);
@@ -126,7 +28,7 @@ type ActionRef = (Rc<dyn Action>, Option<SharedString>);
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
-    base: gpui_base::Button,
+    base: super::Pressable,
     variant: Variant,
     size: Size,
     label: Option<SharedString>,
@@ -158,7 +60,7 @@ impl Button {
     pub fn new(id: impl Into<ElementId>) -> Self {
         let id = id.into();
         Self {
-            base: gpui_base::Button::new(id.clone()),
+            base: super::Pressable::new(id.clone()),
             id,
             variant: Variant::default(),
             size: Size::default(),
@@ -476,7 +378,6 @@ impl RenderOnce for Button {
             .focus_visible(move |s| s.border_2().border_color(focus_ring))
             .when(self.disabled, |b| b.opacity(DISABLED_OPACITY))
             .when(self.loading && !self.disabled, |b| b.opacity(0.8))
-            .selected(self.selected)
             .disabled(self.disabled)
             .when_some(self.role, |b, r| b.role(r))
             // An icon-only button is named by its tooltip.
@@ -554,9 +455,7 @@ impl RenderOnce for Button {
                         cx.stop_propagation();
                         return;
                     }
-                    if cx.has_global::<gpui_base::GlobalState>() {
-                        gpui_base::GlobalState::suppress_text_selection(cx);
-                    }
+                    super::selection::suppress(window, cx);
                 })
             })
             .map(|b| match (self.loading, self.on_click) {

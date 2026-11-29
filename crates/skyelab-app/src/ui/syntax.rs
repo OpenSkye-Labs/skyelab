@@ -23,6 +23,11 @@ pub fn language(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Whether syntect knows `language` (a code editor offers folds only then, as gpui-component's did).
+pub(crate) fn known(language: &str) -> bool {
+    syntax(language).is_some()
+}
+
 fn syntax(language: &str) -> Option<&'static SyntaxReference> {
     SYNTAXES
         .find_syntax_by_token(language)

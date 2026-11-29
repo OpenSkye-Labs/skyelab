@@ -57,8 +57,20 @@ pub(super) struct LineMap {
     width: Option<Pixels>,
     starts: Vec<usize>,
     wraps: Vec<Wrap>,
-    /// Rows before each line, and the total last.
+    /// Rows before each line, and the total last; a hidden line has none.
     before: Vec<usize>,
+    /// Lines folded away, sorted and apart.
+    hidden: Vec<Range<usize>>,
+}
+
+/// Where line `line` (from 0) of `text` starts, if it has that many.
+pub(super) fn nth_line_start(text: &str, line: usize) -> Option<usize> {
+    match line {
+        0 => Some(0),
+        n => memchr::memchr_iter(b'\n', text.as_bytes())
+            .nth(n - 1)
+            .map(|i| i + 1),
+    }
 }
 
 /// `text[start..]` up to its line break: the line's content, a `\r` before the `\n` left out.
@@ -187,10 +199,32 @@ impl LineMap {
         if self.before.is_empty() {
             self.before.push(0);
         }
-        for w in &self.wraps[line..] {
+        let mut hidden = self.hidden.iter().skip_while(|h| h.end <= line).peekable();
+        for (n, w) in self.wraps[line..].iter().enumerate() {
+            let n = line + n;
+            while hidden.next_if(|h| h.end <= n).is_some() {}
+            let shown = hidden.peek().is_none_or(|h| !h.contains(&n));
             let last = *self.before.last().expect("starts at 0");
-            self.before.push(last + w.count());
+            self.before.push(last + if shown { w.count() } else { 0 });
         }
+    }
+
+    /// Folds `hidden` (line ranges, sorted and apart) away: they take no rows.
+    pub fn set_hidden(&mut self, hidden: Vec<Range<usize>>) {
+        if hidden != self.hidden {
+            self.hidden = hidden;
+            self.count_from(0);
+        }
+    }
+
+    /// Whether the lines are of `buffer`'s text as it is now (they follow it at each frame).
+    pub fn is_current(&self, buffer: &Buffer) -> bool {
+        self.version == Some(buffer.version())
+    }
+
+    pub fn is_hidden(&self, line: usize) -> bool {
+        let i = self.hidden.partition_point(|h| h.end <= line);
+        self.hidden.get(i).is_some_and(|h| h.contains(&line))
     }
 
     /// The lines `buffer`'s text has, before a sync: the gutter's width depends on it, and the wrap on that.
@@ -235,9 +269,13 @@ impl LineMap {
         (line, r - self.before[line])
     }
 
-    /// The row byte `offset` is on; at a soft wrap the later row (`Lines::row_of` keeps `line_end`).
+    /// The row byte `offset` is on; at a soft wrap the later row (`Lines::row_of` keeps `line_end`); in a fold, the
+    /// last row before it.
     pub fn row_of(&self, offset: usize) -> usize {
         let line = self.line_of(offset);
+        if self.is_hidden(line) {
+            return self.before[line].saturating_sub(1);
+        }
         let local = offset - self.starts[line];
         let w = &self.wraps[line];
         let k = (0..w.count())
@@ -322,5 +360,33 @@ mod tests {
         assert_eq!(map.row_of(10), 2);
         assert_eq!(map.row_of(15), 3);
         assert_eq!(map.row_of(17), 4, "the empty last line");
+    }
+
+    #[test]
+    fn hidden_lines_take_no_rows() {
+        let mut b = Buffer::default();
+        b.set_text("a {\nbbbb bbbb\nc\n}\nd");
+        let mut map = LineMap::default();
+        map.sync(&b, px(6.), false, &mut Fixed);
+        assert_eq!(map.total_rows(), 6);
+        let fold: Range<usize> = 1..3;
+        map.set_hidden(vec![fold]);
+        assert_eq!(map.total_rows(), 3);
+        assert_eq!(map.line_of_row(0), (0, 0));
+        assert_eq!(
+            map.line_of_row(1),
+            (3, 0),
+            "the closing line follows the header"
+        );
+        assert_eq!(map.line_of_row(2), (4, 0));
+        assert_eq!(map.row_of(6), 0, "inside the fold: the header's row");
+        assert_eq!(map.row_of(17), 1);
+        b.replace(18..18, "x\ny", crate::ui::text_edit::Intent::Atomic);
+        map.sync(&b, px(6.), false, &mut Fixed);
+        assert_eq!(
+            map.total_rows(),
+            4,
+            "an edit below keeps the fold's rows out"
+        );
     }
 }

@@ -1,8 +1,10 @@
 //! A code editor's colors: the whole text parsed with `ui::syntax`, as gpui-component's syntect highlighter does.
 //! Up to [`SYNC_PARSE_MAX_BYTES`] it parses again on each change; a bigger text keeps its colors, moved by each
-//! edit (the spans an edit touched dropped), until a background parse [`PARSE_DEBOUNCE`] after the last edit.
+//! edit (the spans an edit touched dropped), until a background parse [`PARSE_DEBOUNCE`] after the last edit. The
+//! fold candidates are made with the colors and move with them.
 
 use super::TextInput;
+use super::code_fold::{self, Fold};
 use super::text_edit::{Buffer, Change};
 use gpui::{AppContext as _, Context, Task};
 use std::ops::Range;
@@ -20,6 +22,18 @@ pub(super) struct Syntax {
     spans: Spans,
     version: Option<u64>,
     parse: Option<Task<()>>,
+    pub candidates: Vec<Fold>,
+    /// Counts each time `candidates` were made again.
+    pub generation: u64,
+}
+
+/// The colors and, for a language syntect knows, the folds of `text`.
+fn parse_all(language: &str, text: &str) -> (Spans, Vec<Fold>) {
+    let folds = match super::syntax::known(language) {
+        true => code_fold::candidates(text),
+        false => Vec::new(),
+    };
+    (parse(language, text), folds)
 }
 
 fn parse(language: &str, text: &str) -> Spans {
@@ -55,9 +69,14 @@ fn shift(spans: &mut Spans, c: &Change) {
 }
 
 impl Syntax {
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
     pub fn set_language(&mut self, language: &str) {
         *self = Self {
             language: language.to_owned(),
+            generation: self.generation + 1,
             ..Self::default()
         };
     }
@@ -68,26 +87,35 @@ impl Syntax {
             return;
         }
         match self.version.and_then(|v| buffer.changes_since(v)) {
-            Some(changes) => changes.iter().for_each(|c| shift(&mut self.spans, c)),
-            None => self.spans.clear(),
+            Some(changes) => changes.iter().for_each(|c| {
+                shift(&mut self.spans, c);
+                code_fold::shift(&mut self.candidates, c);
+            }),
+            None => {
+                self.spans.clear();
+                self.candidates.clear();
+            }
         }
         self.version = Some(buffer.version());
         let text = buffer.text();
         if text.len() <= SYNC_PARSE_MAX_BYTES {
             self.parse = None;
-            self.spans = parse(&self.language, text);
+            (self.spans, self.candidates) = parse_all(&self.language, text);
+            self.generation += 1;
             return;
         }
         let (language, text) = (self.language.clone(), text.to_owned());
         // Replacing the task drops the one before, still waiting out its debounce or parsing.
         self.parse = Some(cx.spawn(async move |input, cx| {
             cx.background_executor().timer(PARSE_DEBOUNCE).await;
-            let spans = cx
-                .background_spawn(async move { parse(&language, &text) })
+            let (spans, candidates) = cx
+                .background_spawn(async move { parse_all(&language, &text) })
                 .await;
             let _ = input.update(cx, |input, cx| {
                 if let Some(code) = input.code.as_mut() {
                     code.syntax.spans = spans;
+                    code.syntax.candidates = candidates;
+                    code.syntax.generation += 1;
                     cx.notify();
                 }
             });
