@@ -222,7 +222,8 @@ impl TextInput {
         self.scroll_x = px(0.);
         if let Some(area) = self.area.as_mut() {
             area.scroll.set_y(px(0.));
-            (area.goal_x, area.line_end, area.swallow_newline) = (None, false, false);
+            (area.goal_x, area.goal_column) = (None, None);
+            (area.line_end, area.swallow_newline) = (false, false);
         }
         self.revealed = Some((self.buffer.anchor(), self.buffer.head()));
         window.notify_text_input_changed(&self.focus);
@@ -330,7 +331,8 @@ impl TextInput {
     /// The text and the caret may have changed: the caret shows, the view follows it and the platform hears of it.
     pub(super) fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(area) = self.area.as_mut() {
-            (area.goal_x, area.line_end, area.swallow_newline) = (None, false, false);
+            (area.goal_x, area.goal_column) = (None, None);
+            (area.line_end, area.swallow_newline) = (false, false);
         }
         self.pause_blink(cx);
         self.revealed = None;

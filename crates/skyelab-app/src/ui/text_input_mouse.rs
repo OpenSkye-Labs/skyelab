@@ -97,7 +97,7 @@ impl TextInput {
         self.keep_line_end(line_end && event.click_count < 2);
     }
 
-    fn keep_line_end(&mut self, line_end: bool) {
+    pub(super) fn keep_line_end(&mut self, line_end: bool) {
         if let Some(area) = self.area.as_mut() {
             area.line_end = line_end;
         }

@@ -20,6 +20,7 @@ gpui-base.workspace = true
 arboard.workspace = true
 gpui-kit-assets.workspace = true
 syntect.workspace = true
+memchr.workspace = true
 two-face.workspace = true
 unicode-segmentation.workspace = true
 unicode-linebreak.workspace = true

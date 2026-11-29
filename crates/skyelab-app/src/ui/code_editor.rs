@@ -23,8 +23,9 @@ pub(super) struct Code {
     /// The font and size the line map's widths were measured in, and its ASCII advances.
     pub font: Option<(Font, Pixels)>,
     pub ascii: Option<super::code_element::Ascii>,
-    /// The lines the last frame built, and the first byte in view.
+    /// The lines the last frame built, the rows it showed, and the first byte in view.
     pub drawn: Range<usize>,
+    pub visible: Range<usize>,
     pub view_start: usize,
     /// A place to bring into view on the next frame (a find step).
     pub reveal: Option<usize>,
@@ -172,6 +173,12 @@ impl TextInput {
             code.search = Search::default();
             cx.notify();
         }
+    }
+
+    /// The start of the line row `row` is on, when that row was outside the last frame's view.
+    pub(super) fn code_row_off_view(&self, row: usize) -> Option<usize> {
+        let code = self.code.as_ref()?;
+        (!code.visible.contains(&row)).then(|| code.map.line_start(code.map.line_of_row(row).0))
     }
 
     /// Before each frame: the colors and the matches follow the text.

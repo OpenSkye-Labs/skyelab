@@ -166,6 +166,41 @@ impl TextInput {
     }
 }
 
+impl TextInput {
+    /// The caret's row in the last frame of a code editor: its start, its end, and whether a soft wrap follows it.
+    fn visual_row(&self, at: usize) -> Option<(usize, usize, bool)> {
+        let area = self.area.as_ref().filter(|_| self.is_code())?;
+        let lines = area
+            .lines
+            .as_ref()
+            .filter(|l| l.version == self.buffer.version())?;
+        let r = lines.row_of(at, area.line_end);
+        let row = lines.row(r).range.clone();
+        let wrapped = r < lines.last_built() && lines.row(r + 1).range.start == row.end;
+        Some((row.start, row.end, wrapped))
+    }
+
+    /// Home: a code editor's first press goes to the row's start, the next to the line's.
+    pub(super) fn home_target(&self, at: usize) -> usize {
+        match self.visual_row(at) {
+            Some((start, _, _)) if start != at => start,
+            _ => self.line_start(at),
+        }
+    }
+
+    /// End: a code editor's first press goes to the row's end (the caret staying on that row), the next to the
+    /// line's.
+    pub(super) fn go_end(&mut self, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let at = self.buffer.head();
+        let (to, row_end) = match self.visual_row(at) {
+            Some((_, end, wrapped)) if end != at => (end, wrapped),
+            _ => (self.line_end(at), false),
+        };
+        self.go(to, select, window, cx);
+        self.keep_line_end(row_end);
+    }
+}
+
 pub(super) fn on_actions(el: Stateful<Div>, cx: &mut Context<TextInput>) -> Stateful<Div> {
     el.on_action(cx.listener(|this, _: &Indent, w, cx| this.indent(false, false, w, cx)))
         .on_action(cx.listener(|this, _: &Outdent, w, cx| this.indent(true, false, w, cx)))
@@ -174,11 +209,8 @@ pub(super) fn on_actions(el: Stateful<Div>, cx: &mut Context<TextInput>) -> Stat
         .on_action(
             cx.listener(|this, _: &NewLine, w, cx| match this.is_editable() {
                 true => this.new_line(w, cx),
-                // Read-only, as a text area: Enter is reported and edits nothing.
-                false => cx.emit(TextInputEvent::PressEnter {
-                    secondary: false,
-                    shift: false,
-                }),
+                // Read-only, Enter is the view's around it, as gpui-component's code editor left it.
+                false => cx.propagate(),
             }),
         )
 }

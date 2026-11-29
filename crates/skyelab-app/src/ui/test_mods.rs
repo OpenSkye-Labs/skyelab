@@ -184,3 +184,17 @@ mod code_editor_harness;
 mod code_editor_look_test;
 #[cfg(all(test, target_os = "macos"))]
 mod code_editor_real_text_test;
+#[cfg(test)]
+mod code_editor_ime_test;
+#[cfg(test)]
+mod code_editor_keys_test;
+#[cfg(test)]
+mod code_editor_passed_keys_test;
+#[cfg(test)]
+mod code_editor_find_test;
+#[cfg(test)]
+mod code_editor_large_test;
+#[cfg(test)]
+mod code_editor_a11y_test;
+#[cfg(test)]
+mod code_editor_caps_test;

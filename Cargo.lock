@@ -8509,6 +8509,7 @@ dependencies = [
  "hotpath",
  "image",
  "markdown",
+ "memchr",
  "mermaid-rs-renderer",
  "rcgen",
  "resvg 0.50.0",

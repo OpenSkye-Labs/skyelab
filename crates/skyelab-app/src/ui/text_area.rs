@@ -89,6 +89,8 @@ pub(super) struct Area {
     pub lines: Option<Lines>,
     /// The x a run of Up/Down keys keeps to, from the text's left edge.
     pub goal_x: Option<Pixels>,
+    /// And the column in its line (a code editor moves to rows off the view by it).
+    pub goal_column: Option<usize>,
     /// The caret sits at the end of its row, not the start of the next, where a soft wrap shares one offset.
     pub line_end: bool,
     /// A submitting Enter propagated: the platform's text for that keystroke is not a new line.
@@ -104,6 +106,7 @@ impl Area {
             scroll: Scroll::default(),
             lines: None,
             goal_x: None,
+            goal_column: None,
             line_end: false,
             swallow_newline: false,
         }

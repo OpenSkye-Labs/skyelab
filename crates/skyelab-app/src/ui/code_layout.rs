@@ -143,13 +143,16 @@ impl LineMap {
     }
 
     fn rebuild(&mut self, text: &str, width: Pixels, measure: &mut dyn Measure) {
-        (self.starts, self.wraps) = (Vec::new(), Vec::new());
+        let ends = memchr::memchr_iter(b'\n', text.as_bytes()).chain(std::iter::once(text.len()));
+        let lines = memchr::memchr_iter(b'\n', text.as_bytes()).count() + 1;
+        (self.starts, self.wraps) = (Vec::with_capacity(lines), Vec::with_capacity(lines));
         let mut start = 0;
-        for line in text.split('\n') {
+        for end in ends {
             self.starts.push(start);
+            let line = &text[start..end];
             let content = line.strip_suffix('\r').unwrap_or(line);
             self.wraps.push(wrap_line(content, width, measure));
-            start += line.len() + 1;
+            start = end + 1;
         }
         self.count_from(0);
     }
@@ -162,11 +165,7 @@ impl LineMap {
         let new_end = old_end + span.n_hi - span.o_hi;
         let from = self.starts[a];
         let starts: Vec<usize> = std::iter::once(from)
-            .chain(
-                text[from..new_end]
-                    .match_indices('\n')
-                    .map(|(i, _)| from + i + 1),
-            )
+            .chain(memchr::memchr_iter(b'\n', text[from..new_end].as_bytes()).map(|i| from + i + 1))
             .collect();
         let wraps: Vec<Wrap> = (starts.iter())
             .map(|&s| wrap_line(line_at(text, s), width, measure))
@@ -195,7 +194,7 @@ impl LineMap {
     pub fn lines_of(&self, buffer: &Buffer) -> usize {
         match self.version == Some(buffer.version()) {
             true => self.lines(),
-            false => buffer.text().matches('\n').count() + 1,
+            false => memchr::memchr_iter(b'\n', buffer.text().as_bytes()).count() + 1,
         }
     }
 

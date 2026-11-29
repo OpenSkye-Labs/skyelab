@@ -5,7 +5,7 @@
 //!   wrapped ASCII line, tab stops, and wrapped lines of accented letters, CJK and emoji (measured, not summed),
 //!   and again after the code font size changes in the open window (Settings → Appearance);
 //! - speed: opening, scrolling 200 lines and typing at line 5,000 of a 10,000-line and a 1 MB file take no longer
-//!   than theirs (the best of three, 25% and 2 ms of slack), and the scroll and the keystroke land where theirs did.
+//!   than theirs (the best of five, runs alternating, 25% and 2 ms of slack), and the scroll and the keystroke land where theirs did.
 
 use super::code_editor_harness::{
     Engine, Spec, bounds_of, box_bounds, caret_line, code_lines, go_to_line, open, value,
@@ -161,19 +161,25 @@ fn timed(engine: Engine, text: &str) -> Run {
 }
 
 fn no_slower(text: &str) {
-    let best = |engine: Engine| {
-        let runs: Vec<Run> = (0..3).map(|_| timed(engine, text)).collect();
+    // The runs alternate, so a burst of load from other tests falls on both editors alike.
+    let mut runs: [Vec<Run>; 2] = [Vec::new(), Vec::new()];
+    for _ in 0..5 {
+        runs[0].push(timed(Engine::Theirs, text));
+        runs[1].push(timed(Engine::Ours, text));
+    }
+    let best = |runs: Vec<Run>| {
         let mut times = [Duration::MAX; 3];
         for (t, _, _) in &runs {
             for (b, t) in times.iter_mut().zip(t) {
                 *b = (*b).min(*t);
             }
         }
-        let (_, place, line) = runs.into_iter().next().expect("three runs");
+        let (_, place, line) = runs.into_iter().next().expect("five runs");
         (times, place, line)
     };
-    let (theirs, their_place, their_line) = best(Engine::Theirs);
-    let (ours, our_place, our_line) = best(Engine::Ours);
+    let [theirs, ours] = runs;
+    let (theirs, their_place, their_line) = best(theirs);
+    let (ours, our_place, our_line) = best(ours);
     assert!(their_line.starts_with('x'), "their keystroke landed: {their_line:?}");
     assert_eq!(our_line, their_line, "the keystroke lands on the same line");
     let (o, t) = (

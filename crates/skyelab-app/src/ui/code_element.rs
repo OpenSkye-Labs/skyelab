@@ -88,9 +88,12 @@ impl Measure for Widths<'_> {
     fn width(&mut self, line: &str, range: Range<usize>) -> Pixels {
         let bytes = &line.as_bytes()[range.clone()];
         let printable = |b: &u8| (0x20..0x7f).contains(b);
+        // shortcut: an ASCII control character other than a tab counts as one advance here (a mis-wrap at worst);
+        // check them too if files with control characters wrap wrongly. `is_ascii` and `memchr` stay fast in
+        // unoptimized builds, a loop over the bytes here doesn't.
         if let Some(adv) = self.ascii.mono
-            && !bytes.contains(&b'\t')
-            && bytes.iter().all(printable)
+            && bytes.is_ascii()
+            && memchr::memchr(b'\t', bytes).is_none()
         {
             return adv * bytes.len() as f32;
         }
@@ -282,6 +285,8 @@ impl Element for CodeElement {
             let first_line = code.map.line_of_row(built.start).0;
             let last_line = code.map.line_of_row(built.end.saturating_sub(1)).0;
             code.drawn = first_line..last_line + 1;
+            // gpui-component laid out one row past the last one in view, and moved to it by x.
+            code.visible = in_view..view_end + 1;
             let view_line = code.map.line_of_row(in_view).0;
             code.view_start = code.map.line_start(view_line);
             let active = code.map.line_of(head);
