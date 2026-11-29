@@ -216,7 +216,9 @@ impl Buffer {
         self.redo.clear();
         let clean = parts.iter().all(|p| p.gone.is_empty());
         let after = self.selections();
-        if !(self.joinable && clean && self.join(&parts, &after, intent)) {
+        // A cursor whose edit changed nothing ends the run, as gpui-base's no-op change (`undo_manager.rs:104`).
+        let whole = parts.len() == edits.len();
+        if !(self.joinable && clean && whole && self.join(&parts, &after, intent)) {
             self.push_step(parts, before, after, intent);
         }
         self.joinable = intent != Intent::Atomic && clean;
@@ -229,7 +231,7 @@ impl Buffer {
         let Some(last) = self.undo.last_mut() else {
             return false;
         };
-        if last.intent != intent || last.parts.len() != parts.len() || parts.len() < 2 {
+        if last.intent != intent || last.parts.len() != parts.len() {
             return false;
         }
         // Where each new part stood before its own edit: its start less what the parts before it added.

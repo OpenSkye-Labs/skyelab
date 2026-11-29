@@ -300,3 +300,5 @@ mod code_editor_cursors_undo_test;
 mod code_editor_cursors_fold_test;
 #[cfg(test)]
 mod code_editor_cursors_edit_keys_test;
+#[cfg(test)]
+mod code_editor_cursors_noop_undo_test;
