@@ -221,9 +221,34 @@ const ROWS: &[Row] = &[
         allowed: &[
             // Hands gpui-component's inputs our caret blink.
             "theme_bridge.rs",
-            // `keep_text_selection` is text selection, 8g.
-            "composer_quote.rs",
+            "selection.rs",
             "leftovers_parity_test.rs",
+        ],
+    },
+    Row {
+        stage: "8g selection",
+        crates: &["gpui_base", "gpui_component"],
+        names: &[
+            "TextSelection",
+            "TextSelectionHandle",
+            "TextSelectionRegistration",
+            "TextSelectionRun",
+            "TextSelectionContentKey",
+            "SelectableText",
+            "GlobalState",
+            "keep_text_selection",
+        ],
+        allowed: &[
+            "selection.rs",
+            "diff_viewer.rs",
+            "diff_viewer_select.rs",
+            "diff_viewer_drag_out_test.rs",
+            "markdown_skin_test.rs",
+            "dialog_test.rs",
+            "dialog_selection_test.rs",
+            "selection_rig.rs",
+            "selection_parity_test.rs",
+            "selection_their_suppress_test.rs",
         ],
     },
     Row {

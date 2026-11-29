@@ -455,9 +455,7 @@ impl RenderOnce for Button {
                         cx.stop_propagation();
                         return;
                     }
-                    if cx.has_global::<gpui_base::GlobalState>() {
-                        gpui_base::GlobalState::suppress_text_selection(cx);
-                    }
+                    super::selection::suppress(window, cx);
                 })
             })
             .map(|b| match (self.loading, self.on_click) {

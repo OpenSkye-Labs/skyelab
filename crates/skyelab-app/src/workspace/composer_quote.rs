@@ -1,7 +1,7 @@
 //! "Quote" (T3's `AssistantSelectionToolbar`): text selected in an agent reply offers a small floating button; it adds
 //! the selection to the composer as a Quote chip, sent as a markdown quote (`composer_context.rs`).
 //!
-//! The selection is the window's (`gpui_base::TextSelection`), which tells no one when a pointer selection changes: it
+//! The selection is the window's (`ui::selection`), which tells no one when a pointer selection changes: it
 //! is read once the mouse comes up in the timeline (docs/gpui/elements.md).
 
 use super::composer_context::ChipKind;
@@ -9,13 +9,12 @@ use super::thread::ThreadView;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
+use crate::ui::selection::{self, KeepSelection as _};
 use crate::ui::{Icon, h_flex};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, MouseButton, Pixels, Point, Window, anchored,
     deferred, div, point, prelude::*, px,
 };
-use gpui_base::TextSelection;
-use gpui_component::ElementExt as _;
 
 /// The chip's label: the quote's first words.
 fn label(text: &str) -> String {
@@ -51,7 +50,7 @@ impl ThreadView {
     }
 
     fn selection_ended(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let text = TextSelection::selected_text(window, cx);
+        let text = selection::selected_text(window, cx);
         let quote = (!self.read_only && !text.trim().is_empty()).then_some((at, text));
         if self.composer.quote != quote {
             self.composer.quote = quote;
@@ -80,10 +79,10 @@ impl ThreadView {
             return;
         };
         // Cleared since (a click outside the timeline): nothing is selected any more.
-        if TextSelection::selected_text(window, cx).trim().is_empty() {
+        if selection::selected_text(window, cx).trim().is_empty() {
             return cx.notify();
         }
-        TextSelection::clear(window, cx);
+        selection::clear(window, cx);
         self.quote_text(&text, window, cx);
     }
 
@@ -99,7 +98,7 @@ impl ThreadView {
             .role(gpui::accesskit::Role::Button)
             .aria_label("Quote selection")
             .debug_selector(|| "quote-selection".into())
-            .keep_text_selection("quote-selection-keep")
+            .keep_selection("quote-selection-keep")
             .h(px(26.))
             .px_2()
             .gap_1()

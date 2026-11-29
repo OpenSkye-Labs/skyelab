@@ -216,6 +216,19 @@ In [text-input.md](text-input.md): `ui::TextInput` / `ui::TextField`, text areas
 Every window, test windows included, is built with `ui::window_root(content, window, cx)`: gpui-component's `Root`
 (until stage 8) around our `WindowRoot`, which draws the window's content and our layers over it.
 
+## Text selection (`ui/selection.rs`, `ui/selection/`)
+
+- One selection per window: `selection::new_state` (kept by `WindowRoot`), `Layer` (drawn first: starts each frame,
+  takes left presses), `SelectableText`, `DialogTexts` (the dialog layer draws dialogs in it, so while one is open a
+  selection lives only among dialog texts), and `KeepSelection`. `band.rs` holds gpui-base 0.11's band, word and line
+  rules with no window; `selection_parity_test` runs a behavior table against gpui-base's `SelectableText` at 14 px.
+- A press goes to ours on our text, to gpui-base's on its text (`TextSelection::is_selectable_at`), and in blank space
+  to ours while ours holds text. Known limit until 8g-2: with app text on both engines, a drag from blank space in the
+  diff viewer selects timeline text.
+- Not built yet (their only users are still on gpui-base): drag auto-scroll, `reveal_range`, highlights and a custom
+  colour (7d-2); virtualized-row keys, `copy_with` / `clear_with` (8g-2); touch handles, the edit menu and
+  gpui-component dialog scopes (8j).
+
 ## Dialogs (`ui/dialog.rs`, `ui/dialog_layer.rs`)
 
 - Open one with `ui::open_dialog(window, cx, |dialog, window, cx| dialog.title(..).w(..).child(..).footer(..))`; the

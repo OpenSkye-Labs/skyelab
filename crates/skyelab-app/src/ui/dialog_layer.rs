@@ -83,7 +83,7 @@ impl DialogLayer {
 
     pub(super) fn open(&mut self, build: Build, window: &mut Window, cx: &mut Context<Self>) {
         // What was selected behind the dialog must not be what cmd-c in the dialog copies.
-        gpui_base::TextSelection::clear(window, cx);
+        super::selection::clear(window, cx);
         let focus = cx.focus_handle();
         let restore = window.focused(cx);
         window.focus(&focus, cx);
@@ -385,7 +385,12 @@ fn layer(
         anchored()
             .position(point(px(0.), px(0.)))
             .snap_to_window()
-            .child(div().w(viewport.width).h(viewport.height).child(layer)),
+            .child(
+                div()
+                    .w(viewport.width)
+                    .h(viewport.height)
+                    .child(super::selection::DialogTexts { child: layer }),
+            ),
     )
     .with_priority(PRIORITY)
     .into_any_element()

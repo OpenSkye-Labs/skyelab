@@ -2,7 +2,8 @@
 
 Part of [docs/gpui.md](../gpui.md).
 
-- **Selecting text across virtualized rows:** one `gpui_base::TextSelectionHandle` for the whole list, registered each
+- **Selecting text across virtualized rows** (gpui-base's engine until 8g-2 moves the diff viewer onto
+  `ui::selection`): one `gpui_base::TextSelectionHandle` for the whole list, registered each
   frame by an element around it (`diff_viewer_select.rs`). Resolve points to content keys (line, byte) and copy from
   the keys (`copy_with`), so the selection outlives rows that scroll away. `update_runs` paints nothing: draw the
   selected ranges as highlights yourself, and test them with `window.painted_quads()`. Copy is dispatched from the
