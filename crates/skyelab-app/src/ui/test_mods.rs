@@ -246,7 +246,7 @@ mod selection_keep_test;
 mod selection_dialog_test;
 #[cfg(test)]
 mod selection_scope_test;
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod selection_ctrl_c_review_test;
 #[cfg(test)]
 mod selection_focus_bindings_review_test;

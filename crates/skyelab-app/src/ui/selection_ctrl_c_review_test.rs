@@ -8,7 +8,6 @@ use gpui::{
 };
 use std::{cell::RefCell, rc::Rc};
 
-#[cfg(target_os = "macos")]
 #[gpui::test]
 fn ctrl_c_in_a_focused_terminal_reaches_it_while_text_is_selected(cx: &mut TestAppContext) {
     let focus: Rc<RefCell<Option<FocusHandle>>> = Rc::default();

@@ -43,6 +43,10 @@ const ROWS: &[(&str, &[Step])] = &[
         &[Step::Drag(0, 0.5, 0.5, 0, 1.3, 0.5)],
     ),
     (
+        "drag past a wrapped line's end",
+        &[Step::Drag(2, 0.3, 0.15, 2, 1.3, 0.5)],
+    ),
+    (
         "drag from the margin into text",
         &[Step::Drag(0, -0.03, 0.5, 0, 0.4, 0.5)],
     ),
