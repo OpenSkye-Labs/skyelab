@@ -7,7 +7,7 @@ use super::{Body, PreviewPanel};
 use crate::ui::Button;
 use crate::ui::TextInputEvent;
 use gpui::{Context, SharedString, Subscription, Task, Window, prelude::*};
-use skyelab_core::files::Saved;
+use skyelab_core::files::{Preview, Saved};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -200,7 +200,8 @@ impl PreviewPanel {
         self.show(root, path, Some(line), window, cx);
     }
 
-    /// The folder changed on disk (its watch): flags the file when it no longer holds what was loaded.
+    /// The folder changed on disk (its watch). With no unsaved edits the editor follows the file, the caret and view
+    /// kept; with edits, or when it no longer reads as text, the banner asks.
     pub(super) fn disk_changed(&mut self, cx: &mut Context<Self>) {
         let Some(base) = self.edit.base.clone() else {
             return;
@@ -211,12 +212,33 @@ impl PreviewPanel {
         let (root, path) = (self.root.clone(), self.path.clone());
         let read = cx.background_spawn(async move {
             skyelab_core::files::changed_on_disk(&root, &path, &base)
+                .then(|| skyelab_core::files::read_preview(&root, &path).ok())
         });
+        let window = self.window;
         self.edit.checking = Some(cx.spawn(async move |this, cx| {
             let changed = read.await;
+            if let (Some(Some(Preview::Text(text))), Some(window)) = (&changed, window) {
+                let reloaded = cx.update_window(window, |_, window, cx| {
+                    this.update(cx, |this, cx| {
+                        // Checked again now: a key typed during the read makes it a conflict.
+                        let clean = !this.edit.dirty && this.edit.saving.is_none();
+                        if clean {
+                            this.edit.checking = None;
+                            this.editor
+                                .update(cx, |e, cx| e.reload_value(text, window, cx));
+                            this.text_loaded(text.clone());
+                            cx.notify();
+                        }
+                        clean
+                    })
+                });
+                if matches!(reloaded, Ok(Ok(true))) {
+                    return;
+                }
+            }
             let _ = this.update(cx, |this, cx| {
                 this.edit.checking = None;
-                let banner = changed.then_some(Banner::Changed);
+                let banner = changed.is_some().then_some(Banner::Changed);
                 if matches!(this.edit.banner, None | Some(Banner::Changed))
                     && this.edit.banner != banner
                 {

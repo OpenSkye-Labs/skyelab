@@ -31,6 +31,9 @@ mod edit_test;
 #[cfg(all(test, unix))] // the workspace fixture runs the fake agent, a shell script
 #[path = "../preview_find_test.rs"]
 mod find_test;
+#[cfg(all(test, unix))] // the workspace fixture runs the fake agent, a shell script
+#[path = "../preview_follow_test.rs"]
+mod follow_test;
 #[cfg(test)]
 #[path = "../preview_image_cache_test.rs"]
 mod image_cache_test;
@@ -68,6 +71,8 @@ pub(in crate::workspace) struct PreviewPanel {
     /// The find bar, while open. `matches` holds each match's byte offset; the editor keeps the current one.
     find: Find,
     edit: edit::Edit,
+    /// The window it was last shown in: the folder watch, which has none, reloads the editor there.
+    window: Option<gpui::AnyWindowHandle>,
     _load: Option<Task<()>>,
 }
 
@@ -85,6 +90,7 @@ impl PreviewPanel {
             editor,
             find: Find::default(),
             edit,
+            window: None,
             _load: None,
         }
     }
@@ -117,6 +123,7 @@ impl PreviewPanel {
             self.edit.on = false; // another file opens read-only
         }
         self.edit.base = None;
+        self.window = Some(window.window_handle());
         self.root = root.clone();
         self.path = path.clone();
         self.end_find(cx);
