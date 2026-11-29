@@ -397,7 +397,7 @@ fn run(vcx: &mut VisualTestContext, v: &Entity<DiffViewer>, steps: &[Step]) {
                 up(vcx, b, 1);
             }
             Keys(keys) => vcx.simulate_keystrokes(keys),
-            Clear => super::markdown_select_app_test::clear(vcx),
+            Clear => super::markdown_select_parity_test::clear(vcx),
         }
         vcx.run_until_parked();
     }

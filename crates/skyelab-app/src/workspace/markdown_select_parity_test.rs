@@ -167,7 +167,7 @@ fn read(vcx: &mut VisualTestContext) -> String {
     let copied = vcx
         .update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()))
         .unwrap_or_default();
-    let selected = super::markdown_select_app_test::selected_text(vcx);
+    let selected = selected_text(vcx);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     let color = vcx.update(|_, cx| ui::ActiveTheme::theme(cx).selection);
     let quads: Vec<String> = vcx.update(|window, _| {
@@ -182,7 +182,7 @@ fn read(vcx: &mut VisualTestContext) -> String {
 }
 
 fn reset(vcx: &mut VisualTestContext) {
-    super::markdown_select_app_test::clear(vcx);
+    clear(vcx);
     vcx.run_until_parked();
 }
 
@@ -295,4 +295,22 @@ fn our_selection_copies_and_paints_as_the_engine_s_over_the_corpus(cx: &mut Test
         names.join(" | "),
         misses.iter().take(3).cloned().collect::<Vec<_>>().join("\n")
     );
+}
+
+/// The selected text on whichever engine draws the timeline: since 8g-2 the facade reads ours alone, and the engine
+/// (the reference) registers with gpui-base's selection.
+pub(super) fn selected_text(cx: &mut VisualTestContext) -> String {
+    let ours = cx.update(ui::selection::selected_text);
+    match ours.is_empty() {
+        true => cx.update(gpui_base::TextSelection::selected_text),
+        false => ours,
+    }
+}
+
+/// Clears the selection on both engines, as the facade did before 8g-2.
+pub(super) fn clear(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        ui::selection::clear(window, cx);
+        gpui_base::TextSelection::clear(window, cx);
+    });
 }

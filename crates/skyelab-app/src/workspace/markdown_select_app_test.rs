@@ -78,24 +78,6 @@ pub(super) fn copied(cx: &mut VisualTestContext) -> String {
     cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default()
 }
 
-/// The selected text on whichever engine draws the timeline: since 8g-2 the facade reads ours alone, and the engine
-/// (the reference) registers with gpui-base's selection.
-pub(super) fn selected_text(cx: &mut VisualTestContext) -> String {
-    let ours = cx.update(ui::selection::selected_text);
-    match ours.is_empty() {
-        true => cx.update(gpui_base::TextSelection::selected_text),
-        false => ours,
-    }
-}
-
-/// Clears the selection on both engines, as the facade did before 8g-2.
-pub(super) fn clear(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        ui::selection::clear(window, cx);
-        gpui_base::TextSelection::clear(window, cx);
-    });
-}
-
 /// Runs `case` with the engine, then with ours, each in a fresh window.
 fn both<T: std::fmt::Debug + PartialEq>(
     cx: &mut TestAppContext,
@@ -132,9 +114,9 @@ fn a_drag_from_one_reply_into_the_next_copies_as_the_engine(cx: &mut TestAppCont
         click(cx, word, 2);
         let clicked = copied(cx);
         assert_eq!(clicked.trim(), "The", "{side}: the first reply is where it was");
-        clear(cx);
+        super::markdown_select_parity_test::clear(cx);
         drag(cx, first.origin + point(px(4.), px(8.)), point(second.left() + px(240.), second.top() + px(10.)));
-        (copied(cx), selected_text(cx))
+        (copied(cx), super::markdown_select_parity_test::selected_text(cx))
     });
     assert!(
         theirs.0.contains("The first reply") && theirs.0.contains("The second reply"),
@@ -238,7 +220,7 @@ fn a_press_on_the_code_copy_button_starts_no_selection(cx: &mut TestAppContext) 
     let button = cx.debug_bounds("code-copy").expect("a copy button on the block");
     let r = reply(cx);
     drag(cx, button.center(), r.origin + point(px(4.), px(4.)));
-    assert_eq!(selected_text(cx), "", "the button press selected nothing");
+    assert_eq!(super::markdown_select_parity_test::selected_text(cx), "", "the button press selected nothing");
 }
 
 /// Ours alone since 8g-2: the app's Quote reads our selection only, so the engine's half tested the bridge.

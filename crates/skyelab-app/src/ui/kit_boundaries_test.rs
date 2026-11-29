@@ -267,7 +267,7 @@ const ROWS: &[Row] = &[
         allowed: &[
             "diff_viewer_reference.rs",
             "diff_viewer_parity_test.rs",
-            "markdown_select_app_test.rs",
+            "markdown_select_parity_test.rs",
             "selection_rig.rs",
             "selection_parity_test.rs",
         ],
