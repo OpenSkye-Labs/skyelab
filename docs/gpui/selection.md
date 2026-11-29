@@ -32,11 +32,16 @@ Part of [docs/gpui.md](../gpui.md).
   ctrl-c on macOS is a focused terminal's interrupt (`selection_ctrl_c_review_test`).
 - Drag auto-scroll (`selection/scroll.rs`, gpui-base's rule): a drag held near or past an edge that clips selectable
   text (an item whose bounds pass its hitbox's `content_mask`) wheels the container under the pointer every 16 ms,
-  12 to 64 px by distance, and stops after three ticks in which nothing moved. A virtualized list stops drawing the
-  rows it scrolls past, so the state keeps each item's last selected text (`kept`) and moves an end whose item isn't
-  drawn by as far as the drawn items moved: without both, the copy loses the replies scrolled through.
-- In a test window gpui-base's drag selection is dropped by any wheel event, so its auto-scroll can't be shown there:
-  test ours alone, and compare with main in a live window.
+  12 to 64 px by distance, and stops after three ticks in which the anchor's text didn't move. A move with no button
+  (it came up outside the window) stops the loop, so the next drag can start it again.
+- An item lives while its element keeps a marker in its element state (`selection::drawn_marker`): GPUI carries
+  element state through frames that reuse a cached view's prepaint (the timeline is a `cached_view`, and a composer
+  redraw reuses it, so `prepaint` doesn't run and nothing re-registers) and drops it once the element isn't drawn.
+  A selection whose end's text departs clears, as gpui-base's `endpoint_departed` does: a keyboard thread switch,
+  or a long timeline scrolling the anchor's reply away (virtualized rows aren't drawn), leaves nothing to copy from
+  text that is gone. Never keep text only because it was drawn once: it may belong to another thread.
+- In a test window a drag selection doesn't survive its list scrolling the anchor's row away (that rule), so a
+  test of auto-scroll starts in a row that stays in view, with the top row cut off by the edge first.
 - GPUI's `TextLayout::index_for_position` finds no row for a point exactly on the line between two rows (`Err(0)`):
   a hit test there probes a hair lower, as gpui-base's row boxes give it the lower row.
 
