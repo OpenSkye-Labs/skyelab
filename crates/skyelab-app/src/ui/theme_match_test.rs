@@ -84,8 +84,8 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                             bad.push(format!("{what} highlight {name}: ours {:?}, theirs {:?}", oh.style(name), th.style(name)));
                         }
                     }
-                    // The bridge still gives gpui-component's input (the file preview) the same code colors, editor
-                    // colors included.
+                    // gpui-component's input (the file preview) still gets its default code and editor colors through
+                    // the bridge.
                     let default = if dark {
                         gpui_component::highlighter::HighlightTheme::default_dark()
                     } else {

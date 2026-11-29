@@ -145,7 +145,7 @@ const TABLE: &[(&[&str], Option<&str>)] = &[
     ),
     (&["keyword.operator"], Some("operator")),
     (&["keyword.control.import"], Some("preproc")),
-    // Every `storage.type` scope counts as a declaration keyword (`fn`, `class`, `int` alike), as it did.
+    // gpui-component's declaration-word check matches the `type` in every `storage.type` scope, so all are keywords.
     (
         &["keyword", "storage.modifier", "storage.type"],
         Some("keyword"),

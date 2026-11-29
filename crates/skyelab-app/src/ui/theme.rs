@@ -71,7 +71,6 @@ pub struct Theme {
     pub sidebar_accent: Hsla,
     pub sidebar_accent_foreground: Hsla,
     pub sidebar_border: Hsla,
-    /// Markdown table header row and hovered row.
     pub table_head: Hsla,
     pub table_head_foreground: Hsla,
     pub table_hover: Hsla,

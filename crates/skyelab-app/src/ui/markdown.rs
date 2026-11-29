@@ -24,7 +24,7 @@ mod markdown_install_test;
 mod markdown_parity_test;
 
 /// How long a streamed word takes to reach full color, and how much later each next word of a chunk starts: a chunk
-/// lights up as one gesture (6 words in 60 ms) while the fade outlasts the ~100 ms between chunks.
+/// lights up as one gesture, while the fade outlasts the pause between chunks.
 const FADE: Duration = Duration::from_millis(280);
 const STAGGER: Duration = Duration::from_millis(10);
 
