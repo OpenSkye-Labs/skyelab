@@ -145,6 +145,7 @@ pub(super) fn open_thread_on<'a>(
 pub(super) use crate::test_wait::wait_until;
 
 /// The thread's stored events hold all of `needles` in one payload.
+#[cfg(unix)]
 fn seen(f: &Fixture, thread: &Entity<ThreadView>, needles: &[&str], cx: &mut VisualTestContext) -> bool {
     let Some(id) = thread.read_with(cx, |t, _| t.thread.as_ref().map(|t| t.id)) else {
         return false;
@@ -160,6 +161,7 @@ fn seen(f: &Fixture, thread: &Entity<ThreadView>, needles: &[&str], cx: &mut Vis
 /// A turn the app counts as running and the fake holds until an interrupt. The fake replays a canned turn before it
 /// reads the first prompt (docs/gpui.md, Testing), so a plain turn goes first and ends; then `hang` is held, which
 /// the fake's echo of it shows.
+#[cfg(unix)] // the fake agent is a shell script
 pub(super) fn hold_turn(f: &Fixture, thread: &Entity<ThreadView>, cx: &mut VisualTestContext) {
     super::threads_test::resume::send_text(thread, "turn", cx);
     wait_until(cx, "the first turn's answer", |cx| {
