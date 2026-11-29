@@ -57,16 +57,14 @@ fn the_keys_left_to_the_parent_are_theirs(cx: &mut TestAppContext) {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for submit in [false, true] {
         for at in [At::Start, At::Middle, At::End] {
-            let theirs = reaching(cx, Engine::Theirs, submit, at);
             let ours = reaching(cx, Engine::Ours, submit, at);
             assert!(
-                theirs.iter().any(|k| k == "escape"),
+                ours.iter().any(|k| k == "escape"),
                 "the probe sees passed keys"
             );
-            assert_eq!(ours, theirs, "submit {submit}, caret {at:?}");
             record.check(
                 format!("submit {submit}, caret {at:?}"),
-                format!("{theirs:?}"),
+                format!("{ours:?}"),
             );
         }
     }

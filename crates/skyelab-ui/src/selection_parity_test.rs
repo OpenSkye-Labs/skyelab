@@ -1,10 +1,8 @@
-//! Own UI kit, stage 8g-1, criterion 1: our window text selection behaves as gpui-base's, side by side. Each row of
-//! the table runs once on a page of gpui-base's `SelectableText` and once on the same page of ours, at the app's
-//! 14 px rem, and compares what is selected and what Cmd-C copies.
+//! Own UI kit, stage 8g-1, criterion 1: our window text selection behaves as gpui-base's did. Each row of the table
+//! runs on a page of our `SelectableText` at the app's 14 px rem, and what is selected and what Cmd-C copies must be
+//! what gpui-base's produced on the same page (frozen in stage 8j-1, `tests/frozen/`).
 
-use super::selection_rig::{
-    at, click, column, copy, drag, ours, ours_selected, theirs_at, theirs_selected, window,
-};
+use super::selection_rig::{at, click, column, copy, drag, ours, ours_selected, window};
 use gpui::{
     AnyElement, IntoElement as _, ParentElement as _, Styled as _, TestAppContext,
     VisualTestContext, px,
@@ -121,51 +119,12 @@ fn run(vcx: &mut VisualTestContext, steps: &[Step]) {
 
 #[gpui::test]
 fn every_row_selects_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
-    let mut differ = Vec::new();
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (name, steps) in ROWS {
-        let build = page(theirs_at);
-        let vcx = window(cx, move |_, _| build());
-        run(vcx, steps);
-        let reference = (theirs_selected(vcx), copy(vcx));
-        record.check(name, format!("{reference:?}"));
-        assert!(
-            ours_selected(vcx).is_empty(),
-            "{name}: gpui-base's page selected nothing of ours"
-        );
-
         let build = page(|_, id, text| ours(id, text));
         let vcx = window(cx, move |_, _| build());
         run(vcx, steps);
-        let got = (ours_selected(vcx), copy(vcx));
-        if got != reference {
-            differ.push(format!("{name}: theirs {reference:?}, ours {got:?}"));
-        }
+        record.check(name, format!("{:?}", (ours_selected(vcx), copy(vcx))));
     }
-    assert!(
-        differ.is_empty(),
-        "rows that differ:\n{}",
-        differ.join("\n")
-    );
     record.finish();
-}
-
-#[gpui::test]
-fn the_table_selects_something(cx: &mut TestAppContext) {
-    // A table where gpui-base selects nothing proves nothing: most rows must select text in theirs.
-    let mut empty = Vec::new();
-    for (name, steps) in ROWS {
-        let build = page(theirs_at);
-        let vcx = window(cx, move |_, _| build());
-        run(vcx, steps);
-        if theirs_selected(vcx).trim().is_empty() {
-            empty.push(*name);
-        }
-    }
-    assert!(
-        empty
-            .iter()
-            .all(|n| n.contains("plain click") || n.contains("a click after")),
-        "rows that selected nothing in gpui-base's: {empty:?}"
-    );
 }

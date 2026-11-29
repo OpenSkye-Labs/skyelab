@@ -1,14 +1,18 @@
 //! Own UI kit, stage 6d-1, criteria 2 and 7 on real fonts (macOS only). `#[gpui::test]` lays text out with GPUI's
 //! no-op text system, where every character is equally wide, so summed widths always equal shaping there. These tests
 //! build the context on the platform's own text system (CoreText, the theme's Menlo) instead:
-//! - layout: each sampled character's window box matches gpui-component's code editor to half a pixel, for a
-//!   wrapped ASCII line, tab stops, and wrapped lines of accented letters, CJK and emoji (measured, not summed),
-//!   and again after the code font size changes in the open window (Settings → Appearance);
-//! - speed: opening, scrolling 200 lines and typing at line 5,000 of a 10,000-line and a 1 MB file take no longer
-//!   than theirs (the best of five, runs alternating, 25% and 2 ms of slack), and the scroll and the keystroke land where theirs did.
+//! - layout: each sampled character's window box is within half a pixel of where the reference editor (frozen in
+//!   stage 8j-1, `tests/frozen/macos/`) drew it, for a wrapped ASCII line, tab stops, and wrapped lines of accented
+//!   letters, CJK and emoji (measured, not summed), and again after the code font size changes in the open window
+//!   (Settings → Appearance);
+//! - large files: after scrolling 200 lines and typing at line 5,000 of a 10,000-line and a 1 MB file, the scroll and
+//!   the keystroke land where the reference's did. (Their speed was compared with the reference's run beside ours;
+//!   with the reference gone there is no fair bound, so the timings are no longer checked.)
+//!
+//! The records come from CoreText and this Mac's fonts (Menlo, and the CJK and emoji fallbacks).
 
 use super::code_editor_harness::{
-    Engine, Spec, bounds_of, box_bounds, caret_line, code_lines, go_to_line, open, value,
+    Engine, Host, Spec, bounds_of, box_bounds, caret_line, code_lines, go_to_line, value,
 };
 use gpui::{
     Bounds, Modifiers, Pixels, PlatformTextSystem, ScrollDelta, ScrollEvent, ScrollSource,
@@ -21,6 +25,23 @@ use std::time::{Duration, Instant};
 fn real_text() -> TestAppContext {
     let text: Arc<dyn PlatformTextSystem> = Arc::new(gpui_apple::AppleTextSystem::new());
     TestAppContext::build_with_text_system(TestDispatcher::new(0), None, text)
+}
+
+/// The harness's window, failing unless the code really lays out in Menlo: the theme reads the installed font list
+/// once per process (`theme_load::installed_fonts`), so a headless test that ran first in this process (`cargo test`
+/// shares one) left it empty, and the records would be compared with text in another font.
+fn open(cx: &mut TestAppContext, spec: Spec) -> (gpui::Entity<Host>, &mut gpui::VisualTestContext) {
+    let (view, vcx) = super::code_editor_harness::open(cx, spec);
+    let mono = vcx.update(|_, cx| {
+        use crate::ActiveTheme as _;
+        cx.theme().mono_font_family.clone()
+    });
+    assert_eq!(
+        mono, "Menlo",
+        "this test needs a process of its own (nextest gives each test one): an earlier headless test cached an \
+         empty font list"
+    );
+    (view, vcx)
 }
 
 fn done(cx: TestAppContext) {
@@ -76,21 +97,16 @@ fn real_fonts_wrap_and_place_text_where_theirs_did() {
         utf16(&text, "你好7"),
         utf16(&text, "🙂11"),
     ];
-    let theirs = boxes(Engine::Theirs, &text, 320., &at);
+    let ours = boxes(Engine::Ours, &text, 320., &at);
+    assert!(
+        ours.iter().all(Option::is_some),
+        "every sample drawn: {ours:?}"
+    );
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for (i, t) in theirs.iter().enumerate() {
-        record.check(format!("box {i}"), format!("{t:?}"));
+    for (i, o) in ours.iter().enumerate() {
+        record.check_close(format!("box {i}"), format!("{o:?}"), 0.5);
     }
     record.finish();
-    let ours = boxes(Engine::Ours, &text, 320., &at);
-    let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
-    for ((o, t), offset) in ours.iter().zip(&theirs).zip(&at) {
-        let (o, t) = (o.expect("ours drawn"), t.expect("theirs drawn"));
-        assert!(
-            near(o.left(), t.left()) && near(o.top(), t.top()) && near(o.size.width, t.size.width),
-            "UTF-16 range {offset:?}: ours {o:?}, theirs {t:?}"
-        );
-    }
 }
 
 /// Each sampled box before and after Settings changes the code font size from the default to 16 px in the open
@@ -137,23 +153,17 @@ fn a_code_font_size_change_rewraps_as_theirs() {
         utf16(&text, "word17"),
         utf16(&text, "word29"),
     ];
-    let theirs = boxes_across_a_size_change(Engine::Theirs, &text, &at);
+    let ours = boxes_across_a_size_change(Engine::Ours, &text, &at);
+    assert!(
+        ours.iter().all(Option::is_some),
+        "every sample drawn: {ours:?}"
+    );
+    assert_ne!(ours[..3], ours[3..], "the size change moved the text");
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for (i, t) in theirs.iter().enumerate() {
-        record.check(format!("box {i}"), format!("{t:?}"));
+    for (i, o) in ours.iter().enumerate() {
+        record.check_close(format!("box {i}"), format!("{o:?}"), 0.5);
     }
     record.finish();
-    let ours = boxes_across_a_size_change(Engine::Ours, &text, &at);
-    assert_ne!(theirs[..3], theirs[3..], "the size change moved their text");
-    let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
-    for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
-        let (o, t) = (o.expect("ours drawn"), t.expect("theirs drawn"));
-        assert!(
-            near(o.left(), t.left()) && near(o.top(), t.top()) && near(o.size.width, t.size.width),
-            "sample {i} ({}): ours {o:?}, theirs {t:?}",
-            if i < 3 { "before" } else { "after the change" }
-        );
-    }
 }
 
 /// One run's timings (open, scroll, type), where line 200 sits after the scroll, and line 5,000 after typing.
@@ -205,50 +215,13 @@ fn timed(engine: Engine, text: &str) -> Run {
 }
 
 pub(super) fn no_slower(text: &str) {
-    // The runs alternate, so a burst of load from other tests falls on both editors alike.
-    let mut runs: [Vec<Run>; 2] = [Vec::new(), Vec::new()];
-    for _ in 0..5 {
-        runs[0].push(timed(Engine::Theirs, text));
-        runs[1].push(timed(Engine::Ours, text));
-    }
-    let best = |runs: Vec<Run>| {
-        let mut times = [Duration::MAX; 3];
-        for (t, _, _) in &runs {
-            for (b, t) in times.iter_mut().zip(t) {
-                *b = (*b).min(*t);
-            }
-        }
-        let (_, place, line) = runs.into_iter().next().expect("five runs");
-        (times, place, line)
-    };
-    let [theirs, ours] = runs;
-    let (theirs, their_place, their_line) = best(theirs);
-    let (ours, our_place, our_line) = best(ours);
-    // Times can't be frozen (wall clock); the place and the line can.
+    let (_, place, line) = timed(Engine::Ours, text);
+    assert!(line.starts_with('x'), "the keystroke landed: {line:?}");
+    assert!(place.is_some(), "line 200 in view after the scroll");
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    record.check("line 200 after the scroll", format!("{their_place:?}"));
-    record.check("line 5000 after typing", &their_line);
+    record.check_close("line 200 after the scroll", format!("{place:?}"), 0.5);
+    record.check("line 5000 after typing", &line);
     record.finish();
-    assert!(
-        their_line.starts_with('x'),
-        "their keystroke landed: {their_line:?}"
-    );
-    assert_eq!(our_line, their_line, "the keystroke lands on the same line");
-    let (o, t) = (
-        our_place.expect("line 200 in view after our scroll"),
-        their_place.expect("line 200 in view after their scroll"),
-    );
-    assert!(
-        (f32::from(o.top()) - f32::from(t.top())).abs() <= 0.5,
-        "the wheel scrolled ours to {o:?}, theirs to {t:?}"
-    );
-    for ((what, o), t) in ["open", "scroll", "type"].iter().zip(ours).zip(theirs) {
-        assert!(
-            o <= t.mul_f32(1.25) + Duration::from_millis(2),
-            "{what} took {o:?} against their {t:?} for {} bytes",
-            text.len()
-        );
-    }
 }
 
 #[test]

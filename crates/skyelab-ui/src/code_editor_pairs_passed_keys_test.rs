@@ -38,16 +38,14 @@ fn reached(
 
 #[gpui::test]
 fn editable_editor_passes_the_same_keys(cx: &mut TestAppContext) {
-    let theirs = reached(cx, Engine::Theirs, false);
+    let ours = reached(cx, Engine::Ours, false);
     crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{theirs:?}"));
-    assert_eq!(reached(cx, Engine::Ours, false), theirs);
+        .check("theirs", format!("{ours:?}"));
 }
 
 #[gpui::test]
 fn read_only_editor_passes_the_same_keys(cx: &mut TestAppContext) {
-    let theirs = reached(cx, Engine::Theirs, true);
+    let ours = reached(cx, Engine::Ours, true);
     crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{theirs:?}"));
-    assert_eq!(reached(cx, Engine::Ours, true), theirs);
+        .check("theirs", format!("{ours:?}"));
 }

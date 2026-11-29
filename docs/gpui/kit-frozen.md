@@ -10,3 +10,10 @@ line no check read and a missing file for the OS all fail. Each OS keeps its own
 since GPUI's test platform lays text out with `NoopTextSystem` (fixed advances); only a test that builds its app
 with a real text system (`code_editor_real_text_test`) does. `SKYELAB_FREEZE=write` rewrites the records of the
 tests it runs: only for a change that means to move those numbers, and the records' diff is then reviewed.
+
+`code_editor_real_text_test` lays out with CoreText, and the theme reads the installed font list once per process
+(`theme_load::installed_fonts`), so it needs a process of its own: nextest gives it one; under `cargo test` it fails
+with a message saying so when a headless test ran first. Its speed tests no longer compare times: there is no
+reference left to compare with, and wall-clock times can't be frozen; they check the scrolled place and the typed
+line. Known limits: a test that stops opening one of its records (`<test>#3.txt`) isn't caught, and `ITERATIONS`
+above 1 numbers a second seed's records on.

@@ -1,8 +1,8 @@
 //! Own UI kit, stage 7d-2 (.agent/plans/2026-11-29-own-ui-kit-markdown-swap.md), criterion 2: in the timeline, a
-//! reply drawn by ours selects as the engine's does on main. These cases run with the engine (`on = false`) and with
-//! ours (`on = true`) and compare: a drag from one reply into the next, a drag that ends on a link, a press on the
-//! code block's copy button, the Quote button, and a dialog opening over the selection. Auto-scroll runs on ours
-//! alone (see its test).
+//! reply drawn by ours selects as the engine's did on main. Each case checks ours against the engine's outcome, kept
+//! as a frozen record since 8j-1: a drag from one reply into the next, a drag that ends
+//! on a link, a press on the code block's copy button, the Quote button, and a dialog opening over the selection.
+//! Auto-scroll runs on ours alone (see its test).
 
 use super::claude_folded_turns_test::{One, one_view};
 use super::thread_model::Item;
@@ -17,10 +17,9 @@ use std::time::Duration;
 
 const COPY: &str = if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" };
 
-pub(super) fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
+pub(super) fn view(cx: &mut TestAppContext) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
-    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 
@@ -78,19 +77,16 @@ pub(super) fn copied(cx: &mut VisualTestContext) -> String {
     cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default()
 }
 
-/// Runs `case` with the engine, then with ours, each in a fresh window.
-fn both<T: std::fmt::Debug + PartialEq>(
+/// Runs `case` with ours in a fresh window and checks its outcome against the engine's (frozen).
+fn as_the_engine<T: std::fmt::Debug>(
     cx: &mut TestAppContext,
     case: impl Fn(&One, &mut VisualTestContext, &str) -> T,
-) -> (T, T) {
-    let theirs = {
-        let (one, vcx) = view(cx, false);
-        case(&one, vcx, "engine")
-    };
-    let (one, vcx) = view(cx, true);
+) -> T {
+    let (one, vcx) = view(cx);
     let ours = case(&one, vcx, "ours");
-    super::markdown_draw_test::freeze("the engine's outcome", &theirs);
-    (theirs, ours)
+    super::markdown_draw_test::freeze("the engine's outcome", &ours);
+    super::markdown_draw_test::finish_frozen();
+    ours
 }
 
 fn two_replies() -> Vec<String> {
@@ -104,7 +100,7 @@ fn two_replies() -> Vec<String> {
 /// box is read while it is the only reply; a double click there proves it is still where it was with two.
 #[gpui::test]
 fn a_drag_from_one_reply_into_the_next_copies_as_the_engine(cx: &mut TestAppContext) {
-    let (theirs, ours) = both(cx, |one, cx, side| {
+    let ours = as_the_engine(cx, |one, cx, side| {
         let texts = two_replies();
         show(one, cx, &texts[..1]);
         let first = reply(cx);
@@ -120,11 +116,10 @@ fn a_drag_from_one_reply_into_the_next_copies_as_the_engine(cx: &mut TestAppCont
         (copied(cx), super::markdown_select_parity_test::selected_text(cx))
     });
     assert!(
-        theirs.0.contains("The first reply") && theirs.0.contains("The second reply"),
-        "the engine's drag crossed both replies: {:?}",
-        theirs.0
+        ours.0.contains("The first reply") && ours.0.contains("The second reply"),
+        "the drag crossed both replies: {:?}",
+        ours.0
     );
-    assert_eq!(ours, theirs);
 }
 
 /// Forty replies of six lines each, so a press anywhere in the timeline lands on text.
@@ -174,11 +169,11 @@ pub(super) fn hold_past_top(cx: &mut VisualTestContext, ticks: usize) -> (Option
 #[gpui::test]
 fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
     let still = {
-        let (one, cx) = view(cx, true);
+        let (one, cx) = view(cx);
         show(&one, cx, &tall_replies());
         hold_past_top(cx, 0)
     };
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, &tall_replies());
     let held = hold_past_top(cx, 4);
     let (Some(top_still), Some(_), true) = still else {
@@ -194,14 +189,14 @@ fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
 /// endpoint's text departs), so the copy holds nothing.
 #[gpui::test]
 fn a_drag_held_until_its_start_scrolls_away_clears(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, &tall_replies());
     assert_eq!(hold_past_top(cx, 200), (None, None, true));
 }
 
 #[gpui::test]
 fn a_drag_that_ends_on_a_link_opens_nothing(cx: &mut TestAppContext) {
-    let (theirs, ours) = both(cx, |one, cx, _| {
+    let ours = as_the_engine(cx, |one, cx, _| {
         show(one, cx, &["[the docs](https://example.com/docs) then plain words after the link".into()]);
         let r = reply(cx);
         let on_link = r.origin + point(px(10.), px(8.));
@@ -209,14 +204,13 @@ fn a_drag_that_ends_on_a_link_opens_nothing(cx: &mut TestAppContext) {
         let after_drag = cx.opened_url();
         (after_drag, copied(cx).is_empty())
     });
-    assert_eq!(theirs, (None, false), "the engine selected without opening the link");
-    assert_eq!(ours, theirs);
+    assert_eq!(ours, (None, false), "the drag selected without opening the link");
 }
 
 /// Ours alone since 8g-2: the copy button suppresses our selection only, so the engine's half tested the bridge.
 #[gpui::test]
 fn a_press_on_the_code_copy_button_starts_no_selection(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, &["Run:\n\n```rust\nfn main() {}\n```\n\nand then more words.".into()]);
     let button = cx.debug_bounds("code-copy").expect("a copy button on the block");
     let r = reply(cx);
@@ -228,7 +222,7 @@ fn a_press_on_the_code_copy_button_starts_no_selection(cx: &mut TestAppContext) 
 #[gpui::test]
 fn the_quote_button_quotes_what_cmd_c_copies(cx: &mut TestAppContext) {
     let ours = {
-        let (one, cx) = view(cx, true);
+        let (one, cx) = view(cx);
         show(&one, cx, &two_replies());
         let r = reply(cx);
         let y = r.top() + px(8.);
@@ -250,7 +244,7 @@ fn the_quote_button_quotes_what_cmd_c_copies(cx: &mut TestAppContext) {
 #[gpui::test]
 fn opening_a_dialog_clears_a_reply_selection(cx: &mut TestAppContext) {
     let ours = {
-        let (one, cx) = view(cx, true);
+        let (one, cx) = view(cx);
         show(&one, cx, &two_replies());
         let r = reply(cx);
         let y = r.top() + px(8.);

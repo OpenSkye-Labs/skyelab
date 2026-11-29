@@ -1,11 +1,12 @@
 //! Own UI kit, stages 7d-1a, 7d-1b and 7d-1c (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md, -inline.md,
 //! -tables.md), criteria 1, 2 and 3 of 7d-1a, 1 of 7d-1b and 1 of 7d-1c: our
-//! markdown drawing (`ui::markdown::own`) paints what the engine (`ui::markdown`, gpui-base's text view with our skin)
-//! paints, quad for quad and underline for underline, over 7c's corpus and the HTML files, with the app's hooks (mermaid, the code copy
+//! markdown drawing (`ui::markdown::own`) paints what the engine (the old kit's text view with our skin) painted, quad
+//! for quad and underline for underline, over 7c's corpus and the HTML files, with the app's hooks (mermaid, the code copy
 //! button, the table menu), at the app's 14 px rem, 640 and 320 px wide, light and dark; every character lands where
-//! the engine puts it; and find marks paint alike.
+//! the engine put it; and find marks paint alike. Since stage 8j-1 the engine's output is kept as frozen records
+//! (`tests/frozen/<os>/`), written from it before it was removed.
 
-use crate::ui::markdown::{engine as markdown, own};
+use crate::ui::markdown::own;
 use crate::ui::{self, themes};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Pixels, Render,
@@ -13,9 +14,8 @@ use gpui::{
 };
 use skyelab_core::{AppearanceSettings, ColorMode};
 
-/// One engine's state for the document on screen.
+/// The state of the document on screen.
 pub(super) enum St {
-    Theirs(Entity<markdown::TextViewState>),
     Ours(Entity<own::TextViewState>),
 }
 
@@ -26,47 +26,25 @@ pub(super) struct Pair {
     pub live: bool,
 }
 
-/// A stand-in for the mermaid card, the same on both engines: the real one draws its diagram on worker threads, so
-/// its frames depend on timing (the card is app code either engine hands the block to).
+/// A stand-in for the mermaid card: the real one draws its diagram on worker threads, so its frames depend on timing
+/// (the card is app code the view hands the block to).
 fn card(text: &str) -> AnyElement {
     div().p_2().border_1().bg(gpui::blue().opacity(0.1)).child(text.to_owned()).into_any_element()
-}
-
-/// The app's hooks on either engine: mermaid's parser, a stand-in card, the code copy button, the table menu.
-macro_rules! draw {
-    ($m:path, $state:expr, $live:expr, $parse:path, $table:path) => {{
-        use $m as m;
-        m::TextView::new($state)
-            .selectable(true)
-            .motion(m::stream_fade($live))
-            .markdown_block_parser($parse)
-            .markdown_block_renderer(super::mermaid::NODE, |node, _, _| card(node.as_text()))
-            .code_block_actions(|block, _, _| super::timeline_text::code_copy(block.code()))
-            .table_actions($table)
-            .into_any_element()
-    }};
 }
 
 impl Render for Pair {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(ui::ActiveTheme::theme(&**cx).font_size);
-        let live = self.live;
-        let view: AnyElement = match &self.st {
-            St::Theirs(s) => draw!(
-                crate::ui::markdown::engine,
-                s,
-                live,
-                super::mermaid::parse_engine,
-                super::table_copy::actions_engine
-            ),
-            St::Ours(s) => draw!(
-                crate::ui::markdown::own,
-                s,
-                live,
-                super::mermaid::parse,
-                super::table_copy::actions
-            ),
-        };
+        let St::Ours(s) = &self.st;
+        // The app's hooks: mermaid's parser, a stand-in card, the code copy button, the table menu.
+        let view: AnyElement = own::TextView::new(s)
+            .selectable(true)
+            .motion(own::stream_fade(self.live))
+            .markdown_block_parser(super::mermaid::parse)
+            .markdown_block_renderer(super::mermaid::NODE, |node, _, _| card(node.as_text()))
+            .code_block_actions(|block, _, _| super::timeline_text::code_copy(block.code()))
+            .table_actions(super::table_copy::actions)
+            .into_any_element();
         // The text color the timeline gives replies (a container in another color reads as an inverted surface).
         div()
             .w(self.width)
@@ -122,7 +100,7 @@ pub(super) fn settings(dark: bool) -> AppearanceSettings {
     }
 }
 
-/// A window holding the engine's view of `src`, our skin installed, in `dark` or light.
+/// A window holding our view of `src`, in `dark` or light.
 pub(super) fn window<'a>(
     cx: &'a mut TestAppContext,
     src: &str,
@@ -133,11 +111,9 @@ pub(super) fn window<'a>(
         gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         themes::set(settings(dark), cx).detach();
-        // As `themes::show` does after the bridge: the engine's look from our theme, whichever wrote last.
-        markdown::install(cx);
     });
     cx.run_until_parked();
-    let st = St::Theirs(cx.new(|cx| markdown::TextViewState::markdown(src, cx)));
+    let st = St::Ours(cx.new(|cx| own::TextViewState::markdown(src, cx)));
     let (view, vcx) = cx.add_window_view(|_, _| Pair {
         st,
         width: px(width),
@@ -152,18 +128,14 @@ pub(super) fn window<'a>(
 
 const WINDOW_HEIGHT: f32 = 16000.;
 
-/// Swaps the window to `ours` (or back to a fresh engine state) of `src` and draws it.
-pub(super) fn show(view: &Entity<Pair>, src: &str, ours: bool, cx: &mut VisualTestContext) {
-    let st = if ours {
-        St::Ours(cx.new(|cx| own::TextViewState::markdown(src, cx)))
-    } else {
-        St::Theirs(cx.new(|cx| markdown::TextViewState::markdown(src, cx)))
-    };
+/// Swaps the window to a fresh state of `src` and draws it.
+pub(super) fn show(view: &Entity<Pair>, src: &str, cx: &mut VisualTestContext) {
+    let st = St::Ours(cx.new(|cx| own::TextViewState::markdown(src, cx)));
     view.update(cx, |v, cx| {
         v.st = st;
         cx.notify();
     });
-    // A fresh engine state parses without mermaid's parser until drawn once (kit-markdown.md, 7c).
+    // Two frames, as the engine needed (a fresh state parsed without mermaid's parser until drawn once, 7c).
     let _ = frame(cx);
     let _ = frame(cx);
     if let Some(drawn) = cx.debug_bounds("own-markdown") {
@@ -171,44 +143,30 @@ pub(super) fn show(view: &Entity<Pair>, src: &str, ours: bool, cx: &mut VisualTe
     }
 }
 
-/// Marks `ranges` of the rendered text (rendered byte ranges) with `tint(n)` on whichever engine is on screen.
+/// Marks `ranges` of the rendered text (rendered byte ranges) with `tint(n)`.
 pub(super) fn mark(
     view: &Entity<Pair>,
     ranges: &[std::ops::Range<usize>],
     tint: impl Fn(usize) -> gpui::Hsla,
     cx: &mut VisualTestContext,
 ) {
-    match view.read_with(cx, |v, _| match &v.st {
-        St::Theirs(s) => (Some(s.clone()), None),
-        St::Ours(s) => (None, Some(s.clone())),
-    }) {
-        (Some(s), _) => s.update(cx, |s, cx| {
-            let marks = ranges
-                .iter()
-                .enumerate()
-                .map(|(n, r)| markdown::RangeHighlight::new(r.clone(), tint(n)));
-            s.set_range_highlights(marks, cx).expect("marks in the rendered text");
-        }),
-        (_, Some(s)) => s.update(cx, |s, cx| {
-            let marks = ranges
-                .iter()
-                .enumerate()
-                .map(|(n, r)| own::RangeHighlight::new(r.clone(), tint(n)));
-            s.set_range_highlights(marks, cx).expect("marks in the rendered text");
-        }),
-        _ => unreachable!("one engine is on screen"),
-    }
+    let St::Ours(s) = view.read_with(cx, |v, _| match &v.st {
+        St::Ours(s) => St::Ours(s.clone()),
+    });
+    s.update(cx, |s, cx| {
+        let marks = ranges
+            .iter()
+            .enumerate()
+            .map(|(n, r)| own::RangeHighlight::new(r.clone(), tint(n)));
+        s.set_range_highlights(marks, cx).expect("marks in the rendered text");
+    });
 }
 
 pub(super) fn rendered(view: &Entity<Pair>, cx: &mut VisualTestContext) -> String {
-    let st = view.read_with(cx, |v, _| match &v.st {
-        St::Theirs(s) => Err(s.clone()),
-        St::Ours(s) => Ok(s.clone()),
+    let St::Ours(s) = view.read_with(cx, |v, _| match &v.st {
+        St::Ours(s) => St::Ours(s.clone()),
     });
-    match st {
-        Err(s) => s.read_with(cx, |s, _| s.rendered_text().as_str().to_owned()),
-        Ok(s) => s.read_with(cx, |s, _| s.rendered_text().as_str().to_owned()),
-    }
+    s.read_with(cx, |s, _| s.rendered_text().as_str().to_owned())
 }
 
 /// The corpus ours draws: all of it, 7c's and the HTML files (7e). Nothing is skipped since 7d-1c.
@@ -229,16 +187,28 @@ pub(super) fn docs() -> Vec<(String, String)> {
     docs
 }
 
-thread_local! {
-    static FROZEN: std::cell::RefCell<Option<crate::ui::test_support::frozen::Record>> =
-        const { std::cell::RefCell::new(None) };
+/// The running test's record, kept for [`finish_frozen`].
+struct Frozen(Option<crate::ui::test_support::frozen::Record>);
+
+impl Drop for Frozen {
+    fn drop(&mut self) {
+        // Still here at thread teardown: the test failed before `finish_frozen`. Finishing it now would panic inside a
+        // thread-local destructor, which aborts the whole test binary.
+        if let Some(record) = self.0.take() {
+            std::mem::forget(record);
+        }
+    }
 }
 
-/// Stage 8j-1 (.agent/plans/2026-11-30-own-ui-kit-window-root.md): records what the engine (theirs) produced, in the
-/// running test's frozen record, so ours stays held to it once the engine is gone. A long value is kept as its length
-/// and a hash of its `Debug` text (a corpus frame is megabytes). The record is checked when the test thread ends.
-pub(super) fn freeze(key: impl std::fmt::Display, theirs: &impl std::fmt::Debug) {
-    let text = format!("{theirs:?}");
+thread_local! {
+    static FROZEN: std::cell::RefCell<Frozen> = const { std::cell::RefCell::new(Frozen(None)) };
+}
+
+/// Stage 8j-1 (.agent/plans/2026-11-30-own-ui-kit-window-root.md): checks `ours` against the running test's frozen
+/// record, which holds what the engine produced before it was removed. A long value is kept as its length and a hash
+/// of its `Debug` text (a corpus frame is megabytes). A test that calls this ends with [`finish_frozen`].
+pub(super) fn freeze(key: impl std::fmt::Display, ours: &impl std::fmt::Debug) {
+    let text = format!("{ours:?}");
     let value = if text.len() <= 1500 {
         text
     } else {
@@ -250,28 +220,24 @@ pub(super) fn freeze(key: impl std::fmt::Display, theirs: &impl std::fmt::Debug)
     };
     FROZEN.with(|r| {
         r.borrow_mut()
+            .0
             .get_or_insert_with(|| crate::ui::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR")))
             .check(key, value)
     });
 }
 
-pub(super) fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
-    freeze(format_args!("{what}: frame"), theirs);
-    if theirs.0 != ours.0 {
-        let at = theirs.0.iter().zip(&ours.0).position(|(a, b)| a != b);
-        panic!(
-            "{what}: quads differ ({} vs {}), first at {at:?}: {:?} vs {:?}",
-            theirs.0.len(),
-            ours.0.len(),
-            at.map(|i| &theirs.0[i]),
-            at.map(|i| &ours.0[i])
-        );
-    }
-    assert_eq!(theirs.1, ours.1, "{what}: underlines");
-    assert_eq!(theirs.2, ours.2, "{what}: code copy buttons");
+/// Fails on any case of the running test's record that [`freeze`] never checked.
+pub(super) fn finish_frozen() {
+    let record = FROZEN.with(|r| r.borrow_mut().0.take()).expect("this test froze something");
+    record.finish();
 }
 
-/// Theirs then ours of every document, with `marks(rendered text)` applied to each before its frame.
+/// Checks a frame of ours against the engine's.
+pub(super) fn assert_same(what: &str, ours: &Frame) {
+    freeze(format_args!("{what}: frame"), ours);
+}
+
+/// Every document, with `marks(rendered text)` applied to each before its frame.
 fn every_doc(
     cx: &mut TestAppContext,
     dark: bool,
@@ -283,23 +249,20 @@ fn every_doc(
     let mut painted = 0;
     for (name, src) in &docs {
         let what = format!("{name} ({}, {width} px)", if dark { "dark" } else { "light" });
-        let mut frames = Vec::new();
-        for ours in [false, true] {
-            show(&view, src, ours, cx);
-            let text = rendered(&view, cx);
-            let ranges = marks(&text);
-            if !ranges.is_empty() {
-                mark(&view, &ranges, tint, cx);
-            }
-            frames.push((frame(cx), text));
+        show(&view, src, cx);
+        let text = rendered(&view, cx);
+        let ranges = marks(&text);
+        if !ranges.is_empty() {
+            mark(&view, &ranges, tint, cx);
         }
-        freeze(format_args!("{what}: rendered text"), &frames[0].1);
-        assert_eq!(frames[0].1, frames[1].1, "{what}: rendered text");
-        assert_same(&what, &frames[0].0, &frames[1].0);
-        painted += frames[0].0.0.len();
+        let painted_frame = frame(cx);
+        freeze(format_args!("{what}: rendered text"), &text);
+        assert_same(&what, &painted_frame);
+        painted += painted_frame.0.len();
     }
+    finish_frozen();
     // A text-only document paints no quad (glyphs aren't quads); the corpus as a whole must.
-    assert!(painted > 0, "the engine painted quads");
+    assert!(painted > 0, "the corpus paints quads");
 }
 
 pub(super) fn tint(n: usize) -> gpui::Hsla {
@@ -366,7 +329,7 @@ fn find_marks_settle_and_clear(cx: &mut TestAppContext) {
     let src = std::fs::read_to_string(super::markdown_model_test::corpus_dir().join("plain-blocks.md"))
         .expect("the corpus file");
     let (view, cx) = window(cx, "", false, 640.);
-    show(&view, &src, true, cx);
+    show(&view, &src, cx);
     let plain = frame(cx);
     let text = rendered(&view, cx);
     let ranges = find_words(&text);
@@ -376,7 +339,6 @@ fn find_marks_settle_and_clear(cx: &mut TestAppContext) {
     assert_ne!(plain.0, marked.0, "the marks paint");
     let state = view.read_with(cx, |v, _| match &v.st {
         St::Ours(s) => s.clone(),
-        St::Theirs(_) => unreachable!("ours is on screen"),
     });
     let notified = std::rc::Rc::new(std::cell::Cell::new(0));
     let n = notified.clone();

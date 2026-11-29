@@ -73,8 +73,6 @@ pub(super) struct DiffViewer {
     list: ListState,
     focus: FocusHandle,
     keyed: selection::Keyed,
-    #[cfg(test)]
-    reference: Option<Rc<super::diff_viewer_reference::Reference>>,
     geometry: Rc<RefCell<Geometry>>,
     _colors: Task<()>,
 }
@@ -140,27 +138,6 @@ impl DiffViewer {
         breaks: Vec<usize>,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::build(path, lines, breaks, false, cx)
-    }
-
-    /// The viewer on gpui-base's selection: the parity test's reference.
-    #[cfg(test)]
-    pub(super) fn reference_engine(
-        path: &str,
-        lines: Vec<Line>,
-        breaks: Vec<usize>,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self::build(path, lines, breaks, true, cx)
-    }
-
-    fn build(
-        path: &str,
-        lines: Vec<Line>,
-        breaks: Vec<usize>,
-        reference: bool,
-        cx: &mut Context<Self>,
-    ) -> Self {
         let rows: Rc<Vec<Row>> = Rc::new(
             lines
                 .into_iter()
@@ -180,19 +157,6 @@ impl DiffViewer {
             resolve: Rc::new(move |at| resolve.borrow().key_at_window(at)),
             copy: Rc::new(move |keys, _| text_between(&copied, keys)),
         };
-        #[cfg(test)]
-        let reference = reference.then(|| {
-            let last = last_key(&rows);
-            super::diff_viewer_reference::Reference::new(
-                geometry.clone(),
-                keyed.clone(),
-                last,
-                focus.clone(),
-                cx,
-            )
-        });
-        #[cfg(not(test))]
-        let _ = reference;
         let parse: Vec<_> = rows
             .iter()
             .map(|r| (r.kind, r.drawn.clone(), r.source.len()))
@@ -216,8 +180,6 @@ impl DiffViewer {
             breaks: Rc::new(breaks),
             focus,
             keyed,
-            #[cfg(test)]
-            reference,
             geometry,
             _colors: colors,
         }
@@ -235,19 +197,10 @@ impl DiffViewer {
 
     /// The selection's two keys in reading order.
     fn keys(&self, window: &Window, cx: &App) -> Option<(u64, u64)> {
-        #[cfg(test)]
-        if let Some(reference) = &self.reference {
-            return reference.keys(cx);
-        }
         selection::keys_of(self.geometry.borrow().item.as_ref()?, window, cx)
     }
 
     fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
-        #[cfg(test)]
-        if let Some(reference) = &self.reference {
-            reference.select_all(window, cx);
-            return cx.notify();
-        }
         let item = self.geometry.borrow().item.clone();
         if let Some((item, last)) = item.zip(last_key(&self.rows)) {
             selection::select_keys(&item, (0, last), window, cx);
@@ -325,8 +278,6 @@ impl Render for DiffViewer {
                 list: self.list.clone(),
                 row_height: px(ROW_H),
                 keyed: self.keyed.clone(),
-                #[cfg(test)]
-                reference: self.reference.clone(),
                 geometry: self.geometry.clone(),
                 view: cx.entity_id(),
                 hitbox: None,

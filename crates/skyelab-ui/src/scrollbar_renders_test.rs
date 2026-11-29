@@ -1,11 +1,11 @@
-//! Own UI kit, stage 8e, criterion 5: the same input walk under gpui-base's scrollbar and bounce and under ours; the
-//! host view never renders more often under ours.
+//! Own UI kit, stage 8e, criterion 5: an input walk under our scrollbar and bounce; the host view never renders more
+//! often than it did under gpui-base's on the same walk (their counts frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::debug_renders::take_test_count;
 use gpui::{
-    AnyElement, Context, IntoElement, ListAlignment, ListState, Modifiers, MouseButton,
-    ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
-    TestAppContext, TouchPhase, VisualTestContext, Window, div, list, point, px, size,
+    Context, IntoElement, ListAlignment, ListState, Modifiers, MouseButton, ParentElement as _,
+    Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _, TestAppContext, TouchPhase,
+    VisualTestContext, Window, div, list, point, px, size,
 };
 use std::time::Duration;
 
@@ -13,18 +13,12 @@ const PANE: Point<Pixels> = point(px(20.), px(20.));
 const SIDE: f32 = 300.;
 
 struct Host {
-    reference: bool,
     list: ListState,
 }
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let name = if self.reference {
-            "bar-theirs"
-        } else {
-            "bar-ours"
-        };
-        let _render = crate::debug_renders::count(name);
+        let _render = crate::debug_renders::count("bar-ours");
         let rows = list(self.list.clone(), |ix, _, _| {
             div()
                 .h(px(24.))
@@ -32,17 +26,8 @@ impl Render for Host {
                 .into_any_element()
         })
         .size_full();
-        let (bounce, bar): (AnyElement, AnyElement) = if self.reference {
-            (
-                gpui_base::ScrollBounce::new("b", &self.list, rows).into_any_element(),
-                gpui_base::Scrollbar::vertical(&self.list).into_any_element(),
-            )
-        } else {
-            (
-                crate::ScrollBounce::new("b", &self.list, rows).into_any_element(),
-                crate::Scrollbar::vertical(&self.list).into_any_element(),
-            )
-        };
+        let bounce = crate::ScrollBounce::new("b", &self.list, rows);
+        let bar = crate::Scrollbar::vertical(&self.list);
         div().size_full().relative().child(
             div()
                 .absolute()
@@ -64,14 +49,14 @@ fn frames(vcx: &mut VisualTestContext, n: usize) {
     }
 }
 
-fn walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
-    let name = if reference { "bar-theirs" } else { "bar-ours" };
+fn walk(cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
+    let name = "bar-ours";
     let list = ListState::new(40, ListAlignment::Top, px(1000.));
     let (_, vcx) = cx.add_window_view({
         let list = list.clone();
         move |window, cx| {
             window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
-            Host { reference, list }
+            Host { list }
         }
     });
     vcx.simulate_resize(size(px(400.), px(400.)));
@@ -147,19 +132,14 @@ fn walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
 #[gpui::test]
 fn ours_renders_the_host_no_more_than_gpui_base_s(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
-    let theirs = walk(true, cx);
-    let ours = walk(false, cx);
+    let ours = walk(cx);
     assert!(
-        theirs.iter().map(|(_, n)| n).sum::<u64>() > 0,
+        ours.iter().map(|(_, n)| n).sum::<u64>() > 0,
         "nothing counted: the walk proves nothing"
     );
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for ((step, t), (_, o)) in theirs.iter().zip(&ours) {
-        assert!(
-            o <= t,
-            "{step}: the host rendered {o} times under ours, {t} under gpui-base's"
-        );
-        record.check(step, t.to_string());
+    for (step, o) in &ours {
+        record.check_at_most(step, *o);
     }
     record.finish();
 }
@@ -175,10 +155,7 @@ fn a_thumb_drag_redraws_at_most_120_times_a_second(cx: &mut TestAppContext) {
         let list = list.clone();
         move |window, cx| {
             window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
-            Host {
-                reference: false,
-                list,
-            }
+            Host { list }
         }
     });
     vcx.simulate_resize(size(px(400.), px(400.)));
@@ -220,10 +197,7 @@ fn moves_along_a_shown_bar_redraw_nothing(cx: &mut TestAppContext) {
         let list = list.clone();
         move |window, cx| {
             window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
-            Host {
-                reference: false,
-                list,
-            }
+            Host { list }
         }
     });
     vcx.simulate_resize(size(px(400.), px(400.)));

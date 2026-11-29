@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8c (.agent/plans/2026-11-29-own-ui-kit-leftovers.md): the small pieces that replaced
-//! gpui-component's and gpui-base's give the same output as theirs.
+//! gpui-component's and gpui-base's give the output theirs gave (frozen in stage 8j-1, `tests/frozen/`).
 
 use super::kbd::format_on;
 use super::{CURSOR_BLINK, Kbd};
@@ -7,8 +7,7 @@ use gpui::{
     Bounds, Context, Hsla, InteractiveElement as _, IntoElement, Keystroke, Modifiers,
     ParentElement as _, Pixels, Render, Styled as _, TestAppContext, Window, div, hsla, px,
 };
-use gpui_component::{Colorize as _, ElementExt as _};
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc};
 
 const KEYS: &[&str] = &[
     "ctrl",
@@ -68,9 +67,7 @@ fn key_labels_match_gpui_component_on_this_platform() {
     for key in KEYS {
         for modifiers in every_modifier_set() {
             let s = stroke(key, modifiers);
-            let theirs = gpui_component::kbd::Kbd::format(&s).replace('⎋', "Esc");
-            assert_eq!(Kbd::new(s.clone()).label().as_ref(), theirs, "{s:?}");
-            record.check(format!("{s:?}"), &theirs);
+            record.check(format!("{s:?}"), Kbd::new(s.clone()).label());
         }
     }
     record.finish();
@@ -117,12 +114,6 @@ fn key_labels_on_each_platform() {
     }
 }
 
-fn close(a: Hsla, b: Hsla) -> bool {
-    [(a.h, b.h), (a.s, b.s), (a.l, b.l), (a.a, b.a)]
-        .iter()
-        .all(|(x, y)| (x - y).abs() <= 1e-6)
-}
-
 #[test]
 fn mix_oklab_matches_gpui_component() {
     let colors = [
@@ -138,18 +129,13 @@ fn mix_oklab_matches_gpui_component() {
     ];
     let mut compared = 0;
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    // Exact values: ours matches them to 1e-6, not bit for bit, so the check reads them back with that tolerance.
+    // Theirs to 1e-6, not bit for bit.
     let exact = |c: Hsla| format!("{} {} {} {}", c.h, c.s, c.l, c.a);
     for &a in &colors {
         for &b in &colors {
             for factor in [-0.5, 0., 0.3, 0.55, 0.6, 0.7, 0.8, 1., 1.5] {
-                let theirs = a.mix_oklab(b, factor);
                 let ours = super::color::mix_oklab(a, b, factor);
-                assert!(
-                    close(theirs, ours),
-                    "{a:?} x {b:?} @ {factor}: {theirs:?} vs {ours:?}"
-                );
-                record.check(format!("{a:?} x {b:?} @ {factor}"), exact(theirs));
+                record.check_close(format!("{a:?} x {b:?} @ {factor}"), exact(ours), 1e-6);
                 compared += 1;
             }
         }
@@ -158,27 +144,23 @@ fn mix_oklab_matches_gpui_component() {
     record.finish();
 }
 
-/// The caret blinks every 500 ms and holds still after 5 s, as the gpui-component policy it replaced did, and the
-/// bridge hands gpui-component's inputs the same policy.
+/// The caret blinks every 500 ms and holds still after 5 s, as the gpui-component policy it replaced did.
 #[test]
 fn caret_blink_policy_is_unchanged() {
-    let before = gpui_component::input::CursorBlink::blinking(Duration::from_millis(500))
-        .with_idle_timeout(Duration::from_secs(5));
-    let bridged = super::theme_bridge::cursor_blink(CURSOR_BLINK);
-    assert_eq!(bridged, before);
-    assert_eq!(before.interval(), Some(CURSOR_BLINK.phase));
-    assert_eq!(before.idle_timeout(), Some(CURSOR_BLINK.idle));
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    record.check("interval", format!("{:?}", before.interval()));
-    record.check("idle", format!("{:?}", before.idle_timeout()));
+    record.check("interval", format!("{:?}", Some(CURSOR_BLINK.phase)));
+    record.check("idle", format!("{:?}", Some(CURSOR_BLINK.idle)));
     record.finish();
+    // The bridge hands the same policy to gpui-component's inputs while they still run (until 8j-2 removes it).
+    let bridged = super::theme_bridge::cursor_blink(CURSOR_BLINK);
+    assert_eq!(bridged.interval(), Some(CURSOR_BLINK.phase));
+    assert_eq!(bridged.idle_timeout(), Some(CURSOR_BLINK.idle));
 }
 
 type Seen = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 struct Probes {
     ours: Seen,
-    theirs: Seen,
 }
 
 impl Render for Probes {
@@ -194,38 +176,27 @@ impl Render for Probes {
                 .border_2()
                 .child(div().size(px(20.)))
         };
-        let (ours, theirs) = (self.ours.clone(), self.theirs.clone());
+        let ours = self.ours.clone();
         div()
             .flex()
             .flex_col()
             .p(px(5.))
             .child(parent("ours").child(super::on_prepaint(move |b, _, _| ours.set(Some(b)))))
-            .child(parent("theirs").on_prepaint(move |b, _, _| theirs.set(Some(b))))
     }
 }
 
 /// Our prepaint probe reports its parent's box inside the border (padding included), as gpui-base's did.
 #[gpui::test]
 fn on_prepaint_reports_the_parent_bounds(cx: &mut TestAppContext) {
-    let (ours, theirs) = (Seen::default(), Seen::default());
-    let (o, t) = (ours.clone(), theirs.clone());
-    let (_, cx) = cx.add_window_view(|_, _| Probes { ours: o, theirs: t });
+    let ours = Seen::default();
+    let o = ours.clone();
+    let (_, cx) = cx.add_window_view(|_, _| Probes { ours: o });
     cx.run_until_parked();
     let ours = ours.get().expect("ours ran at prepaint");
-    let theirs = theirs.get().expect("theirs ran at prepaint");
-    let mut parent = |name| cx.debug_bounds(name).expect("parent drawn");
-    let (our_parent, their_parent) = (parent("ours"), parent("theirs"));
-    assert_eq!(ours.size, theirs.size);
-    assert_eq!(
-        ours.origin - our_parent.origin,
-        theirs.origin - their_parent.origin
-    );
+    let our_parent = cx.debug_bounds("ours").expect("parent drawn");
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    record.check("size", format!("{:?}", theirs.size));
-    record.check(
-        "offset",
-        format!("{:?}", theirs.origin - their_parent.origin),
-    );
+    record.check("size", format!("{:?}", ours.size));
+    record.check("offset", format!("{:?}", ours.origin - our_parent.origin));
     record.finish();
     // 170 x 45 less the 2 px border on each side.
     assert_eq!(ours.size, gpui::size(px(166.), px(41.)));

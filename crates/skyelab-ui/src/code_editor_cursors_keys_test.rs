@@ -31,12 +31,12 @@ fn passed_after(
     passed(&view, vcx)
 }
 
-fn both(cx: &mut TestAppContext, s: &Spec, acts: &[Act], pressed: &str) -> (usize, usize) {
+/// How many `pressed` keys reached the parent after `acts`, checked against the frozen reference's count.
+fn passed_as_frozen(cx: &mut TestAppContext, s: &Spec, acts: &[Act], pressed: &str) -> usize {
     let ours = passed_after(cx, s, Engine::Ours, acts, pressed);
-    let theirs = passed_after(cx, s, Engine::Theirs, acts, pressed);
     crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{theirs:?}"));
-    (ours, theirs)
+        .check("theirs", format!("{ours:?}"));
+    ours
 }
 
 #[gpui::test]
@@ -46,11 +46,9 @@ fn escape_collapses_several_and_passes_one(cx: &mut TestAppContext) {
         s.read_only = read_only;
         let several = [step(Step::Line(0)), keys("right"), add_below(), add_below()];
         // Read-only, theirs' Escape keeps the cursors and lets the key through.
-        let (ours, theirs) = both(cx, &s, &several, "escape");
-        assert_eq!(ours, theirs, "several cursors, read-only {read_only}");
+        let ours = passed_as_frozen(cx, &s, &several, "escape");
         assert_eq!(ours, usize::from(read_only), "read-only {read_only}");
-        let (ours, theirs) = both(cx, &s, &[step(Step::Line(0))], "escape");
-        assert_eq!(ours, theirs, "one caret, read-only {read_only}");
+        passed_as_frozen(cx, &s, &[step(Step::Line(0))], "escape");
         let mut steps = several.to_vec();
         steps.extend([keys("escape"), keys("down")]);
         same(cx, &s, &steps);
@@ -61,10 +59,9 @@ fn escape_collapses_several_and_passes_one(cx: &mut TestAppContext) {
 fn left_at_the_start_and_right_at_the_end_stay_with_several(cx: &mut TestAppContext) {
     let s = spec("rs", TEXT);
     let at_start = [step(Step::Line(0)), add_below()];
-    assert_eq!(both(cx, &s, &at_start, "left"), (0, 0));
+    assert_eq!(passed_as_frozen(cx, &s, &at_start, "left"), 0);
     let at_end = [step(Step::Line(3)), keys("down"), add_key_above()];
-    let (ours, theirs) = both(cx, &s, &at_end, "right");
-    assert_eq!(ours, theirs);
+    passed_as_frozen(cx, &s, &at_end, "right");
 }
 
 fn add_key_above() -> Act {
@@ -87,7 +84,6 @@ fn add_keys_work_read_only_and_never_reach_the_parent(cx: &mut TestAppContext) {
     );
     for k in [add_key("down"), add_key("up")] {
         let at = [step(Step::Line(1))];
-        let (ours, theirs) = both(cx, &s, &at, &k);
-        assert_eq!(ours, theirs, "{k} read-only");
+        passed_as_frozen(cx, &s, &at, &k);
     }
 }

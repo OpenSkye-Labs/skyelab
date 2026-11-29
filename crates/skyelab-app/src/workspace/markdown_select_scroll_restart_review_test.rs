@@ -9,7 +9,7 @@ use std::time::Duration;
 /// the tick loop ends), then a Shift-drag past the top held for four ticks: how far the timeline moved during it.
 #[gpui::test]
 fn a_shift_drag_after_a_lost_mouse_up_still_scrolls(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, &tall_replies());
     let r = reply(cx);
     // Wheeled back a little first, so the top reply is cut off by the timeline's edge: an edge to scroll past.

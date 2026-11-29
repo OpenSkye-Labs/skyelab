@@ -29,11 +29,11 @@ Part of [kit.md](kit.md).
 - The "…" menu's Zoom and Close are sent as `ToggleZoom` / `ClosePanel` from the shown panel's focus handle, so a
   panel's own handler (an unsaved preview) runs before the group's. A locked dock (the workspace's) offers no Close.
 - Sizes follow gpui-component's, so the app looks the same: the toolbar buttons are 1.25 rem (the app's rem is under
-  16 px, so a pixel size moves them), tabs 32 px. `dock_engine_parity_test` draws gpui-base's
-  engine under gpui-component's skin beside ours at a 14 px rem; stage 8 retires it with those crates.
-- The tab bar (`tabs.rs`) is ours since stage 8f, built on `ui::TabList` (below). A plain wheel scrolls the strip
+  16 px, so a pixel size moves them), tabs 32 px. `dock_engine_parity_test` checks ours at a 14 px rem
+  against the bounds gpui-base's engine under gpui-component's skin produced (frozen records, [kit-frozen.md](kit-frozen.md)).
+- The tab bar (`tabs.rs`) is ours since stage 8f, built on `ui::TabList` ([kit.md](kit.md)). A plain wheel scrolls the strip
   sideways through `wheel.rs`'s `SidewaysWheel`: an invisible sibling over the strip that takes only a wheel's
   vertical lines, in the capture phase (a list above the bar would take them first), never under an occluding layer
   (an open tab menu), and lets them go on at the strip's edge. Trackpads and horizontal wheels are the strip's own
   scroll (`restrict_scroll_to_axis`). There is no edge fade, as on main. A shown tab scrolls into view instantly
-  (`scroll_to_item`). `dock_tabs_parity_test` draws main's bar (a frozen gpui-base copy) beside ours.
+  (`scroll_to_item`). `dock_tabs_parity_test` checks ours against what main's bar (gpui-base's) drew, from frozen records.

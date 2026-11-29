@@ -1,6 +1,6 @@
 use super::{A11yScrollArea as _, Area, Seen, area_for, area_recorder, scroll_for, wheel};
 use crate::Button;
-use crate::test_support::reference::snapshots;
+use crate::test_support::snapshots;
 use crate::v_flex;
 use gpui::{
     Bounds, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,

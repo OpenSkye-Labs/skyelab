@@ -79,16 +79,11 @@ fn samples(
 }
 
 fn same(cx: &mut TestAppContext, text: &str, at_end: bool, d: Delta) {
-    let theirs = samples(cx, Engine::Theirs, text, at_end, d);
     let ours = samples(cx, Engine::Ours, text, at_end, d);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    record.check("samples", theirs.len().to_string());
-    for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
-        assert_eq!(
-            o, t,
-            "sample {i} of {d:?}, at the end {at_end}\nours   {ours:?}\ntheirs {theirs:?}"
-        );
-        record.check(format!("{i}"), format!("{t:?}"));
+    record.check("samples", ours.len().to_string());
+    for (i, o) in ours.iter().enumerate() {
+        record.check(format!("{i}"), format!("{o:?}"));
     }
     record.finish();
 }

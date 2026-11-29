@@ -1,16 +1,14 @@
 //! Stage 5b acceptance: our dock engine and skin lay a dock out exactly as gpui-base's engine under gpui-component's
-//! `DockSkin` did (the app's look before stage 5a). The same fixture panels are drawn by each in a 1000x700 window at
-//! the app's 14 px rem, in layouts chosen so every selector names one element, and every selector's bounds must match.
+//! `DockSkin` did (the app's look before stage 5a). Fixture panels are drawn in a 1000x700 window at the app's 14 px
+//! rem, in layouts chosen so every selector names one element, and every selector's bounds must be the ones theirs
+//! had (frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::dock as ours;
 use gpui::{
-    AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
-    TestAppContext, VisualTestContext, Window, div, px, size,
+    AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
+    IntoElement, ParentElement as _, Pixels, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, px, size,
 };
-use gpui_base::dock as base;
-use gpui_component::dock as theirs;
-use std::rc::Rc;
 
 pub(super) struct Fix {
     name: &'static str,
@@ -18,8 +16,6 @@ pub(super) struct Fix {
     title_bar: bool,
     focus: FocusHandle,
 }
-
-impl EventEmitter<base::PanelEvent> for Fix {}
 
 impl Focusable for Fix {
     fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
@@ -36,27 +32,6 @@ impl Render for Fix {
             .track_focus(&self.focus)
             .debug_selector(move || format!("content-{name}"))
             .child(name)
-    }
-}
-
-impl base::Panel for Fix {
-    fn panel_name(&self) -> &'static str {
-        self.name
-    }
-    fn closable(&self, _: &gpui::App) -> bool {
-        false
-    }
-}
-
-impl theirs::Panel for Fix {
-    fn title(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.name
-    }
-    fn zoom_control(&self, _: &gpui::App) -> Option<theirs::PanelControl> {
-        self.zoom.then_some(theirs::PanelControl::Both)
-    }
-    fn title_bar(&self, _: &gpui::App) -> bool {
-        self.title_bar
     }
 }
 
@@ -109,12 +84,11 @@ fn fix(name: &'static str, zoom: bool, title_bar: bool, cx: &mut gpui::App) -> E
     })
 }
 
-/// A drawn dock area: the window, the panels by name, and a way to toggle docks and zoom on either engine.
+/// A drawn dock area: the window, the panels by name, and a way to toggle docks and zoom.
 pub(super) struct Drawn<'a> {
     pub vcx: &'a mut VisualTestContext,
     pub panels: Vec<(&'static str, Entity<Fix>)>,
-    pub theirs: Option<Entity<base::DockArea>>,
-    pub ours: Option<Entity<ours::DockArea>>,
+    pub area: Entity<ours::DockArea>,
 }
 
 impl Drawn<'_> {
@@ -126,47 +100,29 @@ impl Drawn<'_> {
     /// Selects `name`'s tab without moving the focus.
     pub fn select(&mut self, name: &str) {
         let id = self.panel(name).entity_id();
-        if let Some(a) = self.theirs.clone() {
-            a.update_in(self.vcx, |a, w, cx| a.select_panel(id.into(), w, cx));
-        }
-        if let Some(a) = self.ours.clone() {
-            a.update_in(self.vcx, |a, w, cx| a.select_panel(id.into(), w, cx));
-        }
+        self.area
+            .clone()
+            .update_in(self.vcx, |a, w, cx| a.select_panel(id.into(), w, cx));
         self.vcx.run_until_parked();
     }
 
     pub fn toggle(&mut self, side: Side) {
-        if let Some(a) = self.theirs.clone() {
-            a.update_in(self.vcx, |a, w, cx| a.toggle_dock(base_at(side), w, cx));
-        }
-        if let Some(a) = self.ours.clone() {
-            a.update_in(self.vcx, |a, w, cx| a.toggle_dock(our_at(side), w, cx));
-        }
+        self.area
+            .clone()
+            .update_in(self.vcx, |a, w, cx| a.toggle_dock(our_at(side), w, cx));
         self.vcx.run_until_parked();
     }
 
-    /// Zooms (or un-zooms) the group showing `name`, through the panel's `ToggleZoom` action on either engine.
+    /// Zooms (or un-zooms) the group showing `name`, through the panel's `ToggleZoom` action.
     pub fn toggle_zoom(&mut self, name: &str) {
         let panel = self.panel(name);
         panel.update_in(self.vcx, |p, w, cx| p.focus.focus(w, cx));
-        if self.theirs.is_some() {
-            self.vcx.dispatch_action(theirs::ToggleZoom);
-        } else {
-            self.vcx.dispatch_action(ours::ToggleZoom);
-        }
+        self.vcx.dispatch_action(ours::ToggleZoom);
         self.vcx.run_until_parked();
     }
 
     pub fn bounds(&mut self, which: &[&'static str]) -> Vec<Option<Bounds<Pixels>>> {
         which.iter().map(|s| self.vcx.debug_bounds(s)).collect()
-    }
-}
-
-fn base_at(side: Side) -> base::DockPlacement {
-    match side {
-        Side::Left => base::DockPlacement::Left,
-        Side::Right => base::DockPlacement::Right,
-        Side::Bottom => base::DockPlacement::Bottom,
     }
 }
 
@@ -178,34 +134,18 @@ fn our_at(side: Side) -> ours::DockPlacement {
     }
 }
 
-/// `spec` drawn by gpui-base's engine under gpui-component's skin (`reference`) or by ours, in a fresh window.
-pub(super) fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a> {
-    let mut built: Option<(gpui::AnyView, Option<_>, Option<_>)> = None;
+/// `spec` drawn by our engine and skin, in a fresh window.
+pub(super) fn draw<'a>(spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a> {
+    let mut built = None;
     let (_host, vcx) = cx.add_window_view(|window, cx| {
         // As `WindowRoot` sets it: rem-sized pieces (the toolbar buttons) differ from pixel-sized ones under 16 px.
         window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
-        if reference {
-            let mut skin = None;
-            let area = cx.new(|cx| {
-                let s = theirs::DockSkin::new(cx);
-                skin = Some(s.clone());
-                let renderer: Rc<dyn base::DockAreaRenderer> = s;
-                base::DockArea::new("parity", None, window, cx).with_renderer(renderer)
-            });
-            // As the workspace set it before stage 5a.
-            if let Some(s) = skin {
-                s.set_toggle_button_visible(false, cx);
-            }
-            built = Some((area.clone().into(), Some(area), None));
-        } else {
-            let area = cx.new(|cx| {
-                ours::DockArea::new("parity", window, cx).with_renderer(ours::Skin::new(cx))
-            });
-            built = Some((area.clone().into(), None, Some(area)));
-        }
-        Host(built.as_ref().expect("just built").0.clone())
+        let area = cx
+            .new(|cx| ours::DockArea::new("parity", window, cx).with_renderer(ours::Skin::new(cx)));
+        built = Some(area.clone());
+        Host(area.into())
     });
-    let (_, theirs_area, ours_area) = built.expect("the window view was built");
+    let area = built.expect("the window view was built");
     vcx.simulate_resize(size(px(1000.), px(700.)));
     let mut panels = Vec::new();
     let center = vcx.update(|_, cx| fix("Center", false, false, cx));
@@ -222,49 +162,24 @@ pub(super) fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) 
             .collect();
         docks.push((*side, ps, px(*px_size), *open));
     }
-    if let Some(area) = theirs_area.clone() {
-        area.update_in(vcx, |area, window, cx| {
-            let tabs = |ps: &[Entity<Fix>], cx: &gpui::App| {
-                ps.iter().fold(base::DockLayout::tabs(), |l, p| {
-                    l.panel_view(theirs::panel_handle(p.clone()), cx)
-                })
-            };
-            area.set_center(tabs(std::slice::from_ref(&center), cx), window, cx);
-            for (side, ps, s, open) in &docks {
-                area.set_dock(base_at(*side), tabs(ps, cx), window, cx);
-                area.set_dock_size(base_at(*side), *s, window, cx);
-                if area.is_dock_open(base_at(*side)) != *open {
-                    area.toggle_dock(base_at(*side), window, cx);
-                }
+    area.update_in(vcx, |area, window, cx| {
+        let tabs = |ps: &[Entity<Fix>], cx: &gpui::App| {
+            ps.iter().fold(ours::DockLayout::tabs(), |l, p| {
+                l.panel_view(ours::panel_handle(p.clone()), cx)
+            })
+        };
+        area.set_center(tabs(std::slice::from_ref(&center), cx), window, cx);
+        for (side, ps, s, open) in &docks {
+            area.set_dock(our_at(*side), tabs(ps, cx), window, cx);
+            area.set_dock_size(our_at(*side), *s, window, cx);
+            if area.is_dock_open(our_at(*side)) != *open {
+                area.toggle_dock(our_at(*side), window, cx);
             }
-            area.set_locked(true, window, cx);
-        });
-    }
-    if let Some(area) = ours_area.clone() {
-        area.update_in(vcx, |area, window, cx| {
-            let tabs = |ps: &[Entity<Fix>], cx: &gpui::App| {
-                ps.iter().fold(ours::DockLayout::tabs(), |l, p| {
-                    l.panel_view(ours::panel_handle(p.clone()), cx)
-                })
-            };
-            area.set_center(tabs(std::slice::from_ref(&center), cx), window, cx);
-            for (side, ps, s, open) in &docks {
-                area.set_dock(our_at(*side), tabs(ps, cx), window, cx);
-                area.set_dock_size(our_at(*side), *s, window, cx);
-                if area.is_dock_open(our_at(*side)) != *open {
-                    area.toggle_dock(our_at(*side), window, cx);
-                }
-            }
-            area.set_locked(true, window, cx);
-        });
-    }
+        }
+        area.set_locked(true, window, cx);
+    });
     vcx.run_until_parked();
-    Drawn {
-        vcx,
-        panels,
-        theirs: theirs_area,
-        ours: ours_area,
-    }
+    Drawn { vcx, panels, area }
 }
 
 /// What to do to a drawn layout before measuring it.
@@ -359,20 +274,15 @@ fn our_engine_lays_out_like_gpui_base_s(cx: &mut TestAppContext) {
     ];
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (name, spec, then, selectors) in cases {
-        let mut measured = Vec::new();
-        for reference in [true, false] {
-            let mut d = draw(reference, spec, cx);
-            match then {
-                Then::Nothing => {}
-                Then::Toggle(side) => d.toggle(side),
-                Then::Zoom(panel) => d.toggle_zoom(panel),
-            }
-            measured.push(d.bounds(selectors));
+        let mut d = draw(spec, cx);
+        match then {
+            Then::Nothing => {}
+            Then::Toggle(side) => d.toggle(side),
+            Then::Zoom(panel) => d.toggle_zoom(panel),
         }
-        for (i, s) in selectors.iter().enumerate() {
-            assert!(measured[0][i].is_some(), "{name}: gpui-base draws {s}");
-            assert_eq!(measured[1][i], measured[0][i], "{name}: {s}");
-            record.check(format!("{name} {s}"), format!("{:?}", measured[0][i]));
+        let measured = d.bounds(selectors);
+        for (s, b) in selectors.iter().zip(&measured) {
+            record.check(format!("{name} {s}"), format!("{b:?}"));
         }
     }
     record.finish();

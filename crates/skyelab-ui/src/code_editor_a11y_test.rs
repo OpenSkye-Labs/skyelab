@@ -4,7 +4,7 @@
 
 use super::code_editor_harness::{Engine, Spec, cmd, events, open, ours, value};
 use crate::TextInputEvent;
-use crate::test_support::reference::snapshots;
+use crate::test_support::snapshots;
 use gpui::{Role, TestAppContext};
 
 const TEXT: &str = "fn main() {\r\n    let a = 1;\r\n}\r\n";
@@ -32,11 +32,9 @@ fn node(cx: &mut TestAppContext, engine: Engine, read_only: bool) -> Node {
 #[gpui::test]
 fn the_node_is_theirs_editable_and_read_only(cx: &mut TestAppContext) {
     for read_only in [false, true] {
-        let theirs = node(cx, Engine::Theirs, read_only);
-        crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-            .check("theirs", format!("{theirs:?}"));
         let ours = node(cx, Engine::Ours, read_only);
-        assert_eq!(ours, theirs, "read-only {read_only}");
+        crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+            .check("theirs", format!("{ours:?}"));
     }
 }
 

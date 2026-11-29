@@ -1,10 +1,10 @@
 //! Own UI kit, stage 7d-2 (.agent/plans/2026-11-29-own-ui-kit-markdown-swap.md), criterion 1: a reply drawn by ours
-//! selects and copies as the engine's on main, over the whole markdown corpus. Each gesture (drags, double and triple
-//! clicks, Shift-click, a multi-click then a drag, a drag from a table cell) runs on both engines in a window built as
-//! the app builds one (`ui::window_root`, 14 px rem), and Cmd-C, `ui::selection::selected_text` and the quads painted
-//! in the selection color must match.
+//! selects and copies as the engine's did on main, over the whole markdown corpus. Each gesture (drags, double and
+//! triple clicks, Shift-click, a multi-click then a drag, a drag from a table cell) runs in a window built as the app
+//! builds one (`ui::window_root`, 14 px rem), and Cmd-C, `ui::selection::selected_text` and the quads painted in the
+//! selection color must match the engine's, kept as frozen records since 8j-1.
 
-use crate::ui::markdown::{engine as markdown, own};
+use crate::ui::markdown::own;
 use crate::ui::{self, themes};
 use gpui::{
     AnyElement, AppContext as _, ClipboardItem, Context, Entity, FocusHandle,
@@ -16,35 +16,21 @@ use skyelab_core::{AppearanceSettings, ColorMode};
 const WIDTH: f32 = 640.;
 const HEIGHT: f32 = 16000.;
 
-enum St {
-    Theirs(Entity<markdown::TextViewState>),
-    Ours(Entity<own::TextViewState>),
-}
-
 struct Page {
-    st: St,
+    st: Entity<own::TextViewState>,
     focus: FocusHandle,
 }
 
 impl Render for Page {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(ui::ActiveTheme::theme(&**cx).font_size);
-        let view: AnyElement = match &self.st {
-            St::Theirs(s) => markdown::TextView::new(s)
-                .selectable(true)
-                .markdown_block_parser(super::mermaid::parse_engine)
-                .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
-                .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
-                .table_actions(super::table_copy::actions_engine)
-                .into_any_element(),
-            St::Ours(s) => own::TextView::new(s)
-                .selectable(true)
-                .markdown_block_parser(super::mermaid::parse)
-                .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
-                .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
-                .table_actions(super::table_copy::actions)
-                .into_any_element(),
-        };
+        let view: AnyElement = own::TextView::new(&self.st)
+            .selectable(true)
+            .markdown_block_parser(super::mermaid::parse)
+            .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
+            .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
+            .table_actions(super::table_copy::actions)
+            .into_any_element();
         // As the timeline holds a reply: its text color, body size, the chat width; blank space under it.
         div().size_full().track_focus(&self.focus).child(
             div()
@@ -63,13 +49,13 @@ impl Render for Page {
     }
 }
 
-/// A stand-in for the mermaid card on both engines: the real one draws on worker threads, so its height depends on
+/// A stand-in for the mermaid card: the real one draws on worker threads, so its height depends on
 /// timing (as in `markdown_draw_test`).
 fn card(text: &str) -> AnyElement {
     div().p_2().border_1().child(text.to_owned()).into_any_element()
 }
 
-fn open<'a>(cx: &'a mut TestAppContext, src: &str, ours: bool) -> &'a mut VisualTestContext {
+fn open<'a>(cx: &'a mut TestAppContext, src: &str) -> &'a mut VisualTestContext {
     cx.update(|cx| {
         gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
@@ -82,14 +68,9 @@ fn open<'a>(cx: &'a mut TestAppContext, src: &str, ours: bool) -> &'a mut Visual
             cx,
         )
         .detach();
-        markdown::install(cx);
     });
     cx.run_until_parked();
-    let st = if ours {
-        St::Ours(cx.new(|cx| own::TextViewState::markdown(src, cx)))
-    } else {
-        St::Theirs(cx.new(|cx| markdown::TextViewState::markdown(src, cx)))
-    };
+    let st = cx.new(|cx| own::TextViewState::markdown(src, cx));
     let page = cx.update(|cx| {
         cx.new(|cx| Page {
             st,
@@ -103,7 +84,7 @@ fn open<'a>(cx: &'a mut TestAppContext, src: &str, ours: bool) -> &'a mut Visual
     vcx.run_until_parked();
     let focus = vcx.update(|_, cx| page.read(cx).focus.clone());
     vcx.update(|window, cx| window.focus(&focus, cx));
-    // A fresh engine state parses without mermaid's parser until drawn once (kit-markdown.md, 7c).
+    // Two frames, as the engine needed (a fresh state parsed without mermaid's parser until drawn once, 7c).
     for _ in 0..2 {
         vcx.update(|window, _| window.refresh());
         vcx.run_until_parked();
@@ -251,67 +232,40 @@ fn corpus() -> Vec<(String, String)> {
     docs
 }
 
-/// The gestures on `src` drawn by ours, then by the engine at the same points (the two lay out alike, 7d-1c); the
-/// table gesture starts in the first table ours draws.
 /// Each gesture's name and what it left.
 type Results = Vec<(String, String)>;
 
-fn run(cx: &mut TestAppContext, src: &str) -> (Results, Results) {
-    let vcx = open(cx, src, true);
+/// The gestures on `src` drawn by ours; the table gesture starts in the first table ours draws.
+fn run(cx: &mut TestAppContext, src: &str) -> Results {
+    let vcx = open(cx, src);
     let table = vcx.debug_bounds("own-table");
     let has_table = src.lines().any(|l| l.trim_start().starts_with('|') && l.contains("---"))
         || src.contains("<table");
     assert!(!has_table || table.is_some(), "a table document draws `own-table`, the table gesture's start");
-    let ours = gestures(vcx, table);
-    let vcx = open(cx, src, false);
-    let theirs = gestures(vcx, table);
-    (theirs, ours)
+    gestures(vcx, table)
 }
 
 #[gpui::test]
 fn our_selection_copies_and_paints_as_the_engine_s_over_the_corpus(cx: &mut TestAppContext) {
-    let mut misses = Vec::new();
     for (name, src) in corpus() {
-        let (theirs, ours) = run(cx, &src);
+        let ours = run(cx, &src);
         assert!(
-            theirs.iter().any(|(_, r)| !r.starts_with("copied=\"\"")),
-            "{name}: the engine selected something (the gestures reach text)"
+            ours.iter().any(|(_, r)| !r.starts_with("copied=\"\"")),
+            "{name}: ours selected something (the gestures reach text)"
         );
-        for ((gesture, t), (_, o)) in theirs.iter().zip(&ours) {
-            super::markdown_draw_test::freeze(format_args!("{name} / {gesture}"), t);
-            if t != o {
-                // The first line (copied, selected, quads) that differs, and where.
-                let (tl, ol) = t.lines().zip(o.lines()).find(|(a, b)| a != b).unwrap_or(("", ""));
-                let at = tl.chars().zip(ol.chars()).take_while(|(a, b)| a == b).count();
-                let cut = |l: &str| l.chars().skip(at.saturating_sub(40)).take(160).collect::<String>();
-                misses.push(format!("{name} / {gesture}:\n engine …{}\n ours   …{}", cut(tl), cut(ol)));
-            }
+        for (gesture, o) in &ours {
+            super::markdown_draw_test::freeze(format_args!("{name} / {gesture}"), o);
         }
     }
-    let names: Vec<&str> = misses.iter().filter_map(|m| m.lines().next()).collect();
-    assert!(
-        misses.is_empty(),
-        "{} gestures differ: {}\nfirst:\n{}",
-        misses.len(),
-        names.join(" | "),
-        misses.iter().take(3).cloned().collect::<Vec<_>>().join("\n")
-    );
+    super::markdown_draw_test::finish_frozen();
 }
 
-/// The selected text on whichever engine draws the timeline: since 8g-2 the facade reads ours alone, and the engine
-/// (the reference) registers with gpui-base's selection.
+/// The window's selected text.
 pub(super) fn selected_text(cx: &mut VisualTestContext) -> String {
-    let ours = cx.update(ui::selection::selected_text);
-    match ours.is_empty() {
-        true => cx.update(gpui_base::TextSelection::selected_text),
-        false => ours,
-    }
+    cx.update(ui::selection::selected_text)
 }
 
-/// Clears the selection on both engines, as the facade did before 8g-2.
+/// Clears the window's selection.
 pub(super) fn clear(cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        ui::selection::clear(window, cx);
-        gpui_base::TextSelection::clear(window, cx);
-    });
+    cx.update(ui::selection::clear);
 }

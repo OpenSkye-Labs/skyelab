@@ -1,7 +1,7 @@
 //! Own UI kit, stage 8d (.agent/plans/2026-11-29-own-ui-kit-button-behavior.md), criteria 1 and 2: our headless
 //! `ui::Pressable` behaves as gpui-base's headless `Button` did under the same styles. Each case runs one input script
-//! (pointer, Enter/Space key down and up, Tab/Shift-Tab, disabling itself while focused) in a window of each, at the
-//! app's 14 px rem, and the two behavior tables must be equal row for row.
+//! (pointer, Enter/Space key down and up, Tab/Shift-Tab, disabling itself while focused) at the app's 14 px rem, and
+//! the behavior table must equal, row for row, the one gpui-base's produced (frozen in stage 8j-1, `tests/frozen/`).
 
 use super::Pressable;
 use gpui::{
@@ -38,7 +38,6 @@ struct Case {
 }
 
 struct Rig {
-    theirs: bool,
     case: Case,
     disabled: bool,
     handle: gpui::FocusHandle,
@@ -57,7 +56,7 @@ fn name(c: Option<Hsla>) -> String {
     }
 }
 
-/// One builder chain, spelled once and applied to either type (they share these method names).
+/// One builder chain for the buttons around and as the subject.
 macro_rules! side {
     (plain $ty:path, $id:literal, $log:expr) => {{
         let log = $log.clone();
@@ -155,15 +154,9 @@ impl Render for Rig {
             .p_4()
             .size_full()
             .on_click(move |_, _, _| parent.borrow_mut().push("parent click".into()));
-        if self.theirs {
-            row.child(side!(plain gpui_base::Button, "before", self.log))
-                .child(side!(subject gpui_base::Button, self, cx))
-                .child(side!(plain gpui_base::Button, "after", self.log))
-        } else {
-            row.child(side!(plain Pressable, "before", self.log))
-                .child(side!(subject Pressable, self, cx))
-                .child(side!(plain Pressable, "after", self.log))
-        }
+        row.child(side!(plain Pressable, "before", self.log))
+            .child(side!(subject Pressable, self, cx))
+            .child(side!(plain Pressable, "after", self.log))
     }
 }
 
@@ -192,8 +185,8 @@ fn key(cx: &mut VisualTestContext, key: &str, down: bool) {
 fn snap(
     cx: &mut VisualTestContext,
     id: &'static str,
-) -> Option<crate::test_support::reference::ElementSnapshot> {
-    cx.update(|window, _| crate::test_support::reference::find(window, &[], &id.into()))
+) -> Option<crate::test_support::ElementSnapshot> {
+    cx.update(|window, _| crate::test_support::find(window, &[], &id.into()))
 }
 
 /// One row of the table: what the step logged, who has focus, the subject's color and its snapshot facts.
@@ -278,9 +271,8 @@ fn keys(
     out.push(row("tab", cx, view));
 }
 
-fn table(cx: &mut TestAppContext, theirs: bool, case: Case) -> Vec<String> {
+fn table(cx: &mut TestAppContext, case: Case) -> Vec<String> {
     let (view, cx) = cx.add_window_view(move |_, cx| Rig {
-        theirs,
         case,
         disabled: case.disabled,
         handle: cx.focus_handle(),
@@ -373,15 +365,12 @@ fn ours_behaves_as_gpui_base_s_headless_button(cx: &mut TestAppContext) {
     let mut rows = 0;
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for case in cases() {
-        let theirs = table(cx, true, case);
-        let ours = table(cx, false, case);
-        keyboard_clicks += theirs.iter().filter(|r| r.contains("(key)")).count();
-        for (i, (a, b)) in theirs.iter().zip(&ours).enumerate() {
-            assert_eq!(a, b, "{case:?}\ntheirs: {theirs:#?}");
-            record.check(format!("{case:?} {i}"), a);
+        let ours = table(cx, case);
+        keyboard_clicks += ours.iter().filter(|r| r.contains("(key)")).count();
+        for (i, row) in ours.iter().enumerate() {
+            record.check(format!("{case:?} {i}"), row);
         }
-        assert_eq!(theirs.len(), ours.len(), "{case:?}");
-        rows += theirs.len();
+        rows += ours.len();
     }
     // The script must reach Enter/Space activation at all, or equal tables prove nothing about the keyboard.
     assert!(keyboard_clicks > 0, "no case fired a keyboard click");
@@ -417,7 +406,7 @@ macro_rules! probe {
     };
 }
 
-struct A11yProbe(Rc<RefCell<Vec<(Node, Node)>>>);
+struct A11yProbe(Rc<RefCell<Vec<Node>>>);
 
 impl Render for A11yProbe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -429,10 +418,7 @@ impl Render for A11yProbe {
                 for disabled in [false, true] {
                     for click in [false, true] {
                         for role in [None, Some(Role::RadioButton), Some(Role::Tab)] {
-                            let theirs =
-                                probe!(gpui_base::Button, disabled, role, click, window, cx);
-                            let ours = probe!(Pressable, disabled, role, click, window, cx);
-                            out.push((theirs, ours));
+                            out.push(probe!(Pressable, disabled, role, click, window, cx));
                         }
                     }
                 }
@@ -446,19 +432,18 @@ impl Render for A11yProbe {
 #[gpui::test]
 fn ours_writes_the_same_accessibility_node(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
-    let nodes: Rc<RefCell<Vec<(Node, Node)>>> = Rc::default();
+    let nodes: Rc<RefCell<Vec<Node>>> = Rc::default();
     let n = nodes.clone();
     let (_, cx) = cx.add_window_view(move |_, _| A11yProbe(n));
     redraw(cx);
     let nodes = nodes.borrow();
     assert_eq!(nodes.len(), 12);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for (i, (theirs, ours)) in nodes.iter().enumerate() {
-        assert_eq!(theirs, ours);
-        record.check(i, format!("{theirs:?}"));
+    for (i, ours) in nodes.iter().enumerate() {
+        record.check(i, format!("{ours:?}"));
     }
     record.finish();
     // A disabled button is marked disabled and advertises no press; an enabled one with a click does.
-    assert!(nodes.iter().any(|(t, _)| t.2 && !t.3));
-    assert!(nodes.iter().any(|(t, _)| !t.2 && t.3));
+    assert!(nodes.iter().any(|t| t.2 && !t.3));
+    assert!(nodes.iter().any(|t| !t.2 && t.3));
 }

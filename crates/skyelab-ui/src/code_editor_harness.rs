@@ -1,8 +1,7 @@
 //! Own UI kit, stage 6d-1 (.agent/plans/2026-11-29-own-ui-kit-code-editor-6d1.md): the window the code editor
-//! acceptance tests use. One code editor, ours (`ui::CodeEditor` over a `ui::TextInput` in code mode) or today's
-//! (gpui-component's, built exactly as the file preview builds it), drawn at the app's 14 px rem at the window's top
-//! left in a box of the spec's size, so the same window point means the same place in both. A parent around it
-//! counts the keys that reach it.
+//! acceptance tests use. One code editor, ours (`ui::CodeEditor` over a `ui::TextInput` in code mode), drawn at the
+//! app's 14 px rem at the window's top left in a box of the spec's size. A parent around it counts the keys that
+//! reach it. Stage 8j-1 froze what the old reference editor did into `tests/frozen/` (`test_support::frozen`).
 
 use crate::{self as ui, CodeEditor, TextInput, TextInputEvent};
 use gpui::{
@@ -10,7 +9,6 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Pixels, Render,
     Styled as _, Subscription, TestAppContext, VisualTestContext, Window, div, px,
 };
-use gpui_component::input::{Editor, EditorState, Position};
 use std::{
     cell::{Cell, RefCell},
     ops::Range,
@@ -22,7 +20,6 @@ gpui::actions!(code_editor_harness, [Passed]);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Engine {
     Ours,
-    Theirs,
 }
 
 #[derive(Clone, Debug)]
@@ -52,15 +49,12 @@ impl Spec {
 
 pub(super) enum Field {
     Ours(Entity<TextInput>),
-    Theirs(Entity<EditorState>),
 }
 
 impl Field {
     pub(super) fn clone_handle(&self) -> Field {
-        match self {
-            Field::Ours(i) => Field::Ours(i.clone()),
-            Field::Theirs(s) => Field::Theirs(s.clone()),
-        }
+        let Field::Ours(i) = self;
+        Field::Ours(i.clone())
     }
 }
 
@@ -77,20 +71,11 @@ impl Render for Host {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(px(14.));
         let passed = self.passed.clone();
-        let field: AnyElement = match &self.field {
-            Field::Ours(input) => CodeEditor::new(input)
-                .read_only(self.spec.read_only)
-                .accessibility_label("Code")
-                .into_any_element(),
-            // As workspace/files/preview.rs drew it on main.
-            Field::Theirs(state) => Editor::new(state)
-                .readonly(self.spec.read_only)
-                .bordered(false)
-                .appearance(false)
-                .aria_label("Code")
-                .h_full()
-                .into_any_element(),
-        };
+        let Field::Ours(input) = &self.field;
+        let field: AnyElement = CodeEditor::new(input)
+            .read_only(self.spec.read_only)
+            .accessibility_label("Code")
+            .into_any_element();
         div()
             .id("code-parent")
             .key_context("CodeParent")
@@ -122,15 +107,6 @@ impl Host {
                     log.borrow_mut().push(e.clone());
                 });
                 (Field::Ours(input), Some(sub))
-            }
-            Engine::Theirs => {
-                let state = cx.new(|cx| EditorState::new(window, cx).searchable(false));
-                state.update(cx, |s, cx| {
-                    s.set_highlighter(spec.language, cx);
-                    s.set_value(spec.text.clone(), window, cx);
-                    s.set_cursor_position(Position::new(0, 0), window, cx);
-                });
-                (Field::Theirs(state), None)
             }
         };
         Self {
@@ -172,9 +148,9 @@ pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Host>, &mut V
     let view = made.take().expect("made with the window");
     vcx.update(|window, _| window.activate_window());
     vcx.run_until_parked();
-    let focus = view.read_with(vcx, |h, cx| match &h.field {
-        Field::Ours(i) => i.focus_handle(cx),
-        Field::Theirs(s) => s.focus_handle(cx),
+    let focus = view.read_with(vcx, |h, cx| {
+        let Field::Ours(i) = &h.field;
+        i.focus_handle(cx)
     });
     vcx.update(|window, cx| window.focus(&focus, cx));
     vcx.run_until_parked();
@@ -183,23 +159,15 @@ pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Host>, &mut V
 }
 
 pub(super) fn ours(view: &Entity<Host>, vcx: &mut VisualTestContext) -> Entity<TextInput> {
-    view.read_with(vcx, |h, _| match &h.field {
-        Field::Ours(i) => i.clone(),
-        Field::Theirs(_) => panic!("our editor"),
-    })
-}
-
-pub(super) fn theirs(view: &Entity<Host>, vcx: &mut VisualTestContext) -> Entity<EditorState> {
-    view.read_with(vcx, |h, _| match &h.field {
-        Field::Theirs(s) => s.clone(),
-        Field::Ours(_) => panic!("their editor"),
+    view.read_with(vcx, |h, _| {
+        let Field::Ours(i) = &h.field;
+        i.clone()
     })
 }
 
 pub(super) fn value(view: &Entity<Host>, vcx: &mut VisualTestContext) -> String {
     view.read_with(vcx, |h, cx| match &h.field {
         Field::Ours(i) => i.read(cx).value().to_string(),
-        Field::Theirs(s) => s.read(cx).value().to_string(),
     })
 }
 
@@ -215,15 +183,6 @@ pub(super) fn selection(view: &Entity<Host>, vcx: &mut VisualTestContext) -> (us
                 (r.start, r.end)
             }
         }
-        Field::Theirs(s) => {
-            let s = s.read(cx);
-            let r = s.selected_range();
-            if s.is_selection_reversed() {
-                (r.end, r.start)
-            } else {
-                (r.start, r.end)
-            }
-        }
     })
 }
 
@@ -232,7 +191,6 @@ pub(super) fn selection(view: &Entity<Host>, vcx: &mut VisualTestContext) -> (us
 pub(super) fn caret_line(view: &Entity<Host>, vcx: &mut VisualTestContext) -> usize {
     view.read_with(vcx, |h, cx| match &h.field {
         Field::Ours(i) => i.read(cx).cursor_line(),
-        Field::Theirs(s) => s.read(cx).cursor_position().line as usize,
     })
 }
 
@@ -241,9 +199,6 @@ pub(super) fn go_to_line(view: &Entity<Host>, vcx: &mut VisualTestContext, line:
     let field = view.read_with(vcx, |h, _| h.field.clone_handle());
     vcx.update(|window, cx| match field {
         Field::Ours(i) => i.update(cx, |i, cx| i.set_cursor_line(line, window, cx)),
-        Field::Theirs(s) => s.update(cx, |s, cx| {
-            s.set_cursor_position(Position::new(line as u32, 0), window, cx)
-        }),
     });
     vcx.run_until_parked();
 }
@@ -262,9 +217,8 @@ pub(super) fn box_bounds(vcx: &mut VisualTestContext) -> Bounds<Pixels> {
     vcx.debug_bounds("code-field").expect("the editor is drawn")
 }
 
-/// Where the UTF-16 `range` is drawn in the window, rounded to 1/100 px: ours as the platform's input method asks
-/// it (in window coordinates), theirs from its last layout (`range_to_bounds`), since theirs answers the input method
-/// from the box it is handed, without the padding it draws inside.
+/// Where the UTF-16 `range` is drawn in the window, rounded to 1/100 px, as the platform's input method asks it (in
+/// window coordinates).
 pub(super) fn bounds_of(
     view: &Entity<Host>,
     vcx: &mut VisualTestContext,
@@ -274,20 +228,6 @@ pub(super) fn bounds_of(
     let given = box_bounds(vcx);
     let b = vcx.update(|window, cx| match field {
         Field::Ours(i) => i.update(cx, |i, cx| i.bounds_for_range(range, given, window, cx)),
-        Field::Theirs(s) => {
-            let text = s.read(cx).value();
-            let byte = |u: usize| {
-                let mut n = 0;
-                text.char_indices()
-                    .find(|(_, c)| {
-                        n += c.len_utf16();
-                        n > u
-                    })
-                    .map_or(text.len(), |(i, _)| i)
-            };
-            s.read(cx)
-                .range_to_bounds(&(byte(range.start)..byte(range.end)))
-        }
     })?;
     let r = |p: Pixels| px((f32::from(p) * 100.).round() / 100.);
     Some(Bounds::new(

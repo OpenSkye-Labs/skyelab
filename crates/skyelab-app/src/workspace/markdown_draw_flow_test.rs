@@ -4,9 +4,9 @@
 //! documents over the widths between, so a line breaking one glyph early or late shows, and checks a chip's fade.
 
 use super::markdown_draw_test::{
-    Frame, Pair, St, assert_same, every_char, frame, mark, rendered, show, tint, window,
+    Frame, Pair, St, assert_same, every_char, finish_frozen, frame, freeze, mark, rendered, show, tint, window,
 };
-use crate::ui::{self, markdown::engine as markdown, markdown::own};
+use crate::ui::{self, markdown::own};
 use gpui::{
     App, AppContext as _, ClickEvent, Context, Entity, IntoElement, Modifiers, MouseButton,
     ParentElement as _, Render, SharedString, Styled as _, TestAppContext, VisualTestContext,
@@ -75,18 +75,15 @@ pub(super) fn sweep_docs(cx: &mut TestAppContext, docs: Vec<(String, String)>, d
                 "{name} ({}, {width} px)",
                 if dark { "dark" } else { "light" }
             );
-            let mut frames = Vec::new();
-            for ours in [false, true] {
-                show(&view, src, ours, cx);
-                let text = rendered(&view, cx);
-                mark(&view, &every_char(&text), tint, cx);
-                frames.push((frame(cx), text));
-            }
-            super::markdown_draw_test::freeze(format_args!("{what}: rendered text"), &frames[0].1);
-            assert_eq!(frames[0].1, frames[1].1, "{what}: rendered text");
-            assert_same(&what, &frames[0].0, &frames[1].0);
+            show(&view, src, cx);
+            let text = rendered(&view, cx);
+            mark(&view, &every_char(&text), tint, cx);
+            let painted = frame(cx);
+            freeze(format_args!("{what}: rendered text"), &text);
+            assert_same(&what, &painted);
         }
     }
+    finish_frozen();
 }
 
 pub(super) fn set_width(view: &Entity<Pair>, width: f32, cx: &mut VisualTestContext) {
@@ -123,7 +120,7 @@ fn break_rules_match_at_every_pixel(cx: &mut TestAppContext) {
     sweep_docs(cx, docs, false, &widths);
 }
 
-/// A quad's bounds and corners, without its colors: what a fading frame shows the same on both engines at any moment.
+/// A quad's bounds and corners, without its colors: what a fading frame showed the same on both engines at any moment.
 pub(super) fn shapes(frame: &Frame) -> Vec<String> {
     frame
         .0
@@ -145,7 +142,7 @@ fn chip_alpha(frame: &Frame) -> f32 {
         .expect("a number")
 }
 
-/// An appended inline code chip starts faded, its box with its text, and then settles, on both engines.
+/// An appended inline code chip starts faded, its box with its text, and then settles, as on the engine.
 #[gpui::test]
 fn an_appended_chip_fades_in_and_settles(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -153,15 +150,15 @@ fn an_appended_chip_fades_in_and_settles(cx: &mut TestAppContext) {
     let start = "Words first.\n\nThen ";
     let end = "`code` and **bold** `more`.\n";
     let (mut settled_frames, mut fading_frames) = (Vec::new(), Vec::new());
-    for is_ours in [false, true] {
-        let who = if is_ours { "ours" } else { "the engine" };
-        show(&view, &format!("{start}{end}"), is_ours, cx);
+    {
+        let who = "ours";
+        show(&view, &format!("{start}{end}"), cx);
         let settled = frame(cx);
         assert!(
             chip_alpha(&settled) > 0.5,
             "{who}: the settled chip box shows"
         );
-        show(&view, start, is_ours, cx);
+        show(&view, start, cx);
         view.update(cx, |v, cx| {
             v.live = true;
             cx.notify();
@@ -186,13 +183,9 @@ fn an_appended_chip_fades_in_and_settles(cx: &mut TestAppContext) {
             cx.notify();
         });
     }
-    assert_same("the settled chip", &settled_frames[0], &settled_frames[1]);
-    super::markdown_draw_test::freeze("the fading chip's shapes", &shapes(&fading_frames[0]));
-    assert_eq!(
-        shapes(&fading_frames[0]),
-        shapes(&fading_frames[1]),
-        "the fading chip sits where the engine's does"
-    );
+    assert_same("the settled chip", &settled_frames[0]);
+    freeze("the fading chip's shapes", &shapes(&fading_frames[0]));
+    finish_frozen();
 }
 
 /// Records the links a click opens, on either engine.
@@ -208,14 +201,8 @@ impl Render for Links {
         let record = move |url: &SharedString, _: &ClickEvent, _: &mut Window, _: &mut App| {
             opened.lock().expect("unpoisoned").push(url.to_string());
         };
-        let view = match &self.st {
-            St::Theirs(s) => markdown::TextView::new(s)
-                .on_link_click(record)
-                .into_any_element(),
-            St::Ours(s) => own::TextView::new(s)
-                .on_link_click(record)
-                .into_any_element(),
-        };
+        let St::Ours(s) = &self.st;
+        let view = own::TextView::new(s).on_link_click(record).into_any_element();
         div()
             .w(px(320.))
             .text_color(ui::ActiveTheme::theme(&**cx).foreground)
@@ -225,19 +212,15 @@ impl Render for Links {
 }
 
 /// Clicks every 3 px along the first two lines of a paragraph whose links come after chips (their fragments start
-/// past offset 0) and lists what each click opened: the same on both engines.
+/// past offset 0) and lists what each click opened: what the engine opened.
 #[gpui::test]
 fn links_after_chips_hit_the_same(cx: &mut TestAppContext) {
     let src = "`a fairly long chip of code` then [docs](https://example.com/docs) and `x` [more](https://example.com/more) and [last](https://example.com/last) words.";
     let mut hits = Vec::new();
     let (_, cx) = window(cx, "", false, 640.);
-    for ours in [false, true] {
+    {
         let opened = Arc::new(Mutex::new(Vec::new()));
-        let st = if ours {
-            St::Ours(cx.new(|cx| own::TextViewState::markdown(src, cx)))
-        } else {
-            St::Theirs(cx.new(|cx| markdown::TextViewState::markdown(src, cx)))
-        };
+        let st = St::Ours(cx.new(|cx| own::TextViewState::markdown(src, cx)));
         let (_, lcx) = cx.add_window_view(|_, _| Links {
             st,
             opened: opened.clone(),
@@ -263,7 +246,7 @@ fn links_after_chips_hit_the_same(cx: &mut TestAppContext) {
         hits.push(seen);
     }
     let opened: usize = hits[0].iter().filter(|h| !h.is_empty()).count();
-    assert!(opened > 10, "the engine opens links along the lines");
-    super::markdown_draw_test::freeze("links opened along the lines", &hits[0]);
-    assert_eq!(hits[1], hits[0], "ours opens the same link at every point");
+    assert!(opened > 10, "ours opens links along the lines");
+    freeze("links opened along the lines", &hits[0]);
+    finish_frozen();
 }

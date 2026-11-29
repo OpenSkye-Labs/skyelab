@@ -1,5 +1,5 @@
-//! Own UI kit, stage 6b, criterion 3: our multi-line field edits and moves exactly as gpui-component's `Textarea`
-//! did. The same steps run in a window of each, and the value and selection after every step must be equal: line
+//! Own UI kit, stage 6b, criterion 3: our multi-line field edits and moves exactly as the reference text area did
+//! (its value and selection after every step are frozen in `tests/frozen/`, stage 8j): line
 //! moves keep their column across a short line and a wrapped row, page keys move by the field's height, words
 //! cross line breaks, undo groups the same, pasted line breaks are kept, and the mouse picks the same places.
 
@@ -7,6 +7,7 @@ use super::text_area_harness::redo;
 use super::text_area_harness::{
     Engine, Spec, bounds_of, cmd, open, selection, to_end, to_start, value, window_point, word,
 };
+use crate::test_support::frozen::Record;
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
     TestAppContext, VisualTestContext, point, px,
@@ -33,7 +34,7 @@ fn keys(k: impl Into<String>) -> Step {
     Step::Keys(k.into())
 }
 
-/// 1 px into the character at UTF-16 `offset`, vertically centered on its row, as theirs draws it.
+/// 1 px into the character at UTF-16 `offset`, vertically centered on its row.
 fn place(
     view: &gpui::Entity<super::text_area_harness::Area>,
     vcx: &mut VisualTestContext,
@@ -63,23 +64,25 @@ fn press(vcx: &mut VisualTestContext, at: Point<Pixels>, clicks: usize, shift: b
     });
 }
 
-/// Runs `steps` on a field of `engine` holding `text`; returns (value, anchor, head) after each step. Theirs fills
-/// `points` with the window points of its mouse steps, ours replays them.
+/// Runs `steps` on our field holding `text`; returns (value, anchor, head) after each step. Mouse steps press where
+/// the reference's layout put them (`point <k>` in the record), so text of ours drawn elsewhere fails.
 fn run(
     cx: &mut TestAppContext,
-    engine: Engine,
     text: &str,
     steps: &[Step],
-    points: &mut Vec<Point<Pixels>>,
+    record: &mut Record,
 ) -> Vec<(String, usize, usize)> {
-    let (view, vcx) = open(cx, Spec::new(engine, text));
-    let mut used = 0;
-    let mut at = |view: &_, vcx: &mut VisualTestContext, offset: usize| {
-        if engine == Engine::Theirs {
-            points.push(place(view, vcx, offset));
-        }
-        used += 1;
-        points[used - 1]
+    let (view, vcx) = open(cx, Spec::new(Engine::Ours, text));
+    let mut presses = 0;
+    let mut at = |view: &gpui::Entity<super::text_area_harness::Area>,
+                  vcx: &mut VisualTestContext,
+                  offset: usize| {
+        let n = record.replay(format!("point {presses}"), || {
+            let p = place(view, vcx, offset);
+            format!("{} {}", f32::from(p.x), f32::from(p.y))
+        });
+        presses += 1;
+        point(px(n[0] as f32), px(n[1] as f32))
     };
     let mut out = Vec::new();
     for step in steps {
@@ -112,20 +115,10 @@ fn run(
 }
 
 fn same_as_theirs(cx: &mut TestAppContext, text: &str, steps: Vec<Step>) {
-    let mut points = Vec::new();
-    let theirs = run(cx, Engine::Theirs, text, &steps, &mut points);
-    let ours = run(cx, Engine::Ours, text, &steps, &mut points);
-    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    // Where their layout put each mouse step: ours is pressed at the same window points.
-    for (k, p) in points.iter().enumerate() {
-        record.check(
-            format!("point {k}"),
-            format!("{} {}", f32::from(p.x), f32::from(p.y)),
-        );
-    }
+    let mut record = Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    let ours = run(cx, text, &steps, &mut record);
     for (i, step) in steps.iter().enumerate() {
-        assert_eq!(ours[i], theirs[i], "after step {i}: {step:?}");
-        record.check(format!("{i} {step:?}"), format!("{:?}", theirs[i]));
+        record.check(format!("{i} {step:?}"), format!("{:?}", ours[i]));
     }
     record.finish();
 }

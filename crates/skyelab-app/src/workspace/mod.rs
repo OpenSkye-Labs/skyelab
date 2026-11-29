@@ -128,8 +128,6 @@ mod cached_workspace;
 mod click;
 mod diff_view;
 mod diff_viewer;
-#[cfg(test)]
-mod diff_viewer_reference;
 mod diff_viewer_select;
 #[cfg(test)]
 mod dock_restore_test;

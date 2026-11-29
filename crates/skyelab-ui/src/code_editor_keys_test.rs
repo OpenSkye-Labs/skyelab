@@ -96,12 +96,10 @@ fn run(
 }
 
 fn same(cx: &mut TestAppContext, text: &str, width: f32, steps: &[Step]) {
-    let theirs = run(cx, Engine::Theirs, text, width, steps);
     let ours = run(cx, Engine::Ours, text, width, steps);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
-        assert_eq!(o, t, "after step {i} ({:?}) of {text:?}", steps[i]);
-        record.check(format!("{i} {:?}", steps[i]), format!("{t:?}"));
+    for (i, o) in ours.iter().enumerate() {
+        record.check(format!("{i} {:?}", steps[i]), format!("{o:?}"));
     }
     record.finish();
 }

@@ -135,8 +135,6 @@ mod theme_font_test;
 #[cfg(test)]
 mod theme_load_test;
 #[cfg(test)]
-mod terminal_brights_parity_test;
-#[cfg(test)]
 mod theme_match_test;
 #[cfg(test)]
 mod theme_switch_test;

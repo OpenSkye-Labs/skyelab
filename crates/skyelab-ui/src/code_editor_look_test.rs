@@ -9,14 +9,6 @@ use super::code_editor_harness::{
 };
 use gpui::{Bounds, Pixels, TestAppContext};
 
-fn close(a: Bounds<Pixels>, b: Bounds<Pixels>) -> bool {
-    let near = |x: Pixels, y: Pixels| (f32::from(x) - f32::from(y)).abs() <= 0.5;
-    near(a.left(), b.left())
-        && near(a.top(), b.top())
-        && near(a.size.width, b.size.width)
-        && near(a.size.height, b.size.height)
-}
-
 /// The window box of each UTF-16 offset in `at` (`None` when not drawn), after going to `line` when given.
 fn boxes(
     cx: &mut TestAppContext,
@@ -38,24 +30,13 @@ fn boxes(
 }
 
 fn same(cx: &mut TestAppContext, text: &str, width: f32, line: Option<usize>, at: &[usize]) {
-    let theirs = boxes(cx, Engine::Theirs, text, width, line, at);
     let ours = boxes(cx, Engine::Ours, text, width, line, at);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for (t, offset) in theirs.iter().zip(at) {
-        record.check(format!("offset {offset}"), format!("{t:?}"));
+    // Within half a pixel of where the reference drew each offset (or both undrawn).
+    for (o, offset) in ours.iter().zip(at) {
+        record.check_close(format!("offset {offset}"), format!("{o:?}"), 0.5);
     }
     record.finish();
-    for ((o, t), offset) in ours.iter().zip(&theirs).zip(at) {
-        match (o, t) {
-            (Some(o), Some(t)) => assert!(
-                close(*o, *t),
-                "offset {offset} of a {}-line text: ours {o:?}, theirs {t:?}",
-                text.lines().count()
-            ),
-            (None, None) => {}
-            _ => panic!("offset {offset}: ours {o:?}, theirs {t:?}"),
-        }
-    }
 }
 
 /// The UTF-16 offset of `needle` in `text` (all ASCII here).

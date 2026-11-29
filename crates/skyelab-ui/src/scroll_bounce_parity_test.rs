@@ -1,5 +1,6 @@
-//! Own UI kit, stage 8e, criterion 4: our scroll bounce beside gpui-base's `ScrollBounce`, frame by frame. Both read
-//! the executor's clock, so each side runs the same wheel script in its own window and every frame must match.
+//! Own UI kit, stage 8e, criterion 4: our scroll bounce runs wheel scripts on the executor's clock, and every frame
+//! must be what gpui-base's `ScrollBounce` drew for the same script (frozen in stage 8j-1, `tests/frozen/`, per OS:
+//! the bounce is on only on macOS).
 
 use gpui::{
     AnyElement, Context, IntoElement, ListAlignment, ListState, ParentElement as _, Pixels, Point,
@@ -17,7 +18,6 @@ const INNER_AT: Point<Pixels> = point(px(250.), px(250.));
 const OUTER_AT: Point<Pixels> = point(px(60.), px(60.));
 
 struct Host {
-    reference: bool,
     outer: ListState,
     inner: Option<ListState>,
     tops: [Rc<Cell<f32>>; 2],
@@ -53,11 +53,7 @@ fn rows(state: &ListState, top: &Rc<Cell<f32>>) -> AnyElement {
 
 impl Host {
     fn bounce(&self, id: &'static str, state: &ListState, child: AnyElement) -> AnyElement {
-        if self.reference {
-            gpui_base::ScrollBounce::new(id, state, child).into_any_element()
-        } else {
-            crate::ScrollBounce::new(id, state, child).into_any_element()
-        }
+        crate::ScrollBounce::new(id, state, child).into_any_element()
     }
 }
 
@@ -161,7 +157,6 @@ fn shift(drawn: &Cell<f32>, top: Pixels) -> f32 {
 type Script = fn(&mut Rig);
 
 fn run(
-    reference: bool,
     rows: usize,
     nested: bool,
     reduce: bool,
@@ -176,12 +171,7 @@ fn run(
         let (outer, inner, tops) = (outer.clone(), inner.clone(), tops.clone());
         move |window, cx| {
             window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
-            Host {
-                reference,
-                outer,
-                inner,
-                tops,
-            }
+            Host { outer, inner, tops }
         }
     });
     vcx.simulate_resize(size(px(400.), px(400.)));
@@ -201,16 +191,10 @@ fn run(
 
 fn same(rows: usize, nested: bool, reduce: bool, script: Script, cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
-    let theirs = run(true, rows, nested, reduce, script, cx);
-    let ours = run(false, rows, nested, reduce, script, cx);
-    assert_eq!(theirs.len(), ours.len());
+    let ours = run(rows, nested, reduce, script, cx);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    for (n, (t, o)) in theirs.iter().zip(&ours).enumerate() {
-        assert_eq!(
-            o, t,
-            "frame {n}: ours (left) differs from gpui-base's (right)"
-        );
-        record.check(n, t);
+    for (n, o) in ours.iter().enumerate() {
+        record.check(n, o);
     }
     record.finish();
 }
@@ -367,13 +351,4 @@ fn a_list_that_fits_matches(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_nested_area_takes_its_own_wheel_on_both(cx: &mut TestAppContext) {
     same(40, true, false, nested_inner, cx);
-}
-
-/// The walk must reach a stretch on macOS (bounce on by default there), or every case above compares two still lists.
-#[gpui::test]
-fn gpui_base_s_bounce_stretches_in_the_harness(cx: &mut TestAppContext) {
-    crate::button_test::setup(cx);
-    let theirs = run(true, 40, false, false, pull_top, cx);
-    let moved = theirs.iter().any(|l| !l.contains("shift 0.0000"));
-    assert_eq!(moved, cfg!(target_os = "macos"), "stretched: {theirs:#?}");
 }
