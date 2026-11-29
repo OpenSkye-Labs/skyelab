@@ -2,6 +2,7 @@
 //! cluster, and undo steps are runs of one kind of edit.
 
 use super::text_tokens::{self, TokenSpan};
+use super::text_undo::Step;
 use std::{borrow::Cow, ops::Range};
 use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation as _};
 
@@ -9,9 +10,6 @@ use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation as _};
 pub(super) const MAX_INSERT: usize = 64 * 1024;
 /// A code editor's insert cap: the file preview's own (`MAX_TEXT_BYTES`), since it builds only the rows in view.
 pub(super) const MAX_CODE_INSERT: usize = skyelab_core::files::MAX_TEXT_BYTES as usize;
-const MAX_STEPS: usize = 1000;
-/// The text the undo history holds before its oldest steps go (the newest step stays, however big).
-const MAX_UNDO_BYTES: usize = 64 << 20;
 /// Changes kept for views that catch up with the text (a code editor's line map and colors).
 const MAX_CHANGES: usize = 256;
 
@@ -33,28 +31,16 @@ pub(super) enum Intent {
     Atomic,
 }
 
-struct Step {
-    start: usize,
-    removed: String,
-    inserted: String,
-    /// (anchor, head) before and after.
-    before: (usize, usize),
-    after: (usize, usize),
-    intent: Intent,
-    /// The tokens the edit took, relative to `start`.
-    gone: Vec<TokenSpan>,
-}
-
 #[derive(Default)]
 pub(super) struct Buffer {
-    text: String,
-    anchor: usize,
-    head: usize,
-    marked: Option<Range<usize>>,
-    undo: Vec<Step>,
-    redo: Vec<Step>,
-    joinable: bool,
-    spans: Vec<TokenSpan>,
+    pub(super) text: String,
+    pub(super) anchor: usize,
+    pub(super) head: usize,
+    pub(super) marked: Option<Range<usize>>,
+    pub(super) undo: Vec<Step>,
+    pub(super) redo: Vec<Step>,
+    pub(super) joinable: bool,
+    pub(super) spans: Vec<TokenSpan>,
     /// Counts every change to the text, so a frame can tell it drew this one.
     version: u64,
     changes: std::collections::VecDeque<Change>,
@@ -219,7 +205,7 @@ impl Buffer {
         known.then_some(after)
     }
 
-    fn changed(&mut self, start: usize, removed: usize, inserted: usize) {
+    pub(super) fn changed(&mut self, start: usize, removed: usize, inserted: usize) {
         self.version += 1;
         if self.changes.len() == MAX_CHANGES {
             self.changes.pop_front();
@@ -230,12 +216,6 @@ impl Buffer {
             removed,
             inserted,
         });
-    }
-
-    /// The bytes of text the undo history holds.
-    pub(super) fn undo_bytes(&self) -> usize {
-        let step = |s: &Step| s.removed.len() + s.inserted.len();
-        self.undo.iter().chain(&self.redo).map(step).sum()
     }
 
     /// A token's edges are caret stops even where Unicode joins across them (an accent typed after a chip).
@@ -374,7 +354,6 @@ impl Buffer {
     /// Replaces `range` (byte offsets on character boundaries) and puts the caret after `new`. False when that
     /// changes nothing.
     pub(super) fn replace(&mut self, range: Range<usize>, new: &str, intent: Intent) -> bool {
-        // shortcut: an edit acts at the primary only and drops the extra cursors, until edits run at every cursor.
         self.extras.clear();
         let range = text_tokens::grown(&self.spans, range);
         self.marked = None;
@@ -390,59 +369,7 @@ impl Buffer {
         self.head = range.start + new.len();
         self.anchor = self.head;
         self.redo.clear();
-        let after = (self.anchor, self.head);
-        let joined = self.joinable
-            && gone.is_empty()
-            && self.undo.last_mut().is_some_and(|last| {
-                if last.intent != intent {
-                    return false;
-                }
-                let inserted = last.start..last.start + last.inserted.len();
-                match intent {
-                    Intent::Typing if removed.is_empty() && range.start == inserted.end => {
-                        last.inserted.push_str(new);
-                    }
-                    // The macOS Korean input method rewrites the syllable it just typed instead of marking it.
-                    Intent::Typing
-                        if removed.chars().count() == 1
-                            && range.end == inserted.end
-                            && range.start >= inserted.start
-                            && before == (range.end, range.end) =>
-                    {
-                        last.inserted.truncate(range.start - last.start);
-                        last.inserted.push_str(new);
-                    }
-                    Intent::Backspace if new.is_empty() && range.end == last.start => {
-                        last.removed.insert_str(0, &removed);
-                        last.start = range.start;
-                    }
-                    Intent::DeleteForward if new.is_empty() && range.start == last.start => {
-                        last.removed.push_str(&removed);
-                    }
-                    Intent::Compose if range == inserted => last.inserted = new.to_owned(),
-                    _ => return false,
-                }
-                last.after = after;
-                true
-            });
-        if !joined {
-            if self.undo.len() == MAX_STEPS {
-                self.undo.remove(0);
-            }
-            self.undo.push(Step {
-                start: range.start,
-                removed,
-                inserted: new.to_owned(),
-                before,
-                after,
-                intent,
-                gone: gone.clone(),
-            });
-        }
-        self.joinable = intent != Intent::Atomic && gone.is_empty();
-        while self.undo.len() > 1 && self.undo_bytes() > MAX_UNDO_BYTES {
-            self.undo.remove(0);
-        }
+        self.record_one(range, removed, new, gone, before, intent);
         true
     }
 
@@ -459,11 +386,7 @@ impl Buffer {
         let changed = self.replace(range.clone(), new, Intent::Compose);
         self.joinable = true;
         // A composition cancelled back to what it replaced is nothing to undo.
-        if self
-            .undo
-            .pop_if(|s| s.intent == Intent::Compose && s.removed == s.inserted && s.gone.is_empty())
-            .is_some()
-        {
+        if self.undo.pop_if(|s| s.is_cancelled_composition()).is_some() {
             self.joinable = false;
         }
         self.marked = (!new.is_empty()).then(|| range.start..range.start + new.len());
@@ -484,43 +407,5 @@ impl Buffer {
     pub(super) fn unmark(&mut self) {
         self.marked = None;
         self.joinable = false;
-    }
-
-    /// The selection the last undo step leaves on redo, when its edit set one of its own (a block indent).
-    pub(super) fn set_step_after(&mut self, anchor: usize, head: usize) {
-        if let Some(step) = self.undo.last_mut() {
-            step.after = (anchor, head);
-        }
-    }
-
-    pub(super) fn undo(&mut self) -> bool {
-        self.extras.clear();
-        let Some(step) = self.undo.pop() else {
-            return false;
-        };
-        let end = step.start + step.inserted.len();
-        self.text.replace_range(step.start..end, &step.removed);
-        self.changed(step.start, step.inserted.len(), step.removed.len());
-        text_tokens::edit(&mut self.spans, &(step.start..end), step.removed.len());
-        text_tokens::restore(&mut self.spans, &step.gone, step.start);
-        (self.anchor, self.head) = step.before;
-        self.unmark();
-        self.redo.push(step);
-        true
-    }
-
-    pub(super) fn redo(&mut self) -> bool {
-        self.extras.clear();
-        let Some(step) = self.redo.pop() else {
-            return false;
-        };
-        let end = step.start + step.removed.len();
-        self.text.replace_range(step.start..end, &step.inserted);
-        self.changed(step.start, step.removed.len(), step.inserted.len());
-        text_tokens::edit(&mut self.spans, &(step.start..end), step.inserted.len());
-        (self.anchor, self.head) = step.after;
-        self.unmark();
-        self.undo.push(step);
-        true
     }
 }

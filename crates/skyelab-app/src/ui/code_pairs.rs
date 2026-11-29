@@ -128,6 +128,9 @@ impl TextInput {
         let Some(rules) = self.code_rules() else {
             return false;
         };
+        if self.buffer.has_extras() {
+            return false;
+        }
         let range = self.buffer.range();
         let text = self.buffer.text();
         let at = range.start;

@@ -231,6 +231,18 @@ mod code_editor_fold_stale_test;
 #[cfg(test)]
 mod code_editor_fold_ime_stale_test;
 #[cfg(test)]
+mod scrollbar_theme_test;
+#[cfg(test)]
+mod scrollbar_parity_test;
+#[cfg(test)]
+mod scroll_bounce_parity_test;
+#[cfg(test)]
+mod scrollbar_renders_test;
+#[cfg(test)]
+mod scrollbar_reference;
+#[cfg(test)]
+mod scrollbar_motion_test;
+#[cfg(test)]
 mod selection_rig;
 #[cfg(test)]
 mod selection_one_test;
@@ -271,8 +283,6 @@ mod code_editor_cursors_copy_test;
 #[cfg(test)]
 mod code_editor_cursors_ime_test;
 #[cfg(test)]
-mod code_editor_cursors_interim_test;
-#[cfg(test)]
 mod code_editor_cursors_a11y_test;
 #[cfg(test)]
 mod text_input_cursors_off_test;
@@ -286,3 +296,21 @@ mod code_editor_cursors_crlf_test;
 mod code_editor_cursors_wrap_down_test;
 #[cfg(test)]
 mod code_editor_cursors_offview_home_test;
+#[cfg(test)]
+mod code_editor_cursors_type_test;
+#[cfg(test)]
+mod code_editor_cursors_delete_test;
+#[cfg(test)]
+mod code_editor_cursors_enter_test;
+#[cfg(test)]
+mod code_editor_cursors_indent_test;
+#[cfg(test)]
+mod code_editor_cursors_clip_test;
+#[cfg(test)]
+mod code_editor_cursors_undo_test;
+#[cfg(test)]
+mod code_editor_cursors_fold_test;
+#[cfg(test)]
+mod code_editor_cursors_edit_keys_test;
+#[cfg(test)]
+mod code_editor_cursors_noop_undo_test;

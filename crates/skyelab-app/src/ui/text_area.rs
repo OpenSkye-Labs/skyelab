@@ -1,8 +1,8 @@
 //! A multi-line [`super::TextInput`]: its settings, its scroll, and the rows its last frame drew, which answer the
 //! keys, the mouse and the input method by position. Drawn by `text_area_element`.
 
+use super::ScrollbarHandle;
 use gpui::{Bounds, Pixels, Point, ShapedLine, Size, point, px};
-use gpui_base::ScrollbarHandle;
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 /// Kept free after the text: rows wrap this much short of the field's width (as gpui-base's textarea did).

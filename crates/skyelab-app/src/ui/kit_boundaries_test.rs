@@ -28,6 +28,8 @@ const ROWS: &[Row] = &[
             "theme_switch_test.rs",
             "motion_test.rs",
             "small_pieces_parity_test.rs",
+            "scrollbar_parity_test.rs",
+            "scrollbar_theme_test.rs",
         ],
     },
     Row {
@@ -270,6 +272,17 @@ const ROWS: &[Row] = &[
         crates: &["gpui_base"],
         names: &["Tabs", "Tab", "ScrollableMask", "InteractiveElementExt"],
         allowed: &["dock_tabs_parity_test.rs", "dock_tabs_reference_test.rs"],
+    },
+    Row {
+        stage: "8e scrollbar",
+        crates: &["gpui_base", "gpui_component"],
+        names: &["Scrollbar", "ScrollbarHandle", "ScrollbarMode", "ScrollBounce", "scroll"],
+        allowed: &[
+            "scrollbar_parity_test.rs",
+            "scroll_bounce_parity_test.rs",
+            "scrollbar_renders_test.rs",
+            "scrollbar_theme_test.rs",
+        ],
     },
 ];
 

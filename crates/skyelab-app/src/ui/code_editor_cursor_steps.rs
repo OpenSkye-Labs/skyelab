@@ -23,6 +23,8 @@ pub(super) enum Act {
     },
     /// The input method marks `.0` at the selection, then commits `.1`.
     Compose(&'static str, &'static str),
+    /// The platform replaces a UTF-16 range with text (an insert that names its range, not the selection's).
+    Insert(std::ops::Range<usize>, &'static str),
 }
 
 pub(super) fn keys(k: impl Into<String>) -> Act {
@@ -60,6 +62,14 @@ pub(super) fn add_above() -> Act {
 
 pub(super) fn add_below() -> Act {
     keys(add_key("down"))
+}
+
+/// A caret at (line, column) by keys, then `below` more added under it.
+pub(super) fn carets(line: usize, col: usize, below: usize) -> Vec<Act> {
+    let mut v = vec![step(Step::Line(line))];
+    v.extend((0..col).map(|_| keys("right")));
+    v.extend((0..below).map(|_| add_below()));
+    v
 }
 
 pub(super) fn add_key(dir: &str) -> String {
@@ -153,6 +163,17 @@ pub(super) fn run_act(view: &Entity<Host>, vcx: &mut VisualTestContext, act: &Ac
                 position: b.unwrap_or(a),
                 modifiers,
                 click_count: *count,
+            });
+        }
+        Act::Insert(range, text) => {
+            let field = view.read_with(vcx, |h, _| h.field.clone_handle());
+            vcx.update(|window, cx| match &field {
+                Field::Ours(i) => i.update(cx, |i, cx| {
+                    i.replace_text_in_range(Some(range.clone()), text, window, cx)
+                }),
+                Field::Theirs(s) => s.update(cx, |s, cx| {
+                    s.replace_text_in_range(Some(range.clone()), text, window, cx)
+                }),
             });
         }
         Act::Compose(mark, commit) => {

@@ -68,6 +68,7 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                         tab_active, tab_foreground, tab_active_foreground,
                         sidebar, sidebar_foreground, sidebar_accent, sidebar_accent_foreground, sidebar_border,
                         table_head, table_head_foreground, table_hover,
+                        scrollbar, scrollbar_thumb, scrollbar_thumb_hover,
                         red, green, blue, yellow, magenta, cyan, chart_1, chart_2, chart_3, chart_4, chart_5,
                         font_size, mono_font_size, radius, radius_lg,
                     );
