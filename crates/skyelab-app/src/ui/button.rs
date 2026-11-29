@@ -11,7 +11,6 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
     prelude::*, px,
 };
-use gpui_component::Selectable;
 use std::rc::Rc;
 
 // GPUI's test window never turns accessibility on, so tests reach the a11y Click listener's closure through this.
@@ -272,16 +271,6 @@ impl Button {
 /// label.
 pub fn icon_button(id: impl Into<ElementId>, icon: impl Into<Icon>) -> Button {
     Button::new(id).ghost().icon(icon).square()
-}
-
-impl Selectable for Button {
-    fn selected(self, selected: bool) -> Self {
-        Button::selected(self, selected)
-    }
-
-    fn is_selected(&self) -> bool {
-        self.selected
-    }
 }
 
 impl Button {

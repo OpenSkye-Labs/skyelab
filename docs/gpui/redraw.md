@@ -84,7 +84,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   and files only once it accepts, and a refusal leaves the composer as it was (`compare::compare_send`).
 
 - The caret blink keeps an idle window redrawing twice a second (the thread page minus its timeline rows, which are
-  cached). `ui::CURSOR_BLINK` stops blinking after 5 s idle (`CursorBlink::with_idle_timeout`); measured with
+  cached). `ui::CURSOR_BLINK` stops blinking after 5 s idle (`ui::CursorBlink::idle`); measured with
   `SKYELAB_DEBUG_RENDERS=1`, idle redraws drop to zero.
 
 - A list's wheel scroll notifies the view that drew the `list` (`cx.notify(current_view)` in `ListState`), so that

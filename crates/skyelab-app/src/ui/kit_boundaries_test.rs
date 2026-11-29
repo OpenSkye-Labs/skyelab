@@ -206,6 +206,27 @@ const ROWS: &[Row] = &[
         allowed: &["pressable_parity_test.rs"],
     },
     Row {
+        stage: "8c leftovers",
+        crates: &["gpui_component", "gpui_base"],
+        names: &[
+            "Colorize",
+            "kbd",
+            "Kbd",
+            "StyledExt",
+            "ElementExt",
+            "Selectable",
+            "CursorBlink",
+            "try_parse_color",
+        ],
+        allowed: &[
+            // Hands gpui-component's inputs our caret blink.
+            "theme_bridge.rs",
+            // `keep_text_selection` is text selection, 8g.
+            "composer_quote.rs",
+            "leftovers_parity_test.rs",
+        ],
+    },
+    Row {
         stage: "7c markdown model",
         crates: &["gpui_base"],
         names: &["markdown_ast"],

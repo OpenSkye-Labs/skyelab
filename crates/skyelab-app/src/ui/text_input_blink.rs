@@ -5,6 +5,15 @@ use super::text_input::TextInput;
 use gpui::{Context, Task};
 use std::time::{Duration, Instant};
 
+/// The caret's blink policy ([`super::CURSOR_BLINK`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CursorBlink {
+    /// How long each shown or hidden phase lasts.
+    pub phase: Duration,
+    /// How long after the last key, click or focus the caret stops blinking, shown.
+    pub idle: Duration,
+}
+
 /// How long the caret stays solid after a key or a click.
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -50,8 +59,8 @@ impl TextInput {
     /// Until the next phase; `None` once idle.
     fn blink_delay(&self, cx: &Context<Self>) -> Option<Duration> {
         let elapsed = cx.background_executor().now() - self.blink.last_activity?;
-        let phase = super::CURSOR_BLINK.interval()?;
-        let left = super::CURSOR_BLINK.idle_timeout()?.checked_sub(elapsed)?;
+        let phase = super::CURSOR_BLINK.phase;
+        let left = super::CURSOR_BLINK.idle.checked_sub(elapsed)?;
         let delay = match PAUSE.checked_sub(elapsed) {
             Some(rest) if self.blink.paused => rest,
             _ => phase,

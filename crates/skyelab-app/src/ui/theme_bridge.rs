@@ -23,7 +23,7 @@ pub(super) fn write(themes: [Value; 2], dark: bool, cx: &mut App) {
     let theme = Theme::global_mut(cx);
     theme.light_theme = Rc::new(light);
     theme.dark_theme = Rc::new(dark_theme);
-    theme.cursor_blink = super::CURSOR_BLINK;
+    theme.cursor_blink = cursor_blink(super::CURSOR_BLINK);
     theme.motion = motion_tokens();
     let mode = if dark {
         ThemeMode::Dark
@@ -33,6 +33,11 @@ pub(super) fn write(themes: [Value; 2], dark: bool, cx: &mut App) {
     Theme::change(mode, None, cx);
     #[cfg(test)]
     cx.set_global(super::markdown::LastWriter::Bridge);
+}
+
+/// Our caret blink as gpui-component's policy, for its inputs still in use (the file preview's editor, the browser).
+pub(super) fn cursor_blink(b: super::CursorBlink) -> gpui_component::input::CursorBlink {
+    gpui_component::input::CursorBlink::blinking(b.phase).with_idle_timeout(b.idle)
 }
 
 /// gpui-component's motion tokens set to Rex's values, so its own pieces (dock tab bars, resize handles) move like

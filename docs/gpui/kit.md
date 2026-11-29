@@ -134,6 +134,14 @@ patching around it.
 - Tests retarget one frame after the last draw (`motion_own_test`'s `Rig::retarget`): a retarget at zero elapsed time
   can't tell a spring stepped toward the old target from one stepped toward the new.
 
+## Small leftovers (stage 8c)
+
+- Ours, not gpui-component's or gpui-base's: `ui::color::mix_oklab(a, b, factor)` (GPUI's own `Hsla::opacity` covers
+  the rest of `Colorize`), `ui::Kbd`'s key spelling (`kbd::format_on`, both platforms, Escape always "Esc"),
+  `ui::on_prepaint(callback)` (a child; it reports the parent's box inside its border), `ui::CursorBlink`
+  (`theme_bridge::cursor_blink` hands it to gpui-component's inputs), `FontWeight::MEDIUM` instead of `StyledExt`.
+  `leftovers_parity_test` compares each with theirs; `kit_boundaries_test`'s "8c leftovers" row bans the old names.
+
 ## Markdown skin
 
 See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, code fence colors, the markdown model.
