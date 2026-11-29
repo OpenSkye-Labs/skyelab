@@ -8,8 +8,12 @@ The branch row in the thread details card (⇧⌘B) lists the folder's local bra
 that runs in the project folder, picking one switches the folder's checkout; type a name that doesn't exist and
 pick **Create branch** to make it from the current commit and switch to it (your changes stay as they are). The
 search has the focus as soon as the list opens. A branch checked out in another worktree (a worktree thread's) is
-marked **in a worktree**: git can't switch to it here, so SkyeLab says so and changes nothing. Stop the
-agent first. With uncommitted changes, SkyeLab asks before switching:
+marked **in a worktree**: git can't switch to it here, so SkyeLab says so and changes nothing. A long name wraps in
+the **Create branch** row, so you can read all of it first. Switching or creating works while the agent sits idle
+between turns. During a turn SkyeLab refuses ("Stop the turn before switching branches.") and shows **Stop turn**
+right there; if the idle agent still runs work of its own (a background command such as a dev server, a subagent, or
+an approval you haven't answered), it refuses with **Stop agent**, which ends the agent and that work. With
+uncommitted changes, SkyeLab asks before switching:
 
 - **Stash and switch** stashes every change, untracked files included, as `skyelab: changes left on the way to <branch>`.
   Get them back with `git stash pop` on the old branch.

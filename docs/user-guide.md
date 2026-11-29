@@ -208,7 +208,7 @@ added to the repo's local `info/exclude`, so it never shows up in `git status`.
 
 The thread details card then has:
 
-- **Changes** opens a diff of everything the agent changed in the worktree, committed or not; **Commit all** counts
+- **Changes** opens a diff of everything the agent changed in the worktree, committed or not; **Commit** counts
   only the files not committed yet, and says **Nothing to commit** when there are none (**Loading…** until the first read lands). It follows the folder live:
   an edit made in your editor or a terminal, a commit or a branch switch shows up within a second, as do the
   composer's change count and branch (see [live updates](user-guide-git.md#live-updates)). **Refresh** reloads it

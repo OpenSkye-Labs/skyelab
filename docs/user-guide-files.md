@@ -26,8 +26,9 @@ and the search never follows a symlink. They aren't available while the window s
   <kbd>Esc</kbd> or the pencil again stops editing. With unsaved edits, stopping, opening another file in the tab,
   closing the tab or closing the window first asks **Save**, **Discard** or **Cancel**, and quitting lists the file.
   Find (<kbd>⌘F</kbd>) works while editing. Saves only write files inside the thread's folder (a symlink pointing
-  outside it is refused) and keep the file's permissions. If the file changed on disk since it opened (the agent or
-  git wrote it), a save writes nothing and the tab says so: **Reload** shows the file as it is now and drops your
-  edits, **Overwrite** saves your edits over it. Images, binary files and files over 2 MB can't be edited.
+  outside it is refused) and keep the file's permissions. When the file changes on disk (the agent or git wrote it)
+  and the Preview holds no unsaved edits, it shows the new text by itself, the caret and the scroll where they were.
+  With unsaved edits it keeps them and says so: **Reload** shows the file as it is now and drops your edits,
+  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). Images, binary files and files over 2 MB can't be edited.
 
 File paths in the agent's replies open in the Preview tab too; see [What the timeline shows](user-guide-using-threads.md#what-the-timeline-shows).
