@@ -154,6 +154,7 @@ skyelab-agent = { path = "crates/skyelab-agent" }
 skyelab-daemon = { path = "crates/skyelab-daemon" }
 skyelab-env = { path = "crates/skyelab-env" }
 skyelab-git = { path = "crates/skyelab-git" }
+skyelab-ui = { path = "crates/skyelab-ui" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

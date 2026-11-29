@@ -8,7 +8,7 @@ The [Corner Peek launcher](../../crates/skyelab-app/icons/icon.svg) follows the 
 
 ## Glyphs and wordmark
 
-Use [Peek](../../crates/skyelab-app/icons/peek.svg) for larger placements such as the 28 px Welcome mark. Use [compact Peek](../../crates/skyelab-app/icons/mark.svg) at 16 px. Both keep the cropped lower-left corner and use transparent cutouts for the eyes and smile. The compact mark opens those cutouts to preserve the expression.
+Use [Peek](../../crates/skyelab-ui/icons/peek.svg) for larger placements such as the 28 px Welcome mark. Use [compact Peek](../../crates/skyelab-ui/icons/mark.svg) at 16 px. Both keep the cropped lower-left corner and use transparent cutouts for the eyes and smile. The compact mark opens those cutouts to preserve the expression.
 
 Set **SkyeLab** in a medium or semibold system sans, with normal spacing and capital S and L. Vertically align the mark and wordmark, with at least a quarter of the mark’s width between them. The README banner pairs the title and tagline with the launcher on the right.
 
@@ -40,7 +40,7 @@ The native glyph inherits the T3-grounded [UI theme](t3-reference.md). Account a
 ## Themes
 
 Settings → Appearance switches between fourteen theme families, each with a light and a dark side
-(`crates/skyelab-app/themes/*.json`, gpui-component's theme format; hex colors only, since gpui-component drops names it
+(`crates/skyelab-ui/themes/*.json`, gpui-component's theme format; hex colors only, since gpui-component drops names it
 can't parse). SkyeLab's own:
 
 | Theme | Light | Dark | Accent |

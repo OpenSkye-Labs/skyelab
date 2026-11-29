@@ -18,18 +18,12 @@ gpui_platform.workspace = true
 gpui-component.workspace = true
 gpui-base.workspace = true
 arboard.workspace = true
-gpui-kit-assets.workspace = true
-syntect.workspace = true
-memchr.workspace = true
-two-face.workspace = true
-unicode-segmentation.workspace = true
-data-url.workspace = true
-unicode-linebreak.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 chrono.workspace = true
 markdown.workspace = true
 skyelab-core.workspace = true
+skyelab-ui.workspace = true
 skyelab-speech-sys.workspace = true
 skyelab-terminal.workspace = true
 skyelab-browser.workspace = true
@@ -95,6 +89,8 @@ gpui-component = { workspace = true, features = ["test-support"] }
 gpui-base = { workspace = true, features = ["test-support"] }
 skyelab-daemon = { workspace = true, features = ["test-support"] }
 skyelab-terminal = { workspace = true, features = ["test-support"] }
+# The kit's test-only branches, which the app's tests rely on (docs/gpui/kit.md).
+skyelab-ui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tungstenite.workspace = true
 skyelab-client = { workspace = true, features = ["test-support"] }
@@ -102,9 +98,6 @@ rustls.workspace = true
 # The fake https remote (skyelab-git's tests/support/https_remote.rs) for the clone test.
 base64.workspace = true
 rcgen.workspace = true
-
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-gpui_apple.workspace = true
 
 [package.metadata.packager]
 product-name = "SkyeLab"

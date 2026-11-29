@@ -365,29 +365,39 @@ fn a_huge_html_block_parses_in_bounded_time() {
 /// pairing itself is one pass (it was a search per opening tag).
 #[test]
 fn deep_inline_tag_pairs_are_bounded() {
-    for n in [2_000, 50_000] {
+    let paired = |n: usize| {
         let src = format!("a {}x{} b\n", "<b>".repeat(n), "</b>".repeat(n));
-        let started = Instant::now();
-        let rendered =
-            on_small_stack(move || Document::parse(&src, None).rendered().as_str().to_owned());
-        let took = started.elapsed();
-        assert_eq!(rendered.trim_end(), "a x b", "{n} pairs");
-        assert!(took < Duration::from_secs(3), "{n} pairs took {took:?}");
-    }
-    let unclosed = format!("a {}x\n", "<b>".repeat(60_000));
+        let rendered = timed(move || {
+            on_small_stack(move || Document::parse(&src, None).rendered().as_str().to_owned())
+        });
+        assert_eq!(rendered.0.trim_end(), "a x b", "{n} pairs");
+        rendered.1
+    };
+    grows_linearly("tag pairs", paired(2_000), paired(50_000));
+    let unclosed = |n: usize| {
+        let src = format!("a {}x\n", "<b>".repeat(n));
+        let rendered = timed(move || Document::parse(&src, None).rendered().as_str().to_owned());
+        assert_eq!(rendered.0.trim_end(), "a x", "{n} unclosed");
+        rendered.1
+    };
+    grows_linearly("unclosed tags", unclosed(2_400), unclosed(60_000));
+}
+
+fn timed(f: impl FnOnce() -> String) -> (String, Duration) {
     let started = Instant::now();
-    assert_eq!(
-        Document::parse(&unclosed, None)
-            .rendered()
-            .as_str()
-            .trim_end(),
-        "a x"
-    );
+    let out = f();
+    (out, started.elapsed())
+}
+
+/// A 25x larger input takes about 25x the time if the parse is linear and about 625x if it is quadratic; the bound
+/// sits between them on a log scale, so a slow or loaded machine (which slows both runs) can't fail it.
+fn grows_linearly(what: &str, small: Duration, big: Duration) {
+    let ratio = big.as_secs_f64() / small.as_secs_f64().max(1e-4);
     assert!(
-        started.elapsed() < Duration::from_secs(3),
-        "{:?}",
-        started.elapsed()
+        ratio < 125.0,
+        "{what}: 25x the input took {ratio:.0}x the time ({small:?} -> {big:?})"
     );
+    assert!(big < Duration::from_secs(60), "{what}: {big:?}");
 }
 
 /// Each nesting count up to past the depth caps (32 element levels, 32 inline tag pairs), so the deepest walk that

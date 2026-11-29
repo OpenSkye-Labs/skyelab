@@ -25,7 +25,7 @@ use std::{
 };
 
 fn setup(cx: &mut TestAppContext) {
-    super::button_test::setup(cx);
+    super::test_support::setup(cx);
 }
 
 #[gpui::test]

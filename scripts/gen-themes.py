@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Writes the generated theme families in crates/skyelab-app/themes/ from the palettes below.
+"""Writes the generated theme families in crates/skyelab-ui/themes/ from the palettes below.
 
 Each variant names a handful of source colors (scripts/theme_palettes.py); every other key gpui-component reads is derived from them, hex only
 (gpui-component silently drops color names it can't parse). Colors that miss SkyeLab's contrast floor are pulled
 toward black (light) or white (dark) until they pass, and the script prints what it moved.
 Sources and licenses: .agent/research/themes/README.md and the THEMES section of NOTICE.md.
 
-Run: python3 scripts/gen-themes.py   (then cargo test -p skyelab-app contrast)
+Run: python3 scripts/gen-themes.py   (then cargo test -p skyelab-ui contrast)
 """
 
 import json
@@ -15,7 +15,7 @@ import sys
 
 from theme_palettes import FAMILIES
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "crates/skyelab-app/themes"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "crates/skyelab-ui/themes"
 
 
 def rgb(h):

@@ -1,7 +1,7 @@
 //! Every theme family carries 16 terminal ANSI colors for light and dark, readable on its terminal's background,
 //! and the terminal uses them and the Appearance code font size.
 
-use super::contrast_test::ratio;
+use super::themes::ratio;
 use super::themes::{FAMILIES, ansi, apply, get, set};
 use crate::ui::Theme;
 use gpui::TestAppContext;
@@ -68,4 +68,11 @@ fn the_terminal_follows_the_family_and_the_code_font_size(cx: &mut TestAppContex
             "the terminal's text size"
         );
     });
+}
+
+/// The app's test setup installs themes as the app does, through `ui::install_theme`, so the terminal has its colors.
+#[gpui::test]
+fn the_app_s_test_setup_writes_the_terminal_colors(cx: &mut TestAppContext) {
+    super::test_support::setup(cx);
+    cx.update(|cx| assert!(cx.has_global::<skyelab_terminal::AnsiColors>()));
 }
