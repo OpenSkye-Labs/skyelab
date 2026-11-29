@@ -316,3 +316,9 @@ mod code_editor_cursors_edit_keys_test;
 mod code_editor_cursors_noop_undo_test;
 #[cfg(test)]
 mod selection_departed_test;
+#[cfg(test)]
+mod code_editor_settled_test;
+#[cfg(test)]
+mod code_editor_bounce_test;
+#[cfg(all(test, target_os = "macos"))]
+mod code_editor_cjk_speed_test;

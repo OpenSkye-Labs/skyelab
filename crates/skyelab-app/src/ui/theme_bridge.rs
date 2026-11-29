@@ -33,7 +33,7 @@ pub(super) fn write(themes: [Value; 2], dark: bool, cx: &mut App) {
     Theme::change(mode, None, cx);
 }
 
-/// Our caret blink as gpui-component's policy, for its inputs still in use (the file preview's editor, the browser).
+/// Our caret blink as gpui-component's policy, for its inputs still in use (the browser's).
 pub(super) fn cursor_blink(b: super::CursorBlink) -> gpui_component::input::CursorBlink {
     gpui_component::input::CursorBlink::blinking(b.phase).with_idle_timeout(b.idle)
 }

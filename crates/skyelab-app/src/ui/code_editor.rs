@@ -4,13 +4,14 @@
 //! fast. Its own keys are in `code_keys`.
 
 use super::ActiveTheme as _;
+use super::ScrollbarHandle as _;
 use super::code_layout::LineMap;
 use super::code_syntax::Syntax;
 use super::text_area::Area;
 use super::{Size, TextInput};
 use gpui::{
-    App, Context, Entity, Font, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
-    Styled as _, Window, div, relative,
+    App, Context, Entity, Font, IntoElement, ParentElement as _, Pixels, Point, RenderOnce,
+    ScrollDelta, ScrollEvent, SharedString, Styled as _, TouchPhase, Window, div, px, relative,
 };
 use std::ops::Range;
 
@@ -31,6 +32,7 @@ pub(super) struct Code {
     pub view_start: usize,
     /// A place to bring into view on the next frame (a find step).
     pub reveal: Option<usize>,
+    pub overscroll: super::overscroll::Overscroll,
     /// Where an Alt press started a column block: its offset and the columns past its line's end.
     pub column: Option<(usize, usize)>,
     /// The pointer the last frame chose.
@@ -57,6 +59,8 @@ impl Search {
     }
 
     /// Finds the query again when the text changed; the current match goes back to the first, as theirs.
+    // shortcut: ASCII case folding only, as gpui-component's matcher (the thread's find folds all of Unicode); fold
+    // Unicode here if non-ASCII code needs it.
     fn sync(&mut self, text: &str, version: u64) {
         if !self.active || self.version == Some(version) {
             return;
@@ -104,13 +108,43 @@ impl TextInput {
             .count()
     }
 
-    /// The caret to the start of `line` (from 0, held to the last), brought into view.
-    pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// The text as it is, without a copy.
+    pub fn text(&self) -> &str {
+        self.buffer.text()
+    }
+
+    /// The caret's line and its column in characters, from 0.
+    pub fn cursor_position(&self) -> (usize, usize) {
+        let (text, head) = (self.buffer.text(), self.buffer.head());
+        let start = text[..head].rfind('\n').map_or(0, |i| i + 1);
+        (self.cursor_line(), text[start..head].chars().count())
+    }
+
+    /// The caret to `column` characters into `line` (both from 0, held to the line's end and the last line), brought
+    /// into view.
+    pub fn set_cursor_position(
+        &mut self,
+        line: usize,
+        column: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let text = self.buffer.text();
-        let at = super::code_layout::nth_line_start(text, line)
+        let start = super::code_layout::nth_line_start(text, line)
             .unwrap_or_else(|| text.rfind('\n').map_or(0, |i| i + 1));
+        let line_text = super::code_layout::line_at(text, start);
+        let at = start
+            + line_text
+                .char_indices()
+                .nth(column)
+                .map_or(line_text.len(), |(i, _)| i);
         self.buffer.move_to(at);
         self.moved(window, cx);
+    }
+
+    /// The caret to the start of `line` (from 0, held to the last), brought into view.
+    pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_cursor_position(line, 0, window, cx);
     }
 
     /// Finds `query` and highlights every match; the current one is the first that ends in view or after it.
@@ -172,6 +206,62 @@ impl TextInput {
     pub fn clear_search(&mut self, cx: &mut Context<Self>) {
         if let Some(code) = self.code.as_mut() {
             code.search = Search::default();
+            cx.notify();
+        }
+    }
+
+    /// The wheel over a code editor, as gpui-base's `on_scroll_wheel`: a trackpad past an end stretches the text
+    /// (drawn, the scroll stays held), a wheel only scrolls, and text with room to scroll keeps the event.
+    pub(super) fn code_wheel(
+        &mut self,
+        event: &ScrollEvent,
+        delta: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(area), Some(code)) = (self.area.as_ref(), self.code.as_mut()) else {
+            return;
+        };
+        let scroll = area.scroll.clone();
+        let (now, extent) = (
+            cx.background_executor().now(),
+            scroll.viewport_bounds().size.height,
+        );
+        let (before, overflows) = (scroll.y(), scroll.overflows());
+        let precise = matches!(event.delta, ScrollDelta::Pixels(_));
+        let mut changed = false;
+        // A stretch only where gpui-base's bounces (macOS, `ScrollBounce::enabled_by_default`).
+        let still = !super::scroll_bounce::BOUNCES || cx.reduce_motion();
+        if !precise || still || !overflows {
+            changed = code.overscroll.offset() != 0.;
+            code.overscroll.reset();
+        }
+        if precise && !still && delta.y.abs() >= delta.x.abs() && overflows {
+            changed |= code.overscroll.packet(
+                f32::from(delta.y),
+                event.touch_phase,
+                f32::from(extent),
+                now,
+                |dy| {
+                    let at = scroll.y();
+                    scroll.set_y(at - px(dy));
+                    f32::from(at - scroll.y())
+                },
+            );
+        } else {
+            code.overscroll.touch_phase(event.touch_phase, now);
+            if matches!(event.touch_phase, TouchPhase::Ended | TouchPhase::Cancelled)
+                && code.overscroll.offset() != 0.
+            {
+                code.overscroll
+                    .packet(0., event.touch_phase, f32::from(extent), now, |_| 0.);
+                changed = true;
+            }
+            scroll.set_y(before - delta.y);
+        }
+        if scroll.y() != before || overflows {
+            cx.stop_propagation();
+        }
+        if changed || scroll.y() != before {
             cx.notify();
         }
     }

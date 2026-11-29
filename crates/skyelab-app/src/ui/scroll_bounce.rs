@@ -33,7 +33,7 @@ impl ScrollBounce {
     }
 }
 
-const BOUNCES: bool = cfg!(target_os = "macos");
+pub(super) const BOUNCES: bool = cfg!(target_os = "macos");
 
 #[derive(Default)]
 struct State {

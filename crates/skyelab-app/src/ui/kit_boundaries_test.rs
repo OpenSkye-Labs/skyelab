@@ -149,8 +149,6 @@ const ROWS: &[Row] = &[
             "Undo",
         ],
         allowed: &[
-            // The code editor (file preview) stays theirs until 6d.
-            "preview_edit.rs",
             // Draw theirs beside ours on purpose.
             "text_area_harness.rs",
             "text_area_parity_test.rs",
@@ -160,6 +158,23 @@ const ROWS: &[Row] = &[
             "text_area_tokens_parity_test.rs",
             "text_area_tokens_look_test.rs",
             "text_area_tokens_passed_keys_test.rs",
+        ],
+    },
+    Row {
+        stage: "6d code editor",
+        crates: &["gpui_component", "gpui_base"],
+        names: &["input", "Editor", "EditorState", "Position", "Rope", "InputEvent"],
+        allowed: &[
+            // Hands gpui-component's inputs our caret blink.
+            "theme_bridge.rs",
+            // Draw theirs beside ours on purpose (until 8j).
+            "code_editor_harness.rs",
+            "code_editor_steps.rs",
+            "leftovers_parity_test.rs",
+            "text_area_harness.rs",
+            "text_area_tokens_harness.rs",
+            "text_input_parity_test.rs",
+            "text_input_passed_keys_test.rs",
         ],
     },
     Row {

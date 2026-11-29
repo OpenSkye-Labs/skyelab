@@ -202,7 +202,7 @@ const TABLE: &[(&[&str], Option<&str>)] = &[
     (&["punctuation"], Some("punctuation")),
 ];
 
-fn name(scope: Scope) -> Option<&'static str> {
+pub(super) fn name(scope: Scope) -> Option<&'static str> {
     let s = scope.build_string();
     let is = |p: &str| s == p || s.strip_prefix(p).is_some_and(|r| r.starts_with('.'));
     TABLE

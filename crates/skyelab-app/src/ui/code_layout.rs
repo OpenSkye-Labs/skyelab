@@ -254,10 +254,6 @@ impl LineMap {
         self.starts[line]
     }
 
-    pub fn first_row(&self, line: usize) -> usize {
-        self.before[line]
-    }
-
     pub fn wrap(&self, line: usize) -> &Wrap {
         &self.wraps[line]
     }

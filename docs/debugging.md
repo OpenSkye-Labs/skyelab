@@ -208,6 +208,9 @@ frames are timed without the overlay's tick), drives the app with `SKYELAB_VERIF
 | `search` | type into the sidebar search a key at a time, then clear it |
 | `startup` | launch and quit twice on one HOME (cold, then warm), no thread open |
 | `idle` | launch and wait: after the caret blink's 5 s timeout it should draw nothing |
+| `preview` | a 10k-line and a 1 MB file in the Preview tab: scroll, Edit, type, undo; median and worst frame from its first draw |
+
+`PERF_BIN` and `PERF_BASELINE` compare builds (the script's header).
 
 Launch frame numbers for `open`, and what didn't speed them up: [debugging-launch-frames.md](debugging-launch-frames.md).
 

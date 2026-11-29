@@ -5,8 +5,8 @@
 
 use super::{Body, PreviewPanel};
 use crate::ui::Button;
+use crate::ui::TextInputEvent;
 use gpui::{Context, SharedString, Subscription, Task, Window, prelude::*};
-use gpui_component::input::{InputEvent, Rope};
 use skyelab_core::files::Saved;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -36,8 +36,6 @@ pub(super) struct Edit {
     pub on: bool,
     /// The file's text as loaded or last saved; `None` when the preview shows no text.
     pub base: Option<String>,
-    /// The editor's text at `base` (a rope clone shares its chunks), for the unsaved check.
-    saved: Rope,
     pub dirty: bool,
     pub banner: Option<Banner>,
     saving: Option<Task<()>>,
@@ -49,17 +47,17 @@ pub(super) struct Edit {
 }
 
 /// The editor differs from what was saved. The length first, so most keystrokes in a big file compare nothing.
-pub(super) fn differs(text: &Rope, saved: &Rope) -> bool {
+pub(super) fn differs(text: &str, saved: &str) -> bool {
     text.len() != saved.len() || text != saved
 }
 
 impl PreviewPanel {
     /// The editor reports an edit.
-    pub(super) fn editor_event(&mut self, e: &InputEvent, cx: &mut Context<Self>) {
-        if !matches!(e, InputEvent::Change) || self.edit.base.is_none() {
+    pub(super) fn editor_event(&mut self, e: &TextInputEvent, cx: &mut Context<Self>) {
+        let (TextInputEvent::Change, Some(base)) = (e, &self.edit.base) else {
             return;
-        }
-        let dirty = differs(self.editor.read(cx).text(), &self.edit.saved);
+        };
+        let dirty = differs(self.editor.read(cx).text(), base);
         if dirty != self.edit.dirty {
             self.edit.dirty = dirty;
             cx.notify();
@@ -67,8 +65,7 @@ impl PreviewPanel {
     }
 
     /// A text file loaded (or reloaded): it is clean again.
-    pub(super) fn text_loaded(&mut self, text: String, cx: &mut Context<Self>) {
-        self.edit.saved = self.editor.read(cx).text().clone();
+    pub(super) fn text_loaded(&mut self, text: String) {
         self.edit.base = Some(text);
         self.edit.dirty = false;
         self.edit.banner = None;
@@ -109,7 +106,7 @@ impl PreviewPanel {
     /// Esc in the editor (nothing of its own to close): leaves editing, asking first when there are edits.
     pub(super) fn escape(
         &mut self,
-        _: &gpui_component::input::Escape,
+        _: &crate::ui::text_input_keys::Escape,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -162,8 +159,7 @@ impl PreviewPanel {
         if self.edit.saving.is_some() {
             return;
         }
-        let rope = self.editor.read(cx).text().clone();
-        let text = rope.to_string();
+        let text = self.editor.read(cx).text().to_owned();
         let (root, path) = (self.root.clone(), self.path.clone());
         let write = text.clone();
         let job = cx.background_spawn(async move {
@@ -180,11 +176,10 @@ impl PreviewPanel {
                 }
                 match result {
                     Ok(Saved::Written) => {
-                        this.edit.base = Some(text);
-                        this.edit.saved = rope;
-                        this.edit.banner = None;
                         // Typing during the save stays unsaved.
-                        this.edit.dirty = differs(this.editor.read(cx).text(), &this.edit.saved);
+                        this.edit.dirty = differs(this.editor.read(cx).text(), &text);
+                        this.edit.base = Some(text);
+                        this.edit.banner = None;
                         if let Some(then) = then {
                             then(this, window, cx);
                         }
@@ -199,7 +194,7 @@ impl PreviewPanel {
 
     /// The banner's Reload: the file as it is on disk now, at the same line; edits are dropped.
     pub(super) fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let line = self.editor.read(cx).cursor_position().line + 1;
+        let line = self.editor.read(cx).cursor_line() as u32 + 1;
         self.edit.dirty = false;
         let (root, path) = (self.root.clone(), self.path.clone());
         self.show(root, path, Some(line), window, cx);
@@ -350,11 +345,12 @@ impl PreviewPanel {
             return;
         };
         self.editor.update(cx, |e, cx| {
-            let at = e.cursor_position();
-            e.set_value(base, window, cx);
-            e.set_cursor_position(at, window, cx);
+            let (line, column) = e.cursor_position();
+            e.set_value(&base, window, cx);
+            e.set_cursor_position(line, column, window, cx);
+            // As gpui-component's `set_cursor_position` did.
+            e.focus(window, cx);
         });
-        self.edit.saved = self.editor.read(cx).text().clone();
         self.edit.dirty = false;
         if self.edit.banner == Some(Banner::Changed) {
             self.edit.banner = None;
