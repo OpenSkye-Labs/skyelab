@@ -460,3 +460,6 @@ mod mcp_not_connected;
 
 #[path = "settings_reopen_test.rs"]
 mod settings_reopen;
+
+#[path = "script_form_fit_test.rs"]
+mod script_form_fit;
