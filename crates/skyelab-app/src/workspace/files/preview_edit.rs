@@ -39,7 +39,7 @@ pub(super) struct Edit {
     pub dirty: bool,
     pub banner: Option<Banner>,
     saving: Option<Task<()>>,
-    checking: Option<Task<()>>,
+    pub(super) checking: Option<Task<()>>,
     /// The Save / Discard / Cancel question's continuation while it is open.
     pending: Option<Rc<RefCell<Option<Then>>>>,
     pub(super) watch: Option<Task<()>>,
@@ -210,6 +210,7 @@ impl PreviewPanel {
             return; // our own write, or a check already reading
         }
         let (root, path) = (self.root.clone(), self.path.clone());
+        let checked = (root.clone(), path.clone());
         let read = cx.background_spawn(async move {
             skyelab_core::files::changed_on_disk(&root, &path, &base)
                 .then(|| skyelab_core::files::read_preview(&root, &path).ok())
@@ -221,7 +222,9 @@ impl PreviewPanel {
                 let reloaded = cx.update_window(window, |_, window, cx| {
                     this.update(cx, |this, cx| {
                         // Checked again now: a key typed during the read makes it a conflict.
-                        let clean = !this.edit.dirty && this.edit.saving.is_none();
+                        let clean = !this.edit.dirty
+                            && this.edit.saving.is_none()
+                            && (&this.root, &this.path) == (&checked.0, &checked.1);
                         if clean {
                             this.edit.checking = None;
                             this.editor

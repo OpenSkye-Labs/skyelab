@@ -43,6 +43,9 @@ mod image_test;
 #[cfg(all(test, unix))] // the workspace fixture runs the fake agent, a shell script
 #[path = "../preview_swap_test.rs"]
 mod swap_test;
+#[cfg(all(test, unix))]
+#[path = "../preview_switch_race_test.rs"]
+mod switch_race_test;
 
 /// The key context of a focused preview: mod+F there opens its find bar.
 pub(in crate::workspace) const PREVIEW_CONTEXT: &str = "FilePreview";
@@ -122,7 +125,8 @@ impl PreviewPanel {
         if self.path != path {
             self.edit.on = false; // another file opens read-only
         }
-        self.edit.base = None;
+        // A disk check of the file shown before must not land in this one.
+        (self.edit.base, self.edit.checking) = (None, None);
         self.window = Some(window.window_handle());
         self.root = root.clone();
         self.path = path.clone();
