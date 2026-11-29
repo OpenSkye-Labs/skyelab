@@ -6,7 +6,8 @@ use super::text::LinkFn;
 use super::{CodeBlock, MarkdownNode, MarkdownParseContext, TableData, TextViewState};
 use gpui::{
     AnyElement, App, ClickEvent, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Window, div,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _,
 };
 use skyelab_core::markdown::BlockParser;
 use std::sync::Arc;
@@ -126,9 +127,21 @@ impl RenderOnce for TextView {
                 s.set_parser(parser, cx);
             }
         });
+        let runs = match window.is_a11y_active() {
+            true => Some(state.read(cx).a11y_runs(window.scale_factor())),
+            false => {
+                state.read(cx).drop_a11y_runs();
+                None
+            }
+        };
         div()
             .id(("own-markdown", state.entity_id()))
             .debug_selector(|| "own-markdown".into())
+            // A document whose text runs carry the rendered body, as the engine's, so a screen reader reads the text.
+            .role(Role::Document)
+            .when_some(runs, |d, runs| {
+                d.a11y_synthetic_children(move |builder| runs.push(builder))
+            })
             .relative()
             .text_color(foreground)
             .child(state)

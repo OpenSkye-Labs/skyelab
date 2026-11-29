@@ -119,7 +119,7 @@ impl Element for Flow {
             .collect();
         let current: Rc<RefCell<Option<Rc<Layout>>>> = Rc::default();
         // shortcut: layouts are kept for one frame (one per width taffy asks for); the engine keeps them across
-        // frames. Port that if 7d-1c's perf run asks.
+        // frames. 7d-1c-2's perf run matched main without it; port it if a profile shows the flow.
         let layouts: RefCell<Vec<Rc<Layout>>> = RefCell::default();
         let (items, measure_style, painted) = (self.items.clone(), style.clone(), current.clone());
         let id = window.request_measured_layout(

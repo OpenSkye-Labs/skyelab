@@ -43,7 +43,7 @@ impl Draw<'_> {
             ..Default::default()
         };
         // shortcut: columns are measured every frame; the engine keeps them on the parsed table. 7d-1c-2's perf run
-        // decides on a cross-frame cache (with the flow's layouts).
+        // matched main without it; add a cache if a profile shows the measure.
         let widths = window.with_text_style(Some(size), |window| {
             self.measure(table, col_count, window, cx)
         });

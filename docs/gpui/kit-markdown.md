@@ -98,7 +98,7 @@ Part of [kit.md](kit.md).
 - `<mark>`: `own::mark_colors` (the `color` attribute, else the style's `background-color`, else yellow; hex or
   black/white/blue/yellow) and black or white text by contrast over the page; a clear mark keeps the text color.
 - Shortcuts (named at the spot): the wrapper gets the whole rest of a hard line, not the engine's 256-byte reach; a
-  flow keeps its layouts for one frame, not across frames (7d-1c's perf run decides).
+  flow keeps its layouts for one frame, not across frames (no cross-frame cache needed: 7d-1c-2, below).
 - Tests: `markdown_draw_flow_test` sweeps the flow documents across widths and `inline-breaks.md` at every pixel
   from 120 to 420; a mutation that survives means the corpus lacks that input (`inline-flow.md`, `inline-breaks.md`
   grew that way).
@@ -147,9 +147,23 @@ Part of [kit.md](kit.md).
   fades in them (find counts matches it doesn't show: fix after 7d-2); their paragraphs' element ids are their
   address in the parse. A table without a span takes its place among its siblings as its id, as the engine's does,
   so two in two HTML blocks share ids on both engines (a pinned quirk until 7d-2).
-- Shortcut: columns are measured every frame (the engine caches them on the parsed table); 7d-1c-2's perf run decides
-  one cross-frame cache for this and the flow's layouts. Selection inside cells (the engine's `TableCellElement`) is
-  7d-2's.
+- Shortcut: columns are measured every frame (the engine caches them on the parsed table); no cross-frame cache
+  needed (7d-1c-2, below). Selection inside cells (the engine's `TableCellElement`) is 7d-2's.
 - Tests: `markdown_draw_table_test` (every table document at twelve widths, hover, a streamed cell's fade),
   `markdown_own_table_test` (the copy menu, an HTML reply's height, a table in a reply the engine can't draw);
   `tables.md` holds the table and HTML-flow inputs the mutations asked for.
+
+## Markdown end-to-end checks (7d-1c-2)
+
+- Our view is a `Role::Document` whose synthetic `TextRun` children carry the rendered text (`TextViewState::a11y_runs`,
+  built by the kit's text-input runs with no caret, kept until the text or scale changes), as the engine's
+  `TextView`: macOS shows it as a group whose value is the reply text. Built only while an accessibility client is
+  attached. An element that replaces an engine element keeps its a11y role and synthetic children too: unit parity of
+  quads can't see them, only an agent-desktop tree of a live window does (`own_a11y_test` covers the runs).
+- Cross-frame cache: not needed. `scripts/perf.sh stream`, main and ours alternating, best of 4: p50 3.0 / p95 4.2 ms
+  on main, 3.0 / 3.9 ms ours; no view renders more than on main. Ours renders `MarkdownOwn` once per reply in view per
+  frame its parent draws (240/s at peak over ~4 replies); the engine's element lays out as often, uncounted.
+- Live checks with agent-desktop: `snapshot --max-depth` is at most 50 (more is an error envelope, not a short tree),
+  a snapshot can fail as "not exposed through accessibility" or time out while another app is unresponsive (retry,
+  and check `"ok":true`), and its focus and AX reads redraw the whole window: count render settling before them.
+

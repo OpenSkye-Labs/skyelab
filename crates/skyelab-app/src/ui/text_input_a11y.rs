@@ -16,8 +16,8 @@ struct Character {
 
 pub(super) struct Runs {
     characters: Vec<Character>,
-    /// (anchor, focus) in characters.
-    selection: (usize, usize),
+    /// (anchor, focus) in characters; None for read-only text, which has no caret.
+    selection: Option<(usize, usize)>,
     scale: f32,
     /// The character each run starts at, and whether it only continues the line before it (a long line split).
     starts: Vec<(usize, bool)>,
@@ -31,7 +31,7 @@ fn character_index(text: &str, offset: usize) -> usize {
 
 fn capture(
     text: &str,
-    (anchor, focus): (usize, usize),
+    selection: Option<(usize, usize)>,
     scale: f32,
     bounds: Option<Vec<Bounds<Pixels>>>,
 ) -> Runs {
@@ -57,7 +57,7 @@ fn capture(
     let mut starts = vec![(0, false)];
     let mut line_start = 0;
     for n in 1..=characters.len() {
-        if matches!(characters[n - 1].text.as_str(), "\n" | "\r\n") {
+        if matches!(characters[n - 1].text.as_str(), "\n" | "\r\n" | "\r") {
             starts.push((n, false));
             line_start = n;
         } else if n < characters.len() && (n - line_start) % RUN == 0 {
@@ -67,7 +67,8 @@ fn capture(
     Runs {
         starts,
         characters,
-        selection: (character_index(text, anchor), character_index(text, focus)),
+        selection: selection
+            .map(|(anchor, focus)| (character_index(text, anchor), character_index(text, focus))),
         scale,
     }
 }
@@ -94,7 +95,12 @@ pub(super) fn runs_of(input: &TextInput, scale: f32) -> Runs {
             }),
         None => layout.map(|l| l.bounds_of_each(ends)),
     };
-    capture(text, selection, scale, bounds)
+    capture(text, Some(selection), scale, bounds)
+}
+
+/// Read-only text (a reply's rendered text) as runs, with no caret and no places, as gpui-base's text view gives it.
+pub(super) fn read_only(text: &str, scale: f32) -> Runs {
+    capture(text, None, scale, None)
 }
 
 impl Runs {
@@ -172,7 +178,9 @@ impl Runs {
             }
             builder.push_child(id, node);
         }
-        let (anchor, focus) = self.selection;
+        let Some((anchor, focus)) = self.selection else {
+            return;
+        };
         builder
             .parent_node()
             .set_text_selection(accesskit::TextSelection {
@@ -184,7 +192,7 @@ impl Runs {
 
 #[cfg(test)]
 pub(super) fn runs(text: &str, anchor: usize, focus: usize) -> Runs {
-    capture(text, (anchor, focus), 1., None)
+    capture(text, Some((anchor, focus)), 1., None)
 }
 
 #[cfg(test)]
@@ -197,8 +205,13 @@ impl Runs {
         self.characters.iter().map(|c| c.bounds).collect()
     }
 
-    pub(super) fn selection(&self) -> (usize, usize) {
+    /// The selection, None for read-only text.
+    pub(super) fn caret(&self) -> Option<(usize, usize)> {
         self.selection
+    }
+
+    pub(super) fn selection(&self) -> (usize, usize) {
+        self.selection.expect("a field's runs carry its selection")
     }
 
     pub(super) fn run_texts(&self) -> Vec<String> {
@@ -208,6 +221,7 @@ impl Runs {
     }
 
     pub(super) fn selection_by_run(&self) -> ((usize, usize), (usize, usize)) {
-        (self.locate(self.selection.0), self.locate(self.selection.1))
+        let (anchor, focus) = self.selection();
+        (self.locate(anchor), self.locate(focus))
     }
 }
