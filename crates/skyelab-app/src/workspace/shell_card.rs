@@ -178,12 +178,19 @@ pub(super) fn approval_of<'a>(items: &'a [Item], tool: &ToolItem) -> Option<&'a 
     }
 }
 
-/// Whether approval `a` is drawn by its call's row instead of its own (see [`turn_pairs`]).
-pub(super) fn folded(items: &[Item], a: &ApprovalItem) -> bool {
-    items
+/// The row of the call approval `a` was asked for (see [`turn_pairs`]).
+pub(super) fn call_of(items: &[Item], a: &ApprovalItem) -> Option<usize> {
+    let at = items
         .iter()
-        .position(|i| matches!(i, Item::Approval(x) if x.id == a.id))
-        .is_some_and(|at| turn_pairs(items, at).iter().any(|&(_, ai)| ai == at))
+        .position(|i| matches!(i, Item::Approval(x) if x.id == a.id))?;
+    turn_pairs(items, at)
+        .into_iter()
+        .find_map(|(ti, ai)| (ai == at).then_some(ti))
+}
+
+/// Whether approval `a` has a call row that can carry it.
+pub(super) fn folded(items: &[Item], a: &ApprovalItem) -> bool {
+    call_of(items, a).is_some()
 }
 
 /// A call's approval state: waiting while it waits, then what was decided and by which rule.

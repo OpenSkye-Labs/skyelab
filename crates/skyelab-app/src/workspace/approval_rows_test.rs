@@ -2,9 +2,8 @@
 //! command shows its description, not raw JSON; a tool row with a matching ask carries the ask's state, so the
 //! timeline draws no second row for it, pending or answered.
 
-use super::ask_approval::folded;
 use super::ask_detail::{Detail, PREVIEW_LINES, detail};
-use super::shell_card::{approval_of, call_status};
+use super::shell_card::{approval_of, call_status, folded};
 use super::thread_model::{ApprovalItem, Item, Items, ToolItem};
 use serde_json::{Value, json};
 use skyelab_agent::Decision;
@@ -212,4 +211,46 @@ fn find_skips_a_folded_ask() {
     .into();
     let found = super::thread_find::matches(&items, "deploy");
     assert!(!found.is_empty() && found.iter().all(|&ix| ix == 1), "{found:?}");
+}
+
+/// A finished turn: the call, its ask, the reply, the divider.
+fn finished(a: &ApprovalItem) -> Items {
+    vec![
+        Item::Prompt("p".into()),
+        Item::Tool(ToolItem {
+            result: Some("ok".into()),
+            ..call(deploy())
+        }),
+        Item::Approval(a.clone()),
+        Item::Text("done".into()),
+        Item::Done {
+            is_error: false,
+            duration_ms: 10,
+            cost_usd: 0.0,
+            total_usd: 0.0,
+            usage: None,
+            at_ms: Some(1),
+            error: None,
+            copied: false,
+        },
+    ]
+    .into()
+}
+
+/// A rule's allow is never silent: while the folded turn hides its call's row, the ask keeps its own.
+#[test]
+fn a_rule_allow_keeps_its_row_while_the_call_is_folded() {
+    use super::ask_approval::hidden_ask;
+    let mut by_rule = ask(deploy(), Some(Decision::AllowOnce));
+    by_rule.rule = Some("make *".into());
+    let items = finished(&by_rule);
+    assert!(!hidden_ask(&items, &by_rule, |_| false, false), "folded: its own row");
+    assert!(hidden_ask(&items, &by_rule, |_| true, false), "opened: the call row says it");
+    let clicked = ask(deploy(), Some(Decision::AllowOnce));
+    let items = finished(&clicked);
+    assert!(hidden_ask(&items, &clicked, |_| false, false), "a click folds with its call");
+    let pending = ask(deploy(), None);
+    let items: Items = vec![Item::Prompt("p".into()), Item::Tool(call(deploy())), Item::Approval(pending.clone())].into();
+    assert!(!hidden_ask(&items, &pending, |_| true, false), "answered here: the card stays");
+    assert!(hidden_ask(&items, &pending, |_| true, true), "answered in the dock");
 }

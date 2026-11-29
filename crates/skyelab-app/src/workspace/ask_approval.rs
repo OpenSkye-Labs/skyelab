@@ -43,7 +43,37 @@ pub(super) fn decision_text(a: &ApprovalItem) -> String {
     }
 }
 
-pub(super) use super::shell_card::folded;
+/// Whether approval `a` draws no row of its own because its call's row says it: answered (or waiting in the composer's
+/// dock), and that row shows its status. A rule's allow keeps its own row while a folded turn hides the call's, so it
+/// is never silent; a page card shows no status, so its ask keeps its row.
+pub(super) fn drawn_by_call<V: ItemsView>(this: &V, a: &ApprovalItem) -> bool {
+    hidden_ask(
+        this.items(),
+        a,
+        |key| this.is_expanded(key),
+        this.docks_asks(&a.id),
+    )
+}
+
+/// [`drawn_by_call`] for `items`, given which fold keys are open and whether the dock holds `a`.
+pub(super) fn hidden_ask(
+    items: &super::thread_model::Items,
+    a: &ApprovalItem,
+    open: impl Fn(&str) -> bool,
+    docked: bool,
+) -> bool {
+    use super::timeline_fold::{fold_key, folded_by};
+    let Some(ci) = super::shell_card::call_of(items, a) else {
+        return false;
+    };
+    let Item::Tool(call) = &items[ci] else {
+        return false;
+    };
+    let call_shown = folded_by(items, ci).is_none_or(|done| open(&fold_key(items, done)));
+    (call_shown || a.rule.is_none())
+        && super::html_card::page_of(call).is_none()
+        && (a.decision.is_some() || docked)
+}
 
 /// What a request's row says it touches: a file change's path relative to the thread's folder (`~/…` outside it),
 /// anything else as asked.

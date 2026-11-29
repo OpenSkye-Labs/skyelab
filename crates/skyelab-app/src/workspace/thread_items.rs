@@ -281,11 +281,7 @@ fn render_row<V: ItemsView>(
         Item::Approval(a) if a.tool == skyelab_agent::PLAN_TOOL => {
             column(ask_cards::render_plan(this, a, window, cx))
         }
-        // Its call's row says what it waits for or what was decided; a pending card stays where it is answered.
-        Item::Approval(a)
-            if super::ask_approval::folded(this.items(), a)
-                && (a.decision.is_some() || this.docks_asks(&a.id)) =>
-        {
+        Item::Approval(a) if super::ask_approval::drawn_by_call(this, a) => {
             div().into_any_element()
         }
         Item::Approval(a) => column(ask_cards::render_approval(this, a, false, cx)),
