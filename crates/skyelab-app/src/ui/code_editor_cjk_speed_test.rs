@@ -5,13 +5,14 @@
 
 use super::code_editor_real_text_test::no_slower;
 
-/// `n` lines that are mostly not ASCII, each holding its own number so no two are alike.
+/// `n` lines that are mostly not ASCII, each holding its own number so no two are alike, short enough not to wrap in
+/// the harness's box (a wrapped line would make the 200-line scroll land short of line 200 in both editors).
 fn wide_lines(n: usize) -> String {
     (0..n)
         .map(|i| match i % 4 {
-            0 => format!("fn 関数{i}(a: u32) -> u32 {{ // 注释 {i}"),
-            1 => format!("    let s = \"日本語のテキスト {i} café naïve ünïcödé\";"),
-            2 => format!("    a + {i} // 你好世界 🙂 {i}"),
+            0 => format!("fn 関数{i}() {{ // 注释"),
+            1 => format!("    \"日本語 {i} café\";"),
+            2 => format!("    // 你好 🙂 {i} ü"),
             _ => format!("}} // 終わり {i}"),
         })
         .collect::<Vec<_>>()

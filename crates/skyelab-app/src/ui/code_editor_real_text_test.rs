@@ -146,6 +146,8 @@ fn timed(engine: Engine, text: &str) -> Run {
         }
         let scrolled = started.elapsed();
         let line_200 = text.match_indices('\n').nth(199).map_or(0, |(i, _)| i + 1);
+        // `bounds_of` takes UTF-16 offsets: the same as bytes only for ASCII.
+        let line_200 = text[..line_200].encode_utf16().count();
         let place = bounds_of(&view, vcx, line_200..line_200 + 1);
         go_to_line(&view, vcx, 5000);
         let started = Instant::now();
@@ -160,7 +162,7 @@ fn timed(engine: Engine, text: &str) -> Run {
     out
 }
 
-fn no_slower(text: &str) {
+pub(super) fn no_slower(text: &str) {
     // The runs alternate, so a burst of load from other tests falls on both editors alike.
     let mut runs: [Vec<Run>; 2] = [Vec::new(), Vec::new()];
     for _ in 0..5 {
