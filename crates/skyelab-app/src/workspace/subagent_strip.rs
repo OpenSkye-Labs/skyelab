@@ -1,6 +1,7 @@
 //! T3's "Waiting on N subagents" strip over the composer: the running delegated children and in-turn subagents by
 //! name, with Details (the thread details card) and Stop (stops them).
 
+use super::super::OpenThread;
 use super::super::Workspace;
 use super::super::layout::ToggleThreadDetails;
 use super::super::subagent::SubagentStatus;
@@ -42,6 +43,29 @@ pub(in crate::workspace) fn waiting_on(
     kids.chain(subagents).collect()
 }
 
+/// T3's line for children waiting on the user: "Subagent needs approval", "2 subagents need input", "… need you"
+/// when their asks differ. `None` while no running child waits on the user.
+pub(in crate::workspace) fn waiting_label(children: &[ChildLink]) -> Option<String> {
+    use super::super::panels::Ask;
+    let asks: Vec<Ask> = asking_children(children).filter_map(|c| c.ask).collect();
+    let approvals = asks.iter().filter(|a| **a == Ask::Approval).count();
+    let need = match approvals {
+        0 => "input",
+        n if n == asks.len() => "approval",
+        _ => "you",
+    };
+    match asks.len() {
+        0 => None,
+        1 => Some(format!("Subagent needs {need}")),
+        n => Some(format!("{n} subagents need {need}")),
+    }
+}
+
+/// Running children waiting on the user's answer.
+fn asking_children(children: &[ChildLink]) -> impl Iterator<Item = &ChildLink> {
+    running_children(children).filter(|c| c.ask.is_some())
+}
+
 fn running_children(children: &[ChildLink]) -> impl Iterator<Item = &ChildLink> {
     children
         .iter()
@@ -67,10 +91,25 @@ impl ThreadView {
             return None;
         }
         let theme = cx.theme();
-        let label = match names.len() {
-            1 => "Waiting on 1 subagent".to_string(),
-            n => format!("Waiting on {n} subagents"),
+        // A child waiting on the user comes first: the parent can't go on until someone answers it there.
+        let needs = waiting_label(&self.children);
+        let asking: Vec<&ChildLink> = asking_children(&self.children).collect();
+        let (label, names, icon) = match needs {
+            Some(needs) => (
+                needs,
+                asking.iter().map(|c| c.title.clone()).collect(),
+                Icon::new(SkyeIcon::TriangleAlert).text_color(ui::ink(theme, theme.warning)),
+            ),
+            None => (
+                match names.len() {
+                    1 => "Waiting on 1 subagent".to_string(),
+                    n => format!("Waiting on {n} subagents"),
+                },
+                names,
+                Icon::new(SkyeIcon::LoaderCircle),
+            ),
         };
+        let open = asking.first().map(|c| (c.id, c.title.clone()));
         let link = |name: &'static str| {
             Button::new(name)
                 .ghost()
@@ -88,7 +127,7 @@ impl ThreadView {
                 .gap_1p5()
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)
-                .child(Icon::new(SkyeIcon::LoaderCircle).size_3p5())
+                .child(icon.size_3p5())
                 .child(
                     div()
                         .flex_shrink_0()
@@ -96,6 +135,19 @@ impl ThreadView {
                         .child(label),
                 )
                 .child(div().min_w_0().truncate().child(names.join(", ")))
+                .children(open.map(|(child, title)| {
+                    div().debug_selector(|| "subagent-strip-open".into()).child(
+                        link("Open")
+                            .accessibility_label(format!("Open {title}"))
+                            .on_click(move |_, window, cx| {
+                                crate::workspace::dispatch(
+                                    Box::new(OpenThread { id: child }),
+                                    window,
+                                    cx,
+                                )
+                            }),
+                    )
+                }))
                 .child(link("Details").on_click(|_, window, cx| {
                     crate::workspace::dispatch(Box::new(ToggleThreadDetails), window, cx)
                 }))

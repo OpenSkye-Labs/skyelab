@@ -475,6 +475,26 @@ pub fn elapsed(ms: i64) -> String {
     }
 }
 
+/// How long a child agent has run, T3's compact form: `12s`, `3m`, `1.5h`, `11h`.
+pub fn elapsed_compact(ms: i64) -> String {
+    let secs = ms.max(0) / 1000;
+    let m = secs / 60;
+    if m < 1 {
+        format!("{secs}s")
+    } else if m < 60 {
+        format!("{m}m")
+    } else if m >= 600 {
+        format!("{}h", m / 60)
+    } else {
+        // One decimal, dropped when whole: 1.5h, 2h.
+        let tenths = m / 6;
+        match tenths % 10 {
+            0 => format!("{}h", tenths / 10),
+            t => format!("{}.{t}h", tenths / 10),
+        }
+    }
+}
+
 /// Milliseconds since the epoch, for [`ago`].
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()

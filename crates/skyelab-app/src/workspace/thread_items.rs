@@ -108,6 +108,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn tool_live(&self, _id: &str) -> bool {
         true
     }
+    /// The title of thread `id` when this thread delegated it (its Lineage), for a delegation row's link.
+    fn child_title(&self, _id: i64) -> Option<SharedString> {
+        None
+    }
     /// Whether an agent process runs: a subagent can outlive its turn (Claude's background tasks), not its agent.
     fn agent_alive(&self) -> bool {
         true
@@ -365,9 +369,23 @@ fn render_row<V: ItemsView>(
 fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> AnyElement {
     let theme = cx.theme();
     let open = this.is_expanded(&tool.id);
-    let summary = tool_summary(tool, this.files_root(), dirs::home_dir().as_deref());
-    let full_path = tool_path(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
+    // SkyeLab's delegation tools read as actions, linking the child (as T3's own tools do).
+    let ours = super::skyelab_tools::row(tool, this.tool_live(&tool.id), |id| this.child_title(id));
+    let summary = match &ours {
+        Some(r) => r
+            .child
+            .as_ref()
+            .map(|c| c.1.to_string())
+            .unwrap_or_default(),
+        None => tool_summary(tool, this.files_root(), dirs::home_dir().as_deref()),
+    };
+    let name: SharedString = ours
+        .as_ref()
+        .map_or(&tool.name, |r| &r.label)
+        .clone()
+        .into();
+    let full_path = tool_path(tool);
     let waits = super::shell_card::waits(this.items(), tool);
     let state = match super::shell_card::call_status(this.items(), tool, live) {
         s if s.is_empty() && tool.is_error => "error".to_owned(),
@@ -386,10 +404,10 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
         .id(SharedString::from(format!("tool-{}", tool.id)))
         .role(gpui::accesskit::Role::Button)
         .aria_label(match (summary.is_empty(), state.is_empty()) {
-            (true, true) => tool.name.clone(),
-            (true, false) => format!("{}, {state}", tool.name),
-            (false, true) => format!("{}: {summary}", tool.name),
-            (false, false) => format!("{}: {summary}, {state}", tool.name),
+            (true, true) => name.to_string(),
+            (true, false) => format!("{name}, {state}"),
+            (false, true) => format!("{name}: {summary}"),
+            (false, false) => format!("{name}: {summary}, {state}"),
         })
         .aria_expanded(open)
         .min_h(px(28.))
@@ -413,7 +431,11 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
             div()
                 .flex_shrink_0()
                 .font_weight(FontWeight::MEDIUM)
-                .child(tool.name.clone()),
+                .child(name.clone()),
+        )
+        .when_some(
+            ours.as_ref().and_then(|r| r.child.clone()),
+            |d, (id, title)| d.child(super::skyelab_tools::child_link(id, title, theme)),
         )
         .child(
             div()
@@ -426,7 +448,7 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
                 .font_family(theme.mono_font_family.clone())
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)
-                .child(summary),
+                .when(ours.is_none(), |d| d.child(summary)),
         )
         .when(!state.is_empty(), |this| {
             this.child(
@@ -478,7 +500,14 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
                     .ml_7()
                     .pt_1()
                     .pb_2()
-                    .child(block("Input", clip(&tool.input)))
+                    .child(block(
+                        "Input",
+                        clip(
+                            ours.as_ref()
+                                .and_then(|r| r.input.as_deref())
+                                .unwrap_or(&tool.input),
+                        ),
+                    ))
                     .children(tool.result.as_deref().map(|r| block("Result", clip(r)))),
             )
         })

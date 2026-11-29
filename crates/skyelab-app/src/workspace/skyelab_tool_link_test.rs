@@ -15,6 +15,22 @@ fn the_start_row_links_its_child_and_a_click_opens_it(cx: &mut TestAppContext) {
         child.is_some()
     });
     let child = child.expect("waited");
+    // The finished turn folds its work under "Worked for …": open it, as a click on that header does.
+    wait_until(cx, "the parent's turn done", |cx| {
+        parent.read_with(cx, |p, _| p.live_status() == crate::ui::Status::Idle)
+    });
+    parent.update(cx, |p, cx| {
+        let items = &p.items;
+        let keys: Vec<String> = (0..items.len())
+            .filter(|&i| matches!(items[i], super::thread_model::Item::Done { .. }))
+            .map(|done| super::timeline_fold::fold_key(items, done))
+            .collect();
+        for key in keys {
+            if !p.is_expanded(&key) {
+                p.toggle_tool(&key, cx);
+            }
+        }
+    });
     let selector: &'static str = Box::leak(format!("tool-child-link-{child}").into_boxed_str());
     wait_until(cx, "the start row's link to the child drawn", |cx| {
         parent.update(cx, |_, cx| cx.notify());

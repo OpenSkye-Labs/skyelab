@@ -9,7 +9,7 @@ use super::{On, Page, is_running};
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
-use crate::ui::{self, Status, TextField};
+use crate::ui::{self, TextField};
 use crate::ui::{TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
 use gpui::Focusable as _;
@@ -405,20 +405,14 @@ impl ThreadView {
     /// A delegated thread: its status dot, title, and how long it has run (or how it ended); opens it.
     pub(super) fn agent_row(&self, c: &ChildLink, on: &On, cx: &App) -> AnyElement {
         let theme = cx.theme();
-        let trailing = if is_running(c.status) {
-            ui::ago(ui::now_ms(), c.started_ms)
-        } else {
-            match c.status.badge() {
-                Some((_, word)) => word.to_owned(),
-                None if c.status == Status::Idle => "Idle".to_owned(),
-                None => "Stopped".to_owned(),
-            }
-        };
+        let trailing = super::lineage_trailing(c, ui::now_ms());
         let id = c.id;
         h_flex()
             .id(SharedString::from(format!("details-agent-{id}")))
             .role(gpui::accesskit::Role::Button)
             .aria_label(format!("{}, {trailing}", c.title))
+            // The row truncates the title; T3 shows the whole one on hover.
+            .tooltip(ui::Tooltip::text(c.title.clone()))
             .h(ui::ROW_H)
             .px_2p5()
             .gap_2p5()

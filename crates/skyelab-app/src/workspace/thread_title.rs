@@ -110,10 +110,32 @@ impl ThreadView {
             .filter(|i| matches!(i, Item::Done { .. }))
             .count()
             == 1;
+        if first {
+            self.name_thread(cx);
+        }
+    }
+
+    /// A delegated child's agent is up: it is named now, from its prompt, so its parent's Lineage and "Waiting on"
+    /// line tell running children apart (T3 names a thread from its first message). The call after its first turn
+    /// then finds the title taken and makes none.
+    pub(in crate::workspace) fn title_child_at_start(&mut self, cx: &mut Context<Self>) {
+        let delegated = self
+            .thread
+            .as_ref()
+            .is_some_and(|t| t.parent_thread_id.is_some());
+        let turned = self.items.iter().any(|i| matches!(i, Item::Done { .. }));
+        if delegated && !turned {
+            self.name_thread(cx);
+        }
+    }
+
+    /// Names the thread under its own account unless its title isn't the prompt's any more (Settings → Threads
+    /// permitting).
+    fn name_thread(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.thread.as_ref().map(|t| t.id) else {
             return;
         };
-        if !first || !super::prefs::get(cx).generate_titles {
+        if !super::prefs::get(cx).generate_titles {
             return;
         }
         let (store, bins) = (

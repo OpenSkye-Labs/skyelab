@@ -41,11 +41,15 @@ fn a_child_waiting_on_approval_shows_on_its_parent(cx: &mut TestAppContext) {
     });
     let child = parent.read_with(cx, |p, _| p.children[0].id);
     ws.read_with(cx, |ws, _| {
-        assert!(ws.notices.iter().any(|n| n.as_ref() == format!("thread {child}")), "the child tells the user");
         assert!(
-            !ws.notices.iter().any(|n| n.as_ref() == format!("thread {parent_id}")),
-            "the parent fires no approval notice of its own"
+            ws.notices.iter().any(|n| n.as_ref() == format!("thread {child}")),
+            "the child tells the user: {:?}",
+            ws.notices
         );
+    });
+    // The parent's own row signature, which fires "Approval needed", has no ask: only the child's notice goes out.
+    parent.read_with(cx, |p, _| {
+        assert!(!super::thread_rows::row_sig(p).asks(), "the parent fires no approval notice of its own");
     });
     // Open in the strip shows the child waiting on the user.
     wait_until(cx, "the strip's Open drawn", |cx| {

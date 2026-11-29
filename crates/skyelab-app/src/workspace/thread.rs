@@ -234,6 +234,7 @@ impl ThreadView {
                             status: crate::ui::Status::parse(&t.status),
                             started_ms: t.created_at,
                             title: t.title.into(),
+                            ask: None,
                         })
                         .collect();
                     let rows = lock(&store)?.events_since(id, 0)?;

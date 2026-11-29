@@ -156,6 +156,9 @@ impl ThreadView {
                         this.resumed_prompt = None;
                     }
                     this.push(&record, cx);
+                    if matches!(record, Record::Agent(Event::Init { .. })) {
+                        this.title_child_at_start(cx);
+                    }
                     if let Record::Agent(Event::Permission { id, tool, input }) = &record {
                         this.auto_allow(id, tool, input, cx);
                     }
@@ -216,26 +219,6 @@ impl ThreadView {
                 });
             }
             let _ = this.update(cx, |this, cx| this.ended(launch, cx));
-        }));
-    }
-
-    /// A turn ended: its checkpoint is queued behind earlier sends, and before the next turn's starting one. Changes
-    /// tabs refresh once it is taken.
-    fn checkpoint_turn_end(&mut self, cx: &mut Context<Self>) {
-        let Some(t) = &self.thread else { return };
-        let (cwd, key) = (t.cwd.clone(), crate::workspace::thread_checkpoints::key(t));
-        let prev = self.send_chain.take();
-        let work = cx.background_executor().clone();
-        self.send_chain = Some(cx.spawn(async move |this, cx| {
-            if let Some(prev) = prev {
-                prev.await;
-            }
-            work.spawn(async move { crate::workspace::thread_checkpoints::after_turn(&cwd, &key) })
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                this.load_turn_files(cx);
-                cx.emit(ThreadViewEvent::FilesChanged)
-            });
         }));
     }
 
