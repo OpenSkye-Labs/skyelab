@@ -31,6 +31,9 @@ Part of [kit.md](kit.md).
   compare it with the engine's public outputs (rendered text, the source map of every byte, code blocks, table data,
   custom blocks) over `tests/fixtures/markdown/`, whole, chunk by chunk and with several chunks per parse. A new
   corpus file joins both tests by being there; put an input the model gets wrong there first.
+- A `TextViewState` that was never drawn parses without its view's extensions (mermaid's block parser), and its
+  first draw reparses the whole text: draw a fresh state once before streaming into it in a test, or the stream is
+  parsed without the parser and the final read sees a whole parse, not the streamed one.
 - The engine calls its code block and table hooks on more than one pass of a draw: a test collecting them keeps the
   first of each block (by address or source span), never "the first N".
 - `append` reparses only from the last top-level block's start, as the engine does. So a reference whose definition
