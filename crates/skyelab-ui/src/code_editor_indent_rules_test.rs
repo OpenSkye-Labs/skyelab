@@ -3,9 +3,9 @@
 //! colon in Python), a level less before a closer in Python; and a bracket pair splits only for the language's own
 //! brackets (none in plain text, no parentheses in JSON).
 
-use super::text_area_harness::to_end;
 use super::code_editor_harness::cmd;
 use super::code_editor_steps::{keys, same, spec};
+use super::text_area_harness::to_end;
 use gpui::TestAppContext;
 
 #[gpui::test]

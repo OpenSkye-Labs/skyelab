@@ -31,7 +31,7 @@ pub use checkpoint::{
     rewind,
 };
 pub use clone::{clone, clone_config_args, init};
-pub use commit::{commit, snapshot_tree};
+pub use commit::{commit, operation_in_progress, snapshot_tree, tree_changes};
 pub use diff::{
     Against, FileDiff, Hunk, Line, MAX_FILE_LINES, MAX_TOTAL_LINES, diff, diff_merge_base,
     diff_stat, diff_trees, diff_with,

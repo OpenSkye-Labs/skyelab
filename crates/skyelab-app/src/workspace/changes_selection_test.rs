@@ -1,4 +1,4 @@
-//! Looking at a turn keeps the files ticked for the working tree's commit: an empty selection means "commit all",
+//! Looking at a turn keeps the files ticked for the working tree's commit: an empty selection means "the tracked changes",
 //! so a turn's file list must never clear it.
 
 use super::changes_model::Scope;
@@ -33,9 +33,7 @@ fn a_turn_scope_keeps_the_commit_selection(cx: &mut TestAppContext) {
         })
     });
     let mine = PathBuf::from("mine.txt");
-    changes.update(cx, |c, _| {
-        c.selected.insert(mine.clone());
-    });
+    changes.update(cx, |c, cx| c.toggle_tick(mine.clone(), cx));
     changes.update(cx, |c, cx| c.set_scope(Scope::Turn(1), cx));
     wait_until(cx, "turn 1 listed", |cx| {
         changes.read_with(cx, |c, _| {

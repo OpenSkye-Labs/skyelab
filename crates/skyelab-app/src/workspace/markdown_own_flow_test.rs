@@ -17,10 +17,9 @@ const M: &str = "ctrl";
 /// An 10 x 40 px PNG.
 const TALL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAoCAIAAABINPzXAAAAGUlEQVR42mPQqDiBBzGMSo9Kj0qPSg81aQColzKfFCZ4CQAAAABJRU5ErkJggg==";
 
-fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
+fn view(cx: &mut TestAppContext) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
-    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 
@@ -50,7 +49,7 @@ fn ours_flowed(cx: &mut VisualTestContext) -> bool {
 
 /// Clicks `dx` px into the reply's first line and returns the URL that opened.
 fn open_at(text: &str, dx: f32, cx: &mut TestAppContext) -> Option<String> {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, text);
     assert!(ours_flowed(cx), "ours drew {text:?} as a flow");
     let b = cx.debug_bounds("reply-text").expect("a reply drawn");
@@ -105,7 +104,7 @@ fn a_linked_image_opens(cx: &mut TestAppContext) {
 /// A `data:` image among text loads and draws at its own size, after the chip before it.
 #[gpui::test]
 fn an_image_among_text_draws_at_its_size(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(
         &one,
         cx,
@@ -145,10 +144,10 @@ fn find_quads(cx: &mut VisualTestContext) -> Vec<String> {
 fn find_marks_across_chips_paint_as_the_engine_does(cx: &mut TestAppContext) {
     let text = "a `needle` chip, a **needle** after `x`, and `nee`dle split\n\n- `needle`";
     let mut found = Vec::new();
-    for on in [false, true] {
-        let (one, cx) = view(cx, on);
+    {
+        let (one, cx) = view(cx);
         show(&one, cx, text);
-        assert_eq!(ours_flowed(cx), on);
+        assert!(ours_flowed(cx));
         one.view
             .update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
         cx.simulate_keystrokes(&format!("{M}-f"));
@@ -160,8 +159,9 @@ fn find_marks_across_chips_paint_as_the_engine_does(cx: &mut TestAppContext) {
     }
     assert!(
         found[0].len() >= 5,
-        "the engine marks each match, the split one in two: {:?}",
+        "ours marks each match, the split one in two: {:?}",
         found[0]
     );
-    assert_eq!(found[1], found[0], "ours paints the same marks");
+    super::markdown_draw_test::freeze("find marks", &found[0]);
+    super::markdown_draw_test::finish_frozen();
 }

@@ -7,11 +7,11 @@ use gpui::{
     VisualTestContext, Window, accesskit, div, px,
 };
 
-#[path = "test_support_reference.rs"]
-pub mod reference;
+#[path = "test_frozen.rs"]
+pub mod frozen;
 #[path = "test_snapshot.rs"]
 mod snapshot;
-pub use snapshot::{ElementSnapshot, Observed, Registration, snapshots};
+pub use snapshot::{ElementSnapshot, Observed, Registration, find, snapshots};
 
 /// gpui-component's init, the bundled themes and the kit's keys: what a kit test window needs.
 pub fn setup(cx: &mut TestAppContext) {

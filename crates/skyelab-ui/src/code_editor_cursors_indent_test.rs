@@ -2,11 +2,11 @@
 //! code editor: carets alone indent at each caret and outdent each line once; any selection, or the block keys, make
 //! it whole lines over every selection's lines; nothing is merged after.
 
-use super::text_area_harness::redo;
 use super::code_editor_cursor_steps::{Act, carets, click, keys, step};
 use super::code_editor_cursors::same;
 use super::code_editor_harness::cmd;
 use super::code_editor_steps::{Step, spec};
+use super::text_area_harness::redo;
 use gpui::TestAppContext;
 
 const TEXT: &str = "fn a() {\nlet x = 1;\n    let y = 2;\n      z;\n}\n";

@@ -1,9 +1,9 @@
 //! Own UI kit, stage 6d-1, review findings: each test is the input a reviewer found to break the code editor.
 
-use super::text_area_harness::redo;
 use super::code_editor_harness::{
     Engine, Spec, box_bounds, cmd, code_lines, open, ours, selection, value,
 };
+use super::text_area_harness::redo;
 use gpui::{
     EntityInputHandler as _, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext,
     TouchPhase, VisualTestContext, point,
@@ -30,7 +30,11 @@ fn indenting_a_whole_file_near_2_mib_keeps_all_of_it(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes(&format!("{} {}", cmd("a"), cmd("]")));
     vcx.run_until_parked();
     let after = value(&view, vcx);
-    assert_eq!(after.len(), text.len() + 2 * 700_001, "indent truncated the file");
+    assert_eq!(
+        after.len(),
+        text.len() + 2 * 700_001,
+        "indent truncated the file"
+    );
 }
 
 #[gpui::test]
@@ -40,7 +44,10 @@ fn down_after_scrolling_the_caret_away_moves_from_the_caret(cx: &mut TestAppCont
     for _ in 0..5 {
         wheel_down(vcx, 40.);
     }
-    assert!(input.read_with(vcx, |i, _| i.drawn_lines().start) > 50, "the wheel scrolled");
+    assert!(
+        input.read_with(vcx, |i, _| i.drawn_lines().start) > 50,
+        "the wheel scrolled"
+    );
     vcx.simulate_keystrokes("down");
     vcx.run_until_parked();
     let line = input.read_with(vcx, |i, _| i.cursor_line());
@@ -77,7 +84,11 @@ fn shift_enter_keeps_the_indent(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx, Spec::new(Engine::Ours, "    foo"));
     vcx.simulate_keystrokes("end shift-enter x");
     vcx.run_until_parked();
-    assert_eq!(value(&view, vcx), "    foo\n    x", "shift-enter dropped the indent");
+    assert_eq!(
+        value(&view, vcx),
+        "    foo\n    x",
+        "shift-enter dropped the indent"
+    );
 }
 
 #[gpui::test]
@@ -91,5 +102,8 @@ fn a_text_area_answers_the_input_method_right_after_typing(cx: &mut TestAppConte
             i.bounds_for_range(4..4, gpui::Bounds::default(), window, cx)
         })
     });
-    assert!(answer.is_some(), "no box for the caret before the next frame");
+    assert!(
+        answer.is_some(),
+        "no box for the caret before the next frame"
+    );
 }

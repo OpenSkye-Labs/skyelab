@@ -1,6 +1,5 @@
 //! Own UI kit, stage 8g-1: the window the selection tests share. A page is built by a closure, inside a window built
-//! the way SkyeLab builds every window (`ui::window_root`, 14 px rem), and holds text on our engine (`ours`) or on
-//! gpui-base's (`theirs_at`, the parity test's reference until 8j), never both since 8g-2.
+//! the way SkyeLab builds every window (`ui::window_root`, 14 px rem), and holds text on our engine (`ours`).
 
 use crate as ui;
 use gpui::{
@@ -75,15 +74,6 @@ pub(super) fn ours(id: &'static str, text: &'static str) -> AnyElement {
         .into_any_element()
 }
 
-/// `text` on gpui-base's engine at `order` in its document, as the app's gpui-base users set it: without one,
-/// gpui-base joins a copy of several texts in no fixed order.
-pub(super) fn theirs_at(order: u64, id: &'static str, text: &'static str) -> AnyElement {
-    div()
-        .debug_selector(move || id.into())
-        .child(gpui_base::SelectableText::new(id, text).document_order(order))
-        .into_any_element()
-}
-
 /// A page of `items` in a column, 360 px wide, as the app's text sits.
 pub(super) fn column(items: Vec<AnyElement>) -> AnyElement {
     div()
@@ -146,10 +136,6 @@ pub(super) fn copy(vcx: &mut VisualTestContext) -> String {
     vcx.simulate_keystrokes("secondary-c");
     vcx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()))
         .unwrap_or_default()
-}
-
-pub(super) fn theirs_selected(vcx: &mut VisualTestContext) -> String {
-    vcx.update(gpui_base::TextSelection::selected_text)
 }
 
 pub(super) fn ours_selected(vcx: &mut VisualTestContext) -> String {

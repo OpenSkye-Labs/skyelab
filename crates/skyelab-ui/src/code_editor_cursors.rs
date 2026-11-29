@@ -1,9 +1,9 @@
-//! Own UI kit, stage 6d-2b: reads every selection of a code editor after a run of steps. gpui-component's editor
-//! makes public only its primary selection, so both editors are compared by one reading of what they show: the
-//! primary, the caret of every selection (from the painted frame), what Copy puts on the clipboard, and the text
-//! after a marker is typed at every cursor (in a fresh run of the same steps, so nothing typed leaks into the next
-//! step). Ours gives the same reading from its own selections, by theirs' rules (Copy in text order, typing merges
-//! first). Where the reading pins down one set of selections, the sets are compared too.
+//! Own UI kit, stage 6d-2b: reads every selection of a code editor after a run of steps, as the reference editor
+//! frozen in stage 8j-1 was read (it made public only its primary selection): the primary, the caret of every
+//! selection (from the painted frame), what Copy puts on the clipboard, and the text after a marker is typed at every
+//! cursor (in a fresh run of the same steps, so nothing typed leaks into the next step). Ours gives the same reading
+//! from its own selections, by the reference's rules (Copy in text order, typing merges first). The selections are
+//! also probed the reference's way ([`probed`]): where that pins one set down, the set is frozen too.
 
 use super::code_editor_cursor_steps::{Act, run_act};
 use super::code_editor_harness::{
@@ -47,29 +47,38 @@ pub(super) fn seen(cx: &mut TestAppContext, spec: &Spec, engine: Engine, steps: 
     for step in steps {
         run_act(&view, vcx, step);
     }
-    match engine {
-        Engine::Ours => ours(&view, vcx, editable),
-        Engine::Theirs => theirs(&view, vcx),
-    }
+    let Engine::Ours = engine;
+    ours(&view, vcx, editable)
 }
 
-/// Runs `steps` in both editors and fails at the first step after which the readings differ, or the selections
-/// where theirs are known.
+/// The selections after `steps`, probed the way the reference's were (Copy, then a typed marker), `None` where that
+/// doesn't pin one set down.
+fn probed_cursors(cx: &mut TestAppContext, spec: &Spec, steps: &[Act]) -> Option<Cursors> {
+    let (view, vcx) = open(cx, spec.clone());
+    for step in steps {
+        run_act(&view, vcx, step);
+    }
+    probed(&view, vcx).cursors
+}
+
+/// Runs `steps` in our editor and fails at the first step after which the reading, or the probed selections, differ
+/// from the frozen reference's.
 pub(super) fn same(cx: &mut TestAppContext, spec: &Spec, steps: &[Act]) {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for i in 0..steps.len() {
-        let theirs = seen(cx, spec, Engine::Theirs, &steps[..=i]);
         let ours = seen(cx, spec, Engine::Ours, &steps[..=i]);
-        let at = || {
-            format!(
-                "after step {i} ({:?}) of {steps:?} in {:?}",
-                steps[i], spec.text
-            )
-        };
-        assert_eq!(ours.reading, theirs.reading, "{}", at());
-        if let Some(t) = &theirs.cursors {
-            assert_eq!(ours.cursors.as_ref(), Some(t), "{}", at());
+        record.check(
+            format!("{i} {:?} reading", steps[i]),
+            format!("{:?}", ours.reading),
+        );
+        let probed = probed_cursors(cx, spec, &steps[..=i]);
+        record.check(format!("{i} {:?} cursors", steps[i]), format!("{probed:?}"));
+        // Where the probe pins one set down, it is the set our editor really holds.
+        if probed.is_some() {
+            assert_eq!(ours.cursors, probed, "after step {i} ({:?})", steps[i]);
         }
     }
+    record.finish();
 }
 
 /// The primary, then the rest by start (ties keep their order).
@@ -86,7 +95,6 @@ fn ours(view: &Entity<Host>, vcx: &mut VisualTestContext, editable: bool) -> See
     let primary = selection(view, vcx);
     let all = view.read_with(vcx, |h, cx| match &h.field {
         Field::Ours(i) => i.read(cx).selections(),
-        Field::Theirs(_) => unreachable!("our editor"),
     });
     assert_eq!(all[0], primary, "the primary comes first");
     let mut reading = reading_of(&text, &all, editable);
@@ -186,16 +194,19 @@ fn painted_heads(view: &Entity<Host>, vcx: &mut VisualTestContext, text: &str) -
                 .filter(|s| (s.1 - x).abs() <= 1.5);
             near.unwrap_or_else(|| {
                 let row: Vec<_> = stops.iter().filter(|s| s.2 <= y && y <= s.3).collect();
-                panic!("no offset under the caret at {x},{y} in {text:?}; stops on its row: {row:?}")
+                panic!(
+                    "no offset under the caret at {x},{y} in {text:?}; stops on its row: {row:?}"
+                )
             })
-                .0
+            .0
         })
         .collect();
     heads.sort_unstable();
     heads
 }
 
-fn theirs(view: &Entity<Host>, vcx: &mut VisualTestContext) -> Seen {
+/// Reads an editor the way the reference was read: no access to its selections but the primary.
+pub(super) fn probed(view: &Entity<Host>, vcx: &mut VisualTestContext) -> Seen {
     let text = value(view, vcx);
     let primary = selection(view, vcx);
     let heads = painted_heads(view, vcx, &text);

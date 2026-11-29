@@ -61,10 +61,6 @@ pub(super) fn markdown<V: ItemsView>(
         cx.entity().downgrade(),
         root.map(std::path::Path::to_path_buf),
     );
-    #[cfg(test)]
-    if markdown::engine::in_timeline(cx) {
-        return engine_reply(&id, &text, live, find, on_link, window, cx);
-    }
     // A state kept by the element, so find can mark words in it and a streamed reply grows in place.
     let state = window.use_keyed_state(SharedString::from(format!("{id}/text")), cx, |_, cx| {
         TextViewState::markdown(&text, cx)
@@ -79,36 +75,6 @@ pub(super) fn markdown<V: ItemsView>(
         .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render)
         .code_block_actions(|block, _, _| code_copy(block.code()))
         .table_actions(super::table_copy::actions)
-        .on_link_click(on_link)
-        .into_any_element()
-}
-
-/// The reply drawn by gpui-base's engine, as the timeline did before 7d-2, for tests comparing ours with it.
-#[cfg(test)]
-fn engine_reply<V: ItemsView>(
-    id: &gpui::ElementId,
-    text: &SharedString,
-    live: bool,
-    find: Option<(&str, Option<usize>)>,
-    on_link: impl Fn(&SharedString, &gpui::ClickEvent, &mut gpui::Window, &mut gpui::App)
-    + Send
-    + Sync
-    + 'static,
-    window: &mut gpui::Window,
-    cx: &mut Context<V>,
-) -> gpui::AnyElement {
-    use markdown::engine;
-    let key = SharedString::from(format!("{id}/engine-text"));
-    let state = window.use_keyed_state(key, cx, |_, cx| engine::TextViewState::markdown(text, cx));
-    state.update(cx, |s, cx| s.set_text(text, cx));
-    super::find_marks::mark_words_engine(&state, find, window, cx);
-    engine::TextView::new(&state)
-        .selectable(true)
-        .motion(engine::stream_fade(live))
-        .markdown_block_parser(super::mermaid::parse_engine)
-        .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render_engine)
-        .code_block_actions(|block, _, _| code_copy(block.code()))
-        .table_actions(super::table_copy::actions_engine)
         .on_link_click(on_link)
         .into_any_element()
 }

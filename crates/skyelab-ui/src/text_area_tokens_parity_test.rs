@@ -1,13 +1,13 @@
 //! Own UI kit, stage 6c-1 (.agent/plans/2026-11-29-own-ui-kit-composer-6c1.md), criterion 3: our chips edit and move
-//! exactly as gpui-base's inline tokens did. The same steps run in a window of each, and the value, the selection
-//! and the chips' ranges after every step must be equal. Mouse steps use the window points theirs drew its chips
-//! at, so a chip ours places elsewhere fails too.
+//! exactly as the reference inline tokens did: the value, the selection and the chips' ranges after every step are
+//! frozen in `tests/frozen/` (stage 8j). Mouse steps press where our field draws its chips.
 
 use super::text_area_harness::redo;
 use super::text_area_harness::{cmd, to_start, word};
 use super::text_area_tokens_harness::{
     Area, Chip, Engine, Spec, chips, open, select, selection, value,
 };
+use crate::test_support::frozen::Record;
 use gpui::{
     ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, Point, TestAppContext, VisualTestContext, point, px,
@@ -98,36 +98,30 @@ fn drag(vcx: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>) {
 }
 
 type State = (String, (usize, usize), Vec<Chip>);
-/// Where a mouse step pressed (and, for a drag, let go).
-type Points = (Point<Pixels>, Point<Pixels>);
 
 fn state(view: &Entity<Area>, vcx: &mut VisualTestContext) -> State {
     vcx.run_until_parked();
     (value(view, vcx), selection(view, vcx), chips(view, vcx))
 }
 
-/// Runs `steps` on a field of `engine`; returns the state after each. Theirs fills `points` with the window points
-/// of its mouse steps, ours replays them.
-fn run(
-    cx: &mut TestAppContext,
-    engine: Engine,
-    steps: &[Step],
-    points: &mut Vec<Points>,
-) -> Vec<State> {
-    let (view, vcx) = open(cx, Spec::new(engine, TEXT, &CHIPS));
-    if engine == Engine::Theirs {
-        assert_eq!(chips(&view, vcx).len(), 3, "theirs holds the chips");
-    }
-    let mut used = 0;
+/// Runs `steps` on our field; returns the state after each.
+/// Runs `steps` on our field. Mouse steps press where the reference's layout put them (`point <k>` in the record),
+/// so a chip of ours drawn elsewhere fails.
+fn run(cx: &mut TestAppContext, steps: &[Step], record: &mut Record) -> Vec<State> {
+    let (view, vcx) = open(cx, Spec::new(Engine::Ours, TEXT, &CHIPS));
+    assert_eq!(chips(&view, vcx).len(), 3, "the field holds the chips");
     let mut out = Vec::new();
+    let mut mouse = 0;
+    let mut recorded = |ours: (Point<Pixels>, Point<Pixels>)| {
+        let xy = |p: Point<Pixels>| format!("{} {}", f32::from(p.x), f32::from(p.y));
+        let n = record.replay(format!("point {mouse}"), || {
+            format!("{} {}", xy(ours.0), xy(ours.1))
+        });
+        mouse += 1;
+        let at = |x: f64, y: f64| point(px(x as f32), px(y as f32));
+        (at(n[0], n[1]), at(n[2], n[3]))
+    };
     for step in steps {
-        let mut take = |vcx: &mut VisualTestContext, make: &dyn Fn(&mut VisualTestContext) -> Points| {
-            if engine == Engine::Theirs {
-                points.push(make(vcx));
-            }
-            used += 1;
-            points[used - 1]
-        };
         match step {
             Step::Keys(k) => vcx.simulate_keystrokes(k),
             Step::Select(r) => select(&view, vcx, r.clone()),
@@ -141,11 +135,13 @@ fn run(
                 clicks,
                 shift,
             } => {
-                let (at, _) = take(vcx, &|vcx| (chip_point(vcx, *chip, *frac), Point::default()));
+                let ours = (chip_point(vcx, *chip, *frac), Point::default());
+                let (at, _) = recorded(ours);
                 press(vcx, at, *clicks, *shift);
             }
             Step::DragTo(chip) => {
-                let (from, to) = take(vcx, &|vcx| (first_char(vcx), chip_point(vcx, *chip, 0.5)));
+                let ours = (first_char(vcx), chip_point(vcx, *chip, 0.5));
+                let (from, to) = recorded(ours);
                 drag(vcx, from, to);
             }
         }
@@ -216,10 +212,10 @@ fn keys_and_mouse_on_chips_match_gpui_base(cx: &mut TestAppContext) {
             shift: true,
         },
     ];
-    let mut points = Vec::new();
-    let theirs = run(cx, Engine::Theirs, &steps, &mut points);
-    let ours = run(cx, Engine::Ours, &steps, &mut points);
-    for ((step, t), o) in steps.iter().zip(&theirs).zip(&ours) {
-        assert_eq!(o, t, "after {step:?}");
+    let mut record = Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    let ours = run(cx, &steps, &mut record);
+    for (i, (step, o)) in steps.iter().zip(&ours).enumerate() {
+        record.check(format!("{i} {step:?}"), format!("{o:?}"));
     }
+    record.finish();
 }

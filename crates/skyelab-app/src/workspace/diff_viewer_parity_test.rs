@@ -1,7 +1,7 @@
 //! Own UI kit, stage 8g-2, criterion 1: the diff viewer on our selection (`ui::selection`) selects, paints, copies
-//! and exposes what it did on gpui-base's (`DiffViewer::reference_engine`, kept for this test until 8j), row by row.
-//! Each row runs the same gestures on both, each in a window of its own, and compares the copied text, the painted
-//! selection of every line in view, the first line in view and the a11y tree.
+//! and exposes what it did on gpui-base's, row by row. Each row runs its gestures in a window of its own and checks
+//! the copied text, the painted selection of every line in view, the first line in view and the a11y tree against
+//! what gpui-base's did (frozen records since 8j-1).
 
 use super::changes_model::LineKind;
 use super::diff_view::Line;
@@ -11,7 +11,7 @@ use gpui::{
     AppContext as _, ClipboardItem, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
     VisualTestContext, point, px, size,
 };
-use crate::ui::test_support::reference::snapshots;
+use crate::ui::test_support::snapshots;
 use std::time::Duration;
 
 const COPY: &str = if cfg!(target_os = "macos") {
@@ -241,11 +241,7 @@ const ROWS: &[(&str, bool, &[Step])] = &[
     ),
 ];
 
-fn open(
-    cx: &mut TestAppContext,
-    lines: Vec<Line>,
-    ours: bool,
-) -> (Entity<DiffViewer>, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext, lines: Vec<Line>) -> (Entity<DiffViewer>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
@@ -253,10 +249,7 @@ fn open(
         super::diff_viewer::bind_keys(cx);
     });
     let v = cx.update(|cx| {
-        cx.new(|cx| match ours {
-            true => DiffViewer::new("/r/src/big.rs", lines, Vec::new(), cx),
-            false => DiffViewer::reference_engine("/r/src/big.rs", lines, Vec::new(), cx),
-        })
+        cx.new(|cx| DiffViewer::new("/r/src/big.rs", lines, Vec::new(), cx))
     });
     let content = v.clone();
     let (_, vcx) =
@@ -471,8 +464,8 @@ struct Reading {
     tree: Vec<String>,
 }
 
-fn reading(cx: &mut TestAppContext, long_diff: bool, steps: &[Step], ours: bool) -> Reading {
-    let (v, vcx) = open(cx, if long_diff { long() } else { short() }, ours);
+fn reading(cx: &mut TestAppContext, long_diff: bool, steps: &[Step]) -> Reading {
+    let (v, vcx) = open(cx, if long_diff { long() } else { short() });
     run(vcx, &v, steps);
     let first = first_in_view(vcx);
     let painted = painted(vcx, &v, 2_000);
@@ -487,71 +480,27 @@ fn reading(cx: &mut TestAppContext, long_diff: bool, steps: &[Step], ours: bool)
 
 #[gpui::test]
 fn every_row_selects_paints_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
-    let mut differ = Vec::new();
     for (name, long_diff, steps) in ROWS {
-        let theirs = reading(cx, *long_diff, steps, false);
-        let ours = reading(cx, *long_diff, steps, true);
-        if ours != theirs {
-            differ.push(format!("{name}:\n  ours   {ours:?}\n  theirs {theirs:?}"));
-        }
+        let ours = reading(cx, *long_diff, steps);
+        super::markdown_draw_test::freeze(name, &ours);
     }
-    assert!(
-        differ.is_empty(),
-        "{} rows differ:\n{}",
-        differ.len(),
-        differ.join("\n")
-    );
+    super::markdown_draw_test::finish_frozen();
 }
 
-/// Each side runs the engine it says: after a drag, gpui-base's selection holds the reference's text and ours
-/// holds ours, never the other way round (a `reference_engine` that built ours would make every row match).
-#[gpui::test]
-fn each_side_runs_its_own_engine(cx: &mut TestAppContext) {
-    for ours in [false, true] {
-        let (v, vcx) = open(cx, long(), ours);
-        run(vcx, &v, &[Drag(Text(1, 0.3), Text(4, 0.5))]);
-        let theirs_has = vcx.update(gpui_base::TextSelection::has_selection);
-        let ours_has = vcx.update(ui::selection::has_selection);
-        assert_eq!(
-            (ours_has, theirs_has),
-            (ours, !ours),
-            "ours {ours}: (ours, gpui-base) hold"
-        );
-    }
-}
-
-/// The table is not vacuous: most rows select something on gpui-base.
-#[gpui::test]
-fn the_rows_select_something(cx: &mut TestAppContext) {
-    let selecting = ROWS
-        .iter()
-        .filter(|(_, long_diff, steps)| {
-            reading(cx, *long_diff, steps, false).copied != "nothing copied"
-        })
-        .count();
-    assert!(
-        selecting >= ROWS.len() - 4,
-        "only {selecting} of {} rows selected text",
-        ROWS.len()
-    );
-}
-
-/// The one place ours differs on purpose: a double- or triple-click drag held while the wheel turns. gpui-base reads
-/// the held word again from where it was drawn before the scroll, so its anchor jumps to whatever line now sits
-/// there (the clicked word drops out of the selection); ours keeps the clicked unit. Both ends meet the pointer.
+/// The one place ours differs on purpose: a double- or triple-click drag held while the wheel turns. gpui-base read
+/// the held word again from where it was drawn before the scroll, so its anchor jumped to whatever line then sat
+/// there (the clicked word dropped out of the selection); ours keeps the clicked unit. Both ends meet the pointer
+/// (gpui-base's end, first line and painted lines are frozen records).
 #[gpui::test]
 fn a_multi_click_drag_under_the_wheel_keeps_its_unit(cx: &mut TestAppContext) {
     for (clicks, unit) in [(2, "line_3(a: u8) {}"), (3, "fn line_3(a: u8) {}")] {
         let at = if clicks == 2 { 0.35 } else { 0.5 };
         let steps = [HeldWheel(Text(2, at), Text(3, 0.5), clicks)];
-        let (ours, theirs) = (
-            reading(cx, true, &steps, true),
-            reading(cx, true, &steps, false),
-        );
+        let ours = reading(cx, true, &steps);
         assert!(ours.copied.starts_with(unit), "{clicks} clicks: ours copied {:?}", ours.copied);
-        assert!(!theirs.copied.contains("line_3("), "control: gpui-base's anchor jumps: {:?}", theirs.copied);
         let end = |r: &Reading| r.copied.lines().last().map(|l| l.chars().take(12).collect::<String>());
-        assert_eq!(end(&ours), end(&theirs), "{clicks} clicks: both ends meet the pointer");
-        assert_eq!((ours.first, ours.painted), (theirs.first, theirs.painted));
+        super::markdown_draw_test::freeze(format_args!("{clicks} clicks: the end"), &end(&ours));
+        super::markdown_draw_test::freeze(format_args!("{clicks} clicks: first and painted"), &(ours.first, &ours.painted));
     }
+    super::markdown_draw_test::finish_frozen();
 }

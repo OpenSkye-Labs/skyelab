@@ -1,18 +1,16 @@
-//! Our dock tab bar beside main's on gpui-base's `Tabs`, `Tab` and `ScrollableMask` (`dock_tabs_reference_test.rs`):
-//! the same fixture panels, drawn by our engine under each bar at the app's rem, must match in every state.
+//! Our dock tab bar, on fixture panels drawn by our engine at the app's rem, must be in every state what main's bar
+//! on gpui-base's `Tabs`, `Tab` and `ScrollableMask` was on the same panels (frozen in stage 8j-1, `tests/frozen/`).
 
-use super::dock_tabs_reference_test::RefTabs;
 use super::{
-    BasePanel, DockArea, DockAreaRenderer, DockContext, DockLayout, DockPlacement, Panel,
-    PanelControl, Skin, TabGroupRenderer, panel_handle,
+    BasePanel, DockArea, DockLayout, DockPlacement, Panel, PanelControl, Skin, panel_handle,
 };
 use crate::debug_renders::take_test_count;
-use crate::test_support::reference::snapshots;
+use crate::test_support::snapshots;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels,
-    Point, Render, Role, ScrollDelta, ScrollEvent, Styled as _, TestAppContext, VisualTestContext,
-    Window, div, point, prelude::FluentBuilder as _, px, size,
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
+    IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, Role,
+    ScrollDelta, ScrollEvent, Styled as _, TestAppContext, VisualTestContext, Window, div, point,
+    prelude::FluentBuilder as _, px, size,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -66,26 +64,6 @@ impl Panel for Fix {
     }
     fn title_bar(&self, _: &App) -> bool {
         self.name != "Center"
-    }
-}
-
-struct RefSkin(Rc<Skin>);
-
-impl DockAreaRenderer for RefSkin {
-    fn closed_dock_extent(&self, at: DockPlacement) -> Pixels {
-        self.0.closed_dock_extent(at)
-    }
-    fn render_dock(
-        &self,
-        dock: &DockContext,
-        content: AnyElement,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
-        self.0.render_dock(dock, content, window, cx)
-    }
-    fn tab_group_renderer(&self) -> Rc<dyn TabGroupRenderer> {
-        Rc::new(RefTabs::default())
     }
 }
 
@@ -153,20 +131,13 @@ const ALL: Spec = &[
 ];
 const RIGHT_ONLY: Spec = &[(DockPlacement::Right, &RIGHT, 300.)];
 
-fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a> {
+fn draw<'a>(spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a> {
     let (cover, reached) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
     let mut built = None;
     let (host, vcx) = cx.add_window_view(|window, cx| {
         window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
-        let area = cx.new(|cx| {
-            let skin = Skin::new(cx);
-            let renderer: Rc<dyn DockAreaRenderer> = if reference {
-                Rc::new(RefSkin(skin))
-            } else {
-                skin
-            };
-            DockArea::new("tabs-parity", window, cx).with_renderer(renderer)
-        });
+        let area =
+            cx.new(|cx| DockArea::new("tabs-parity", window, cx).with_renderer(Skin::new(cx)));
         built = Some(area.clone());
         Host {
             area,
@@ -327,8 +298,8 @@ impl Drawn<'_> {
 const LINES_DOWN: ScrollDelta = ScrollDelta::Lines(point(0., -3.));
 const LINES_UP: ScrollDelta = ScrollDelta::Lines(point(0., 3.));
 
-fn scroll_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, Vec<String>)> {
-    let mut d = draw(reference, ALL, cx);
+fn scroll_walk(cx: &mut TestAppContext) -> Vec<(&'static str, Vec<String>)> {
+    let mut d = draw(ALL, cx);
     let mut out = vec![("a first draw", d.frame())];
     d.wheel(OVER_RIGHT, LINES_DOWN);
     out.push(("c 3 lines down", d.frame()));
@@ -369,31 +340,19 @@ fn scroll_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, V
 #[gpui::test]
 fn our_tab_bar_draws_and_scrolls_like_main_s(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
-    let theirs = scroll_walk(true, cx);
-    let ours = scroll_walk(false, cx);
+    let ours = scroll_walk(cx);
     assert!(
-        theirs[0].1.iter().any(|l| l.starts_with("tab ")),
-        "main's bar is in the snapshots"
+        ours[0].1.iter().any(|l| l.starts_with("tab ")),
+        "the bar is in the snapshots"
     );
-    assert_ne!(
-        theirs[0].1, theirs[1].1,
-        "main's bar moves on a plain wheel"
-    );
-    for ((what, t), (_, o)) in theirs.iter().zip(&ours) {
-        let diff: Vec<_> = t
-            .iter()
-            .zip(o)
-            .filter(|(a, b)| a != b)
-            .map(|(a, b)| format!("  main: {a}\n  ours: {b}"))
-            .collect();
-        assert!(
-            t.len() == o.len() && diff.is_empty(),
-            "{what}: {} lines on main, {} on ours\n{}",
-            t.len(),
-            o.len(),
-            diff.join("\n")
-        );
+    assert_ne!(ours[0].1, ours[1].1, "the bar moves on a plain wheel");
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (what, o) in &ours {
+        for (i, line) in o.iter().enumerate() {
+            record.check(format!("{what} {i}"), line);
+        }
     }
+    record.finish();
 }
 
 const KEYS: [&str; 12] = [
@@ -411,8 +370,8 @@ const KEYS: [&str; 12] = [
     "space",
 ];
 
-fn key_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(Option<String>, usize)> {
-    let mut d = draw(reference, RIGHT_ONLY, cx);
+fn key_walk(cx: &mut TestAppContext) -> Vec<(Option<String>, usize)> {
+    let mut d = draw(RIGHT_ONLY, cx);
     d.select("R3");
     // The keys start where a user's do: in the center panel, which is not a tab stop.
     let center = d.panels[0].1.clone();
@@ -429,26 +388,18 @@ fn key_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(Option<String>, us
 #[gpui::test]
 fn our_tab_bar_takes_keys_like_main_s(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
-    let theirs = key_walk(true, cx);
-    let ours = key_walk(false, cx);
-    assert_eq!(
-        theirs[0].0.as_deref(),
-        Some("R3"),
-        "on main, Tab enters on the shown tab"
-    );
-    assert_eq!(
-        theirs[11].1, 6,
-        "on main, Space showed the focused tab (R6)"
-    );
+    let ours = key_walk(cx);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, key) in KEYS.iter().enumerate() {
-        assert_eq!(ours[i], theirs[i], "after {key} (press {})", i + 1);
+        record.check(format!("{i} {key}"), format!("{:?}", ours[i]));
     }
+    record.finish();
 }
 
-fn render_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(String, Vec<u64>)> {
+fn render_walk(cx: &mut TestAppContext) -> Vec<(String, Vec<u64>)> {
     let names: Vec<&'static str> = std::iter::once("Center").chain(RIGHT).collect();
     let counts = |names: &[&'static str]| names.iter().map(|n| take_test_count(n)).collect();
-    let mut d = draw(reference, RIGHT_ONLY, cx);
+    let mut d = draw(RIGHT_ONLY, cx);
     let mut out = vec![("first draw".to_owned(), counts(&names))];
     d.select("R7");
     out.push(("select R7".into(), counts(&names)));
@@ -475,14 +426,12 @@ fn render_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(String, Vec<u64
 #[gpui::test]
 fn our_tab_bar_renders_no_panel_more_than_main_s(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
-    let theirs = render_walk(true, cx);
-    let ours = render_walk(false, cx);
-    for ((step, t), (_, o)) in theirs.iter().zip(&ours) {
-        for (i, (t, o)) in t.iter().zip(o).enumerate() {
-            assert!(
-                o <= t,
-                "{step}: panel {i} rendered {o} times under ours, {t} under main's"
-            );
+    let ours = render_walk(cx);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (step, o) in &ours {
+        for (i, o) in o.iter().enumerate() {
+            record.check_at_most(format!("{step} panel {i}"), *o);
         }
     }
+    record.finish();
 }

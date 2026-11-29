@@ -129,17 +129,36 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let at = self.offset_at(line, column);
+        self.buffer.move_to(at);
+        self.moved(window, cx);
+    }
+
+    /// The byte offset `column` characters into `line`, both held to the text.
+    fn offset_at(&self, line: usize, column: usize) -> usize {
         let text = self.buffer.text();
         let start = super::code_layout::nth_line_start(text, line)
             .unwrap_or_else(|| text.rfind('\n').map_or(0, |i| i + 1));
         let line_text = super::code_layout::line_at(text, start);
-        let at = start
+        start
             + line_text
                 .char_indices()
                 .nth(column)
-                .map_or(line_text.len(), |(i, _)| i);
+                .map_or(line_text.len(), |(i, _)| i)
+    }
+
+    /// Replaces the text as [`TextInput::set_value`] does, for a file that changed on disk with nothing edited here:
+    /// the caret keeps its line and column (held to the new text) and the view stays where it was.
+    pub fn reload_value(&mut self, value: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (line, column) = self.cursor_position();
+        let y = self.area.as_ref().map(|a| a.scroll.y());
+        self.set_value(value, window, cx);
+        let at = self.offset_at(line, column);
         self.buffer.move_to(at);
-        self.moved(window, cx);
+        if let (Some(area), Some(y)) = (self.area.as_ref(), y) {
+            area.scroll.set_y(y);
+        }
+        self.revealed = Some((self.buffer.anchor(), self.buffer.head()));
     }
 
     /// The caret to the start of `line` (from 0, held to the last), brought into view.

@@ -14,6 +14,7 @@ mod changes_hooks;
 mod changes_model;
 mod changes_open;
 mod changes_publish;
+mod changes_ticks;
 mod changes_tree;
 mod changes_turns;
 mod chat_lane;
@@ -133,8 +134,6 @@ mod cached_workspace;
 mod click;
 mod diff_view;
 mod diff_viewer;
-#[cfg(test)]
-mod diff_viewer_reference;
 mod diff_viewer_select;
 #[cfg(test)]
 mod dock_restore_test;

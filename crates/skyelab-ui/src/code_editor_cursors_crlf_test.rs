@@ -20,5 +20,8 @@ fn a_column_block_past_a_short_crlf_line_keeps_its_width(cx: &mut TestAppContext
     let lf = block(cx, "abcdefgh\nab\nabcdefgh\n");
     assert_ne!(lf[0].0, lf[0].1, "LF control: {lf:?}");
     let crlf = block(cx, "abcdefgh\r\nab\r\nabcdefgh\r\n");
-    assert_ne!(crlf[0].0, crlf[0].1, "CRLF block narrowed to the short row: {crlf:?}");
+    assert_ne!(
+        crlf[0].0, crlf[0].1,
+        "CRLF block narrowed to the short row: {crlf:?}"
+    );
 }

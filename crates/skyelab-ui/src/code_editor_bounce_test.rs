@@ -3,8 +3,8 @@
 //! line deltas (a mouse wheel) only scroll, and a text that fits never bounces. Read as where the first and last
 //! lines are drawn, sampled at the same clock times in both editors.
 
-use super::text_area_harness::to_end;
 use super::code_editor_harness::{Engine, Spec, bounds_of, box_bounds, code_lines, open};
+use super::text_area_harness::to_end;
 use gpui::{
     Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext, TouchPhase, point, px,
 };
@@ -19,7 +19,13 @@ enum Delta {
 }
 
 /// The drawn tops of the first and last lines after each packet and through the return.
-fn samples(cx: &mut TestAppContext, engine: Engine, text: &str, at_end: bool, d: Delta) -> Vec<[Option<f32>; 2]> {
+fn samples(
+    cx: &mut TestAppContext,
+    engine: Engine,
+    text: &str,
+    at_end: bool,
+    d: Delta,
+) -> Vec<[Option<f32>; 2]> {
     let (view, vcx) = open(cx, Spec::new(engine, text));
     if at_end {
         vcx.simulate_keystrokes(to_end());
@@ -47,7 +53,9 @@ fn samples(cx: &mut TestAppContext, engine: Engine, text: &str, at_end: bool, d:
     ];
     for phase in phases {
         let delta = match (d, phase) {
-            (_, TouchPhase::Started | TouchPhase::Ended) => ScrollDelta::Pixels(point(px(0.), px(0.))),
+            (_, TouchPhase::Started | TouchPhase::Ended) => {
+                ScrollDelta::Pixels(point(px(0.), px(0.)))
+            }
             (Delta::Pixels(dy), _) => ScrollDelta::Pixels(point(px(0.), px(dy))),
             (Delta::Lines(dy), _) => ScrollDelta::Lines(point(0., dy)),
         };
@@ -71,11 +79,13 @@ fn samples(cx: &mut TestAppContext, engine: Engine, text: &str, at_end: bool, d:
 }
 
 fn same(cx: &mut TestAppContext, text: &str, at_end: bool, d: Delta) {
-    let theirs = samples(cx, Engine::Theirs, text, at_end, d);
     let ours = samples(cx, Engine::Ours, text, at_end, d);
-    for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
-        assert_eq!(o, t, "sample {i} of {d:?}, at the end {at_end}\nours   {ours:?}\ntheirs {theirs:?}");
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("samples", ours.len().to_string());
+    for (i, o) in ours.iter().enumerate() {
+        record.check(format!("{i}"), format!("{o:?}"));
     }
+    record.finish();
 }
 
 #[gpui::test]

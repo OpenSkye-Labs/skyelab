@@ -1,6 +1,6 @@
-//! Stage 8b: `ui::TestSupportExt` / `ui::test_support::snapshots` read the same facts gpui-base's did. Each case
-//! draws one tree twice in one window, first under gpui-base's `.test_support()`, then under ours, and the two
-//! snapshot lists must match field for field (paths and bounds included). Until 8j deletes gpui-base.
+//! Stage 8b: `ui::TestSupportExt` / `ui::test_support::snapshots` read the same facts gpui-base's did. The corpus
+//! tree is drawn under ours, and its snapshot list must match, field for field (paths and bounds included), what
+//! gpui-base's `.test_support()` read from the same tree (frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::a11y_disabled::a11y_disabled;
 use gpui::{
@@ -11,7 +11,6 @@ use gpui::{
 
 #[derive(Clone, Copy, PartialEq)]
 enum Side {
-    Theirs,
     Ours,
     Neither,
 }
@@ -132,7 +131,6 @@ fn cases() -> Vec<(&'static str, Stateful<Div>)> {
 
 fn observe(side: Side, el: Stateful<Div>) -> AnyElement {
     match side {
-        Side::Theirs => gpui_base::TestSupportExt::test_support(el).into_any_element(),
         Side::Ours => crate::TestSupportExt::test_support(el).into_any_element(),
         Side::Neither => el.into_any_element(),
     }
@@ -145,9 +143,6 @@ impl Render for Rig {
         let focused = |el: Stateful<Div>| -> AnyElement {
             let el = el.role(accesskit::Role::Button).aria_label("Focus me");
             match side {
-                Side::Theirs => gpui_base::TestSupportExt::test_support(el)
-                    .track_focus(&focus)
-                    .into_any_element(),
                 Side::Ours => crate::TestSupportExt::test_support(el)
                     .track_focus(&focus)
                     .into_any_element(),
@@ -173,16 +168,6 @@ impl Render for Rig {
             )
             // The disabled mark wraps the element, as `ui::Pressable` does.
             .child(match side {
-                Side::Theirs => gpui_base::TestSupportExt::test_support(a11y_disabled(
-                    div()
-                        .id("disabled")
-                        .w(px(40.))
-                        .h(px(20.))
-                        .role(accesskit::Role::Button)
-                        .aria_label("Off"),
-                    true,
-                ))
-                .into_any_element(),
                 Side::Ours => crate::TestSupportExt::test_support(a11y_disabled(
                     div()
                         .id("disabled")
@@ -257,10 +242,6 @@ fn ours(vcx: &mut VisualTestContext) -> Vec<String> {
     rows!(vcx.update(|window, _| crate::test_support::snapshots(window)))
 }
 
-fn theirs(vcx: &mut VisualTestContext) -> Vec<String> {
-    rows!(vcx.update(|window, _| gpui_base::test_support::snapshots(window)))
-}
-
 fn draw(vcx: &mut VisualTestContext, rig: &gpui::Entity<Rig>, side: Side) {
     rig.update(vcx, |rig, cx| {
         rig.side = side;
@@ -272,7 +253,7 @@ fn draw(vcx: &mut VisualTestContext, rig: &gpui::Entity<Rig>, side: Side) {
 fn rig(cx: &mut TestAppContext) -> (gpui::Entity<Rig>, &mut VisualTestContext) {
     crate::test_support::setup(cx);
     let (rig, vcx) = cx.add_window_view(|_, cx| Rig {
-        side: Side::Theirs,
+        side: Side::Ours,
         focus: cx.focus_handle(),
     });
     vcx.simulate_resize(gpui::size(px(500.), px(400.)));
@@ -284,20 +265,19 @@ fn rig(cx: &mut TestAppContext) -> (gpui::Entity<Rig>, &mut VisualTestContext) {
 fn ours_reads_every_fact_theirs_does(cx: &mut TestAppContext) {
     let (rig, vcx) = rig(cx);
     let focus = rig.read_with(vcx, |rig, _| rig.focus.clone());
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for focused in [false, true] {
         if focused {
             vcx.update(|window, cx| window.focus(&focus, cx));
         }
-        draw(vcx, &rig, Side::Theirs);
-        let reference = theirs(vcx);
-        assert_eq!(
-            reference.len(),
-            21,
-            "every case is in gpui-base's snapshots: {reference:#?}"
-        );
         draw(vcx, &rig, Side::Ours);
-        assert_eq!(ours(vcx), reference, "focused = {focused}");
+        let rows = ours(vcx);
+        assert_eq!(rows.len(), 21, "every case is in the snapshots: {rows:#?}");
+        for (i, row) in rows.iter().enumerate() {
+            record.check(format!("focused {focused} {i}"), row);
+        }
     }
+    record.finish();
 }
 
 #[gpui::test]
@@ -305,7 +285,6 @@ fn an_element_no_longer_drawn_leaves_the_snapshots(cx: &mut TestAppContext) {
     let (rig, vcx) = rig(cx);
     draw(vcx, &rig, Side::Ours);
     assert!(!ours(vcx).is_empty());
-    assert!(theirs(vcx).is_empty(), "only ours registered this frame");
     draw(vcx, &rig, Side::Neither);
     assert_eq!(
         ours(vcx),

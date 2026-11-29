@@ -4,8 +4,8 @@
 use super::code_editor_cursor_steps::{Act, add_above, add_below, keys, run_act, step};
 use super::code_editor_harness::{Engine, open};
 use super::code_editor_steps::{Step, spec};
-use gpui::{Role, TestAppContext};
 use crate::test_support::snapshots;
+use gpui::{Role, TestAppContext};
 
 const TEXT: &str = "let a = 1;\nlet b = 2;\nlet c = 3;\n";
 
@@ -14,10 +14,7 @@ type Node = (Option<Role>, Option<String>, (usize, usize));
 
 /// The node named "Code": its role and value, the text runs' selection (anchor, focus in characters), and how many
 /// selections the editor holds.
-fn node(
-    cx: &mut TestAppContext,
-    acts: &[Act],
-) -> (Node, usize) {
+fn node(cx: &mut TestAppContext, acts: &[Act]) -> (Node, usize) {
     let mut s = spec("rs", TEXT);
     s.engine = Engine::Ours;
     let (view, vcx) = open(cx, s);

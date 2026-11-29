@@ -24,24 +24,6 @@ pub(super) fn render(node: &MarkdownNode, window: &mut Window, cx: &mut App) -> 
     }
 }
 
-/// [`render`] for gpui-base's engine, which the tests compare ours with.
-#[cfg(test)]
-pub(super) fn render_engine(
-    node: &crate::ui::markdown::engine::MarkdownNode,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    match node.data::<Block>() {
-        Some(block) => card(
-            block,
-            node.source_range().map_or(0, |r| r.start),
-            window,
-            cx,
-        ),
-        None => div().into_any_element(),
-    }
-}
-
 /// The card of `block`, whose fence starts at `at` in the reply's source.
 fn card(block: &Block, at: usize, window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();

@@ -81,7 +81,12 @@ impl ThreadView {
             && !self.turn_running()
             && !self.release.releasing
             && !self.in_delegation()
-            && !holds_work(self.items.get(self.release.from..).unwrap_or_default())
+            && !self.holds_background_work()
+    }
+
+    pub(in crate::workspace) fn holds_background_work(&self) -> bool {
+        self.session.is_some()
+            && holds_work(self.items.get(self.release.from..).unwrap_or_default())
     }
 
     /// A delegated thread, or one with children still live: the other side sends to its running agent

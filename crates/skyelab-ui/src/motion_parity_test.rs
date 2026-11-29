@@ -1,26 +1,14 @@
-//! Acceptance (own UI kit 8a), reference test: our `ui::motion::spring` / `transition` draw what gpui-base's did,
-//! frame by frame, through the paths the app reaches (a run to rest, a retarget mid-flight and back again, a drag with
-//! travel off, a hover reversed mid-fade and reversed again). The 8a `kit_boundaries_test` row allows it; stage 8j
-//! deletes it with gpui-base, and `motion_own_test.rs` keeps the numbers.
+//! Acceptance (own UI kit 8a): our `ui::motion::spring` / `transition` draw what gpui-base's did, frame by frame,
+//! through the paths the app reaches (a run to rest, a retarget mid-flight and back again, a drag with travel off, a
+//! hover reversed mid-fade and reversed again). Theirs is frozen (stage 8j-1, `tests/frozen/`).
 
 use super::motion::{self, Transition};
 use gpui::{Context, IntoElement, Pixels, Render, TestAppContext, VisualTestContext, Window, px};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-fn theirs_easing() -> gpui_base::Easing {
-    gpui_base::Easing::cubic_bezier(0.25, 0.46, 0.45, 0.94).expect("a valid curve")
-}
-
-fn theirs_spring(travel: bool, epsilon: f32) -> gpui_base::Spring {
-    gpui_base::Spring::new(Duration::from_millis(153))
-        .with_epsilon(epsilon)
-        .with_travel(travel)
-}
-
 #[derive(Default)]
 struct Drawn {
     ours: Vec<(f32, f32)>,
-    theirs: Vec<(f32, f32)>,
 }
 
 struct Probe {
@@ -39,23 +27,7 @@ impl Render for Probe {
         let s = motion::spring("ours", self.to, ours_spring, window, cx);
         let policy = Transition::new(motion::FADE_FAST).ease(motion::ease_out_quad_bezier);
         let f = motion::transition("ours-fade", self.fade_to, policy, window, cx);
-        let ts = gpui_base::spring(
-            "theirs",
-            self.to,
-            theirs_spring(self.travel, self.epsilon),
-            window,
-            cx,
-        );
-        let tf = gpui_base::transition(
-            "theirs-fade",
-            self.fade_to,
-            gpui_base::Transition::new(motion::FADE_FAST).easing(theirs_easing()),
-            window,
-            cx,
-        );
-        let mut d = self.drawn.borrow_mut();
-        d.ours.push((f32::from(s), f));
-        d.theirs.push((f32::from(ts), tf));
+        self.drawn.borrow_mut().ours.push((f32::from(s), f));
         gpui::Empty
     }
 }
@@ -101,16 +73,13 @@ fn run(cx: &mut TestAppContext, epsilon: f32, steps: &[Step]) {
         }
     }
     let d = drawn.borrow();
-    assert_eq!(d.ours.len(), d.theirs.len(), "both drew every frame");
-    for (n, (o, t)) in d.ours.iter().zip(&d.theirs).enumerate() {
-        assert_eq!(o.0, t.0, "spring, draw {n}: ours {} theirs {}", o.0, t.0);
-        assert!(
-            (o.1 - t.1).abs() <= 1e-4,
-            "fade, draw {n}: ours {} theirs {}",
-            o.1,
-            t.1
-        );
+    // The spring frame exactly; the fade within 1e-4 of theirs.
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (n, o) in d.ours.iter().enumerate() {
+        record.check(format!("draw {n} spring"), format!("{:?}", o.0));
+        record.check_close(format!("draw {n} fade"), o.1.to_string(), 1e-4);
     }
+    record.finish();
 }
 
 /// The app's pixel springs (`SPRING_PX`: the switch thumb, a closing dock, the update pill): to rest, sent back
@@ -181,23 +150,19 @@ fn transition_matches_gpui_base(cx: &mut TestAppContext) {
 /// The curve itself, sampled finely.
 #[test]
 fn ease_out_quad_bezier_matches_gpui_base() {
-    let theirs = theirs_easing();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for i in 0..=1000 {
         let t = i as f32 / 1000.;
-        let (o, w) = (motion::ease_out_quad_bezier(t), theirs.sample(t));
-        assert!((o - w).abs() <= 1e-5, "at {t}: ours {o} theirs {w}");
+        record.check_close(i, motion::ease_out_quad_bezier(t).to_string(), 1e-5);
     }
+    record.finish();
 }
 
 /// Our `Spring` prints as gpui-base's.
 #[test]
 fn spring_debug_matches_gpui_base() {
-    assert_eq!(
-        format!("{:?}", motion::SPRING),
-        format!("{:?}", gpui_base::Spring::new(Duration::from_millis(153)))
-    );
-    assert_eq!(
-        format!("{:?}", motion::SPRING_PX),
-        format!("{:?}", theirs_spring(true, 0.5))
-    );
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("SPRING", format!("{:?}", motion::SPRING));
+    record.check("SPRING_PX", format!("{:?}", motion::SPRING_PX));
+    record.finish();
 }

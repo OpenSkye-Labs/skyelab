@@ -25,20 +25,15 @@ const ROWS: &[Row] = &[
         allowed: &[
             "theme_bridge.rs",
             "theme_match_test.rs",
-            // Reads gpui-component's `*_light` as its reference.
-            "terminal_brights_parity_test.rs",
             "theme_switch_test.rs",
             "motion_test.rs",
-            "small_pieces_parity_test.rs",
-            "scrollbar_parity_test.rs",
-            "scrollbar_theme_test.rs",
         ],
     },
     Row {
         stage: "2b layout and icon",
         crates: &["gpui_component", "gpui_base"],
         names: &["h_flex", "v_flex", "Icon", "IconName"],
-        allowed: &["icon_layout_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "3 menus and popovers",
@@ -56,19 +51,19 @@ const ROWS: &[Row] = &[
             "HoverCard",
             "BaseHoverCard",
         ],
-        allowed: &["menu_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "5a dock skin",
         crates: &["gpui_component"],
         names: &["dock"],
-        allowed: &["dock_engine_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "5b dock engine",
         crates: &["gpui_base"],
         names: &["dock", "PANEL_MIN_SIZE"],
-        allowed: &["dock_engine_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "5c resize handle",
@@ -81,7 +76,7 @@ const ROWS: &[Row] = &[
             "ResizeHandleRenderer",
             "HandleEdge",
         ],
-        allowed: &["dock_handle_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "4a small pieces",
@@ -96,7 +91,7 @@ const ROWS: &[Row] = &[
             "notification",
             "Notification",
         ],
-        allowed: &["small_pieces_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "4b command list",
@@ -110,32 +105,19 @@ const ROWS: &[Row] = &[
             "CommandEntry",
             "IndexPath",
         ],
-        allowed: &["command_list_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "6a single-line text",
         crates: &["gpui_component", "gpui_base"],
         names: &["InputState", "Input"],
-        allowed: &[
-            "text_input_parity_test.rs",
-            "text_input_passed_keys_test.rs",
-        ],
+        allowed: &[],
     },
     Row {
         stage: "6b text areas",
         crates: &["gpui_component", "gpui_base"],
         names: &["Textarea", "TextareaState"],
-        allowed: &[
-            // Draw theirs beside ours on purpose.
-            "text_area_harness.rs",
-            "text_area_parity_test.rs",
-            "text_area_passed_keys_test.rs",
-            "text_area_look_test.rs",
-            "text_area_tokens_harness.rs",
-            "text_area_tokens_parity_test.rs",
-            "text_area_tokens_look_test.rs",
-            "text_area_tokens_passed_keys_test.rs",
-        ],
+        allowed: &[],
     },
     Row {
         stage: "6c composer",
@@ -150,34 +132,20 @@ const ROWS: &[Row] = &[
             "Enter",
             "Undo",
         ],
-        allowed: &[
-            // Draw theirs beside ours on purpose.
-            "text_area_harness.rs",
-            "text_area_parity_test.rs",
-            "text_area_passed_keys_test.rs",
-            "text_area_look_test.rs",
-            "text_area_tokens_harness.rs",
-            "text_area_tokens_parity_test.rs",
-            "text_area_tokens_look_test.rs",
-            "text_area_tokens_passed_keys_test.rs",
-        ],
+        allowed: &[],
     },
     Row {
         stage: "6d code editor",
         crates: &["gpui_component", "gpui_base"],
-        names: &["input", "Editor", "EditorState", "Position", "Rope", "InputEvent"],
-        allowed: &[
-            // Hands gpui-component's inputs our caret blink.
-            "theme_bridge.rs",
-            // Draw theirs beside ours on purpose (until 8j).
-            "code_editor_harness.rs",
-            "code_editor_steps.rs",
-            "leftovers_parity_test.rs",
-            "text_area_harness.rs",
-            "text_area_tokens_harness.rs",
-            "text_input_parity_test.rs",
-            "text_input_passed_keys_test.rs",
+        names: &[
+            "input",
+            "Editor",
+            "EditorState",
+            "Position",
+            "Rope",
+            "InputEvent",
         ],
+        allowed: &["theme_bridge.rs", "leftovers_parity_test.rs"],
     },
     Row {
         stage: "7a diff viewer",
@@ -199,7 +167,7 @@ const ROWS: &[Row] = &[
             "TextViewStyle",
             "TextViewMotion",
         ],
-        allowed: &["engine.rs", "markdown_code_test.rs", "theme_match_test.rs"],
+        allowed: &["theme_match_test.rs"],
     },
     Row {
         stage: "7d-2 markdown engine",
@@ -219,19 +187,19 @@ const ROWS: &[Row] = &[
             "TableData",
         ],
         // The engine stays only as the tests' reference until stage 8 (8k deletes it).
-        allowed: &["engine.rs"],
+        allowed: &[],
     },
     Row {
         stage: "8a motion",
         crates: &["gpui_base"],
         names: &["spring", "Spring", "transition", "Transition", "Easing"],
-        allowed: &["theme_bridge.rs", "engine.rs", "motion_parity_test.rs"],
+        allowed: &["theme_bridge.rs"],
     },
     Row {
         stage: "8d button",
         crates: &["gpui_base"],
         names: &["Button"],
-        allowed: &["pressable_parity_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "8c leftovers",
@@ -246,11 +214,7 @@ const ROWS: &[Row] = &[
             "CursorBlink",
             "try_parse_color",
         ],
-        allowed: &[
-            // Hands gpui-component's inputs our caret blink.
-            "theme_bridge.rs",
-            "leftovers_parity_test.rs",
-        ],
+        allowed: &["theme_bridge.rs", "leftovers_parity_test.rs"],
     },
     Row {
         stage: "8g selection",
@@ -266,13 +230,7 @@ const ROWS: &[Row] = &[
             "keep_text_selection",
         ],
         // Since 8g-2 only tests name them: the references parity tests compare ours with, until 8j.
-        allowed: &[
-            "diff_viewer_reference.rs",
-            "diff_viewer_parity_test.rs",
-            "markdown_select_parity_test.rs",
-            "selection_rig.rs",
-            "selection_parity_test.rs",
-        ],
+        allowed: &[],
     },
     Row {
         stage: "7c markdown model",
@@ -284,18 +242,19 @@ const ROWS: &[Row] = &[
         stage: "8f dock tabs",
         crates: &["gpui_base"],
         names: &["Tabs", "Tab", "ScrollableMask", "InteractiveElementExt"],
-        allowed: &["dock_tabs_parity_test.rs", "dock_tabs_reference_test.rs"],
+        allowed: &[],
     },
     Row {
         stage: "8e scrollbar",
         crates: &["gpui_base", "gpui_component"],
-        names: &["Scrollbar", "ScrollbarHandle", "ScrollbarMode", "ScrollBounce", "scroll"],
-        allowed: &[
-            "scrollbar_parity_test.rs",
-            "scroll_bounce_parity_test.rs",
-            "scrollbar_renders_test.rs",
-            "scrollbar_theme_test.rs",
+        names: &[
+            "Scrollbar",
+            "ScrollbarHandle",
+            "ScrollbarMode",
+            "ScrollBounce",
+            "scroll",
         ],
+        allowed: &[],
     },
     Row {
         stage: "8b test snapshots",
@@ -308,7 +267,7 @@ const ROWS: &[Row] = &[
             "ObservedTextElement",
         ],
         // The oracle 8b's parity test compares ours with, and the bridge parity tests read theirs through, until 8j.
-        allowed: &["test_snapshot_parity_test.rs", "test_support_reference.rs"],
+        allowed: &[],
     },
 ];
 
@@ -431,10 +390,7 @@ fn each_stage_s_names_come_from_our_kit() {
 
 #[test]
 fn one_scanner_holds_every_stage() {
-    for old in [
-        "theme_boundary_test.rs",
-        "layout_icon_boundary_test.rs",
-    ] {
+    for old in ["theme_boundary_test.rs", "layout_icon_boundary_test.rs"] {
         assert!(
             !src_root().join(old).exists()
                 && !crates_root().join("skyelab-app/src/ui").join(old).exists(),
@@ -533,7 +489,9 @@ fn the_rename_check_sees_every_spelling() {
         assert!(renames_a_replaced_crate(&line), "{line}");
     }
     assert!(!renames_a_replaced_crate(&format!("use {base}::Spring;")));
-    assert!(!renames_a_replaced_crate(&format!("use {base}::Spring as _;")));
+    assert!(!renames_a_replaced_crate(&format!(
+        "use {base}::Spring as _;"
+    )));
 }
 
 /// Each crate's clippy.toml bans the same gpui-component names: clippy reads only the nearest file, so a ban added to
