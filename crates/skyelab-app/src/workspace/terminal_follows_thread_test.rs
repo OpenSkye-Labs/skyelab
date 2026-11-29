@@ -103,3 +103,53 @@ fn the_palettes_scripts_are_the_shown_threads_and_run_under_its_account(cx: &mut
     assert_eq!(cwd, rig.home.join("code/api"), "the thread's folder, not the selected project's");
     assert_eq!(account.as_deref(), Some("home"));
 }
+
+/// A draft sent to several models shows the Compare page: its terminal is still the compared threads'.
+#[gpui::test]
+fn a_compare_pages_terminal_opens_in_its_threads_folder_under_their_account(
+    cx: &mut TestAppContext,
+) {
+    let (rig, cx) = rig(cx, bind_api);
+    cx.executor().allow_parking();
+    let (api, bound) = (rig.home.join("code/api"), rig.home.join("bound"));
+    rig.ws.update(cx, |ws, cx| ws.add_project(api.clone(), cx));
+    rig.wait_project(&api, cx);
+    let a = project_id(&rig.ws, &api, cx);
+    cx.dispatch_action(NewThreadIn { id: a });
+    cx.run_until_parked();
+    let draft = rig
+        .ws
+        .read_with(cx, |ws, _| ws.current_thread())
+        .expect("A's draft shows");
+    rig.ws.update(cx, |ws, cx| ws.add_project(bound.clone(), cx));
+    rig.wait_project(&bound, cx);
+    wait_until(cx, "B is selected", |cx| {
+        rig.ws
+            .read_with(cx, |ws, _| ws.project.as_ref().is_some_and(|p| p.path == bound))
+    });
+    draft.update(cx, |v, _| {
+        v.composer.compare = Some(super::compare::Compare {
+            models: vec!["opus".into(), "sonnet".into()],
+            worktrees: false,
+        })
+    });
+    draft.update_in(cx, |v, window, cx| {
+        v.prompt.update(cx, |p, cx| p.set_value("turn", window, cx))
+    });
+    let home = rig
+        .ws
+        .read_with(cx, |ws, _| ws.config.accounts.iter().find(|a| a.id == "home").cloned())
+        .expect("home account");
+    rig.ws
+        .update_in(cx, |ws, window, cx| ws.compare_send(&draft, &home, window, cx));
+    cx.run_until_parked();
+    assert!(
+        rig.ws
+            .read_with(cx, |ws, _| matches!(ws.page, center::Page::Compare(_))),
+        "the Compare page shows A's threads"
+    );
+    cx.dispatch_action(NewTerminal);
+    let (cwd, account) = first_terminal(&rig, cx);
+    assert_eq!(cwd, api, "the compared threads' folder, not the added project's");
+    assert_eq!(account.as_deref(), Some("home"), "the compared threads' account");
+}

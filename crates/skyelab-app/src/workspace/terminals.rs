@@ -15,19 +15,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
+        if self.is_remote() || self.shows_remote_thread() {
             return; // the project is on another machine; a local shell here would be misleading
         }
         // The shown thread's (or draft's) folder under its own account, never the selected project's (#66): Add
         // project or a narrowed scope selects another project while this thread stays on screen.
-        if let Some(view) = self.current_thread() {
+        if let Some(view) = self.launch_thread(cx) {
             let v = view.read(cx);
             let cwd = v.cwd.clone();
-            let account = match &v.thread {
-                Some(t) => Some(t.account_id.clone()),
-                None => v.folder_account.as_ref().map(|a| a.id.clone()),
-            };
-            match account {
+            match v.launch_account() {
                 Some(id) => self.open_thread_terminal(&view, cwd, id, window, cx),
                 None => {
                     let job = self.terminal_job_in(cwd, cx); // an unbound draft: no account, like any unbound folder

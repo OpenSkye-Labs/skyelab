@@ -124,7 +124,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
+        if self.is_remote() || self.shows_remote_thread() {
             return;
         }
         let Some(script) = self.scripts.iter().find(|s| s.id == a.id).cloned() else {
@@ -132,11 +132,10 @@ impl Workspace {
         };
         // The shown thread's folder and account (#66), else the selected project's; a list loaded for another
         // project (the page changed meanwhile) runs nothing.
-        let (cwd, account) = match self.current_thread() {
+        let (cwd, account) = match self.launch_thread(cx) {
             Some(view) => {
                 let v = view.read(cx);
-                let account = v.thread.as_ref().map(|t| t.account_id.clone());
-                (v.project_id == script.project_id).then(|| (v.cwd.clone(), account))
+                (v.project_id == script.project_id).then(|| (v.cwd.clone(), v.launch_account()))
             }
             None => (self.project.as_ref().map(|p| p.id) == Some(script.project_id))
                 .then(|| (self.folder.clone(), None)),
@@ -150,7 +149,7 @@ impl Workspace {
 
     /// The project the palette's scripts are for: the shown thread's, else the selected one.
     fn scripts_project(&self, cx: &App) -> Option<i64> {
-        match self.current_thread() {
+        match self.launch_thread(cx) {
             Some(view) => Some(view.read(cx).project_id),
             None => self.project.as_ref().map(|p| p.id),
         }
