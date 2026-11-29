@@ -49,6 +49,19 @@ patching around it.
   (14 px, was `small()`), `size_4`. A new glyph is an SVG in `icons/ui/` plus a line in `icons.rs`.
 - `SkyeIcon` implements gpui-component's `IconNamed` only in tests, for the parity tests that draw theirs.
 
+## Headless button (`ui/pressable.rs`)
+
+- `ui::Pressable` is what presses like a button under `ui::Button`, `Switch`/`Checkbox`, `SegmentedControl`/`Tabs`
+  items and the Appearance cards: role (Button unless `.role(..)`), name, a focus handle keyed under its id (or the
+  caller's, `.track_focus(..)`, which `settings::scroll::track_button` passes), a tab stop, and Enter/Space and the
+  a11y Click through GPUI's own `on_click` (keyboard clicks fire on key-up). Build a new pressable control on it.
+- Disabled: no click, a left press stops at it (a row around it gets none), no hover or active style (its `hover` /
+  `active` are kept apart for that; `group_hover`/`group_active` are not, so add them the same way before using
+  them), and the a11y node is marked disabled. A disabled button that holds focus keeps tracking it until focus
+  moves, or Tab and Shift-Tab would have nowhere to start from.
+- Its own centering and line height of 1 go first and the caller's style last, so a column card or a start-aligned
+  switch overrides them. `pressable_parity_test` checks all of this against gpui-base's headless `Button`.
+
 ## Menus and popovers (`ui/menu.rs`, `ui/menu_render.rs`, `ui/dropdown.rs`, `ui/popover.rs`)
 
 - A menu is a `ui::PopupMenu` entity (`PopupMenu::build(window, cx, |menu, window, cx| ..)`): rows from `item`,
