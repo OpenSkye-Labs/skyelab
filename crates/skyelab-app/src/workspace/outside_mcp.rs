@@ -496,9 +496,15 @@ impl Workspace {
             )));
             return;
         }
-        if mode == skyelab_agent::Mode::Bypass {
+        // Ask and Plan only: any looser mode the user picks (and any added later) takes the thread over.
+        if !matches!(
+            mode,
+            skyelab_agent::Mode::Default | skyelab_agent::Mode::Plan
+        ) {
+            let (label, _) = super::thread_render::mode_picker::mode_label(mode);
             let _ = reply.send(Err(format!(
-                "thread {thread_id} was switched to Full access in SkyeLab; apps outside SkyeLab can't drive it"
+                "thread {thread_id} was switched to {label} in SkyeLab; apps outside SkyeLab can drive a thread only \
+                 in Ask or Plan"
             )));
             return;
         }

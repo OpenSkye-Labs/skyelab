@@ -115,12 +115,16 @@ fn wait_interrupt_stop_and_full_access(cx: &mut TestAppContext) {
             .is_some_and(|t| t.status != "running")
     });
 
-    // The user switches it to Full access in SkyeLab: outside sends are refused.
-    o.ws.update(cx, |ws, cx| {
-        ws.set_thread_mode_for_test(held, skyelab_agent::Mode::Bypass, cx)
-    });
-    let (err, text) = a.call_in(cx, "send_message", json!({"thread_id": held, "text": "go on"}));
-    assert!(err && text.contains("Full access"), "{text}");
+    // Any mode looser than Ask or Plan takes the thread over: outside sends are refused.
+    for (mode, label) in [
+        (skyelab_agent::Mode::AcceptEdits, "Accept edits"),
+        (skyelab_agent::Mode::Bypass, "Full access"),
+    ] {
+        o.ws.update(cx, |ws, cx| ws.set_thread_mode_for_test(held, mode, cx));
+        let (err, text) =
+            a.call_in(cx, "send_message", json!({"thread_id": held, "text": "go on"}));
+        assert!(err && text.contains(&format!("switched to {label}")), "{text}");
+    }
 
     // Stop ends the agent.
     let (err, text) = a.call_in(cx, "stop_thread", json!({"thread_id": held}));

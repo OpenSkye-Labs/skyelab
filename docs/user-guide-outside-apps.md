@@ -31,7 +31,8 @@ Only allow an app you just connected yourself. An app SkyeLab didn't make a conn
 - It reaches only the threads it started. They run in **Ask** mode (or Plan, when the project defaults to it), never
   Full access, so their permission requests wait for you in SkyeLab. Their header says
   **Started by Claude Code (outside app)**, and their sidebar row gets the unread dot.
-- If you switch one of its threads to Full access, the app can no longer send to it.
+- If you switch one of its threads to any mode looser than Ask or Plan (Accept edits, Full access), the app can no
+  longer send to it.
 - It can't use the browser, devices, visual replies or your other machines, and neither can the threads it starts.
 - At most 4 of its threads work at once, and 8 across all connected apps.
 

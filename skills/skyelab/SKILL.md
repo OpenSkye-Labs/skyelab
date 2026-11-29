@@ -42,7 +42,8 @@ thread's status.
 - **"SkyeLab isn't running on this machine"**: ask the user to start SkyeLab.
 - **A thread that stays `running`**: threads run in Ask mode, so the agent may be waiting for the user to allow a tool
   in SkyeLab. Tell the user; you can't answer permission requests yourself.
-- **"switched to Full access in SkyeLab"**: the user took the thread over; you can no longer send to it.
+- **"switched to Accept edits / Full access in SkyeLab"**: the user moved the thread out of Ask or Plan and took it over;
+  you can no longer send to it.
 - **"already has 4 threads working"**: wait for one of yours to finish (or stop one) before starting another.
 
 ## Don't

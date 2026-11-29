@@ -159,7 +159,7 @@ these differences: no HTTP port, one account per client, only threads the client
   depth 1, the client's name as parent title): the same row, retry (`request_id`) and cap machinery as remote
   delegation, with 4 busy threads per client and 8 across clients. A client reaches a thread only when that origin is
   its own and the thread is still under its account in a folder bound to it. Its header reads "Started by <name>
-  (outside app)". Sends are refused once the user switched the thread to Full access. Threads started from outside,
+  (outside app)". Sends are allowed only while the thread is in Ask or Plan (an allowlist): any looser mode the user picks takes it over. Threads started from outside,
   and their descendants, get only the six local delegation tools (`Host::limited`, read from the store on every call,
   so it holds after a resume).
 - **In-app agents never load the bridge.** An account MCP server whose command is a `skyelab` binary run with `mcp`

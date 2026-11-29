@@ -16,6 +16,9 @@ entry there and [orchestration.md](orchestration.md#outside-apps).
 - In-app agents never load an account MCP server that runs `skyelab mcp` (Claude drops it, Codex gets it disabled, or
   the launch is refused when Codex can't name it).
 
+- An outside app can send to a thread only while it is in Ask or Plan; once the user picks a looser mode (Accept
+  edits, Full access, or any added later) the thread is the user's.
+
 ## Known limits
 
 The same list as the change that added them:
@@ -49,7 +52,7 @@ The same list as the change that added them:
 - A bridge that hangs up doesn't cancel the call it had in flight: a `wait_thread` runs to its 45 s limit, and a start
   or send already handed to the UI thread still runs, as for in-app callers.
 - A follow-up queued behind a running turn, or an interrupt or stop queued before a rebind, is still delivered after
-  a revoke, a rebind or a switch to Full access, as in-app delegation's are.
+  a revoke, a rebind or a switch out of Ask or Plan, as in-app delegation's are.
 - A local child whose outside-started parent thread was deleted no longer counts as outside-rooted (its parent link
   is gone), so its next session gets the full tool set.
 - Reads (`list_projects`, `thread_status`, `read_thread`, `list_threads`) check against the app's copy of
