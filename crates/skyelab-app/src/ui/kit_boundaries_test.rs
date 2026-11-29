@@ -162,6 +162,12 @@ const ROWS: &[Row] = &[
             "theme_match_test.rs",
         ],
     },
+    Row {
+        stage: "7c markdown model",
+        crates: &["gpui_base"],
+        names: &["markdown_ast"],
+        allowed: &[],
+    },
 ];
 
 fn uses(src: &str, crates: &[&str]) -> Vec<(usize, String)> {

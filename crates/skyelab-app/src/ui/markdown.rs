@@ -6,7 +6,7 @@ pub use crate::ui::syntax::highlight_code;
 pub use gpui_base::TextView;
 pub use gpui_base::text::{
     CodeBlock, MarkdownNode, MarkdownParseContext, RangeHighlight, RenderedText, TableData,
-    TextViewState, markdown_ast,
+    TextViewState,
 };
 
 use super::ActiveTheme as _;
