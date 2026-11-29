@@ -2,7 +2,7 @@
 //! mermaid fences draw as diagrams, links are checked),
 //! the turn divider and the usage-limit line.
 
-use super::files::{lexically_inside, link_line, linkify};
+use super::files::{lexically_inside, link_line, linkify, plain_file};
 use super::thread_items::ItemsView;
 use super::thread_render::opens_in_browser;
 use super::tool_cards;
@@ -43,7 +43,7 @@ pub(super) fn markdown<V: ItemsView>(
                         *files
                             .borrow_mut()
                             .entry(p.to_path_buf())
-                            .or_insert_with(|| p.is_file())
+                            .or_insert_with(|| plain_file(root, p))
                     };
                     let linked: SharedString = linkify(text, root, &exists).into();
                     *c = Linked {

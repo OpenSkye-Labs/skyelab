@@ -1,6 +1,6 @@
 //! File links in agent replies: `path:line` text and code spans naming a file that exists in the thread's folder
 //! become links to the Preview tab, and markdown links to files outside it, or missing from it, lose their link. The
-//! caller says what exists (a stat, kept per text); the preview checks the real path again when one is clicked.
+//! caller says what exists ([`plain_file`]); the preview checks the real path again when one is clicked.
 
 use super::super::timeline_text::file_link;
 use std::path::{Component, Path};
@@ -135,6 +135,29 @@ fn is_file_ref(s: &str, cx: &Cx, need_line: bool) -> bool {
     let p = Path::new(&path);
     let named = path.contains('/') || p.extension().is_some_and(|e| !e.is_empty());
     !path.is_empty() && plain && named && (!need_line || link_line(s).is_some()) && cx.opens(&path)
+}
+
+/// Whether `path` (absolute) is a regular file under `root`, looked up one name at a time without following a
+/// symlink: a link in a cloned repo can point at a network mount, which a stat while drawing would reach.
+pub(in crate::workspace) fn plain_file(root: &Path, path: &Path) -> bool {
+    let Ok(rest) = path.strip_prefix(root) else {
+        return false;
+    };
+    let mut at = root.to_path_buf();
+    let mut names = rest.components().peekable();
+    while let Some(name) = names.next() {
+        let Component::Normal(name) = name else {
+            return false;
+        };
+        at.push(name);
+        match std::fs::symlink_metadata(&at) {
+            Ok(meta) if meta.file_type().is_symlink() => return false,
+            Ok(meta) if names.peek().is_none() => return meta.is_file(),
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 /// `path` is in `root` by its text alone: no `..`, no `~`, and an absolute one starts with `root`.

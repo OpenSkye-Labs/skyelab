@@ -59,3 +59,29 @@ fn a_link_in_bold_text_is_linked_like_any_other() {
         "**Add a test for [`scripts/x.ts`](scripts/x.ts)**"
     );
 }
+
+/// The timeline's existence check stats no symlink, in the file or a folder above it: a link in a cloned repo can
+/// point at a network mount, and a stat while drawing would reach it.
+#[cfg(unix)]
+#[test]
+fn the_timeline_check_follows_no_symlink() {
+    use super::plain_file;
+    let dir = repo();
+    let r = dir.path();
+    let other = tempfile::tempdir().expect("tmp");
+    std::fs::write(other.path().join("far.md"), "x\n").expect("write");
+    std::os::unix::fs::symlink(other.path().join("far.md"), r.join("near.md")).expect("link");
+    std::os::unix::fs::symlink(other.path(), r.join("docs")).expect("link");
+    assert!(plain_file(r, &r.join("scripts/x.ts")));
+    assert!(!plain_file(r, &r.join("near.md")), "a symlinked file");
+    assert!(
+        !plain_file(r, &r.join("docs/far.md")),
+        "a file under a symlinked folder"
+    );
+    assert!(!plain_file(r, &r.join("scripts")), "a folder");
+    assert!(!plain_file(r, &r.join("missing.ts")));
+    assert!(
+        !plain_file(r, Path::new("/etc/hosts")),
+        "outside the folder"
+    );
+}

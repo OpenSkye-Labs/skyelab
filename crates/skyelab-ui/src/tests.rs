@@ -128,6 +128,11 @@ fn folder_path_is_relative_inside_the_folder_and_short_outside() {
     assert_eq!(at("/Users/dev/notes.md"), "~/notes.md");
     assert_eq!(at("/tmp/work/app"), "/tmp/work/app");
     assert_eq!(folder_path("/srv/a.rs", None, None), "/srv/a.rs");
+    // A path that climbs out is never shown as one inside the folder.
+    assert_eq!(
+        at("/tmp/work/app/src/../../../../Users/dev/.ssh/id"),
+        "/tmp/work/app/src/../../../../Users/dev/.ssh/id"
+    );
 }
 
 #[gpui::test]

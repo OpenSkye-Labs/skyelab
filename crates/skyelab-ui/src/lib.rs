@@ -484,9 +484,14 @@ pub fn now_ms() -> i64 {
 }
 
 /// A file a tool touches as a row shows it: relative to the thread's folder `root` when inside it (macOS's
-/// `/private/tmp` counts as `/tmp`), else [`short_path`].
+/// `/private/tmp` counts as `/tmp`), else [`short_path`]. A path with `..` is never shown relative: it may climb out.
 pub fn folder_path(path: &str, root: Option<&Path>, home: Option<&Path>) -> String {
     let p = Path::new(path);
+    if p.components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return short_path(p, home);
+    }
     // One side may carry macOS's `/private` and the other not; compare both without it.
     let bare = |p: &Path| {
         p.strip_prefix("/private")
