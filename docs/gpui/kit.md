@@ -36,7 +36,12 @@ patching around it.
 - **Overlays** draw through `deferred(..).with_priority(..)` and `anchored(..)`: SkyeLab's own overlays 1–2, dialogs 50,
   popups and toasts 100. Nothing positions an overlay by hand from window coordinates it guessed.
 - **Accessibility** is part of the component: role, name, state, a Click action (accessibility.md). Register what tests
-  read with `gpui_base::TestSupportExt::test_support()` (before `track_focus`) until stage 8 brings our own helper.
+  read with `ui::TestSupportExt::test_support()` (before `track_focus`) and `ui::test_support::snapshots(window)`. An
+  entry lives in the element's element state: it leaves once the element is no longer drawn and stays while a cached
+  view is reused, so nothing clears it per frame (a per-frame registry would lose a reused view's entries). In a
+  normal build `.test_support()` returns the element itself. Tests whose window still draws a gpui-base or
+  gpui-component widget (parity tests, the a11y audits) read `ui::test_support::reference::snapshots`, ours plus
+  theirs, until 8j.
 - **Tests** are `#[gpui::test]` with `TestAppContext` / `VisualTestContext`. Behavior is tested through the keystroke or
   the action, never by calling the handler. A behavior a test guards is shown to fail once by breaking it (a mutation
   probe) before the test counts.

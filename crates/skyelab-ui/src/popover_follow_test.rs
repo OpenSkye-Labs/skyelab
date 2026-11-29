@@ -3,7 +3,7 @@ use gpui::{
     AppContext as _, Context, IntoElement, Modifiers, ParentElement as _, Pixels, Render,
     Styled as _, TestAppContext, VisualTestContext, Window, div, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::test_support::{ElementSnapshot, snapshots};
 
 struct Harness {
     shift: Pixels,

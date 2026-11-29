@@ -8,7 +8,7 @@ use gpui::{
     ParentElement as _, Pixels, Render, Styled as _, TestAppContext, VisualTestContext, Window,
     div, px,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::reference::snapshots;
 use gpui_component::command as theirs;
 
 fn sel(name: String) -> &'static str {

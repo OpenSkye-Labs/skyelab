@@ -125,7 +125,7 @@ still draw theirs depend on (until 8j).
   lines take no rows in the line map (`LineMap::set_hidden`); Left, Right, Backspace and Delete step out of a fold
   (`prev_char` / `next_char`), and anything asking where a hidden line is drawn gets `None`. The chevrons are
   `div`s laid out with `prepaint_as_root` inside the element so their hit box and accessibility button (`Fold line N`,
-  expanded) come in the same frame; their nodes sit under the text input's node. gpui-base's `test_support`
+  expanded) come in the same frame; their nodes sit under the text input's node. The `ui::test_support`
   snapshots list only elements wrapped in `.test_support()`, so a node a test can't find may only be unwrapped.
 - After a fold shrinks the text, ours keeps the scroll inside it; theirs keeps a stale offset until the next scroll.
   Parity tests that fold must not depend on the scroll (a tall enough box), and a sweep of presses must stay on rows

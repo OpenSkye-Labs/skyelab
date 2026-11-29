@@ -9,7 +9,7 @@ use gpui::{
     AppContext as _, Context, Element as _, Entity, IntoElement, ParentElement as _, Render,
     Styled as _, Subscription, TestAppContext, VisualTestContext, Window, accesskit, div, px,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 use std::{cell::RefCell, rc::Rc};
 
 struct Harness {

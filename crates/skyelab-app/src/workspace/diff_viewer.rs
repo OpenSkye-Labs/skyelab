@@ -298,7 +298,7 @@ impl Render for DiffViewer {
             .text_size(theme.mono_font_size)
             .role(accesskit::Role::Document)
             .aria_label(format!("Diff for {}", self.path))
-            .map(gpui_base::TestSupportExt::test_support)
+            .map(crate::ui::TestSupportExt::test_support)
             .track_focus(&self.focus)
             .key_context(KEY_CONTEXT)
             .on_action(cx.listener(|this, _: &ScrollUp, _, cx| this.scroll(px(-2. * ROW_H), cx)))
@@ -396,7 +396,7 @@ impl Frame {
                     .role(accesskit::Role::Label)
                     .aria_label(row.source.clone())
                     .aria_description(what)
-                    .map(gpui_base::TestSupportExt::test_support)
+                    .map(crate::ui::TestSupportExt::test_support)
                     .child(
                         div()
                             .debug_selector(move || format!("diff-viewer-code-{ix}"))

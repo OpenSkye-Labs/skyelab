@@ -3,7 +3,7 @@
 use super::NewTerminal;
 use super::worktree_thread_test::{fixture, open_thread, wait_until};
 use gpui::Role;
-use gpui_base::test_support::snapshots;
+use crate::ui::test_support::snapshots;
 
 #[gpui::test]
 fn each_terminal_tab_is_named_by_its_title(cx: &mut gpui::TestAppContext) {

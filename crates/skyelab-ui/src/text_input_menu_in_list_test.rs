@@ -3,7 +3,7 @@ use gpui::{
     AppContext as _, Context, Entity, IntoElement, ListAlignment, ListState, Modifiers,
     MouseButton, ParentElement as _, Render, Styled as _, TestAppContext, Window, div, list, px,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 
 struct Page {
     input: Entity<TextInput>,
