@@ -54,6 +54,9 @@ pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys(bindings(mac));
     cx.bind_keys(super::text_area_keys::bindings(mac));
     cx.bind_keys(super::code_keys::bindings(mac));
+    cx.bind_keys(super::code_cursors::bindings(
+        super::code_cursors::Os::this(),
+    ));
 }
 
 /// The keys on macOS (`mac`) or elsewhere; a parameter so tests load both on any host.
@@ -216,6 +219,16 @@ pub(super) fn on_actions(
                 cx.listener(|this, _: &SecondaryEnter, w, cx| this.enter(true, false, w, cx)),
             )
             .on_action(cx.listener(|this, _: &ShiftEnter, w, cx| this.enter(false, true, w, cx)))
+            .on_action(cx.listener(|this, _: &Escape, window, cx| {
+                // Extra cursors go first and keep the key, as gpui-base's (only while editable there).
+                if this.is_editable() && this.drop_extras(cx) {
+                    return;
+                }
+                if this.buffer.marked().is_some() {
+                    this.end_composition(window, cx);
+                }
+                cx.propagate();
+            }))
     })
     .when(editable, |el| {
         el.on_action(cx.listener(|this, _: &Backspace, window, cx| {
@@ -288,61 +301,82 @@ pub(super) fn on_actions(
             let changed = this.buffer.redo();
             this.edited(changed, window, cx);
         }))
-        .on_action(cx.listener(|this, _: &Escape, window, cx| {
-            if this.buffer.marked().is_some() {
-                this.end_composition(window, cx);
-            }
-            cx.propagate();
-        }))
         .on_action(|_: &ShowCharacterPalette, window, _| window.show_character_palette())
     })
     .on_action(cx.listener(|this, _: &Left, window, cx| {
-        let range = this.buffer.range();
-        match range {
-            Range { start: 0, end: 0 } => cx.propagate(),
-            r if r.is_empty() => this.go(this.prev_char(r.start), false, window, cx),
-            r => this.go(r.start, false, window, cx),
-        }
+        this.over_all(window, cx, |this, window, cx| {
+            let range = this.buffer.range();
+            match range {
+                Range { start: 0, end: 0 } => cx.propagate(),
+                r if r.is_empty() => this.go(this.prev_char(r.start), false, window, cx),
+                r => this.go(r.start, false, window, cx),
+            }
+        })
     }))
     .on_action(cx.listener(|this, _: &Right, window, cx| {
-        let range = this.buffer.range();
-        if range.start == this.buffer.text().len() {
-            cx.propagate();
-        } else if range.is_empty() {
-            this.go(this.next_char(range.end), false, window, cx);
-        } else {
-            this.go(range.end, false, window, cx);
-        }
+        this.over_all(window, cx, |this, window, cx| {
+            let range = this.buffer.range();
+            if range.start == this.buffer.text().len() {
+                cx.propagate();
+            } else if range.is_empty() {
+                this.go(this.next_char(range.end), false, window, cx);
+            } else {
+                this.go(range.end, false, window, cx);
+            }
+        })
     }))
     .on_action(cx.listener(|this, _: &WordLeft, window, cx| {
-        this.go(this.buffer.prev_word(this.buffer.head()), false, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.buffer.prev_word(this.buffer.head()), false, window, cx);
+        })
     }))
     .on_action(cx.listener(|this, _: &WordRight, window, cx| {
-        this.go(this.buffer.next_word(this.buffer.head()), false, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.buffer.next_word(this.buffer.head()), false, window, cx);
+        })
     }))
     .on_action(cx.listener(|this, _: &Home, window, cx| {
-        this.go(this.home_target(this.buffer.head()), false, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.home_target(this.buffer.head()), false, window, cx);
+        })
     }))
-    .on_action(cx.listener(|this, _: &End, window, cx| this.go_end(false, window, cx)))
+    .on_action(cx.listener(|this, _: &End, window, cx| {
+        this.over_all(window, cx, |this, window, cx| {
+            this.go_end(false, window, cx)
+        })
+    }))
     .on_action(cx.listener(|this, _: &SelectLeft, window, cx| {
-        this.go(this.prev_char(this.buffer.head()), true, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.prev_char(this.buffer.head()), true, window, cx);
+        })
     }))
     .on_action(cx.listener(|this, _: &SelectRight, window, cx| {
-        this.go(this.next_char(this.buffer.head()), true, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.next_char(this.buffer.head()), true, window, cx);
+        })
     }))
     .on_action(cx.listener(|this, _: &SelectWordLeft, window, cx| {
-        this.go(this.buffer.prev_word(this.buffer.head()), true, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.buffer.prev_word(this.buffer.head()), true, window, cx);
+        })
     }))
     .on_action(cx.listener(|this, _: &SelectWordRight, window, cx| {
-        this.go(this.buffer.next_word(this.buffer.head()), true, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.buffer.next_word(this.buffer.head()), true, window, cx);
+        })
     }))
     .on_action(cx.listener(|this, _: &SelectHome, window, cx| {
-        this.go(this.home_target(this.buffer.head()), true, window, cx);
+        this.over_all(window, cx, |this, window, cx| {
+            this.go(this.home_target(this.buffer.head()), true, window, cx);
+        })
     }))
-    .on_action(cx.listener(|this, _: &SelectEnd, window, cx| this.go_end(true, window, cx)))
+    .on_action(cx.listener(|this, _: &SelectEnd, window, cx| {
+        this.over_all(window, cx, |this, window, cx| this.go_end(true, window, cx))
+    }))
     .on_action(cx.listener(|this, _: &SelectAll, window, cx| this.select_all(window, cx)))
     .on_action(
         cx.listener(|this, _: &Copy, _, cx| match this.selected_text() {
+            _ if this.buffer.has_extras() => this.copy_all(cx),
             Some(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned())),
             // The window's own text selection (the timeline) copies instead.
             None => cx.propagate(),

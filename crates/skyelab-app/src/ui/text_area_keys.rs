@@ -72,7 +72,26 @@ impl TextInput {
     }
 
     /// Moves `rows` rows (negative: up) from the caret's row, keeping the column the last vertical move had.
-    fn vertical(&mut self, rows: isize, select: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn vertical(
+        &mut self,
+        rows: isize,
+        select: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.vertical_by(rows, select, false, window, cx);
+    }
+
+    /// `page`: a page key, which in a code editor moves a selection from its head (gpui-base passes
+    /// `collapse: false` for pages, `input/base/movement.rs:396`).
+    fn vertical_by(
+        &mut self,
+        rows: isize,
+        select: bool,
+        page: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(area) = self.area.as_ref() else {
             return;
         };
@@ -84,10 +103,26 @@ impl TextInput {
             return;
         };
         let range = self.buffer.range();
-        let (from, line_end) = match () {
-            _ if select || range.is_empty() => (self.buffer.head(), area.line_end),
-            _ if rows < 0 => (range.start, false),
-            _ => (range.end, false),
+        let code = self.is_code();
+        // `fresh`: the column comes from `from` itself, not the last vertical move.
+        let (from, line_end, fresh) = match () {
+            _ if select || range.is_empty() || (code && page) => {
+                (self.buffer.head(), area.line_end, false)
+            }
+            // gpui-base starts Up from a selection at `previous_boundary(start - 1)` (`movement.rs:270`).
+            _ if code && rows < 0 => {
+                let before = range.start.saturating_sub(1);
+                let at = self.buffer.snap(before);
+                let from = if at == before {
+                    self.buffer.prev_grapheme(at)
+                } else {
+                    at
+                };
+                (from, false, true)
+            }
+            _ if code => (range.end, false, true),
+            _ if rows < 0 => (range.start, false, false),
+            _ => (range.end, false, false),
         };
         // A caret scrolled out of a code editor's built rows is placed by its whole line map.
         let unbuilt = self.code_row(from).filter(|_| !lines.holds(from));
@@ -99,10 +134,9 @@ impl TextInput {
         } else {
             row
         };
-        let goal = area.goal_x.unwrap_or_else(|| lines.x_in(column_row, from));
-        let column = area
-            .goal_column
-            .unwrap_or_else(|| from - self.line_start(from));
+        let goal = (area.goal_x.filter(|_| !fresh)).unwrap_or_else(|| lines.x_in(column_row, from));
+        let column =
+            (area.goal_column.filter(|_| !fresh)).unwrap_or_else(|| from - self.line_start(from));
         let last = lines.total - 1;
         let target = row.saturating_add_signed(rows).min(last);
         let off_view = match unbuilt {
@@ -145,22 +179,32 @@ impl TextInput {
 }
 
 pub(super) fn on_actions(el: Stateful<Div>, cx: &mut Context<TextInput>) -> Stateful<Div> {
-    el.on_action(cx.listener(|this, _: &Up, w, cx| this.vertical(-1, false, w, cx)))
-        .on_action(cx.listener(|this, _: &Down, w, cx| this.vertical(1, false, w, cx)))
-        .on_action(cx.listener(|this, _: &SelectUp, w, cx| this.vertical(-1, true, w, cx)))
-        .on_action(cx.listener(|this, _: &SelectDown, w, cx| this.vertical(1, true, w, cx)))
-        .on_action(cx.listener(|this, _: &PageUp, w, cx| {
-            let page = this.page();
-            this.vertical(-page, false, w, cx)
-        }))
-        .on_action(cx.listener(|this, _: &PageDown, w, cx| {
-            let page = this.page();
-            this.vertical(page, false, w, cx)
-        }))
-        .on_action(cx.listener(|this, _: &MoveToStart, w, cx| this.go(0, false, w, cx)))
-        .on_action(cx.listener(|this, _: &MoveToEnd, w, cx| this.go(this.text_end(), false, w, cx)))
-        .on_action(cx.listener(|this, _: &SelectToStart, w, cx| this.go(0, true, w, cx)))
-        .on_action(
-            cx.listener(|this, _: &SelectToEnd, w, cx| this.go(this.text_end(), true, w, cx)),
-        )
+    el.on_action(cx.listener(|this, _: &Up, w, cx| {
+        this.over_all(w, cx, |t, w, cx| t.vertical(-1, false, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &Down, w, cx| {
+        this.over_all(w, cx, |t, w, cx| t.vertical(1, false, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &SelectUp, w, cx| {
+        this.over_all(w, cx, |t, w, cx| t.vertical(-1, true, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &SelectDown, w, cx| {
+        this.over_all(w, cx, |t, w, cx| t.vertical(1, true, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &PageUp, w, cx| {
+        let page = this.page();
+        this.over_all(w, cx, |t, w, cx| t.vertical_by(-page, false, true, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &PageDown, w, cx| {
+        let page = this.page();
+        this.over_all(w, cx, |t, w, cx| t.vertical_by(page, false, true, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &MoveToStart, w, cx| this.go(0, false, w, cx)))
+    .on_action(cx.listener(|this, _: &MoveToEnd, w, cx| this.go(this.text_end(), false, w, cx)))
+    .on_action(cx.listener(|this, _: &SelectToStart, w, cx| {
+        this.over_all(w, cx, |t, w, cx| t.go(0, true, w, cx))
+    }))
+    .on_action(cx.listener(|this, _: &SelectToEnd, w, cx| {
+        this.over_all(w, cx, |t, w, cx| t.go(t.text_end(), true, w, cx))
+    }))
 }

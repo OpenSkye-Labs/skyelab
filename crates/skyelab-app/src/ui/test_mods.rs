@@ -226,3 +226,29 @@ mod code_editor_fold_a11y_test;
 mod code_editor_fold_stale_test;
 #[cfg(test)]
 mod code_editor_fold_ime_stale_test;
+#[cfg(test)]
+mod code_editor_cursors;
+#[cfg(test)]
+mod code_editor_cursor_steps;
+#[cfg(test)]
+mod code_editor_cursors_add_test;
+#[cfg(test)]
+mod code_editor_cursors_paint_test;
+#[cfg(test)]
+mod code_editor_cursors_move_test;
+#[cfg(test)]
+mod code_editor_cursors_keys_test;
+#[cfg(test)]
+mod code_editor_cursors_copy_test;
+#[cfg(test)]
+mod code_editor_cursors_ime_test;
+#[cfg(test)]
+mod code_editor_cursors_interim_test;
+#[cfg(test)]
+mod code_editor_cursors_a11y_test;
+#[cfg(test)]
+mod text_input_cursors_off_test;
+#[cfg(test)]
+mod code_editor_cursors_mouse_test;
+#[cfg(test)]
+mod code_editor_cursors_pointer_test;

@@ -24,6 +24,7 @@ pub fn cached_view(
 }
 mod button;
 mod choice;
+mod code_cursors;
 mod code_editor;
 mod code_element;
 mod code_fold;
@@ -54,6 +55,7 @@ mod text_area;
 mod text_area_element;
 mod text_area_keys;
 mod text_area_tokens;
+mod text_cursors;
 mod text_edit;
 mod text_field;
 mod text_input;

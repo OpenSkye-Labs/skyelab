@@ -58,6 +58,8 @@ pub(super) struct Buffer {
     /// Counts every change to the text, so a frame can tell it drew this one.
     version: u64,
     changes: std::collections::VecDeque<Change>,
+    /// A code editor's other selections ([`super::text_cursors`]); every single-selection change drops them.
+    pub(super) extras: Vec<super::text_cursors::Sel>,
 }
 
 /// What an insert of `text` adds: one line, at most [`MAX_INSERT`].
@@ -335,6 +337,7 @@ impl Buffer {
 
     /// A caret move ends the undo step being typed. A selection never ends inside a token: it grows to cover it.
     pub(super) fn select(&mut self, anchor: usize, head: usize) {
+        self.extras.clear();
         let (anchor, head) = (self.snap(anchor), self.snap(head));
         if anchor == head {
             let at = self.out_of_token(head, false);
@@ -347,6 +350,11 @@ impl Buffer {
             self.out_of_token(head, !forward),
         );
         self.end_step();
+    }
+
+    /// The primary's ends as they are (a caret already on a boundary), keeping the extras.
+    pub(super) fn set_primary(&mut self, anchor: usize, head: usize) {
+        (self.anchor, self.head) = (anchor, head);
     }
 
     pub(super) fn move_to(&mut self, offset: usize) {
@@ -365,6 +373,8 @@ impl Buffer {
     /// Replaces `range` (byte offsets on character boundaries) and puts the caret after `new`. False when that
     /// changes nothing.
     pub(super) fn replace(&mut self, range: Range<usize>, new: &str, intent: Intent) -> bool {
+        // shortcut: an edit acts at the primary only and drops the extra cursors, until edits run at every cursor.
+        self.extras.clear();
         let range = text_tokens::grown(&self.spans, range);
         self.marked = None;
         if self.text[range.clone()] == *new {
@@ -486,6 +496,7 @@ impl Buffer {
         let Some(step) = self.undo.pop() else {
             return false;
         };
+        self.extras.clear();
         let end = step.start + step.inserted.len();
         self.text.replace_range(step.start..end, &step.removed);
         self.changed(step.start, step.inserted.len(), step.removed.len());
@@ -501,6 +512,7 @@ impl Buffer {
         let Some(step) = self.redo.pop() else {
             return false;
         };
+        self.extras.clear();
         let end = step.start + step.removed.len();
         self.text.replace_range(step.start..end, &step.inserted);
         self.changed(step.start, step.removed.len(), step.inserted.len());
