@@ -25,6 +25,8 @@ const ROWS: &[Row] = &[
         allowed: &[
             "theme_bridge.rs",
             "theme_match_test.rs",
+            // Reads gpui-component's `*_light` as its reference.
+            "terminal_brights_parity_test.rs",
             "theme_switch_test.rs",
             "motion_test.rs",
             "small_pieces_parity_test.rs",

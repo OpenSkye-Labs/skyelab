@@ -84,16 +84,23 @@ patching around it.
 
 ## Menus and popovers (`ui/menu.rs`, `ui/menu_render.rs`, `ui/dropdown.rs`, `ui/popover.rs`)
 
-- A menu is a `ui::PopupMenu` entity (`PopupMenu::build(window, cx, |menu, window, cx| ..)`): rows from `item`,
-  `menu` (dispatches an action to `action_context`), `menu_with_check`, `menu_with_icon`, `label`, `separator`,
-  `submenu`; `checks_right()` moves checks to the row's end. `PopupMenuItem::element(name, ..)` draws its own row and
-  must be named. It emits `DismissEvent` when it closes and gives focus back to what had it when it was built,
-  unless a pick moved focus on.
+- A menu is a `ui::PopupMenu` entity (`PopupMenu::build(window, cx, |menu, window, cx| ..)`): rows from `item`, `menu`
+  (dispatches an action to `action_context`), `menu_with_disabled`, `menu_with_check`, `menu_with_icon`, `label`,
+  `separator`, `submenu`; `checks_right()` moves checks to the row's end. `PopupMenuItem::element(name, ..)` draws its
+  own row and must be named. It emits `DismissEvent` when it closes and gives focus back to what had it when it was
+  built, unless a pick moved focus on.
 - Keys live in the `SkyeMenu` context (`ui::bind_keys`): Up/Down skip labels, separators and disabled rows and wrap;
   Right opens a submenu (a hover opens it too), Left closes only it; Enter picks; Escape closes the whole chain.
 - `Button::dropdown_menu(..)` / `dropdown_menu_with_anchor(..)` open a menu from a button through `ui::Popover`,
   which keeps the menu while open and gives focus back to what had it before the press (a press on a button never
-  takes focus, so a pick leaves you typing where you were).
+  takes focus, so a pick leaves you typing where you were). `.on_open_change(|open, window, cx| ..)` on the
+  `DropdownMenu` hears every open and close (a pick, Escape, a press outside or on the button again): it is called
+  from the popover's `set_open`, never from the menu's dismiss, which misses the last two.
+- `.context_menu(|menu, window, cx| ..)` (`ui/context_menu.rs`, `ContextMenuExt`) opens a menu at the pointer on a right
+  press inside any element with an id (the open menu is kept under it), which keeps its own layout. Its listener goes in
+  before the children paint, so a child that stops the press (the terminal handing it to a program that reads the mouse)
+  keeps it. The menu is built after the press is dispatched, so it gives focus back to what the press focused; a dismiss
+  of an older menu (the press outside that opened this one) leaves the new one open.
 - `ui::Popover::new(id).trigger(|open| ..).content(|window, cx| ..)` draws its content in a deferred layer at
   priority 100 (`menu::POPUP_PRIORITY`, above dialogs), anchored to the trigger with an 8 px window margin; a click
   toggles it, a press outside or Escape closes it. `ui::HoverCard` opens after its open delay on hover and stays

@@ -38,9 +38,12 @@ test-group = "fs-watch"
 # Timing races against gpui-component's editor (best of 5, ours within 1.25x + 2 ms): three other test binaries
 # running beside them can still slow one side's every run, which failed the gate on a merged main that passed alone.
 # The wide-line (CJK) race shares the bound and the helper, and failed the same way in the full suite only.
+# Our editor's scroll lost 2x in CI on a branch that changed no code it runs: added tests moved the schedule so a heavy
+# test overlapped it. So they run alone: no other test beside them, whatever the schedule.
 [[profile.default.overrides]]
 filter = "test(/code_editor_(real_text|cjk_speed)_test::.*_no_slower_than_theirs/)"
 retries = 2
+threads-required = "num-test-threads"
 
 # Wall-clock bounds (3 s) against a quadratic parse: 1.5 s alone in a debug build, but 4-5 s when two full gates
 # share the machine, so a slow run retries instead of failing the gate; a quadratic parse fails all three.

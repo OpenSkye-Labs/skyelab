@@ -61,9 +61,11 @@ fn add_account_bind_and_test_folder(cx: &mut TestAppContext) {
         );
     });
 
-    // The picker needs a real OS dialog, so bind the way its callback does.
+    // Nothing is pre-picked (#30): the user picks the account, then the picker binds the way its callback does.
+    view.read_with(cx, |v, _| assert_eq!(v.binding_account, None));
+    view.update(cx, |v, _| v.binding_account = Some("acme".into()));
     view.update_in(cx, |v, window, cx| {
-        let account = v.binding_account.clone().expect("acme preselected");
+        let account = v.binding_account.clone().expect("acme picked");
         let path = work.clone();
         v.apply(
             |c| c.add_binding(Binding::new(path, account.to_string())),

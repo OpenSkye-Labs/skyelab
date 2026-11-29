@@ -4,19 +4,36 @@ use super::{OpenDevices, OpenSettings, Workspace};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
+use crate::ui::TestSupportExt as _;
 use crate::ui::h_flex;
 use gpui::{Context, IntoElement, div, prelude::*};
 
 impl Workspace {
     pub(super) fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (badge, account_a11y) = match (&self.account_id, &self.account) {
-            (Some(id), Some(label)) => (
-                ui::AccountBadge::new(id.clone(), label.clone()),
-                format!("Account: {label}"),
-            ),
-            _ => (ui::AccountBadge::unbound(), "Account: No account".into()),
+        // The visible thread or draft decides: the selected project can differ (one just added, the scope narrowed).
+        let shown = match &self.page {
+            super::center::Page::Thread(view) => view.upgrade(),
+            _ => None,
         };
+        let (badge, folder) = match shown {
+            Some(view) => {
+                let v = view.read(cx);
+                (v.account_badge(), v.cwd.clone())
+            }
+            None => (
+                match (&self.account_id, &self.account) {
+                    (Some(id), Some(label)) => ui::AccountBadge::new(id.clone(), label.clone()),
+                    _ => ui::AccountBadge::unbound(),
+                },
+                self.folder.clone(),
+            ),
+        };
+        let account_a11y = format!(
+            "Account: {}",
+            badge.label().map_or("No account", |l| l.as_ref())
+        );
+        let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
+        let theme = cx.theme();
         let account = Button::new("status-account")
             .ghost()
             .xsmall()
@@ -59,13 +76,14 @@ impl Workspace {
                             .when(!remote, |el| {
                                 el.child(
                                     div()
+                                        .id("status-path")
+                                        .role(gpui::accesskit::Role::Label)
+                                        .aria_label(folder.clone())
                                         .min_w_0()
                                         .truncate()
                                         .text_color(theme.muted_foreground)
-                                        .child(ui::short_path(
-                                            &self.folder,
-                                            dirs::home_dir().as_deref(),
-                                        )),
+                                        .child(folder)
+                                        .test_support(),
                                 )
                             })
                             .children(self.store_error.clone().map(|e| {
