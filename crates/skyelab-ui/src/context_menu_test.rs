@@ -4,7 +4,7 @@ use gpui::{
     Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, Role, Styled as _,
     TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::test_support::{ElementSnapshot, snapshots};
 
 gpui::actions!(context_menu_test, [Act]);
 

@@ -4,7 +4,7 @@ use crate::ui;
 use gpui::{
     AppContext as _, Entity, Focusable as _, Modifiers, Role, TestAppContext, VisualTestContext,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::ui::test_support::{ElementSnapshot, snapshots};
 use skyelab_browser::{BrowserView, Engine, EvalDone, FindDone};
 use std::{cell::RefCell, rc::Rc};
 

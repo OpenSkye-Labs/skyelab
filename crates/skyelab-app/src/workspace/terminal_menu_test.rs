@@ -5,7 +5,7 @@ use gpui::{
     AppContext as _, ClipboardItem, Entity, Focusable as _, Modifiers, MouseButton, Role,
     TestAppContext, VisualTestContext, point, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::ui::test_support::{ElementSnapshot, snapshots};
 use skyelab_terminal::{SpawnOptions, Terminal, TerminalView};
 use std::{
     cell::RefCell,
