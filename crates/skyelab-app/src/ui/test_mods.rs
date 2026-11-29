@@ -55,6 +55,8 @@ mod popover_follow_test;
 #[cfg(test)]
 mod popover_test;
 #[cfg(test)]
+mod pressable_parity_test;
+#[cfg(test)]
 mod terminal_colors_test;
 #[cfg(test)]
 mod tests;
@@ -208,6 +210,8 @@ mod code_editor_caps_test;
 mod text_edit_version_test;
 #[cfg(test)]
 mod code_editor_review_test;
+#[cfg(test)]
+mod tab_list_test;
 #[cfg(test)]
 mod code_editor_steps;
 #[cfg(test)]

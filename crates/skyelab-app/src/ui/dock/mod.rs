@@ -8,6 +8,7 @@ mod handle;
 mod resize;
 mod skin;
 mod tabs;
+mod wheel;
 
 #[cfg(test)]
 mod dock_engine_parity_test;
@@ -25,6 +26,10 @@ mod dock_handle_test;
 mod dock_redraw_test;
 #[cfg(test)]
 mod dock_skin_test;
+#[cfg(test)]
+mod dock_tabs_parity_test;
+#[cfg(test)]
+mod dock_tabs_reference_test;
 
 pub use area::{DockArea, DockEvent, DockLayout};
 pub use group::{DockAreaRenderer, TabGroupContext, TabGroupRenderer};

@@ -200,6 +200,12 @@ const ROWS: &[Row] = &[
         ],
     },
     Row {
+        stage: "8d button",
+        crates: &["gpui_base"],
+        names: &["Button"],
+        allowed: &["pressable_parity_test.rs"],
+    },
+    Row {
         stage: "8c leftovers",
         crates: &["gpui_component", "gpui_base"],
         names: &[
@@ -225,6 +231,12 @@ const ROWS: &[Row] = &[
         crates: &["gpui_base"],
         names: &["markdown_ast"],
         allowed: &[],
+    },
+    Row {
+        stage: "8f dock tabs",
+        crates: &["gpui_base"],
+        names: &["Tabs", "Tab", "ScrollableMask", "InteractiveElementExt"],
+        allowed: &["dock_tabs_parity_test.rs", "dock_tabs_reference_test.rs"],
     },
 ];
 
