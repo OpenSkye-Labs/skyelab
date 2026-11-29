@@ -1,6 +1,6 @@
-//! Own UI kit, stage 6d-2a, criterion 6: each fold chevron in our code editor's built rows is a button for assistive
-//! clients, painted or not (theirs drew them only on hover and exposed nothing; the kit's rule is that every control
-//! has a role, a name and a click action), expanded while its block shows. Its name says what a click does and on which line, 1-based as the gutter
+//! Own UI kit, stage 6d-2a, criterion 6: each fold chevron on a row in view in our code editor is a button for
+//! assistive clients, drawn or not (theirs exposed nothing; the kit's rule is that every control has a role, a name
+//! and a click action), expanded while its block shows. Its name says what a click does and on which line, 1-based as the gutter
 //! numbers them. A language syntect doesn't know has none.
 
 use super::code_editor_fold_test::BLOCKS;

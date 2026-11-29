@@ -60,7 +60,7 @@ pub(super) fn layout(
             {
                 return None;
             }
-            let top = lines.bounds.top() - lines.scroll_y + lh * r as f32;
+            let top = lines.top(r);
             let origin = point(
                 lines.bounds.left() - NUMBER_GAP - FOLD_LANE + (FOLD_LANE - ICON) / 2.,
                 top + (lh - ICON) / 2.,
@@ -147,13 +147,19 @@ pub(super) fn paint(
             true => ("input-fold-chevron-right", RIGHT),
             false => ("input-fold-chevron-down", DOWN),
         };
-        let _ = window.paint_svg(
+        if let Err(e) = window.paint_svg(
             c.bounds,
             path.into(),
             Some(svg),
             TransformationMatrix::default(),
             gutter.color,
             cx,
-        );
+        ) {
+            use skyelab_core::debug;
+            debug::record(|| {
+                debug::Entry::new(debug::Kind::Frame, "fold chevron not drawn")
+                    .detail(e.to_string())
+            });
+        }
     }
 }

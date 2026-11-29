@@ -41,13 +41,7 @@ pub(super) fn keys(k: impl Into<String>) -> Step {
 
 /// Byte offset of `line`'s start.
 pub(super) fn line_start(text: &str, line: usize) -> usize {
-    match line {
-        0 => 0,
-        n => text
-            .match_indices('\n')
-            .nth(n - 1)
-            .map_or(text.len(), |(i, _)| i + 1),
-    }
+    super::code_layout::nth_line_start(text, line).unwrap_or(text.len())
 }
 
 /// Where a line's first character is drawn, `None` when it isn't (hidden in a fold, or outside the editor's box).
@@ -152,10 +146,7 @@ pub(super) fn run_step(view: &Entity<Host>, vcx: &mut VisualTestContext, step: &
         }
         Step::Reload => {
             let text = value(view, vcx);
-            let field = view.read_with(vcx, |h, _| match &h.field {
-                Field::Ours(i) => Field::Ours(i.clone()),
-                Field::Theirs(s) => Field::Theirs(s.clone()),
-            });
+            let field = view.read_with(vcx, |h, _| h.field.clone_handle());
             // The preview's Reload sets the value, then opens it at a line again.
             vcx.update(|window, cx| match field {
                 Field::Ours(i) => i.update(cx, |i, cx| {
@@ -186,10 +177,7 @@ pub(super) fn run_step(view: &Entity<Host>, vcx: &mut VisualTestContext, step: &
         }
         Step::Mark(t) => {
             use gpui::EntityInputHandler as _;
-            let field = view.read_with(vcx, |h, _| match &h.field {
-                Field::Ours(i) => Field::Ours(i.clone()),
-                Field::Theirs(s) => Field::Theirs(s.clone()),
-            });
+            let field = view.read_with(vcx, |h, _| h.field.clone_handle());
             vcx.update(|window, cx| match field {
                 Field::Ours(i) => i.update(cx, |i, cx| {
                     i.replace_and_mark_text_in_range(None, t, None, window, cx)

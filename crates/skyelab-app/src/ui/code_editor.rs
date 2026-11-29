@@ -211,15 +211,14 @@ impl TextInput {
     ) -> Option<(usize, bool)> {
         let code = self.code.as_ref()?;
         let rows = code.visible.start..code.visible.end.min(code.map.total_rows());
-        let top = |r: usize| lines.bounds.top() - lines.scroll_y + lines.line_height * r as f32;
         if rows.is_empty() || self.buffer.text().is_empty() {
             return None;
         }
-        if at.y < top(rows.start) {
+        if at.y < lines.top(rows.start) {
             let line = code.map.line_of_row(rows.start).0;
             return Some((code.map.line_start(line), false));
         }
-        if at.y >= top(rows.end) {
+        if at.y >= lines.top(rows.end) {
             let line = code.map.line_of_row(rows.end - 1).0;
             let start = code.map.line_start(line);
             let end = start + super::code_layout::line_at(self.buffer.text(), start).len();
@@ -301,13 +300,7 @@ impl TextInput {
     #[cfg(test)]
     pub fn painted_spans(&self, line: usize) -> Vec<(Range<usize>, &'static str)> {
         let text = self.buffer.text();
-        let start = match line {
-            0 => 0,
-            n => text
-                .match_indices('\n')
-                .nth(n - 1)
-                .map_or(text.len(), |(i, _)| i + 1),
-        };
+        let start = super::code_layout::nth_line_start(text, line).unwrap_or(text.len());
         let end = start + super::code_layout::line_at(text, start).len();
         self.code
             .as_ref()

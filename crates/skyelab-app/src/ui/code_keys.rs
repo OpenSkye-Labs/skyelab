@@ -133,8 +133,9 @@ impl TextInput {
             .collect()
     }
 
-    /// The indent a new line after `at` takes: the next row's when deeper, else this row's, a level more after an
-    /// opener, a level less before a closer the language dedents.
+    /// The indent a new line after `at` takes, as gpui-base's `indent_of_next_line_at`: what follows the end of the
+    /// caret's row when deeper (only a soft-wrapped row's rest can be; at a line break it is empty), else this row's,
+    /// a level more after an opener, a level less before a closer the language dedents.
     fn next_indent(&self, at: usize) -> String {
         let rules = self.code_rules().expect("a code editor");
         let (start, end) = self.enter_row(at);

@@ -219,7 +219,8 @@ impl Lines {
         }
     }
 
-    fn top(&self, r: usize) -> Pixels {
+    /// The window y of row `r`'s top.
+    pub fn top(&self, r: usize) -> Pixels {
         self.bounds.top() - self.scroll_y + self.line_height * r as f32
     }
 

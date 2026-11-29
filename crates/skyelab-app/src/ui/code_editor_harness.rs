@@ -56,7 +56,7 @@ pub(super) enum Field {
 }
 
 impl Field {
-    fn clone_handle(&self) -> Field {
+    pub(super) fn clone_handle(&self) -> Field {
         match self {
             Field::Ours(i) => Field::Ours(i.clone()),
             Field::Theirs(s) => Field::Theirs(s.clone()),
