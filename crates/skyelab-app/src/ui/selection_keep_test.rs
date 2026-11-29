@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8g-1, criterion 4: a press on a `.keep_selection(id)` region (the composer's Quote button) keeps
-//! the selection on either engine, and `ui::selection::selected_text` still reads it; any other press clears it.
+//! the selection, and `ui::selection::selected_text` still reads it; any other press clears it.
 
 use super::selection::KeepSelection as _;
 use super::selection_rig::{at, column, drag, ours, window};

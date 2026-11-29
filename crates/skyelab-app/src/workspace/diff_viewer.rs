@@ -73,7 +73,6 @@ pub(super) struct DiffViewer {
     list: ListState,
     focus: FocusHandle,
     keyed: selection::Keyed,
-    /// gpui-base's selection instead of ours, for the parity test.
     #[cfg(test)]
     reference: Option<Rc<super::diff_viewer_reference::Reference>>,
     geometry: Rc<RefCell<Geometry>>,
@@ -128,7 +127,6 @@ fn text_between(rows: &[Row], keys: (u64, u64)) -> String {
     parts.join("\n")
 }
 
-/// The key at the end of the last row.
 fn last_key(rows: &[Row]) -> Option<u64> {
     let last = rows.len().checked_sub(1)?;
     Some(key(last, rows[last].drawn.len()))
@@ -145,7 +143,7 @@ impl DiffViewer {
         Self::build(path, lines, breaks, false, cx)
     }
 
-    /// The viewer on gpui-base's selection, as before 8g-2: the parity test's reference.
+    /// The viewer on gpui-base's selection: the parity test's reference.
     #[cfg(test)]
     pub(super) fn reference_engine(
         path: &str,

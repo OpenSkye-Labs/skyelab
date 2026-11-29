@@ -54,7 +54,7 @@ struct Endpoint {
     key: GlobalElementId,
     from_origin: Point<Pixels>,
     last_seen_at: Point<Pixels>,
-    /// The content key a keyed item resolved this end to when it was set.
+    /// A keyed item's content key for this end, fixed when the end was set.
     content: Option<u64>,
 }
 

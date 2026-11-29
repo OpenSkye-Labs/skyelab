@@ -64,22 +64,20 @@ fn a_press_in_a_text_input_starts_no_selection(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_press_on_a_button_over_the_text_starts_no_selection(cx: &mut TestAppContext) {
     // The app's case: a row's button drawn over selectable text (the timeline's copy buttons).
-    {
-        let vcx = window(cx, move |_, _| {
-            column(vec![
-                div()
-                    .relative()
-                    .child(ours("text", "Text under a button that sits over it"))
-                    .child(div().absolute().top_0().left(px(40.)).child(button()))
-                    .into_any_element(),
-            ])
-        });
-        let (from, to) = (at(vcx, "control", 0.5, 0.5), at(vcx, "text", 0.95, 0.5));
-        drag(vcx, from, to);
-        let got = ours_selected(vcx);
-        assert_eq!(
-            got, "",
-            "a press on the button over the text selected {got:?}"
-        );
-    }
+    let vcx = window(cx, move |_, _| {
+        column(vec![
+            div()
+                .relative()
+                .child(ours("text", "Text under a button that sits over it"))
+                .child(div().absolute().top_0().left(px(40.)).child(button()))
+                .into_any_element(),
+        ])
+    });
+    let (from, to) = (at(vcx, "control", 0.5, 0.5), at(vcx, "text", 0.95, 0.5));
+    drag(vcx, from, to);
+    let got = ours_selected(vcx);
+    assert_eq!(
+        got, "",
+        "a press on the button over the text selected {got:?}"
+    );
 }

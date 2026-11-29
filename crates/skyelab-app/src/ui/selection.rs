@@ -206,11 +206,6 @@ pub fn selected_text(window: &mut Window, cx: &mut App) -> String {
     state_of(window, cx).map_or_else(String::new, |s| s.read(cx).selected_text(cx))
 }
 
-#[cfg(test)]
-pub fn ours_selected_text(window: &mut Window, cx: &mut App) -> String {
-    selected_text(window, cx)
-}
-
 /// Called from a control's mouse-down: this press starts no selection.
 pub fn suppress(window: &Window, cx: &mut App) {
     if let Some(state) = state_of(window, cx) {

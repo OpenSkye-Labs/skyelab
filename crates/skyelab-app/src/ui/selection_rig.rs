@@ -153,5 +153,5 @@ pub(super) fn theirs_selected(vcx: &mut VisualTestContext) -> String {
 }
 
 pub(super) fn ours_selected(vcx: &mut VisualTestContext) -> String {
-    vcx.update(ui::selection::ours_selected_text)
+    vcx.update(ui::selection::selected_text)
 }

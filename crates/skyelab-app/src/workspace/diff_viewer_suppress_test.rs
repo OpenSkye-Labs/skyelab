@@ -46,8 +46,8 @@ impl Render for Page {
     }
 }
 
-fn copied_after_drag(vcx: &mut VisualTestContext, from: &'static str) -> String {
-    let start = vcx.debug_bounds(from).expect("control: the control is drawn").center();
+/// Cmd-C's text after a drag from `start` to the end of line 4.
+fn copied_after_drag(vcx: &mut VisualTestContext, start: gpui::Point<gpui::Pixels>) -> String {
     let fourth = vcx
         .debug_bounds("diff-viewer-text-3")
         .expect("control: line 4 is drawn");
@@ -80,24 +80,11 @@ fn a_press_on_a_control_starts_no_diff_selection(cx: &mut TestAppContext) {
     vcx.simulate_resize(size(px(1000.), px(700.)));
     vcx.run_until_parked();
     let first = vcx.debug_bounds("diff-viewer-text-0").expect("control: line 1");
-    let control = copied_after_drag_from_point(vcx, point(first.left() + px(1.), first.center().y));
+    let control = copied_after_drag(vcx, point(first.left() + px(1.), first.center().y));
     assert!(control.contains("fn line_1"), "control: a drag from line 1 selects: {control:?}");
     for from in ["button", "field"] {
-        let got = copied_after_drag(vcx, from);
+        let start = vcx.debug_bounds(from).expect("control: the control is drawn").center();
+        let got = copied_after_drag(vcx, start);
         assert_eq!(got, "nothing copied", "a drag from the {from} selected diff text");
     }
-}
-
-fn copied_after_drag_from_point(vcx: &mut VisualTestContext, start: gpui::Point<gpui::Pixels>) -> String {
-    let fourth = vcx
-        .debug_bounds("diff-viewer-text-3")
-        .expect("control: line 4 is drawn");
-    let to = point(fourth.right() - px(2.), fourth.center().y);
-    vcx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
-    vcx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
-    vcx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
-    vcx.run_until_parked();
-    vcx.update(ui::selection::copy);
-    vcx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()))
-        .unwrap_or_default()
 }

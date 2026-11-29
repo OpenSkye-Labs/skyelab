@@ -59,6 +59,10 @@ enum At {
     Below(usize),
     /// Past the viewer's bottom edge, outside it.
     PastBottom,
+    /// Above the viewer's top edge, outside it.
+    PastTop,
+    /// Fraction `.1` across the `.0`th line in view.
+    InView(usize, f32),
     /// Just inside the viewer's bottom edge, where a drag auto-scrolls.
     NearBottom,
 }
@@ -71,6 +75,9 @@ enum Step {
     Hold(At, At),
     /// Press at `.0`, move to `.1`, turn the wheel `.2` rows down, move to `.1` again, release.
     WheelMidDrag(At, At, f32),
+    /// The `.2`th press of a click at `.0` held, moved to `.1`, two wheel turns of 15 rows a frame apart, released
+    /// with no move after them.
+    HeldWheel(At, At, usize),
     Keys(&'static str),
     Clear,
 }
@@ -203,6 +210,16 @@ const ROWS: &[(&str, bool, &[Step])] = &[
         &[Click(Text(2, 0.35), 2, false), Drag(Text(2, 0.35), Text(4, 0.5)), Keys("end")],
     ),
     (
+        "a drag held still under the wheel",
+        true,
+        &[HeldWheel(Text(1, 0.3), Text(3, 0.5), 1)],
+    ),
+    (
+        "a drag out past the top edge after Page Down",
+        true,
+        &[Keys("pagedown pagedown"), Drag(InView(4, 0.5), PastTop)],
+    ),
+    (
         "a drag held past the bottom edge",
         true,
         &[Hold(Text(1, 0.3), PastBottom)],
@@ -279,6 +296,14 @@ fn place(vcx: &mut VisualTestContext, v: &Entity<DiffViewer>, at: At) -> Point<P
             let b = t(vcx, ix);
             point(b.left() + px(4.), b.bottom() + px(30.))
         }
+        PastTop => {
+            let view = v.read_with(vcx, |v, _| v.list().viewport_bounds());
+            point(view.center().x, view.top() - px(20.))
+        }
+        InView(k, f) => {
+            let first = first_in_view(vcx).expect("control: a line is in view");
+            place(vcx, v, Text(first + k, f))
+        }
         PastBottom => {
             let view = v.read_with(vcx, |v, _| v.list().viewport_bounds());
             point(view.center().x, view.bottom() + px(20.))
@@ -339,6 +364,25 @@ fn run(vcx: &mut VisualTestContext, v: &Entity<DiffViewer>, steps: &[Step]) {
                 }
                 up(vcx, b, 1);
             }
+            HeldWheel(a, b, clicks) => {
+                let (a, b) = (place(vcx, v, a), place(vcx, v, b));
+                for count in 1..clicks {
+                    down(vcx, a, count, false);
+                    up(vcx, a, count);
+                }
+                down(vcx, a, clicks, false);
+                vcx.simulate_mouse_move(b, MouseButton::Left, Modifiers::none());
+                vcx.run_until_parked();
+                for _ in 0..2 {
+                    vcx.simulate_event(gpui::ScrollEvent {
+                        position: b,
+                        delta: gpui::ScrollDelta::Lines(point(0., -15.)),
+                        ..Default::default()
+                    });
+                    vcx.run_until_parked();
+                }
+                up(vcx, b, clicks);
+            }
             WheelMidDrag(a, b, rows) => {
                 let (a, b) = (place(vcx, v, a), place(vcx, v, b));
                 down(vcx, a, 1, false);
@@ -353,11 +397,7 @@ fn run(vcx: &mut VisualTestContext, v: &Entity<DiffViewer>, steps: &[Step]) {
                 up(vcx, b, 1);
             }
             Keys(keys) => vcx.simulate_keystrokes(keys),
-            // What `ui::selection::clear` did on main, where it cleared both engines.
-            Clear => vcx.update(|window, cx| {
-                ui::selection::clear(window, cx);
-                gpui_base::TextSelection::clear(window, cx);
-            }),
+            Clear => super::markdown_select_app_test::clear(vcx),
         }
         vcx.run_until_parked();
     }
@@ -494,4 +534,24 @@ fn the_rows_select_something(cx: &mut TestAppContext) {
         "only {selecting} of {} rows selected text",
         ROWS.len()
     );
+}
+
+/// The one place ours differs on purpose: a double- or triple-click drag held while the wheel turns. gpui-base reads
+/// the held word again from where it was drawn before the scroll, so its anchor jumps to whatever line now sits
+/// there (the clicked word drops out of the selection); ours keeps the clicked unit. Both ends meet the pointer.
+#[gpui::test]
+fn a_multi_click_drag_under_the_wheel_keeps_its_unit(cx: &mut TestAppContext) {
+    for (clicks, unit) in [(2, "line_3(a: u8) {}"), (3, "fn line_3(a: u8) {}")] {
+        let at = if clicks == 2 { 0.35 } else { 0.5 };
+        let steps = [HeldWheel(Text(2, at), Text(3, 0.5), clicks)];
+        let (ours, theirs) = (
+            reading(cx, true, &steps, true),
+            reading(cx, true, &steps, false),
+        );
+        assert!(ours.copied.starts_with(unit), "{clicks} clicks: ours copied {:?}", ours.copied);
+        assert!(!theirs.copied.contains("line_3("), "control: gpui-base's anchor jumps: {:?}", theirs.copied);
+        let end = |r: &Reading| r.copied.lines().last().map(|l| l.chars().take(12).collect::<String>());
+        assert_eq!(end(&ours), end(&theirs), "{clicks} clicks: both ends meet the pointer");
+        assert_eq!((ours.first, ours.painted), (theirs.first, theirs.painted));
+    }
 }

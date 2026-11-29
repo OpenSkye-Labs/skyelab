@@ -246,14 +246,13 @@ fn a_press_on_the_code_copy_button_starts_no_selection(cx: &mut TestAppContext) 
 fn the_quote_button_quotes_what_cmd_c_copies(cx: &mut TestAppContext) {
     let ours = {
         let (one, cx) = view(cx, true);
-        let (one, side) = (&one, "ours");
-        show(one, cx, &two_replies());
+        show(&one, cx, &two_replies());
         let r = reply(cx);
         let y = r.top() + px(8.);
         drag(cx, point(r.left() + px(4.), y), point(r.left() + px(200.), y));
         let button = cx
             .debug_bounds("quote-selection")
-            .unwrap_or_else(|| panic!("NO_QUOTE_BUTTON on {side}"));
+            .expect("NO_QUOTE_BUTTON");
         let text = copied(cx);
         cx.simulate_click(button.center(), Modifiers::none());
         cx.run_until_parked();
@@ -269,8 +268,7 @@ fn the_quote_button_quotes_what_cmd_c_copies(cx: &mut TestAppContext) {
 fn opening_a_dialog_clears_a_reply_selection(cx: &mut TestAppContext) {
     let ours = {
         let (one, cx) = view(cx, true);
-        let one = &one;
-        show(one, cx, &two_replies());
+        show(&one, cx, &two_replies());
         let r = reply(cx);
         let y = r.top() + px(8.);
         drag(cx, point(r.left() + px(4.), y), point(r.left() + px(200.), y));

@@ -54,7 +54,11 @@ impl State {
         key: &GlobalElementId,
         (from, to): (u64, u64),
     ) {
-        let Some(origin) = self.all().find(|i| &i.key == key).map(|i| i.bounds.origin) else {
+        let Some(origin) = self
+            .active()
+            .find(|i| &i.key == key)
+            .map(|i| i.bounds.origin)
+        else {
             return;
         };
         self.clear();
