@@ -68,6 +68,10 @@ fn the_user_cannot_edit_a_read_only_field(cx: &mut TestAppContext) {
         assert_eq!(value(&view, vcx), "hello", "menu row {downs}");
     }
     input.update_in(vcx, |i, window, cx| i.replace_text_in_range(None, "IME", window, cx));
+    input.update_in(vcx, |i, window, cx| {
+        i.replace_and_mark_text_in_range(None, "か", None, window, cx)
+    });
+    assert_eq!(value(&view, vcx), "hello", "no composition starts");
     input.update_in(vcx, |i, window, cx| i.accessibility_set_value("a11y", window, cx));
     assert_eq!(value(&view, vcx), "hello", "platform and accessibility edits");
     assert!(
