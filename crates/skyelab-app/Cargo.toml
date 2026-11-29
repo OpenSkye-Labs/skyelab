@@ -22,6 +22,7 @@ gpui-kit-assets.workspace = true
 syntect.workspace = true
 two-face.workspace = true
 unicode-segmentation.workspace = true
+data-url.workspace = true
 unicode-linebreak.workspace = true
 anyhow.workspace = true
 base64.workspace = true

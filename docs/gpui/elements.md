@@ -37,6 +37,11 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   GPUI tints the SVG with the element's text color. Check the glyph in a live screenshot.
 - Text input is not built into GPUI ([text-input.md](text-input.md)). One line or a text area: `ui::TextField` over `ui::TextInput`; the
   composer and the code editor are `gpui_component::input` until stages 6c and 6d.
+- An element laid out as its own root (`prepaint_as_root`) gets taffy's rounded bounds; to match a layout that
+  placed it at a fractional origin (an inline flow's pieces), paint it at that origin, not at `bounds.origin`, or
+  text and underlines land half a pixel off.
+- A test window paints nothing outside its bounds (1536 x 1095 by default): a test comparing frames of long content
+  sizes the window to hold it (`simulate_resize`) and asserts the content fits, or the overflow goes uncompared.
 - `img()` takes its height from its width and the image's aspect ratio, even with `.h(..)` set: a wide box draws a
   square image as tall as the box is wide. Cap it with `.max_h(..)` (the image viewer does), and check a fit in a live
   screenshot, not only by reading the layout.

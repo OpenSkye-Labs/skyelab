@@ -1,4 +1,5 @@
-//! Own UI kit, stage 7d-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md), criteria 1, 2 and 3: our
+//! Own UI kit, stages 7d-1a and 7d-1b (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md, -inline.md),
+//! criteria 1, 2 and 3 of 7d-1a and 1 of 7d-1b: our
 //! markdown drawing (`ui::markdown::own`) paints what the engine (`ui::markdown`, gpui-base's text view with our skin)
 //! paints, quad for quad and underline for underline, over 7c's corpus, with the app's hooks (mermaid, the code copy
 //! button, the table menu), at the app's 14 px rem, 640 and 320 px wide, light and dark; every character lands where
@@ -136,9 +137,14 @@ pub(super) fn window<'a>(
         width: px(width),
         live: false,
     });
+    // Tall enough for the longest corpus document at 200 px: GPUI paints nothing below the window, so a shorter one
+    // would leave the end of a long document uncompared.
+    vcx.simulate_resize(gpui::size(px(1536.), px(WINDOW_HEIGHT)));
     vcx.run_until_parked();
     (view, vcx)
 }
+
+const WINDOW_HEIGHT: f32 = 16000.;
 
 /// Swaps the window to `ours` (or back to a fresh engine state) of `src` and draws it.
 pub(super) fn show(view: &Entity<Pair>, src: &str, ours: bool, cx: &mut VisualTestContext) {
@@ -154,6 +160,9 @@ pub(super) fn show(view: &Entity<Pair>, src: &str, ours: bool, cx: &mut VisualTe
     // A fresh engine state parses without mermaid's parser until drawn once (kit-markdown.md, 7c).
     let _ = frame(cx);
     let _ = frame(cx);
+    if let Some(drawn) = cx.debug_bounds("own-markdown") {
+        assert!(drawn.bottom() < px(WINDOW_HEIGHT), "the whole document is in the window");
+    }
 }
 
 /// Marks `ranges` of the rendered text (rendered byte ranges) with `tint(n)` on whichever engine is on screen.
@@ -196,34 +205,19 @@ pub(super) fn rendered(view: &Entity<Pair>, cx: &mut VisualTestContext) -> Strin
     }
 }
 
-/// The corpus documents 7d-1a skips: they hold inline code or images (the inline flow, 7d-1b) or a table (7d-1c).
-/// Each later stage shrinks this list on purpose.
-const SKIPPED: &[&str] = &[
-    "agent-error.md",
-    "agent-plan.md",
+/// The corpus documents ours skips: they hold a table (7d-1c). Each later stage shrinks this list on purpose.
+pub(super) const SKIPPED: &[&str] = &[
     "agent-review.md",
     "edge-blocks.md",
     "edge-html-in-marks.md",
-    "edge-image.md",
-    "edge-inline.md",
     "fake-table.md",
-    "fake-timeline.md",
     "kitchen-sink.md",
 ];
 
-/// Whether 7d-1a draws all of `src`: no table, no inline code and no image anywhere, headings included.
+/// Whether ours draws all of `src` as the engine does: anything but a table (7d-1c).
 pub(super) fn drawable(src: &str) -> bool {
-    use skyelab_core::markdown::{Block, Document, Paragraph};
-    let plain = |p: &Paragraph| {
-        p.inlines
-            .iter()
-            .all(|i| i.image.is_none() && i.marks.iter().all(|(_, m)| !m.code))
-    };
-    Document::parse(src, None).walk().all(|b| match b {
-        Block::Table(_) => false,
-        Block::Paragraph(p) | Block::Heading { text: p, .. } => plain(p),
-        _ => true,
-    })
+    use skyelab_core::markdown::{Block, Document};
+    !Document::parse(src, None).walk().any(|b| matches!(b, Block::Table(_)))
 }
 
 /// The corpus this stage draws: 7c's (HTML left out, 7e), less [`SKIPPED`], which must be exactly what it skips.
@@ -232,14 +226,14 @@ pub(super) fn docs() -> Vec<(String, String)> {
         .into_iter()
         .partition(|(_, src)| drawable(src));
     let skipped: Vec<&str> = skipped.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(skipped, SKIPPED, "the documents 7d-1a skips");
+    assert_eq!(skipped, SKIPPED, "the documents ours skips");
     for name in ["plain-blocks.md", "plain-agent.md", "fake-mermaid.md"] {
         assert!(docs.iter().any(|(n, _)| n == name), "{name} is drawn");
     }
     docs
 }
 
-fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
+pub(super) fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
     if theirs.0 != ours.0 {
         let at = theirs.0.iter().zip(&ours.0).position(|(a, b)| a != b);
         panic!(
@@ -284,7 +278,7 @@ fn every_doc(
     assert!(painted > 0, "the engine painted quads");
 }
 
-fn tint(n: usize) -> gpui::Hsla {
+pub(super) fn tint(n: usize) -> gpui::Hsla {
     gpui::red().opacity(if n == 1 { 0.6 } else { 0.25 })
 }
 
@@ -294,7 +288,7 @@ fn no_marks(_: &str) -> Vec<std::ops::Range<usize>> {
 
 /// Each character on its own (a space too; a newline ends a line and draws no glyph): its quad is where the engine
 /// laid that glyph out.
-fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
+pub(super) fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
     text.char_indices()
         .filter(|(_, c)| *c != '\n')
         .map(|(i, c)| i..i + c.len_utf8())
@@ -302,7 +296,7 @@ fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
 }
 
 /// Find's words, as `find_marks::word_ranges` folds them.
-fn find_words(text: &str) -> Vec<std::ops::Range<usize>> {
+pub(super) fn find_words(text: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     for q in ["the", "a", "one"] {
         out.extend(super::find_marks::word_ranges(text, q));
