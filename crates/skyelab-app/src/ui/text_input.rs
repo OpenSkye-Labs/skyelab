@@ -222,7 +222,7 @@ impl TextInput {
         cx.notify();
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn placeholder_text(&self) -> SharedString {
         self.placeholder.clone()
     }
