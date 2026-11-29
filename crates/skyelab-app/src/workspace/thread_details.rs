@@ -101,6 +101,8 @@ enum Page {
     Git,
     /// "Link pull request…": paste a URL.
     LinkPr,
+    /// Every MCP server of the latest agent process.
+    Mcp,
 }
 
 #[derive(Clone, PartialEq)]
@@ -143,6 +145,43 @@ pub(in crate::workspace) fn mcp_state(s: &skyelab_agent::McpServer, ended: bool)
         _ if ended => "Stopped",
         _ => s.state(),
     }
+}
+
+/// The card's folded MCP row: its counts ("14 connected, 12 not", "3 starting" while they connect), and what it
+/// reads out ("MCP servers · …"). Once the agent ended it says so instead: every server would read Stopped.
+pub(in crate::workspace) fn mcp_summary(
+    servers: &[skyelab_agent::McpServer],
+    ended: bool,
+) -> (String, String) {
+    let counts = if ended {
+        "agent stopped".to_owned()
+    } else {
+        let count = |states: &[&str]| {
+            servers
+                .iter()
+                .filter(|s| states.contains(&s.status.as_str()))
+                .count()
+        };
+        let connected = count(&["connected", "ready"]);
+        let starting = count(&["pending", "starting"]);
+        let not = servers.len() - connected - starting;
+        let mut parts = vec![format!("{connected} connected")];
+        if starting > 0 {
+            parts.push(format!("{starting} starting"));
+        }
+        if not > 0 {
+            parts.push(format!("{not} not"));
+        }
+        parts.join(", ")
+    };
+    let label = format!("MCP servers · {counts}");
+    (counts, label)
+}
+
+/// A server with a row of its own on the card, not only in the folded list: it needs a sign-in, or it failed. A
+/// claude.ai connector the account never connected (`not-connected`) doesn't.
+pub(in crate::workspace) fn mcp_needs_you(s: &skyelab_agent::McpServer) -> bool {
+    matches!(s.status.as_str(), "needs-auth" | "failed")
 }
 
 /// A running (or starting) child is listed under Lineage; the rest are previous agents.
@@ -193,6 +232,8 @@ pub(in crate::workspace) struct DetailsSig {
     side_chats: Vec<(i64, SharedString)>,
     remote: Vec<skyelab_store::RemoteChild>,
     mcp: Vec<skyelab_agent::McpServer>,
+    /// The folded MCP row says "agent stopped" once the process is gone.
+    mcp_ended: bool,
     gh_login: Option<SharedString>,
     pr_input: Option<gpui::EntityId>,
     pr_error: Option<SharedString>,
@@ -218,6 +259,7 @@ impl ThreadView {
             side_chats: d.side_chats.clone(),
             remote: d.remote.clone(),
             mcp: d.mcp.clone(),
+            mcp_ended: self.mcp_ended(),
             gh_login: d.gh_login.clone(),
             pr_input: d.pr_input.as_ref().map(|i| i.entity_id()),
             pr_error: d.pr_error.clone(),

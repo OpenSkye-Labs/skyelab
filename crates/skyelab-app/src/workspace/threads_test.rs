@@ -463,3 +463,7 @@ mod settings_reopen;
 
 #[path = "script_form_fit_test.rs"]
 mod script_form_fit;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "details_mcp_summary_test.rs"]
+mod details_mcp_summary;
