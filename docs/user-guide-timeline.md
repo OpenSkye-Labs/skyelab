@@ -15,8 +15,12 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   lines are tinted, and unchanged lines away from a change fold into **N unchanged lines** (click to show them). A long
   diff scrolls inside its card; **Show all** lets it grow. Click the file name to open it in the Changes tab.
 - File paths in the agent's text open in the **Preview** tab at their line: markdown links (`[a.rs](src/a.rs:12)`),
-  `path:line` text (`src/a.rs:12`) and code spans naming a file (`` `src/a.rs` ``). Only paths inside the thread's
-  folder become links; a path outside it stays plain text. Web links open in your browser, and nothing else opens.
+  `path:line` text (`src/a.rs:12`) and code spans naming a file (`` `src/a.rs` ``), bold or not. Only files that exist
+  inside the thread's folder become links: a path outside it, a folder, a file not written yet, a type name like
+  `` `NodeJS.ProcessEnv` `` or a bare name that only exists in a subfolder stays plain text (a markdown link to a
+  missing file keeps just its label). Web links open in your browser, and nothing else opens.
+- A tool row names the file it reads or changes relative to the thread's folder (`src/server.ts`, `~/…` outside
+  it); hover it for the full path.
 - Shell commands show as `$ command` with how they ended (`exit 1`, `failed`); click one for its output.
 - Messages and code blocks have copy buttons; under a turn's final reply the copy button sits next to the time the
   turn ended.
