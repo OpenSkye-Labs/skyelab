@@ -171,6 +171,28 @@ pub(super) async fn save(
 }
 
 impl ThreadView {
+    /// Marks the view's thread `interrupted` when `record`, a turn's `Result`, ends an interrupted turn, until a turn
+    /// the user sent ends (a background task's result answers none). The store keeps `idle` while the agent lives,
+    /// so a follow-up still reaches it; the agent's end stores the mark. A Stop already decided the status.
+    pub(super) fn note_turn_end(&mut self, record: &Record) {
+        let Record::Agent(event @ Event::Result { prompts, .. }) = record else {
+            return;
+        };
+        match &mut self.thread {
+            Some(_) if self.stop_requested => {}
+            Some(t) if skyelab_agent::interrupted(event) => t.status = "interrupted".into(),
+            Some(t) if t.status == "interrupted" && *prompts > 0 => t.status = "running".into(),
+            _ => {}
+        }
+    }
+
+    /// Whether the last turn was interrupted and no turn has ended since.
+    pub(in crate::workspace) fn marked_interrupted(&self) -> bool {
+        self.thread
+            .as_ref()
+            .is_some_and(|t| t.status == "interrupted")
+    }
+
     /// Text still streaming when its turn ends without the final message (Stop, a crash, an interrupt) is stored as a
     /// partial message, so a reload shows it. It is queued ahead of whatever is saved next (the turn's result).
     pub(super) fn keep_partial(&mut self, cx: &mut Context<Self>) {

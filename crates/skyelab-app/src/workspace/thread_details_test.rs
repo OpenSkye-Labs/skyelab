@@ -159,3 +159,27 @@ fn an_ended_agent_lists_its_mcp_servers_as_stopped() {
         "a failure stays"
     );
 }
+
+#[test]
+fn the_folded_mcp_row_counts_what_is_connected() {
+    use super::{mcp_needs_you, mcp_summary};
+    let server = |status: &str| skyelab_agent::McpServer {
+        name: "s".into(),
+        status: status.into(),
+        error: None,
+    };
+    let mut list: Vec<_> = (0..14).map(|_| server("connected")).collect();
+    let label = |list: &[skyelab_agent::McpServer], ended| mcp_summary(list, ended).1;
+    assert_eq!(label(&list, false), "MCP servers · 14 connected");
+    list.extend((0..11).map(|_| server("not-connected")));
+    list.push(server("needs-auth"));
+    assert_eq!(label(&list, false), "MCP servers · 14 connected, 12 not");
+    list.push(server("pending"));
+    assert_eq!(
+        label(&list, false),
+        "MCP servers · 14 connected, 1 starting, 12 not"
+    );
+    assert_eq!(label(&list, true), "MCP servers · agent stopped");
+    assert!(mcp_needs_you(&server("needs-auth")) && mcp_needs_you(&server("failed")));
+    assert!(!mcp_needs_you(&server("not-connected")) && !mcp_needs_you(&server("connected")));
+}

@@ -162,6 +162,7 @@ impl ThreadView {
                     if matches!(record, Record::Agent(Event::Result { .. })) {
                         if launch == this.launches {
                             this.hooks.clear();
+                            this.note_turn_end(&record);
                         }
                         this.checkpoint_turn_end(cx);
                         cx.emit(ThreadViewEvent::TurnDone);
@@ -251,8 +252,11 @@ impl ThreadView {
             return;
         };
         let (store, id) = (self.backend.store.clone(), thread.id);
+        let marked = thread.status == "interrupted";
         let status = if self.stop_requested {
-            super::teardown::ended_status(thread.status == "interrupted") // as Stop wrote it
+            super::teardown::ended_status(marked) // as Stop wrote it
+        } else if marked {
+            "interrupted"
         } else if self.release.releasing {
             "idle" // ended for sitting idle: the thread is as done as it was
         } else {
@@ -356,7 +360,7 @@ impl ThreadView {
         };
         let (store, id) = (self.backend.store.clone(), thread.id);
         let cut = self.turn_running();
-        let status = super::teardown::ended_status(cut);
+        let status = super::teardown::ended_status(cut || self.marked_interrupted());
         // Now, so the stream's `ended` (it may run first) keeps it.
         if let Some(t) = &mut self.thread {
             t.status = status.into();

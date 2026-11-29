@@ -268,6 +268,12 @@ pub fn session_gone(event: &Event) -> bool {
     }
 }
 
+/// Whether `event` ends a turn the user interrupted: every provider's `Result` says `interrupted` then.
+pub fn interrupted(event: &Event) -> bool {
+    matches!(event, Event::Result { is_error: true, result, .. }
+        if result.as_deref().map(str::trim) == Some("interrupted"))
+}
+
 #[derive(Deserialize)]
 struct Init {
     session_id: String,

@@ -255,6 +255,8 @@ impl Workspace {
                 dock.toggle_dock(DockPlacement::Right, window, cx);
             }
         });
+        // Opened like the toggle opens it: never narrower than the thread's minimum.
+        self.fit_right_dock(false, window, cx);
     }
 
     /// Shows a tool already in the right dock: opens the dock first, or the selection lands on a hidden view.
@@ -270,6 +272,7 @@ impl Workspace {
             }
             dock.select_panel(id, window, cx);
         });
+        self.fit_right_dock(false, window, cx);
     }
 
     /// Whether `panel` is the shown tab of the dock at `at`, with that dock open.
