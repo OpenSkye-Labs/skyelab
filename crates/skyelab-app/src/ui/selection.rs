@@ -1,9 +1,8 @@
 //! The window's text selection, as SkyeLab's code sees it: one selection per window, made with the mouse (drag,
 //! shift-click, double and triple click) and copied with Cmd-C / Ctrl-C.
 //!
-//! Ours draws [`SelectableText`]. Until the diff viewer and the markdown engine move here (own UI kit 8g-2, 7d-2),
-//! their text still joins gpui-base's selection, so every call below acts on both, and a press that starts one clears
-//! the other: the window never holds two.
+//! Ours draws [`SelectableText`]. The diff viewer's and markdown's text still joins gpui-base's selection, so every
+//! call below acts on both, and a press that starts one clears the other: the window never holds two.
 
 mod band;
 mod layer;
@@ -14,22 +13,24 @@ pub(crate) use layer::{DialogTexts, Layer};
 pub use text::SelectableText;
 
 use gpui::{
-    App, AppContext as _, ClipboardItem, ElementId, Entity, Global, KeyBinding, ParentElement,
-    WeakEntity, Window, WindowId, actions,
+    App, AppContext as _, ClipboardItem, ElementId, Entity, Global, InteractiveElement as _,
+    IntoElement, KeyBinding, ParentElement, Styled as _, WeakEntity, Window, WindowId, actions,
 };
 pub(crate) use state::State;
 use std::collections::HashMap;
 
 actions!(selection, [Copy]);
 
-/// The key context `WindowRoot` gives the window, under which Cmd-C copies the selection.
 pub(crate) const CONTEXT: &str = "SkyeSelection";
 
 pub(crate) fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("cmd-c", Copy, Some(CONTEXT)),
-        KeyBinding::new("ctrl-c", Copy, Some(CONTEXT)),
-    ]);
+    // ctrl-c on macOS is a terminal's interrupt, never Copy (gpui-base splits it the same way).
+    let key = if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-c"
+    };
+    cx.bind_keys([KeyBinding::new(key, Copy, Some(CONTEXT))]);
 }
 
 #[derive(Default)]
@@ -37,7 +38,6 @@ struct Windows(HashMap<WindowId, WeakEntity<State>>);
 
 impl Global for Windows {}
 
-/// A new window's selection, kept by its root.
 pub(crate) fn new_state(window: &Window, cx: &mut App) -> Entity<State> {
     let state = cx.new(|cx| State::new(cx));
     let windows = cx.default_global::<Windows>();
@@ -55,9 +55,13 @@ fn state_of(window: &Window, cx: &App) -> Option<Entity<State>> {
         .upgrade()
 }
 
-/// The focus a press on our text moves to, so Cmd-C reaches [`CONTEXT`].
-pub(crate) fn focus_handle(state: &Entity<State>, cx: &App) -> gpui::FocusHandle {
-    state.read(cx).focus.clone()
+/// Where Cmd-C is dispatched from after a press on our text when nothing else in the window has the focus: with no
+/// focus, keys reach only the window's outermost node, outside [`CONTEXT`].
+pub(crate) fn focus_target(state: &Entity<State>, cx: &App) -> impl IntoElement {
+    gpui::div()
+        .absolute()
+        .size_0()
+        .track_focus(&state.read(cx).focus)
 }
 
 /// Clears the window's selection, on either engine.
@@ -85,7 +89,6 @@ pub fn selected_text(window: &mut Window, cx: &mut App) -> String {
     }
 }
 
-/// Our engine's selected text alone, so tests can tell the engines apart.
 #[cfg(test)]
 pub fn ours_selected_text(window: &mut Window, cx: &mut App) -> String {
     state_of(window, cx).map_or_else(String::new, |s| s.read(cx).selected_text())
@@ -101,6 +104,11 @@ pub fn suppress(window: &Window, cx: &mut App) {
     }
 }
 
+fn theirs_suppressed(cx: &App) -> bool {
+    cx.has_global::<gpui_base::GlobalState>()
+        && gpui_base::GlobalState::is_text_selection_suppressed(cx)
+}
+
 fn on_their_text(at: gpui::Point<gpui::Pixels>, window: &Window, cx: &mut App) -> bool {
     gpui_base::TextSelection::is_selectable_at(at, window, cx)
 }
@@ -112,7 +120,6 @@ fn take_press_from_theirs(window: &mut Window, cx: &mut App) {
     gpui_base::TextSelection::clear(window, cx);
 }
 
-/// Cmd-C with no focused field taking it: copies the selection, trimmed, or lets the key go on when there is none.
 pub(crate) fn copy(window: &mut Window, cx: &mut App) {
     let text = selected_text(window, cx).trim().to_string();
     if text.is_empty() {

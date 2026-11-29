@@ -30,7 +30,6 @@ impl Render for WindowRoot {
         let selection = self.selection.clone();
         div()
             .key_context(selection::CONTEXT)
-            .track_focus(&selection::focus_handle(&self.selection, cx))
             .on_action(|_: &selection::Copy, window, cx| selection::copy(window, cx))
             .size_full()
             .font_family(theme.font_family.clone())
@@ -40,6 +39,7 @@ impl Render for WindowRoot {
                 state: selection,
                 active_layer: self.dialogs.read(cx).is_open().into(),
             })
+            .child(selection::focus_target(&self.selection, cx))
             .child(self.content.clone())
             .child(self.dialogs.clone())
     }

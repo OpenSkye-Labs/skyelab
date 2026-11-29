@@ -246,3 +246,11 @@ mod selection_keep_test;
 mod selection_dialog_test;
 #[cfg(test)]
 mod selection_scope_test;
+#[cfg(test)]
+mod selection_ctrl_c_review_test;
+#[cfg(test)]
+mod selection_focus_bindings_review_test;
+#[cfg(test)]
+mod selection_root_focus_review_test;
+#[cfg(test)]
+mod selection_their_suppress_test;

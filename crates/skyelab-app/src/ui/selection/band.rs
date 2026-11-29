@@ -1,11 +1,9 @@
-//! The selection's geometry, with no window: a selection is the band of rows between two window points (anchor and
-//! cursor), and a text's selected range is every character whose middle falls inside that band. These are the rules
-//! gpui-base 0.11's window selection uses, so a selection reads the same on both engines while both are in use.
+//! gpui-base's selection rules, copied so a selection reads the same on both engines while both are in use: a text's
+//! selected range is every character whose middle falls in the band of rows between anchor and cursor.
 
 use gpui::{Bounds, Pixels, Point, TextLayout};
 use std::ops::Range;
 
-/// The byte range of `text` (laid out as `layout`) that the band from `start` to `end` covers.
 pub(super) fn range_in(
     text: &str,
     layout: &TextLayout,
@@ -86,7 +84,6 @@ fn rows_extent(layout: &TextLayout, line_height: Pixels) -> (Pixels, Pixels) {
     (top, last_row + line_height)
 }
 
-/// The quads that highlight `range` of `layout`: the first row from its start, whole rows between, the last to its end.
 pub(super) fn quads(layout: &TextLayout, range: Range<usize>) -> Vec<Bounds<Pixels>> {
     let (Some(start), Some(end)) = (
         layout.position_for_index(range.start),
@@ -141,7 +138,6 @@ fn kind(c: char) -> Kind {
     }
 }
 
-/// What a double click at byte `offset` selects: a run of word characters or of spaces, else the one character.
 pub(super) fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
     let offset = floor_char(text, offset);
     let c = text[offset..].chars().next()?;
@@ -161,7 +157,6 @@ pub(super) fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
     Some(start..end)
 }
 
-/// What a triple click at byte `offset` selects: its logical line, without the newline.
 pub(super) fn line_at(text: &str, offset: usize) -> Range<usize> {
     let offset = floor_char(text, offset);
     let start = text[..offset].rfind('\n').map_or(0, |n| n + 1);

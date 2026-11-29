@@ -4,31 +4,65 @@
 
 use crate::ui;
 use gpui::{
-    AnyElement, AppContext as _, Bounds, ClipboardItem, Context, InteractiveElement as _,
-    IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _,
-    TestAppContext, VisualTestContext, Window, div, point, px,
+    AnyElement, AppContext as _, Bounds, ClipboardItem, Context, FocusHandle,
+    InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels,
+    Point, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
 
 type Build = Box<dyn Fn(&mut Window, &mut Context<Page>) -> AnyElement>;
 
-pub(super) struct Page(Build);
+pub(super) struct Page {
+    build: Build,
+    /// Like the app's workspace, the page holds the focus, so keys pass through the window's contexts.
+    focus: Option<FocusHandle>,
+}
 
 impl Render for Page {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        (self.0)(window, cx)
+        let body = div().size_full().child((self.build)(window, cx));
+        match &self.focus {
+            Some(focus) => body.track_focus(focus),
+            None => body,
+        }
     }
 }
 
-/// A window showing what `build` draws, settled, with an empty clipboard.
+/// A window showing what `build` draws on a focused page, settled, with an empty clipboard.
 pub(super) fn window(
     cx: &mut TestAppContext,
     build: impl Fn(&mut Window, &mut Context<Page>) -> AnyElement + 'static,
 ) -> &mut VisualTestContext {
+    open(cx, build, true)
+}
+
+/// [`window`] with nothing focusable on the page: nothing in the window has the focus.
+pub(super) fn bare_window(
+    cx: &mut TestAppContext,
+    build: impl Fn(&mut Window, &mut Context<Page>) -> AnyElement + 'static,
+) -> &mut VisualTestContext {
+    open(cx, build, false)
+}
+
+fn open(
+    cx: &mut TestAppContext,
+    build: impl Fn(&mut Window, &mut Context<Page>) -> AnyElement + 'static,
+    focused: bool,
+) -> &mut VisualTestContext {
     ui::button_test::setup(cx);
-    let page = cx.update(|cx| cx.new(|_| Page(Box::new(build))));
+    let page = cx.update(|cx| {
+        cx.new(|cx| Page {
+            build: Box::new(build),
+            focus: focused.then(|| cx.focus_handle()),
+        })
+    });
+    let content = page.clone();
     let (_, vcx) =
-        cx.add_window_view(move |window, cx| ui::window_root(page.clone().into(), window, cx));
+        cx.add_window_view(move |window, cx| ui::window_root(content.clone().into(), window, cx));
     vcx.run_until_parked();
+    if let Some(focus) = vcx.update(|_, cx| page.read(cx).focus.clone()) {
+        vcx.update(|window, cx| window.focus(&focus, cx));
+        vcx.run_until_parked();
+    }
     vcx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(String::new())));
     vcx
 }

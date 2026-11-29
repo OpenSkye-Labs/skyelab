@@ -1,6 +1,3 @@
-//! One window's selection: the texts drawn this frame, and the anchor and cursor between them. An endpoint is kept
-//! relative to the text it snapped to, so a selection follows its text when the page scrolls.
-
 use super::band;
 use gpui::{
     App, Bounds, FocusHandle, GlobalElementId, Hitbox, Pixels, Point, SharedString, TextLayout,
@@ -21,23 +18,19 @@ pub(super) struct Item {
 #[derive(Clone)]
 struct Endpoint {
     key: GlobalElementId,
-    /// From the text's origin.
-    at: Point<Pixels>,
-    /// Where it was last seen, for a text no longer drawn.
-    window_at: Point<Pixels>,
+    from_origin: Point<Pixels>,
+    last_seen_at: Point<Pixels>,
 }
 
 pub struct State {
     pub(super) items: Vec<Item>,
-    /// The layer texts prepainted now belong to: 0 the page, 1 and up inside dialogs.
+    /// 0 for page text, 1 inside a dialog.
     pub(super) layer: usize,
-    /// The layer a selection lives in this frame: the dialogs' while one is open.
     pub(super) active_layer: usize,
     anchor: Option<Endpoint>,
     cursor: Option<Endpoint>,
     pub(super) selecting: bool,
     pub(super) suppressed: bool,
-    /// Whether this press is ours (taken in the capture phase, read in the bubble phase).
     pub(super) press_ours: bool,
     pub(super) keeps: HashMap<GlobalElementId, Hitbox>,
     pub(super) focus: FocusHandle,
@@ -82,13 +75,17 @@ impl State {
         self.keeps.values().any(|h| h.is_hovered(window))
     }
 
-    /// The text a press at `at` belongs to: the smallest one under it, else the nearest above, else the first.
-    fn endpoint(&self, at: Point<Pixels>) -> Option<Endpoint> {
+    /// The smallest text under `at`.
+    fn hit(&self, at: Point<Pixels>) -> Option<&Item> {
         let area = |b: &Bounds<Pixels>| f32::from(b.size.width) * f32::from(b.size.height);
-        let hit = self
-            .active()
+        self.active()
             .filter(|i| i.bounds.contains(&at))
-            .min_by(|a, b| area(&a.bounds).total_cmp(&area(&b.bounds)));
+            .min_by(|a, b| area(&a.bounds).total_cmp(&area(&b.bounds)))
+    }
+
+    /// The text a press at `at` belongs to: the one under it, else the nearest above, else the first.
+    fn endpoint(&self, at: Point<Pixels>) -> Option<Endpoint> {
+        let hit = self.hit(at);
         let above = || {
             self.active()
                 .filter(|i| i.bounds.top() <= at.y)
@@ -106,8 +103,8 @@ impl State {
         let item = hit.or_else(above).or_else(first)?;
         Some(Endpoint {
             key: item.key.clone(),
-            at: at - item.bounds.origin,
-            window_at: at,
+            from_origin: at - item.bounds.origin,
+            last_seen_at: at,
         })
     }
 
@@ -115,7 +112,7 @@ impl State {
         self.items
             .iter()
             .find(|i| i.key == end.key)
-            .map_or(end.window_at, |i| i.bounds.origin + end.at)
+            .map_or(end.last_seen_at, |i| i.bounds.origin + end.from_origin)
     }
 
     pub(super) fn begin(&mut self, at: Point<Pixels>, extend: bool) {
@@ -131,9 +128,8 @@ impl State {
         }
     }
 
-    /// A double (word) or triple (line) click on a text.
     pub(super) fn select_unit(&mut self, at: Point<Pixels>, clicks: usize) {
-        let Some(item) = self.active().find(|i| i.bounds.contains(&at)) else {
+        let Some(item) = self.hit(at) else {
             return;
         };
         let offset = match item.layout.index_for_position(at) {
@@ -153,8 +149,8 @@ impl State {
         let caret = |ix| {
             item.layout.position_for_index(ix).map(|p| Endpoint {
                 key: item.key.clone(),
-                at: p + half - item.bounds.origin,
-                window_at: p + half,
+                from_origin: p + half - item.bounds.origin,
+                last_seen_at: p + half,
             })
         };
         if let (Some(a), Some(c)) = (caret(range.start), caret(range.end)) {
@@ -172,7 +168,6 @@ impl State {
         had
     }
 
-    /// The selected range of the text `key`, if any of it is.
     pub(super) fn range_of(&self, key: &GlobalElementId) -> Option<Range<usize>> {
         let item = self.active().find(|i| &i.key == key)?;
         self.range_in(item)
@@ -184,7 +179,6 @@ impl State {
             .filter(|r| !r.is_empty())
     }
 
-    /// The selection's text: each text's selected part in drawing order, blank parts dropped, one per line.
     pub(super) fn selected_text(&self) -> String {
         self.active()
             .filter_map(|i| Some(i.text[self.range_in(i)?].to_string()))

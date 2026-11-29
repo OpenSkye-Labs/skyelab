@@ -1,5 +1,3 @@
-//! Plain text that joins the window's selection: it lays itself out, says where it is, and paints its selected part.
-
 use super::band;
 use super::state::Item;
 use crate::ui::ActiveTheme as _;

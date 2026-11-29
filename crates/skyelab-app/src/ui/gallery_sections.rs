@@ -71,7 +71,6 @@ fn caption(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
         .child(text.into())
 }
 
-/// Two paragraphs on our window selection: drag, double or triple click across them, then Cmd-C.
 pub(super) fn selectable_text() -> impl IntoElement {
     v_flex()
         .gap_1()

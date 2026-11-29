@@ -17,5 +17,11 @@ Part of [docs/gpui.md](../gpui.md).
   `WindowRoot`, so our bubble listener runs before theirs. gpui-base starts a selection from any press, snapping to
   its nearest text: a press ours takes must call `GlobalState::suppress_text_selection` (and clear theirs) in our
   bubble listener, or a drag from our text across theirs selects in both (`selection_cross_drag_test`).
-- Cmd-C reaches a selection's copy only along the focused element's dispatch path: a press that starts ours focuses
-  the selection's handle, which `WindowRoot` tracks under its `SkyeSelection` key context.
+- Cmd-C reaches a selection's copy only along the focused element's dispatch path, and with nothing focused keys
+  reach only the window's outermost node. `WindowRoot` puts its `SkyeSelection` key context on its root div (an
+  ancestor of every focused node) and tracks the selection's focus on a zero-size child; a press that starts ours
+  focuses that only when nothing in the window has the focus, so a focused page keeps its own key bindings.
+- Never `track_focus` an element that covers the whole window: GPUI adds a focus-on-click listener to it, and every
+  press no focusable child takes (blank space, a label) then moves the focus there and blurs the focused field.
+- Bind Copy as `cmd-c` on macOS and `ctrl-c` elsewhere, never both: key bindings run before a view's key-down, and
+  ctrl-c on macOS is a focused terminal's interrupt (`selection_ctrl_c_review_test`).

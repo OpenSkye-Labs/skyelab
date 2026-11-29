@@ -1,6 +1,3 @@
-//! The elements that feed a window's selection: the layer `WindowRoot` draws first (it starts each frame and takes
-//! the mouse), the marker the dialog layer draws its dialogs in, and the keep region behind `keep_selection`.
-
 use super::state::State;
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, Entity, GlobalElementId, HitboxBehavior,
@@ -99,7 +96,7 @@ fn listen(state: &Entity<State>, window: &mut Window) {
             let s = state.read(cx);
             (s.press_ours, s.suppressed)
         };
-        if !ours || suppressed {
+        if !ours || suppressed || super::theirs_suppressed(cx) {
             return;
         }
         super::take_press_from_theirs(window, cx);
@@ -110,7 +107,9 @@ fn listen(state: &Entity<State>, window: &mut Window) {
             }
             s.focus.clone()
         });
-        window.focus(&focus, cx);
+        if window.focused(cx).is_none() {
+            window.focus(&focus, cx);
+        }
         window.refresh();
     });
     let moved = state.downgrade();
@@ -192,7 +191,6 @@ impl Element for DialogTexts {
     }
 }
 
-/// Covers its parent with a region where a press keeps our selection (gpui-base's keep does the same for theirs).
 pub(super) struct Keep {
     pub(super) id: ElementId,
 }
