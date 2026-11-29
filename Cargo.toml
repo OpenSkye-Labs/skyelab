@@ -26,6 +26,8 @@ gpui-base = "=0.11.0"
 memchr = "2.8.3"
 # Grapheme clusters and words for ui::TextInput; gpui-base already pulls it in.
 unicode-segmentation = "1.13.3"
+# `data:` image URLs in markdown (our drawing, ui::markdown::own); gpui-base already pulls it in.
+data-url = "0.3.2"
 # Where ui::TextInput's text areas may wrap (UAX #14), as gpui-base's textarea does; it already pulls it in.
 unicode-linebreak = "0.1.5"
 # The icon SVGs gpui-component draws; same release as gpui-component, so one copy.

@@ -382,3 +382,11 @@ mod markdown_draw_stream_test;
 mod markdown_own_test;
 #[cfg(test)]
 mod markdown_draw_marks_test;
+#[cfg(test)]
+mod markdown_draw_flow_test;
+#[cfg(all(test, unix))]
+mod markdown_own_flow_test;
+#[cfg(test)]
+mod markdown_own_flow_hang_test;
+#[cfg(test)]
+mod markdown_draw_img_size_test;

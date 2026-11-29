@@ -4,8 +4,8 @@
 use gpui::{
     App, Bounds, ClickEvent, CursorStyle, Element, ElementId, GlobalElementId, HighlightStyle,
     Hitbox, HitboxBehavior, Hsla, InspectorElementId, LayoutId, MouseButton, MouseClickEvent,
-    MouseDownEvent, MouseUpEvent, Pixels, SharedString, StyledText, TextLayout, TextRun, TextStyle,
-    Window, point,
+    MouseDownEvent, MouseUpEvent, Pixels, Point, SharedString, StyledText, TextLayout, TextRun,
+    TextStyle, Window, point,
 };
 use std::ops::Range;
 use std::rc::Rc;
@@ -13,11 +13,13 @@ use std::sync::Arc;
 
 pub(crate) type LinkFn = Arc<dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App)>;
 
-/// A highlight over a range of the text, and the font family it is set in when it names one (inline code).
+/// A highlight over a range of the text, the font family it is set in when it names one, and whether it is inline
+/// code (smaller, padded, on a chip: the inline flow lays it out).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Run {
     pub style: HighlightStyle,
     pub family: Option<SharedString>,
+    pub code: bool,
 }
 
 pub(super) struct Text {
@@ -26,6 +28,8 @@ pub(super) struct Text {
     links: Rc<Vec<(Range<usize>, SharedString)>>,
     backgrounds: Vec<(Range<usize>, Hsla)>,
     on_link: Option<LinkFn>,
+    /// Where the text paints when not at its layout's origin (a flow piece at its exact place, not taffy's rounding).
+    paint_origin: Option<Point<Pixels>>,
     styled: StyledText,
 }
 
@@ -38,6 +42,7 @@ impl Text {
             links: Rc::default(),
             backgrounds: Vec::new(),
             on_link: None,
+            paint_origin: None,
         }
     }
 
@@ -48,6 +53,11 @@ impl Text {
     ) -> Self {
         self.links = Rc::new(links);
         self.on_link = on_link;
+        self
+    }
+
+    pub fn paint_origin(mut self, origin: Point<Pixels>) -> Self {
+        self.paint_origin = Some(origin);
         self
     }
 
@@ -146,6 +156,7 @@ impl Element for Text {
         window: &mut Window,
         cx: &mut App,
     ) -> Hitbox {
+        let bounds = Bounds::new(self.paint_origin.unwrap_or(bounds.origin), bounds.size);
         self.styled
             .prepaint(id, inspector, bounds, &mut (), window, cx);
         window.insert_hitbox(bounds, HitboxBehavior::Normal)

@@ -70,6 +70,7 @@ pub struct TextViewState {
     fade_tick: bool,
     pub(super) hooks: Hooks,
     pub(super) highlights: std::cell::RefCell<blocks::HighlightCache>,
+    images: std::cell::RefCell<super::image::ImageCache>,
 }
 
 impl TextViewState {
@@ -89,6 +90,7 @@ impl TextViewState {
             fade_tick: false,
             hooks: Hooks::default(),
             highlights: Default::default(),
+            images: Default::default(),
         };
         state.set_text(text, cx);
         state
@@ -338,9 +340,11 @@ impl Render for TextViewState {
             marks: &self.marks,
             fades: &fades,
             highlights: &self.highlights,
+            images: &self.images,
         };
         let document = draw.document(window, cx);
         self.highlights.borrow_mut().sweep();
+        self.images.borrow_mut().sweep();
         document
     }
 }

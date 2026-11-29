@@ -26,6 +26,8 @@ mod markdown_install_test;
 mod markdown_parity_test;
 #[cfg(test)]
 mod own_fade_test;
+#[cfg(test)]
+mod own_mark_test;
 
 /// How long a streamed word takes to reach full color, and how much later each next word of a chunk starts: a chunk
 /// lights up as one gesture, while the fade outlasts the pause between chunks.

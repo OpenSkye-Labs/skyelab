@@ -1,21 +1,27 @@
 //! SkyeLab's own markdown drawing (own UI kit, stage 7d): our model (`skyelab_core::markdown`) drawn with our
 //! elements, under the names the app uses of the engine in [`super`], so stage 7d-2 swaps by re-export. Until then
 //! the timeline draws with it only when a debug build asks (`SKYELAB_VERIFY_MARKDOWN=own`, [`set_on`]).
-//! Drawn here: paragraphs and inline marks, headings, lists and task boxes, quotes, rules, code blocks, custom blocks,
-//! find marks and the stream fade. Paragraphs with inline code or images and tables draw plainly until 7d-1b/7d-1c.
+//! Drawn here: paragraphs and inline marks, inline code and images (the engine's inline flow), headings, lists and
+//! task boxes, quotes, rules, code blocks, custom blocks, find marks and the stream fade. Tables draw plainly until
+//! 7d-1c.
 
 mod blocks;
 pub mod fade;
+mod flow;
+mod flow_layout;
+mod image;
 mod list;
 mod paragraph;
 mod state;
 mod style;
 mod text;
 mod view;
+mod wrap;
 
 pub use fade::Motion as TextViewMotion;
 pub use skyelab_core::markdown::TableData;
 pub use state::{RangeHighlight, RenderedText, TextViewState};
+pub use style::mark_colors;
 pub use view::TextView;
 
 use gpui::{App, Global, SharedString};
