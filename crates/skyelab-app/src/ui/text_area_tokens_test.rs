@@ -2,6 +2,7 @@
 //! for the keys. The caret steps over it, a delete takes it whole, undo brings it back with its text, typing before
 //! it moves it, and copy, cut and paste work on its text (a cut or paste that cuts into it takes it whole).
 
+use super::text_area_harness::redo;
 use super::TextInputEvent::Change;
 use super::text_area_harness::cmd;
 use super::text_area_tokens_harness::{Engine, Spec, chips, events, open, ours, select, selection, value};
@@ -37,7 +38,7 @@ fn backspace_takes_the_chip_and_undo_brings_it_back(cx: &mut TestAppContext) {
     assert_eq!(value(&view, vcx), TEXT);
     assert_eq!(input.read_with(vcx, |i, _| i.tokens().to_vec()), before);
     assert_eq!(selection(&view, vcx), (16, 16));
-    vcx.simulate_keystrokes(&cmd("shift-z"));
+    vcx.simulate_keystrokes(redo());
     assert_eq!(value(&view, vcx), "see  now");
     assert!(chips(&view, vcx).is_empty());
 }

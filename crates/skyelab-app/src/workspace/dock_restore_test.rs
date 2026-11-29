@@ -19,8 +19,11 @@ fn a_layout_saved_by_main_restores_the_same_docks(cx: &mut TestAppContext) {
     std::fs::create_dir_all(f.project_dir.join("web")).expect("mkdir");
     let text = std::fs::read_to_string(FIXTURE).expect("fixture");
     let path = f.project_dir.parent().expect("root").join("settings.toml");
-    let project = f.project_dir.display().to_string();
-    std::fs::write(&path, text.replace("@PROJECT@", &project)).expect("write settings");
+    // Paths as this OS writes them (a verbatim `\\?\` Windows path takes no `/`), escaped for a TOML basic string.
+    let toml = |p: &std::path::Path| p.display().to_string().replace('\\', "\\\\");
+    let text = (text.replace("@PROJECT@/web", &toml(&f.project_dir.join("web"))))
+        .replace("@PROJECT@", &toml(&f.project_dir));
+    std::fs::write(&path, text).expect("write settings");
     let saved = skyelab_core::AppSettings::load(&path).expect("main's file loads");
     let layout = saved
         .saved_windows()

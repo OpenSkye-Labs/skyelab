@@ -3,6 +3,7 @@
 //! moves keep their column across a short line and a wrapped row, page keys move by the field's height, words
 //! cross line breaks, undo groups the same, pasted line breaks are kept, and the mouse picks the same places.
 
+use super::text_area_harness::redo;
 use super::text_area_harness::{
     Engine, Spec, bounds_of, cmd, open, selection, to_end, to_start, value, window_point, word,
 };
@@ -167,7 +168,7 @@ fn edits_and_undo_as_theirs(cx: &mut TestAppContext) {
         keys("backspace"),
         keys("x enter y"),
         keys(cmd("z")),
-        keys(cmd("shift-z")),
+        keys(redo()),
         keys(to_start()),
         keys("shift-right shift-right shift-right"),
         keys("enter"),

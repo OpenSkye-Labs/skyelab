@@ -182,7 +182,7 @@ fn folds_in_a_wrapped_text_match(cx: &mut TestAppContext) {
         s,
         &[
             Step::Fold(0),
-            keys(super::code_editor_harness::cmd("down")),
+            keys(super::text_area_harness::to_end()),
             keys("up up"),
             Step::Fold(0),
         ],

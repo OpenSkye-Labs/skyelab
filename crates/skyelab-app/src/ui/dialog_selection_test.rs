@@ -28,7 +28,7 @@ fn opening_a_dialog_clears_the_selection_behind_it(cx: &mut TestAppContext) {
         !vcx.update(gpui_base::TextSelection::has_selection),
         "the dialog cleared the selection behind it"
     );
-    vcx.simulate_keystrokes("cmd-c");
+    vcx.simulate_keystrokes("secondary-c");
     let copied = vcx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
     assert!(
         copied.as_ref().is_none_or(|t| !t.contains("Text behind")),

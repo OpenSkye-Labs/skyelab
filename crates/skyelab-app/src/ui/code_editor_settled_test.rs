@@ -4,6 +4,7 @@
 //! text was still marked and lands past it, which we don't copy. Cut with nothing selected leaves the clipboard as it was,
 //! in both (a side-by-side run settled it: theirs writes nothing either).
 
+use super::text_area_harness::to_end;
 use super::code_editor_harness::{Engine, Field, Spec, cmd, open, ours, selection, value};
 use super::code_editor_steps::{keys, same, spec};
 use gpui::{ClipboardItem, EntityInputHandler as _, TestAppContext};
@@ -13,7 +14,7 @@ const TEXT: &str = "fn main() {\n    let a = 1;\n}\n";
 #[gpui::test]
 fn select_all_after_a_backward_selection_keeps_the_caret_at_the_start(cx: &mut TestAppContext) {
     let steps = [
-        keys(cmd("down")),
+        keys(to_end()),
         keys("shift-left shift-left shift-left"),
         keys(cmd("a")),
         // Shift-Right then moves the start, not the end, when the caret is at the start.
