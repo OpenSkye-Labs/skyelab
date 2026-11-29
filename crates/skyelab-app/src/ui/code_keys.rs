@@ -17,7 +17,6 @@ actions!(
 pub(super) const KEY_CONTEXT: &str = "SkyeTextInput multi_line code";
 const CONTEXT: &str = "SkyeTextInput && code";
 const TAB: &str = "  ";
-const BRACKETS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
 
 /// The keys on macOS (`mac`) or elsewhere; bound after the text area's, so they win in a code editor.
 pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
@@ -111,20 +110,52 @@ impl TextInput {
         self.edited(changed, window, cx);
     }
 
-    /// The indent a new line after `at` takes: the line's own leading spaces and tabs, a level more after an
-    /// opening bracket.
-    fn next_indent(&self, at: usize) -> String {
-        let start = self.line_start(at);
-        let before = &self.buffer.text()[start..at];
-        let mut indent: String = before
+    /// The row Enter reads at `at`, as gpui-base's `start_of_line_at` / `end_of_line_at`: the drawn row's ends, or the
+    /// line's where the caret sits on one of them.
+    fn enter_row(&self, at: usize) -> (usize, usize) {
+        let (start, end) = (self.line_start(at), self.line_end(at));
+        if self.code_hidden(at) {
+            return (start, end);
+        }
+        match self.visual_row(at) {
+            Some((s, e, _)) => (
+                if s != at { s } else { start },
+                if e != at { e } else { end },
+            ),
+            None => (start, end),
+        }
+    }
+
+    fn leading_space(&self, from: usize) -> String {
+        self.buffer.text()[from..]
             .chars()
-            .take_while(|c| *c == ' ' || *c == '\t')
-            .collect();
-        if BRACKETS
-            .iter()
-            .any(|(o, _)| before.trim_end().ends_with(*o))
-        {
+            .take_while(|c| c.is_whitespace() && !matches!(c, '\n' | '\r'))
+            .collect()
+    }
+
+    /// The indent a new line after `at` takes, as gpui-base's `indent_of_next_line_at`: what follows the end of the
+    /// caret's row when deeper (only a soft-wrapped row's rest can be; at a line break it is empty), else this row's,
+    /// a level more after an opener, a level less before a closer the language dedents.
+    fn next_indent(&self, at: usize) -> String {
+        let rules = self.code_rules().expect("a code editor");
+        let (start, end) = self.enter_row(at);
+        let (mut indent, next) = (self.leading_space(start), self.leading_space(end));
+        if next.len() > indent.len() {
+            return next;
+        }
+        let text = self.buffer.text();
+        if rules.opens_indent(&text[start..at]) {
             indent.push_str(TAB);
+        } else if rules.closes_indent(&text[at..end]) {
+            if indent.ends_with('\t') {
+                indent.pop();
+            } else {
+                for _ in 0..TAB.len() {
+                    if indent.ends_with(' ') {
+                        indent.pop();
+                    }
+                }
+            }
         }
         indent
     }
@@ -136,15 +167,14 @@ impl TextInput {
         let range = self.buffer.range();
         let text = self.buffer.text();
         let at = range.start;
+        let rules = self.code_rules().expect("a code editor");
         let pair = range.is_empty()
-            && BRACKETS
+            && rules
+                .brackets
                 .iter()
-                .any(|(o, c)| text[..at].ends_with(*o) && text[at..].starts_with(*c));
+                .any(|(o, c)| o != c && text[..at].ends_with(o) && text[at..].starts_with(c));
         if pair {
-            let start = self.line_start(at);
-            let outer: String = (text[start..].chars())
-                .take_while(|c| *c == ' ' || *c == '\t')
-                .collect();
+            let outer = self.leading_space(self.enter_row(at).0);
             let inner = format!("{outer}{TAB}");
             self.edit(
                 range,
