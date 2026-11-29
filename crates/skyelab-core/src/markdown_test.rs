@@ -312,7 +312,7 @@ fn html_blocks_stay_raw_with_their_span() {
         .blocks()
         .iter()
         .filter_map(|b| match b {
-            Block::Html { raw, span } => Some((raw.as_str(), span.clone())),
+            Block::Html { raw, span, .. } => Some((raw.as_str(), span.clone())),
             _ => None,
         })
         .collect();

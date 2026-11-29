@@ -259,7 +259,11 @@ fn html_link_urls_are_kept_decoded_for_the_click_check() {
                 .filter_map(|(_, m)| m.link.as_ref().map(|l| l.url.clone()))
         })
         .collect();
-    assert_eq!(urls, ["javascript:alert(1)", " https://ok.dev"]);
+    assert_eq!(
+        urls,
+        ["javascript:alert(1)", "https://ok.dev"],
+        "the clean-up trims attribute values, as gpui-base does"
+    );
 }
 
 /// Runs `f` on a thread with a small stack, so a conversion that recurses once per nesting level overflows here.
@@ -339,4 +343,64 @@ fn a_huge_html_block_parses_in_bounded_time() {
     );
     assert!(!rendered.as_str().contains("<p>"), "no tags as text");
     assert!(took < Duration::from_secs(5), "took {took:?}");
+}
+
+/// Inline tag pairs in a markdown paragraph (`<b>x</b>`) nest a conversion each: deep pairs stay bounded, and the
+/// pairing itself is one pass (it was a search per opening tag).
+#[test]
+fn deep_inline_tag_pairs_are_bounded() {
+    for n in [2_000, 50_000] {
+        let src = format!("a {}x{} b\n", "<b>".repeat(n), "</b>".repeat(n));
+        let started = Instant::now();
+        let rendered =
+            on_small_stack(move || Document::parse(&src, None).rendered().as_str().to_owned());
+        let took = started.elapsed();
+        assert_eq!(rendered.trim_end(), "a x b", "{n} pairs");
+        assert!(took < Duration::from_secs(3), "{n} pairs took {took:?}");
+    }
+    let unclosed = format!("a {}x\n", "<b>".repeat(60_000));
+    let started = Instant::now();
+    assert_eq!(
+        Document::parse(&unclosed, None)
+            .rendered()
+            .as_str()
+            .trim_end(),
+        "a x"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+/// Each nesting count up to past the depth caps (32 element levels, 32 inline tag pairs), so the deepest walk that
+/// still runs fits a small stack, for every element kind the walk recurses through differently.
+#[test]
+fn every_nesting_up_to_past_the_caps_fits_a_small_stack() {
+    for open in [
+        "<div>",
+        "<b>",
+        "<blockquote>",
+        "<span>",
+        "<ul><li>",
+        "<table><tr><td>",
+        "<a href=x>",
+        "<p><b>",
+    ] {
+        for n in 1..=40 {
+            let src = format!(
+                "<div>{}deep text\n\na {}x{} b\n",
+                open.repeat(n),
+                "<b>".repeat(n),
+                "</b>".repeat(n)
+            );
+            let rendered =
+                on_small_stack(move || Document::parse(&src, None).rendered().as_str().to_owned());
+            assert!(
+                rendered.contains("deep text") && rendered.contains("a x b"),
+                "{open} x {n}: {rendered:?}"
+            );
+        }
+    }
 }

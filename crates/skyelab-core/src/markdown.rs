@@ -3,6 +3,9 @@
 //! module turns its tree into what the timeline draws, and appends streamed text by reparsing only the last block.
 
 mod blocks;
+mod html;
+mod html_bounds;
+mod html_space;
 mod inline;
 mod rendered;
 mod segments;
@@ -77,9 +80,11 @@ pub enum Block {
         span: Option<Range<usize>>,
     },
     Custom(Custom),
-    /// An HTML block, kept as written.
+    /// An HTML block as written (`raw`) and converted (`children`). An element inside it that holds blocks is a
+    /// nested `Html` with an empty `raw` and no span, as gpui-base nests its roots (each adds a line to the text).
     Html {
         raw: String,
+        children: Vec<Block>,
         span: Option<Range<usize>>,
     },
     Unknown,
@@ -136,6 +141,10 @@ pub struct Image {
     pub alt: Option<String>,
     pub link: Option<Link>,
     pub span: Option<Range<usize>>,
+    /// An HTML image's size as CSS (`40`, `20px`, `50%`): its `width` / `height` attribute when that is a length,
+    /// else its `style`'s.
+    pub width: Option<String>,
+    pub height: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -260,7 +269,8 @@ impl Document {
             | Block::List {
                 items: children, ..
             }
-            | Block::Item { children, .. } = block
+            | Block::Item { children, .. }
+            | Block::Html { children, .. } = block
             {
                 stack.extend(children.iter().rev());
             }
