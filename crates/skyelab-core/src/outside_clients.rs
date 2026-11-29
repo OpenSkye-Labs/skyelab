@@ -256,11 +256,46 @@ pub fn check_target<'a>(
     Ok(target)
 }
 
+/// The MCP server name for an account's connection: `skyelab-<account>`, with anything outside `[A-Za-z0-9_-]` made
+/// `-`, so it is one safe word in a shell and a plain Codex config key.
+pub fn server_name(account: &str) -> String {
+    let safe: String = account
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("skyelab-{safe}")
+}
+
+/// `word` as one shell word: as is when it needs no quoting, else quoted (single quotes for a POSIX shell, double
+/// quotes on Windows, where a path can't hold `"`).
+pub fn shell_word(word: &str) -> String {
+    let plain = !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "/._-:\\".contains(c));
+    if plain {
+        word.to_owned()
+    } else if cfg!(windows) {
+        format!("\"{word}\"")
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
+}
+
 /// The config the Connect dialog shows: only the client id, never a secret.
 pub fn snippet(kind: Kind, server: &str, bin: &str, id: &str) -> String {
+    let (server_word, bin_word) = (shell_word(server), shell_word(bin));
     match kind {
-        Kind::ClaudeCode => format!("claude mcp add -s user {server} -- {bin} mcp --client {id}"),
-        Kind::Codex => format!("codex mcp add {server} -- {bin} mcp --client {id}"),
+        Kind::ClaudeCode => {
+            format!("claude mcp add -s user {server_word} -- {bin_word} mcp --client {id}")
+        }
+        Kind::Codex => format!("codex mcp add {server_word} -- {bin_word} mcp --client {id}"),
         Kind::Other => serde_json::json!({
             "mcpServers": { server: { "type": "stdio", "command": bin, "args": ["mcp", "--client", id] } }
         })

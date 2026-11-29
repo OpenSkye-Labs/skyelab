@@ -9,14 +9,24 @@ use std::path::{Path, PathBuf};
 
 /// The `config` override for SkyeLab's tools, from a `claude --mcp-config` grant file, sent over stdin (no token on a
 /// command line). A dotted key sets one entry; a whole `mcp_servers` table would drop the account's own servers.
-pub(crate) fn mcp_servers(grant: &Path, codex_home: &Path) -> Result<Value> {
-    let text =
-        std::fs::read_to_string(grant).with_context(|| format!("reading {}", grant.display()))?;
-    let v: Value = serde_json::from_str(&text).context("parsing the MCP grant")?;
-    let s = &v["mcpServers"]["skyelab"];
-    anyhow::ensure!(s["command"].is_string(), "the MCP grant names no command");
-    let mut config = json!({ "mcp_servers.skyelab": { "command": s["command"], "args": s["args"], "env": s["env"] } });
+pub(crate) fn mcp_servers(grant: Option<&Path>, codex_home: &Path) -> Result<Option<Value>> {
+    let mut config = serde_json::Map::new();
+    if let Some(grant) = grant {
+        let text = std::fs::read_to_string(grant)
+            .with_context(|| format!("reading {}", grant.display()))?;
+        let v: Value = serde_json::from_str(&text).context("parsing the MCP grant")?;
+        let s = &v["mcpServers"]["skyelab"];
+        anyhow::ensure!(s["command"].is_string(), "the MCP grant names no command");
+        config.insert(
+            "mcp_servers.skyelab".into(),
+            json!({ "command": s["command"], "args": s["args"], "env": s["env"] }),
+        );
+    }
+    // Every launch, grant or not (a side chat has none): Codex would load these itself.
     for name in bridge_entries(codex_home)? {
+        if grant.is_some() && name == "skyelab" {
+            continue; // replaced by SkyeLab's own entry above
+        }
         // Codex splits an override key on every `.`, so only a plain name can be switched off.
         anyhow::ensure!(
             name.bytes()
@@ -25,9 +35,9 @@ pub(crate) fn mcp_servers(grant: &Path, codex_home: &Path) -> Result<Value> {
              outside it); SkyeLab can't switch it off under that name, so nothing was started. Remove it from that \
              config.toml, or rename it"
         );
-        config[format!("mcp_servers.{name}.enabled")] = json!(false);
+        config.insert(format!("mcp_servers.{name}.enabled"), json!(false));
     }
-    Ok(config)
+    Ok((!config.is_empty()).then_some(Value::Object(config)))
 }
 
 /// Names of the MCP servers in `<codex_home>/config.toml` that run SkyeLab's outside bridge.

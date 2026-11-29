@@ -291,7 +291,7 @@ fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
     let bin = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| "skyelab".into());
-    let server = format!("skyelab-{account}");
+    let server = clients::server_name(&account);
     let text: SharedString = clients::snippet(kind, &server, &bin, id).into();
     let how = match kind {
         Kind::ClaudeCode => "Run this in a terminal, then start Claude Code:",

@@ -143,3 +143,31 @@ fn snippets_name_the_client_never_a_token() {
     );
     assert!(snippet(Kind::Codex, "s", "/b", "i").starts_with("codex mcp add s -- /b mcp"));
 }
+
+#[test]
+fn snippet_words_are_safe_in_a_shell() {
+    assert_eq!(server_name("work"), "skyelab-work");
+    assert_eq!(server_name("a;touch x$(id)"), "skyelab-a-touch-x--id-");
+    assert_eq!(
+        shell_word("/usr/local/bin/skyelab"),
+        "/usr/local/bin/skyelab"
+    );
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            shell_word("/Users/Jo Smith/skyelab"),
+            "'/Users/Jo Smith/skyelab'"
+        );
+        assert_eq!(
+            shell_word("/Users/O'Neil/skyelab"),
+            r"'/Users/O'\''Neil/skyelab'"
+        );
+    }
+    let s = snippet(
+        Kind::Codex,
+        &server_name("a;b"),
+        "/x y/skyelab",
+        "skyc_0123456789abcdef",
+    );
+    assert!(!s.contains(';'), "{s}");
+}
