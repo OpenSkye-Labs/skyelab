@@ -7,12 +7,8 @@ use gpui::{
     ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, div,
     prelude::FluentBuilder as _,
 };
-use gpui_component::{
-    ActiveTheme as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    input::{Input, InputEvent, InputState},
-};
 use gpui_webview::WebView;
+use skyelab_ui::{ActiveTheme as _, Button, TextField, TextInput, TextInputEvent};
 
 use crate::{
     Engine,
@@ -29,7 +25,7 @@ pub struct BrowserView {
     webview: Option<Entity<WebView>>,
     /// What loads and runs scripts: the webview, or a test's fake. `None` once closed.
     engine: Option<Rc<dyn Engine>>,
-    url_bar: Entity<InputState>,
+    url_bar: Entity<TextInput>,
     error: Option<SharedString>,
     /// A page has committed (wry's `Started`). Until then wry queues scripts for the next page.
     loaded: bool,
@@ -139,12 +135,12 @@ impl BrowserView {
         cx: &mut Context<Self>,
     ) -> Self {
         let url_bar = cx.new(|cx| {
-            InputState::new(window, cx)
+            TextInput::new(window, cx)
                 .placeholder("localhost:3000")
-                .default_value(url.unwrap_or_default().trim().to_string())
+                .default_value(url.unwrap_or_default().trim())
         });
         let subscription = cx.subscribe_in(&url_bar, window, |this, input, e, _, cx| {
-            if matches!(e, InputEvent::PressEnter { .. }) {
+            if matches!(e, TextInputEvent::PressEnter { .. }) {
                 let typed = input.read(cx).value();
                 if let Err(e) = this.open_from_url_bar(&typed, cx) {
                     this.error = Some(format!("{e:#}").into());
@@ -303,6 +299,11 @@ impl BrowserView {
         cx.notify();
     }
 
+    /// The ⋯ menu is open, so the native page is hidden under it.
+    pub fn menu_open(&self) -> bool {
+        self.menu_open
+    }
+
     /// How many pages have committed since the pane opened; one more after a load the caller started.
     pub fn load_count(&self) -> u64 {
         self.loads
@@ -361,8 +362,9 @@ impl Render for BrowserView {
             Button::new(id)
                 .label(glyph)
                 .accessibility_label(name)
-                .small()
+                .xsmall()
                 .ghost()
+                .square()
         };
         let toolbar = div()
             .flex()
@@ -383,9 +385,11 @@ impl Render for BrowserView {
                     .on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
             )
             .child(
-                div()
-                    .flex_1()
-                    .child(Input::new(&self.url_bar).small().aria_label("Address")),
+                div().flex_1().child(
+                    TextField::new(&self.url_bar)
+                        .small()
+                        .accessibility_label("Address"),
+                ),
             )
             .children(self.render_zoom_chip(cx))
             .child(self.render_menu(cx));

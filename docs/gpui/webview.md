@@ -4,7 +4,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. The browser tab is `sk
 
 - The page is a native view stacked above GPUI, so it covers any GPUI overlay in its bounds. A bar that belongs to
   the page (find in page) is a row above it that pushes it down, never an absolute overlay. A menu that must open
-  over it (the tab's ⋯ menu) hides the page while open: gpui-component's `dropdown_menu(..).on_open_change` reports
+  over it (the tab's ⋯ menu) hides the page while open: the kit's `dropdown_menu(..).on_open_change` reports
   both edges. Keep the host's wish (`set_visible` from the dock) apart from the menu's (`shown && !menu_open`), or
   closing the menu shows the page of a tab that went inactive meanwhile.
 - A right-click inside the page goes to the engine, never to GPUI, and wry has no hook to add items to its menu.
@@ -17,8 +17,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. The browser tab is `sk
   menu item and its handler are debug-only too.
 - Find in page is the page's own `window.find(q, false, backwards, wrap)` (WebKit and Chromium): it selects and
   scrolls like WKWebView's `findString`, with no FFI. Quote the query with `serde_json` (a JSON string is a valid JS
-  literal). gpui-component's input emits a `Change` when Enter is pressed even though the text didn't change, so a
-  find that restarts on `Change` must compare with the query it searched last, or Enter never moves on.
+  literal). A find that restarts on `Change` compares with the query it searched last, so a `Change` that leaves the
+  text as it was never starts over.
 - A script whose result comes back through `evaluate_script_with_callback` must return a value it made itself
   (`window.find(..) === true` inside `try`/`catch`), never one a page function returns: the page owns `window.find`
   and every prototype, and wry's macOS bridge `unwrap()`s the result's JSON encoding, so `NaN` or a lone surrogate
