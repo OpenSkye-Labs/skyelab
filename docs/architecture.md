@@ -36,7 +36,7 @@ personal plan by mistake.
 
 | Crate | Holds |
 |---|---|
-| `skyelab-core` | accounts/bindings, app settings, domain types; no GPUI, no async runtime |
+| `skyelab-core` | accounts/bindings, app settings, domain types, the markdown model (`markdown`); no GPUI, no async runtime |
 | `skyelab-app` | GPUI desktop client (binary `skyelab`) |
 | `skyelab-agent` | launching Claude Code, Codex, and Cursor sessions under the bound account; one event stream for all; resume; SkyeLab's MCP server for orchestration |
 | `skyelab-store` | SQLite persistence: projects, threads, thread events (sync API, no GPUI) |
