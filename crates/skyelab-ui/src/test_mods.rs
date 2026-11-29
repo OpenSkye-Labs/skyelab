@@ -13,6 +13,10 @@ mod dialog_fade_click_test;
 #[cfg(test)]
 mod dialog_focus_test;
 #[cfg(test)]
+mod window_root_keys_test;
+#[cfg(test)]
+mod window_border_test;
+#[cfg(test)]
 mod dialog_look_test;
 #[cfg(test)]
 mod dialog_selection_test;
