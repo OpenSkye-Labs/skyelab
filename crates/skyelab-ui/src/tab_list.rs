@@ -2,12 +2,12 @@
 //! tab; Left/Right move the focus between tabs and wrap, Home/End reach the ends; Enter and Space click the focused
 //! tab (GPUI's keyboard click). Moving the focus never selects: what a click does stays with the caller.
 
+use crate::{ObservedElement, TestSupportExt as _};
 use gpui::{
     App, Div, ElementId, FocusHandle, InteractiveElement as _, KeyDownEvent, MouseButton,
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, accesskit, div,
     relative,
 };
-use gpui_base::{ObservedElement, TestSupportExt as _};
 use std::rc::Rc;
 
 /// One frame's tab list: each tab's focus handle, kept across frames, and which tab is the list's one tab stop.

@@ -9,6 +9,29 @@ use crate::ui::SkyeIcon;
 use crate::ui::TextField;
 use crate::ui::{Icon, h_flex, v_flex};
 
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct RemoveBinding {
+    pub path: PathBuf,
+}
+
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct ReconfirmBinding {
+    pub path: PathBuf,
+    /// The folder the row showed; core refuses if the path resolves elsewhere by the click.
+    pub now: PathBuf,
+}
+
+/// Test a folder's Bind to…: binds the tested `path` to `account`, refused unless it still leads to `real`.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct BindTested {
+    pub path: PathBuf,
+    pub real: PathBuf,
+    pub account: String,
+}
+
 /// Why a stale binding stops agents, in one sentence.
 fn stale_reason(confirmed: bool, resolves: bool) -> &'static str {
     match (confirmed, resolves) {
@@ -32,7 +55,7 @@ impl Settings {
         cx: &mut Context<Self>,
     ) {
         let Some(account) = self.binding_account.clone() else {
-            self.error = Some("add an account first, then pick it to bind a folder".into());
+            self.error = Some("pick an account first, then choose the folder".into());
             cx.notify();
             return;
         };
@@ -65,13 +88,25 @@ impl Settings {
         }));
     }
 
-    pub(super) fn remove_binding(
+    pub(super) fn bind_tested(
         &mut self,
-        a: &RemoveBinding,
+        a: &BindTested,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.apply(|c| c.remove_binding(&a.path), window, cx);
+        // The core keeps a missing tail, so a typo or a file would bind: only the existing folder that was tested.
+        let now = std::fs::canonicalize(&a.path)
+            .ok()
+            .filter(|_| a.path.is_dir());
+        if now.as_ref() != Some(&a.real) {
+            self.error = Some(format!(
+                "{} isn't the folder you tested any more; test it again",
+                a.path.display()
+            ));
+            return cx.notify();
+        }
+        let (path, account) = (a.path.clone(), a.account.clone());
+        self.apply(|c| c.add_binding(Binding::new(path, account)), window, cx);
     }
 
     pub(super) fn reconfirm_binding(
@@ -128,6 +163,17 @@ impl Settings {
                         }))
                 });
                 let theme = cx.theme();
+                let notes: Vec<_> = self
+                    .notes
+                    .iter()
+                    .filter(|(p, _)| *p == b.path)
+                    .map(|(_, n)| {
+                        div()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child(super::binding_undo::note_text(n))
+                    })
+                    .collect();
                 let details = stale.map(|_| {
                     v_flex()
                         .items_start()
@@ -183,6 +229,7 @@ impl Settings {
                                     }),
                             )
                             .child(path_line(format!("path-{id}"), &b.path, cx))
+                            .children(notes)
                             .children(details),
                     )
                     .child(
@@ -224,43 +271,42 @@ impl Settings {
                 ))
                 .into_any_element()
         });
-        let choices = account_ids(&self.config);
+        let choices = self.binding_choices(cx);
         let picked = self.binding_account.clone();
         let account_label = picked
             .as_ref()
             .and_then(|id| choices.iter().find(|c| &c.id == id))
             .map(|c| c.label.clone())
-            .unwrap_or_else(|| SharedString::from("Account"));
+            .unwrap_or_else(|| SharedString::from("Pick an account"));
         let view = cx.entity().downgrade();
         let theme = cx.theme();
-        let add = h_flex()
-            .px_4()
-            .py_3()
-            .gap_2()
-            .border_t_1()
-            .border_color(theme.border)
-            .child(
-                div()
-                    .text_size(ui::META)
-                    .text_color(theme.muted_foreground)
-                    .child("Bind a folder to"),
-            )
-            .child(
-                Button::new("binding-account")
-                    .outline()
-                    .small()
-                    .accessibility_label(format!("Account for new binding: {account_label}"))
-                    .label(account_label)
-                    .tooltip("Account for new binding")
-                    .disabled(choices.is_empty())
-                    .dropdown_caret(true)
-                    .dropdown_menu(move |mut menu, _, _| {
-                        for choice in choices.clone() {
-                            let view = view.clone();
-                            let on = picked.as_ref() == Some(&choice.id);
-                            let id = choice.id.clone();
-                            menu =
-                                menu.item(PopupMenuItem::new(choice.label).checked(on).on_click(
+        let add =
+            h_flex()
+                .px_4()
+                .py_3()
+                .gap_2()
+                .border_t_1()
+                .border_color(theme.border)
+                .child(
+                    div()
+                        .text_size(ui::META)
+                        .text_color(theme.muted_foreground)
+                        .child("Bind a folder to"),
+                )
+                .child(
+                    Button::new("binding-account")
+                        .outline()
+                        .small()
+                        .accessibility_label(format!("Account for new binding: {account_label}"))
+                        .label(account_label)
+                        .tooltip("Account for new binding")
+                        .disabled(choices.is_empty())
+                        .dropdown_caret(true)
+                        .dropdown_menu(move |mut menu, _, _| {
+                            for AccountChoice { label, id } in choices.clone() {
+                                let view = view.clone();
+                                let on = picked.as_ref() == Some(&id);
+                                menu = menu.item(PopupMenuItem::new(label).checked(on).on_click(
                                     move |_, _, cx| {
                                         let id = id.clone();
                                         let _ = view.update(cx, |this, cx| {
@@ -269,30 +315,62 @@ impl Settings {
                                         });
                                     },
                                 ));
-                        }
-                        menu
-                    }),
-            )
-            .child(div().flex_1())
-            .child(
-                Button::new("bind-folder")
-                    .label("Choose folder…")
-                    .icon(SkyeIcon::FolderOpen)
-                    .small()
-                    .primary()
-                    .on_click(
-                        cx.listener(|this, _, window, cx| {
-                            this.bind_folder(&BindFolder, window, cx)
+                            }
+                            menu
                         }),
-                    ),
-            )
-            .into_any_element();
+                )
+                .child(div().flex_1())
+                .child(
+                    Button::new("bind-folder")
+                        .label("Choose folder…")
+                        .icon(SkyeIcon::FolderOpen)
+                        .small()
+                        .primary()
+                        .disabled(self.binding_account.is_none())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.bind_folder(&BindFolder, window, cx)
+                        })),
+                )
+                .into_any_element();
         section(
             "Folder bindings",
             "Every folder under a binding runs on that account. The deepest binding wins; nothing falls back to a default.",
             rows.into_iter().chain(empty).chain(std::iter::once(add)),
             cx,
         )
+    }
+
+    /// Bind to…: the tested path, bound in place to the account picked here (#31).
+    fn render_bind_tested(
+        &self,
+        path: PathBuf,
+        real: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let choices = self.binding_choices(cx);
+        let view = cx.entity().downgrade();
+        Button::new("bind-tested")
+            .outline()
+            .xsmall()
+            .label("Bind to…")
+            .accessibility_label("Bind this folder to an account")
+            .tooltip(format!("Bind {} to an account", path.display()))
+            .disabled(choices.is_empty())
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
+                for AccountChoice { label, id } in choices.clone() {
+                    let (view, path, real) = (view.clone(), path.clone(), real.clone());
+                    menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                        let bind = BindTested {
+                            path: path.clone(),
+                            real: real.clone(),
+                            account: id.to_string(),
+                        };
+                        let _ = view.update(cx, |this, cx| this.bind_tested(&bind, window, cx));
+                    }));
+                }
+                menu
+            })
     }
 
     fn render_test(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -313,7 +391,13 @@ impl Settings {
                     .text_size(ui::META)
                     .text_color(theme.muted_foreground)
                     .child(ui::AccountBadge::unbound().chip())
-                    .child("Agents won't start here until you bind it"),
+                    .child("Agents won't start here until you bind it")
+                    .children(
+                        self.test_path
+                            .clone()
+                            .zip(self.test_real.clone())
+                            .map(|(path, real)| self.render_bind_tested(path, real, cx)),
+                    ),
             ),
         };
         section(
@@ -330,5 +414,29 @@ impl Settings {
                 .into_any_element()],
             cx,
         )
+    }
+}
+
+impl Settings {
+    /// The account menus' entries: `account_ids`, with an account whose sign-in check said "signed out" marked, so
+    /// nobody binds a folder to an account that can't run anything without seeing it.
+    pub(super) fn binding_choices(&self, cx: &App) -> Vec<AccountChoice> {
+        let login = self.login.read(cx);
+        let signed_out = |id: &str| {
+            self.config
+                .accounts
+                .iter()
+                .find(|a| a.id == id)
+                .is_some_and(|a| crate::workspace::login_status::Status::signed_out(login.get(a)))
+        };
+        account_ids(&self.config)
+            .into_iter()
+            .map(|mut c| {
+                if signed_out(&c.id) {
+                    c.label = format!("{} · Not signed in", c.label).into();
+                }
+                c
+            })
+            .collect()
     }
 }

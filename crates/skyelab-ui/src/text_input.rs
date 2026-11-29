@@ -10,13 +10,13 @@ use super::text_edit::{
 use super::text_input_blink::Blink;
 use super::text_input_element::{Layout, TextElement};
 use super::{PopupMenu, Size, text_input_a11y, text_input_keys};
+use crate::TestSupportExt as _;
 use gpui::{
     AccessibleAction, App, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
     Role, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Subscription,
     Window, accesskit, div, prelude::*, px,
 };
-use gpui_base::TestSupportExt as _;
 use std::ops::Range;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -268,6 +268,11 @@ impl TextInput {
         self.moved(window, cx);
         // The view stays where it is, as in every text field.
         self.revealed = Some((self.buffer.anchor(), self.buffer.head()));
+    }
+
+    /// Its right-click menu is open.
+    pub fn menu_open(&self) -> bool {
+        self.menu.is_some()
     }
 
     /// In bytes.

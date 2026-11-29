@@ -19,7 +19,7 @@ fn a_double_click_on_add_binds_nothing(cx: &mut TestAppContext) {
     rig.open_add(cx);
     type_in("~/code/app", cx);
     let row = cx
-        .update(|window, _| gpui_base::test_support::snapshots(window))
+        .update(|window, _| crate::ui::test_support::snapshots(window))
         .into_iter()
         .find(|s| s.role() == Some(Role::ListBoxOption) && s.label() == Some("Add ~/code/app"))
         .expect("the Add row is drawn");

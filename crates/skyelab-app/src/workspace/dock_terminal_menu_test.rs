@@ -4,7 +4,7 @@
 use super::NewTerminal;
 use super::worktree_thread_test::{fixture, open_thread, wait_until};
 use gpui::{Modifiers, Role, VisualTestContext};
-use gpui_base::test_support::snapshots;
+use crate::ui::test_support::snapshots;
 
 fn menu_items(cx: &mut VisualTestContext) -> Vec<String> {
     let snaps = cx.update(|window, _| snapshots(window));

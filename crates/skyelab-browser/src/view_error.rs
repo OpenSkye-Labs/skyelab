@@ -6,10 +6,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
     px,
 };
-use gpui_component::{
-    ActiveTheme as _, IconName, Sizable as _,
-    button::{Button, ButtonVariants as _},
-};
+use skyelab_ui::{ActiveTheme as _, Button, Icon, SkyeIcon};
 
 use super::BrowserView;
 use crate::load_error::LoadError;
@@ -124,7 +121,7 @@ impl BrowserView {
             .px_8()
             .bg(theme.background)
             .child(
-                gpui_component::Icon::new(IconName::Globe)
+                Icon::new(SkyeIcon::Globe)
                     .size(px(24.))
                     .text_color(theme.muted_foreground),
             )
@@ -188,7 +185,7 @@ impl BrowserView {
                     .flex_col()
                     .gap_3()
                     .child(
-                        gpui_component::Icon::new(IconName::TriangleAlert)
+                        Icon::new(SkyeIcon::TriangleAlert)
                             .size(px(40.))
                             .text_color(theme.muted_foreground.opacity(0.7)),
                     )
@@ -233,7 +230,7 @@ impl BrowserView {
                                 div().debug_selector(|| "browser-load-retry".into()).child(
                                     Button::new("load-error-retry")
                                         .label("Retry")
-                                        .icon(IconName::Redo2)
+                                        .icon(SkyeIcon::Redo2)
                                         .small()
                                         .primary()
                                         .loading(self.retrying)

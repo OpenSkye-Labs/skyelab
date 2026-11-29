@@ -7,7 +7,7 @@ use super::code_editor_fold_test::BLOCKS;
 use super::code_editor_harness::{Engine, open};
 use super::code_editor_steps::{Step, run_step, spec};
 use gpui::{Role, TestAppContext, VisualTestContext};
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 
 /// Every node whose name starts with "Fold " or "Unfold ": (name, role, expanded).
 fn chevrons(vcx: &mut VisualTestContext) -> Vec<(String, Option<Role>, Option<bool>)> {

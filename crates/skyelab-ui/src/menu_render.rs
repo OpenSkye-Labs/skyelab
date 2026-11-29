@@ -1,13 +1,13 @@
 use super::a11y_disabled::a11y_disabled;
 use super::menu::{KEY_CONTEXT, Kind, POPUP_PRIORITY, PopupMenu};
 use super::{ActiveTheme as _, Icon, Kbd, SkyeIcon, h_flex, v_flex};
+use crate::TestSupportExt as _;
 use gpui::{
     Anchor, AnyElement, BoxShadow, Context, Edges, Focusable as _, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Rems, Render, Role,
     StatefulInteractiveElement as _, Styled as _, Toggled, Window, anchored, canvas, deferred, div,
     hsla, point, prelude::FluentBuilder as _, px, relative, rems,
 };
-use gpui_base::TestSupportExt as _;
 
 const ROW_H: Rems = rems(1.625);
 

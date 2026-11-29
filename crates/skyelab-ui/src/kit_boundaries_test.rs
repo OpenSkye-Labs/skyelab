@@ -25,6 +25,8 @@ const ROWS: &[Row] = &[
         allowed: &[
             "theme_bridge.rs",
             "theme_match_test.rs",
+            // Reads gpui-component's `*_light` as its reference.
+            "terminal_brights_parity_test.rs",
             "theme_switch_test.rs",
             "motion_test.rs",
             "small_pieces_parity_test.rs",
@@ -294,6 +296,19 @@ const ROWS: &[Row] = &[
             "scrollbar_renders_test.rs",
             "scrollbar_theme_test.rs",
         ],
+    },
+    Row {
+        stage: "8b test snapshots",
+        crates: &["gpui_base", "gpui_component"],
+        names: &[
+            "test_support",
+            "TestSupportExt",
+            "ObservedElement",
+            "TestTextExt",
+            "ObservedTextElement",
+        ],
+        // The oracle 8b's parity test compares ours with, and the bridge parity tests read theirs through, until 8j.
+        allowed: &["test_snapshot_parity_test.rs", "test_support_reference.rs"],
     },
 ];
 

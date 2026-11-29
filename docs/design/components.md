@@ -114,7 +114,6 @@ reaches for these.
 
 - **`EditorState`** in the file preview (6d).
 - **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
-- **The browser crate** (`skyelab-browser`) keeps gpui-component's buttons, `h_flex` and `Icon`, since it can't depend on the app's `ui`.
 
 ## Restyling
 

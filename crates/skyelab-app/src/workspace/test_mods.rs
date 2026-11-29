@@ -27,6 +27,8 @@ mod browser_agent_test;
 #[cfg(all(test, unix))]
 mod browser_controls_test;
 #[cfg(test)]
+mod browser_chrome_test;
+#[cfg(test)]
 mod browser_tests;
 #[cfg(test)]
 mod changes_model_test;
@@ -233,6 +235,8 @@ mod stale_status_test;
 mod terminal_close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod terminal_context_test;
+#[cfg(all(test, unix))] // runs /bin/sh
+mod terminal_menu_test;
 #[cfg(test)]
 mod terminal_env_test;
 #[cfg(test)]
@@ -414,3 +418,7 @@ mod diff_viewer_one_engine_test;
 mod diff_viewer_suppress_test;
 #[cfg(test)]
 mod diff_viewer_wheel_hold_test;
+#[cfg(all(test, unix))]
+mod status_follows_draft_test;
+#[cfg(all(test, unix))]
+mod add_project_bound_recent_test;

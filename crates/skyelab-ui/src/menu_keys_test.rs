@@ -4,7 +4,7 @@ use gpui::{
     KeyBinding, Modifiers, ParentElement as _, Point, Render, Role, Styled as _, TestAppContext,
     VisualTestContext, Window, div, point, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::test_support::{ElementSnapshot, snapshots};
 use std::{cell::RefCell, rc::Rc};
 
 gpui::actions!(menu_keys_test, [Act]);

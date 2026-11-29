@@ -87,7 +87,10 @@ pub(super) struct PopoverState {
     bounds: Bounds<Pixels>,
     pub(super) menu: Option<gpui::Entity<super::PopupMenu>>,
     _dismiss: Option<gpui::Subscription>,
+    on_change: Option<OnOpenChange>,
 }
+
+pub(super) type OnOpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 impl PopoverState {
     fn new(cx: &mut App) -> Self {
@@ -98,6 +101,7 @@ impl PopoverState {
             bounds: Bounds::default(),
             menu: None,
             _dismiss: None,
+            on_change: None,
         }
     }
 
@@ -122,6 +126,9 @@ impl PopoverState {
                     None => window.blur(cx),
                 }
             }
+        }
+        if let Some(on_change) = self.on_change.clone() {
+            on_change(&open, window, cx);
         }
         cx.notify();
     }
@@ -156,6 +163,7 @@ pub struct Popover {
     appearance: bool,
     trigger: Option<Box<dyn FnOnce(bool) -> AnyElement>>,
     content: Option<Content>,
+    on_change: Option<OnOpenChange>,
 }
 
 impl Popover {
@@ -167,7 +175,13 @@ impl Popover {
             appearance: true,
             trigger: None,
             content: None,
+            on_change: None,
         }
+    }
+
+    pub(super) fn on_open_change_rc(mut self, f: Option<OnOpenChange>) -> Self {
+        self.on_change = f;
+        self
     }
 
     pub fn anchor(mut self, anchor: Anchor) -> Self {
@@ -215,6 +229,8 @@ impl Popover {
 impl RenderOnce for Popover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, cx| PopoverState::new(cx));
+        let on_change = self.on_change.clone();
+        state.update(cx, |s, _| s.on_change = on_change);
         let (open, bounds, focus) = {
             let s = state.read(cx);
             (s.open, s.bounds, s.focus.clone())

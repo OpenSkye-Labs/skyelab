@@ -7,7 +7,7 @@ use gpui::{
     AppContext as _, Bounds, Context, Entity, IntoElement, Modifiers, ParentElement as _, Pixels,
     Render, Role, Styled as _, TestAppContext, VisualTestContext, Window, div, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::test_support::{ElementSnapshot, snapshots};
 use std::{cell::RefCell, rc::Rc};
 
 type Confirmed = Rc<RefCell<Vec<ListIx>>>;

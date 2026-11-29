@@ -36,15 +36,6 @@ impl Workspace {
         self.close_env_menu(window, cx);
         let settings = self.ensure_settings(window, cx);
         if !self.settings_open {
-            // The view lives all session: show the file as it is now (an edit elsewhere, a login since).
-            self.reload_accounts();
-            self.push_config(cx);
-            if self.load_error.is_none() {
-                let config = self.config.clone();
-                settings.update(cx, |s, cx| s.set_config(config, window, cx));
-            }
-            self.refresh_logins(cx);
-            let back = window.focused(cx);
             // Local projects only: a remote's folders are another machine's, and its menu can't open this page.
             let projects = if self.is_remote() {
                 Vec::new()
@@ -54,9 +45,19 @@ impl Workspace {
                     .map(|p| (p.name.clone().into(), p.path.clone()))
                     .collect()
             };
+            // Before set_config, whose binding notes read them.
+            settings.update(cx, |s, _| s.projects = projects);
+            // The view lives all session: show the file as it is now (an edit elsewhere, a login since).
+            self.reload_accounts();
+            self.push_config(cx);
+            if self.load_error.is_none() {
+                let config = self.config.clone();
+                settings.update(cx, |s, cx| s.set_config(config, window, cx));
+            }
+            self.refresh_logins(cx);
+            let back = window.focused(cx);
             settings.update(cx, |s, cx| {
                 s.return_focus = back;
-                s.projects = projects;
                 s.set_scope(None, window, cx);
                 // T3: each open starts with an empty search, never a leftover one beside another page.
                 s.search_input

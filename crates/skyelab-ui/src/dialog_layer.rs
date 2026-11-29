@@ -6,6 +6,7 @@ use super::dialog::{Dialog, DialogClosed, DialogEntrance, OnClose};
 use super::window_root::WindowRoot;
 use super::{A11yScrollArea as _, SkyeIcon, icon_button};
 use crate::ActiveTheme as _;
+use crate::TestSupportExt as _;
 use crate::v_flex;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, BoxShadow, Context, Entity, FocusHandle,
@@ -13,7 +14,6 @@ use gpui::{
     Styled as _, Window, accesskit, actions, anchored, deferred, div, hsla, point, prelude::*, px,
     relative,
 };
-use gpui_base::TestSupportExt as _;
 use std::rc::Rc;
 
 actions!(

@@ -7,12 +7,12 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::PopupMenuItem;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Button, Tooltip};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
 };
-use gpui_base::TestSupportExt as _;
 
 #[path = "thread_mode_picker.rs"]
 pub(super) mod mode_picker;
