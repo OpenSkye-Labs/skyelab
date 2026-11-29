@@ -266,13 +266,12 @@ fn area_frame(
     framed: bool,
     cx: &App,
 ) -> impl IntoElement {
-    use gpui_component::Colorize as _;
     const HALO: Pixels = px(3.);
     let theme = cx.theme();
     let clear = gpui::transparent_black();
     let bg = match () {
-        _ if disabled => theme.input.mix_oklab(clear, 0.8).opacity(0.5),
-        _ if theme.is_dark() => theme.input.mix_oklab(clear, 0.3),
+        _ if disabled => super::color::mix_oklab(theme.input, clear, 0.8).opacity(0.5),
+        _ if theme.is_dark() => super::color::mix_oklab(theme.input, clear, 0.3),
         _ => theme.background,
     };
     let radius = theme.radius;
