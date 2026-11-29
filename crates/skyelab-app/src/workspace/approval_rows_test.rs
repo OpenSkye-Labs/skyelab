@@ -142,3 +142,27 @@ fn the_tool_row_says_what_was_decided() {
     assert_eq!(call_status(&plain, t, true), "running");
     assert_eq!(call_status(&plain, t, false), "interrupted");
 }
+
+/// The same command twice in a turn: an ask belongs to the call right before it, never to an earlier one.
+#[test]
+fn an_ask_belongs_to_the_nearest_call() {
+    let first = ToolItem {
+        id: "toolu_1".into(),
+        result: Some("ok".into()),
+        ..call(deploy())
+    };
+    let a = ask(deploy(), Some(Decision::Deny));
+    let items: Items = vec![
+        Item::Prompt("p".into()),
+        Item::Tool(first.clone()),
+        Item::Tool(call(deploy())),
+        Item::Approval(a.clone()),
+    ]
+    .into();
+    assert_eq!(approval_of(&items, &first).map(|a| a.id.as_str()), None);
+    assert_eq!(call_status(&items, &first, true), "");
+    let Item::Tool(second) = &items[2] else {
+        unreachable!()
+    };
+    assert_eq!(call_status(&items, second, true), "Denied");
+}

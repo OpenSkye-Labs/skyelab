@@ -127,14 +127,22 @@ pub(super) fn same_call(a: &ApprovalItem, tool: &ToolItem) -> bool {
     a.raw == tool.raw || (a.raw["command"].is_string() && a.raw["command"] == tool.raw["command"])
 }
 
-/// The approval asked for call `tool`: the first one for the same call after it in its turn.
+/// The approval asked for call `tool`: the first one for the same call after it in its turn, before the next call
+/// like it (an ask belongs to the call right before it).
 pub(super) fn approval_of<'a>(items: &'a Items, tool: &ToolItem) -> Option<&'a ApprovalItem> {
     let at = items
         .iter()
         .position(|i| matches!(i, Item::Tool(t) if t.id == tool.id))?;
     items[at + 1..]
         .iter()
-        .take_while(|i| !matches!(i, Item::Prompt(_)))
+        .take_while(|i| match i {
+            Item::Prompt(_) => false,
+            Item::Tool(t) => {
+                !(t.raw == tool.raw
+                    || (t.raw["command"].is_string() && t.raw["command"] == tool.raw["command"]))
+            }
+            _ => true,
+        })
         .find_map(|i| match i {
             Item::Approval(a) if same_call(a, tool) => Some(a),
             _ => None,
