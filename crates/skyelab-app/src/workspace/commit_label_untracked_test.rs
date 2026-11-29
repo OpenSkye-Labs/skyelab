@@ -1,7 +1,7 @@
 //! Acceptance (#52): with nothing ticked, Commit takes the tracked changes only and says so; untracked files go in
 //! only when ticked, and with nothing but untracked files there is nothing to commit until one is ticked.
 
-use super::changes_publish::{commit_label, untracked_note};
+use super::changes_ticks::{commit_label, untracked_note};
 
 #[test]
 fn nothing_ticked_commits_tracked_changes_only() {

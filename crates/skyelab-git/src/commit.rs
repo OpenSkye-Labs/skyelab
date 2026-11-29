@@ -297,6 +297,16 @@ fn head(root: &Path) -> Result<Option<String>> {
 }
 
 /// The paths that differ between commit (or tree) `from` (`None`: nothing) and `to`.
+/// The paths (repo-root relative) that differ between trees `from` and `to` of `dir`'s repo: a thread's files since
+/// its first checkpoint.
+pub fn tree_changes(dir: &Path, from: &str, to: &str) -> Result<Vec<PathBuf>> {
+    let root = repo_root(dir)?;
+    Ok(changed_paths(&root, Some(from), to)?
+        .into_iter()
+        .map(PathBuf::from)
+        .collect())
+}
+
 fn changed_paths(root: &Path, from: Option<&str>, to: &str) -> Result<Vec<String>> {
     let out = match from {
         Some(from) => git(

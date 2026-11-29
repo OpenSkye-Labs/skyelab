@@ -14,6 +14,7 @@ mod changes_hooks;
 mod changes_model;
 mod changes_open;
 mod changes_publish;
+mod changes_ticks;
 mod changes_tree;
 mod changes_turns;
 mod child_slots;

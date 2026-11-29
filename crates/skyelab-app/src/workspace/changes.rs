@@ -66,8 +66,10 @@ pub struct ChangesView {
     pub(super) commit_message: Entity<TextInput>,
     pub(super) pr_title: Entity<TextInput>,
     pub(super) pr_body: Entity<TextInput>,
-    /// Files ticked for the next commit; none ticked commits everything.
+    /// Files ticked for the next commit; none ticked commits the tracked changes (`picked_paths`).
     pub(super) selected: HashSet<PathBuf>,
+    /// The ticks follow the thread's files until the user changes one (`changes_ticks`).
+    pub(super) auto_ticks: bool,
     /// The file last jumped to (sidebar click or a terminal link), highlighted in the sidebar.
     pub(super) active_file: Option<PathBuf>,
     /// A file to scroll to once the diff loads (a timeline path opened this tab).
@@ -153,6 +155,7 @@ impl ChangesView {
             pr_title,
             pr_body,
             selected: HashSet::new(),
+            auto_ticks: true,
             active_file: None,
             reveal_after_load: None,
             publish_error: None,
@@ -226,11 +229,7 @@ impl ChangesView {
                 return;
             }
             Ok(c) => {
-                // Ticks are for the working tree's commit: a turn's list must not clear them.
-                if this.scope == Scope::Working {
-                    this.selected
-                        .retain(|p| c.files.iter().any(|f| &f.path == p));
-                }
+                this.retick(&c);
                 this.reanchor_comments(&c, cx);
                 this.set_loaded(c);
                 if let Some(path) = this.reveal_after_load.take() {

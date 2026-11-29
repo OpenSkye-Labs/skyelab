@@ -77,7 +77,7 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
     let status = skyelab_git::status(&f.project).expect("status");
     assert!(status.untracked.contains(&PathBuf::from("scratch.txt")), "scratch stays untracked");
     assert!(
-        status.unstaged.iter().any(|c| c.path == PathBuf::from("README.md")),
+        status.unstaged.iter().any(|c| c.path.as_path() == std::path::Path::new("README.md")),
         "the user's edit from before the thread stays uncommitted"
     );
 
@@ -167,7 +167,7 @@ fn a_tick_the_user_changed_survives_a_reload(cx: &mut TestAppContext) {
         changes.read_with(cx, |c, _| {
             c.changes
                 .as_ref()
-                .is_some_and(|c| c.files.iter().any(|f| f.path == PathBuf::from("next.txt")))
+                .is_some_and(|c| c.files.iter().any(|f| f.path.as_path() == std::path::Path::new("next.txt")))
         })
     });
     let ticked = changes.read_with(cx, |c, _| c.selected.clone());

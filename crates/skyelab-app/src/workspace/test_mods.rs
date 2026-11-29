@@ -58,6 +58,10 @@ mod codex_thread_test;
 mod commit_hook_env_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod branch_picker_turn_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_default_ticks_test;
+#[cfg(test)]
+mod commit_label_untracked_test;
 #[cfg(test)]
 mod commit_snapshot_test;
 #[cfg(all(test, unix))]
