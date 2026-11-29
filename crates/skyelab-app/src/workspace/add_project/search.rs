@@ -67,13 +67,21 @@ pub(super) fn folder_search(
                 .iter()
                 .map(|a| (a.provider, a.config_dir.clone()))
                 .collect();
+            let bindings = config.bindings.clone();
             let recent = cx
                 .background_spawn(async move {
-                    // Earlier projects first (removed from the list, still on disk), then agent history.
-                    let removed = super::super::lock(&store)
+                    // Earlier projects first (removed from the list, still on disk), then bound folders (#31), then
+                    // agent history. A stale binding decides nothing, so it isn't offered.
+                    let mut earlier = super::super::lock(&store)
                         .and_then(|s| s.removed_project_paths())
                         .unwrap_or_default();
-                    recent_folders(removed, &accounts, &projects)
+                    earlier.extend(
+                        bindings
+                            .into_iter()
+                            .filter(|b| !b.is_stale())
+                            .map(|b| b.path),
+                    );
+                    recent_folders(earlier, &accounts, &projects)
                 })
                 .await;
             let query = query.trim().to_owned();
@@ -100,9 +108,9 @@ pub(super) fn folder_search(
     })
 }
 
-/// Earlier projects, then folders the accounts' agents ran in (newest first): those that exist and aren't projects.
+/// `earlier` folders, then those the accounts' agents ran in (newest first): those that exist and aren't projects.
 fn recent_folders(
-    removed: Vec<PathBuf>,
+    earlier: Vec<PathBuf>,
     accounts: &[(Provider, PathBuf)],
     projects: &[PathBuf],
 ) -> Vec<(PathBuf, Option<Option<String>>)> {
@@ -113,11 +121,15 @@ fn recent_folders(
         .collect();
     seen.sort_by_key(|s| std::cmp::Reverse(s.1));
     let mut out: Vec<(PathBuf, Option<Option<String>>)> = Vec::new();
-    for path in removed.into_iter().chain(seen.into_iter().map(|(p, _)| p)) {
+    // By the real folder, so a binding written through a link doesn't offer its project again.
+    let real = |p: &PathBuf| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone());
+    let projects: Vec<PathBuf> = projects.iter().map(real).collect();
+    for path in earlier.into_iter().chain(seen.into_iter().map(|(p, _)| p)) {
         if out.len() == MAX_RECENT {
             break;
         }
-        if projects.contains(&path) || out.iter().any(|(p, _)| p == &path) || !path.is_dir() {
+        let here = real(&path);
+        if projects.contains(&here) || out.iter().any(|(p, _)| real(p) == here) || !path.is_dir() {
             continue;
         }
         let git = paths::git_info(&path);
