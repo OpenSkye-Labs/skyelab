@@ -94,17 +94,36 @@ impl DockAreaRenderer for RefSkin {
 }
 
 /// The area, and an occluding overlay over the whole window when `cover` is set (a context menu's backdrop).
+/// `reached` counts the wheel events the bar let through to a vertical scroller above it, which takes a wheel's
+/// lines as `gpui::list` does: its listener is registered after the bar's, so in the bubble phase it runs first.
 struct Host {
     area: Entity<DockArea>,
     cover: Rc<Cell<bool>>,
+    reached: Rc<Cell<usize>>,
 }
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let reached = self.reached.clone();
+        let list_like = gpui::canvas(
+            |_, _, _| (),
+            move |_, (), window, _| {
+                let reached = reached.clone();
+                window.on_mouse_event(move |e: &ScrollEvent, phase, _, cx| {
+                    if phase.bubble() {
+                        reached.set(reached.get() + 1);
+                        if matches!(e.delta, ScrollDelta::Lines(l) if l.y != 0.) {
+                            cx.stop_propagation();
+                        }
+                    }
+                });
+            },
+        );
         div()
             .size_full()
             .relative()
             .child(self.area.clone())
+            .child(list_like.absolute().size_full())
             .when(self.cover.get(), |d| {
                 d.child(
                     div()
@@ -124,6 +143,7 @@ struct Drawn<'a> {
     area: Entity<DockArea>,
     host: Entity<Host>,
     cover: Rc<Cell<bool>>,
+    reached: Rc<Cell<usize>>,
     panels: Vec<(&'static str, Entity<Fix>)>,
 }
 
@@ -138,7 +158,7 @@ const ALL: Spec = &[
 const RIGHT_ONLY: Spec = &[(DockPlacement::Right, &RIGHT, 300.)];
 
 fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a> {
-    let cover = Rc::new(Cell::new(false));
+    let (cover, reached) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
     let mut built = None;
     let (host, vcx) = cx.add_window_view(|window, cx| {
         window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
@@ -155,6 +175,7 @@ fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a
         Host {
             area,
             cover: cover.clone(),
+            reached: reached.clone(),
         }
     });
     let area = built.expect("the window view was built");
@@ -195,6 +216,7 @@ fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a
         area,
         host,
         cover,
+        reached,
         panels,
     }
 }
@@ -259,6 +281,7 @@ impl Drawn<'_> {
         for s in ["dock-tab-bar-menu", "dock-tab-bar-zoom-control"] {
             out.push(format!("{s} {:?}", self.vcx.debug_bounds(s)));
         }
+        out.push(format!("wheels let through {}", self.reached.get()));
         out
     }
 
@@ -327,6 +350,10 @@ fn scroll_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, V
     out.push(("d a wheel past the start", d.frame()));
     d.wheel(OVER_RIGHT, ScrollDelta::Pixels(point(px(-60.), px(0.))));
     out.push(("e a trackpad swipe", d.frame()));
+    d.wheel(OVER_RIGHT, ScrollDelta::Lines(point(-3., 0.)));
+    out.push(("e a horizontal wheel", d.frame()));
+    d.wheel(OVER_RIGHT, ScrollDelta::Lines(point(-1., 3.)));
+    out.push(("e a diagonal wheel", d.frame()));
     let bottom_at = d.tab_left("B0");
     d.wheel(OVER_RIGHT, LINES_DOWN);
     assert_eq!(d.tab_left("B0"), bottom_at, "f: the bottom bar stays");
@@ -339,7 +366,9 @@ fn scroll_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, V
     d.wheel(OVER_LEFT, LINES_DOWN);
     out.push(("h a wheel over a bar that fits", d.frame()));
     d.set_cover(true);
+    // One of the two would move the bar wherever it sits.
     d.wheel(OVER_RIGHT, LINES_DOWN);
+    d.wheel(OVER_RIGHT, LINES_UP);
     d.set_cover(false);
     out.push(("i a wheel under an occluding overlay", d.frame()));
     out
@@ -375,12 +404,13 @@ fn our_tab_bar_draws_and_scrolls_like_main_s(cx: &mut TestAppContext) {
     }
 }
 
-const KEYS: [&str; 11] = [
+const KEYS: [&str; 12] = [
     "tab",
     "right",
     "right",
     "left",
     "end",
+    "right",
     "right",
     "home",
     "left",
@@ -415,7 +445,7 @@ fn our_tab_bar_takes_keys_like_main_s(cx: &mut TestAppContext) {
         "on main, Tab enters on the shown tab"
     );
     assert_eq!(
-        theirs[10].1, 6,
+        theirs[11].1, 6,
         "on main, Space showed the focused tab (R6)"
     );
     for (i, key) in KEYS.iter().enumerate() {

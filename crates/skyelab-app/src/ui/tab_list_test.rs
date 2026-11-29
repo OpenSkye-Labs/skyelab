@@ -1,5 +1,6 @@
 //! Own UI kit, stage 8f, criterion 5: `ui::TabList` alone is one tab stop of `Role::Tab` tabs in a `Role::TabList`,
-//! named and selected as told, and a pressed tab takes the focus without its parent hearing the press.
+//! named and selected as told, centering its content on a one-line box, and a pressed tab or an arrow key takes the
+//! focus without its parent hearing it.
 
 use super::TabList;
 use gpui::{
@@ -17,18 +18,24 @@ struct Harness {
     after: FocusHandle,
     clicks: Rc<[Cell<usize>; 3]>,
     parent_downs: Rc<Cell<usize>>,
+    parent_keys: Rc<Cell<usize>>,
 }
 
 impl Render for Harness {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let list = TabList::new("tab-list-test", NAMES.len(), Some(1), window, cx);
-        let downs = self.parent_downs.clone();
+        let (downs, keys) = (self.parent_downs.clone(), self.parent_keys.clone());
         let tabs = (0..NAMES.len()).map(|ix| {
             let clicks = self.clicks.clone();
             list.tab(ix, NAMES[ix], ix == 1)
                 .w(px(60.))
                 .h(px(30.))
                 .on_click(move |_, _, _| clicks[ix].set(clicks[ix].get() + 1))
+                .child(
+                    div()
+                        .debug_selector(move || format!("tab-text-{ix}"))
+                        .child("A"),
+                )
         });
         div()
             .size_full()
@@ -41,6 +48,7 @@ impl Render for Harness {
                     .on_mouse_down(MouseButton::Left, move |_, _, _| {
                         downs.set(downs.get() + 1)
                     })
+                    .on_key_down(move |_, _, _| keys.set(keys.get() + 1))
                     .child(list.root(div().id("tab-list-root").flex()).children(tabs)),
             )
             .child(div().id("after").size_8().track_focus(&self.after))
@@ -54,6 +62,7 @@ fn window(cx: &mut TestAppContext) -> (gpui::Entity<Harness>, &mut VisualTestCon
         after: cx.focus_handle().tab_stop(true),
         clicks: Rc::new(Default::default()),
         parent_downs: Rc::default(),
+        parent_keys: Rc::default(),
     });
     vcx.run_until_parked();
     (view, vcx)
@@ -165,4 +174,34 @@ fn a_pressed_tab_takes_the_focus_and_its_parent_never_hears_it(cx: &mut TestAppC
     // The focused tab is now the list's only stop, so one Tab leaves it.
     tab(vcx, true);
     assert!(focused(&view, vcx, "after"), "Tab leaves from the focused tab");
+}
+
+#[gpui::test]
+fn a_tab_centers_its_content_on_a_one_line_box(cx: &mut TestAppContext) {
+    let (_view, vcx) = window(cx);
+    let tab = {
+        let snaps = vcx.update(|window, _| snapshots(window));
+        let found = snaps
+            .iter()
+            .find(|s| s.role() == Some(Role::Tab) && s.label() == Some("Alpha"));
+        found.expect("Alpha is laid out").bounds()
+    };
+    let text = vcx.debug_bounds("tab-text-0").expect("its text is laid out");
+    let rem = vcx.update(|window, _| window.rem_size());
+    assert_eq!(text.size.height, rem, "one line of 1.0 line height");
+    assert_eq!(text.center(), tab.center(), "centered both ways");
+}
+
+#[gpui::test]
+fn arrows_stop_at_the_list(cx: &mut TestAppContext) {
+    let (view, vcx) = window(cx);
+    tab(vcx, true);
+    tab(vcx, true);
+    assert_eq!(focused_tab(vcx).as_deref(), Some("Beta"));
+    vcx.simulate_keystrokes("right");
+    assert_eq!(focused_tab(vcx).as_deref(), Some("Gamma"), "Right moved on");
+    vcx.simulate_keystrokes("home");
+    assert_eq!(focused_tab(vcx).as_deref(), Some("Alpha"), "Home went first");
+    let keys = view.read_with(vcx, |h, _| h.parent_keys.get());
+    assert_eq!(keys, 0, "the parent never heard the arrows");
 }
