@@ -67,8 +67,11 @@ fn run(cx: &mut TestAppContext, engine: Engine) -> Seen {
 #[gpui::test]
 fn composing_on_line_1500_is_theirs(cx: &mut TestAppContext) {
     let theirs = run(cx, Engine::Theirs);
-    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{theirs:?}"));
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("marked range", format!("{:?}", theirs.0));
+    record.check("box", format!("{:?}", theirs.1));
+    record.check("value after the commit", &theirs.2);
+    record.finish();
     let ours = run(cx, Engine::Ours);
     assert_eq!(ours.0, theirs.0, "marked range");
     assert_eq!(ours.2, theirs.2, "value after the commit");

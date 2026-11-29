@@ -77,8 +77,11 @@ fn real_fonts_wrap_and_place_text_where_theirs_did() {
         utf16(&text, "🙂11"),
     ];
     let theirs = boxes(Engine::Theirs, &text, 320., &at);
-    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{theirs:?}"));
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (i, t) in theirs.iter().enumerate() {
+        record.check(format!("box {i}"), format!("{t:?}"));
+    }
+    record.finish();
     let ours = boxes(Engine::Ours, &text, 320., &at);
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
     for ((o, t), offset) in ours.iter().zip(&theirs).zip(&at) {
@@ -135,8 +138,11 @@ fn a_code_font_size_change_rewraps_as_theirs() {
         utf16(&text, "word29"),
     ];
     let theirs = boxes_across_a_size_change(Engine::Theirs, &text, &at);
-    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{theirs:?}"));
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (i, t) in theirs.iter().enumerate() {
+        record.check(format!("box {i}"), format!("{t:?}"));
+    }
+    record.finish();
     let ours = boxes_across_a_size_change(Engine::Ours, &text, &at);
     assert_ne!(theirs[..3], theirs[3..], "the size change moved their text");
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
