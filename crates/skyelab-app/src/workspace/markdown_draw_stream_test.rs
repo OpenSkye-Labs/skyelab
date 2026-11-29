@@ -22,7 +22,7 @@ fn chunks(src: &str, size: usize) -> Vec<&str> {
 }
 
 /// Sets the whole text so far (as `timeline_text::markdown` does each frame) on the engine on screen.
-fn set_text(view: &Entity<Pair>, text: &str, cx: &mut VisualTestContext) {
+pub(super) fn set_text(view: &Entity<Pair>, text: &str, cx: &mut VisualTestContext) {
     let st = view.read_with(cx, |v, _| match &v.st {
         St::Theirs(s) => Err(s.clone()),
         St::Ours(s) => Ok(s.clone()),

@@ -1,14 +1,17 @@
-//! Paragraphs (inline marks, links, find marks, the fade) and code blocks (our highlighter, the actions hook).
+//! Paragraphs (inline marks, links, `<mark>`, find marks, the fade; inline code and images go to the flow) and code
+//! blocks (our highlighter, the actions hook).
 
 use super::blocks::{Draw, Opts, gapped};
+use super::flow::{Flow, ImageItem, Item, TextItem};
 use super::text::{Run, Text};
+use super::wrap::slice;
 use crate::ui::{HighlightTheme, syntax::highlight_code};
 use gpui::{
     AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle, Window, div,
     px, relative,
 };
-use skyelab_core::markdown::{Code, Mark, Paragraph};
+use skyelab_core::markdown::{Code, Image, Inline, Link, Mark, Paragraph};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash as _, Hasher as _};
 use std::ops::Range;
@@ -92,6 +95,7 @@ fn layer(mut under: Run, over: &Run) -> Run {
     if over.family.is_some() {
         under.family.clone_from(&over.family);
     }
+    under.code |= over.code;
     under
 }
 
@@ -114,6 +118,7 @@ fn faded(
             Run {
                 style,
                 family: None,
+                code: false,
             },
         )
     });
@@ -158,28 +163,33 @@ impl Draw<'_> {
                 ..Default::default()
             });
         }
-        // shortcut: inline code takes its family and chip color but not its smaller size and insets, which need
-        // the inline flow (7d-1b); `<mark>` colors come with it too.
         let family = mark.code.then(|| {
-            style = style.highlight(HighlightStyle {
-                background_color: Some(self.style.inline_code_background),
-                ..Default::default()
-            });
+            style.background_color = Some(self.style.inline_code_background);
             self.style.mono.clone()
         });
-        Run { style, family }
+        if let Some(highlight) = &mark.highlight {
+            let (background, text) = super::mark_colors(highlight, self.style.background);
+            style.background_color = Some(background);
+            if let Some(text) = text {
+                style.color = Some(text);
+            }
+        }
+        Run {
+            style,
+            family,
+            code: mark.code,
+        }
     }
 
-    /// The URL a link mark opens: its own, or its definition's for a reference link.
-    fn link_url(&self, mark: &Mark) -> Option<SharedString> {
-        let link = mark.link.as_ref()?;
+    /// The URL a link opens: its own, or its definition's for a reference link.
+    fn link_url(&self, link: &Link) -> SharedString {
         let url = match &link.identifier {
             Some(id) if link.url.is_empty() => {
                 self.doc.definition(id).map_or("", |d| d.url.as_str())
             }
             _ => link.url.as_str(),
         };
-        Some(url.to_owned().into())
+        url.to_owned().into()
     }
 
     /// The find marks over the leaf `key` (`len` bytes), in its own offsets.
@@ -201,7 +211,41 @@ impl Draw<'_> {
             .map_or(&[], Vec::as_slice)
     }
 
-    /// A paragraph's text; `key` names its leaf (a heading's is its own block's start).
+    /// The runs and links of `inline`, whose text starts at `at`, added to `runs` and `links`.
+    fn inline_runs(
+        &self,
+        inline: &Inline,
+        at: usize,
+        runs: &mut Vec<(Range<usize>, Run)>,
+        links: &mut Vec<(Range<usize>, SharedString)>,
+    ) {
+        let mut node = Vec::new();
+        for (range, mark) in &inline.marks {
+            let range = at + range.start..at + range.end;
+            let mut run = self.mark_run(mark);
+            if let Some(link) = &mark.link {
+                run.style.color = Some(self.style.link);
+                run.style.underline = Some(UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(self.style.link.opacity(0.4)),
+                    ..Default::default()
+                });
+                links.push((range.clone(), self.link_url(link)));
+            }
+            node.push((range, run));
+        }
+        if runs.last().is_some_and(|(last, _): &(Range<usize>, Run)| {
+            node.iter()
+                .any(|(r, _)| !r.is_empty() && r.start < last.end)
+        }) {
+            *runs = combine(std::mem::take(runs), node);
+        } else {
+            runs.extend(combine([], node));
+        }
+    }
+
+    /// A paragraph's text; `key` names its leaf (a heading's is its own block's start). Inline code, an image among
+    /// text or several images take the inline flow, one image alone stands as it is, and text alone is one `Text`.
     pub fn paragraph(
         &self,
         p: &Paragraph,
@@ -209,33 +253,33 @@ impl Draw<'_> {
         _: &mut Window,
         _: &mut App,
     ) -> AnyElement {
+        let images = p.inlines.iter().filter(|i| i.image.is_some()).count();
+        let has_text = p.inlines.iter().any(|i| !i.text.is_empty());
+        let has_code = p
+            .inlines
+            .iter()
+            .any(|i| i.marks.iter().any(|(_, m)| m.code));
+        if has_code || images > 1 || (images > 0 && has_text) {
+            return self.flow(p, key);
+        }
+        if let Some(image) = p.inlines.iter().find_map(|i| i.image.as_ref()) {
+            let image = self.image_item(image);
+            return div()
+                .id(("own-image-p", key.unwrap_or(0)))
+                .child(super::image::element(
+                    0,
+                    &image.source,
+                    image.link,
+                    (image.size.0, None),
+                    self.hooks.on_link.clone(),
+                ))
+                .into_any_element();
+        }
         let (mut text, mut runs, mut links) = (String::new(), Vec::new(), Vec::new());
         for inline in &p.inlines {
             let at = text.len();
             text.push_str(&inline.text);
-            let mut node = Vec::new();
-            for (range, mark) in &inline.marks {
-                let range = at + range.start..at + range.end;
-                let mut run = self.mark_run(mark);
-                if let Some(url) = self.link_url(mark) {
-                    run.style.color = Some(self.style.link);
-                    run.style.underline = Some(UnderlineStyle {
-                        thickness: px(1.),
-                        color: Some(self.style.link.opacity(0.4)),
-                        ..Default::default()
-                    });
-                    links.push((range.clone(), url));
-                }
-                node.push((range, run));
-            }
-            if runs.last().is_some_and(|(last, _): &(Range<usize>, Run)| {
-                node.iter()
-                    .any(|(r, _)| !r.is_empty() && r.start < last.end)
-            }) {
-                runs = combine(std::mem::take(&mut runs), node);
-            } else {
-                runs.extend(combine([], node));
-            }
+            self.inline_runs(inline, at, &mut runs, &mut links);
         }
         if text.is_empty() {
             return div().into_any_element();
@@ -244,6 +288,68 @@ impl Draw<'_> {
         Text::new(text.into(), faded(runs, self.leaf_fades(key)))
             .links(links, self.hooks.on_link.clone())
             .backgrounds(marks)
+            .into_any_element()
+    }
+
+    fn image_item(&self, image: &Image) -> ImageItem {
+        let size = |v: &Option<String>| v.as_deref().and_then(super::image::length);
+        ImageItem {
+            source: self.images.borrow_mut().source(&image.url),
+            link: image.link.as_ref().map(|l| {
+                let url = self.link_url(l);
+                let name = image
+                    .alt
+                    .clone()
+                    .filter(|a| !a.is_empty())
+                    .map_or(url.clone(), Into::into);
+                (url, name)
+            }),
+            size: (size(&image.width), size(&image.height)),
+        }
+    }
+
+    /// A paragraph as the engine's inline flow: its text cut into items at each image.
+    fn flow(&self, p: &Paragraph, key: Option<usize>) -> AnyElement {
+        let marks = self.leaf_marks(key, p.text().len());
+        let fades = self.leaf_fades(key);
+        let mut items = Vec::new();
+        let (mut text, mut runs, mut links, mut consumed) =
+            (String::new(), Vec::new(), Vec::new(), 0);
+        let mut flush =
+            |text: &mut String, runs: &mut Vec<_>, links: &mut Vec<_>, items: &mut Vec<Item>| {
+                if text.is_empty() {
+                    return;
+                }
+                let end = consumed + text.len();
+                items.push(Item::Text(TextItem {
+                    text: std::mem::take(text).into(),
+                    runs: faded(std::mem::take(runs), &slice(fades, consumed, end)),
+                    links: std::mem::take(links),
+                    marks: slice(&marks, consumed, end),
+                }));
+                consumed = end;
+            };
+        for inline in &p.inlines {
+            let at = text.len();
+            text.push_str(&inline.text);
+            let Some(image) = &inline.image else {
+                self.inline_runs(inline, at, &mut runs, &mut links);
+                continue;
+            };
+            flush(&mut text, &mut runs, &mut links, &mut items);
+            items.push(Item::Image(self.image_item(image)));
+        }
+        flush(&mut text, &mut runs, &mut links, &mut items);
+        let id = ("own-flow", key.unwrap_or(0));
+        let flow = Flow::new(
+            id,
+            items,
+            self.hooks.on_link.clone(),
+            self.style.chip_radius,
+        );
+        div()
+            .debug_selector(|| "own-flow".into())
+            .child(flow)
             .into_any_element()
     }
 
@@ -270,6 +376,7 @@ impl Draw<'_> {
                     Run {
                         style: *style,
                         family: None,
+                        code: false,
                     },
                 )
             })
