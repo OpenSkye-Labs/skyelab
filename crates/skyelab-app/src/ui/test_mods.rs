@@ -176,3 +176,5 @@ mod text_input_merge_tokens_test;
 mod text_input_paste_hook_reentry_test;
 #[cfg(test)]
 mod text_tokens_review_test;
+#[cfg(test)]
+mod text_edit_chip_accent_test;

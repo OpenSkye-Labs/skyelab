@@ -162,6 +162,9 @@ impl Buffer {
 
     pub(super) fn snap(&self, offset: usize) -> usize {
         let offset = self.text.floor_char_boundary(offset);
+        if self.is_token_edge(offset) {
+            return offset;
+        }
         match GraphemeCursor::new(offset, self.text.len(), true).is_boundary(&self.text, 0) {
             Ok(false) => self.prev_grapheme(offset),
             _ => offset,
@@ -173,6 +176,28 @@ impl Buffer {
         text_tokens::out_of(&self.spans, offset, left)
     }
 
+    /// A token's edges are caret stops even where Unicode joins across them (an accent typed after a chip).
+    fn is_token_edge(&self, offset: usize) -> bool {
+        self.spans
+            .iter()
+            .any(|s| s.range().start == offset || s.range().end == offset)
+    }
+
+    /// The token edge nearest `from` strictly between `from` and `to`, either direction.
+    fn edge_between(&self, from: usize, to: usize) -> Option<usize> {
+        let edges = self
+            .spans
+            .iter()
+            .flat_map(|s| [s.range().start, s.range().end]);
+        let (lo, hi) = (from.min(to), from.max(to));
+        let inside = edges.filter(|&e| lo < e && e < hi);
+        if to < from {
+            inside.max()
+        } else {
+            inside.min()
+        }
+    }
+
     /// The grapheme before `offset`; a token is one.
     pub(super) fn prev_grapheme(&self, offset: usize) -> usize {
         let at = GraphemeCursor::new(offset, self.text.len(), true)
@@ -180,7 +205,8 @@ impl Buffer {
             .ok()
             .flatten()
             .unwrap_or(0);
-        self.out_of_token(at, true)
+        self.edge_between(offset, at)
+            .unwrap_or_else(|| self.out_of_token(at, true))
     }
 
     pub(super) fn next_grapheme(&self, offset: usize) -> usize {
@@ -189,7 +215,8 @@ impl Buffer {
             .ok()
             .flatten()
             .unwrap_or(self.text.len());
-        self.out_of_token(at, false)
+        self.edge_between(offset, at)
+            .unwrap_or_else(|| self.out_of_token(at, false))
     }
 
     /// The start of the word before `offset`.
