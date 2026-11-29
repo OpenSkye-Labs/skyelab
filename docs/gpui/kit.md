@@ -110,7 +110,7 @@ patching around it.
 
 ## Markdown skin
 
-See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, code fence colors.
+See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, code fence colors, the markdown model.
 
 ## Small pieces (`ui/spinner.rs`, `ui/copy_button.rs`, `ui/status_bar.rs`, `ui/toast.rs`)
 

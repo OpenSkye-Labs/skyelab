@@ -8605,6 +8605,7 @@ dependencies = [
  "hotpath",
  "iana-time-zone",
  "ignore",
+ "markdown",
  "nix",
  "psl",
  "ring",

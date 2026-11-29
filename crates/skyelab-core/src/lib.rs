@@ -27,6 +27,7 @@ mod write_atomic;
 use write_atomic::write_atomic;
 pub mod limit_reset;
 pub mod login_shell;
+pub mod markdown;
 pub mod process;
 pub mod project_import;
 pub mod project_rules;
@@ -539,3 +540,6 @@ mod update_install_test;
 
 #[cfg(test)]
 mod files_save_test;
+
+#[cfg(test)]
+mod markdown_test;
