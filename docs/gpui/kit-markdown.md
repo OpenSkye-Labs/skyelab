@@ -49,10 +49,8 @@ Part of [kit.md](kit.md).
   `stream_fade`), so 7d-2 swaps by re-export. The timeline uses it only when a debug build has
   `SKYELAB_VERIFY_MARKDOWN=own` (`own::set_on` in tests); it names nothing from gpui-base or gpui-component.
 - 7d-1a draws paragraphs and inline marks, headings, lists and task boxes, quotes, rules, code blocks (our
-  highlighter, cached per block content), custom blocks, find marks and the fade. The engine draws a paragraph with
-  inline code or an image through its own inline flow layout (padded code chips at 0.875 size, its own line
-  breaking): ours draws those plainly until 7d-1b; tables draw as plain rows until 7d-1c; `<mark>` colors, selection
-  and copy wait too (7d-1b, 7d-2). HTML blocks and inline HTML show no text in our model until 7e converts them
+  highlighter, cached per block content), custom blocks, find marks and the fade; 7d-1b adds the inline flow (below).
+  Tables draw as plain rows until 7d-1c; selection and copy wait for 7d-2. HTML blocks and inline HTML show no text in our model until 7e converts them
   (`html-blocks.md` stays out of the corpus), and 7d-2 makes ours the only engine.
 - The state is an entity that renders itself (only its own notifies redraw it), counted as `MarkdownOwn` in
   `SKYELAB_DEBUG_RENDERS`. Appends parse in the background from the last top-level block; a replace of 4 KB or less
@@ -60,7 +58,7 @@ Part of [kit.md](kit.md).
 - Parity tests (`workspace/markdown_draw_test.rs`, `markdown_draw_stream_test.rs`) draw the engine and ours in one
   window and compare quads, underlines and copy buttons; a one-character find mark on every character reads where
   each glyph lands (a test window exposes no glyphs). The corpus is 7c's, less the documents 7d-1a can't draw yet,
-  named in `SKIPPED`; a later stage shrinks that list.
+  named in `SKIPPED` (after 7d-1b: the five with a table); a later stage shrinks that list.
 - A test window sets no text color, so text around a text view is GPUI's default black. With
   `inherit_text_color`, the engine takes that for an inverted surface in a dark theme and recolors code backgrounds
   and links: a harness drawing markdown sets the theme's foreground, as the timeline does.
@@ -71,3 +69,30 @@ Part of [kit.md](kit.md).
 - Markdown fixtures: a list can interrupt a paragraph only when it starts at 1, so a nested list starting elsewhere
   needs a blank line before it.
 
+
+## Markdown inline flow (7d-1b) (`own/flow.rs`, `flow_layout.rs`, `wrap.rs`, `image.rs`)
+
+- A paragraph with inline code, an image among text, or two or more images draws as the engine's inline flow; one
+  image alone is an `img` in its own box, and text alone stays one `Text` (7d-1a). The rule is the engine's
+  (`paragraph.rs`), so a paragraph never switches layout between the engines.
+- The flow is one element with a measured layout: hard lines at `\n`; GPUI's line wrapper over the text, each inline
+  code run entering as a measured piece (word by word, then grapheme by grapheme, when wider than the line); a line
+  wider than the wrap once shaped is wrapped again with a smaller budget; a rest that fits stays whole; up to two
+  closing marks and the spaces after a chip hang on its line. Each piece is shaped in its own size (inline code at
+  0.875 of the text around it, with 4 px insets), a body strut sets the line's baseline, text pieces get equal leading
+  and images sit centered on the body line.
+- A chip's box is centered on its capital height with the descender room shared above and below (0.125 of its size
+  plus half its descent each side), rounded at the engine's `radius.sm` (gpui-component's bridge: half the theme
+  radius), in the inline code color, which leaves the text runs so it isn't painted twice. A fading chip fades its box.
+- Each piece paints as its own `Text` on one line, at its exact origin (`Text::paint_origin`), with its links, find
+  marks and fades sliced to it; link hits read the piece's own offsets.
+- Images: a `data:` URL is decoded here (cached per URL; GPUI's loader only fetches), any other URL goes to GPUI's
+  loader, as the engine does. An image's size is its own once loaded (one `img` laid out at min size), else a square
+  of 0.75 of the line height, narrowed to the wrap in its ratio. A linked image opens on click and middle click.
+- `<mark>`: `own::mark_colors` (the `color` attribute, else the style's `background-color`, else yellow; hex or
+  black/white/blue/yellow) and black or white text by contrast over the page; a clear mark keeps the text color.
+- Shortcuts (named at the spot): the wrapper gets the whole rest of a hard line, not the engine's 256-byte reach; a
+  flow keeps its layouts for one frame, not across frames (7d-1c's perf run decides).
+- Tests: `markdown_draw_flow_test` sweeps the flow documents across widths and `inline-breaks.md` at every pixel
+  from 120 to 420; a mutation that survives means the corpus lacks that input (`inline-flow.md`, `inline-breaks.md`
+  grew that way).
