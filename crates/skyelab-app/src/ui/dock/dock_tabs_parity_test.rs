@@ -1,9 +1,9 @@
 //! Stage 8f acceptance: our dock tab bar draws, scrolls, reads and takes keys as main's did on gpui-base's `Tabs`,
-//! `Tab` and `ScrollableMask` (`dock_tabs_reference.rs`, frozen). The same fixture panels are drawn by our engine
+//! `Tab` and `ScrollableMask` (`dock_tabs_reference_test.rs`, frozen). The same fixture panels are drawn by our engine
 //! under each tab bar, at the app's 14 px rem in a 1048x732 window, and every state must match: the `Tab` nodes
 //! (label, selected, focused, bounds, visible), the toolbar buttons' bounds and every painted quad.
 
-use super::dock_tabs_reference::RefTabs;
+use super::dock_tabs_reference_test::RefTabs;
 use super::{
     BasePanel, DockArea, DockAreaRenderer, DockContext, DockLayout, DockPlacement, Panel,
     PanelControl, Skin, TabGroupRenderer, panel_handle,

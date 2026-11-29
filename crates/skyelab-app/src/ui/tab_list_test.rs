@@ -3,7 +3,7 @@
 
 use super::TabList;
 use gpui::{
-    AppContext as _, Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers,
+    Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers,
     MouseButton, ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled as _,
     TestAppContext, VisualTestContext, Window, div, px,
 };

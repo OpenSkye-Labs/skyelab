@@ -1,18 +1,18 @@
 //! Our look for one tab group: its title bar (one panel) or tab bar (several), the toolbar with the zoom button and
 //! the "…" menu, and the shown panel drawn as a cached view.
 
+use super::wheel::SidewaysWheel;
 use super::{
     ClosePanel, PanelControl, TabGroupContext, TabGroupRenderer, ToggleZoom, zoom_control,
 };
 use crate::ui::{
-    A11yScrollArea as _, ActiveTheme as _, Button, Icon, PopupMenuItem, SkyeIcon, h_flex,
+    A11yScrollArea as _, ActiveTheme as _, Button, Icon, PopupMenuItem, SkyeIcon, TabList, h_flex,
 };
 use gpui::{
     Anchor, AnyElement, AnyView, App, Div, Empty, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, ScrollHandle, Stateful, StatefulInteractiveElement as _,
     StyleRefinement, Styled as _, Window, div, prelude::FluentBuilder as _, px, relative, rems,
 };
-use gpui_base::{InteractiveElementExt as _, ScrollableMask};
 use std::{cell::Cell, rc::Rc};
 
 /// A tab's height, and its label box's (one pixel under the bar's bottom border).
@@ -156,8 +156,16 @@ impl Tabs {
         if self.last_active.replace(Some(active_ix)) != Some(active_ix) {
             self.scroll.scroll_to_item(active_ix);
         }
+        let shown = (!collapsed).then_some(active_ix);
+        let list = TabList::new(
+            ("dock-tabs", group.placement() as usize),
+            group.panels().len(),
+            shown,
+            window,
+            cx,
+        );
         let tabs: Vec<AnyElement> = (0..group.panels().len())
-            .map(|ix| self.tab(group, ix, !collapsed && ix == active_ix, window, cx))
+            .map(|ix| self.tab(&list, group, ix, shown == Some(ix), window, cx))
             .collect();
         let suffix = (!collapsed).then(|| {
             let panel_suffix = group
@@ -184,7 +192,7 @@ impl Tabs {
             .h_full()
             .flex_grow(1.)
             .min_w_16();
-        gpui_base::Tabs::new("tab-bar")
+        list.root(div().id("tab-bar"))
             .group("tab-bar")
             .relative()
             .flex()
@@ -214,14 +222,14 @@ impl Tabs {
                             .flex_1()
                             .relative()
                             .overflow_x_scroll()
-                            .lock_scroll_axis()
+                            .restrict_scroll_to_axis()
                             .track_scroll(&self.scroll)
                             .children(tabs)
                             .when(suffix.is_some(), |d| {
                                 d.child(div().flex_shrink_0().child(empty))
                             }),
                     )
-                    .child(ScrollableMask::vertical_wheel(&self.scroll)),
+                    .child(SidewaysWheel::new(&self.scroll)),
             )
             .children(suffix)
             .into_any_element()
@@ -229,6 +237,7 @@ impl Tabs {
 
     fn tab(
         &self,
+        list: &TabList,
         group: &TabGroupContext,
         ix: usize,
         selected: bool,
@@ -248,9 +257,7 @@ impl Tabs {
         let group_ = group.clone();
         let focus = panel.focus_handle(cx);
         let last_active = self.last_active.clone();
-        gpui_base::Tab::new(ix)
-            .selected(selected)
-            .accessibility_label(label)
+        list.tab(ix, label, selected)
             .focus_visible(move |s| {
                 s.shadow(vec![gpui::BoxShadow {
                     color: ring,

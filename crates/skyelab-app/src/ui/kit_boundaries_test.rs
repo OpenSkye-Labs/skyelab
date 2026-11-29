@@ -226,6 +226,12 @@ const ROWS: &[Row] = &[
         names: &["markdown_ast"],
         allowed: &[],
     },
+    Row {
+        stage: "8f dock tabs",
+        crates: &["gpui_base"],
+        names: &["Tabs", "Tab", "ScrollableMask", "InteractiveElementExt"],
+        allowed: &["dock_tabs_parity_test.rs", "dock_tabs_reference_test.rs"],
+    },
 ];
 
 fn uses(src: &str, crates: &[&str]) -> Vec<(usize, String)> {

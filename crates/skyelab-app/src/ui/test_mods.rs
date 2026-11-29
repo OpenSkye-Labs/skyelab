@@ -208,3 +208,5 @@ mod code_editor_caps_test;
 mod text_edit_version_test;
 #[cfg(test)]
 mod code_editor_review_test;
+#[cfg(test)]
+mod tab_list_test;
