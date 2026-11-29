@@ -72,7 +72,7 @@ depends on until it moves onto our code editor (6d-2).
 - A field's chip step lives in the kit: `TextInput::merge_tokens(found, cx)` keeps the held tokens and adds the found
   ones the selection isn't inside (the composer's mentions and the Gallery's sample both call it).
 
-## The code editor (`ui/code_editor.rs`, `code_element.rs`, `code_paint.rs`, `code_layout.rs`, `code_syntax.rs`, `code_keys.rs`)
+## The code editor (`ui/code_editor.rs`, `code_element.rs`, `code_paint.rs`, `code_layout.rs`, `code_syntax.rs`, `code_keys.rs`, `code_pairs.rs`, `code_fold.rs`, `code_gutter.rs`)
 
 - It matches gpui-component's code editor as the file preview built it (`code_editor_*_test.rs` draw both): 8 px above
   and below, 6 left, 10 right, at least three digits of line numbers, a 6 px gap and an 18 px fold lane, rows 1.5 times
@@ -89,6 +89,21 @@ depends on until it moves onto our code editor (6d-2).
   the window's text style, 23 px against the code's 19.5.
 - Colors: up to 64 KiB the whole text is parsed on each change; above it the colors move with each edit until a
   background parse 150 ms after the last one, as gpui-component's syntect highlighter did.
+- Language rules (`code_pairs`): plain text (`text`, `plain`, `plaintext`) has no brackets or pairs, JSON pairs
+  `{} [] ""` and splits only `{}` `[]`, Python also opens a level after `:` and drops one before a closer, every other
+  name gets `() [] {} "" ''`. An opener pairs only before whitespace, the end or `;:.,=}])>`; a quote not after a word
+  character or `\`. gpui-component runs here without tree-sitter, so strings and comments are never told apart (pairs
+  are typed inside them too); keep it that way unless the app turns tree-sitter on.
+- Folds (`code_fold`, `code_gutter`): brace blocks two or more lines apart, made with the colors (only for a language
+  syntect knows); kept in bytes so edits move them like the colors, and an edit on a fold's lines drops it. Hidden
+  lines take no rows in the line map (`LineMap::set_hidden`); Left, Right, Backspace and Delete step out of a fold
+  (`prev_char` / `next_char`), and anything asking where a hidden line is drawn gets `None`. The chevrons are
+  `div`s laid out with `prepaint_as_root` inside the element so their hit box and accessibility button (`Fold line N`,
+  expanded) come in the same frame; their nodes sit under the text input's node. gpui-base's `test_support`
+  snapshots list only elements wrapped in `.test_support()`, so a node a test can't find may only be unwrapped.
+- After a fold shrinks the text, ours keeps the scroll inside it; theirs keeps a stale offset until the next scroll.
+  Parity tests that fold must not depend on the scroll (a tall enough box), and a sweep of presses must stay on rows
+  wholly inside the box: a press on a row cut by the edge scrolls it into view and every later press lands elsewhere.
 - **Tests that measure text need real fonts.** `#[gpui::test]` lays text out with GPUI's no-op text system, where every
   character is equally wide, so summed widths always equal shaping there. Build the context with
   `TestAppContext::build_with_text_system(.., Arc::new(gpui_apple::AppleTextSystem::new()))` (macOS; the macOS

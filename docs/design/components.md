@@ -59,7 +59,8 @@ reaches for these.
   gpui-component's textarea look, which the areas kept. `.bare()` on a text area drops the fill, border and ring
   (gpui-component's `appearance(false)`): the composer's prompt.
 - **`CodeEditor`** (`ui/code_editor.rs`): a code file over a `TextInput::new(..).code_editor()`: line numbers, soft
-  wrap, syntax colors (`set_language`), indent guides, find matches (`set_search`, `search_step`), `read_only`. It
+  wrap, syntax colors (`set_language`), indent guides, find matches (`set_search`, `search_step`), auto-closing pairs,
+  brace folding with gutter chevrons (`toggle_fold`), `read_only`. It
   fills its parent; give it a bounded height. The Gallery's Code editor section shows both looks.
 - **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`.
   **`AccountBadge`**, **`StatusDot`**, **`SectionHeader`**, **`EmptyState`**, **`KeyHint`** are in `ui/components.rs`.
