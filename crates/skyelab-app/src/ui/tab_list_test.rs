@@ -19,13 +19,14 @@ struct Harness {
     clicks: Rc<[Cell<usize>; 3]>,
     parent_downs: Rc<Cell<usize>>,
     parent_keys: Rc<Cell<usize>>,
+    len: usize,
 }
 
 impl Render for Harness {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let list = TabList::new("tab-list-test", NAMES.len(), Some(1), window, cx);
+        let list = TabList::new("tab-list-test", self.len, Some(1), window, cx);
         let (downs, keys) = (self.parent_downs.clone(), self.parent_keys.clone());
-        let tabs = (0..NAMES.len()).map(|ix| {
+        let tabs = (0..self.len).map(|ix| {
             let clicks = self.clicks.clone();
             list.tab(ix, NAMES[ix], ix == 1)
                 .w(px(60.))
@@ -63,6 +64,7 @@ fn window(cx: &mut TestAppContext) -> (gpui::Entity<Harness>, &mut VisualTestCon
         clicks: Rc::new(Default::default()),
         parent_downs: Rc::default(),
         parent_keys: Rc::default(),
+        len: NAMES.len(),
     });
     vcx.run_until_parked();
     (view, vcx)
@@ -204,4 +206,32 @@ fn arrows_stop_at_the_list(cx: &mut TestAppContext) {
     assert_eq!(focused_tab(vcx).as_deref(), Some("Alpha"), "Home went first");
     let keys = view.read_with(vcx, |h, _| h.parent_keys.get());
     assert_eq!(keys, 0, "the parent never heard the arrows");
+}
+
+#[gpui::test]
+fn a_tab_that_comes_back_does_not_keep_the_old_one_s_focus(cx: &mut TestAppContext) {
+    let (view, vcx) = window(cx);
+    let at = {
+        let snaps = vcx.update(|window, _| snapshots(window));
+        let found = snaps
+            .iter()
+            .find(|s| s.role() == Some(Role::Tab) && s.label() == Some("Gamma"));
+        found.expect("Gamma is laid out").bounds().center()
+    };
+    vcx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    vcx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    vcx.run_until_parked();
+    assert_eq!(focused_tab(vcx).as_deref(), Some("Gamma"));
+    for len in [2, 3] {
+        view.update(vcx, |h, cx| {
+            h.len = len;
+            cx.notify();
+        });
+        vcx.run_until_parked();
+    }
+    assert_eq!(
+        focused_tab(vcx),
+        None,
+        "the tab back at Gamma's place is a new tab, not focused"
+    );
 }

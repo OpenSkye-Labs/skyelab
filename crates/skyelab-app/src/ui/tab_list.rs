@@ -26,12 +26,13 @@ impl TabList {
         cx: &mut App,
     ) -> Self {
         let state = window.use_keyed_state(id.into(), cx, |_, _| Vec::<FocusHandle>::new());
-        if state.read(cx).len() < len {
+        // A tab that goes away takes its handle (and any focus on it) along, as an unrendered tab's state would.
+        if state.read(cx).len() != len {
             state.update(cx, |handles, cx| {
                 handles.resize_with(len, || cx.focus_handle());
             });
         }
-        let handles: Rc<[FocusHandle]> = state.read(cx)[..len].into();
+        let handles: Rc<[FocusHandle]> = state.read(cx)[..].into();
         // The stop is re-picked each frame; a focus move refreshes the window, so the next frame sees it.
         let stop = handles
             .iter()
