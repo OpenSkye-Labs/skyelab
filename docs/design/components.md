@@ -1,7 +1,7 @@
 # SkyeLab components
 
 SkyeLab draws its controls with its own components in `crates/skyelab-ui/src/` (the `skyelab-ui` crate; the app reaches
-them as `crate::ui::`), not gpui-component's defaults. The UI Gallery lives in the app, `crates/skyelab-app/src/ui/gallery.rs`.
+them as `crate::ui::`), not gpui-component's defaults. The UI Gallery lives in the app (its `src/ui/gallery.rs`).
 Each looks like its T3 counterpart ([t3-reference.md §6](t3-reference.md#6-primitives)). Each is built the way Zed's
 `crates/ui` builds components: a stateless `RenderOnce` builder with size and variant enums (only a tooltip is a
 view, built when the pointer rests). Colors come from the theme

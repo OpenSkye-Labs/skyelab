@@ -7,7 +7,7 @@ patching around it.
 
 ## The kit is its own crate
 
-- `skyelab-ui` holds the kit; `skyelab-app/src/ui/mod.rs` is `pub use skyelab_ui::*;` plus what names app code (the UI
+- `skyelab-ui` holds the kit; the app's `src/ui/mod.rs` is `pub use skyelab_ui::*;` plus what names app code (the UI
   Gallery, `themes::ansi` for the terminal, the tests that draw Settings or read the keymap). Local items there shadow
   the glob, which is how the app's `ui::themes` and `ui::install_theme` add to the kit's. Kit code never names the app;
   it calls back through a global hook instead (`themes::OnShow`, which the app's `install_theme` sets).
