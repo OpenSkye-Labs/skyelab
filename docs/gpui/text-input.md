@@ -97,6 +97,16 @@ still draw theirs depend on (until 8j).
 - Select All keeps a backward selection backward (the caret at the start), as gpui-base's `set_selection`; text
   fields and areas select forward. Kept different on purpose: after an input method commit theirs' Down takes the
   column from the layout while text was still marked (two columns past after `let 你`); ours from the caret.
+- Its paint matches the file preview's gpui-component editor pixel for pixel (6d-2c, `alleo-native-window diff
+  --tolerance 0` of main against the swap): the gutter is filled with gpui-component's `input_background()` (the
+  input color at 30% in dark themes, the background in light ones); indent guides are one `PathBuilder::stroke(px(1.))`
+  path; guides, matches and selections are clipped to the text right of the gutter (a path's antialiased edge would
+  bleed a device pixel into it); only rows in view are painted (built rows above would show in the top padding); a
+  selected line break is one space wide (a text area's is a quarter row); chevrons are drawn as gpui-component's ghost
+  `Button` was (14 px, a 0.75 rem icon, `secondary_active` while folded, the accent while hovered); and scopes map to
+  highlight names by gpui-component's syntect table (`ui::syntax::name`, so an `impl`'s name stays plain). A hover
+  test inside a custom element reads `window.mouse_position()` against its own boxes: a hit box from the frame
+  before can say "not hovered" right after a click changed the layout.
 - The file preview focuses the editor when it opens a file at a line and after Discard, as gpui-component's
   `set_cursor_position` did; Discard puts the caret back at its line and character column (held to the line's end).
 - Colors: up to 64 KiB the whole text is parsed on each change; above it the colors move with each edit until a
