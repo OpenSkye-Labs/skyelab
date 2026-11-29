@@ -5,7 +5,7 @@ use super::thread_model::{Item, Items, ToolItem};
 use super::timeline_fold;
 use super::timeline_text::{divider_text, limited_text};
 use super::tool_cards;
-pub(super) use super::tool_cards::tool_summary;
+pub(super) use super::tool_cards::{tool_path, tool_summary};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
@@ -369,7 +369,8 @@ fn render_row<V: ItemsView>(
 fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> AnyElement {
     let theme = cx.theme();
     let open = this.is_expanded(&tool.id);
-    let summary = tool_summary(tool);
+    let summary = tool_summary(tool, this.files_root(), dirs::home_dir().as_deref());
+    let full_path = tool_path(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
     let waits = super::shell_card::waits(this.items(), tool);
     let state = match super::shell_card::call_status(this.items(), tool, live) {
@@ -401,6 +402,7 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
         .cursor_pointer()
         .text_size(ui::BODY)
         .hover(|s| s.bg(theme.accent))
+        .when_some(full_path, |d, full| d.tooltip(ui::Tooltip::text(full)))
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&id, cx)))
         .child(
             div()
@@ -420,7 +422,10 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                // A path keeps its end, the part that tells rows apart.
+                .text_ellipsis_middle()
                 .font_family(theme.mono_font_family.clone())
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)

@@ -441,8 +441,26 @@ pub(super) fn render_output<V: ItemsView>(
         .into_any_element()
 }
 
-/// The first argument's value, as T3 shows it (`ls crates`, not `"command": "ls crates"`).
-pub(super) fn tool_summary(tool: &ToolItem) -> String {
+/// The absolute file a call reads or changes (`file_path`, `notebook_path`), when its input names one.
+pub(super) fn tool_path(tool: &ToolItem) -> Option<String> {
+    ["file_path", "notebook_path"]
+        .iter()
+        .find_map(|k| tool.raw[*k].as_str())
+        .filter(|p| std::path::Path::new(p).is_absolute())
+        .map(str::to_owned)
+}
+
+/// The first argument's value, as T3 shows it (`ls crates`, not `"command": "ls crates"`); a file it touches as
+/// [`ui::folder_path`] shows it (relative to the thread's folder `root`, `~/…` under `home`).
+pub(super) fn tool_summary(
+    tool: &ToolItem,
+    root: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+) -> String {
+    // A file the call reads or changes: relative to the folder, as shell rows and edit cards show it.
+    if let Some(path) = tool_path(tool) {
+        return ui::folder_path(&path, root, home);
+    }
     tool.input
         .lines()
         .filter_map(|l| l.split_once(':').map(|(_, v)| v.trim()))

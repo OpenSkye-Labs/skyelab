@@ -17,12 +17,12 @@ fn tool(input: Value) -> ToolItem {
 
 #[test]
 fn the_summary_skips_nested_lists_for_their_first_plain_value() {
-    assert_eq!(tool_summary(&tool(json!({"command": "ls crates"}))), "ls crates");
+    assert_eq!(tool_summary(&tool(json!({"command": "ls crates"})), None, None), "ls crates");
     // Real Claude's AskUserQuestion input: its row read `[` while the question waited.
     let ask = json!({"questions": [{"question": "Which color?", "header": "color",
         "options": [{"label": "red"}]}]});
-    assert_eq!(tool_summary(&tool(ask)), "Which color?");
-    assert_eq!(tool_summary(&tool(json!({"todos": []}))), "");
+    assert_eq!(tool_summary(&tool(ask), None, None), "Which color?");
+    assert_eq!(tool_summary(&tool(json!({"todos": []})), None, None), "");
 }
 
 /// A call waiting on its approval is drawn as waiting, not running; answered, or with another input, it isn't.
