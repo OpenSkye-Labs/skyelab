@@ -59,6 +59,7 @@ impl ThreadView {
         let theme = cx.theme();
         let project = self.project_name.clone();
         let path = ui::short_path(&self.cwd, dirs::home_dir().as_deref());
+        let floor = breadcrumb_floor(&project, window);
         // The window's top row: breadcrumb and account, then the dock toggles. The thread's folder, branch, git and
         // lineage controls are in the thread details card.
         super::layout::page_header(window, cx)
@@ -68,8 +69,8 @@ impl ThreadView {
                     // Windows: the breadcrumb's empty space moves the window; its links occlude it (`thread_link`).
                     .map(ui::drag_area)
                     .flex_1()
-                    // On a very narrow center the breadcrumb keeps this much, then the account chip truncates.
-                    .min_w(px(48.))
+                    // On a narrow center the breadcrumb keeps the folder and 40 px of title, then the account chip truncates.
+                    .min_w(floor)
                     .overflow_hidden()
                     .gap_2()
                     .text_size(ui::BODY)
@@ -77,6 +78,7 @@ impl ThreadView {
                     .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
                     .child(
                         div()
+                            .debug_selector(|| "thread-header-project".into())
                             .min_w_0()
                             .truncate()
                             .text_color(theme.muted_foreground)
@@ -113,12 +115,13 @@ impl ThreadView {
                                     .child("/"),
                             )
                     }))
-                    // The title keeps some room when the center is narrow (a right panel open): a fork's source link gives way
-                    // first, then the folder.
+                    // T3's breadcrumb: the title takes what the folder leaves (a zero basis), so it truncates first, down to
+                    // 40 px; then a fork's source link gives way, then the folder.
                     .child(
                         div()
                             .debug_selector(|| "thread-header-title".into())
-                            .min_w_0()
+                            .flex_1()
+                            .min_w(px(40.))
                             .truncate()
                             .child(self.title()),
                     )
@@ -186,6 +189,29 @@ impl ThreadView {
             cx,
         )
     }
+}
+
+/// What the header's breadcrumb keeps on a narrow center (`docs/gpui/fitting.md`): the folder name (up to 160 px), the
+/// "/" and its gaps, and the title's 40 px. Its own basis is 0, so without this floor the account chip beside it keeps
+/// its width and the folder shrinks to nothing.
+fn breadcrumb_floor(project: &str, window: &Window) -> gpui::Pixels {
+    let mut style = window.text_style();
+    style.font_weight = FontWeight::MEDIUM;
+    let size = ui::BODY.to_pixels(window.rem_size());
+    let width = |text: &str| {
+        window
+            .text_system()
+            .shape_line(
+                text.to_owned().into(),
+                size,
+                &[style.to_run(text.len())],
+                None,
+            )
+            .width
+            + px(1.)
+    };
+    let gap = px(8.); // gap_2
+    width(project).min(px(160.)) + gap + width("/") + gap + px(40.)
 }
 
 /// A warning banner over the composer (T3's composer banner): a tinted card with a title, why, and the next step.

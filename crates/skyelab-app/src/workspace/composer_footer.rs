@@ -158,6 +158,7 @@ impl ThreadView {
         };
         h_flex()
             .id("composer-footer")
+            .debug_selector(|| "composer-footer".into())
             .w_full()
             .min_w_0()
             .h(px(28.))
