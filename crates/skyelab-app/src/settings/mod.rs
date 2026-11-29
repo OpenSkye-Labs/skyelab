@@ -47,28 +47,6 @@ pub struct RemoveAccount {
     pub id: String,
 }
 
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct RemoveBinding {
-    pub path: PathBuf,
-}
-
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct ReconfirmBinding {
-    pub path: PathBuf,
-    /// The folder the row showed; core refuses if the path resolves elsewhere by the click.
-    pub now: PathBuf,
-}
-
-/// Test a folder's Bind to…: binds the tested path (the one its result was computed for) to `account`.
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct BindTested {
-    pub path: PathBuf,
-    pub account: String,
-}
-
 const CONTEXT: &str = "Settings";
 
 pub fn init(cx: &mut App) {
@@ -125,9 +103,11 @@ pub struct Settings {
     pub(super) test_result: Option<Option<Account>>,
     /// The path `test_result` was computed for: Bind to… binds this one, never a later keystroke.
     pub(super) test_path: Option<PathBuf>,
+    /// The folder `test_path` leads to; `None` (no Bind to…) unless it is an existing folder.
+    pub(super) test_real: Option<PathBuf>,
     /// Stale bindings' paths and where each resolves now (`None`: can't be resolved).
     pub(super) stale: Vec<(PathBuf, Option<PathBuf>)>,
-    /// Notes on redundant and broad bindings (`skyelab_core::BindingNote`), cached like `stale`.
+    /// Notes on redundant and broad bindings (`skyelab_core::BindingNote`), refreshed on save and when the page opens.
     pub(super) notes: Vec<(PathBuf, skyelab_core::BindingNote)>,
     /// Account id chosen in the "Bind a folder to" menu; `None` until the user picks one, and again if it is removed.
     pub(super) binding_account: Option<SharedString>,
@@ -320,6 +300,7 @@ impl Settings {
             test_result: None,
             binding_account,
             test_path: None,
+            test_real: None,
             notes: Vec::new(),
             section: Section::default(),
             remote: None,
@@ -399,10 +380,19 @@ impl Settings {
     /// Re-reads everything that depends on the filesystem, so a folder swapped while this
     /// screen is open shows up on the next edit or keystroke in the test field.
     fn refresh_fs(&mut self, cx: &App) {
-        self.stale = stale_bindings(&self.config);
+        let stale = stale_bindings(&self.config);
+        if stale != self.stale {
+            self.stale = stale;
+            self.refresh_notes(); // a binding that turned stale gets no note
+        }
         let text = self.test_input.read(cx).value();
         let text = text.trim();
         self.test_path = (!text.is_empty()).then(|| PathBuf::from(text));
+        self.test_real = self
+            .test_path
+            .as_deref()
+            .filter(|p| p.is_absolute() && p.is_dir())
+            .and_then(|p| std::fs::canonicalize(p).ok());
         self.test_result =
             (!text.is_empty()).then(|| self.config.resolve(Path::new(text)).cloned());
     }
@@ -464,6 +454,9 @@ pub(crate) use accounts::provider_mark;
 mod appearance;
 mod binding_undo;
 mod bindings;
+pub use bindings::RemoveBinding;
+#[cfg(test)]
+use bindings::{BindTested, ReconfirmBinding};
 mod codex_models;
 pub(crate) use codex_models::KnownCodexModels;
 mod general;
@@ -502,6 +495,8 @@ mod github_test;
 
 #[cfg(test)]
 mod antigravity_test;
+#[cfg(test)]
+mod bind_missing_test;
 #[cfg(test)]
 #[path = "claude_login_test.rs"]
 mod claude_login_test;

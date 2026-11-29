@@ -69,21 +69,26 @@ pub(super) fn note_text(note: &BindingNote) -> String {
             "Redundant: {} already binds this folder to the same account.",
             ui::short_path(under, dirs::home_dir().as_deref())
         ),
-        BindingNote::Broad { home: true, .. } => {
-            "Binds your whole home folder: every folder in it runs on this account unless a deeper binding says otherwise."
-                .into()
-        }
-        BindingNote::Broad { projects, .. } => {
+        BindingNote::Broad { home, projects } => {
+            let whole = if *home {
+                "Binds your whole home folder: every folder in it runs on this account unless a deeper binding says otherwise."
+            } else {
+                ""
+            };
+            if projects.is_empty() {
+                return whole.into();
+            }
             let mut names: Vec<String> = projects.iter().take(3).map(|p| folder_name(p)).collect();
             if projects.len() > 3 {
                 names.push(format!("{} more", projects.len() - 3));
             }
             let n = projects.len();
-            format!(
+            let covers = format!(
                 "Also decides the account for {n} other project{}: {}.",
                 if n == 1 { "" } else { "s" },
                 names.join(", ")
-            )
+            );
+            [whole, &covers].join(" ").trim_start().to_string()
         }
     }
 }

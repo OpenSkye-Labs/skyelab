@@ -175,3 +175,20 @@ fn undo_keeps_a_stale_binding_stale_and_refuses_a_removed_account(cx: &mut TestA
         "the refusal shows"
     );
 }
+
+#[test]
+fn a_home_binding_note_still_names_the_projects_it_decides() {
+    let note = skyelab_core::BindingNote::Broad {
+        home: true,
+        projects: ["api", "web", "docs", "cli"]
+            .iter()
+            .map(|p| PathBuf::from("/h/work").join(p))
+            .collect(),
+    };
+    let text = super::binding_undo::note_text(&note);
+    assert!(text.starts_with("Binds your whole home folder"), "{text}");
+    assert!(
+        text.ends_with("Also decides the account for 4 other projects: api, web, docs, 1 more."),
+        "{text}"
+    );
+}

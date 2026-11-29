@@ -66,6 +66,7 @@ fn the_tested_path_binds_in_place(cx: &mut TestAppContext) {
         v.bind_tested(
             &BindTested {
                 path: api.clone(),
+                real: api.clone(),
                 account: "home".into(),
             },
             window,
@@ -92,6 +93,7 @@ fn the_tested_path_binds_in_place(cx: &mut TestAppContext) {
         v.bind_tested(
             &BindTested {
                 path: "relative/dir".into(),
+                real: "relative/dir".into(),
                 account: "work".into(),
             },
             window,

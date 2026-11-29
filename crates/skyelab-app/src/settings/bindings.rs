@@ -9,6 +9,29 @@ use crate::ui::SkyeIcon;
 use crate::ui::TextField;
 use crate::ui::{Icon, h_flex, v_flex};
 
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct RemoveBinding {
+    pub path: PathBuf,
+}
+
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct ReconfirmBinding {
+    pub path: PathBuf,
+    /// The folder the row showed; core refuses if the path resolves elsewhere by the click.
+    pub now: PathBuf,
+}
+
+/// Test a folder's Bind to…: binds the tested `path` to `account`, refused unless it still leads to `real`.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct BindTested {
+    pub path: PathBuf,
+    pub real: PathBuf,
+    pub account: String,
+}
+
 /// Why a stale binding stops agents, in one sentence.
 fn stale_reason(confirmed: bool, resolves: bool) -> &'static str {
     match (confirmed, resolves) {
@@ -71,6 +94,17 @@ impl Settings {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The core keeps a missing tail, so a typo or a file would bind: only the existing folder that was tested.
+        let now = std::fs::canonicalize(&a.path)
+            .ok()
+            .filter(|_| a.path.is_dir());
+        if now.as_ref() != Some(&a.real) {
+            self.error = Some(format!(
+                "{} isn't the folder you tested any more; test it again",
+                a.path.display()
+            ));
+            return cx.notify();
+        }
         let (path, account) = (a.path.clone(), a.account.clone());
         self.apply(|c| c.add_binding(Binding::new(path, account)), window, cx);
     }
@@ -241,8 +275,8 @@ impl Settings {
         let picked = self.binding_account.clone();
         let account_label = picked
             .as_ref()
-            .and_then(|id| choices.iter().find(|c| &c.1 == id))
-            .map(|c| c.0.clone())
+            .and_then(|id| choices.iter().find(|c| &c.id == id))
+            .map(|c| c.label.clone())
             .unwrap_or_else(|| SharedString::from("Pick an account"));
         let view = cx.entity().downgrade();
         let theme = cx.theme();
@@ -269,7 +303,7 @@ impl Settings {
                         .disabled(choices.is_empty())
                         .dropdown_caret(true)
                         .dropdown_menu(move |mut menu, _, _| {
-                            for (label, id) in choices.clone() {
+                            for AccountChoice { label, id } in choices.clone() {
                                 let view = view.clone();
                                 let on = picked.as_ref() == Some(&id);
                                 menu = menu.item(PopupMenuItem::new(label).checked(on).on_click(
@@ -307,7 +341,12 @@ impl Settings {
     }
 
     /// Bind to…: the tested path, bound in place to the account picked here (#31).
-    fn render_bind_tested(&self, path: PathBuf, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_bind_tested(
+        &self,
+        path: PathBuf,
+        real: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let choices = self.binding_choices(cx);
         let view = cx.entity().downgrade();
         Button::new("bind-tested")
@@ -319,11 +358,12 @@ impl Settings {
             .disabled(choices.is_empty())
             .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, _| {
-                for (label, id) in choices.clone() {
-                    let (view, path) = (view.clone(), path.clone());
+                for AccountChoice { label, id } in choices.clone() {
+                    let (view, path, real) = (view.clone(), path.clone(), real.clone());
                     menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
                         let bind = BindTested {
                             path: path.clone(),
+                            real: real.clone(),
                             account: id.to_string(),
                         };
                         let _ = view.update(cx, |this, cx| this.bind_tested(&bind, window, cx));
@@ -355,7 +395,8 @@ impl Settings {
                     .children(
                         self.test_path
                             .clone()
-                            .map(|path| self.render_bind_tested(path, cx)),
+                            .zip(self.test_real.clone())
+                            .map(|(path, real)| self.render_bind_tested(path, real, cx)),
                     ),
             ),
         };
@@ -377,27 +418,24 @@ impl Settings {
 }
 
 impl Settings {
-    /// The account menus' entries (label, id): `account_ids`, with an account whose sign-in check said "signed out"
-    /// marked, so nobody binds a folder to an account that can't run anything without seeing it.
-    pub(super) fn binding_choices(&self, cx: &App) -> Vec<(SharedString, SharedString)> {
+    /// The account menus' entries: `account_ids`, with an account whose sign-in check said "signed out" marked, so
+    /// nobody binds a folder to an account that can't run anything without seeing it.
+    pub(super) fn binding_choices(&self, cx: &App) -> Vec<AccountChoice> {
         let login = self.login.read(cx);
+        let signed_out = |id: &str| {
+            self.config
+                .accounts
+                .iter()
+                .find(|a| a.id == id)
+                .is_some_and(|a| crate::workspace::login_status::Status::signed_out(login.get(a)))
+        };
         account_ids(&self.config)
             .into_iter()
-            .map(|c| {
-                let out = self
-                    .config
-                    .accounts
-                    .iter()
-                    .find(|a| *a.id == *c.id)
-                    .is_some_and(|a| {
-                        crate::workspace::login_status::Status::signed_out(login.get(a))
-                    });
-                let label = if out {
-                    format!("{} · Not signed in", c.label).into()
-                } else {
-                    c.label
-                };
-                (label, c.id)
+            .map(|mut c| {
+                if signed_out(&c.id) {
+                    c.label = format!("{} · Not signed in", c.label).into();
+                }
+                c
             })
             .collect()
     }

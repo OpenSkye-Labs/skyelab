@@ -45,7 +45,7 @@ fn a_signed_out_account_is_marked_in_the_menu(cx: &mut TestAppContext) {
     let choices = view.read_with(cx, |v, cx| v.binding_choices(cx));
     let shown: Vec<_> = choices
         .iter()
-        .map(|(label, id)| (label.to_string(), id.to_string()))
+        .map(|c| (c.label.to_string(), c.id.to_string()))
         .collect();
     assert_eq!(
         shown,
