@@ -1,5 +1,4 @@
-//! Test helpers other crates' tests share (skyelab-app's gallery, a11y and keymap tests), built for the kit's own
-//! tests and with the `test-support` feature. Moved here from `button_test.rs` and `dialog_test.rs`, which re-export them.
+//! Test helpers the kit's tests share with other crates' tests (`test-support` feature).
 
 use crate::{self as ui, Button};
 use gpui::{

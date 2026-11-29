@@ -1,6 +1,6 @@
 //! Own UI kit, stage 1 (.agent/plans/2026-11-27-own-ui-kit.md), criterion 2: a dialog is one `Role::Dialog` node named
-//! by its title, and its ✕ is named after it, never plain "Close" (the window's own button). Also the test window the
-//! other dialog tests share.
+//! by its title, and its ✕ is named after it, never plain "Close" (the window's own button). The shared test window
+//! is in `test_support.rs`.
 
 use gpui::{Entity, TestAppContext, VisualTestContext, accesskit};
 

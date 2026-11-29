@@ -89,7 +89,7 @@ gpui-component = { workspace = true, features = ["test-support"] }
 gpui-base = { workspace = true, features = ["test-support"] }
 skyelab-daemon = { workspace = true, features = ["test-support"] }
 skyelab-terminal = { workspace = true, features = ["test-support"] }
-# The kit with its test-only behavior, as the app's tests saw it while the kit lived in src/ui.
+# The kit's test-only branches, which the app's tests rely on (docs/gpui/kit.md).
 skyelab-ui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tungstenite.workspace = true

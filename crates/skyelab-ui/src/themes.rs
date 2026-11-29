@@ -306,7 +306,6 @@ fn show(m: ThemeMode, cx: &mut App) {
     theme_load::installed_fonts(&mut theme, cx);
     COMPACT.store(s.compact, Ordering::Relaxed);
     super::motion::apply_reduce_motion(cx);
-    // The app sets the terminal's colors here (`terminal_colors_test`), before the theme as before the move.
     if let Some(on_show) = cx.try_global::<OnShow>().map(|h| h.0) {
         on_show(f, cx);
     }
