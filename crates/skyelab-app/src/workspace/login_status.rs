@@ -100,6 +100,12 @@ impl LoginStatus {
         self.statuses.get(&key(a)).map(|(s, _)| s)
     }
 
+    /// Sets `a`'s answer as if its CLI had given it.
+    #[cfg(test)]
+    pub fn set_for_test(&mut self, a: &Account, status: Status) {
+        self.statuses.insert(key(a), (status, Instant::now()));
+    }
+
     /// Checks every account whose answer is missing or older than [`FRESH`].
     pub fn refresh(&mut self, accounts: &[Account], bins: &Bins, cx: &mut Context<Self>) {
         for a in accounts {

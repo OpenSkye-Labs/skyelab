@@ -25,8 +25,12 @@ fn add_project_opens_the_palette_page_with_recent_folders(cx: &mut TestAppContex
     let s = shown(cx);
     assert_eq!(s.page.as_deref(), Some("Add project"));
     let titles: Vec<_> = s.rows.iter().map(|r| r.1.as_str()).collect();
-    assert_eq!(titles, ["New project", "Clone from URL", "Browse…", "hist"]);
-    let hist = &s.rows[3];
+    // The rig's bound folder `~/bound` comes before agent history (#31).
+    assert_eq!(
+        titles,
+        ["New project", "Clone from URL", "Browse…", "bound", "hist"]
+    );
+    let hist = &s.rows[4];
     assert_eq!(hist.0, "Recent");
     assert_eq!(hist.2, "git · dev · ~/work/hist");
 }
