@@ -254,3 +254,35 @@ mod selection_focus_bindings_review_test;
 mod selection_root_focus_review_test;
 #[cfg(test)]
 mod selection_their_suppress_test;
+#[cfg(test)]
+mod code_editor_cursors;
+#[cfg(test)]
+mod code_editor_cursor_steps;
+#[cfg(test)]
+mod code_editor_cursors_add_test;
+#[cfg(test)]
+mod code_editor_cursors_paint_test;
+#[cfg(test)]
+mod code_editor_cursors_move_test;
+#[cfg(test)]
+mod code_editor_cursors_keys_test;
+#[cfg(test)]
+mod code_editor_cursors_copy_test;
+#[cfg(test)]
+mod code_editor_cursors_ime_test;
+#[cfg(test)]
+mod code_editor_cursors_interim_test;
+#[cfg(test)]
+mod code_editor_cursors_a11y_test;
+#[cfg(test)]
+mod text_input_cursors_off_test;
+#[cfg(test)]
+mod code_editor_cursors_mouse_test;
+#[cfg(test)]
+mod code_editor_cursors_pointer_test;
+#[cfg(test)]
+mod code_editor_cursors_crlf_test;
+#[cfg(test)]
+mod code_editor_cursors_wrap_down_test;
+#[cfg(test)]
+mod code_editor_cursors_offview_home_test;

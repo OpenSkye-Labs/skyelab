@@ -53,6 +53,7 @@ impl TextInput {
         if !self.is_editable() {
             return cx.propagate();
         }
+        self.buffer.set_extras(Vec::new());
         let range = self.buffer.range();
         let head = self.buffer.head();
         if !lines && range.is_empty() {
@@ -206,11 +207,38 @@ impl TextInput {
         let lines = area
             .lines
             .as_ref()
-            .filter(|l| l.version == self.buffer.version() && l.holds(at))?;
+            .filter(|l| l.version == self.buffer.version())?;
+        if !lines.holds(at) {
+            return self.map_row(at, area.line_end);
+        }
         let r = lines.row_of(at, area.line_end);
         let row = lines.row(r).range.clone();
         let wrapped = r < lines.last_built() && lines.row(r + 1).range.start == row.end;
         Some((row.start, row.end, wrapped))
+    }
+
+    /// The row holding `at` from the whole line map, for a caret off the built rows (as gpui-base's
+    /// `start_of_line_at` reads its whole wrap map): the earlier row at a soft wrap when `line_end`.
+    fn map_row(&self, at: usize, line_end: bool) -> Option<(usize, usize, bool)> {
+        let map = &self.code.as_ref()?.map;
+        if !map.is_current(&self.buffer) {
+            return None;
+        }
+        let row = |r: usize| {
+            let (line, k) = map.line_of_row(r);
+            let start = map.line_start(line);
+            let local = map.wrap(line).row(k);
+            (
+                start + local.start..start + local.end,
+                k + 1 < map.wrap(line).count(),
+            )
+        };
+        let mut r = map.row_of(at);
+        if line_end && r > 0 && row(r).0.start == at && map.line_of_row(r).1 > 0 {
+            r -= 1;
+        }
+        let (range, wrapped) = row(r);
+        Some((range.start, range.end, wrapped))
     }
 
     /// Home: a code editor's first press goes to the row's start, the next to the line's.

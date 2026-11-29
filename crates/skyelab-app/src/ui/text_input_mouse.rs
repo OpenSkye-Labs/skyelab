@@ -74,6 +74,9 @@ impl TextInput {
         self.start_blink(cx);
         self.selecting = true;
         self.word = None;
+        if self.cursor_press(event, at, window, cx) {
+            return self.keep_line_end(line_end);
+        }
         let chip = (!event.modifiers.shift && event.click_count < 3)
             .then(|| self.area.as_ref()?.lines.as_ref()?.token_at(event.position))
             .flatten();
@@ -93,11 +96,17 @@ impl TextInput {
                 self.buffer.select(word.start, word.end);
                 self.word = Some(word);
             }
-            _ if event.modifiers.shift => self.buffer.select_to(at),
+            _ if event.modifiers.shift => self.select_to_keeping_extras(at),
             _ => self.buffer.move_to(at),
         }
         self.moved(window, cx);
         self.keep_line_end(line_end && event.click_count < 2);
+    }
+
+    fn select_to_keeping_extras(&mut self, at: usize) {
+        let extras = self.buffer.take_extras();
+        self.buffer.select_to(at);
+        self.buffer.set_extras(extras);
     }
 
     pub(super) fn keep_line_end(&mut self, line_end: bool) {
@@ -113,7 +122,11 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let point = at;
         let (at, line_end) = self.hit(at);
+        if self.column_drag(point, at) {
+            return self.moved(window, cx);
+        }
         match self.word.clone() {
             Some(word) if at < word.start => {
                 self.buffer.select(word.end, self.buffer.word_at(at).start);
@@ -123,7 +136,7 @@ impl TextInput {
                 self.buffer
                     .select(word.start, if at <= word.end { word.end } else { to });
             }
-            None => self.buffer.select_to(at),
+            None => self.select_to_keeping_extras(at),
         }
         self.moved(window, cx);
         self.keep_line_end(line_end && self.word.is_none());
