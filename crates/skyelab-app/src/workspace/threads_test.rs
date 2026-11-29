@@ -457,3 +457,6 @@ mod restart_session;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "mcp_not_connected_test.rs"]
 mod mcp_not_connected;
+
+#[path = "settings_reopen_test.rs"]
+mod settings_reopen;
