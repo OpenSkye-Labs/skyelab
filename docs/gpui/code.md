@@ -6,7 +6,7 @@ Drawing code line by line: the timeline's diffs (`workspace/diff_view.rs`) and a
   content passes the max height a wrapped row is squeezed below its text and the next row paints over its last line
   (the approval diff's long line). The scroll box scrolls only if its rows keep their size.
 - **Syntax colors for code come from `ui::syntax`**: diff rows line by line (below), markdown code fences through
-  `highlight_code` (the whole block, see kit.md's Markdown skin). Parse each side of a diff in order (old: context + removed, new: context + added) so a block
+  `highlight_code` (the whole block, see kit-markdown.md). Parse each side of a diff in order (old: context + removed, new: context + added) so a block
   comment or docstring colors through, keep the spans' highlight *names*, resolve them with
   `theme.highlight_theme.style(name)` per drawn row so a theme switch recolors, and cache the parse per diff
   (`diff_view::prepared`): a frame then builds only the visible rows of a `uniform_list`.

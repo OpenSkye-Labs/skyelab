@@ -67,6 +67,19 @@ const ROWS: &[Row] = &[
         allowed: &["dock_engine_parity_test.rs"],
     },
     Row {
+        stage: "5c resize handle",
+        crates: &["gpui_base"],
+        names: &[
+            "resize_handle",
+            "ResizeHandle",
+            "ResizeHandleContext",
+            "ResizeHandleState",
+            "ResizeHandleRenderer",
+            "HandleEdge",
+        ],
+        allowed: &["dock_handle_parity_test.rs"],
+    },
+    Row {
         stage: "4a small pieces",
         crates: &["gpui_component", "gpui_base"],
         names: &[
@@ -82,12 +95,43 @@ const ROWS: &[Row] = &[
         allowed: &["small_pieces_parity_test.rs"],
     },
     Row {
+        stage: "4b command list",
+        crates: &["gpui_component", "gpui_base"],
+        names: &[
+            "command",
+            "Command",
+            "CommandState",
+            "CommandGroup",
+            "CommandItem",
+            "CommandEntry",
+            "IndexPath",
+        ],
+        allowed: &["command_list_parity_test.rs"],
+    },
+    Row {
         stage: "6a single-line text",
         crates: &["gpui_component", "gpui_base"],
         names: &["InputState", "Input"],
         allowed: &[
             "text_input_parity_test.rs",
             "text_input_passed_keys_test.rs",
+        ],
+    },
+    Row {
+        stage: "6b text areas",
+        crates: &["gpui_component", "gpui_base"],
+        names: &["Textarea", "TextareaState"],
+        allowed: &[
+            // The composer stays theirs until 6c.
+            "composer.rs",
+            "composer_mentions.rs",
+            "thread.rs",
+            "thread_window.rs",
+            // Draw theirs beside ours on purpose.
+            "text_area_harness.rs",
+            "text_area_parity_test.rs",
+            "text_area_passed_keys_test.rs",
+            "text_area_look_test.rs",
         ],
     },
     Row {

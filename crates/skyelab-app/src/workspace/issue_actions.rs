@@ -9,14 +9,10 @@ use super::usage_page_render::segments;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, SkyeIcon};
-use crate::ui::{h_flex, v_flex};
+use crate::ui::{TextField, TextInput, TextInputEvent, h_flex, v_flex};
 use gpui::{
     App, AppContext as _, Context, Entity, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
-};
-use gpui_component::{
-    Sizable as _,
-    input::{InputEvent, Textarea, TextareaState},
 };
 use skyelab_core::AccountsConfig;
 use skyelab_git::{CloseReason, GitHub};
@@ -57,7 +53,7 @@ pub(crate) struct IssueActions {
     pub(crate) reason: CloseReason,
     pub(crate) busy: bool,
     pub(crate) error: Option<SharedString>,
-    pub(crate) body: Entity<TextareaState>,
+    pub(crate) body: Entity<TextInput>,
     on_done: OnDone,
 }
 
@@ -72,13 +68,13 @@ pub(crate) fn open(
     let accounts_file = cx.try_global::<super::AccountsFile>().map(|f| f.0.clone());
     let entity = cx.new(|cx| {
         let body = cx.new(|cx| {
-            TextareaState::new(window, cx)
+            TextInput::new(window, cx)
                 .auto_grow(3, 8)
                 .placeholder("Leave a comment")
         });
         // Comment turns on, and Close names the comment, as soon as there is text.
-        cx.subscribe(&body, |_, _, e: &InputEvent, cx| {
-            if matches!(e, InputEvent::Change) {
+        cx.subscribe(&body, |_, _, e: &TextInputEvent, cx| {
+            if *e == TextInputEvent::Change {
                 cx.notify();
             }
         })
@@ -253,10 +249,10 @@ impl Render for IssueActions {
             .gap_3()
             .child(link)
             .child(
-                Textarea::new(&self.body)
+                TextField::new(&self.body)
                     .small()
                     .disabled(busy)
-                    .aria_label("Issue comment"),
+                    .accessibility_label("Issue comment"),
             )
             .child(buttons)
             .children(error)

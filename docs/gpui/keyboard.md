@@ -42,9 +42,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A read-only gpui-component text field drops ⌘↩ instead of emitting `InputEvent::PressEnter`, so a submit hung on
   that event stops working while it is read-only: bind the send action in a key context set only then
   (`ComposerDictation > Input`, `composer_voice.rs`).
-- A textarea with `submit_on_enter` handles a plain Enter by calling `cx.propagate()`, so if nothing above it handles
-  `input::Enter` the keystroke falls through to text input and still types a new line. Put a no-op
-  `.on_action(|_: &input::Enter, ..| {})` on an ancestor (the composer card, `composer.rs`), and update
+- gpui-component's textarea with `submit_on_enter` (the composer, until 6c) handles a plain Enter by calling
+  `cx.propagate()`, so if nothing above it handles `input::Enter` the keystroke falls through to text input and still
+  types a new line. Put a no-op `.on_action(|_: &input::Enter, ..| {})` on an ancestor (the composer card,
+  `composer.rs`); our `ui::TextInput` drops that keystroke's text itself and needs none. Update
   `set_submit_on_enter` on every Change: the field has no getter, and the composer's send shortcut depends on the text.
 - A popup the workspace draws (even through `deferred`) still has the Workspace on its key dispatch path, and key
   bindings run before any element's `on_key_down`. So the workspace's `escape` → `FocusComposer` takes Escape before an
@@ -61,10 +62,12 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - `window.focus` sets `window.focused()` at once, not at the next frame, so when several views may take the focus in
   one draw (side chat panes on a Compare page each getting a question), "only while nothing is focused" lets the first
   one win and keeps the rest from stealing it back (`focus_new_question`).
-- To override a gpui-component widget's own key action (Command's Escape first clears the query), wrap it in a div
-  with `.capture_action::<gpui_base::actions::Cancel>` and `cx.stop_propagation()`: capture runs root-down before the
-  widget's bubble handler (`palette_view.rs`). Don't call a widget's `set_query` inside your own view's `update` when its
-  query callback updates that view: do it after the update (`show_page`).
+- To override an ancestor's key action (the dialog's Escape, on a palette page that should go back), wrap your view in
+  a div with `.capture_action::<ui::DismissDialog>` and `cx.stop_propagation()`: capture runs root-down before the
+  bubble handler (`palette_view.rs`).
+- A view whose keys live in a key context must `track_focus` on that element. A mouse-down on anything unfocusable in
+  it focuses the nearest tracked ancestor; without one inside the context that is the dialog, and the view's keys and
+  captures go dead after one click (`ui/command_list.rs`).
 - A dock panel that wraps another view (a side chat around a `ThreadView`) must return that view's focus handle from
   `Focusable`: F6 and the dock focus a panel by that handle, and a handle of the wrapper's own leaves the inner
   view's key context (`Thread`) off the dispatch path, so mod+F, Esc and the rest do nothing (`side_chat.rs`).

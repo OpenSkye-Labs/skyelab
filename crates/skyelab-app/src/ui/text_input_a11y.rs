@@ -19,6 +19,8 @@ pub(super) struct Runs {
     /// (anchor, focus) in characters.
     selection: (usize, usize),
     scale: f32,
+    /// The character each run starts at, and whether it only continues the line before it (a long line split).
+    starts: Vec<(usize, bool)>,
 }
 
 fn character_index(text: &str, offset: usize) -> usize {
@@ -50,8 +52,20 @@ fn capture(
                 bounds: bounds.as_ref().and_then(|b| b.get(n).copied()),
             }
         })
-        .collect();
+        .collect::<Vec<Character>>();
+    // A run per line (after each line break, so a trailing one opens an empty last line) and per RUN characters.
+    let mut starts = vec![(0, false)];
+    let mut line_start = 0;
+    for n in 1..=characters.len() {
+        if characters[n - 1].text == "\n" {
+            starts.push((n, false));
+            line_start = n;
+        } else if n < characters.len() && (n - line_start) % RUN == 0 {
+            starts.push((n, true));
+        }
+    }
     Runs {
+        starts,
         characters,
         selection: (character_index(text, anchor), character_index(text, focus)),
         scale,
@@ -64,33 +78,65 @@ pub(super) fn runs_of(input: &TextInput, scale: f32) -> Runs {
     // The last frame's places, while it drew this text.
     let layout = input.layout.as_ref().filter(|l| l.text == text);
     let ends = text.grapheme_indices(true).map(|(at, g)| at + g.len());
-    let bounds = layout.map(|l| l.bounds_of_each(ends));
+    let bounds = match &input.area {
+        Some(area) => (area.lines.as_ref().filter(|l| l.text == text)).map(|lines| {
+            let mut from = 0;
+            ends.map(|end| {
+                let (a, b) = (lines.place(from, false), lines.place(end, true));
+                from = end;
+                let right = if b.y == a.y { b.x } else { a.x };
+                Bounds::from_corners(a, gpui::point(right, a.y + lines.line_height))
+            })
+            .collect()
+        }),
+        None => layout.map(|l| l.bounds_of_each(ends)),
+    };
     capture(text, selection, scale, bounds)
 }
 
 impl Runs {
-    /// (run, index in it) of character `at`: the end of a run stays in that run.
+    /// (run, index in it) of character `at`: the end of a split run stays in that run; a line's start is its own.
+    fn locate(&self, at: usize) -> (usize, usize) {
+        let mut run = self
+            .starts
+            .partition_point(|(start, _)| *start <= at)
+            .max(1)
+            - 1;
+        if run > 0 && self.starts[run] == (at, true) {
+            run -= 1;
+        }
+        (run, at - self.starts[run].0)
+    }
+
     fn position(&self, ids: &[accesskit::NodeId], at: usize) -> accesskit::TextPosition {
-        let run = (at.saturating_sub(1) / RUN).min(ids.len() - 1);
+        let (run, character_index) = self.locate(at);
         accesskit::TextPosition {
             node: ids[run],
-            character_index: at - run * RUN,
+            character_index,
         }
+    }
+
+    fn run(&self, i: usize) -> &[Character] {
+        let start = self.starts[i].0;
+        let end = self
+            .starts
+            .get(i + 1)
+            .map_or(self.characters.len(), |s| s.0);
+        &self.characters[start..end]
     }
 
     pub(super) fn push(&self, builder: &mut A11ySubtreeBuilder) {
         // An empty field still has one run, to hold the caret.
-        let count = self.characters.len().div_ceil(RUN).max(1);
-        let ids: Vec<_> = (0..count)
+        let ids: Vec<_> = (0..self.starts.len())
             .map(|i| builder.synthetic_node_id(("text-run", i)))
             .collect();
         for (i, &id) in ids.iter().enumerate() {
-            let chunk = self.characters.chunks(RUN).nth(i).unwrap_or_default();
+            let chunk = self.run(i);
             let mut node = accesskit::Node::new(accesskit::Role::TextRun);
-            if let Some(&next) = ids.get(i + 1) {
-                node.set_next_on_line(next);
+            if self.starts.get(i + 1).is_some_and(|s| s.1) {
+                node.set_next_on_line(ids[i + 1]);
             }
-            if i > 0 {
+            if self.starts[i].1 {
                 node.set_previous_on_line(ids[i - 1]);
             }
             node.set_value(chunk.iter().map(|c| c.text.as_str()).collect::<String>());
@@ -150,5 +196,15 @@ impl Runs {
 
     pub(super) fn selection(&self) -> (usize, usize) {
         self.selection
+    }
+
+    pub(super) fn run_texts(&self) -> Vec<String> {
+        (0..self.starts.len())
+            .map(|i| self.run(i).iter().map(|c| c.text.as_str()).collect())
+            .collect()
+    }
+
+    pub(super) fn selection_by_run(&self) -> ((usize, usize), (usize, usize)) {
+        (self.locate(self.selection.0), self.locate(self.selection.1))
     }
 }

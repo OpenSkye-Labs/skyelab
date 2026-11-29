@@ -14,7 +14,7 @@ use gpui::{TestAppContext, VisualTestContext};
 use skyelab_core::{Binding, ThreadSettings};
 
 fn value(
-    field: &Entity<gpui_component::input::TextareaState>,
+    field: &Entity<crate::ui::TextInput>,
     cx: &mut VisualTestContext,
 ) -> String {
     field.read_with(cx, |s, _| s.value().to_string())

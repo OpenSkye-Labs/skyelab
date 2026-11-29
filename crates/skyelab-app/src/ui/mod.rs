@@ -4,8 +4,6 @@
 //! Spacing stays on gpui's 4 px helpers (`1` = 4 px, `2p5` = 10 px, `6` = 24 px, …). Colors only ever come from the
 //! theme.
 
-#[cfg(test)]
-mod a11y_audit_test;
 mod a11y_disabled;
 mod a11y_scroll;
 pub(crate) use a11y_scroll::A11yScrollArea;
@@ -24,147 +22,45 @@ pub fn cached_view(
         view.cached(style).into_any_element()
     }
 }
-#[cfg(test)]
-mod a11y_test;
 mod button;
-#[cfg(test)]
-mod button_test;
 mod choice;
 mod command_row;
 mod components;
-#[cfg(test)]
-mod contrast_test;
 mod dialog;
-#[cfg(test)]
-mod dialog_close_test;
-#[cfg(test)]
-mod dialog_fade_click_test;
-#[cfg(test)]
-mod dialog_focus_test;
-#[cfg(test)]
-mod dialog_keymap_reload_test;
 mod dialog_layer;
-#[cfg(test)]
-mod dialog_look_test;
-#[cfg(test)]
-mod dialog_selection_test;
-#[cfg(test)]
-mod dialog_stack_test;
-#[cfg(test)]
-mod dialog_test;
-#[cfg(test)]
-mod dialog_title_strip_test;
 pub mod dock;
 mod dropdown;
-#[cfg(test)]
-mod dropdown_keys_test;
 pub mod gallery;
-#[cfg(test)]
-mod gallery_test;
 mod highlight_theme;
-#[cfg(test)]
-mod icon_layout_test;
 mod kbd;
-#[cfg(test)]
-mod kit_boundaries_test;
-#[cfg(test)]
-mod kit_boundary_test;
 mod menu;
-#[cfg(test)]
-mod menu_keys_test;
-#[cfg(test)]
-mod menu_nested_click_test;
-#[cfg(test)]
-mod menu_parity_test;
 mod menu_render;
 pub mod motion;
-#[cfg(test)]
-mod motion_test;
 mod popover;
-#[cfg(test)]
-mod popover_follow_test;
-#[cfg(test)]
-mod popover_test;
 mod popup_place;
 mod surface;
 pub mod syntax;
-#[cfg(test)]
-mod terminal_colors_test;
-#[cfg(test)]
-mod tests;
+mod text_area;
+mod text_area_element;
+mod text_area_keys;
 mod text_edit;
-#[cfg(test)]
-mod text_edit_tests;
 mod text_field;
-#[cfg(test)]
-mod text_field_clear_focus_test;
 mod text_input;
 mod text_input_a11y;
-#[cfg(test)]
-mod text_input_a11y_cost_test;
-#[cfg(test)]
-mod text_input_a11y_test;
 mod text_input_blink;
-#[cfg(test)]
-mod text_input_blink_test;
-#[cfg(test)]
-mod text_input_clipboard_test;
-#[cfg(test)]
-mod text_input_context_test;
 mod text_input_element;
-#[cfg(test)]
-mod text_input_enter_test;
 mod text_input_handler;
-#[cfg(test)]
-mod text_input_harness;
-#[cfg(test)]
-mod text_input_ime_events_test;
-#[cfg(test)]
-mod text_input_ime_rect_test;
-#[cfg(test)]
-mod text_input_ime_test;
 pub(crate) mod text_input_keys;
-#[cfg(test)]
-mod text_input_keys_test;
-#[cfg(test)]
-mod text_input_korean_undo_test;
-#[cfg(test)]
-mod text_input_menu_in_list_test;
 mod text_input_mouse;
-#[cfg(test)]
-mod text_input_mouse_test;
-#[cfg(test)]
-mod text_input_parity_test;
-#[cfg(test)]
-mod text_input_passed_keys_test;
-#[cfg(test)]
-mod text_input_scroll_test;
-#[cfg(test)]
-mod text_input_select_end_scroll_test;
-#[cfg(test)]
-mod text_input_undo_test;
+mod text_wrap;
 pub mod theme;
 mod theme_bridge;
-#[cfg(test)]
-mod theme_font_test;
 pub(crate) mod theme_load;
 pub use highlight_theme::HighlightTheme;
 pub mod markdown;
-#[cfg(test)]
-mod theme_load_test;
-#[cfg(test)]
-mod theme_match_test;
-#[cfg(test)]
-mod theme_switch_test;
 pub mod themes;
-#[cfg(test)]
-mod themes_test;
 pub mod toast;
-#[cfg(test)]
-mod toast_test;
 mod toggle;
-#[cfg(test)]
-mod toggle_test;
 pub(crate) mod tooltip;
 pub mod window_controls;
 mod window_root;
@@ -181,6 +77,7 @@ pub use dialog::{
 };
 pub fn bind_keys(cx: &mut gpui::App) {
     dialog_layer::bind_keys(cx);
+    command_list::bind_keys(cx);
     menu::bind_keys(cx);
     popover::bind_keys(cx);
     text_input_keys::bind_keys(cx);
@@ -588,15 +485,9 @@ pub use spinner::Spinner;
 mod copy_button;
 pub use copy_button::CopyButton;
 mod status_bar;
+pub use dialog_layer::DismissDialog;
 pub use status_bar::StatusBar;
+mod command_list;
+pub use command_list::{CommandGroup, CommandItem, CommandList, CommandListState, ListIx};
 
-#[cfg(test)]
-mod os_notification_test;
-#[cfg(test)]
-mod small_pieces_parity_test;
-#[cfg(test)]
-mod toggle_disabled_regress_test;
-#[cfg(test)]
-mod toggle_focus_regress_test;
-#[cfg(test)]
-mod toggle_keys_test;
+include!("test_mods.rs");

@@ -55,7 +55,9 @@ reaches for these.
 - **`TextField`** (`ui/text_field.rs`): a single-line field with our chrome around our `TextInput`
   (`small`, `xsmall`, `prefix`, `suffix`, `cleanable`, `disabled`, `invalid`, `accessibility_label`, `accessibility_id`).
   Inside a chrome of its own (the settings search, find-in-thread) it is `.bare()`, in the palette `.bare_large()`.
-  The composer is still gpui-component's `Textarea` with `appearance(false)`.
+  Over a `TextInput::new(..).auto_grow(min, max)` it is a text area (commit message, PR body, comments, prompts) in
+  gpui-component's textarea look, which the areas kept. The composer is still gpui-component's `Textarea` with
+  `appearance(false)`.
 - **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`.
   **`AccountBadge`**, **`StatusDot`**, **`SectionHeader`**, **`EmptyState`**, **`KeyHint`** are in `ui/components.rs`.
 - **`provider_logo(provider, size, cx)`** (`ui/provider_logo.rs`): a provider's own logo file drawn as an image in
@@ -65,6 +67,11 @@ reaches for these.
 - **`CommandRow`** (`ui/command_row.rs`): a command palette row after T3's: icon, title with `strong` byte ranges
   (matched letters, a project name), an optional muted `subtitle`, then a toggle's tick (`checked`), the `shortcut` as
   plain text and a chevron for a `submenu` row. The list around it draws the hover and selected (accent) background.
+- **`CommandList`** (`ui/command_list.rs`): the palette's and file picker's list over a `CommandListState`: headed
+  groups of `CommandItem`s the caller draws (`CommandRow` in the palette), Up/Down that wrap, Enter or a click to pick,
+  hover to highlight, the highlight kept in view. The caller owns and ranks the query: a large field of ours in
+  `header` (the palette) or `search(&field)` (the picker's medium one), and `select_first()` on each new query. See
+  [docs/gpui/kit.md](../gpui/kit.md).
 - **`Kbd`** (`ui/kbd.rs`): a key cap, `Kbd::for_action(action, context, window)` / `for_action_in(action, focus,
   window)`; `.bare()` drops the cap inside a row or button; `.with_label("Enter")` writes words instead of the symbol (the palette footer). Escape reads "Esc", as in T3: macOS's ⎋ looks like refresh at 12 px.
 - **`Tooltip`** (`ui/tooltip.rs`): `Tooltip::new(text).action(..).build(window, cx)`, or
@@ -98,10 +105,9 @@ reaches for these.
 
 ## Still gpui-component
 
-- **`Input` / `Textarea`**: text editing. GPUI has no text input of its own.
+- **`Textarea`** in the composer (stage 6c) and **`EditorState`** in the file preview (6d).
 - **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
-- **`Command`** (the palette's and file picker's list; ours in own-UI-kit stage 4b): its own query field is private and a fixed medium size, so the palette turns
-  it off (`searchable(false)`) and draws a large field of ours in the header that drives `CommandState::set_query`.
+- **The scrollbar and scroll bounce** inside `CommandList` (stage 8).
 - **The browser crate** (`skyelab-browser`) keeps gpui-component's buttons, `h_flex` and `Icon`, since it can't depend on the app's `ui`.
 
 ## Restyling

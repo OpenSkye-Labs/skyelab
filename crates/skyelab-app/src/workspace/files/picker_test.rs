@@ -27,7 +27,7 @@ fn write_files(project: &std::path::Path) {
 }
 
 /// Like `open_thread`, in a `Root` window: dialogs need one.
-fn open_in_root<'a>(
+pub(super) fn open_in_root<'a>(
     f: &Fixture,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Workspace>, &'a mut VisualTestContext) {
@@ -80,7 +80,7 @@ fn rank_prefers_file_names_and_caps() {
     assert_eq!(rank_files("", &files, 10), [2, 3, 0, 1]);
 }
 
-fn open_picker(
+pub(super) fn open_picker(
     root: PathBuf,
     picked: &Rc<RefCell<Vec<(PathBuf, bool)>>>,
     cx: &mut VisualTestContext,

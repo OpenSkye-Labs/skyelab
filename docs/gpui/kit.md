@@ -73,8 +73,12 @@ patching around it.
 - One entity, `ui::dock::DockArea`, for the one shape SkyeLab has: a center plus a left, right and bottom dock, one
   tab group each, nothing dragged between them. `area.rs` holds panels, shown tabs, open docks, zoom and the lock;
   `resize.rs` the sizes; `group.rs` draws the structure and has the renderer traits; `Skin` is the look. The app imports
-  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`). The resize
-  handle element is still gpui-base's (stage 5c).
+  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`).
+- The resize handle (`handle.rs`) is ours: a 5 px band inside the dock's inner edge (the 1 px hairline is the dock's
+  outermost pixel, 4 px of grab room inward), occluding, `ResizeColumn` / `ResizeRow` cursor. Its state (idle,
+  hovered, pressed, dragging: the pill) is keyed element state (`window.use_keyed_state`), so it drops with the band
+  and a dock closed mid-hover reopens at rest; it is read from the band's own hitbox, so a sheet over the band hides it. The band only starts GPUI's drag; the skin's window listeners resize, and a move
+  with no button held ends a drag whose mouse-up the window never got. Mouse-only, as in T3: no role or keyboard.
 - A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
   `ui::PopupMenu`, `zoom_control`, `title_bar`) and is installed with `ui::dock::panel_handle(entity)`.
 - `set_active` arrives on the next tick, net of everything one update did, because a native webview shown and hidden
@@ -104,23 +108,9 @@ patching around it.
 - Syntax is parsed in the background, each MultiEdit edit on its own, lines over 1,000 bytes not at all.
 - Never import gpui-component's `diff`: `kit_boundaries_test` fails on it.
 
-## Markdown skin (`ui/markdown.rs`, `ui/highlight_theme.rs`, `ui/syntax/fence.rs`)
+## Markdown skin
 
-- Import markdown names (`TextView`, `TextViewState`, `RangeHighlight`, `TableData`, `MarkdownNode`, ...) from
-  `ui::markdown` only. It is the one file that names gpui-base's engine, so stages 7c/7d swap the parser and the
-  drawing behind the same names. `kit_boundaries_test` fails on the `text` and `highlighter` modules of
-  gpui-component and on gpui-base's markdown names anywhere else.
-- `markdown::install` builds gpui-base's `TextViewDefaults` from our theme (colors, radius, table head and hover,
-  inline code on `accent`, code blocks on `muted`, text following its container's color) with our code highlighter.
-  gpui-component installs its own on every `Theme::change`, so `themes::show` calls ours right after the bridge.
-- Installing the defaults (a global) redraws nothing: `themes::show` refreshes the windows after it, and a test notifies
-  its view before reading the next frame, or it reads the old one.
-- A reply fades in with `.motion(markdown::stream_fade(live))` (280 ms per word, 10 ms stagger, ease-out).
-- Code fences: `ui::syntax::highlight_code` parses the whole block (a block comment colors through) and names scopes
-  with the fence table, which matches gpui-component's colors (`markdown_code_test`, a fixture from its own code).
-  Diff rows keep the shorter table in `syntax.rs` until their colors change on purpose.
-- `ui::HighlightTheme` reads a theme's `highlight.syntax` names; with none, `ui/code_colors.json` (NOTICE.md). The
-  bridge passes the same JSON to gpui-component's input (the file preview).
+See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, code fence colors.
 
 ## Small pieces (`ui/spinner.rs`, `ui/copy_button.rs`, `ui/status_bar.rs`, `ui/toast.rs`)
 
@@ -137,17 +127,56 @@ patching around it.
   for it. Our tags start `skyelab/notification/`; a click on any other tag runs nothing, and only the newest 100 are
   remembered.
 - Never import gpui-component's or gpui-base's spinner, clipboard, status bar or notification: `kit_boundaries_test`
-  fails on it. The command list (the palette, the file picker) is still theirs until stage 4b.
+  fails on it.
+
+## Command list (`ui/command_list.rs`)
+
+- `ui::CommandList::new(&state)` is built each frame by its owner, which keeps a `ui::CommandListState` entity. Rows
+  come in `CommandGroup`s (an optional heading) or flat `items`; each `CommandItem` is named by its label and drawn by
+  its `child`. The owner ranks the rows; the list never filters.
+- The owner owns the query field and puts it in `header` (the palette's large one) or `search(&field)` (the file
+  picker's, gpui-component's medium `Input` with a search icon), so the list's `SkyeCommandList` keys (Up, Down, Enter)
+  reach it: the field's own bindings propagate, and GPUI then tries the next binding for the key.
+- When the query changes, call `select_first()` (it picks from the rows drawn next): a redraw keeps the highlight on
+  an item that still exists, so nothing else puts it back on the best row. Escape is the dialog's (`ui::DismissDialog`); capture it to go back.
+- Rows sit in GPUI's `list` with `ListSizingBehavior::Infer` and `max_h` on the list itself (the measured height is
+  capped there, and its padding works as scroll padding).
+- `ListState` traps: an unmeasured row counts as 0 px in `scroll_to_reveal_item`, so Up from the first of 200 rows
+  revealed nothing until `.measure_all()`; new rows go in with `reset` (which measures again; `splice` doesn't), the
+  scroll top moved by as many rows as the highlight moved, then a reveal one draw later, once measured.
+  `bounds_for_item` and the scrollbar's content size both leave out the list's padding (`PaddedList` adds it, or the
+  wheel stops short of the end). Test long lists (over the 1000 px overdraw), not 30 rows.
+- One pick per gesture and per shown set of rows: a click with `click_count() > 1` picks nothing, Enter picks on
+  its key-down only when it isn't an auto-repeat (`Confirm` notes the row and lets the key go on, because an action
+  can't see `is_held`), and after a pick nothing more picks until other rows are shown. A double-click on Add
+  project's "Add <folder>" once bound the folder on the account page the first click opened.
+- Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
+  reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
+- Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`
+  (stage 6) with its search glyph (`SkyeIcon::SearchField`, kept only for that field's look; use `Search` elsewhere). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
 
 ## Text input (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
 
 - A one-line field is a `ui::TextInput` entity (`TextInput::new(window, cx).placeholder(..)`) drawn by
   `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
-  or `Input`: `kit_boundaries_test` fails on it. Text areas, the composer and the code editor are still theirs
-  (stages 6b to 6d).
+  or `Input`: `kit_boundaries_test` fails on it. A text area is the same entity with `.auto_grow(min, max)`
+  (`ui/text_area*.rs`); `Textarea` / `TextareaState` stay only in the composer (6c), the code editor is 6d.
+- A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
+  continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
+  own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),
+  so it never notifies from layout to grow. A content-sized pass (`MinContent` / `MaxContent`, no known width) measures at
+  no limit but returns width 0: the width it returns is its flex basis, and an unbounded one pushed the commit
+  message over its sparkle button (`text_area_flex_test.rs`). Up/Down keep an x (`goal_x`); a caret at a soft wrap keeps `line_end`
+  to stay on the earlier row. Home/End are the paragraph's; Cmd-Up/Down (Ctrl-Home/End) the text's.
+- Enter in a text area adds a line (`PressEnter` emitted, not propagated); Cmd/Ctrl-Enter, or a plain Enter with
+  `submit_on_enter`, adds nothing, propagates and drops that keystroke's platform text (`swallow_newline`), so no
+  ancestor no-op is needed. Enter during a composition commits it and submits nothing. A pasted `\r\n` or `\r`
+  becomes `\n` (theirs kept `\r`); a typed line break ends the undo step's typing run, as theirs did.
+- The input method's `bounds_for_range` for a range across rows is on the start's row, at least 1 px wide, as
+  theirs: a test comparing the two moves ours to the text's origin, since theirs answers from the bounds it is given.
 - `text_edit::Buffer` holds the text, selection, composition and undo with no GPUI types; test editing rules there.
-  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` (line breaks and tabs dropped,
-  64 KiB at most). `bounds_for_range` answers from the last frame even right after an edit: the input method asks
+  Every insert, typed, pasted or from the input method, goes through `text_edit::fit` on one line (line breaks and
+  tabs dropped) or `fit_lines` in a text area (both kept, `\r` as `\n`), 64 KiB at most. `bounds_for_range` answers from the last frame even right after an edit: the input method asks
   before the next frame, and `None` puts its window at the screen's corner.
 - Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
   both sets are tested on any host). A binding that should reach a field names that context; `Input` is

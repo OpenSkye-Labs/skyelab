@@ -7,23 +7,19 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
-use crate::ui::{Icon, h_flex, v_flex};
+use crate::ui::{Icon, TextField, TextInput, TextInputEvent, h_flex, v_flex};
 use crate::workspace::diff_comments::{DiffComment, DiffComments};
 use crate::workspace::thread::composer::composer_context::ChipKind;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, MouseButton, MouseMoveEvent, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable as _,
-    input::{InputEvent, Textarea, TextareaState},
-};
 
 /// The editor under the lines being commented on. `anchor` holds them as an unsaved comment, so a reload moves
 /// the draft with its lines or drops it with them.
 pub(in crate::workspace) struct Draft {
     pub(super) anchor: DiffComments,
-    pub(in crate::workspace) input: Entity<TextareaState>,
+    pub(in crate::workspace) input: Entity<TextInput>,
     _sub: Subscription,
 }
 
@@ -150,12 +146,12 @@ impl ChangesView {
             return cx.notify();
         }
         let input = cx.new(|cx| {
-            TextareaState::new(window, cx)
+            TextInput::new(window, cx)
                 .auto_grow(2, 6)
                 .placeholder("Add a comment…")
         });
-        let sub = cx.subscribe_in(&input, window, |this, _, e: &InputEvent, window, cx| {
-            if let InputEvent::PressEnter {
+        let sub = cx.subscribe_in(&input, window, |this, _, e: &TextInputEvent, window, cx| {
+            if let TextInputEvent::PressEnter {
                 secondary: true, ..
             } = e
             {
@@ -376,7 +372,7 @@ impl ChangesView {
     fn draft_editor(
         &self,
         label: String,
-        input: Entity<TextareaState>,
+        input: Entity<TextInput>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
@@ -403,9 +399,9 @@ impl ChangesView {
                     .child(format!("Comment on {label}")),
             )
             .child(
-                Textarea::new(&input)
+                TextField::new(&input)
                     .small()
-                    .aria_label(format!("Comment on {label}")),
+                    .accessibility_label(format!("Comment on {label}")),
             )
             .child(
                 h_flex()
