@@ -217,6 +217,11 @@ impl LineMap {
         }
     }
 
+    /// Whether the lines are of `buffer`'s text as it is now (they follow it at each frame).
+    pub fn is_current(&self, buffer: &Buffer) -> bool {
+        self.version == Some(buffer.version())
+    }
+
     pub fn is_hidden(&self, line: usize) -> bool {
         let i = self.hidden.partition_point(|h| h.end <= line);
         self.hidden.get(i).is_some_and(|h| h.contains(&line))

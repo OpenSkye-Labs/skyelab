@@ -260,11 +260,12 @@ impl TextInput {
         }
     }
 
-    /// Whether byte `offset` is on a line a fold hides.
+    /// Whether byte `offset` is on a line a fold hides; never between an edit and the next frame, whose line map
+    /// is of the text before it.
     pub(super) fn code_hidden(&self, offset: usize) -> bool {
-        self.code
-            .as_ref()
-            .is_some_and(|c| c.map.is_hidden(c.map.line_of(offset)))
+        self.code.as_ref().is_some_and(|c| {
+            c.map.is_current(&self.buffer) && c.map.is_hidden(c.map.line_of(offset))
+        })
     }
 
     /// The fold that starts on `line` (from 0), if the text offers one there.

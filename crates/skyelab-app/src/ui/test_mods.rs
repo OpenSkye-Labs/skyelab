@@ -222,3 +222,7 @@ mod code_editor_fold_test;
 mod code_editor_fold_edit_test;
 #[cfg(test)]
 mod code_editor_fold_a11y_test;
+#[cfg(test)]
+mod code_editor_fold_stale_test;
+#[cfg(test)]
+mod code_editor_fold_ime_stale_test;
