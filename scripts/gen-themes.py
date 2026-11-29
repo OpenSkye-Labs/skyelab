@@ -6,7 +6,7 @@ Each variant names a handful of source colors (scripts/theme_palettes.py); every
 toward black (light) or white (dark) until they pass, and the script prints what it moved.
 Sources and licenses: .agent/research/themes/README.md and the THEMES section of NOTICE.md.
 
-Run: python3 scripts/gen-themes.py   (then cargo test -p skyelab-app contrast)
+Run: python3 scripts/gen-themes.py   (then cargo test -p skyelab-ui contrast)
 """
 
 import json
