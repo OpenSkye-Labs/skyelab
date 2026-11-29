@@ -41,4 +41,7 @@ Part of [docs/gpui.md](../gpui.md).
   test of auto-scroll starts in a row that stays in view, with the top row cut off by the edge first.
 - GPUI's `TextLayout::index_for_position` finds no row for a point exactly on the line between two rows (`Err(0)`):
   a hit test there probes a hair lower, as gpui-base's row boxes give it the lower row.
-
+- A scroll under a held drag moves its end to the pointer (`layer.rs`, a bubble `ScrollEvent` listener), as
+  gpui-base's does, reading the rows the last frame drew. A test of it turns the wheel twice, a frame apart, and
+  never moves the mouse after: a move re-reads the pointer anyway, so a row that moves after the wheel hides a
+  missing listener, and one turn reads the same stale rows on both engines (`diff_viewer_wheel_hold_test`).
