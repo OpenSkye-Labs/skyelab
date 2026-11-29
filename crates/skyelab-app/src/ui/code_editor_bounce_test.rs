@@ -3,7 +3,8 @@
 //! line deltas (a mouse wheel) only scroll, and a text that fits never bounces. Read as where the first and last
 //! lines are drawn, sampled at the same clock times in both editors.
 
-use super::code_editor_harness::{Engine, Spec, bounds_of, box_bounds, cmd, code_lines, open};
+use super::text_area_harness::to_end;
+use super::code_editor_harness::{Engine, Spec, bounds_of, box_bounds, code_lines, open};
 use gpui::{
     Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext, TouchPhase, point, px,
 };
@@ -21,7 +22,7 @@ enum Delta {
 fn samples(cx: &mut TestAppContext, engine: Engine, text: &str, at_end: bool, d: Delta) -> Vec<[Option<f32>; 2]> {
     let (view, vcx) = open(cx, Spec::new(engine, text));
     if at_end {
-        vcx.simulate_keystrokes(&cmd("down"));
+        vcx.simulate_keystrokes(to_end());
         vcx.run_until_parked();
     }
     let center = box_bounds(vcx).center();

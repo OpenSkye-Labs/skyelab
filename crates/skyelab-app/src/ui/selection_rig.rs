@@ -141,9 +141,9 @@ pub(super) fn click(vcx: &mut VisualTestContext, at: Point<Pixels>, count: usize
     vcx.run_until_parked();
 }
 
-/// Cmd-C, then what the clipboard holds.
+/// Cmd-C (Ctrl-C off macOS), then what the clipboard holds.
 pub(super) fn copy(vcx: &mut VisualTestContext) -> String {
-    vcx.simulate_keystrokes("cmd-c");
+    vcx.simulate_keystrokes("secondary-c");
     vcx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()))
         .unwrap_or_default()
 }

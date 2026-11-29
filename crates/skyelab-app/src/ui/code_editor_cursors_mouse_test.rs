@@ -94,10 +94,12 @@ fn clicks_collapse_and_shift_click_extends_the_primary(cx: &mut TestAppContext) 
     same(cx, &s, &then(press(3, false, 3, 6)));
     same(cx, &s, &then(click("shift", 3, 8)));
     same(cx, &s, &then(click("shift", 0, 0)));
-    // A right-click outside the primary moves it there and drops the rest. Our menu takes the focus, so our
-    // caret isn't drawn while it is open (as with one caret): everything else is compared.
+    // A right-click outside the primary moves it there and drops the rest. Our caret isn't drawn after our menu
+    // (as with one caret), so their heads stand in for ours: everything else is compared. Escape closes both menus
+    // first: gpui-base's keeps the focus on Linux, where its reading would type into the menu.
     let mut v = three();
     v.push(press(1, true, 5, 2));
+    v.push(keys("escape"));
     let ours = seen(cx, &s, Engine::Ours, &v);
     let theirs = seen(cx, &s, Engine::Theirs, &v);
     let (mut o, t) = (ours.reading, theirs.reading);
@@ -124,3 +126,4 @@ fn alt_click_and_drags_work_read_only(cx: &mut TestAppContext) {
         ],
     );
 }
+

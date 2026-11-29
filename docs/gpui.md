@@ -156,6 +156,11 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
     hold its next answer until the test writes a go-ahead file (`.fake-go` in `fake-claude-turns.sh`), or, for a
     transient UI state like streaming rows, record it from `cx.observe` on the view (`delta_store_test.rs`).
   - Keystrokes for a `secondary-` binding are `secondary-…` in the test too: `cmd-` is ctrl's binding only on macOS.
+    `ui/keystroke_spelling_test.rs` fails on a bare `"cmd-c"`-style edit key in a test outside a macOS branch.
+  - A parity test presses the key both engines bind on that OS, read from the reference's table
+    (`gpui-base input/base/state.rs`), not `cmd(…)` by analogy: off macOS gpui-base redoes on `ctrl-y` only (ours
+    also on `ctrl-shift-z`), and goes to the text's ends on `ctrl-home`/`ctrl-end` (`cmd-up` became `ctrl-up`,
+    bound by neither, so the test compared two no-ops). Use the harness's `redo()`, `to_start()`, `to_end()`.
 - Visual or behavior check of the real app: `/loop-verify-ui`.
 
 ## Platform notes

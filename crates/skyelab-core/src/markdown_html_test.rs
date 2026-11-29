@@ -268,9 +268,12 @@ fn html_link_urls_are_kept_decoded_for_the_click_check() {
 }
 
 /// Runs `f` on a thread with a small stack, so a conversion that recurses once per nesting level overflows here.
+/// A quarter of the smallest stack the app parses on (Windows' 1 MiB main thread) on macOS and Linux; MSVC's debug
+/// frames are bigger (the deepest capped walk needs ~220 KiB on macOS and overflowed 256 KiB on Windows), so half.
 fn on_small_stack(f: impl FnOnce() -> String + Send + 'static) -> String {
+    let kib = if cfg!(windows) { 512 } else { 256 };
     std::thread::Builder::new()
-        .stack_size(256 * 1024)
+        .stack_size(kib * 1024)
         .spawn(f)
         .expect("a thread")
         .join()
