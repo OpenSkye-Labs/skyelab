@@ -222,6 +222,11 @@ impl TextInput {
         cx.notify();
     }
 
+    #[cfg(test)]
+    pub fn placeholder_text(&self) -> SharedString {
+        self.placeholder.clone()
+    }
+
     pub fn set_placeholder(
         &mut self,
         placeholder: impl Into<SharedString>,

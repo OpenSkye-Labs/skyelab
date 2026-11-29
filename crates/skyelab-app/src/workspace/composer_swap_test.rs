@@ -306,3 +306,45 @@ fn a_read_only_thread_takes_typing_but_sends_nothing(cx: &mut TestAppContext) {
     assert!(!started, "READ_ONLY_SENT");
     assert_eq!(prompt(&view, cx).0, "hi", "the typed text stays");
 }
+
+#[gpui::test]
+fn a_docked_hint_does_not_stick_after_the_prompt_moves(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let id = seed(&f.store, &f.project_dir);
+    let (a, cx) = open_workspace(&f, cx);
+    let a_window = a.read_with(cx, |ws, _| ws.window_handle);
+    cx.dispatch_action(NewWindow);
+    cx.run_until_parked();
+    let b = cx.update(|_, cx| windows::workspaces(cx)[1].clone());
+    let b_window = b.read_with(cx, |ws, _| ws.window_handle);
+    in_window(a_window, &a, cx, |ws, window, cx| {
+        ws.open_thread(&OpenThread { id }, window, cx)
+    });
+    cx.run_until_parked();
+    let view = cx
+        .update(|_, cx| a.read(cx).open_view(id, cx))
+        .expect("open in A");
+    // A question was docked when A last drew the prompt and went away unseen; B takes the prompt before any draw.
+    let pick = super::ask_dock::PICK_HINT;
+    in_window(b_window, &b, cx, |ws, window, cx| {
+        view.update(cx, |t, cx| {
+            t.composer.dock_placeholder = Some(pick);
+            t.prompt
+                .update(cx, |p, cx| p.set_placeholder(pick, window, cx));
+        });
+        ws.open_thread(&OpenThread { id }, window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        cx.update(|_, cx| view.read(cx).window),
+        b_window,
+        "B took the prompt"
+    );
+    let shown = view.read_with(cx, |t, cx| t.prompt.read(cx).placeholder_text());
+    assert_eq!(
+        shown.as_ref(),
+        super::thread::PLACEHOLDER,
+        "STALE_DOCK_HINT"
+    );
+}

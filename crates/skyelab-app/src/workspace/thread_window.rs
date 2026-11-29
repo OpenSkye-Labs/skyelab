@@ -254,7 +254,6 @@ impl ThreadView {
         }
         self.window = window.window_handle();
         self.remote_window = super::super::env_mode::shows_remote(cx, self.window);
-        self.composer.dock_placeholder = None; // the new prompt starts with the default one
         self.lists.add(self.window);
         self.prompt.update(cx, |p, cx| p.rebind(window, cx));
         // The prompt's subscription is always the first.
