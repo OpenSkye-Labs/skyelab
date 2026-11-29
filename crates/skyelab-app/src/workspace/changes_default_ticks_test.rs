@@ -1,0 +1,176 @@
+//! Acceptance (#52): Commit starts from the files this thread changed, never from the folder's other changes
+//! (an untracked scratch file or an edit made before the thread started), and the button says what it commits.
+
+use super::changes_model_test::git;
+use super::thread_checkpoints::key;
+use super::threads_test::resume::send_text;
+use super::thread_worktree::OpenChanges;
+use super::worktree_thread_test::{fixture, open_thread, wait_until};
+use gpui::TestAppContext;
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+fn checkpoints(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::VisualTestContext) -> usize {
+    thread
+        .read_with(cx, |t, _| t.thread.clone())
+        .and_then(|t| skyelab_git::checkpoints(&t.cwd, &key(&t)).ok())
+        .map_or(0, |c| c.len())
+}
+
+#[gpui::test]
+fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
+    let f = fixture();
+    std::fs::write(f.project.join("src.txt"), "tracked\n").expect("w");
+    git(&f.project, &["add", "src.txt"]);
+    git(&f.project, &["commit", "-q", "-m", "src"]);
+    // Before the thread: the user's untracked scratch file and an edit to a tracked file.
+    std::fs::write(f.project.join("scratch.txt"), "mine\n").expect("w");
+    std::fs::write(f.project.join("README.md"), "# demo\nuser edit\n").expect("w");
+    let (ws, thread, cx) = open_thread(&f, cx);
+    // A turn that runs until stopped: the "agent" edits while it runs.
+    send_text(&thread, "hang", cx);
+    wait_until(cx, "turn 1 started", |cx| {
+        thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) == 1
+    });
+    std::fs::write(f.project.join("made.txt"), "by the agent\n").expect("w");
+    std::fs::write(f.project.join("src.txt"), "tracked, edited\n").expect("w");
+    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
+    wait_until(cx, "turn 1 ended", |cx| {
+        !thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) >= 2
+    });
+
+    cx.dispatch_action(OpenChanges);
+    let changes = ws
+        .read_with(cx, |ws, _| ws.changes_views.last().and_then(|c| c.upgrade()))
+        .expect("changes tab");
+    wait_until(cx, "the working tree listed", |cx| {
+        changes.read_with(cx, |c, _| {
+            c.changes.as_ref().is_some_and(|c| c.files.len() >= 4)
+        })
+    });
+    let ticked: HashSet<PathBuf> = changes.read_with(cx, |c, _| c.selected.clone());
+    let want: HashSet<PathBuf> = ["made.txt", "src.txt"].map(PathBuf::from).into();
+    assert_eq!(ticked, want, "DEFAULT_TICKS: only the thread's files start ticked");
+    assert_eq!(
+        changes.read_with(cx, |c, _| c.commit_button_label()),
+        "Commit 2 files"
+    );
+
+    changes.update_in(cx, |c, window, cx| {
+        c.commit_message
+            .update(cx, |m, cx| m.set_value("agent work", window, cx));
+        c.commit(window, cx)
+    });
+    wait_until(cx, "the commit ran", |cx| {
+        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
+    });
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&f.project)
+        .args(["show", "--name-only", "--format=", "HEAD"])
+        .output()
+        .expect("git show");
+    let committed = String::from_utf8_lossy(&out.stdout).into_owned();
+    let mut names: Vec<&str> = committed.lines().filter(|l| !l.is_empty()).collect();
+    names.sort();
+    assert_eq!(names, ["made.txt", "src.txt"], "the commit took the thread's files only");
+    let status = skyelab_git::status(&f.project).expect("status");
+    assert!(status.untracked.contains(&PathBuf::from("scratch.txt")), "scratch stays untracked");
+    assert!(
+        status.unstaged.iter().any(|c| c.path == PathBuf::from("README.md")),
+        "the user's edit from before the thread stays uncommitted"
+    );
+
+    // The thread's files are in; nothing is ticked now. Commit takes the tracked edit and leaves scratch.txt out.
+    changes.update(cx, |c, cx| c.refresh(cx));
+    wait_until(cx, "the rest listed", |cx| {
+        changes.read_with(cx, |c, _| c.changes.as_ref().is_some_and(|c| c.files.len() == 2))
+    });
+    assert!(changes.read_with(cx, |c, _| c.selected.is_empty()));
+    assert_eq!(
+        changes.read_with(cx, |c, _| c.commit_button_label()),
+        "Commit 1 changed file"
+    );
+    changes.update_in(cx, |c, window, cx| {
+        c.publish_note = None;
+        c.commit_message
+            .update(cx, |m, cx| m.set_value("user work", window, cx));
+        c.commit(window, cx)
+    });
+    wait_until(cx, "the second commit ran", |cx| {
+        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
+    });
+    let status = skyelab_git::status(&f.project).expect("status");
+    assert!(status.unstaged.is_empty() && status.staged.is_empty(), "the tracked edit went in");
+    assert_eq!(
+        status.untracked,
+        [PathBuf::from("scratch.txt")],
+        "UNTRACKED_SWEPT: nothing ticked committed an untracked file"
+    );
+}
+
+#[gpui::test]
+fn a_tick_the_user_changed_survives_a_reload(cx: &mut TestAppContext) {
+    let f = fixture();
+    std::fs::write(f.project.join("scratch.txt"), "mine\n").expect("w");
+    let (ws, thread, cx) = open_thread(&f, cx);
+    send_text(&thread, "hang", cx);
+    wait_until(cx, "turn 1 started", |cx| {
+        thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) == 1
+    });
+    std::fs::write(f.project.join("made.txt"), "by the agent\n").expect("w");
+    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
+    wait_until(cx, "turn 1 ended", |cx| {
+        !thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) >= 2
+    });
+    cx.dispatch_action(OpenChanges);
+    let changes = ws
+        .read_with(cx, |ws, _| ws.changes_views.last().and_then(|c| c.upgrade()))
+        .expect("changes tab");
+    wait_until(cx, "made.txt ticked", |cx| {
+        changes.read_with(cx, |c, _| c.selected.contains(&PathBuf::from("made.txt")))
+    });
+    // The user ticks scratch.txt too; the next read (the folder changed) keeps both.
+    changes.update(cx, |c, cx| c.toggle_tick(PathBuf::from("scratch.txt"), cx));
+    std::fs::write(f.project.join("made.txt"), "by the agent, again\n").expect("w");
+    changes.update(cx, |c, cx| c.refresh(cx));
+    cx.run_until_parked();
+    let ticked = changes.read_with(cx, |c, _| c.selected.clone());
+    let want: HashSet<PathBuf> = ["made.txt", "scratch.txt"].map(PathBuf::from).into();
+    assert_eq!(ticked, want, "a reload overwrote the user's ticks");
+
+    // Nothing ticked takes the tracked changes only: the untracked files stay out until ticked.
+    changes.update(cx, |c, cx| {
+        c.toggle_tick(PathBuf::from("scratch.txt"), cx);
+        c.toggle_tick(PathBuf::from("made.txt"), cx)
+    });
+    let label = changes.read_with(cx, |c, _| c.commit_button_label());
+    assert_eq!(label, "Tick files to commit", "UNTRACKED_SWEPT: only untracked files, nothing ticked");
+
+    // After a commit the defaults come back: the thread's next file is ticked, and only it.
+    changes.update(cx, |c, cx| c.toggle_tick(PathBuf::from("made.txt"), cx));
+    changes.update_in(cx, |c, window, cx| {
+        c.commit_message
+            .update(cx, |m, cx| m.set_value("agent work", window, cx));
+        c.commit(window, cx)
+    });
+    wait_until(cx, "the commit ran", |cx| {
+        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
+    });
+    send_text(&thread, "hang", cx);
+    wait_until(cx, "turn 2 started", |cx| thread.read_with(cx, |t, _| t.working()));
+    std::fs::write(f.project.join("next.txt"), "turn 2\n").expect("w");
+    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
+    wait_until(cx, "turn 2 ended", |cx| !thread.read_with(cx, |t, _| t.working()));
+    changes.update(cx, |c, cx| c.refresh(cx));
+    wait_until(cx, "next.txt listed", |cx| {
+        changes.read_with(cx, |c, _| {
+            c.changes
+                .as_ref()
+                .is_some_and(|c| c.files.iter().any(|f| f.path == PathBuf::from("next.txt")))
+        })
+    });
+    let ticked = changes.read_with(cx, |c, _| c.selected.clone());
+    let want: HashSet<PathBuf> = ["next.txt"].map(PathBuf::from).into();
+    assert_eq!(ticked, want, "AUTO_NOT_BACK: defaults did not come back after the commit");
+}

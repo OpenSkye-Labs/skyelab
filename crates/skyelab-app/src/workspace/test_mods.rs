@@ -56,6 +56,8 @@ mod codex_session_gone_test;
 mod codex_thread_test;
 #[cfg(all(test, unix))]
 mod commit_hook_env_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod branch_picker_turn_test;
 #[cfg(test)]
 mod commit_snapshot_test;
 #[cfg(all(test, unix))]

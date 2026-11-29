@@ -28,6 +28,8 @@ pub struct BranchPicker {
     pub(super) branches: Branches,
     pub(super) query: Entity<TextInput>,
     pub(super) error: Option<SharedString>,
+    /// The error is a refusal while the agent works: the picker offers Stop in place.
+    pub(super) offers_stop: bool,
     /// A switch the uncommitted changes held back: the branch, and the status the user is asked about.
     pub(super) dirty: Option<(String, Status)>,
     /// The working tree's snapshot when `dirty` was shown, so a confirm also catches edits to the same files.
@@ -68,6 +70,7 @@ impl BranchPicker {
             branches: Branches::default(),
             query,
             error: None,
+            offers_stop: false,
             dirty: None,
             shown_tree: None,
             base: None,
@@ -85,6 +88,7 @@ impl BranchPicker {
         self.open = open;
         if open {
             self.error = None;
+            self.offers_stop = false;
             self.reload(cx);
         } else {
             self.dirty = None;
@@ -146,17 +150,42 @@ impl BranchPicker {
         }));
     }
 
-    /// The thread's agent must not be mid-turn while its folder's checkout changes under it.
+    /// The folder's checkout must not change under the agent's live work: a running turn, or work it runs between
+    /// turns (a background command, a subagent, an open approval). A plain idle agent runs nothing.
     fn refuse_while_running(&mut self, cx: &mut Context<Self>) -> bool {
-        let running = self
-            .owner
-            .upgrade()
-            .is_some_and(|o| o.read(cx).agent_running());
-        if running {
-            self.error = Some("Stop the agent before switching branches.".into());
+        let refusal = self.owner.upgrade().and_then(|o| {
+            let o = o.read(cx);
+            if o.working() {
+                Some("Stop the turn before switching branches.")
+            } else if o.holds_background_work() {
+                Some(
+                    "The agent's background work is still running. Stop the agent before switching branches.",
+                )
+            } else {
+                None
+            }
+        });
+        self.offers_stop = refusal.is_some();
+        if let Some(refusal) = refusal {
+            self.error = Some(refusal.into());
             cx.notify();
         }
-        running
+        self.offers_stop
+    }
+
+    /// The refusal's Stop: ends the turn (the agent stays), or the agent with its background work.
+    pub(super) fn stop_turn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(owner) = self.owner.upgrade() {
+            owner.update(cx, |t, cx| {
+                if t.working() {
+                    t.interrupt(&super::thread::Interrupt, window, cx)
+                } else {
+                    t.stop(&super::thread::Stop, window, cx)
+                }
+            });
+        }
+        (self.error, self.offers_stop) = (None, false);
+        cx.notify();
     }
 
     pub(super) fn pick(&mut self, name: String, cx: &mut Context<Self>) {
@@ -260,6 +289,10 @@ impl Render for BranchPicker {
         let theme = cx.theme();
         let typed = self.query.read(cx).value().trim().to_owned();
         let picks_base = self.picks_base(cx);
+        let stop_label = match self.owner.upgrade().is_some_and(|o| o.read(cx).working()) {
+            true => "Stop turn",
+            false => "Stop agent",
+        };
         let needle = typed.to_lowercase();
         let rows: Vec<String> = self
             .branches
@@ -374,22 +407,46 @@ impl Render for BranchPicker {
             .child(list)
             .when(!picks_base && !typed.is_empty() && !exists, |v| {
                 let name = typed.clone();
+                let label = format!("Create branch \"{typed}\"");
+                let busy = self.busy;
                 v.child(
-                    Button::new("branch-create")
-                        .xsmall()
-                        .ghost()
-                        .label(format!("Create branch \"{typed}\""))
-                        .disabled(self.busy)
-                        .on_click(cx.listener(move |this, _, _, cx| this.create(name.clone(), cx))),
+                    ui::row_surface(h_flex(), "branch-create", false, theme)
+                        .py_1()
+                        .text_size(ui::META)
+                        .aria_label(label.clone())
+                        .when(busy, |r| r.opacity(0.5))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !busy {
+                                this.create(name.clone(), cx)
+                            }
+                        }))
+                        .child(div().flex_1().min_w_0().child(label)),
                 )
             })
             .children(dirty)
             .children(self.error.clone().map(|e| {
-                div()
+                h_flex()
                     .px_2p5()
-                    .text_size(ui::META)
-                    .text_color(crate::ui::ink(theme, theme.danger))
-                    .child(e)
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(ui::META)
+                            .text_color(crate::ui::ink(theme, theme.danger))
+                            .child(e),
+                    )
+                    .when(self.offers_stop, |row| {
+                        row.child(
+                            Button::new("branch-stop")
+                                .xsmall()
+                                .outline()
+                                .label(stop_label)
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.stop_turn(window, cx)),
+                                ),
+                        )
+                    })
             }))
     }
 }
