@@ -124,6 +124,7 @@ icons! {
     Plug => "plug",
     Plus => "plus",
     Quote => "quote",
+    Redo2 => "redo2",
     RefreshCw => "refresh-cw",
     Remote => "remote",
     Rows2 => "rows2",

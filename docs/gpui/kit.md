@@ -88,7 +88,14 @@ patching around it.
   Right opens a submenu (a hover opens it too), Left closes only it; Enter picks; Escape closes the whole chain.
 - `Button::dropdown_menu(..)` / `dropdown_menu_with_anchor(..)` open a menu from a button through `ui::Popover`,
   which keeps the menu while open and gives focus back to what had it before the press (a press on a button never
-  takes focus, so a pick leaves you typing where you were).
+  takes focus, so a pick leaves you typing where you were). `.on_open_change(|open, window, cx| ..)` on the
+  `DropdownMenu` hears every open and close (a pick, Escape, a press outside or on the button again): it is called
+  from the popover's `set_open`, never from the menu's dismiss, which misses the last two.
+- `.context_menu(|menu, window, cx| ..)` (`ui/context_menu.rs`, `ContextMenuExt`) opens a menu at the pointer on a
+  right press inside any element, which keeps its own layout. Its listener goes in before the children paint, so a
+  child that stops the press (the terminal handing it to a program that reads the mouse) keeps it. The menu is built
+  after the press is dispatched, so it gives focus back to what the press focused; a dismiss of an older menu (the
+  press outside that opened this one) leaves the new one open.
 - `ui::Popover::new(id).trigger(|open| ..).content(|window, cx| ..)` draws its content in a deferred layer at
   priority 100 (`menu::POPUP_PRIORITY`, above dialogs), anchored to the trigger with an 8 px window margin; a click
   toggles it, a press outside or Escape closes it. `ui::HoverCard` opens after its open delay on hover and stays
