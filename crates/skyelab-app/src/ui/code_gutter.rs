@@ -1,18 +1,18 @@
-//! A code editor's fold chevrons, as gpui-base's code editor drew them (`base/element.rs` `layout_fold_icons`,
-//! `paint_fold_icons`): a 14 px chevron 2 px into the 18 px lane right of the line numbers, on each row in view where a fold
-//! starts; a down chevron, a right one when folded; drawn while the pointer is in the gutter, on the caret's line and
-//! on folded lines; a press folds or unfolds and never reaches the text. Each is a button for assistive clients too,
-//! drawn or not ("Fold line 4"), which theirs was not.
+//! A code editor's fold chevrons, laid out as gpui-base's code editor laid them out (`base/element.rs`
+//! `layout_fold_icons`) and drawn as gpui-component's renderer drew them (a ghost button): a 14 px box 2 px into the
+//! 18 px lane right of the line numbers, on each row in view where a fold starts; a down chevron, a right one when
+//! folded; drawn while the pointer is in the gutter, on the caret's line and on folded lines; a press folds or unfolds
+//! and never reaches the text. Each is a button for assistive clients too, drawn or not ("Fold line 4"), which theirs
+//! was not.
 
 use super::TextInput;
 use super::code_editor::Code;
 use super::code_element::{FOLD_LANE, NUMBER_GAP};
 use super::text_area::Lines;
 use gpui::{
-    AnyElement, App, Bounds, CursorStyle, Entity, Hitbox, HitboxBehavior, Hsla,
-    InteractiveElement as _, IntoElement as _, MouseButton, MouseMoveEvent, Pixels, Role,
-    StatefulInteractiveElement as _, Styled as _, TransformationMatrix, Window, div, point, px,
-    size,
+    AnyElement, App, Bounds, CursorStyle, Entity, Hitbox, HitboxBehavior, InteractiveElement as _,
+    IntoElement as _, MouseButton, MouseMoveEvent, Pixels, Role, StatefulInteractiveElement as _,
+    Styled as _, TransformationMatrix, Window, div, fill, point, px, size,
 };
 use gpui_base::TestSupportExt as _;
 use std::ops::Range;
@@ -34,7 +34,6 @@ pub(super) struct Gutter {
     hitbox: Option<Hitbox>,
     chevrons: Vec<Chevron>,
     active: usize,
-    color: Hsla,
 }
 
 /// The gutter of a frame: the box left of the text, and a chevron on each row in `view` where a fold starts.
@@ -44,7 +43,6 @@ pub(super) fn layout(
     bounds: Bounds<Pixels>,
     view: Range<usize>,
     active: usize,
-    color: Hsla,
 ) -> Gutter {
     let lh = lines.line_height;
     let map = &code.map;
@@ -78,7 +76,6 @@ pub(super) fn layout(
         hitbox: None,
         chevrons,
         active,
-        color,
     }
 }
 
@@ -122,37 +119,65 @@ pub(super) fn paint(
     window: &mut Window,
     cx: &mut App,
 ) {
+    use super::ActiveTheme as _;
     let Some(hitbox) = gutter.hitbox.clone() else {
         return;
     };
     window.set_cursor_style(CursorStyle::Arrow, &hitbox);
-    let hovered = hitbox.is_hovered(window);
+    let mouse = window.mouse_position();
+    let hovered = gutter.area.contains(&mouse);
+    let under = gutter
+        .chevrons
+        .iter()
+        .position(|c| c.bounds.contains(&mouse));
     if !gutter.chevrons.is_empty() {
-        // Moving the pointer repaints nothing by itself: repaint when it enters or leaves the gutter.
-        let id = input.entity_id();
-        window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
-            if phase.bubble() && hitbox.is_hovered(window) != hovered {
+        // Moving the pointer repaints nothing by itself: repaint when it enters or leaves the gutter or a chevron.
+        let (id, area) = (input.entity_id(), gutter.area);
+        let boxes: Vec<_> = gutter.chevrons.iter().map(|c| c.bounds).collect();
+        window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+            let now = boxes.iter().position(|b| b.contains(&e.position));
+            if phase.bubble() && (area.contains(&e.position) != hovered || now != under) {
                 cx.notify(id);
             }
         });
     }
-    for c in &mut gutter.chevrons {
+    let theme = cx.theme().clone();
+    // Each chevron as gpui-component's editor drew it: a 14 px ghost `Button`, `xsmall` (a 0.75 rem icon), rounded to
+    // half the theme radius, `selected` while folded.
+    let icon = window.rem_size() * 0.75;
+    for (i, c) in gutter.chevrons.iter_mut().enumerate() {
         if let Some(el) = c.element.as_mut() {
             el.paint(window, cx);
         }
         if !hovered && c.line != gutter.active && !c.folded {
             continue;
         }
+        let hot = under == Some(i) && !c.folded;
+        let bg = match (c.folded, hot) {
+            (true, _) => Some(theme.secondary_active),
+            (false, true) if theme.mode.is_dark() => Some(theme.accent.opacity(0.5)),
+            (false, true) => Some(theme.accent),
+            _ => None,
+        };
+        if let Some(bg) = bg {
+            window.paint_quad(fill(c.bounds, bg).corner_radii(theme.radius * 0.5));
+        }
         let (path, svg) = match c.folded {
             true => ("input-fold-chevron-right", RIGHT),
             false => ("input-fold-chevron-down", DOWN),
         };
+        let color = if hot {
+            theme.accent_foreground
+        } else {
+            theme.secondary_foreground
+        };
+        let at = c.bounds.center() - point(icon / 2., icon / 2.);
         if let Err(e) = window.paint_svg(
-            c.bounds,
+            Bounds::new(at, size(icon, icon)),
             path.into(),
             Some(svg),
             TransformationMatrix::default(),
-            gutter.color,
+            color,
             cx,
         ) {
             use skyelab_core::debug;

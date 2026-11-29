@@ -178,6 +178,8 @@ pub(super) struct Lines {
     pub line_height: Pixels,
     pub scroll_y: Pixels,
     pub caret: Option<Bounds<Pixels>>,
+    /// How far a selected line break shows past its row's text.
+    pub line_break: Pixels,
 }
 
 impl Lines {
@@ -263,12 +265,11 @@ impl Lines {
                     spans.push((row.x + p.x_of(a), row.x + p.x_of(b)));
                 }
             }
-            // A selected line break shows a quarter row height past the row's text.
             if range.end > row.range.end && !self.continues(r + 1) {
                 let end = row.x + row.width();
                 match spans.last_mut() {
-                    Some(last) if last.1 == end => last.1 += self.line_height / 4.,
-                    _ => spans.push((end, end + self.line_height / 4.)),
+                    Some(last) if last.1 == end => last.1 += self.line_break,
+                    _ => spans.push((end, end + self.line_break)),
                 }
             }
             let left = self.bounds.left();

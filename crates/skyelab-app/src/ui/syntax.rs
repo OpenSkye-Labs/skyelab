@@ -79,45 +79,104 @@ pub fn highlight<'a>(language: &str, lines: impl IntoIterator<Item = &'a str>) -
         .collect()
 }
 
-/// A TextMate scope as one of the theme's highlight names, or `None` for containers with no color of their own.
+/// A TextMate scope as one of the theme's highlight names, or `None` for containers with no color of their own. The
+/// same table as gpui-component's syntect highlighter (`highlighter/syntect_backend.rs`), so code colors as it did.
 fn name(scope: Scope) -> Option<&'static str> {
     let s = scope.build_string();
     let is = |p: &str| s == p || s.strip_prefix(p).is_some_and(|r| r.starts_with('.'));
+    let any = |ps: &[&str]| ps.iter().any(|p| is(p));
     Some(match () {
-        _ if is("punctuation.definition.string") || is("punctuation.definition.comment") => {
+        _ if any(&[
+            "punctuation.definition.string",
+            "punctuation.definition.comment",
+            "invalid",
+            "meta",
+            "source",
+            "text",
+        ]) =>
+        {
             return None;
         }
-        _ if is("meta") || is("source") || is("text") || is("invalid") => return None,
+        _ if any(&["comment.block.documentation", "comment.line.documentation"]) => "comment.doc",
         _ if is("comment") => "comment",
         _ if is("constant.character.escape") => "string.escape",
+        _ if is("string.regexp") => "string.regex",
         _ if is("string") => "string",
         _ if is("constant.numeric") => "number",
         _ if is("constant.language.boolean") => "boolean",
-        _ if is("constant") || is("support.constant") => "constant",
+        _ if any(&["constant", "support.constant", "entity.name.constant"]) => "constant",
         _ if is("keyword.operator") => "operator",
-        _ if is("keyword") || is("storage.modifier") => "keyword",
-        // `fn`, `class`, `def`, `let` are declarations; `int` and `bool` are types.
+        _ if any(&["keyword.control.import", "meta.preprocessor"]) => "preproc",
+        _ if any(&["keyword", "storage.modifier"]) => "keyword",
+        // `fn`, `class` and `let` are declarations, `int` and `bool` are types.
         _ if is("storage.type") => {
-            const DECL: [&str; 9] = [
-                "class", "function", "impl", "struct", "trait", "type", "let", "const", "enum",
+            const DECL: [&str; 13] = [
+                "class",
+                "enum",
+                "function",
+                "impl",
+                "interface",
+                "module",
+                "namespace",
+                "struct",
+                "trait",
+                "type",
+                "let",
+                "var",
+                "const",
             ];
-            if DECL.iter().any(|w| s.contains(w)) || s.ends_with(".def") {
+            if DECL.iter().any(|w| s.contains(w)) {
                 "keyword"
             } else {
                 "type"
             }
         }
-        _ if is("entity.name.function") || is("support.function") || is("variable.function") => {
+        _ if any(&[
+            "entity.name.function",
+            "support.function",
+            "variable.function",
+            "meta.function-call",
+        ]) =>
+        {
             "function"
         }
-        _ if is("entity.name") || is("entity.other.inherited-class") || is("support.type") => {
+        _ if any(&[
+            "entity.name.type",
+            "entity.name.class",
+            "entity.name.struct",
+            "entity.name.enum",
+            "entity.name.trait",
+            "entity.name.interface",
+            "entity.other.inherited-class",
+            "support.type",
+            "support.class",
+        ]) =>
+        {
             "type"
         }
-        _ if is("support.class") => "type",
+        _ if is("entity.name.tag") => "tag",
         _ if is("entity.other.attribute-name") => "attribute",
+        _ if is("entity.name.label") => "label",
+        _ if any(&["entity.name.section", "markup.heading"]) => "title",
         _ if is("variable.language") => "variable.special",
-        _ if is("variable.other.member") || is("variable.other.property") => "property",
-        _ if is("variable.parameter") => "variable",
+        _ if any(&[
+            "variable.other.member",
+            "variable.other.property",
+            "support.variable.property",
+            "meta.mapping.key",
+        ]) =>
+        {
+            "property"
+        }
+        _ if is("variable") => "variable",
+        _ if is("markup.bold") => "emphasis.strong",
+        _ if is("markup.italic") => "emphasis",
+        _ if is("markup.underline.link") => "link_uri",
+        _ if is("markup.raw") => "text.literal",
+        _ if is("markup.list") => "punctuation.list_marker",
+        _ if any(&["punctuation.section", "punctuation.definition.block"]) => "punctuation.bracket",
+        _ if any(&["punctuation.separator", "punctuation.terminator"]) => "punctuation.delimiter",
+        _ if is("punctuation") => "punctuation",
         _ => return None,
     })
 }
@@ -125,6 +184,22 @@ fn name(scope: Scope) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// gpui-component's table: only a type's own declaration names it (`struct Counter`), not an `impl` of it.
+    #[test]
+    fn an_impl_s_name_stays_plain_and_a_struct_s_is_a_type() {
+        let lines = ["struct Counter {}", "impl Counter {}"];
+        let spans = highlight("rs", lines);
+        let at = |line: usize| {
+            let start = lines[line].find("Counter").expect("in the line");
+            spans[line]
+                .iter()
+                .find(|(r, _)| r.contains(&start))
+                .map(|s| s.1)
+        };
+        assert_eq!(at(0), Some("type"));
+        assert_eq!(at(1), None);
+    }
 
     #[test]
     fn python_lines_get_keyword_string_and_comment_names() {

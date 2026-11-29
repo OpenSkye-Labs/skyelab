@@ -32,6 +32,8 @@ pub(super) struct Frame {
 
 #[derive(Default)]
 pub(super) struct Painted {
+    /// The line numbers' column, filled as gpui-component's editor filled it.
+    gutter_fill: Option<(Bounds<Pixels>, Hsla)>,
     active: Option<(Bounds<Pixels>, Hsla)>,
     guides: Vec<Bounds<Pixels>>,
     guide_color: Hsla,
@@ -169,7 +171,16 @@ pub(super) fn layout_painted(
     let (theme, font, stop) = (style.theme, style.font, style.stop);
     let lh = lines.line_height;
     let top = |r: usize| lines.bounds.top() - lines.scroll_y + lh * r as f32;
+    // gpui-component's `input_background()`: the input color faded in dark themes, the page's in light ones.
+    let gutter_color = match theme.mode.is_dark() {
+        true => super::color::mix_oklab(theme.input, gpui::transparent_black(), 0.3),
+        false => theme.background,
+    };
     let mut painted = Painted {
+        gutter_fill: Some((
+            Bounds::from_corners(bounds.origin, point(lines.bounds.left(), bounds.bottom())),
+            gutter_color,
+        )),
         guide_color: theme.border.opacity(0.85),
         ..Painted::default()
     };
@@ -290,7 +301,8 @@ pub(super) fn paint(
         let mut texts = Vec::new();
         for (i, row) in lines.rows.iter().enumerate() {
             let top = lines.bounds.top() - lines.scroll_y + lh * (lines.first + i) as f32;
-            if top + lh < bounds.top() || top > bounds.bottom() {
+            // Only the rows in view are drawn, as theirs: a row above the text box doesn't show in its padding.
+            if top + lh <= lines.bounds.top() || top >= lines.bounds.bottom() {
                 continue;
             }
             texts.extend(row.pieces.iter().filter_map(|p| {
@@ -309,24 +321,54 @@ pub(super) fn paint(
         if let Some((b, color)) = painted.active {
             window.paint_quad(fill(b, color));
         }
+        // A 1 px stroke centered on each guide's x, as gpui-component's editor draws them.
+        let mut guides = PathBuilder::stroke(px(1.));
         for g in &painted.guides {
-            window.paint_quad(fill(*g, painted.guide_color));
+            guides.move_to(g.origin);
+            guides.line_to(point(g.origin.x, g.bottom()));
         }
-        if active {
-            let faded = Hsla {
-                s: 0.1,
-                ..selection_color
-            };
-            for (b, current) in &painted.matches {
-                fill_path(*b, faded, window);
-                if *current {
-                    fill_path(*b, selection_color, window);
-                }
+        // Clipped to the text, right of the gutter: a guide at the text's edge shows half, as theirs.
+        let text = Bounds::from_corners(
+            point(
+                painted
+                    .gutter_fill
+                    .map_or(bounds.left(), |(g, _)| g.right()),
+                bounds.top(),
+            ),
+            bounds.bottom_right(),
+        );
+        if !painted.guides.is_empty()
+            && let Ok(path) = guides.build()
+        {
+            window.with_content_mask(Some(gpui::ContentMask { bounds: text }), |window| {
+                window.paint_path(path, painted.guide_color)
+            });
+        }
+        // Then the caret line's number background again over the gutter, as theirs.
+        if let Some((gutter, color)) = painted.gutter_fill {
+            window.paint_quad(fill(gutter, color));
+            if let Some((b, active)) = painted.active {
+                window.paint_quad(fill(b.intersect(&gutter), active));
             }
         }
-        for b in &painted.fills {
-            fill_path(*b, selection_color, window);
-        }
+        // Matches and selections are clipped to the text too, as theirs: an edge at the gutter doesn't bleed into it.
+        window.with_content_mask(Some(gpui::ContentMask { bounds: text }), |window| {
+            if active {
+                let faded = Hsla {
+                    s: 0.1,
+                    ..selection_color
+                };
+                for (b, current) in &painted.matches {
+                    fill_path(*b, faded, window);
+                    if *current {
+                        fill_path(*b, selection_color, window);
+                    }
+                }
+            }
+            for b in &painted.fills {
+                fill_path(*b, selection_color, window);
+            }
+        });
         for (at, line) in texts.iter().chain(&painted.numbers) {
             _ = line.paint(*at, lh, TextAlign::Left, None, window, cx);
         }

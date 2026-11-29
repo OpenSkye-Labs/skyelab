@@ -273,6 +273,8 @@ impl Element for CodeElement {
                 // Stretched text is drawn (and hit) that far from where it scrolled to.
                 scroll_y: scroll_y - stretch,
                 caret: None,
+                // One space, as gpui-base's code editor (`element.rs`, a selected newline's cell).
+                line_break: ascii.advances[0],
             };
             if input.focus.is_focused(window) && !input.frame.disabled {
                 let at = lines.place(head, area.line_end);
@@ -314,14 +316,8 @@ impl Element for CodeElement {
                     })
                     .collect();
             }
-            painted.gutter = super::code_gutter::layout(
-                &code,
-                &lines,
-                bounds,
-                in_view..view_end,
-                active,
-                style.color,
-            );
+            painted.gutter =
+                super::code_gutter::layout(&code, &lines, bounds, in_view..view_end, active);
             area.lines = Some(lines);
             input.code = Some(code);
             painted
