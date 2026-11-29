@@ -1,9 +1,10 @@
 # Thread details
 
-The thread details card floats over the chat at the top right, for the thread on screen. The first button at the
+The thread details card sits at the top right, for the thread on screen. The first button at the
 page's top right opens and closes it (<kbd>⇧⌘B</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> elsewhere), and so
-does <kbd>Esc</kbd>. It stays open while you work beside the conversation; when the right panel leaves it no room
-there, it covers the chat and a click outside closes it. Everything in it acts on the thread's own folder under its
+does <kbd>Esc</kbd>. It stays open while you work beside the conversation: the chat moves left and narrows to make
+room for it, down to 640 px, and moves back when the card closes. When the window, the sidebar or the right panel
+leave the chat less than that, the card floats over the chat instead, and a click outside it closes it. Everything in it acts on the thread's own folder under its
 bound account.
 
 - **Environment:** this machine's name, with a button that opens the thread's folder in Finder (or your file
@@ -25,11 +26,15 @@ bound account.
     (untracked files aren't counted), and opens Changes.
   - A worktree thread also has **Open terminal here** and **Discard worktree** (see **Worktrees**).
 - **Actions:** **Add project script** (or **Run project script** once the project has some) opens the project's
-  scripts. **Continue in Codex** (or **Continue in Claude**) starts a thread under the other provider with this one's
+  scripts: run or remove one, or add one with a name and a command (**Add**, or <kbd>Enter</kbd> in the command
+  field). **Continue in Codex** (or **Continue in Claude**) starts a thread under the other provider with this one's
   history (see [Threads](user-guide-threads.md#continue-in-the-other-provider)).
 - **Lineage · N running:** the thread this one was forked or continued from (**Forked from** / **Continued from**), then the threads this thread's agent delegated that are working now, with how long they have
   run. **Previous agents** lists the rest with how they ended. Click one to open it.
-- **MCP servers:** the servers the thread's latest agent process was given and what it reported for each:
+- **MCP servers:** one row with how many servers are connected (**MCP servers · 14 connected, 12 not**, or
+  **· agent stopped** once the agent ended). Only a server that needs you (**Needs sign-in**, with its **Sign in**
+  button, or **Failed**) gets a row of its own under it. Click the row for the full list: the servers the thread's
+  latest agent process was given and what it reported for each:
   **Connected**, **Starting**, **Failed** (hover for the error when the agent gave one), **Needs sign-in**,
   **Not connected** or **Cancelled**. A Claude thread lists its account's claude.ai connectors too (named like
   `claude.ai Slack`); one you never connected on claude.ai reads **Not connected**, in muted text, with no Sign in

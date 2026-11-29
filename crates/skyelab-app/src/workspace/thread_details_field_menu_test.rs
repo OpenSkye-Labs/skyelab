@@ -25,7 +25,8 @@ fn a_click_on_the_field_menus_paste_is_not_outside_the_card(cx: &mut TestAppCont
     let f = fixture(true);
     let (ws, cx) = open_workspace(&f, cx);
     let thread = project_thread(&f, &ws, cx);
-    cx.simulate_resize(size(px(1400.), px(1000.)));
+    // Too narrow for 640 px of chat beside the card: a popover.
+    cx.simulate_resize(size(px(1000.), px(1000.)));
     cx.dispatch_action(ToggleThreadDetails);
     cx.run_until_parked();
     assert!(

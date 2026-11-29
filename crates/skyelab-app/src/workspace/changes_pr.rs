@@ -42,6 +42,20 @@ impl PrSource {
 }
 
 impl ChangesView {
+    /// The tab's and the header's title: a PR's, else "Changes" (T3's short "Diff"); the thread it follows is in
+    /// [`Self::tooltip`].
+    pub fn title(&self) -> SharedString {
+        match &self.pr {
+            Some(pr) => pr.title(),
+            None => "Changes".into(),
+        }
+    }
+
+    /// What the tab's tooltip says: the thread these changes follow (none for a PR's tab).
+    pub fn tooltip(&self) -> Option<SharedString> {
+        self.pr.is_none().then(|| self.title.clone())
+    }
+
     /// A tab showing `target`'s diff; nothing on disk is watched or diffed.
     pub fn new_pr(target: Target, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let title = format!("#{}", target.number).into();

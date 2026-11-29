@@ -16,6 +16,7 @@ mod changes_open;
 mod changes_publish;
 mod changes_tree;
 mod changes_turns;
+mod chat_lane;
 mod child_slots;
 mod compare;
 mod compare_sidebar;

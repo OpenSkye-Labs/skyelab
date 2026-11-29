@@ -457,3 +457,25 @@ mod restart_session;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "mcp_not_connected_test.rs"]
 mod mcp_not_connected;
+
+#[path = "settings_reopen_test.rs"]
+mod settings_reopen;
+
+#[path = "script_form_fit_test.rs"]
+mod script_form_fit;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "details_mcp_summary_test.rs"]
+mod details_mcp_summary;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "narrow_center_test.rs"]
+mod narrow_center;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "chat_lane_test.rs"]
+mod chat_lane;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "narrow_header_toggles_test.rs"]
+mod narrow_header_toggles;

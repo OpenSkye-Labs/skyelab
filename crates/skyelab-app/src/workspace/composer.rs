@@ -187,6 +187,7 @@ impl ThreadView {
         let theme = cx.theme();
         let card = v_flex()
             .id("composer-card")
+            .debug_selector(|| "composer-card".into())
             .role(gpui::accesskit::Role::Region)
             .aria_label("Composer")
             .accessibility_id("composer")
@@ -317,7 +318,14 @@ impl ThreadView {
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_picker(window, cx))),
             )
             .children(self.render_voice(cx))
-            .child(h_flex().pl_1().gap_1().children(self.render_primary(cx)))
+            .child(
+                h_flex()
+                    .debug_selector(|| "composer-send".into())
+                    .flex_shrink_0()
+                    .pl_1()
+                    .gap_1()
+                    .children(self.render_primary(cx)),
+            )
             .into_any_element()
     }
 

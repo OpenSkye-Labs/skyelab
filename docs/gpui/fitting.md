@@ -48,3 +48,24 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   keeps `min_w_0().truncate()` as the last resort. Its hypothetical width is its content, so it wraps before it truncates.
 - **Tiles that should span a fixed-width card**: `div().grid().grid_cols(n)` spreads them evenly; `flex_wrap` leaves a
   ragged gap on the right.
+
+## Making room for a floating card (#42)
+
+- **Rows that center a `max_w` column inside `px_6` move together when their common parent gets extra `pl`/`pr`**: the
+  thread page pads the timeline and the composer area by the same `chat_lane::Lane`, so the column lands left of the
+  details card without touching each row. Pad the cached timeline's wrapper, not its rows: the cached view re-lays out
+  once per change, not per frame.
+- **Feed the lane math the page's unpadded width** (a `canvas` on the root, which padding never changes), or the
+  narrowed width moves the lane again next frame and the page oscillates. Notify only when the lane changes.
+
+## Shrink order in a row of text and a chip (#33)
+
+- **A `flex_1` item has a zero basis**: beside a content-sized chip it gets only what the chip leaves. The thread
+  header's breadcrumb (flex_1) went to 0 px while the account chip kept its width; a `min_w` measured from the folder's
+  text (`shape_line` at the row's weight, capped so the row's fixed items still fit its narrowest width) is the floor
+  that makes the chip truncate first. Inside it, the title truncates before the folder with `flex_shrink(100.)` and
+  `min_w(40)`, not `flex_1`: growing would push what follows it (a fork's source link) to the row's far end.
+- **One view in two windows needs a measurement per window**: the thread page's width is kept per `WindowId`
+  (`chat_lane::Widths`); one shared cell made each window lay out with the other's width and notify it back.
+- **Every path that opens a dock must fit it**: `fit_right_dock` ran on the toggle and on resize, but opening a tool
+  (Changes, a preview) opened the dock directly and left the page 336 px wide, under its 360 px minimum.

@@ -59,6 +59,9 @@ impl Workspace {
             settings.update(cx, |s, cx| {
                 s.return_focus = back;
                 s.set_scope(None, window, cx);
+                // T3: each open starts with an empty search, never a leftover one beside another page.
+                s.search_input
+                    .update(cx, |i, cx| i.set_value("", window, cx));
             });
             self.settings_open = true;
             crate::ui::tooltip::modal_shown(true, window, cx);
