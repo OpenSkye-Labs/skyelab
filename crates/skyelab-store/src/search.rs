@@ -143,8 +143,8 @@ impl Store {
             .into_iter()
             .map(|(thread, row)| {
                 let snippet = match row {
-                    Some(row) => Some(snippet(
-                        &plain_line(&body.query_row([row], |r| r.get::<_, String>(0))?),
+                    Some(row) => Some(match_line(
+                        &body.query_row([row], |r| r.get::<_, String>(0))?,
                         &terms,
                     )),
                     None => None,
@@ -175,6 +175,17 @@ fn find_ci(hay: &str, needle: &str) -> Option<usize> {
         let mut rest = hay[i..].chars().flat_map(char::to_lowercase);
         needle.iter().all(|c| rest.next() == Some(*c))
     })
+}
+
+/// The snippet of `body` around a term: from its plain text, or from the text as written when the term sits only
+/// where the plain text drops it (fenced code, a link target).
+fn match_line(body: &str, terms: &[String]) -> String {
+    let plain = plain_line(body);
+    if terms.iter().any(|t| find_ci(&plain, t).is_some()) {
+        snippet(&plain, terms)
+    } else {
+        snippet(body, terms)
+    }
 }
 
 /// Where `needle` starts in `hay` ignoring case, each match after the last, as byte ranges of `hay`.
