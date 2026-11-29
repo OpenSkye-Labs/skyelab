@@ -89,6 +89,8 @@ pub struct Details {
     /// A read of `stat` and `sync` only, after the folder changed on disk.
     _stat: Option<Task<()>>,
     _gh: Option<Task<()>>,
+    /// The thread page's width last frame, for the chat's lane beside this card (`chat_lane.rs`).
+    pub(in crate::workspace) page_width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]

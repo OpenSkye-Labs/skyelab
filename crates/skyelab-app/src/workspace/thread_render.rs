@@ -281,6 +281,11 @@ impl Render for ThreadView {
         let strip = self.render_subagent_strip(cx);
         let quote = self.render_quote_button(cx);
         let message_menu = self.render_message_menu(cx);
+        // The details card's lane (T3's chat canvas): the rows move over for an inline card.
+        let card = !self.is_side_chat() && super::layout::docks(window, cx).details;
+        let width = self.details.page_width.clone();
+        let lane = super::chat_lane::lane(width.get(), card);
+        let measure = super::chat_lane::measure(width, card, cx.entity_id());
         let timeline = self.quote_listeners(div(), cx);
         let theme = cx.theme();
         // T3's working row: how long the turn has run, ticking (`tick_while_working`).
@@ -307,7 +312,8 @@ impl Render for ThreadView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .px_6()
+                .pl(px(24.) + lane.start)
+                .pr(px(24.) + lane.end)
                 .child(
                     ui::EmptyState::new(match &self.thread {
                         None => format!("New thread in {project}"),
@@ -323,6 +329,8 @@ impl Render for ThreadView {
             timeline
                 .flex_1()
                 .min_h_0()
+                .pl(lane.start)
+                .pr(lane.end)
                 .relative()
                 .flex()
                 .flex_col()
@@ -391,7 +399,8 @@ impl Render for ThreadView {
                 v_flex()
                     .w_full()
                     .items_center()
-                    .px_6()
+                    .pl(px(24.) + lane.start)
+                    .pr(px(24.) + lane.end)
                     .pb_4()
                     .children(cta)
                     .children(discard_confirm)
@@ -424,6 +433,7 @@ impl Render for ThreadView {
                     .child(composer),
             )
             .children(message_menu)
+            .child(measure)
     }
 }
 

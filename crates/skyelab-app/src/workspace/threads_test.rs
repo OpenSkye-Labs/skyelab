@@ -471,3 +471,7 @@ mod details_mcp_summary;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "narrow_center_test.rs"]
 mod narrow_center;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "chat_lane_test.rs"]
+mod chat_lane;
