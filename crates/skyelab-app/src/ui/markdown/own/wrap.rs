@@ -335,8 +335,8 @@ fn next_wrap(
         .map_or(end, |b| (start + b.ix).min(end))
 }
 
-/// How much past a break at `ix` hangs on its line: up to two closing marks right after a chip's text, if a space
-/// or the end follows them, and the spaces after.
+/// How much past a break at `ix` hangs on its line: up to two closing marks, if a space or the end follows them,
+/// and the spaces after.
 fn hanging_len(items: &Items, ix: usize, end: usize) -> usize {
     let Some((_, Item::Text(t), item)) = items.over(&(ix..end)).next() else {
         return 0;
@@ -361,6 +361,22 @@ fn hanging_len(items: &Items, ix: usize, end: usize) -> usize {
         return 0;
     }
     marks + after.len() - after.trim_start_matches(' ').len()
+}
+
+/// `at` moved up to the next character start of the text it falls in. A break the wrapper finds after a line that
+/// started inside a measured chip (a chip whose text starts with a hanging mark) is off by that many bytes; where
+/// that lands inside a character the engine panics (gpui-base 0.11 inline_flow.rs:1647), ours breaks after it.
+fn on_char(items: &Items, at: usize) -> usize {
+    match items.over(&(at..at + 1)).next() {
+        Some((_, Item::Text(t), item)) => {
+            let mut local = at - item.start;
+            while !t.text.is_char_boundary(local) {
+                local += 1;
+            }
+            item.start + local
+        }
+        _ => at,
+    }
 }
 
 /// The flow's lines, as flow ranges (an empty one for an empty hard line).
@@ -437,8 +453,9 @@ pub(super) fn line_ranges(
             if end < line.end && width(&spans, start..line.end) <= wrap {
                 end = line.end;
             }
+            end = on_char(items, end);
             if end > start && end < line.end {
-                end += hanging_len(items, end, line.end);
+                end = on_char(items, end + hanging_len(items, end, line.end));
             }
             // The wrapper never breaks before a line's first piece; a line that would hold nothing takes the rest.
             if end <= start {
