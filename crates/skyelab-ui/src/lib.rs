@@ -137,7 +137,6 @@ pub use window_controls::{WindowControls, drag_area, no_drag};
 pub use window_root::window_root;
 
 use gpui::{Hsla, Pixels, Rems, px, rems};
-use std::path::Path;
 pub use theme::{ActiveTheme, Theme};
 
 /// Start-up for the UI. Our notification click handler goes after gpui-component's init: GPUI keeps only the last.
@@ -483,38 +482,10 @@ pub fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// A file a tool touches as a row shows it: relative to the thread's folder `root` when inside it (macOS's
-/// `/private/tmp` counts as `/tmp`), else [`short_path`]. A path with `..` is never shown relative: it may climb out.
-pub fn folder_path(path: &str, root: Option<&Path>, home: Option<&Path>) -> String {
-    let p = Path::new(path);
-    if p.components()
-        .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
-        return short_path(p, home);
-    }
-    // One side may carry macOS's `/private` and the other not; compare both without it.
-    let bare = |p: &Path| {
-        p.strip_prefix("/private")
-            .map_or(p.to_path_buf(), |r| Path::new("/").join(r))
-    };
-    let rest = root.and_then(|root| {
-        let rest = bare(p).strip_prefix(bare(root)).ok()?.to_path_buf();
-        (!rest.as_os_str().is_empty()).then_some(rest)
-    });
-    match rest {
-        Some(rest) => rest.display().to_string(),
-        None => short_path(p, home),
-    }
-}
-
-/// `path` with the home folder written `~`, for display only.
-pub fn short_path(path: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|h| path.strip_prefix(h).ok()) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
-    }
-}
+mod paths;
+#[cfg(test)]
+pub(crate) use paths::folder_path_on;
+pub use paths::{folder_path, short_path};
 
 mod icon;
 mod icons;
