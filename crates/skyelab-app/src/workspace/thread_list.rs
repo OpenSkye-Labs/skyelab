@@ -134,12 +134,7 @@ impl Workspace {
                     started_ms: state.started_ms.filter(|_| state.running()),
                     card: Some(std::rc::Rc::new(card)),
                     menu: super::manage::thread_menu(t),
-                    // While searching, the matched line stands in for the last reply.
-                    preview: matched
-                        .and_then(|hits| hits.get(&t.id).cloned().flatten())
-                        .or_else(|| previews.replies.get(&t.id).map(|r| preview_text(r)))
-                        .filter(|p| !p.is_empty())
-                        .map(Into::into),
+                    preview: super::thread_search::row_preview(matched, &previews.replies, t.id),
                     branch,
                     pr: t
                         .pr_url

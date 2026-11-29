@@ -327,12 +327,15 @@ impl Frame {
                 .with_highlights(combine_highlights(syntax, selected)),
             geometry: self.geometry.clone(),
         };
-        let number = row.number.unwrap_or_default();
-        let what = match row.kind {
-            LineKind::Context => format!("Line {number}"),
-            LineKind::Added => format!("Added line {number}"),
-            LineKind::Removed => format!("Removed line {number}"),
+        let kind = match row.kind {
+            LineKind::Context => "Line",
+            LineKind::Added => "Added line",
+            LineKind::Removed => "Removed line",
         };
+        // An unnumbered line (where SkyeLab can't tell its place) is read without a number, never as line 0.
+        let what = row
+            .number
+            .map_or_else(|| kind.to_owned(), |n| format!("{kind} {n}"));
         v_flex()
             .w_full()
             .when(self.breaks.binary_search(&ix).is_ok(), |d| {

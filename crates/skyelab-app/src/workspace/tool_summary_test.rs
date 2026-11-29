@@ -17,12 +17,12 @@ fn tool(input: Value) -> ToolItem {
 
 #[test]
 fn the_summary_skips_nested_lists_for_their_first_plain_value() {
-    assert_eq!(tool_summary(&tool(json!({"command": "ls crates"}))), "ls crates");
+    assert_eq!(tool_summary(&tool(json!({"command": "ls crates"})), None, None), "ls crates");
     // Real Claude's AskUserQuestion input: its row read `[` while the question waited.
     let ask = json!({"questions": [{"question": "Which color?", "header": "color",
         "options": [{"label": "red"}]}]});
-    assert_eq!(tool_summary(&tool(ask)), "Which color?");
-    assert_eq!(tool_summary(&tool(json!({"todos": []}))), "");
+    assert_eq!(tool_summary(&tool(ask), None, None), "Which color?");
+    assert_eq!(tool_summary(&tool(json!({"todos": []})), None, None), "");
 }
 
 /// A call waiting on its approval is drawn as waiting, not running; answered, or with another input, it isn't.
@@ -30,7 +30,10 @@ fn the_summary_skips_nested_lists_for_their_first_plain_value() {
 fn a_call_waits_while_its_approval_is_open() {
     use super::thread_model::{ApprovalItem, Item, Items};
     use skyelab_agent::Decision;
-    let call = tool(json!({"command": "make deploy"}));
+    let call = ToolItem {
+        name: "Bash".into(),
+        ..tool(json!({"command": "make deploy"}))
+    };
     let ask = |decision| {
         Item::Approval(ApprovalItem {
             id: "a".into(),
@@ -45,6 +48,14 @@ fn a_call_waits_while_its_approval_is_open() {
     let items = |a| Items::from(vec![Item::Prompt("go".into()), Item::Tool(call.clone()), a]);
     assert!(super::shell_card::waits(&items(ask(None)), &call));
     assert!(!super::shell_card::waits(&items(ask(Some(Decision::AllowOnce))), &call));
-    let other = tool(json!({"command": "ls"}));
-    assert!(!super::shell_card::waits(&items(ask(None)), &other));
+    let other = ToolItem {
+        name: "Bash".into(),
+        ..tool(json!({"command": "ls"}))
+    };
+    let with_other = Items::from(vec![
+        Item::Prompt("go".into()),
+        Item::Tool(other.clone()),
+        ask(None),
+    ]);
+    assert!(!super::shell_card::waits(&with_other, &other));
 }

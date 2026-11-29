@@ -4,12 +4,15 @@ use anyhow::Result;
 use rusqlite::types::Value;
 
 use crate::{Store, THREAD_COLS, Thread, thread_from_row};
+use skyelab_core::markdown::plain_line;
 
-/// A thread that matched, with the matched line of its newest matching message (none for a title-only match).
+/// A thread that matched, with the matched line of its newest matching message as plain text (none for a
+/// title-only match) and where each typed word sits in it (byte ranges, in order).
 #[derive(Debug, Clone)]
 pub struct SearchHit {
     pub thread: Thread,
     pub snippet: Option<String>,
+    pub marks: Vec<std::ops::Range<usize>>,
 }
 
 /// The most terms a query keeps, and the most characters a term keeps: each term is one SQL condition, and SQLite
@@ -140,13 +143,20 @@ impl Store {
             .into_iter()
             .map(|(thread, row)| {
                 let snippet = match row {
-                    Some(row) => Some(snippet(
+                    Some(row) => Some(match_line(
                         &body.query_row([row], |r| r.get::<_, String>(0))?,
                         &terms,
                     )),
                     None => None,
                 };
-                Ok(SearchHit { thread, snippet })
+                let marks = snippet
+                    .as_deref()
+                    .map_or_else(Vec::new, |s| marks(s, &terms));
+                Ok(SearchHit {
+                    thread,
+                    snippet,
+                    marks,
+                })
             })
             .collect()
     }
@@ -159,12 +169,59 @@ const SNIPPET_LEN: usize = 120;
 
 /// Where `needle` first appears in `hay` ignoring case, as a byte index.
 fn find_ci(hay: &str, needle: &str) -> Option<usize> {
-    let lower = |s: &str| s.chars().flat_map(char::to_lowercase).collect::<Vec<_>>();
-    let needle = lower(needle);
-    hay.char_indices().map(|(i, _)| i).find(|&i| {
-        let mut rest = hay[i..].chars().flat_map(char::to_lowercase);
-        needle.iter().all(|c| rest.next() == Some(*c))
-    })
+    find_all_ci(hay, needle).first().map(|r| r.start)
+}
+
+/// The snippet of `body` around a term: from its plain text, or from the text as written when the term sits only
+/// where the plain text drops it (fenced code, a link target).
+fn match_line(body: &str, terms: &[String]) -> String {
+    let plain = plain_line(body);
+    if terms.iter().any(|t| find_ci(&plain, t).is_some()) {
+        snippet(&plain, terms)
+    } else {
+        snippet(body, terms)
+    }
+}
+
+/// Where `needle` starts in `hay` ignoring case, each match after the last, as byte ranges of `hay`.
+fn find_all_ci(hay: &str, needle: &str) -> Vec<std::ops::Range<usize>> {
+    let needle: Vec<char> = needle.chars().flat_map(char::to_lowercase).collect();
+    let mut out: Vec<std::ops::Range<usize>> = Vec::new();
+    if needle.is_empty() {
+        return out;
+    }
+    for (i, _) in hay.char_indices() {
+        if out.last().is_some_and(|r| i < r.end) {
+            continue;
+        }
+        let mut lower = Vec::new();
+        let mut end = i;
+        for c in hay[i..].chars() {
+            lower.extend(c.to_lowercase());
+            end += c.len_utf8();
+            if lower.len() >= needle.len() {
+                break;
+            }
+        }
+        if lower.starts_with(&needle) {
+            out.push(i..end);
+        }
+    }
+    out
+}
+
+/// Every place a term sits in `snippet`, in order, overlaps merged.
+fn marks(snippet: &str, terms: &[String]) -> Vec<std::ops::Range<usize>> {
+    let mut all: Vec<_> = terms.iter().flat_map(|t| find_all_ci(snippet, t)).collect();
+    all.sort_by_key(|r| r.start);
+    let mut out: Vec<std::ops::Range<usize>> = Vec::new();
+    for r in all {
+        match out.last_mut() {
+            Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+            _ => out.push(r),
+        }
+    }
+    out
 }
 
 /// One line of `body` around the first term it holds: from a word start a little before it, whitespace collapsed,

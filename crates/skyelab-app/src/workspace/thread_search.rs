@@ -2,6 +2,7 @@
 
 use super::{Workspace, lock};
 use gpui::{AppContext as _, Context, SharedString};
+use skyelab_agent::thread_list::preview_text;
 
 impl Workspace {
     /// The thread list changed (a load, a project switch, a finished turn): run the filter's search again.
@@ -39,7 +40,7 @@ impl Workspace {
                             *hits = Some(
                                 found
                                     .into_iter()
-                                    .map(|h| (h.thread.id, h.snippet))
+                                    .map(|h| (h.thread.id, h.snippet.map(|s| (s, h.marks))))
                                     .collect(),
                             );
                         }
@@ -50,4 +51,17 @@ impl Workspace {
             });
         }));
     }
+}
+
+/// A thread row's preview: while searching, its matched line with the typed words' ranges stands in for the last
+/// reply.
+pub(super) fn row_preview(
+    hits: Option<&super::SearchHits>,
+    replies: &std::collections::HashMap<i64, String>,
+    id: i64,
+) -> Option<(SharedString, Vec<std::ops::Range<usize>>)> {
+    hits.and_then(|hits| hits.get(&id).cloned().flatten())
+        .or_else(|| replies.get(&id).map(|r| (preview_text(r), Vec::new())))
+        .filter(|(p, _)| !p.is_empty())
+        .map(|(p, marks)| (p.into(), marks))
 }
