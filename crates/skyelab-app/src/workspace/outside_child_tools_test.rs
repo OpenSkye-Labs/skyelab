@@ -16,8 +16,7 @@ fn outside_rooted_threads_get_only_local_delegation_tools(cx: &mut TestAppContex
     let store = o.rig.store.clone();
 
     // The outside thread starts a local child of its own.
-    let (err, text) = bridge.call(
-        "start_thread",
+    let (err, text) = bridge.call_in(cx, "start_thread",
         json!({"project_id": o.rig.work_a, "prompt": format!("delegate {}", o.rig.work_b)}),
     );
     assert!(!err, "{text}");
@@ -32,8 +31,8 @@ fn outside_rooted_threads_get_only_local_delegation_tools(cx: &mut TestAppContex
         .id;
 
     for thread in [outside_thread, child] {
-        let mut n = tool_count(&store, thread);
-        for call in [
+        let first = tool_count(&store, thread);
+        for (k, call) in [
             r#"mcp:browser_open:{"url":"https://example.com"}"#.to_owned(),
             r#"mcp:device_list:{}"#.to_owned(),
             r#"mcp:html_render:{"html":"<p>x</p>","title":"x"}"#.to_owned(),
@@ -41,32 +40,32 @@ fn outside_rooted_threads_get_only_local_delegation_tools(cx: &mut TestAppContex
                 r#"mcp:start_thread:{{"project_id":{},"prompt":"x","machine":"desk.example.ts.net"}}"#,
                 o.rig.work_b
             ),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let (err, text) = drive_call(&o, &mut bridge, thread, outside_thread, &call, cx);
             assert!(!err, "thread {thread}: sending {call} failed: {text}");
-            let (err, text) = wait_result(cx, &store, thread, n);
+            let (err, text) = wait_result(cx, &store, thread, first + k);
             assert!(
                 err && text.contains("not available"),
                 "thread {thread}: {call}: {text}"
             );
-            n += 1;
         }
     }
 
     // After a stop and a resume, the outside thread is still limited.
-    let (err, text) = bridge.call("stop_thread", json!({"thread_id": outside_thread}));
+    let (err, text) = bridge.call_in(cx, "stop_thread", json!({"thread_id": outside_thread}));
     assert!(!err, "{text}");
-    o.ws.update_in(cx, |ws, window, cx| {
-        ws.resume_thread_for_test(outside_thread, window, cx)
-    });
-    wait_until(cx, "resumed", |_| {
+    wait_until(cx, "stopped", |_| {
         store
             .lock()
             .expect("lock")
             .thread(outside_thread)
             .expect("read")
-            .is_some_and(|t| skyelab_core::delegation::is_live(&t.status))
+            .is_some_and(|t| !skyelab_core::delegation::is_live(&t.status))
     });
+    // A prompt to the stopped thread resumes it, as the user's would.
     let n = tool_count(&store, outside_thread);
     super::delegation_test::send(
         &o.ws
@@ -75,6 +74,14 @@ fn outside_rooted_threads_get_only_local_delegation_tools(cx: &mut TestAppContex
         r#"mcp:browser_open:{"url":"https://example.com"}"#,
         cx,
     );
+    wait_until(cx, "resumed", |_| {
+        store
+            .lock()
+            .expect("lock")
+            .thread(outside_thread)
+            .expect("read")
+            .is_some_and(|t| skyelab_core::delegation::is_live(&t.status))
+    });
     let (err, text) = wait_result(cx, &store, outside_thread, n);
     assert!(
         err && text.contains("not available"),
@@ -100,9 +107,9 @@ fn drive_call(
     cx: &mut gpui::VisualTestContext,
 ) -> (bool, String) {
     if thread == outside_thread {
-        let (err, text) = bridge.call("wait_thread", json!({"thread_id": thread, "timeout_s": 30}));
+        let (err, text) = bridge.call_in(cx, "wait_thread", json!({"thread_id": thread, "timeout_s": 30}));
         assert!(!err, "{text}");
-        return bridge.call("send_message", json!({"thread_id": thread, "text": call}));
+        return bridge.call_in(cx, "send_message", json!({"thread_id": thread, "text": call}));
     }
     let view =
         o.ws.read_with(cx, |ws, cx| ws.open_view(thread, cx))

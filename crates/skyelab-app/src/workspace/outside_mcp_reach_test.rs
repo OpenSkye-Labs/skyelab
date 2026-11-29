@@ -15,23 +15,34 @@ fn a_client_reaches_only_its_own_threads(cx: &mut TestAppContext) {
     let (mut a, mut b) = (o.bridge(Some(&mine)), o.bridge(Some(&theirs)));
     o.approve(&mine, cx);
     o.approve(&theirs, cx);
-    let (_, text) = a.call(
-        "start_thread",
+    let (_, text) = a.call_in(cx, "start_thread",
         json!({"project_id": o.rig.work_a, "prompt": "mine"}),
     );
     let my_thread = started(&text);
-    let (_, text) = b.call(
-        "start_thread",
+    let (_, text) = b.call_in(cx, "start_thread",
         json!({"project_id": o.rig.work_b, "prompt": "theirs"}),
     );
     let their_thread = started(&text);
     // The user's own thread in a work project.
-    let user_thread = super::delegation_test::thread_id(
-        &super::delegation_test::start(&o.ws, o.rig.work_a, "my own", cx),
-        cx,
-    );
+    let work_a = std::fs::canonicalize(o.rig._home.path())
+        .expect("home")
+        .join("work-a");
+    let user_thread = o
+        .rig
+        .store
+        .lock()
+        .expect("lock")
+        .create_thread(&skyelab_store::NewThread {
+            project_id: o.rig.work_a,
+            title: "my own",
+            cwd: &work_a,
+            account_id: "work",
+            status: "idle",
+        })
+        .expect("thread")
+        .id;
 
-    let (err, text) = a.call("list_threads", json!({}));
+    let (err, text) = a.call_in(cx, "list_threads", json!({}));
     assert!(!err, "{text}");
     let ids: Vec<i64> = serde_json::from_str::<Value>(&text).expect("json")["threads"]
         .as_array()
@@ -50,7 +61,7 @@ fn a_client_reaches_only_its_own_threads(cx: &mut TestAppContext) {
             ("interrupt_thread", json!({"thread_id": other})),
             ("stop_thread", json!({"thread_id": other})),
         ] {
-            let (err, text) = a.call(tool, args);
+            let (err, text) = a.call_in(cx, tool, args);
             assert!(
                 err && text.contains(&format!("no thread {other} you started")),
                 "{tool}: {text}"
@@ -61,29 +72,27 @@ fn a_client_reaches_only_its_own_threads(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn wait_interrupt_stop_and_full_access(cx: &mut TestAppContext) {
-    let (o, cx) = open("fake-claude-delegate.sh", cx);
+    let (o, cx) = open("fake-claude.sh", cx);
     let id = o.connect_app("Claude Code", "work", cx);
     let mut a = o.bridge(Some(&id));
     o.approve(&id, cx);
 
     // A finished turn: wait says done, with the turn's result.
-    let (_, text) = a.call(
-        "start_thread",
+    let (_, text) = a.call_in(cx, "start_thread",
         json!({"project_id": o.rig.work_a, "prompt": "quick"}),
     );
     let quick = started(&text);
-    let (err, text) = a.call("wait_thread", json!({"thread_id": quick, "timeout_s": 45}));
+    let (err, text) = a.call_in(cx, "wait_thread", json!({"thread_id": quick, "timeout_s": 45}));
     assert!(!err, "{text}");
     let v: Value = serde_json::from_str(&text).expect("json");
     assert_eq!(v["done"], json!(true), "{text}");
     assert!(v.get("turn").is_some(), "{text}");
-    let (err, text) = a.call("wait_thread", json!({"thread_id": quick, "timeout_s": 46}));
+    let (err, text) = a.call_in(cx, "wait_thread", json!({"thread_id": quick, "timeout_s": 46}));
     assert!(err && text.contains("45"), "{text}");
 
     // A turn that never ends: interrupt ends it.
-    let (_, text) = a.call(
-        "start_thread",
-        json!({"project_id": o.rig.work_a, "prompt": "hold"}),
+    let (_, text) = a.call_in(cx, "start_thread",
+        json!({"project_id": o.rig.work_a, "prompt": "hang"}),
     );
     let held = started(&text);
     let store = o.rig.store.clone();
@@ -95,7 +104,7 @@ fn wait_interrupt_stop_and_full_access(cx: &mut TestAppContext) {
             .expect("read")
             .is_some_and(|t| t.status == "running")
     });
-    let (err, text) = a.call("interrupt_thread", json!({"thread_id": held}));
+    let (err, text) = a.call_in(cx, "interrupt_thread", json!({"thread_id": held}));
     assert!(!err, "{text}");
     wait_until(cx, "the turn ended", |_| {
         store
@@ -110,11 +119,11 @@ fn wait_interrupt_stop_and_full_access(cx: &mut TestAppContext) {
     o.ws.update(cx, |ws, cx| {
         ws.set_thread_mode_for_test(held, skyelab_agent::Mode::Bypass, cx)
     });
-    let (err, text) = a.call("send_message", json!({"thread_id": held, "text": "go on"}));
+    let (err, text) = a.call_in(cx, "send_message", json!({"thread_id": held, "text": "go on"}));
     assert!(err && text.contains("Full access"), "{text}");
 
     // Stop ends the agent.
-    let (err, text) = a.call("stop_thread", json!({"thread_id": held}));
+    let (err, text) = a.call_in(cx, "stop_thread", json!({"thread_id": held}));
     assert!(!err, "{text}");
     wait_until(cx, "stopped", |_| {
         store

@@ -7,7 +7,7 @@ use serde_json::json;
 
 #[gpui::test]
 fn the_token_is_never_logged_or_shown(cx: &mut TestAppContext) {
-    let log = skyelab_core::debug::capture_for_test();
+    skyelab_core::debug::set_enabled(true);
     let (o, cx) = open("fake-claude.sh", cx);
     let id = o.connect_app("Claude Code", "work", cx);
     let token =
@@ -19,14 +19,14 @@ fn the_token_is_never_logged_or_shown(cx: &mut TestAppContext) {
     );
 
     let mut bridge = o.bridge(Some(&id));
-    let _ = bridge.call("list_projects", json!({})); // waiting
+    let _ = bridge.call_in(cx, "list_projects", json!({})); // waiting
     o.approve(&id, cx);
-    let _ = bridge.call("list_projects", json!({}));
-    let _ = bridge.call("browser_open", json!({"url": "https://example.com"})); // refused
+    let _ = bridge.call_in(cx, "list_projects", json!({}));
+    let _ = bridge.call_in(cx, "browser_open", json!({"url": "https://example.com"})); // refused
     o.revoke(&id, cx);
-    let _ = bridge.call("list_projects", json!({})); // revoked
+    let _ = bridge.call_in(cx, "list_projects", json!({})); // revoked
 
-    let logged = log.text();
+    let logged = format!("{:?}", skyelab_core::debug::recent(10_000));
     assert!(
         logged.contains("list_projects"),
         "tool names are logged: {logged}"

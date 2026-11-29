@@ -75,6 +75,14 @@ pub enum OrchCall {
     ChildRecorded { parent: i64 },
     /// The machines this agent may delegate to.
     Machines { reply: Reply<Vec<Value>> },
+    /// A start, send, interrupt or stop from an app outside SkyeLab (`outside_mcp`).
+    Outside {
+        client: skyelab_core::outside_clients::OutsideClient,
+        op: super::outside_mcp::OutsideOp,
+        reply: Reply<Value>,
+    },
+    /// A waiting outside client said hello: the user may be asked now.
+    OutsideHello { id: String, reported: String },
 }
 
 #[path = "delegate_out.rs"]
@@ -103,6 +111,7 @@ pub fn install(
         config: Mutex::new(config),
         calls,
         not_linked: Mutex::default(),
+        outside: cx.try_global::<super::outside_mcp::OutsideLive>().cloned(),
     });
     let server = Arc::new(Server::start(run_dir, host.clone())?);
     cx.set_global(Orchestration {
@@ -123,14 +132,16 @@ pub fn set_config(cx: &App, config: &AccountsConfig) {
 }
 
 pub struct AppHost {
-    store: SharedStore,
+    pub(super) store: SharedStore,
     config: Mutex<AccountsConfig>,
-    calls: flume::Sender<OrchCall>,
+    pub(super) calls: flume::Sender<OrchCall>,
+    /// Apps outside SkyeLab, when this app keeps settings.
+    pub(super) outside: Option<super::outside_mcp::OutsideLive>,
     /// (machine, account) pairs refused for want of a delegation link there, until a call passes.
     not_linked: Mutex<std::collections::HashSet<(String, String)>>,
 }
 
-fn ask<T>(
+pub(super) fn ask<T>(
     calls: &flume::Sender<OrchCall>,
     make: impl FnOnce(Reply<T>) -> OrchCall,
 ) -> Result<T, String> {
@@ -145,14 +156,23 @@ fn ask<T>(
 }
 
 impl AppHost {
-    fn config(&self) -> Result<AccountsConfig, String> {
+    /// Calls waiting on the UI thread.
+    #[cfg(test)]
+    pub(super) fn queued(&self) -> usize {
+        self.calls.len()
+    }
+
+    pub(super) fn config(&self) -> Result<AccountsConfig, String> {
         self.config
             .lock()
             .map(|c| c.clone())
             .map_err(|_| "accounts are unavailable".to_owned())
     }
 
-    fn store<T>(&self, f: impl FnOnce(&skyelab_store::Store) -> Result<T>) -> Result<T, String> {
+    pub(super) fn store<T>(
+        &self,
+        f: impl FnOnce(&skyelab_store::Store) -> Result<T>,
+    ) -> Result<T, String> {
         let store = lock(&self.store).map_err(|e| e.to_string())?;
         f(&store).map_err(|e| format!("{e:#}"))
     }
@@ -296,6 +316,42 @@ impl Host for AppHost {
         self.call_granted(caller, tool, &|| true)
     }
 
+    fn limited(&self, caller: &Caller) -> bool {
+        self.outside_rooted(caller.thread_id)
+    }
+
+    fn outside_hash(&self, id: &str) -> Option<String> {
+        self.client(id).map(|c| c.token_hash)
+    }
+
+    fn outside_state(&self, id: &str) -> skyelab_agent::mcp::OutsideState {
+        self.state_of(id)
+    }
+
+    fn outside_hello(&self, id: &str, client_info: &Value) {
+        let reported = match (
+            client_info["name"].as_str(),
+            client_info["version"].as_str(),
+        ) {
+            (Some(n), Some(v)) => format!("{n} {v}"),
+            (Some(n), None) => n.to_owned(),
+            _ => String::new(),
+        };
+        let _ = self.calls.send(OrchCall::OutsideHello {
+            id: id.to_owned(),
+            reported: reported.chars().take(128).collect(),
+        });
+    }
+
+    fn call_outside(
+        &self,
+        id: &str,
+        tool: Tool,
+        granted: &dyn Fn() -> bool,
+    ) -> Result<Value, String> {
+        self.outside_call(id, tool, granted)
+    }
+
     fn call_granted(
         &self,
         caller: &Caller,
@@ -389,6 +445,9 @@ impl Host for AppHost {
                 reply,
             }),
             Tool::ListMachines => self.machines(caller),
+            Tool::ListThreads { .. } | Tool::InterruptThread { .. } | Tool::StopThread { .. } => {
+                Err("that tool is for apps outside SkyeLab".into())
+            }
             Tool::Remote { machine, tool } => self.remote(caller, &me, &machine, *tool, granted),
             Tool::WaitThread {
                 thread_id,

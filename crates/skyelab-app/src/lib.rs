@@ -25,8 +25,8 @@ use skyelab_core::{AccountsConfig, AppSettings};
 #[cfg(test)]
 use startup::store_path;
 use startup::{
-    MCP_PROXY_FLAG, agent_bin, claim_instance, device_key, load_accounts, open_store,
-    orchestration, seed_dev_accounts, tailnet, window_options,
+    MCP_BRIDGE_ARG, MCP_PROXY_FLAG, agent_bin, claim_instance, device_key, load_accounts,
+    open_store, orchestration, seed_dev_accounts, tailnet, window_options,
 };
 use std::sync::{Arc, Mutex};
 
@@ -116,6 +116,17 @@ pub fn run() {
     {
         if let Err(e) = skyelab_agent::mcp::proxy_main() {
             eprintln!("skyelab --mcp-proxy: {e:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == MCP_BRIDGE_ARG)
+    {
+        let rest: Vec<String> = std::env::args().skip(2).collect();
+        if let Err(e) = skyelab_agent::mcp::bridge::bridge_main(&rest) {
+            eprintln!("skyelab mcp: {e:#}");
             std::process::exit(1);
         }
         return;
@@ -236,6 +247,12 @@ pub fn run() {
                 "claude",
             ),
         };
+        if let (Some(settings), Some(data)) = (
+            AppSettings::default_path(),
+            skyelab_core::outside_clients::data_dir(),
+        ) {
+            workspace::outside_mcp::set_paths(&settings, &data, cx);
+        }
         let orchestrate = orchestration(cx, backend.store.clone(), config.clone());
         // The last frame when it still shows on a connected display, else most of the primary display.
         workspace::thread_extras::prefs::install(AppSettings::default_path(), cx);

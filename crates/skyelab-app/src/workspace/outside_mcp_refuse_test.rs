@@ -12,7 +12,7 @@ fn unknown_or_missing_clients_get_clear_errors_and_no_prompt(cx: &mut TestAppCon
     let before = std::fs::read_to_string(&o.settings).unwrap_or_default();
 
     let mut none = o.bridge(None);
-    let (err, text) = none.call("list_projects", json!({}));
+    let (err, text) = none.call_in(cx, "list_projects", json!({}));
     assert!(
         err && text.contains("--client") && text.contains("Connected apps"),
         "{text}"
@@ -20,7 +20,7 @@ fn unknown_or_missing_clients_get_clear_errors_and_no_prompt(cx: &mut TestAppCon
 
     let made_up = "skyc_0123456789abcdef";
     let mut unknown = o.bridge(Some(made_up));
-    let (err, text) = unknown.call("list_projects", json!({}));
+    let (err, text) = unknown.call_in(cx, "list_projects", json!({}));
     assert!(err && text.contains("Connected apps"), "{text}");
     assert!(o.prompt(cx).is_none(), "a made-up id raised a prompt");
     assert_eq!(
@@ -33,15 +33,16 @@ fn unknown_or_missing_clients_get_clear_errors_and_no_prompt(cx: &mut TestAppCon
     let id = o.connect_app("Claude Code", "work", cx);
     std::fs::remove_file(o.data.join("outside").join(format!("{id}.token"))).expect("rm");
     let mut lost = o.bridge(Some(&id));
-    let (err, text) = lost.call("list_projects", json!({}));
+    let (err, text) = lost.call_in(cx, "list_projects", json!({}));
     assert!(
         err && text.contains("token") && text.contains("Connected apps"),
         "{text}"
     );
 
     // No SkyeLab running: an empty runs root.
+    let other = o.connect_app("Codex", "work", cx);
     let empty = o.rig._home.path().join("no-app");
-    let mut alone = Outside::bridge_at(&empty.join("run"), &empty, &id);
-    let (err, text) = alone.call("list_projects", json!({}));
+    let mut alone = Outside::bridge_at(&empty.join("run"), &o.data, &other);
+    let (err, text) = alone.call_in(cx, "list_projects", json!({}));
     assert!(err && text.contains("isn't running"), "{text}");
 }

@@ -46,7 +46,8 @@ pub(super) fn open<'a>(
     };
     let (store, cfg) = (rig.store.clone(), config.clone());
     let (settings_at, data_at) = (settings.clone(), data.clone());
-    let run = runs.join(std::process::id().to_string());
+    // The bridge runs in this process and skips its own pid, so the run dir takes a live pid that isn't ours.
+    let run = runs.join(std::os::unix::process::parent_id().to_string());
     let calls = cx.update(|cx| {
         gpui_component::init(cx);
         crate::settings::init(cx);
@@ -63,19 +64,21 @@ pub(super) fn open<'a>(
             .join(bin),
     };
     cx.update(|cx| set_hub(None, Some(calls), cx));
-    let (ws, cx) = cx.add_window_view(|window, cx| {
-        let mut ws = Workspace::new(
-            home.clone(),
-            Some(accounts),
-            config,
-            None,
-            backend,
-            window,
-            cx,
-        );
-        ws.claim_hub(window, cx);
-        ws
+    // Built as every real window is (a window root over the cached workspace), so dialogs can open.
+    let mut made = None;
+    let window = cx.add_window(|window, cx| {
+        let ws = cx.new(|cx| {
+            let mut ws = Workspace::new(home.clone(), Some(accounts), config, None, backend, window, cx);
+            ws.claim_hub(window, cx);
+            window.focus(&ws.focus, cx);
+            ws
+        });
+        made = Some(ws.clone());
+        let shell = cx.new(|_| super::cached_workspace::CachedWorkspace(ws.into(), false));
+        crate::ui::window_root(shell.into(), window, cx)
     });
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let ws = made.expect("the window was built");
     cx.run_until_parked();
     wait_until(cx, "projects loaded", |cx| {
         ws.read_with(cx, |ws, _| ws.projects.len() == 4)
@@ -179,9 +182,37 @@ impl Bridge {
         serde_json::from_str(&line).unwrap_or_else(|e| panic!("bad answer {line:?}: {e}"))
     }
 
-    /// A tool call: (is_error, its text).
-    pub fn call(&mut self, tool: &str, args: Value) -> (bool, String) {
+    /// A tool call from a thread that isn't the test's (it blocks): (is_error, its text).
+    pub fn call_blocking(&mut self, tool: &str, args: Value) -> (bool, String) {
         let answer = self.request("tools/call", json!({"name": tool, "arguments": args}));
+        tool_answer(&answer)
+    }
+
+    /// A tool call from the test thread, which keeps running the app (starts and sends need its UI thread).
+    pub fn call_in(&mut self, cx: &mut VisualTestContext, tool: &str, args: Value) -> (bool, String) {
+        self.next += 1;
+        let msg = json!({"jsonrpc": "2.0", "id": self.next, "method": "tools/call",
+                         "params": {"name": tool, "arguments": args}});
+        writeln!(self.writer, "{msg}").expect("send");
+        self.reader
+            .get_ref()
+            .set_read_timeout(Some(std::time::Duration::from_millis(20)))
+            .expect("timeout");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+        let mut line = String::new();
+        while !line.ends_with('\n') {
+            assert!(std::time::Instant::now() < deadline, "no answer to {tool}");
+            let _ = self.reader.read_line(&mut line);
+            cx.run_until_parked();
+        }
+        self.reader.get_ref().set_read_timeout(None).expect("timeout");
+        let answer: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("bad answer {line:?}: {e}"));
+        tool_answer(&answer)
+    }
+}
+
+fn tool_answer(answer: &Value) -> (bool, String) {
+    {
         let result = &answer["result"];
         let text = result["content"][0]["text"]
             .as_str()
@@ -189,17 +220,8 @@ impl Bridge {
             .to_owned();
         (result["isError"].as_bool().unwrap_or(true), text)
     }
-
-    pub fn tool_names(&mut self) -> Vec<String> {
-        let answer = self.request("tools/list", json!({}));
-        answer["result"]["tools"]
-            .as_array()
-            .expect("tools")
-            .iter()
-            .filter_map(|t| t["name"].as_str().map(str::to_owned))
-            .collect()
-    }
 }
+
 
 /// Blocks until an outside call sits on the UI thread's queue, without running the UI thread meanwhile.
 pub(super) fn wait_until_queued(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {

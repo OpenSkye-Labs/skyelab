@@ -187,10 +187,7 @@ fn endpoint(run: &Path, pid: u32, owner: &Owner) -> Option<PathBuf> {
     } else {
         let dir = address.parent()?;
         dir == run
-            || (dir
-                .file_name()?
-                .to_str()?
-                .starts_with(&format!("skyelab-{pid}-"))
+            || (dir.file_name()?.to_str()?.starts_with("skyelab-")
                 && std::fs::symlink_metadata(dir)
                     .is_ok_and(|m| m.is_dir() && owner.private(&m, 0o700)))
     };

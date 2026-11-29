@@ -13,10 +13,9 @@ fn an_outside_client_works_only_once_approved_and_only_in_its_account(cx: &mut T
     let mut bridge = o.bridge(Some(&id));
 
     // 1: made but not approved: every call waits, the prompt names the client, nothing starts.
-    let (err, text) = bridge.call("list_projects", json!({}));
+    let (err, text) = bridge.call_in(cx, "list_projects", json!({}));
     assert!(err && text.contains("approval"), "{text}");
-    let (err, text) = bridge.call(
-        "start_thread",
+    let (err, text) = bridge.call_in(cx, "start_thread",
         json!({"project_id": o.rig.work_a, "prompt": "hi"}),
     );
     assert!(err && text.contains("approval"), "{text}");
@@ -34,15 +33,14 @@ fn an_outside_client_works_only_once_approved_and_only_in_its_account(cx: &mut T
 
     // 2: approved for work: only work's projects, and a start runs under work's config dir.
     o.approve(&id, cx);
-    let (err, text) = bridge.call("list_projects", json!({}));
+    let (err, text) = bridge.call_in(cx, "list_projects", json!({}));
     assert!(!err, "{text}");
     assert!(text.contains("work-a") && text.contains("work-b"), "{text}");
     assert!(
         !text.contains("personal") && !text.contains("loose"),
         "{text}"
     );
-    let (err, text) = bridge.call(
-        "start_thread",
+    let (err, text) = bridge.call_in(cx, "start_thread",
         json!({"project_id": o.rig.work_a, "prompt": "write the docs"}),
     );
     assert!(!err, "{text}");
@@ -70,13 +68,11 @@ fn an_outside_client_works_only_once_approved_and_only_in_its_account(cx: &mut T
     );
 
     // 3: unbound and other-account projects are refused, and no row is made.
-    let (err, text) = bridge.call(
-        "start_thread",
+    let (err, text) = bridge.call_in(cx, "start_thread",
         json!({"project_id": o.rig.unbound, "prompt": "x"}),
     );
     assert!(err && text.contains("never picks"), "{text}");
-    let (err, text) = bridge.call(
-        "start_thread",
+    let (err, text) = bridge.call_in(cx, "start_thread",
         json!({"project_id": o.rig.personal, "prompt": "x"}),
     );
     assert!(err && text.contains("another account"), "{text}");

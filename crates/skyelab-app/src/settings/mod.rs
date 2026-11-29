@@ -452,6 +452,7 @@ pub(crate) use accounts::provider_mark;
 mod appearance;
 mod bindings;
 mod codex_models;
+mod connected_apps;
 pub(crate) use codex_models::KnownCodexModels;
 mod general;
 mod keys;

@@ -135,6 +135,12 @@ impl Workspace {
                     view.update(cx, |v, cx| v.load_details(cx));
                 }
             }
+            OrchCall::Outside { client, op, reply } => {
+                self.outside_op(client, op, reply, window, cx)
+            }
+            OrchCall::OutsideHello { id, reported } => {
+                self.outside_hello(&id, &reported, window, cx)
+            }
             OrchCall::Machines { reply } => {
                 let _ = reply.send(Ok(self.delegation_machines(cx)));
             }
@@ -346,7 +352,12 @@ pub(super) fn row_result(view: &ThreadView) -> Option<Result<i64, String>> {
     match (&view.thread, view.starting) {
         (Some(t), _) => Some(Ok(t.id)),
         (None, false) => Some(Err(match &view.error {
-            Some(e) if e.contains("running children") || e.contains("working here") => {
+            Some(e)
+                if e.contains("running children")
+                    || e.contains("working here")
+                    || e.contains("threads working")
+                    || e.contains("no longer allows this app") =>
+            {
                 e.to_string()
             }
             _ => "the thread couldn't be created; its tab says why".to_owned(),
