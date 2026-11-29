@@ -21,22 +21,24 @@ impl ChangesView {
     }
 }
 
-/// The tracked changes "nothing ticked" commits.
+/// How many tracked changes "nothing ticked" commits.
 pub(super) fn tracked(c: &Changes) -> usize {
-    c.pending.difference(&c.untracked).count()
+    c.uncommitted.saturating_sub(c.untracked.len())
 }
 
-/// The files ticked by default: the listed ones the thread changed that have something to commit; without a
-/// checkpoint to tell, the tracked changes. Never an untracked file the thread didn't make.
+/// The files ticked by default: the listed ones the thread changed that have something to commit, an untracked one
+/// only when the thread made it. With no checkpoint, the tracked changes; with one that couldn't be read, none.
 pub(super) fn default_ticks(c: &Changes) -> HashSet<PathBuf> {
+    let tick = |p: &PathBuf| match &c.thread_paths {
+        Some(_) if c.untracked.contains(p) => c.thread_added.contains(p),
+        Some(thread) => thread.contains(p),
+        None if c.checkpoints.is_empty() => !c.untracked.contains(p),
+        None => false,
+    };
     c.files
         .iter()
         .map(|f| &f.path)
-        .filter(|p| c.pending.contains(*p))
-        .filter(|p| match &c.thread_paths {
-            Some(thread) => thread.contains(*p),
-            None => !c.untracked.contains(*p),
-        })
+        .filter(|p| c.pending.contains(*p) && tick(p))
         .cloned()
         .collect()
 }

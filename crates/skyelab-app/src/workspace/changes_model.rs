@@ -58,8 +58,10 @@ pub struct Changes {
     /// untracked ones among them.
     pub pending: BTreeSet<PathBuf>,
     pub untracked: BTreeSet<PathBuf>,
-    /// Working tree only: what changed since the thread's first checkpoint (`None` without one).
+    /// Working tree only: what changed since the thread's first checkpoint (`None` when that can't be read), and
+    /// which of those are new since.
     pub thread_paths: Option<BTreeSet<PathBuf>>,
+    pub thread_added: BTreeSet<PathBuf>,
 }
 
 /// What the Changes tab compares: the working tree (against `HEAD` or the worktree base), or a thread's
@@ -97,10 +99,13 @@ pub fn load_scope(
     let mut changes = match scope {
         Scope::Working => {
             let mut c = load_with(dir, base, ignore_ws)?;
-            if let (Ok(from), Some(now)) = (tree_of(0), &c.tree) {
-                c.thread_paths = skyelab_git::tree_changes(dir, &from, now)
-                    .ok()
-                    .map(BTreeSet::from_iter);
+            if let (Ok(from), Some(now)) = (tree_of(0), &c.tree)
+                && let Ok(changes) = skyelab_git::tree_changes(dir, &from, now)
+            {
+                c.thread_added = (changes.iter().filter(|(_, added)| *added))
+                    .map(|(p, _)| p.clone())
+                    .collect();
+                c.thread_paths = Some(changes.into_iter().map(|(p, _)| p).collect());
             }
             c
         }
@@ -185,10 +190,11 @@ fn load_with(dir: &Path, base: Option<&str>, ignore_ws: bool) -> Result<Changes>
     let mut entries = diff_entries(diffs, &mut lines_left);
     let mut budget = MAX_UNTRACKED_TOTAL;
     let status = skyelab_git::status(dir)?;
-    // What Commit all would commit: every change under the project folder (a folder inside a bigger repo commits
-    // only itself), even one the base diff doesn't list (a committed file deleted again).
-    let folder = dir.strip_prefix(&root).unwrap_or(Path::new(""));
-    let inside = |p: &&Path| p.starts_with(folder);
+    // What Commit can take: every change under the project folder (a folder inside a bigger repo commits only
+    // itself), even one the base diff doesn't list (a committed file deleted again). git's root is a real path.
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_owned());
+    let folder = (real(dir).strip_prefix(real(&root)).map(Path::to_owned)).unwrap_or_default();
+    let inside = |p: &&Path| p.starts_with(&folder);
     let uncommitted = status.changed_paths().into_iter().filter(inside).count();
     let renamed = status.staged.iter().chain(&status.unstaged);
     let pending: BTreeSet<PathBuf> = (status.changed_paths().into_iter())

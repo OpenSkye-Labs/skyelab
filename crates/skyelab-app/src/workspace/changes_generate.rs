@@ -144,7 +144,15 @@ impl ChangesView {
             return;
         };
         let bins = Bins::new(claude, cx);
-        let paths = self.picked_paths();
+        let paths = match (what, self.picked_paths()) {
+            (_, Some(paths)) => paths,
+            (Gen::Commit, None) => {
+                self.publish_error = Some("Tick the files to commit first.".into());
+                cx.notify();
+                return;
+            }
+            (_, None) => Vec::new(),
+        };
         let accounts_file = cx.try_global::<super::AccountsFile>().map(|f| f.0.clone());
         let before = self.field_text(what, cx);
         self.generating = Some(what);

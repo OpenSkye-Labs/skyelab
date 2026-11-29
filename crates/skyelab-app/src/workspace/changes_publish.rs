@@ -178,14 +178,22 @@ impl ChangesView {
             .as_ref()
             .map(|c| (self.selected.is_empty() && tracked(c) == 0, c.tree.clone()))
             .unwrap_or((true, None));
-        let paths = self.picked_paths();
+        let paths = self.picked_paths().filter(|_| !nothing);
+        // Nothing ticked with untracked files around: an explicit list of the tracked ones, which git can't use to
+        // conclude a merge (`commit` refuses it).
+        let tracked_only =
+            self.selected.is_empty() && paths.as_ref().is_some_and(|p| !p.is_empty());
         self.run(
             false,
             window,
             cx,
             move |t, _| {
-                if nothing {
-                    bail!("nothing to commit: tick the files to commit");
+                let paths = paths.context("nothing to commit: tick the files to commit")?;
+                if tracked_only && let Some(op) = skyelab_git::operation_in_progress(&t.dir)? {
+                    bail!(
+                        "a {op} is in progress, and Commit leaves untracked files out, which can't conclude it: \
+                         move or ignore the untracked files (or commit in a terminal), then commit"
+                    );
                 }
                 let tree = tree.context(
                     "the files were changing while the Changes tab loaded; refresh it, then commit",
@@ -220,21 +228,23 @@ impl ChangesView {
     /// The ticked files' paths. A ticked rename takes its old path along, so the deletion lands in the same commit.
     /// Nothing ticked is the tracked changes: every change (empty paths, which `commit` only does while the tree is
     /// exactly the one shown) when nothing is untracked, else each tracked path, so no untracked file goes in unticked.
-    pub(super) fn picked_paths(&self) -> Vec<PathBuf> {
-        let Some(c) = self.changes.as_ref() else {
-            return Vec::new();
-        };
+    /// `None` when only untracked files changed: empty paths would mean every file.
+    pub(super) fn picked_paths(&self) -> Option<Vec<PathBuf>> {
+        let c = self.changes.as_ref()?;
         if self.selected.is_empty() {
-            return match c.untracked.is_empty() {
-                true => Vec::new(),
-                false => c.pending.difference(&c.untracked).cloned().collect(),
+            return match (tracked(c), c.untracked.is_empty()) {
+                (_, true) => Some(Vec::new()),
+                (0, false) => None,
+                (_, false) => Some(c.pending.difference(&c.untracked).cloned().collect()),
             };
         }
-        c.files
-            .iter()
-            .filter(|f| self.selected.contains(&f.path))
-            .flat_map(|f| std::iter::once(f.path.clone()).chain(f.old_path.clone()))
-            .collect()
+        Some(
+            c.files
+                .iter()
+                .filter(|f| self.selected.contains(&f.path))
+                .flat_map(|f| std::iter::once(f.path.clone()).chain(f.old_path.clone()))
+                .collect(),
+        )
     }
 
     /// A tick the user changed: the ticks stop following the thread's files until the next commit.
@@ -246,7 +256,6 @@ impl ChangesView {
         cx.notify();
     }
 
-    /// What the Commit button says now.
     pub(super) fn commit_button_label(&self) -> String {
         match &self.changes {
             None if self.error.is_none() => "Loading…".to_string(),

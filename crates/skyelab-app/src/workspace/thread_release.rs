@@ -84,7 +84,6 @@ impl ThreadView {
             && !self.holds_background_work()
     }
 
-    /// The live agent still runs work of its own between turns ([`holds_work`] over its rows).
     pub(in crate::workspace) fn holds_background_work(&self) -> bool {
         self.session.is_some()
             && holds_work(self.items.get(self.release.from..).unwrap_or_default())

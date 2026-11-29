@@ -62,6 +62,12 @@ mod branch_picker_turn_test;
 mod changes_default_ticks_test;
 #[cfg(test)]
 mod commit_label_untracked_test;
+#[cfg(all(test, unix))]
+mod changes_merge_untracked_test;
+#[cfg(test)]
+mod changes_ticks_unknown_tree_test;
+#[cfg(all(test, unix))]
+mod changes_generate_untracked_test;
 #[cfg(test)]
 mod commit_snapshot_test;
 #[cfg(all(test, unix))]

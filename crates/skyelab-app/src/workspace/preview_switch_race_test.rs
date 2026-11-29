@@ -1,4 +1,5 @@
-use super::*;
+//! A disk check started for one file never reloads into the next file the preview shows.
+
 use crate::workspace::worktree_thread_test::{fixture, open_thread_with};
 
 #[gpui::test]

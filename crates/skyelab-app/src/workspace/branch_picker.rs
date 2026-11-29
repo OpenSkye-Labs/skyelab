@@ -28,8 +28,10 @@ pub struct BranchPicker {
     pub(super) branches: Branches,
     pub(super) query: Entity<TextInput>,
     pub(super) error: Option<SharedString>,
-    /// The error is a refusal while the agent works: the picker offers Stop in place.
+    /// The error is a refusal while the agent works: the picker offers Stop in place, for the turn when
+    /// `refused_turn`, else for the agent's background work.
     pub(super) offers_stop: bool,
+    refused_turn: bool,
     /// A switch the uncommitted changes held back: the branch, and the status the user is asked about.
     pub(super) dirty: Option<(String, Status)>,
     /// The working tree's snapshot when `dirty` was shown, so a confirm also catches edits to the same files.
@@ -71,6 +73,7 @@ impl BranchPicker {
             query,
             error: None,
             offers_stop: false,
+            refused_turn: false,
             dirty: None,
             shown_tree: None,
             base: None,
@@ -153,33 +156,32 @@ impl BranchPicker {
     /// The folder's checkout must not change under the agent's live work: a running turn, or work it runs between
     /// turns (a background command, a subagent, an open approval). A plain idle agent runs nothing.
     fn refuse_while_running(&mut self, cx: &mut Context<Self>) -> bool {
-        let refusal = self.owner.upgrade().and_then(|o| {
+        let (turn, background) = self.owner.upgrade().map_or((false, false), |o| {
             let o = o.read(cx);
-            if o.working() {
-                Some("Stop the turn before switching branches.")
-            } else if o.holds_background_work() {
-                Some(
-                    "The agent's background work is still running. Stop the agent before switching branches.",
-                )
-            } else {
-                None
-            }
+            (o.working(), o.holds_background_work())
         });
-        self.offers_stop = refusal.is_some();
-        if let Some(refusal) = refusal {
-            self.error = Some(refusal.into());
-            cx.notify();
-        }
-        self.offers_stop
+        (self.offers_stop, self.refused_turn) = (turn || background, turn);
+        let refusal = match (turn, background) {
+            (true, _) => "Stop the turn before switching branches.",
+            (false, true) => {
+                "The agent's background work is still running. Stop the agent before switching branches."
+            }
+            (false, false) => return false,
+        };
+        self.error = Some(refusal.into());
+        cx.notify();
+        true
     }
 
-    /// The refusal's Stop: ends the turn (the agent stays), or the agent with its background work.
+    /// The refusal's Stop, for what it refused: the turn (the agent stays; one still starting is stopped), or the agent
+    /// with its background work. Nothing when that already ended by itself.
     pub(super) fn stop_turn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let turn = self.refused_turn;
         if let Some(owner) = self.owner.upgrade() {
             owner.update(cx, |t, cx| {
-                if t.working() {
+                if turn && t.turn_running() {
                     t.interrupt(&super::thread::Interrupt, window, cx)
-                } else {
+                } else if (turn && t.working()) || (!turn && t.holds_background_work()) {
                     t.stop(&super::thread::Stop, window, cx)
                 }
             });
@@ -289,9 +291,10 @@ impl Render for BranchPicker {
         let theme = cx.theme();
         let typed = self.query.read(cx).value().trim().to_owned();
         let picks_base = self.picks_base(cx);
-        let stop_label = match self.owner.upgrade().is_some_and(|o| o.read(cx).working()) {
-            true => "Stop turn",
-            false => "Stop agent",
+        let stop_label = if self.refused_turn {
+            "Stop turn"
+        } else {
+            "Stop agent"
         };
         let needle = typed.to_lowercase();
         let rows: Vec<String> = self
