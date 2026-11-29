@@ -57,3 +57,9 @@ A wide table that must share the width:
 | Second | Table |
 |---|---|
 | rows of two tables | never share hover |
+
+HTML blocks continue the flow around them:
+
+<div><h3>A heading first in HTML</h3><p>after it</p></div>
+
+A markdown paragraph after it shows where the HTML left off.
