@@ -56,7 +56,7 @@ mod mac {
             std::process::exit(2);
         });
         gpui_platform::application().run(move |cx| {
-            gpui_component::init(cx);
+            skyelab_ui::bind_keys(cx);
             cx.spawn(async move |cx| {
                 let mut code = 0;
                 for private in [false, true] {
