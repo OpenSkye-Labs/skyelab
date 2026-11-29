@@ -40,6 +40,9 @@ pub fn commit(
         ));
     }
     let root = repo_root(dir)?;
+    // Picked paths are files: a pathspec that also names a folder (a deleted file now a folder of untracked files)
+    // takes only the entry of that exact path.
+    let picked = !paths.is_empty();
     // Commit all from a project inside a bigger repo commits that folder only, never the rest of the repo.
     let folder: Vec<PathBuf>;
     let paths = match (paths.is_empty(), folder_in_repo(dir, &root)) {
@@ -93,13 +96,22 @@ pub fn commit(
             args
         };
         // A staged deletion or a rename's old path is gone from the reviewed tree: removing it records that.
-        let stale = indexed(&root, &index, &under(&["ls-files", "-z"]), None)?;
-        let wanted = indexed(
+        let mut stale = indexed(&root, &index, &under(&["ls-files", "-z"]), None)?;
+        let mut wanted = indexed(
             &root,
             &index,
             &under(&["ls-tree", "-r", "-z", "--full-tree", &tree]),
             None,
         )?;
+        if picked {
+            stale = only_named(&stale, &names, |r| r);
+            // An ls-tree record is `<mode> <type> <id>\t<path>`.
+            wanted = only_named(&wanted, &names, |r| {
+                r.iter()
+                    .position(|b| *b == b'\t')
+                    .map_or(r, |t| &r[t + 1..])
+            });
+        }
         if stale.is_empty() && wanted.is_empty() {
             return Err(invalid(
                 "nothing to commit: none of these files exists any more",
@@ -188,6 +200,11 @@ fn catch_up_index(root: &Path, names: &[String], all: bool) -> Result<()> {
     git(root, &reset).map(drop)
 }
 
+/// The merge, cherry-pick, revert or rebase in progress in `dir`'s repo, which only a commit of every change concludes.
+pub fn operation_in_progress(dir: &Path) -> Result<Option<&'static str>> {
+    in_progress(&repo_root(dir)?)
+}
+
 /// The operation a partial commit would break: git refuses `commit -- <paths>` during a merge, cherry-pick or rebase,
 /// and a revert in progress gets the same caution.
 fn in_progress(root: &Path) -> Result<Option<&'static str>> {
@@ -210,6 +227,18 @@ fn in_progress(root: &Path) -> Result<Option<&'static str>> {
         }
     }
     Ok(None)
+}
+
+/// The NUL-terminated `records` whose path (`path_of`) is one of `names` exactly.
+fn only_named(records: &[u8], names: &[String], path_of: fn(&[u8]) -> &[u8]) -> Vec<u8> {
+    let mut kept = Vec::new();
+    for record in records.split(|b| *b == 0).filter(|r| !r.is_empty()) {
+        if names.iter().any(|n| n.as_bytes() == path_of(record)) {
+            kept.extend_from_slice(record);
+            kept.push(0);
+        }
+    }
+    kept
 }
 
 /// git on `root` with hooks off and `index` as its index.
@@ -294,6 +323,31 @@ fn head(root: &Path) -> Result<Option<String>> {
         .status
         .success()
         .then(|| lossy(&out.stdout).trim().to_owned()))
+}
+
+/// Each path (repo-root relative) that differs between trees `from` and `to` of `dir`'s repo, with whether `from`
+/// lacked it (added since).
+pub fn tree_changes(dir: &Path, from: &str, to: &str) -> Result<Vec<(PathBuf, bool)>> {
+    let root = repo_root(dir)?;
+    let out = git(
+        &root,
+        &[
+            "diff-tree",
+            "-r",
+            "-z",
+            "--name-status",
+            "--no-renames",
+            from,
+            to,
+        ],
+    )?;
+    let fields: Vec<&[u8]> = out.split(|b| *b == 0).collect();
+    Ok(fields
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[status, path]| (PathBuf::from(lossy(path)), *status == b"A"))
+        .collect())
 }
 
 /// The paths that differ between commit (or tree) `from` (`None`: nothing) and `to`.

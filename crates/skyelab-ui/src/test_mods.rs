@@ -197,6 +197,8 @@ mod code_editor_find_test;
 #[cfg(test)]
 mod code_editor_large_test;
 #[cfg(test)]
+mod code_editor_reload_test;
+#[cfg(test)]
 mod code_editor_a11y_test;
 #[cfg(test)]
 mod code_editor_caps_test;
