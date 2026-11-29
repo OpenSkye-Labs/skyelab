@@ -69,6 +69,20 @@ mod text_area_passed_keys_test;
 #[cfg(test)]
 mod text_area_scroll_test;
 #[cfg(test)]
+mod text_area_tokens_harness;
+#[cfg(test)]
+mod text_area_tokens_ime_test;
+#[cfg(test)]
+mod text_area_tokens_look_test;
+#[cfg(test)]
+mod text_area_tokens_parity_test;
+#[cfg(test)]
+mod text_area_tokens_passed_keys_test;
+#[cfg(test)]
+mod text_area_tokens_test;
+#[cfg(test)]
+mod text_tokens_api_test;
+#[cfg(test)]
 mod text_edit_tests;
 #[cfg(test)]
 mod text_field_clear_focus_test;
@@ -150,3 +164,13 @@ mod text_area_click_wrap_test;
 mod text_area_a11y_trailing_break_test;
 #[cfg(test)]
 mod text_area_flex_test;
+#[cfg(test)]
+mod text_input_paste_hook_test;
+#[cfg(test)]
+mod text_input_read_only_test;
+#[cfg(test)]
+mod text_input_rebind_test;
+#[cfg(test)]
+mod text_input_paste_hook_reentry_test;
+#[cfg(test)]
+mod text_tokens_review_test;

@@ -30,7 +30,10 @@ pub struct TextField {
     aria_id: Option<SharedString>,
     cleanable: bool,
     disabled: bool,
+    read_only: bool,
     invalid: bool,
+    paste_hook: Option<super::text_input_tokens::PasteHook>,
+    token_renderer: Option<super::text_tokens::TokenRenderer>,
 }
 
 impl TextField {
@@ -45,7 +48,10 @@ impl TextField {
             aria_id: None,
             cleanable: false,
             disabled: false,
+            read_only: false,
             invalid: false,
+            paste_hook: None,
+            token_renderer: None,
         }
     }
 
@@ -112,6 +118,32 @@ impl TextField {
         self
     }
 
+    /// The user can't change the text (the program still can); it looks, focuses, selects and copies as usual.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    /// Sees each paste first (keys or the menu); returning `true` takes it, so nothing is inserted.
+    pub fn on_paste(
+        mut self,
+        hook: impl Fn(&gpui::ClipboardItem, &mut Window, &mut App) -> bool + 'static,
+    ) -> Self {
+        self.paste_hook = Some(std::rc::Rc::new(hook));
+        self
+    }
+
+    /// Draws each inline token of a multi-line field.
+    pub fn token<E: IntoElement>(
+        mut self,
+        render: impl Fn(&super::TokenContext, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.token_renderer = Some(std::rc::Rc::new(move |t, window, cx| {
+            render(t, window, cx).into_any_element()
+        }));
+        self
+    }
+
     /// Marks the field as containing an invalid value (border switches to `theme.danger`).
     pub fn invalid(mut self, invalid: bool) -> Self {
         self.invalid = invalid;
@@ -128,7 +160,10 @@ impl RenderOnce for TextField {
             state.frame.label = label;
             state.frame.accessibility_id = id;
             state.frame.disabled = disabled;
+            state.frame.read_only = self.read_only;
             state.frame.size = self.size;
+            state.frame.paste_hook = self.paste_hook;
+            state.frame.token_renderer = self.token_renderer;
         });
         if self.state.read(cx).is_multi_line() && self.chrome == Chrome::Field {
             return area_frame(self.state, focused, disabled, cx).into_any_element();
