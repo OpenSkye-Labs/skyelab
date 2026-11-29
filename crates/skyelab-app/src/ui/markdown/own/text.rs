@@ -1,0 +1,303 @@
+//! One leaf's text (a paragraph, a heading, a code block): `StyledText` with a run per mark, find marks painted behind
+//! the glyphs they cover, and links that show a pointer and open on click.
+
+use gpui::{
+    App, Bounds, ClickEvent, CursorStyle, Element, ElementId, GlobalElementId, HighlightStyle,
+    Hitbox, HitboxBehavior, Hsla, InspectorElementId, LayoutId, MouseButton, MouseClickEvent,
+    MouseDownEvent, MouseUpEvent, Pixels, SharedString, StyledText, TextLayout, TextRun, TextStyle,
+    Window, point,
+};
+use std::ops::Range;
+use std::rc::Rc;
+use std::sync::Arc;
+
+pub(crate) type LinkFn = Arc<dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App)>;
+
+/// A highlight over a range of the text, and the font family it is set in when it names one (inline code).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Run {
+    pub style: HighlightStyle,
+    pub family: Option<SharedString>,
+}
+
+pub(super) struct Text {
+    text: SharedString,
+    runs: Vec<(Range<usize>, Run)>,
+    links: Rc<Vec<(Range<usize>, SharedString)>>,
+    backgrounds: Vec<(Range<usize>, Hsla)>,
+    on_link: Option<LinkFn>,
+    styled: StyledText,
+}
+
+impl Text {
+    pub fn new(text: SharedString, runs: Vec<(Range<usize>, Run)>) -> Self {
+        Self {
+            styled: StyledText::new(text.clone()),
+            text,
+            runs,
+            links: Rc::default(),
+            backgrounds: Vec::new(),
+            on_link: None,
+        }
+    }
+
+    pub fn links(
+        mut self,
+        links: Vec<(Range<usize>, SharedString)>,
+        on_link: Option<LinkFn>,
+    ) -> Self {
+        self.links = Rc::new(links);
+        self.on_link = on_link;
+        self
+    }
+
+    pub fn backgrounds(mut self, backgrounds: Vec<(Range<usize>, Hsla)>) -> Self {
+        self.backgrounds = backgrounds;
+        self
+    }
+
+    /// Paints each find mark behind the text of its range, row by row.
+    fn paint_backgrounds(&self, layout: &TextLayout, window: &mut Window) {
+        let glyphs = glyph_boxes(layout);
+        let origin = layout.bounds().origin;
+        let line_height = layout.line_height();
+        for (range, color) in &self.backgrounds {
+            for (row, left, right) in range_boxes(&glyphs, range.clone()) {
+                window.paint_quad(gpui::fill(
+                    Bounds::from_corners(
+                        point(origin.x + left, origin.y + line_height * row as f32),
+                        point(origin.x + right, origin.y + line_height * (row + 1) as f32),
+                    ),
+                    *color,
+                ));
+            }
+        }
+    }
+}
+
+/// The text runs for `len` bytes: each highlight refines `base` over its range.
+pub(super) fn text_runs(
+    len: usize,
+    base: &TextStyle,
+    runs: &[(Range<usize>, Run)],
+) -> Vec<TextRun> {
+    let mut out = Vec::with_capacity(runs.len() * 2 + 1);
+    let mut ix = 0;
+    for (range, run) in runs {
+        if ix < range.start {
+            out.push(base.clone().to_run(range.start - ix));
+        }
+        let mut text_run = base.clone().highlight(run.style).to_run(range.len());
+        if let Some(family) = &run.family {
+            text_run.font.family = family.clone();
+        }
+        out.push(text_run);
+        ix = range.end;
+    }
+    if ix < len {
+        out.push(base.to_run(len - ix));
+    }
+    out
+}
+
+fn link_at(
+    layout: &TextLayout,
+    links: &[(Range<usize>, SharedString)],
+    at: gpui::Point<Pixels>,
+) -> Option<SharedString> {
+    let offset = layout.index_for_position(at).ok()?;
+    links
+        .iter()
+        .find(|(r, _)| r.contains(&offset))
+        .map(|(_, url)| url.clone())
+}
+
+impl Element for Text {
+    type RequestLayoutState = ();
+    type PrepaintState = Hitbox;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let runs = text_runs(self.text.len(), &window.text_style(), &self.runs);
+        self.styled = StyledText::new(self.text.clone()).with_runs(runs);
+        let (layout, _) = self.styled.request_layout(id, inspector, window, cx);
+        (layout, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Hitbox {
+        self.styled
+            .prepaint(id, inspector, bounds, &mut (), window, cx);
+        window.insert_hitbox(bounds, HitboxBehavior::Normal)
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        hitbox: &mut Hitbox,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let layout = self.styled.layout().clone();
+        if !self.backgrounds.is_empty() {
+            self.paint_backgrounds(&layout, window);
+        }
+        let _ = layout.paint_background(window, cx);
+        let _ = layout.paint_foreground(window, cx);
+        if self.links.is_empty() {
+            return;
+        }
+        // Only text under the pointer reads where it is, so a moving pointer redraws nothing else.
+        if hitbox.is_hovered(window)
+            && link_at(&layout, &self.links, window.mouse_position()).is_some()
+        {
+            window.set_cursor_style(CursorStyle::PointingHand, hitbox);
+        }
+        let (links, hitbox, on_link) = (self.links.clone(), hitbox.clone(), self.on_link.clone());
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+            if !phase.bubble() || !hitbox.is_hovered(window) {
+                return;
+            }
+            let Some(url) = link_at(&layout, &links, event.position) else {
+                return;
+            };
+            cx.stop_propagation();
+            let click = ClickEvent::Mouse(MouseClickEvent {
+                down: MouseDownEvent {
+                    button: event.button,
+                    position: event.position,
+                    modifiers: event.modifiers,
+                    click_count: event.click_count,
+                    first_mouse: false,
+                },
+                up: event.clone(),
+            });
+            match &on_link {
+                Some(on_link) => on_link(&url, &click, window, cx),
+                None if matches!(event.button, MouseButton::Left | MouseButton::Middle) => {
+                    cx.open_url(&url)
+                }
+                None => {}
+            }
+        });
+    }
+}
+
+/// Where one glyph paints: the text it draws, its row and horizontal extent from the text's origin.
+struct GlyphBox {
+    text: Range<usize>,
+    row: usize,
+    left: Pixels,
+    right: Pixels,
+}
+
+/// Every glyph of `layout`, sorted by the text it draws; a glyph reaches to the next one on its row, or the row's end.
+fn glyph_boxes(layout: &TextLayout) -> Vec<GlyphBox> {
+    let mut boxes = Vec::new();
+    let (mut row, mut line_start) = (0, 0);
+    for line in layout.line_layouts() {
+        let unwrapped = &line.unwrapped_layout;
+        let glyphs: Vec<_> = unwrapped
+            .runs
+            .iter()
+            .flat_map(|r| r.glyphs.iter())
+            .collect();
+        let run_starts: Vec<usize> = unwrapped
+            .runs
+            .iter()
+            .scan(0, |at, r| {
+                let start = *at;
+                *at += r.glyphs.len();
+                Some(start)
+            })
+            .collect();
+        let row_starts = line
+            .wrap_boundaries
+            .iter()
+            .map(|b| run_starts[b.run_ix] + b.glyph_ix);
+        let first = boxes.len();
+        let mut from = 0;
+        for (in_line, to) in row_starts.chain([glyphs.len()]).enumerate() {
+            let start_x = if in_line == 0 {
+                Pixels::ZERO
+            } else {
+                glyphs[from].position.x
+            };
+            let end_x = glyphs.get(to).map_or(unwrapped.width, |g| g.position.x);
+            for ix in from..to {
+                let right = if ix + 1 < to {
+                    glyphs[ix + 1].position.x
+                } else {
+                    end_x
+                };
+                boxes.push(GlyphBox {
+                    text: line_start + glyphs[ix].index..line_start + glyphs[ix].index,
+                    row: row + in_line,
+                    left: glyphs[ix].position.x - start_x,
+                    right: right - start_x,
+                });
+            }
+            from = to;
+        }
+        let mine = &mut boxes[first..];
+        mine.sort_by_key(|g| g.text.start);
+        let line_end = line_start + line.len();
+        for ix in 0..mine.len() {
+            let start = mine[ix].text.start;
+            mine[ix].text.end = mine[ix + 1..]
+                .iter()
+                .map(|g| g.text.start)
+                .find(|next| *next > start)
+                .unwrap_or(line_end);
+        }
+        row += line.wrap_boundaries.len() + 1;
+        line_start = line_end + 1;
+    }
+    boxes
+}
+
+/// The boxes behind `range`: every glyph drawing some of it, joined where they touch on a row.
+fn range_boxes(glyphs: &[GlyphBox], range: Range<usize>) -> Vec<(usize, Pixels, Pixels)> {
+    let first = glyphs.partition_point(|g| g.text.end <= range.start);
+    let mut hits: Vec<_> = glyphs[first..]
+        .iter()
+        .take_while(|g| g.text.start < range.end)
+        .map(|g| (g.row, g.left, g.right))
+        .collect();
+    hits.sort_by(|a, b| {
+        (a.0, a.1)
+            .partial_cmp(&(b.0, b.1))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut out: Vec<(usize, Pixels, Pixels)> = Vec::with_capacity(hits.len());
+    for (row, left, right) in hits {
+        match out.last_mut() {
+            Some(last) if last.0 == row && left <= last.2 => last.2 = last.2.max(right),
+            _ => out.push((row, left, right)),
+        }
+    }
+    out
+}

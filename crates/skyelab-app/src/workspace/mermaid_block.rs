@@ -13,10 +13,36 @@ use gpui::{AnyElement, App, ObjectFit, SharedString, Window, div, img, prelude::
 
 /// The markdown block renderer for [`super::mermaid::NODE`] nodes.
 pub(super) fn render(node: &MarkdownNode, window: &mut Window, cx: &mut App) -> AnyElement {
-    let Some(block) = node.data::<Block>() else {
-        return div().into_any_element();
-    };
-    let at = node.source_range().map_or(0, |r| r.start);
+    match node.data::<Block>() {
+        Some(block) => card(
+            block,
+            node.source_range().map_or(0, |r| r.start),
+            window,
+            cx,
+        ),
+        None => div().into_any_element(),
+    }
+}
+
+/// [`render`] for our markdown drawing (`ui::markdown::own`).
+pub(super) fn render_own(
+    node: &crate::ui::markdown::own::MarkdownNode,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    match node.data::<Block>() {
+        Some(block) => card(
+            block,
+            node.source_range().map_or(0, |r| r.start),
+            window,
+            cx,
+        ),
+        None => div().into_any_element(),
+    }
+}
+
+/// The card of `block`, whose fence starts at `at` in the reply's source.
+fn card(block: &Block, at: usize, window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = cx.theme();
     let palette = Palette::new(
         // Opaque, as the card looks on the page: edge labels paint it over the lines.
