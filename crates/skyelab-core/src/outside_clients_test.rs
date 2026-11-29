@@ -107,20 +107,26 @@ fn the_list_is_capped_approved_removed_and_pruned() {
 
 #[test]
 fn a_target_must_be_bound_to_the_clients_account() {
+    // Real absolute folders (`/code/x` has no drive on Windows, and a relative path never resolves).
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = std::fs::canonicalize(tmp.path()).expect("canonical");
+    for d in ["work/app", "me", "loose"] {
+        std::fs::create_dir_all(root.join(d)).expect("mkdir");
+    }
     let config = AccountsConfig {
         accounts: vec![account("work"), account("me")],
         bindings: vec![
-            Binding::new(PathBuf::from("/code/work"), "work".into()),
-            Binding::new(PathBuf::from("/code/me"), "me".into()),
+            Binding::new(root.join("work"), "work".into()),
+            Binding::new(root.join("me"), "me".into()),
         ],
     };
     assert_eq!(
-        check_target(&config, "work", Path::new("/code/work/app")).map(|a| &a.id),
+        check_target(&config, "work", &root.join("work/app")).map(|a| &a.id),
         Ok(&"work".to_owned())
     );
-    let other = check_target(&config, "work", Path::new("/code/me")).expect_err("other");
+    let other = check_target(&config, "work", &root.join("me")).expect_err("other");
     assert!(other.contains("another account"), "{other}");
-    let loose = check_target(&config, "work", Path::new("/code/loose")).expect_err("unbound");
+    let loose = check_target(&config, "work", &root.join("loose")).expect_err("unbound");
     assert!(loose.contains("never picks"), "{loose}");
 }
 
