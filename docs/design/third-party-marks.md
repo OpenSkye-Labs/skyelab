@@ -1,7 +1,7 @@
 # Third-party marks
 
 SkyeLab shows four provider logos so a person can tell at a glance which provider an account runs. Third-party marks
-are the brands' own files, in `crates/skyelab-app/icons/brand/`, and are drawn only through
+are the brands' own files, in `crates/skyelab-ui/icons/brand/`, and are drawn only through
 `ui::provider_logo` (and `settings::provider_mark`, which puts one on a tile).
 
 | File | Mark | Official color | Source |

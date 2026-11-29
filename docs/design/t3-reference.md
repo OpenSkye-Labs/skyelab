@@ -154,11 +154,11 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
 
 ## 8. Mapping to GPUI
 
-- **Theme, not views.** All values in §1 live in `crates/skyelab-app/themes/skyelab.json` (gpui-component's theme
+- **Theme, not views.** All values in §1 live in `crates/skyelab-ui/themes/skyelab.json` (gpui-component's theme
   format: `background`, `sidebar.background`, `sidebar.accent.background`, `border`, `input.border`, `primary.background`,
   `ring`, `base.*`…), the default of the five families in `themes/*.json` ([brand.md](brand.md#themes)).
   `ui::themes` applies the chosen family, accent and sizes; views read `cx.theme()` only.
-- **Tokens** in `crates/skyelab-app/src/ui/mod.rs`: radii (`RADIUS_SM` 4, `RADIUS_MD` 6, `RADIUS` 8, `RADIUS_LG` 12,
+- **Tokens** in `crates/skyelab-ui/src/lib.rs`: radii (`RADIUS_SM` 4, `RADIUS_MD` 6, `RADIUS` 8, `RADIUS_LG` 12,
   `RADIUS_XL` 16), type in rems of the theme font size (`META` 12, `CODE` 13, `BODY` 14, `SECTION` 16, `PAGE` 20 at the default 14), geometry (`ROW_H` 32, `HEADER_H` 52,
   `CHAT_MAX_W` 736, `PAGE_MAX_W` 896). `ui::ink` darkens a status color for text in light themes (T3's 700 shades).
 - **Components** in `ui/components.rs`: `row` (sidebar menu row), `SectionHeader` (caption + rule + trailing control),

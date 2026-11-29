@@ -1,5 +1,5 @@
 mod debug_mode;
-mod debug_renders;
+use skyelab_ui::debug_renders;
 mod environment;
 mod keymap;
 mod login_cache;

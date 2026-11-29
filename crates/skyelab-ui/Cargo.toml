@@ -1,0 +1,44 @@
+[package]
+name = "skyelab-ui"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+description = "SkyeLab's own UI kit on GPUI: theme, controls, text input, menus, dialogs, markdown."
+
+[dependencies]
+gpui.workspace = true
+gpui-component.workspace = true
+gpui-base.workspace = true
+gpui-kit-assets.workspace = true
+syntect.workspace = true
+memchr.workspace = true
+two-face.workspace = true
+unicode-segmentation.workspace = true
+data-url.workspace = true
+unicode-linebreak.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+markdown.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+skyelab-core.workspace = true
+tracing.workspace = true
+
+[features]
+# The kit's test-only behavior (no host Reduce Motion read, a11y runs always built, render counts per test thread),
+# for other crates' tests: skyelab-app turns it on in its dev-dependencies. Never on in a normal build.
+test-support = ["gpui/test-support", "gpui-base/test-support"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+image.workspace = true
+tempfile.workspace = true
+gpui = { workspace = true, features = ["test-support"] }
+gpui-component = { workspace = true, features = ["test-support"] }
+gpui-base = { workspace = true, features = ["test-support"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_apple.workspace = true

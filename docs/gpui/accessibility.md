@@ -4,7 +4,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. Every interactive cont
 
 ## 1. Use `crate::ui` primitives first
 
-Always build controls from `crates/skyelab-app/src/ui/` ([components guide](../design/components.md)):
+Always build controls from `crates/skyelab-ui/src/` ([components guide](../design/components.md)):
 `Button`, `icon_button`, `Switch`, `Checkbox`, `SegmentedControl`, `Tabs`, `TextField`, `ui::row` / `row_surface`, `page_title`, `section_title`, `SectionHeader`, `EmptyState`, `ui::Dialog` (named by its `title`), and `ui::toast`.
 
 These primitives automatically attach `.id(...)`, semantic AccessKit `.role(...)`, `.accessibility_label(...)` / `.aria_label(...)`, state attributes (`aria_selected`, `aria_expanded`, `toggled`, `disabled`), and click handling. Drop to raw `div()` only for pure layout or custom composite widgets that explicitly wire the full accessibility contract below.
@@ -19,7 +19,7 @@ These primitives automatically attach `.id(...)`, semantic AccessKit `.role(...)
 
 - **Never fake clicks with `.on_mouse_down(...)`.** AccessKit registers `Action::Click` (`AXPress` in macOS Accessibility) only from `.on_click(...)` or `.on_a11y_action(Action::Click, ...)`. Elements driven only by mouse-down cannot be triggered by `agent-desktop click` or assistive technology.
 - **Dropdown and popover triggers:** a `ui::Button` with `.dropdown_menu(...)` (no `.on_click`) exposes `aria_expanded(open)` and registers `Action::Click` to dispatch `popover::Toggle` to its keyed `FocusHandle`, which bubbles to the `Popover` root. Custom dropdown triggers (composer or git pickers) must likewise expose `.aria_expanded(open)` and handle click actions cleanly.
-- **Dispatch only to the handle the element actually tracks.** `FocusHandle::dispatch_action` silently does nothing for a handle that isn't in the last frame's dispatch tree, and a wrapper's later `track_focus` replaces an earlier one: `settings::scroll::track_button` tracks its own handle on every `ui::Button` unless given one with `.focus(..)`, which once left the dropdown's AXPress sending `Toggle` nowhere while mouse and keyboard still worked. Pass the handle down instead of making a second one, and test the press through the same closure (`dropdown_keys_test`'s `A11yPress`).
+- **Dispatch only to the handle the element actually tracks.** `FocusHandle::dispatch_action` silently does nothing for a handle that isn't in the last frame's dispatch tree, and a wrapper's later `track_focus` replaces an earlier one: `ui::focus_scroll::track_button` tracks its own handle on every `ui::Button` unless given one with `.focus(..)`, which once left the dropdown's AXPress sending `Toggle` nowhere while mouse and keyboard still worked. Pass the handle down instead of making a second one, and test the press through the same closure (`dropdown_keys_test`'s `A11yPress`).
 
 ## 4. `Checkbox::decorative()` inside clickable rows
 

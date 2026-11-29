@@ -37,7 +37,8 @@ personal plan by mistake.
 | Crate | Holds |
 |---|---|
 | `skyelab-core` | accounts/bindings, app settings, domain types, the markdown model (`markdown`); no GPUI, no async runtime |
-| `skyelab-app` | GPUI desktop client (binary `skyelab`) |
+| `skyelab-app` | GPUI desktop client (binary `skyelab`); reaches the kit as `crate::ui::` (`src/ui/mod.rs` re-exports it and adds the UI Gallery) |
+| `skyelab-ui` | SkyeLab's own UI kit on GPUI: theme families, controls, text input, menus, dialogs, dock, markdown, selection; its own `clippy.toml` bans gpui-component's replaced controls; a `test-support` feature for other crates' tests |
 | `skyelab-agent` | launching Claude Code, Codex, and Cursor sessions under the bound account; one event stream for all; resume; SkyeLab's MCP server for orchestration |
 | `skyelab-store` | SQLite persistence: projects, threads, thread events (sync API, no GPUI) |
 | `skyelab-git` | worktrees, status, structured diff (shells out to `git`) |

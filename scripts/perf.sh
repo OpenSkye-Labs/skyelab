@@ -35,7 +35,9 @@ if [ -n "${PERF_BIN:-}" ]; then
   cargo build -q --profile profiling -p skyelab-app --example perf_fixture
   bin="$PERF_BIN"
 else
-  cargo build -q --profile profiling -p skyelab-app ${features[@]+"${features[@]}"} --bin skyelab --example perf_fixture
+  # Two builds: one cargo call would unify the example's dev-dependency features (skyelab-ui/test-support) into the app.
+  cargo build -q --profile profiling -p skyelab-app ${features[@]+"${features[@]}"} --bin skyelab
+  cargo build -q --profile profiling -p skyelab-app --example perf_fixture
   bin="$here/target/profiling/skyelab"
 fi
 

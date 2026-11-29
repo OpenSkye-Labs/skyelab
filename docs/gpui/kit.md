@@ -1,9 +1,24 @@
 # GPUI rules: SkyeLab's own UI kit
 
-Part of [docs/gpui.md](../gpui.md). SkyeLab draws every control from its own kit in `crates/skyelab-app/src/ui/`, which
+Part of [docs/gpui.md](../gpui.md). SkyeLab draws every control from its own kit in `crates/skyelab-ui/src/`, which
 we design and improve ourselves. gpui-component and gpui-base are on their way out, stage by stage
 (`.agent/plans/2026-11-27-own-ui-kit.md`): when one of their pieces falls short, replace it with ours rather than
 patching around it.
+
+## The kit is its own crate
+
+- `skyelab-ui` holds the kit; the app's `src/ui/mod.rs` is `pub use skyelab_ui::*;` plus what names app code (the UI
+  Gallery, `themes::ansi` for the terminal, the tests that draw Settings or read the keymap). Local items there shadow
+  the glob, which is how the app's `ui::themes` and `ui::install_theme` add to the kit's. Kit code never names the app;
+  it calls back through a global hook instead (`themes::OnShow`, which the app's `install_theme` sets).
+- **`cfg(test)` stops at the crate line:** app tests link the kit built without it. A kit branch an app test relies on
+  (`motion::follow_reduce_motion` skipping the host's Reduce Motion, a text input always building its a11y runs, the
+  test-only accessors app tests call, `debug_renders`' per-thread counts) is `cfg(any(test, feature = "test-support"))`,
+  and the app's dev-dependency turns `test-support` on. Normal builds never do. Keep a kit-only test record
+  `cfg(test)`: under the feature alone it is written and never read, a dead-code error with `-D warnings`.
+- Helpers app tests share with kit tests live in `skyelab-ui/src/test_support.rs` (`setup`, the dialog test window).
+- A new gpui-component ban goes in both crates' `clippy.toml` (clippy reads only the nearest one);
+  `kit_boundaries_test` fails when the lists differ.
 
 ## How a kit component is built
 
@@ -53,7 +68,7 @@ patching around it.
 
 - `ui::Pressable` is what presses like a button under `ui::Button`, `Switch`/`Checkbox`, `SegmentedControl`/`Tabs`
   items and the Appearance cards: role (Button unless `.role(..)`), name, a focus handle keyed under its id (or the
-  caller's, `.track_focus(..)`, which `settings::scroll::track_button` passes), a tab stop, and Enter/Space and the
+  caller's, `.track_focus(..)`, which `ui::focus_scroll::track_button` passes), a tab stop, and Enter/Space and the
   a11y Click through GPUI's own `on_click` (keyboard clicks fire on key-up). Build a new pressable control on it.
 - Disabled: no click, a left press stops at it (a row around it gets none), no hover or active style (its `hover` /
   `active` are kept apart for that; `group_hover`/`group_active` are not, so add them the same way before using
