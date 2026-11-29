@@ -88,3 +88,43 @@ fn the_input_moves_windows_with_its_history(cx: &mut TestAppContext) {
     assert!(seen.contains(&TextInputEvent::Change), "{seen:?}");
     assert_eq!(seen.last(), Some(&TextInputEvent::Blur), "{seen:?}");
 }
+
+/// The field's right-click menu held the focus when its window closed: the next window's focus is still a Focus.
+#[gpui::test]
+fn a_menu_open_in_the_closed_window_doesnt_eat_the_next_focus(cx: &mut TestAppContext) {
+    ui::button_test::setup(cx);
+    let log: Rc<RefCell<Vec<TextInputEvent>>> = Rc::default();
+    let made: Rc<RefCell<Option<Entity<TextInput>>>> = Rc::default();
+    let (out, first_log) = (made.clone(), log.clone());
+    let (_, a) = cx.add_window_view(move |window, cx| {
+        let input = cx.new(|cx| TextInput::new(window, cx).auto_grow(2, 6));
+        input.update(cx, |i, cx| i.set_value("one", window, cx));
+        *out.borrow_mut() = Some(input.clone());
+        host(input, first_log, window, cx)
+    });
+    let input = made.take().expect("made with the window");
+    a.update(|window, cx| {
+        window.activate_window();
+        window.focus(&input.focus_handle(cx), cx);
+    });
+    a.run_until_parked();
+    let at = input.read_with(a, |i, _| i.text_bounds().expect("drawn").origin);
+    a.simulate_mouse_down(at, gpui::MouseButton::Right, gpui::Modifiers::none());
+    a.simulate_mouse_up(at, gpui::MouseButton::Right, gpui::Modifiers::none());
+    a.run_until_parked();
+    a.update(|window, _| window.remove_window());
+    a.run_until_parked();
+
+    let (second, second_log) = (input.clone(), log.clone());
+    let (_, b) = cx.add_window_view(move |window, cx| {
+        second.update(cx, |i, cx| i.rebind(window, cx));
+        host(second, second_log, window, cx)
+    });
+    log.borrow_mut().clear();
+    b.update(|window, cx| {
+        window.activate_window();
+        window.focus(&input.focus_handle(cx), cx);
+    });
+    b.run_until_parked();
+    assert_eq!(log.borrow().first(), Some(&TextInputEvent::Focus));
+}

@@ -109,7 +109,7 @@ impl TextInput {
         }
     }
 
-    /// Makes it a text area: line breaks, wrapping, between `min` and `max` rows tall, then scrolling.
+    /// The focus and blur subscriptions, made in `window`.
     pub(super) fn focus_hooks(
         focus: &FocusHandle,
         window: &mut Window,
@@ -135,6 +135,7 @@ impl TextInput {
         [on_focus, on_blur]
     }
 
+    /// Makes it a text area: line breaks, wrapping, between `min` and `max` rows tall, then scrolling.
     pub fn auto_grow(mut self, min: usize, max: usize) -> Self {
         self.area = Some(Area::new(min, max));
         self
@@ -428,6 +429,17 @@ impl TextInput {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::mouse_down))
             .on_scroll(cx.listener(Self::wheel));
+        // The paste hook runs before the input's own Paste, outside its update, so it may edit the field.
+        let el = match self.frame.paste_hook.clone().filter(|_| self.is_editable()) {
+            Some(hook) => el.capture_action(move |_: &text_input_keys::Paste, window, cx| {
+                if let Some(item) = cx.read_from_clipboard()
+                    && hook(&item, window, cx)
+                {
+                    cx.stop_propagation();
+                }
+            }),
+            None => el,
+        };
         let el = text_input_keys::on_actions(el, self.is_editable(), !disabled, cx);
         let el = match &self.area {
             Some(area) => super::text_area_keys::on_actions(el, cx)

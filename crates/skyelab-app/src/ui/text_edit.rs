@@ -249,6 +249,11 @@ impl Buffer {
     /// A caret move ends the undo step being typed. A selection never ends inside a token: it grows to cover it.
     pub(super) fn select(&mut self, anchor: usize, head: usize) {
         let (anchor, head) = (self.snap(anchor), self.snap(head));
+        if anchor == head {
+            let at = self.out_of_token(head, false);
+            (self.anchor, self.head) = (at, at);
+            return self.end_step();
+        }
         let forward = anchor <= head;
         (self.anchor, self.head) = (
             self.out_of_token(anchor, forward),
@@ -354,7 +359,7 @@ impl Buffer {
         // A composition cancelled back to what it replaced is nothing to undo.
         if self
             .undo
-            .pop_if(|s| s.intent == Intent::Compose && s.removed == s.inserted)
+            .pop_if(|s| s.intent == Intent::Compose && s.removed == s.inserted && s.gone.is_empty())
             .is_some()
         {
             self.joinable = false;

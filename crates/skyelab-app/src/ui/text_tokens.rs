@@ -169,7 +169,7 @@ impl TokenContext {
         self.line_height
     }
 
-    /// The row's whole width: the token is never drawn wider.
+    /// The row's width when the token is placed (no limit while it is first measured): it is never drawn wider.
     pub fn available_width(&self) -> Pixels {
         self.available_width
     }
@@ -189,13 +189,17 @@ pub(super) fn out_of(spans: &[TokenSpan], offset: usize, left: bool) -> usize {
     }
 }
 
-/// `range` grown to whole tokens.
+/// `range` grown to whole tokens; an empty one inside a token moves to its end.
 pub(super) fn grown(spans: &[TokenSpan], range: Range<usize>) -> Range<usize> {
+    if range.is_empty() {
+        let at = out_of(spans, range.start, false);
+        return at..at;
+    }
     out_of(spans, range.start, true)..out_of(spans, range.end, false)
 }
 
-/// The tokens after `range` (bytes, grown to whole tokens) is replaced by `len` bytes: the ones it covers go, the
-/// ones after it shift. Returns the ones that went, relative to `range.start`.
+/// `range` of the text is replaced by `len` bytes: the tokens it touches go and the ones after it shift. Returns the
+/// ones that went whole (relative to `range.start`); one only cut (an undo replaying an edit) is simply dropped.
 pub(super) fn edit(spans: &mut Vec<TokenSpan>, range: &Range<usize>, len: usize) -> Vec<TokenSpan> {
     let mut gone = Vec::new();
     spans.retain_mut(|s| {
@@ -205,10 +209,12 @@ pub(super) fn edit(spans: &mut Vec<TokenSpan>, range: &Range<usize>, len: usize)
             s.range = s.range.start - range.len() + len..s.range.end - range.len() + len;
             true
         } else {
-            gone.push(TokenSpan {
-                range: s.range.start - range.start..s.range.end - range.start,
-                token: s.token.clone(),
-            });
+            if range.start <= s.range.start && s.range.end <= range.end {
+                gone.push(TokenSpan {
+                    range: s.range.start - range.start..s.range.end - range.start,
+                    token: s.token.clone(),
+                });
+            }
             false
         }
     });

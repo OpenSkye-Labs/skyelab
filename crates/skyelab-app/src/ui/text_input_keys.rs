@@ -265,11 +265,6 @@ pub(super) fn on_actions(
             let Some(item) = cx.read_from_clipboard() else {
                 return;
             };
-            if let Some(hook) = this.frame.paste_hook.clone()
-                && hook(&item, window, cx)
-            {
-                return;
-            }
             if let Some(text) = item.text()
                 && !text.is_empty()
             {

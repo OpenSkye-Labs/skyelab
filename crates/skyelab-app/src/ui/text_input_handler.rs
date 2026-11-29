@@ -46,14 +46,11 @@ impl EntityInputHandler for TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.is_editable() {
-            return;
-        }
         let swallowed = self
             .area
             .as_mut()
             .map(|a| std::mem::take(&mut a.swallow_newline));
-        if swallowed == Some(true) && matches!(text, "\n" | "\r" | "\r\n") {
+        if !self.is_editable() || swallowed == Some(true) && matches!(text, "\n" | "\r" | "\r\n") {
             return;
         }
         let range = self.target(range);

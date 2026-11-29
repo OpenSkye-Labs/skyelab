@@ -78,7 +78,7 @@ impl TextInput {
         self.program_edit(range, text.as_ref(), window, cx);
     }
 
-    /// The program inserts `text` at the caret, leaving any selection's other end alone.
+    /// The program inserts `text` at the caret (the selection's moving end); the caret ends after it.
     pub fn insert(&mut self, text: impl AsRef<str>, window: &mut Window, cx: &mut Context<Self>) {
         let at = self.buffer.head();
         self.program_edit(at..at, text.as_ref(), window, cx);
@@ -105,7 +105,7 @@ impl TextInput {
     pub fn rebind(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focus = self.focus.clone();
         self.focus_hooks = Self::focus_hooks(&focus, window, cx);
-        self.menu = None;
+        (self.menu, self.blur_held, self.selecting) = (None, false, false);
         self.revealed = None;
         cx.notify();
     }
