@@ -4,7 +4,6 @@
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{
     BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
-    states::RawKind,
 };
 use std::cell::{Cell, RefCell};
 
@@ -18,16 +17,25 @@ const FORMATTING: [&str; 14] = [
     "a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u",
 ];
 
-/// One pass of html5ever's tokenizer (linear, no tree) over `html`, for the bounds and the plain-text fallback.
+/// One pass of html5ever's tokenizer (linear, no tree) over `html`, for the bounds and the plain-text fallback. It
+/// never switches to raw text, as the tree builder does for `<style>` or `<textarea>` (but not inside `<svg>`): text
+/// the tree builder reads as text can only count here as more tags, never fewer.
 #[derive(Default)]
 struct Scan {
     start_tags: Cell<usize>,
-    open: Cell<[usize; FORMATTING.len()]>,
+    /// Open formatting elements by name, one set per open table cell or other marker (`td`, `th`, `caption`,
+    /// `object`, ...): an end tag only closes one opened inside the same cell, and a cell's end drops its own.
+    open: RefCell<Vec<[usize; FORMATTING.len()]>>,
+    open_total: Cell<usize>,
     most_open: Cell<usize>,
     /// Inside `<script>` or `<style>`: their text is dropped.
     skipping: RefCell<Option<String>>,
     text: RefCell<String>,
 }
+
+const MARKERS: [&str; 7] = [
+    "td", "th", "caption", "applet", "marquee", "object", "template",
+];
 
 impl TokenSink for Scan {
     type Handle = ();
@@ -36,12 +44,23 @@ impl TokenSink for Scan {
         match token {
             Token::TagToken(tag) => {
                 let name = &*tag.name;
-                let mut open = self.open.get();
                 let formatting = FORMATTING.iter().position(|f| *f == name);
+                let mut open = self.open.borrow_mut();
+                if open.is_empty() {
+                    open.push([0; FORMATTING.len()]);
+                }
                 if tag.kind == TagKind::EndTag {
-                    if let Some(i) = formatting {
-                        open[i] = open[i].saturating_sub(1);
-                        self.open.set(open);
+                    if let Some(i) = formatting
+                        && let Some(cell) = open.last_mut()
+                        && cell[i] > 0
+                    {
+                        cell[i] -= 1;
+                        self.open_total.set(self.open_total.get() - 1);
+                    }
+                    if MARKERS.contains(&name) && open.len() > 1 {
+                        let cell = open.pop().unwrap_or_default();
+                        self.open_total
+                            .set(self.open_total.get() - cell.iter().sum::<usize>());
                     }
                     if self.skipping.borrow().as_deref() == Some(name) {
                         *self.skipping.borrow_mut() = None;
@@ -49,28 +68,23 @@ impl TokenSink for Scan {
                     return TokenSinkResult::Continue;
                 }
                 self.start_tags.set(self.start_tags.get() + 1);
-                if let Some(i) = formatting {
-                    open[i] += 1;
-                    self.open.set(open);
+                if let Some(i) = formatting
+                    && let Some(cell) = open.last_mut()
+                {
+                    cell[i] += 1;
+                    self.open_total.set(self.open_total.get() + 1);
                     self.most_open
-                        .set(self.most_open.get().max(open.iter().sum()));
+                        .set(self.most_open.get().max(self.open_total.get()));
                 }
-                if tag.self_closing {
-                    return TokenSinkResult::Continue;
+                // HTML ignores `/>` on these too.
+                if MARKERS.contains(&name) {
+                    open.push([0; FORMATTING.len()]);
                 }
-                let raw = match name {
-                    "script" => Some(RawKind::ScriptData),
-                    "style" | "xmp" | "iframe" | "noembed" | "noframes" | "noscript" => {
-                        Some(RawKind::Rawtext)
-                    }
-                    "title" | "textarea" => Some(RawKind::Rcdata),
-                    "plaintext" => return TokenSinkResult::Plaintext,
-                    _ => None,
-                };
+                // HTML ignores `/>` on a script or style: what follows is still its text.
                 if matches!(name, "script" | "style") {
                     *self.skipping.borrow_mut() = Some(name.to_owned());
                 }
-                raw.map_or(TokenSinkResult::Continue, TokenSinkResult::RawData)
+                TokenSinkResult::Continue
             }
             Token::CharacterTokens(chars) if self.skipping.borrow().is_none() => {
                 self.text.borrow_mut().push_str(&chars);
@@ -90,8 +104,7 @@ fn scan(html: &str) -> Scan {
     tokenizer.sink
 }
 
-/// Whether `html` is small enough for the tree builder: few enough start tags and open formatting elements. The
-/// open count only over-estimates what html5ever keeps open (it also closes them at table cells and markers).
+/// Whether `html` is small enough for the tree builder: few enough start tags and open formatting elements.
 pub(super) fn within_bounds(html: &str) -> bool {
     let s = scan(html);
     s.start_tags.get() <= MAX_START_TAGS && s.most_open.get() <= MAX_OPEN_FORMATTING
@@ -121,6 +134,19 @@ mod tests {
         assert!(!within_bounds(&reopened(33)), "33 open is not");
         let closed = format!("<p>{}</p>", "<b>x</b>".repeat(1_000));
         assert!(within_bounds(&closed), "closed ones don't count");
+        // html5ever ignores a `</b>` whose `<b>` is outside the table cell it sits in, so that `b` stays open.
+        let across_cells: String = (0..33)
+            .map(|i| format!("<b id=\"{i}\"><table><td></b></table>"))
+            .collect();
+        assert!(
+            !within_bounds(&across_cells),
+            "an end tag across a cell closes nothing"
+        );
+        let in_cells = "<table><tr><td><b>x</b></td><td><i>y</i></td></tr></table>".repeat(100);
+        assert!(
+            within_bounds(&in_cells),
+            "marks closed in their own cells don't add up"
+        );
         assert!(
             !within_bounds(&"<i>".repeat(2_049)),
             "past the start-tag cap"
