@@ -3,6 +3,7 @@
 //! isn't editable), kept until the text changes. The live agent-desktop comparison found ours gave none.
 
 use super::own::TextViewState;
+use crate::ui::text_input_a11y;
 use gpui::{AppContext as _, TestAppContext};
 use std::rc::Rc;
 
@@ -33,5 +34,27 @@ fn a_reply_s_runs_are_its_rendered_text_without_a_caret(cx: &mut TestAppContext)
         let text = s.a11y_runs(1.).run_texts().concat();
         assert_eq!(text, s.rendered_text().as_str());
         assert!(text.starts_with("Other text"), "{text:?}");
+    });
+}
+
+#[test]
+fn a_lone_carriage_return_ends_a_run_as_in_the_engine() {
+    assert_eq!(
+        text_input_a11y::read_only("a\rb\r\nc", 1.).run_texts(),
+        ["a\r", "b\r\n", "c"]
+    );
+}
+
+#[gpui::test]
+fn the_runs_go_when_no_client_reads_them(cx: &mut TestAppContext) {
+    let state = cx.new(|cx| TextViewState::markdown("Some text", cx));
+    cx.run_until_parked();
+    state.read_with(cx, |s, _| {
+        let runs = s.a11y_runs(1.);
+        s.drop_a11y_runs();
+        assert!(
+            !Rc::ptr_eq(&runs, &s.a11y_runs(1.)),
+            "made again after a drop"
+        );
     });
 }

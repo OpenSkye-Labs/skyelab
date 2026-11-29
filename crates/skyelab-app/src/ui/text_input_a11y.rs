@@ -57,7 +57,7 @@ fn capture(
     let mut starts = vec![(0, false)];
     let mut line_start = 0;
     for n in 1..=characters.len() {
-        if matches!(characters[n - 1].text.as_str(), "\n" | "\r\n") {
+        if matches!(characters[n - 1].text.as_str(), "\n" | "\r\n" | "\r") {
             starts.push((n, false));
             line_start = n;
         } else if n < characters.len() && (n - line_start) % RUN == 0 {

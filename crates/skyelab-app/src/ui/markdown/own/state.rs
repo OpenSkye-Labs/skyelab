@@ -246,6 +246,13 @@ impl TextViewState {
 
     /// The rendered text as text runs, as the engine's view gives a screen reader its body; kept until the text or
     /// the scale changes, so a long reply isn't split into characters again on every frame.
+    /// Without an accessibility client the runs aren't drawn: don't keep them.
+    pub(in crate::ui) fn drop_a11y_runs(&self) {
+        self.a11y.borrow_mut().take();
+    }
+
+    // shortcut: runs keep a String per character (the kit's input runs); the engine keeps each run's text and byte
+    // lengths, about 3 bytes a character. Slim `Runs` if a profile with VoiceOver on shows it.
     pub(in crate::ui) fn a11y_runs(&self, scale: f32) -> Rc<Runs> {
         let mut cached = self.a11y.borrow_mut();
         if let Some((text, at, runs)) = &*cached

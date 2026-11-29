@@ -127,9 +127,13 @@ impl RenderOnce for TextView {
                 s.set_parser(parser, cx);
             }
         });
-        let runs = window
-            .is_a11y_active()
-            .then(|| state.read(cx).a11y_runs(window.scale_factor()));
+        let runs = match window.is_a11y_active() {
+            true => Some(state.read(cx).a11y_runs(window.scale_factor())),
+            false => {
+                state.read(cx).drop_a11y_runs();
+                None
+            }
+        };
         div()
             .id(("own-markdown", state.entity_id()))
             .debug_selector(|| "own-markdown".into())
