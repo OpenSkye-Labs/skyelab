@@ -1,5 +1,6 @@
 //! Own UI kit, stage 6d-1, review findings: each test is the input a reviewer found to break the code editor.
 
+use super::text_area_harness::redo;
 use super::code_editor_harness::{
     Engine, Spec, box_bounds, cmd, code_lines, open, ours, selection, value,
 };
@@ -66,7 +67,7 @@ fn redo_of_a_block_indent_keeps_the_selection(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes("shift-down tab");
     vcx.run_until_parked();
     let indented = selection(&view, vcx);
-    vcx.simulate_keystrokes(&format!("{} {}", cmd("z"), cmd("shift-z")));
+    vcx.simulate_keystrokes(&format!("{} {}", cmd("z"), redo()));
     vcx.run_until_parked();
     assert_eq!(selection(&view, vcx), indented, "redo lost the selection");
 }

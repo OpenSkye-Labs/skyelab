@@ -3,6 +3,7 @@
 //! colon in Python), a level less before a closer in Python; and a bracket pair splits only for the language's own
 //! brackets (none in plain text, no parentheses in JSON).
 
+use super::text_area_harness::to_end;
 use super::code_editor_harness::cmd;
 use super::code_editor_steps::{keys, same, spec};
 use gpui::TestAppContext;
@@ -18,7 +19,7 @@ fn python_opens_after_a_colon_and_closes_before_a_closer(cx: &mut TestAppContext
             keys("down end left enter"),
             keys(cmd("z")),
             keys("down end enter"),
-            keys(cmd("down")),
+            keys(to_end()),
             keys("home right right right right enter"),
         ],
         &[],
@@ -35,9 +36,9 @@ fn json_and_text_split_only_their_own_brackets(cx: &mut TestAppContext) {
                 keys("right enter"),
                 keys("down down end left enter"),
                 keys("down down end left enter"),
-                keys(cmd("down")),
+                keys(to_end()),
                 keys("up end enter"),
-                keys(cmd("down")),
+                keys(to_end()),
                 keys("enter"),
             ],
             &[],

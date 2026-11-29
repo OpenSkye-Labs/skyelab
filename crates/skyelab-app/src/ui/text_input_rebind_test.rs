@@ -2,6 +2,7 @@
 //! another window with its text, chips, selection and undo history (the composer when its thread moves to a side
 //! chat or its owner window closes). The move runs after the old window is gone, as `thread_window::attach` does.
 
+use super::text_area_harness::redo;
 use super::text_area_harness::cmd;
 use crate::ui::{self, TextContent, TextField, TextInput, TextInputEvent, Token};
 use gpui::{
@@ -77,7 +78,7 @@ fn the_input_moves_windows_with_its_history(cx: &mut TestAppContext) {
     b.run_until_parked();
     b.simulate_keystrokes(&cmd("z"));
     assert_eq!(input.read_with(b, |i, _| i.value().to_string()), "@a one");
-    b.simulate_keystrokes(&cmd("shift-z"));
+    b.simulate_keystrokes(redo());
     assert_eq!(input.read_with(b, |i, _| i.value().to_string()), "@a onetwo");
     b.simulate_keystrokes("x");
     assert_eq!(input.read_with(b, |i, _| i.value().to_string()), "@a onetwox");

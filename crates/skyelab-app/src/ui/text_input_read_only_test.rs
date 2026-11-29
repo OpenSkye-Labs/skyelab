@@ -4,7 +4,7 @@
 //! builder each frame, so it can't be undone by a render.
 
 use super::TextInputEvent::PressEnter;
-use super::text_area_harness::{cmd, to_end};
+use super::text_area_harness::{cmd, redo, to_end};
 use super::text_area_tokens_harness::{Engine, Spec, events, open, ours, selection, value};
 use gpui::{
     ClipboardItem, Element as _, EntityInputHandler as _, Modifiers, MouseButton, MouseDownEvent,
@@ -54,7 +54,7 @@ fn the_user_cannot_edit_a_read_only_field(cx: &mut TestAppContext) {
         cmd("v"),
         format!("{} {}", cmd("a"), cmd("x")),
         cmd("z"),
-        cmd("shift-z"),
+        redo().to_owned(),
     ] {
         vcx.simulate_keystrokes(&keys);
         assert_eq!(value(&view, vcx), "hello", "after {keys}");

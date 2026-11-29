@@ -2,7 +2,8 @@
 //! reach the view around our code editor exactly when they reached it around gpui-component's, editable and
 //! read-only (a palette or dialog around an editor counts on Backspace at the start reaching it).
 
-use super::code_editor_harness::{Engine, Spec, cmd, open, passed, watch};
+use super::text_area_harness::{to_end, to_start};
+use super::code_editor_harness::{Engine, Spec, open, passed, watch};
 use super::code_editor_steps::{Step, run_step};
 use gpui::TestAppContext;
 
@@ -17,8 +18,8 @@ fn reached(
     watch(cx, &KEYS);
     let mut out = Vec::new();
     for (place, moves) in [
-        ("start", cmd("up")),
-        ("end", cmd("down")),
+        ("start", to_start().to_owned()),
+        ("end", to_end().to_owned()),
         ("pair", "home right".to_owned()),
     ] {
         for key in KEYS {

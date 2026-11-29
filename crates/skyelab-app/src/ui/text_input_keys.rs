@@ -135,6 +135,13 @@ pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
             "ctrl-shift-z" => Redo,
         ]
     });
+    // gpui-base also selects by word with Alt-Shift on Linux (`input/base/state.rs:275-278`).
+    if !mac && cfg!(target_os = "linux") {
+        keys.extend(keys![
+            "alt-shift-left" => SelectWordLeft,
+            "alt-shift-right" => SelectWordRight,
+        ]);
+    }
     keys
 }
 
