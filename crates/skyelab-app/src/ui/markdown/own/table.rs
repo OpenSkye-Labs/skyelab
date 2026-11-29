@@ -219,12 +219,7 @@ impl Draw<'_> {
     /// The widest line of a text cell, each line trimmed, each piece of one size shaped on its own.
     fn text_width(&self, cell: &Paragraph, style: &TextStyle, window: &Window) -> f32 {
         let font_size = style.font_size.to_pixels(window.rem_size());
-        let (mut text, mut runs, mut links) = (String::new(), Vec::new(), Vec::new());
-        for inline in &cell.inlines {
-            let at = text.len();
-            text.push_str(&inline.text);
-            self.inline_runs(inline, at, &mut runs, &mut links);
-        }
+        let (text, runs, _) = self.text_runs(cell);
         let mut widest = 0f32;
         let mut line_start = 0;
         for line in text.split('\n') {

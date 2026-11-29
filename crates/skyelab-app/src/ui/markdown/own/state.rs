@@ -220,12 +220,13 @@ impl TextViewState {
             .min();
         let Some(from) = reached else { return };
         let now = Instant::now();
+        let olds: HashMap<blocks::Key, &str> = self
+            .leaves
+            .iter()
+            .map(|o| (o.key, o.text.as_str()))
+            .collect();
         for leaf in leaves.iter().filter(|l| l.key.0 >= from) {
-            let old = self
-                .leaves
-                .iter()
-                .find(|o| o.key == leaf.key)
-                .map_or("", |o| o.text.as_str());
+            let old = olds.get(&leaf.key).copied().unwrap_or("");
             self.fades
                 .entry(leaf.key)
                 .or_insert_with(|| Fade::new(self.hooks.motion))
@@ -345,6 +346,7 @@ impl Render for TextViewState {
             fades: &fades,
             highlights: &self.highlights,
             images: &self.images,
+            spanless: std::cell::Cell::new(0),
         };
         let document = draw.document(window, cx);
         self.highlights.borrow_mut().sweep();

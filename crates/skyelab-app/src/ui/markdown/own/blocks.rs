@@ -148,6 +148,8 @@ pub(super) struct Draw<'a> {
     pub fades: &'a HashMap<Key, Vec<(Range<usize>, f32)>>,
     pub highlights: &'a std::cell::RefCell<HighlightCache>,
     pub images: &'a std::cell::RefCell<super::image::ImageCache>,
+    /// How many leaves without a span (HTML children) this frame has drawn: their element ids.
+    pub spanless: std::cell::Cell<usize>,
 }
 
 /// `block` with `gap` below it; a block with none is returned as it is.

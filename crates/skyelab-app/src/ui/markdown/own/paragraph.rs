@@ -7,14 +7,17 @@ use super::text::{Run, Text};
 use super::wrap::slice;
 use crate::ui::{HighlightTheme, syntax::highlight_code};
 use gpui::{
-    AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle, Window, div,
-    px, relative,
+    AnyElement, App, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle,
+    Window, div, px, relative,
 };
 use skyelab_core::markdown::{Code, Image, Inline, Link, Mark, Paragraph};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash as _, Hasher as _};
 use std::ops::Range;
+
+/// Link ranges and the URLs they open.
+type Links = Vec<(Range<usize>, SharedString)>;
 use std::sync::Arc;
 
 type Styles = Arc<Vec<(Range<usize>, HighlightStyle)>>;
@@ -212,7 +215,7 @@ impl Draw<'_> {
     }
 
     /// The runs and links of `inline`, whose text starts at `at`, added to `runs` and `links`.
-    pub(super) fn inline_runs(
+    fn inline_runs(
         &self,
         inline: &Inline,
         at: usize,
@@ -244,6 +247,31 @@ impl Draw<'_> {
         }
     }
 
+    /// A paragraph's element id: `name` and its block's start (a table cell's is scoped by its cell's own id), or, for
+    /// an HTML child, which has no source span, `html` and its place among the spanless leaves drawn so far this
+    /// frame, so it stays put while a reply streams after it.
+    fn leaf_id(&self, name: &'static str, html: &'static str, key: Option<Key>) -> ElementId {
+        match key {
+            Some(k) => (name, k.0).into(),
+            None => {
+                let n = self.spanless.get();
+                self.spanless.set(n + 1);
+                (html, n).into()
+            }
+        }
+    }
+
+    /// The text of `p` with its runs and links, as one `Text` draws it and a table measures it.
+    pub(super) fn text_runs(&self, p: &Paragraph) -> (String, Vec<(Range<usize>, Run)>, Links) {
+        let (mut text, mut runs, mut links) = (String::new(), Vec::new(), Vec::new());
+        for inline in &p.inlines {
+            let at = text.len();
+            text.push_str(&inline.text);
+            self.inline_runs(inline, at, &mut runs, &mut links);
+        }
+        (text, runs, links)
+    }
+
     /// A paragraph's text; `key` names its leaf (a heading's is its own block's start). Inline code, an image among
     /// text or several images take the inline flow, one image alone stands as it is, and text alone is one `Text`.
     pub fn paragraph(
@@ -265,7 +293,7 @@ impl Draw<'_> {
         if let Some(image) = p.inlines.iter().find_map(|i| i.image.as_ref()) {
             let image = self.image_item(image);
             return div()
-                .id(("own-image-p", id_of(p, key)))
+                .id(self.leaf_id("own-image-p", "own-image-p-html", key))
                 .child(super::image::element(
                     0,
                     &image.source,
@@ -275,12 +303,7 @@ impl Draw<'_> {
                 ))
                 .into_any_element();
         }
-        let (mut text, mut runs, mut links) = (String::new(), Vec::new(), Vec::new());
-        for inline in &p.inlines {
-            let at = text.len();
-            text.push_str(&inline.text);
-            self.inline_runs(inline, at, &mut runs, &mut links);
-        }
+        let (text, runs, links) = self.text_runs(p);
         if text.is_empty() {
             return div().into_any_element();
         }
@@ -310,7 +333,7 @@ impl Draw<'_> {
 
     /// A paragraph as the engine's inline flow: its text cut into items at each image.
     fn flow(&self, p: &Paragraph, key: Option<Key>) -> AnyElement {
-        let id = ("own-flow", id_of(p, key));
+        let id = self.leaf_id("own-flow", "own-flow-html", key);
         let flow = Flow::new(
             id,
             self.flow_items(p, key),
@@ -422,10 +445,4 @@ impl Draw<'_> {
         };
         gapped(block, self.gap(opts))
     }
-}
-
-/// A paragraph's element id: its block's start (a table cell's is scoped by its cell's own id), or, for an HTML
-/// child, which has no source span, its address in this parse, so two of them never share one.
-fn id_of(p: &Paragraph, key: Option<Key>) -> usize {
-    key.map_or(std::ptr::from_ref(p).addr(), |k| k.0)
 }
