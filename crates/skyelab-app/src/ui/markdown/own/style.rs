@@ -16,6 +16,11 @@ pub(super) struct Style {
     /// The inline code chip's corners: the engine's `radius.sm`, which gpui-component's bridge sets to half the radius.
     pub chip_radius: Pixels,
     pub border: Hsla,
+    /// A table's frame (the engine's `surface` token, which gpui-component's bridge sets from `popover`).
+    pub table_background: Hsla,
+    pub table_head: Hsla,
+    pub table_head_foreground: Hsla,
+    pub table_hover: Hsla,
     pub paragraph_gap: Rems,
     pub radius: Pixels,
     pub mono: SharedString,
@@ -37,6 +42,10 @@ impl Style {
             background: theme.background,
             chip_radius: theme.radius / 2.,
             border: theme.border,
+            table_background: theme.popover,
+            table_head: theme.table_head,
+            table_head_foreground: theme.table_head_foreground,
+            table_hover: theme.table_hover,
             paragraph_gap: rems(0.75),
             radius: theme.radius,
             mono: theme.mono_font_family.clone(),

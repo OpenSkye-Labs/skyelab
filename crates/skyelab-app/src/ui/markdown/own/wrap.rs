@@ -78,7 +78,7 @@ fn scale(run: &Run, font_size: Pixels) -> f32 {
 }
 
 /// Contiguous ranges of one font size and kind: GPUI shapes a line in one size, so each is shaped on its own.
-fn size_ranges(
+pub(super) fn size_ranges(
     len: usize,
     runs: &[(Range<usize>, Run)],
     font_size: Pixels,
