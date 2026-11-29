@@ -24,7 +24,7 @@ const TABLES: &[&str] = &[
     "kitchen-sink.md",
 ];
 
-/// Whether `src` holds inline code or an image somewhere (headings included): what the engine draws as a flow.
+/// Whether `src` holds inline code or an image somewhere, headings included: what 7d-1a left undrawn.
 fn has_flow(src: &str) -> bool {
     Document::parse(src, None).walk().any(|b| match b {
         Block::Paragraph(p) | Block::Heading { text: p, .. } => p
@@ -105,7 +105,7 @@ fn set_width(view: &Entity<Pair>, width: f32, cx: &mut VisualTestContext) {
     });
 }
 
-/// Every character of every flow document lands where the engine puts it at widths between 320 and 640 px.
+/// Every character of every flow document lands where the engine puts it at widths between 200 and 700 px.
 #[gpui::test]
 fn flow_lines_break_the_same_at_every_width(cx: &mut TestAppContext) {
     sweep(

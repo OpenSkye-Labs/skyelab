@@ -22,12 +22,20 @@ pub(crate) struct ImageCache {
 
 impl ImageCache {
     pub fn source(&mut self, url: &str) -> ImageSource {
-        self.used.insert(url.to_owned());
-        let decoded = self
-            .decoded
-            .entry(url.to_owned())
-            .or_insert_with(|| data_url_image(url))
-            .clone();
+        if !url.starts_with("data:") {
+            return SharedString::from(url.to_owned()).into();
+        }
+        if !self.used.contains(url) {
+            self.used.insert(url.to_owned());
+        }
+        let decoded = match self.decoded.get(url) {
+            Some(decoded) => decoded.clone(),
+            None => {
+                let decoded = data_url_image(url);
+                self.decoded.insert(url.to_owned(), decoded.clone());
+                decoded
+            }
+        };
         match decoded {
             Some(image) => ImageSource::Image(image),
             None => SharedString::from(url.to_owned()).into(),
@@ -48,7 +56,8 @@ fn data_url_image(url: &str) -> Option<Arc<Image>> {
     Some(Arc::new(Image::from_bytes(format, bytes)))
 }
 
-/// Opens `url` through the view's link handler, or, without one, in the browser for a left or middle click.
+/// Opens `url` through the view's link handler, or, without one, in the browser (not on a right click or a long
+/// press).
 pub(super) fn open_link(
     on_link: &Option<LinkFn>,
     url: &SharedString,
@@ -85,11 +94,12 @@ pub(super) fn length(value: &str) -> Option<DefiniteLength> {
     }
 }
 
-/// The image, `id` among its flow's, `width` and `height` wide and tall where given, opening `link` on click.
+/// The image, `id` among its flow's, `width` and `height` wide and tall where given, opening `link` (a URL and its
+/// accessible name) on click.
 pub(super) fn element(
     id: usize,
     source: &ImageSource,
-    link: Option<SharedString>,
+    link: Option<(SharedString, SharedString)>,
     (width, height): (Option<DefiniteLength>, Option<DefiniteLength>),
     on_link: Option<LinkFn>,
 ) -> AnyElement {
@@ -100,11 +110,13 @@ pub(super) fn element(
         .max_w(relative(1.))
         .when_some(width, |i, w| i.w(w))
         .when_some(height, |i, h| i.h(h));
-    let Some(url) = link else {
+    let Some((url, label)) = link else {
         return image.into_any_element();
     };
     let (aux_url, aux_on_link) = (url.clone(), on_link.clone());
     image
+        .role(gpui::accesskit::Role::Link)
+        .aria_label(label)
         .cursor_pointer()
         .on_click(move |event, window, cx| {
             cx.stop_propagation();

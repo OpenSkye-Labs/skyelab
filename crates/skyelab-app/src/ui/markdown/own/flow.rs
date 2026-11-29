@@ -25,7 +25,8 @@ pub(super) struct TextItem {
 
 pub(super) struct ImageItem {
     pub source: ImageSource,
-    pub link: Option<SharedString>,
+    /// The URL it opens and its accessible name.
+    pub link: Option<(SharedString, SharedString)>,
     pub size: (Option<DefiniteLength>, Option<DefiniteLength>),
 }
 
@@ -74,7 +75,6 @@ pub(super) struct FlowState {
     current: Rc<RefCell<Option<Rc<Layout>>>>,
 }
 
-/// A piece ready to paint: its element and the chip box under it.
 pub(super) struct Painted {
     element: AnyElement,
     chip: Option<(Bounds<Pixels>, Option<Hsla>)>,

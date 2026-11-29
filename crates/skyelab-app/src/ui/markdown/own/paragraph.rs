@@ -295,7 +295,15 @@ impl Draw<'_> {
         let size = |v: &Option<String>| v.as_deref().and_then(super::image::length);
         ImageItem {
             source: self.images.borrow_mut().source(&image.url),
-            link: image.link.as_ref().map(|l| self.link_url(l)),
+            link: image.link.as_ref().map(|l| {
+                let url = self.link_url(l);
+                let name = image
+                    .alt
+                    .clone()
+                    .filter(|a| !a.is_empty())
+                    .map_or(url.clone(), Into::into);
+                (url, name)
+            }),
             size: (size(&image.width), size(&image.height)),
         }
     }

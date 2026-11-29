@@ -214,7 +214,7 @@ pub(super) const SKIPPED: &[&str] = &[
     "kitchen-sink.md",
 ];
 
-/// Whether ours draws all of `src` as the engine does: anything but a table (7d-1c), headings included.
+/// Whether ours draws all of `src` as the engine does: anything but a table (7d-1c).
 pub(super) fn drawable(src: &str) -> bool {
     use skyelab_core::markdown::{Block, Document};
     !Document::parse(src, None).walk().any(|b| matches!(b, Block::Table(_)))

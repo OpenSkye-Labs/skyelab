@@ -11,9 +11,7 @@ use gpui::{
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation as _;
 
-/// Inline code's size relative to the text around it.
 pub(super) const CODE_SCALE: f32 = 0.875;
-/// The room on each side of an inline code span's text.
 pub(super) const CODE_INSET: Pixels = px(4.);
 
 /// The items laid end to end (an image takes one byte), with each text item's runs of one font size.
@@ -457,7 +455,7 @@ pub(super) fn line_ranges(
             if end > start && end < line.end {
                 end = on_char(items, end + hanging_len(items, end, line.end));
             }
-            // The wrapper never breaks before a line's first piece; a line that would hold nothing takes the rest.
+            // A line that would hold nothing takes the rest, so every pass moves on.
             if end <= start {
                 end = line.end;
             }
