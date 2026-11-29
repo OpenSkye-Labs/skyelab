@@ -144,6 +144,34 @@ pub(super) fn open_thread_on<'a>(
 
 pub(super) use crate::test_wait::wait_until;
 
+/// The thread's stored events hold all of `needles` in one payload.
+fn seen(f: &Fixture, thread: &Entity<ThreadView>, needles: &[&str], cx: &mut VisualTestContext) -> bool {
+    let Some(id) = thread.read_with(cx, |t, _| t.thread.as_ref().map(|t| t.id)) else {
+        return false;
+    };
+    let store = f.store.lock().expect("store lock");
+    store
+        .events_since(id, 0)
+        .expect("events")
+        .iter()
+        .any(|e| needles.iter().all(|n| e.payload_json.contains(n)))
+}
+
+/// A turn the app counts as running and the fake holds until an interrupt. The fake replays a canned turn before it
+/// reads the first prompt (docs/gpui.md, Testing), so a plain turn goes first and ends; then `hang` is held, which
+/// the fake's echo of it shows.
+pub(super) fn hold_turn(f: &Fixture, thread: &Entity<ThreadView>, cx: &mut VisualTestContext) {
+    super::threads_test::resume::send_text(thread, "turn", cx);
+    wait_until(cx, "the first turn's answer", |cx| {
+        seen(f, thread, &[r#""result":"Turn done.""#], cx)
+    });
+    super::threads_test::resume::send_text(thread, "hang", cx);
+    wait_until(cx, "the fake holds the hang turn", |cx| {
+        thread.read_with(cx, |t, _| t.working())
+            && seen(f, thread, &[r#""content":"hang""#, "Unknown"], cx)
+    });
+}
+
 pub(super) fn send(cx: &mut VisualTestContext) {
     cx.simulate_keystrokes("f i x space i t");
     cx.simulate_keystrokes(if cfg!(target_os = "macos") {

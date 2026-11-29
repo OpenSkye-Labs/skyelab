@@ -3,9 +3,8 @@
 
 use super::changes_model_test::git;
 use super::thread_checkpoints::key;
-use super::threads_test::resume::send_text;
 use super::thread_worktree::OpenChanges;
-use super::worktree_thread_test::{fixture, open_thread, wait_until};
+use super::worktree_thread_test::{Fixture, fixture, hold_turn, open_thread, wait_until};
 use gpui::TestAppContext;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -17,9 +16,41 @@ fn checkpoints(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::
         .map_or(0, |c| c.len())
 }
 
+/// The fixture's repo, with the fake agent's own files (its title call's log) ignored: they land whenever its title
+/// call ends, and a tree that changes after the Changes tab read it makes Commit refuse.
+fn repo() -> Fixture {
+    let f = fixture();
+    std::fs::write(f.project.join(".gitignore"), ".fake-*\n").expect("w");
+    git(&f.project, &["add", ".gitignore"]);
+    git(&f.project, &["commit", "-q", "-m", "ignore the fake's files"]);
+    f
+}
+
+/// Ends the held turn with an interrupt. The default ticks read checkpoint 0 only, taken before the first turn.
+fn stop(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::VisualTestContext) {
+    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
+    wait_until(cx, "the turn ended", |cx| !thread.read_with(cx, |t, _| t.working()));
+    assert!(checkpoints(thread, cx) > 0, "checkpoint 0 exists");
+}
+
+/// Commits what is ticked and waits for it; a refusal fails the test with its reason.
+fn commit(changes: &gpui::Entity<super::changes::ChangesView>, message: &'static str, cx: &mut gpui::VisualTestContext) {
+    changes.update_in(cx, |c, window, cx| {
+        (c.publish_note, c.publish_error) = (None, None);
+        c.commit_message
+            .update(cx, |m, cx| m.set_value(message, window, cx));
+        c.commit(window, cx)
+    });
+    wait_until(cx, "the commit ran", |cx| {
+        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
+    });
+    let error = changes.read_with(cx, |c, _| c.publish_error.clone());
+    assert_eq!(error, None, "COMMIT_REFUSED");
+}
+
 #[gpui::test]
 fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
-    let f = fixture();
+    let f = repo();
     std::fs::write(f.project.join("src.txt"), "tracked\n").expect("w");
     git(&f.project, &["add", "src.txt"]);
     git(&f.project, &["commit", "-q", "-m", "src"]);
@@ -28,16 +59,10 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
     std::fs::write(f.project.join("README.md"), "# demo\nuser edit\n").expect("w");
     let (ws, thread, cx) = open_thread(&f, cx);
     // A turn that runs until stopped: the "agent" edits while it runs.
-    send_text(&thread, "hang", cx);
-    wait_until(cx, "turn 1 started", |cx| {
-        thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) == 1
-    });
+    hold_turn(&f, &thread, cx);
     std::fs::write(f.project.join("made.txt"), "by the agent\n").expect("w");
     std::fs::write(f.project.join("src.txt"), "tracked, edited\n").expect("w");
-    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
-    wait_until(cx, "turn 1 ended", |cx| {
-        !thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) >= 2
-    });
+    stop(&thread, cx);
 
     cx.dispatch_action(OpenChanges);
     let changes = ws
@@ -56,14 +81,7 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
         "Commit 2 files"
     );
 
-    changes.update_in(cx, |c, window, cx| {
-        c.commit_message
-            .update(cx, |m, cx| m.set_value("agent work", window, cx));
-        c.commit(window, cx)
-    });
-    wait_until(cx, "the commit ran", |cx| {
-        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
-    });
+    commit(&changes, "agent work", cx);
     let out = std::process::Command::new("git")
         .arg("-C")
         .arg(&f.project)
@@ -91,15 +109,7 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
         changes.read_with(cx, |c, _| c.commit_button_label()),
         "Commit 1 changed file"
     );
-    changes.update_in(cx, |c, window, cx| {
-        c.publish_note = None;
-        c.commit_message
-            .update(cx, |m, cx| m.set_value("user work", window, cx));
-        c.commit(window, cx)
-    });
-    wait_until(cx, "the second commit ran", |cx| {
-        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
-    });
+    commit(&changes, "user work", cx);
     let status = skyelab_git::status(&f.project).expect("status");
     assert!(status.unstaged.is_empty() && status.staged.is_empty(), "the tracked edit went in");
     assert_eq!(
@@ -111,18 +121,12 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_tick_the_user_changed_survives_a_reload(cx: &mut TestAppContext) {
-    let f = fixture();
+    let f = repo();
     std::fs::write(f.project.join("scratch.txt"), "mine\n").expect("w");
     let (ws, thread, cx) = open_thread(&f, cx);
-    send_text(&thread, "hang", cx);
-    wait_until(cx, "turn 1 started", |cx| {
-        thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) == 1
-    });
+    hold_turn(&f, &thread, cx);
     std::fs::write(f.project.join("made.txt"), "by the agent\n").expect("w");
-    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
-    wait_until(cx, "turn 1 ended", |cx| {
-        !thread.read_with(cx, |t, _| t.working()) && checkpoints(&thread, cx) >= 2
-    });
+    stop(&thread, cx);
     cx.dispatch_action(OpenChanges);
     let changes = ws
         .read_with(cx, |ws, _| ws.changes_views.last().and_then(|c| c.upgrade()))
@@ -149,19 +153,10 @@ fn a_tick_the_user_changed_survives_a_reload(cx: &mut TestAppContext) {
 
     // After a commit the defaults come back: the thread's next file is ticked, and only it.
     changes.update(cx, |c, cx| c.toggle_tick(PathBuf::from("made.txt"), cx));
-    changes.update_in(cx, |c, window, cx| {
-        c.commit_message
-            .update(cx, |m, cx| m.set_value("agent work", window, cx));
-        c.commit(window, cx)
-    });
-    wait_until(cx, "the commit ran", |cx| {
-        changes.read_with(cx, |c, _| c.publish_note.is_some() || c.publish_error.is_some())
-    });
-    send_text(&thread, "hang", cx);
-    wait_until(cx, "turn 2 started", |cx| thread.read_with(cx, |t, _| t.working()));
+    commit(&changes, "agent work", cx);
+    hold_turn(&f, &thread, cx);
     std::fs::write(f.project.join("next.txt"), "turn 2\n").expect("w");
-    thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
-    wait_until(cx, "turn 2 ended", |cx| !thread.read_with(cx, |t, _| t.working()));
+    stop(&thread, cx);
     changes.update(cx, |c, cx| c.refresh(cx));
     wait_until(cx, "next.txt listed", |cx| {
         changes.read_with(cx, |c, _| {

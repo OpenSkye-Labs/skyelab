@@ -1,8 +1,7 @@
 //! Acceptance (#45): Create branch works while the agent sits idle between turns (a new branch from the current
 //! commit keeps every file as it is); only a running turn refuses, and then the picker offers Stop in place.
 
-use super::threads_test::resume::send_text;
-use super::worktree_thread_test::{fixture, open_thread, send, wait_until};
+use super::worktree_thread_test::{fixture, hold_turn, open_thread, send, wait_until};
 use gpui::TestAppContext;
 
 fn current(dir: &std::path::Path) -> Option<String> {
@@ -42,8 +41,7 @@ fn create_branch_works_while_the_agent_is_idle(cx: &mut TestAppContext) {
 fn a_running_turn_refuses_and_offers_stop(cx: &mut TestAppContext) {
     let f = fixture();
     let (_ws, thread, cx) = open_thread(&f, cx);
-    send_text(&thread, "hang", cx);
-    wait_until(cx, "the turn running", |cx| thread.read_with(cx, |t, _| t.working()));
+    hold_turn(&f, &thread, cx);
     let picker = thread.read_with(cx, |t, _| t.branch_picker.clone());
     picker.update(cx, |p, cx| {
         p.set_open(true, cx);
