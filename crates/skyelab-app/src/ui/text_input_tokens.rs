@@ -98,8 +98,12 @@ impl TextInput {
             }
         }
         if spans.len() > held {
-            // Refused only mid-composition: the selection can't split a token added above.
-            let _ = self.set_tokens(TextContent::from_parts(text, spans), cx);
+            match self.set_tokens(TextContent::from_parts(text, spans), cx) {
+                Ok(()) | Err(TokenError::CompositionActive) => {}
+                Err(e) => {
+                    debug_assert!(false, "the field's own text and tokens were refused: {e:?}")
+                }
+            }
         }
     }
 
