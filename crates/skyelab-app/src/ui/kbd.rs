@@ -66,15 +66,64 @@ impl Kbd {
         self
     }
 
-    /// The keystroke as the platform writes it, except Escape: macOS's ⎋ reads as a refresh arrow at 12 px, so it
-    /// is "Esc" as in T3.
+    /// The keystroke as the platform writes it (see [`format_on`]).
     pub fn label(&self) -> SharedString {
         if let Some(text) = &self.text {
             return text.clone();
         }
-        gpui_component::kbd::Kbd::format(&self.stroke)
-            .replace('⎋', "Esc")
-            .into()
+        format_on(&self.stroke, cfg!(target_os = "macos")).into()
+    }
+}
+
+/// A keystroke as macOS (`⌃⌥⇧⌘K`, Apple's order) or Windows and Linux (`Ctrl+Alt+Shift+Win+K`) write it. Escape is
+/// "Esc" on both: macOS's ⎋ reads as a refresh arrow at 12 px, and T3 writes "Esc".
+pub(super) fn format_on(key: &Keystroke, mac: bool) -> String {
+    let m = &key.modifiers;
+    let mods = [
+        (m.control, "⌃", "Ctrl"),
+        (m.alt, "⌥", "Alt"),
+        (m.shift, "⇧", "Shift"),
+        (m.platform, "⌘", "Win"),
+    ];
+    let mut parts: Vec<String> = mods
+        .iter()
+        .filter(|(on, ..)| *on)
+        .map(|&(_, mac_name, name)| if mac { mac_name } else { name }.to_owned())
+        .collect();
+    let named = match key.key.as_str() {
+        "ctrl" => Some(("⌃", "Ctrl")),
+        "alt" => Some(("⌥", "Alt")),
+        "shift" => Some(("⇧", "Shift")),
+        "cmd" => Some(("⌘", "Win")),
+        "backspace" => Some(("⌫", "Backspace")),
+        // macOS writes Forward Delete as ⌦; gpui-component wrote ⌫, kept.
+        "delete" => Some(("⌫", "Delete")),
+        "escape" => Some(("Esc", "Esc")),
+        "enter" => Some(("⏎", "Enter")),
+        "pagedown" => Some(("Page Down", "Page Down")),
+        "pageup" => Some(("Page Up", "Page Up")),
+        "left" => Some(("←", "Left")),
+        "right" => Some(("→", "Right")),
+        "up" => Some(("↑", "Up")),
+        "down" => Some(("↓", "Down")),
+        _ => None,
+    };
+    parts.push(match named {
+        Some((mac_name, name)) => if mac { mac_name } else { name }.to_owned(),
+        None => capitalized(&key.key),
+    });
+    parts.join(if mac { "" } else { "+" })
+}
+
+/// One-byte keys upper-cased whole (`k` → `K`), longer names on their first letter (`space` → `Space`, `f12` → `F12`).
+fn capitalized(key: &str) -> String {
+    if key.len() == 1 {
+        return key.to_uppercase();
+    }
+    let mut chars = key.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
     }
 }
 
