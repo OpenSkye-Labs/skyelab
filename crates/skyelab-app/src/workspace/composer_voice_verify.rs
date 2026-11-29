@@ -3,16 +3,28 @@
 
 use super::{Listening, Recognizer};
 use skyelab_speech_sys::{Capability, Event, Refusal};
+use std::sync::Arc;
 
 pub(super) struct Verify(pub String);
 
-struct Silent;
+type Sink = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// Stopping it gives the words once more as the final result, as Apple's does.
+struct Silent(Sink, String);
 
 impl Listening for Silent {
     fn on_device(&self) -> bool {
         true
     }
-    fn stop(&self) {}
+    fn stop(&self) {
+        let (sink, words) = (self.0.clone(), self.1.clone());
+        std::thread::spawn(move || {
+            sink(Event::Heard {
+                words,
+                is_final: true,
+            })
+        });
+    }
 }
 
 impl Recognizer for Verify {
@@ -26,14 +38,15 @@ impl Recognizer for Verify {
         })
     }
     fn start(&self, sink: Box<dyn Fn(Event) + Send + Sync>) -> Result<Box<dyn Listening>, String> {
-        let words = self.0.clone();
+        let sink: Sink = Arc::from(sink);
+        let (heard, words) = (sink.clone(), self.0.clone());
         std::thread::spawn(move || {
-            sink(Event::Heard {
+            heard(Event::Heard {
                 words,
                 is_final: false,
             })
         });
-        Ok(Box::new(Silent))
+        Ok(Box::new(Silent(sink, self.0.clone())))
     }
 }
 
