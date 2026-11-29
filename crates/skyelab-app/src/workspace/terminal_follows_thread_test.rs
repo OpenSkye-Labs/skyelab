@@ -13,12 +13,12 @@ fn project_id(ws: &Entity<Workspace>, dir: &std::path::Path, cx: &mut VisualTest
         .expect("project listed")
 }
 
-#[gpui::test]
-fn a_sent_drafts_terminal_opens_in_its_folder_under_its_account(cx: &mut TestAppContext) {
-    let (rig, cx) = rig(cx, |home, c| {
-        c.add_binding(Binding::new(home.join("code/api"), "home".into()))
-            .expect("bind ~/code/api");
-    });
+/// Adds project A (`~/code/api`, account HOME) and opens its draft, then adds B (`~/bound`, WORK) while the draft stays
+/// on screen and sends the draft's first prompt: B is selected, A's thread shows.
+fn sent_draft_after_adding_b(
+    rig: &super::add_project_rig::Rig,
+    cx: &mut VisualTestContext,
+) -> (i64, Entity<super::thread::ThreadView>) {
     cx.executor().allow_parking();
     let (api, bound) = (rig.home.join("code/api"), rig.home.join("bound"));
     rig.ws.update(cx, |ws, cx| ws.add_project(api.clone(), cx));
@@ -30,8 +30,6 @@ fn a_sent_drafts_terminal_opens_in_its_folder_under_its_account(cx: &mut TestApp
         .ws
         .read_with(cx, |ws, _| ws.current_thread())
         .expect("A's draft shows");
-
-    // Add project B (bound to WORK) while A's draft stays on screen, then send the draft's first prompt.
     rig.ws.update(cx, |ws, cx| ws.add_project(bound.clone(), cx));
     rig.wait_project(&bound, cx);
     wait_until(cx, "B is selected", |cx| {
@@ -44,24 +42,64 @@ fn a_sent_drafts_terminal_opens_in_its_folder_under_its_account(cx: &mut TestApp
     wait_until(cx, "the draft is a thread in A", |cx| {
         draft.read_with(cx, |v, _| v.thread.as_ref().is_some_and(|t| t.account_id == "home"))
     });
+    (a, draft)
+}
 
-    cx.dispatch_action(NewTerminal);
+fn bind_api(home: &std::path::Path, c: &mut AccountsConfig) {
+    c.add_binding(Binding::new(home.join("code/api"), "home".into()))
+        .expect("bind ~/code/api");
+}
+
+/// The first terminal's folder and account.
+fn first_terminal(rig: &super::add_project_rig::Rig, cx: &mut VisualTestContext) -> (std::path::PathBuf, Option<String>) {
     wait_until(cx, "a terminal", |cx| {
         rig.ws.read_with(cx, |ws, _| !ws.terminals.is_empty())
     });
     let panel = rig.ws.read_with(cx, |ws, _| ws.terminals[0].clone());
-    let (cwd, account) = panel.read_with(cx, |p, cx| {
+    panel.read_with(cx, |p, cx| {
         let pane = &p.panes[0];
         (
             pane.view.read(cx).terminal().cwd().to_path_buf(),
             pane.account.as_ref().map(|a| a.id.clone()),
         )
-    });
-    assert_eq!(cwd, api, "the thread's folder, not the added project's");
+    })
+}
+
+#[gpui::test]
+fn a_sent_drafts_terminal_opens_in_its_folder_under_its_account(cx: &mut TestAppContext) {
+    let (rig, cx) = rig(cx, bind_api);
+    sent_draft_after_adding_b(&rig, cx);
+    cx.dispatch_action(NewTerminal);
+    let (cwd, account) = first_terminal(&rig, cx);
+    assert_eq!(cwd, rig.home.join("code/api"), "the thread's folder, not the added project's");
     assert_eq!(account.as_deref(), Some("home"), "the thread's account");
+    let panel = rig.ws.read_with(cx, |ws, _| ws.terminals[0].clone());
     assert_eq!(
         config_dir(&panel, 0, cx),
         rig.home.join(".claude-home").display().to_string(),
         "the shell runs under the thread's account"
     );
+}
+
+#[gpui::test]
+fn the_palettes_scripts_are_the_shown_threads_and_run_under_its_account(cx: &mut TestAppContext) {
+    let (rig, cx) = rig(cx, bind_api);
+    let (a, _draft) = sent_draft_after_adding_b(&rig, cx);
+    let b = project_id(&rig.ws, &rig.home.join("bound"), cx);
+    let store = rig.ws.read_with(cx, |ws, _| ws.backend.store.clone());
+    let script = {
+        let store = store.lock().expect("lock");
+        store.add_project_script(b, "B only", "true", false).expect("add");
+        store.add_project_script(a, "Dev", "true", false).expect("add")
+    };
+    rig.ws.update(cx, |ws, cx| ws.load_scripts(cx));
+    wait_until(cx, "A's scripts in the palette", |cx| {
+        rig.ws.read_with(cx, |ws, _| {
+            ws.scripts.iter().map(|s| s.id).collect::<Vec<_>>() == [script.id]
+        })
+    });
+    cx.dispatch_action(super::scripts::RunProjectScript { id: script.id });
+    let (cwd, account) = first_terminal(&rig, cx);
+    assert_eq!(cwd, rig.home.join("code/api"), "the thread's folder, not the selected project's");
+    assert_eq!(account.as_deref(), Some("home"));
 }
