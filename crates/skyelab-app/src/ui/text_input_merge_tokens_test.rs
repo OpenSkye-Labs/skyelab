@@ -20,8 +20,7 @@ fn held_chips_stay_and_found_ones_join_them(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx, Spec::new(Engine::Ours, text, &[(0, 5)]));
     let input = ours(&view, vcx);
     select(&view, vcx, 24..24); // inside `@c.rs`
-    // `@a.rs` again (held), `@bb.rs` (new), `@c.rs` (the caret is in it), a range whose text isn't a word's (0..3
-    // overlaps the held chip).
+    // `@a.rs` again (held), `@bb.rs` (new), `@c.rs` (the caret is in it), and `@a.` over the held chip.
     let mut f = found(text, &[(0, 5), (11, 17), (22, 27)]);
     f.push((0..3, Token::new("@a.")));
     input.update(vcx, |i, cx| i.merge_tokens(f, cx));

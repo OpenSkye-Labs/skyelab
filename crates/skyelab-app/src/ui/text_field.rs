@@ -166,7 +166,7 @@ impl RenderOnce for TextField {
             state.frame.token_renderer = self.token_renderer;
         });
         if self.state.read(cx).is_multi_line() {
-            // Bare: gpui-component's `appearance(false)`, no fill, border or ring (the composer's prompt).
+            // Bare: no fill, border or ring (the composer's prompt).
             let framed = self.chrome == Chrome::Field;
             return area_frame(self.state, focused && framed, disabled, framed, cx)
                 .into_any_element();

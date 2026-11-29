@@ -1,5 +1,5 @@
-//! The prompt moving to another window keeps the draft exactly: its text and its files, and Undo in the new window
-//! never loses the text (`composer_swap_test.rs` checks it undoes the typing).
+//! The prompt moving to another window keeps the draft exactly: its text and its files (`composer_swap_test.rs`
+//! checks its undo history comes along).
 
 use super::multi_window_test::{in_window, seed};
 use super::threads_test::{fixture, open_workspace, setup};
@@ -7,8 +7,6 @@ use super::*;
 use gpui::TestAppContext;
 use skyelab_agent::Attachment;
 
-const UNDO: &str = if cfg!(target_os = "macos") { "cmd-z" } else { "ctrl-z" };
-const REDO: &str = if cfg!(target_os = "macos") { "cmd-shift-z" } else { "ctrl-shift-z" };
 
 #[gpui::test]
 fn the_prompt_keeps_its_draft_when_another_window_takes_it(cx: &mut TestAppContext) {
@@ -54,21 +52,4 @@ fn the_prompt_keeps_its_draft_when_another_window_takes_it(cx: &mut TestAppConte
     });
     assert_eq!(text, typed, "the text, byte for byte");
     assert_eq!(kept, files, "the files, in order");
-
-    // The undo history came along: Undo in B takes back typing done in A, and Redo puts it back.
-    let press = |key: &'static str, cx: &mut gpui::VisualTestContext| {
-        let prompt = view.read_with(cx, |t, _| t.prompt.clone());
-        cx.update(|_, cx| {
-            b_window
-                .update(cx, |_, window, cx| {
-                    prompt.update(cx, |p, cx| p.focus(window, cx));
-                    window.dispatch_keystroke(gpui::Keystroke::parse(key).expect("key"), cx);
-                })
-                .expect("B open")
-        });
-        cx.run_until_parked();
-        view.read_with(cx, |t, cx| t.prompt.read(cx).value())
-    };
-    assert_ne!(press(UNDO, cx), typed, "Undo undid typing from A");
-    assert_eq!(press(REDO, cx), typed, "Redo brought it back");
 }

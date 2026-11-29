@@ -95,10 +95,7 @@ pub(in crate::workspace) fn sync(
     model_name: &dyn Fn(&str, &str) -> String,
     cx: &mut App,
 ) {
-    let (text, held) = {
-        let p = prompt.read(cx);
-        (p.value(), !p.tokens().is_empty())
-    };
+    let text = prompt.read(cx).value();
     let found: Vec<_> = parse(&text)
         .into_iter()
         .map(|(r, k)| {
@@ -109,9 +106,6 @@ pub(in crate::workspace) fn sync(
             )
         })
         .collect();
-    if found.is_empty() && !held {
-        return; // most prompts: no work on a keystroke
-    }
     prompt.update(cx, |p, cx| p.merge_tokens(found, cx));
 }
 

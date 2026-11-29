@@ -13,6 +13,7 @@ use super::threads_test::{
     fixture, open_workspace, project_thread, setup, test_backend, wait_until,
 };
 use super::*;
+use crate::workspace::changes_model_test::git;
 use gpui::{AppContext as _, ClipboardItem, Entity, Keystroke, TestAppContext, VisualTestContext};
 use skyelab_core::Binding;
 
@@ -117,7 +118,6 @@ fn a_stash_restored_under_another_account_refuses_its_bound_chips(cx: &mut TestA
     );
 }
 
-#[cfg(unix)] // the file menu lists the folder through git
 #[gpui::test]
 fn a_menu_pick_typed_against_a_chip_keeps_the_chip(cx: &mut TestAppContext) {
     setup(cx);
@@ -271,22 +271,6 @@ fn key(
     });
     cx.run_until_parked();
     view.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string())
-}
-
-#[cfg(unix)]
-fn git(dir: &std::path::Path, args: &[&str]) {
-    let mut cmd = std::process::Command::new("git");
-    cmd.arg("-C").arg(dir);
-    cmd.args([
-        "-c",
-        "user.name=t",
-        "-c",
-        "user.email=t@e",
-        "-c",
-        "commit.gpgsign=false",
-    ]);
-    let out = skyelab_core::process::output(cmd.args(args), None).expect("git");
-    assert!(out.status.success(), "git {args:?}");
 }
 
 /// A read-only thread's prompt was never disabled (gpui-component's element overwrote `set_disabled` every frame), so

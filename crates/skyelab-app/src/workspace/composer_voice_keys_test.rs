@@ -61,16 +61,8 @@ const KEYS: &[&str] = &[
     "x",
 ];
 
-/// The field's own actions: gpui-component's (its selection ones live in `ui::`) and ours.
-const FIELD: &[&str] = &[
-    "input::",
-    "ui::SelectLeft",
-    "ui::SelectRight",
-    "ui::SelectUp",
-    "ui::SelectDown",
-    "text_input::",
-    "text_area::",
-];
+/// The field's own actions (the table on main named gpui-component's the same way).
+const FIELD: &[&str] = &["text_input::", "text_area::"];
 
 /// The Enter keys, pressed only where a send changes nothing later (empty), or last (dictating).
 const ENTER: &str = "enter";
@@ -129,7 +121,6 @@ fn leave_state(thread: &Entity<ThreadView>, h: &Handles, cx: &mut VisualTestCont
     wait_until(cx, "mic off", |_| h.live() == 0);
 }
 
-#[cfg(target_os = "macos")] // the table is macOS keys
 #[gpui::test]
 fn keys_reach_the_same_places_as_in_the_old_composer(cx: &mut TestAppContext) {
     setup(cx);
