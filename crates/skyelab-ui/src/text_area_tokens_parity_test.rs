@@ -223,6 +223,11 @@ fn keys_and_mouse_on_chips_match_gpui_base(cx: &mut TestAppContext) {
     let theirs = run(cx, Engine::Theirs, &steps, &mut points);
     let ours = run(cx, Engine::Ours, &steps, &mut points);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    // Where their layout put each mouse step's press and drag end: ours is pressed at the same window points.
+    for (k, (a, b)) in points.iter().enumerate() {
+        let xy = |p: &Point<Pixels>| format!("{} {}", f32::from(p.x), f32::from(p.y));
+        record.check(format!("point {k}"), format!("{} {}", xy(a), xy(b)));
+    }
     for (i, ((step, t), o)) in steps.iter().zip(&theirs).zip(&ours).enumerate() {
         assert_eq!(o, t, "after {step:?}");
         record.check(format!("{i} {step:?}"), format!("{t:?}"));

@@ -116,6 +116,13 @@ fn same_as_theirs(cx: &mut TestAppContext, text: &str, steps: Vec<Step>) {
     let theirs = run(cx, Engine::Theirs, text, &steps, &mut points);
     let ours = run(cx, Engine::Ours, text, &steps, &mut points);
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    // Where their layout put each mouse step: ours is pressed at the same window points.
+    for (k, p) in points.iter().enumerate() {
+        record.check(
+            format!("point {k}"),
+            format!("{} {}", f32::from(p.x), f32::from(p.y)),
+        );
+    }
     for (i, step) in steps.iter().enumerate() {
         assert_eq!(ours[i], theirs[i], "after step {i}: {step:?}");
         record.check(format!("{i} {step:?}"), format!("{:?}", theirs[i]));

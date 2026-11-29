@@ -105,7 +105,8 @@ fn run(cx: &mut TestAppContext, epsilon: f32, steps: &[Step]) {
     // The fade's value is exact here; ours matches it to 1e-4, so the check reads it back with that tolerance.
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, (o, t)) in d.ours.iter().zip(&d.theirs).enumerate() {
-        record.check(format!("draw {n}"), format!("{:?} {}", t.0, t.1));
+        record.check(format!("draw {n} spring"), format!("{:?}", t.0));
+        record.check(format!("draw {n} fade"), t.1.to_string());
         assert_eq!(o.0, t.0, "spring, draw {n}: ours {} theirs {}", o.0, t.0);
         assert!(
             (o.1 - t.1).abs() <= 1e-4,

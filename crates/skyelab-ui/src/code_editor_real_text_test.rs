@@ -225,8 +225,10 @@ pub(super) fn no_slower(text: &str) {
     let (theirs, their_place, their_line) = best(theirs);
     let (ours, our_place, our_line) = best(ours);
     // Times can't be frozen (wall clock); the place and the line can.
-    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
-        .check("theirs", format!("{their_place:?} {their_line:?}"));
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("line 200 after the scroll", format!("{their_place:?}"));
+    record.check("line 5000 after typing", &their_line);
+    record.finish();
     assert!(
         their_line.starts_with('x'),
         "their keystroke landed: {their_line:?}"
