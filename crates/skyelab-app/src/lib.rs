@@ -153,11 +153,9 @@ pub fn run() {
     });
     app.run(move |cx: &mut App| {
         ui::init(cx);
-        // Our markdown drawing while it's built (own UI kit 7d); read only by debug builds.
-        if cfg!(debug_assertions) {
-            let value = std::env::var("SKYELAB_VERIFY_MARKDOWN").ok();
-            ui::markdown::own::set_on(cx, ui::markdown::own::from_env(value.as_deref(), true));
-        }
+        let value = std::env::var("SKYELAB_VERIFY_MARKDOWN").ok();
+        let own = ui::markdown::own::from_env(value.as_deref(), cfg!(debug_assertions));
+        ui::markdown::own::set_on(cx, own);
         if let Err(e) = ui::install_theme(cx) {
             eprintln!("SkyeLab theme not loaded, using the default: {e:#}");
         }

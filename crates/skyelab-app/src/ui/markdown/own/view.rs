@@ -1,5 +1,5 @@
 //! The element that shows a [`TextViewState`]: it hands the state this frame's hooks (block parser and renderers,
-//! code block and table actions, the link handler, the motion) and the text color around it, then draws the state.
+//! code block and table actions, the link handler, the motion) and draws it in the text color around it.
 
 use super::fade::Motion;
 use super::text::LinkFn;

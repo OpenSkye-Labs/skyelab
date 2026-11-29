@@ -292,10 +292,11 @@ fn no_marks(_: &str) -> Vec<std::ops::Range<usize>> {
     Vec::new()
 }
 
-/// Each character on its own: its quad is where the engine laid that glyph out.
+/// Each character on its own (a space too; a newline ends a line and draws no glyph): its quad is where the engine
+/// laid that glyph out.
 fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
     text.char_indices()
-        .filter(|(_, c)| !c.is_whitespace())
+        .filter(|(_, c)| *c != '\n')
         .map(|(i, c)| i..i + c.len_utf8())
         .collect()
 }

@@ -56,11 +56,7 @@ impl Draw<'_> {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let mb = if opts.is_last {
-            rems(0.)
-        } else {
-            self.style.paragraph_gap
-        };
+        let mb = self.gap(&opts);
         let mut n = 0;
         let mut rows = Vec::with_capacity(items.len());
         for (ix, item) in items.iter().enumerate() {
@@ -96,7 +92,6 @@ impl Draw<'_> {
         div()
             .flex()
             .flex_row()
-            .items_center()
             .w_full()
             .min_w_0()
             .relative()

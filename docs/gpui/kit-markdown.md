@@ -52,7 +52,8 @@ Part of [kit.md](kit.md).
   highlighter, cached per block content), custom blocks, find marks and the fade. The engine draws a paragraph with
   inline code or an image through its own inline flow layout (padded code chips at 0.875 size, its own line
   breaking): ours draws those plainly until 7d-1b; tables draw as plain rows until 7d-1c; `<mark>` colors, selection
-  and copy wait too (7d-1b, 7d-2).
+  and copy wait too (7d-1b, 7d-2). HTML blocks and inline HTML show no text in our model until 7e converts them
+  (`html-blocks.md` stays out of the corpus), and 7d-2 makes ours the only engine.
 - The state is an entity that renders itself (only its own notifies redraw it), counted as `MarkdownOwn` in
   `SKYELAB_DEBUG_RENDERS`. Appends parse in the background from the last top-level block; a replace of 4 KB or less
   parses at once. A parse takes the text there when it starts, so appends queued meanwhile are parsed together.

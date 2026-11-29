@@ -169,7 +169,7 @@ impl Draw<'_> {
             .into_any_element()
     }
 
-    fn gap(&self, opts: &Opts) -> Rems {
+    pub fn gap(&self, opts: &Opts) -> Rems {
         if opts.is_last {
             rems(0.)
         } else {

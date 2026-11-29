@@ -49,8 +49,9 @@ impl RangeHighlight {
 #[derive(Debug, PartialEq)]
 pub struct RangeHighlightError(pub Range<usize>);
 
-/// A background parse's input: the last parse, the text to reach, the replace it belongs to, the block parser.
-type Work = (Document, String, u64, Option<Arc<BlockParser>>);
+/// A background parse's input: the last parse, the text to reach, the replace it belongs to, the block parser, and
+/// whether it parses the whole text (a replace, or a new parser) rather than appending to the last parse.
+type Work = (Document, String, u64, Option<Arc<BlockParser>>, bool);
 
 pub struct TextViewState {
     text: String,
@@ -59,6 +60,8 @@ pub struct TextViewState {
     leaves: Vec<Leaf>,
     parser: Option<Arc<BlockParser>>,
     parsing: bool,
+    /// The next background parse parses the whole text: a long replace, or a parser that came after the text.
+    full: bool,
     /// Bumped by every replace, so a background parse of older text never lands.
     generation: u64,
     parse_count: usize,
@@ -78,6 +81,7 @@ impl TextViewState {
             leaves: Vec::new(),
             parser: None,
             parsing: false,
+            full: false,
             generation: 0,
             parse_count: 0,
             marks: Vec::new(),
@@ -114,13 +118,14 @@ impl TextViewState {
     fn replace(&mut self, text: String, cx: &mut Context<Self>) {
         self.generation += 1;
         self.fades.clear();
-        self.marks.clear();
         self.text = text;
         if self.text.len() <= MAX_SYNC_REPLACE {
             let doc = Document::parse(&self.text, self.parser.as_deref());
+            self.full = false;
             self.commit(doc, false);
             cx.notify();
         } else {
+            self.full = true;
             self.schedule(cx);
         }
     }
@@ -134,7 +139,7 @@ impl TextViewState {
         self.parsing = true;
         cx.spawn(async move |this, cx| {
             loop {
-                let Ok(Some((mut doc, text, generation, parser))) =
+                let Ok(Some((mut doc, text, generation, parser, full))) =
                     this.update(cx, |s, _| s.work())
                 else {
                     return;
@@ -144,7 +149,9 @@ impl TextViewState {
                     .spawn(async move {
                         let parser = parser.as_deref();
                         match text.strip_prefix(doc.source()) {
-                            Some(delta) if !doc.source().is_empty() => doc.append(delta, parser),
+                            Some(delta) if !full && !doc.source().is_empty() => {
+                                doc.append(delta, parser)
+                            }
                             _ => doc = Document::parse(&text, parser),
                         }
                         doc
@@ -152,8 +159,9 @@ impl TextViewState {
                     .await;
                 let _ = this.update(cx, |s, cx| {
                     if s.generation == generation {
-                        let append =
-                            doc.source().starts_with(s.doc.source()) && !s.doc.source().is_empty();
+                        let append = !full
+                            && doc.source().starts_with(s.doc.source())
+                            && !s.doc.source().is_empty();
                         s.commit(doc, append);
                         cx.notify();
                     }
@@ -165,15 +173,17 @@ impl TextViewState {
 
     /// What the next background parse works on, or `None` (and the parse loop ends) when the parse is current.
     fn work(&mut self) -> Option<Work> {
-        if self.doc.source() == self.text {
+        if !self.full && self.doc.source() == self.text {
             self.parsing = false;
             return None;
         }
+        let full = std::mem::take(&mut self.full);
         Some((
             self.doc.clone(),
             self.text.clone(),
             self.generation,
             self.parser.clone(),
+            full,
         ))
     }
 
@@ -277,8 +287,9 @@ impl TextViewState {
         }
     }
 
+    /// Fades running on another motion end: a leaf keeps the motion it started fading with.
     pub(super) fn set_motion(&mut self, motion: Motion) {
-        if motion.fade.is_zero() {
+        if motion != self.hooks.motion {
             self.fades.clear();
         }
         self.hooks.motion = motion;

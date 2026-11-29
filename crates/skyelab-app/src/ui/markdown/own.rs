@@ -20,17 +20,16 @@ pub use view::TextView;
 
 use gpui::{App, Global, SharedString};
 use skyelab_core::markdown::{Code, Custom};
-use std::time::Duration;
 
-/// The motion for a reply: `live` words fade in as they stream (280 ms each, 10 ms apart, ease-out); a finished
-/// reply shows at once.
+/// The motion for a reply: `live` words fade in as they stream, as the engine's skin times them; a finished reply
+/// shows at once.
 pub fn stream_fade(live: bool) -> TextViewMotion {
     if !live {
         return TextViewMotion::default();
     }
     TextViewMotion {
-        fade: Duration::from_millis(280),
-        stagger: Duration::from_millis(10),
+        fade: super::FADE,
+        stagger: super::STAGGER,
     }
 }
 

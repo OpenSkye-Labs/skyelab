@@ -6,7 +6,7 @@ use crate::ui::{HighlightTheme, syntax::highlight_code};
 use gpui::{
     AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle, Window, div,
-    px, relative, rems,
+    px, relative,
 };
 use skyelab_core::markdown::{Code, Mark, Paragraph};
 use std::collections::{HashMap, HashSet};
@@ -308,13 +308,6 @@ impl Draw<'_> {
                 .into_any_element(),
             None => block.into_any_element(),
         };
-        gapped(
-            block,
-            if opts.is_last {
-                rems(0.)
-            } else {
-                self.style.paragraph_gap
-            },
-        )
+        gapped(block, self.gap(opts))
     }
 }
