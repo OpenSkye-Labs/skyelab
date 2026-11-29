@@ -157,7 +157,7 @@ pub(super) fn ask<T>(
 
 impl AppHost {
     /// Calls waiting on the UI thread.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn queued(&self) -> usize {
         self.calls.len()
     }

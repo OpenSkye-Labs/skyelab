@@ -239,7 +239,7 @@ impl Workspace {
     }
 
     /// Outside calls waiting on the UI thread.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn outside_calls_queued(&self, cx: &App) -> usize {
         cx.try_global::<super::orchestrate::Orchestration>()
             .map_or(0, |o| o.host.queued())
@@ -511,7 +511,7 @@ impl Workspace {
         .detach();
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn set_thread_mode_for_test(
         &mut self,
         id: i64,
