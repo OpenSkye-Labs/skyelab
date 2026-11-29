@@ -77,3 +77,16 @@ fn their_caret_only_cut_beside_ours(cx: &mut TestAppContext) {
     assert_eq!(seen[1], (Some("kept".to_owned()), TEXT.to_owned()), "ours keeps the clipboard");
     assert_eq!(seen[0], seen[1], "theirs does the same");
 }
+
+/// Only the code editor keeps a backward selection backward: a text field still selects forward (orchestrator,
+/// 2026-11-29: code editor only).
+#[gpui::test]
+fn a_text_field_s_select_all_still_selects_forward(cx: &mut TestAppContext) {
+    use super::text_input_harness as h;
+    let (view, vcx) = h::focused(cx, 300., "hello");
+    vcx.simulate_keystrokes("end shift-left shift-left");
+    vcx.simulate_keystrokes(&h::cmd("a"));
+    vcx.run_until_parked();
+    assert_eq!(h::selection(&view, vcx), 0..5);
+    assert_eq!(h::cursor(&view, vcx), 5, "the caret at the end");
+}
