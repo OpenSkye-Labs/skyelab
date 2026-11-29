@@ -93,8 +93,8 @@ pub struct RowMarks {
     pub ask: Option<Ask>,
     /// The right-click menu: label and the action it dispatches.
     pub menu: Vec<(SharedString, Box<dyn Action>)>,
-    /// The agent's last reply as plain text, drawn muted under the title.
-    pub preview: Option<SharedString>,
+    /// The last reply as plain text; while searching, the matched line and where the typed words sit in it.
+    pub preview: Option<super::sidebar_preview::Preview>,
     /// The thread's worktree branch, else its project folder's.
     pub branch: Option<SharedString>,
     pub pr: Option<crate::workspace::pr_watch::PrBadge>,

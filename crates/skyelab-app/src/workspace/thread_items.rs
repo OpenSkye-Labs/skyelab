@@ -5,7 +5,7 @@ use super::thread_model::{Item, Items, ToolItem};
 use super::timeline_fold;
 use super::timeline_text::{divider_text, limited_text};
 use super::tool_cards;
-pub(super) use super::tool_cards::tool_summary;
+pub(super) use super::tool_cards::{tool_path, tool_summary};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
@@ -281,6 +281,9 @@ fn render_row<V: ItemsView>(
         Item::Approval(a) if a.tool == skyelab_agent::PLAN_TOOL => {
             column(ask_cards::render_plan(this, a, window, cx))
         }
+        Item::Approval(a) if super::ask_approval::drawn_by_call(this, a) => {
+            div().into_any_element()
+        }
         Item::Approval(a) => column(ask_cards::render_approval(this, a, false, cx)),
         // A quiet history line (T3's work-log row); the docked banner is the loud one, with the actions.
         Item::Limit { resets_at } => column(
@@ -362,15 +365,13 @@ fn render_row<V: ItemsView>(
 fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> AnyElement {
     let theme = cx.theme();
     let open = this.is_expanded(&tool.id);
-    let summary = tool_summary(tool);
+    let summary = tool_summary(tool, this.files_root(), dirs::home_dir().as_deref());
+    let full_path = tool_path(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
     let waits = super::shell_card::waits(this.items(), tool);
-    let state = match (&tool.result, tool.is_error) {
-        (None, _) if waits => "waiting for approval",
-        (None, _) if !live => "interrupted",
-        (None, _) => "running",
-        (Some(_), true) => "error",
-        (Some(_), false) => "",
+    let state = match super::shell_card::call_status(this.items(), tool, live) {
+        s if s.is_empty() && tool.is_error => "error".to_owned(),
+        s => s,
     };
     let id = tool.id.clone();
     let (icon, icon_color) = match (&tool.result, tool.is_error) {
@@ -384,10 +385,11 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
     let header = h_flex()
         .id(SharedString::from(format!("tool-{}", tool.id)))
         .role(gpui::accesskit::Role::Button)
-        .aria_label(if summary.is_empty() {
-            tool.name.clone()
-        } else {
-            format!("{}: {summary}", tool.name)
+        .aria_label(match (summary.is_empty(), state.is_empty()) {
+            (true, true) => tool.name.clone(),
+            (true, false) => format!("{}, {state}", tool.name),
+            (false, true) => format!("{}: {summary}", tool.name),
+            (false, false) => format!("{}: {summary}, {state}", tool.name),
         })
         .aria_expanded(open)
         .min_h(px(28.))
@@ -397,6 +399,7 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
         .cursor_pointer()
         .text_size(ui::BODY)
         .hover(|s| s.bg(theme.accent))
+        .when_some(full_path, |d, full| d.tooltip(ui::Tooltip::text(full)))
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&id, cx)))
         .child(
             div()
@@ -416,7 +419,10 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                // A path keeps its end, the part that tells rows apart.
+                .text_ellipsis_middle()
                 .font_family(theme.mono_font_family.clone())
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)

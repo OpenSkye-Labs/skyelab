@@ -97,7 +97,7 @@ fn remote_sidebar_lists_every_projects_threads_flat(cx: &mut TestAppContext) {
         let marks = sidebar.marks.get(&pinned.id).expect("marks");
         assert!(marks.pinned);
         assert_eq!(
-            marks.preview.as_deref(),
+            marks.preview.as_ref().map(|(p, _)| p.as_ref()),
             Some("Shipped Tagged v2.1 and pushed."),
             "the reply as one plain line"
         );

@@ -128,6 +128,38 @@ fn folder_path_is_relative_inside_the_folder_and_short_outside() {
     assert_eq!(at("/Users/dev/notes.md"), "~/notes.md");
     assert_eq!(at("/tmp/work/app"), "/tmp/work/app");
     assert_eq!(folder_path("/srv/a.rs", None, None), "/srv/a.rs");
+    // A path that climbs out is never shown as one inside the folder.
+    assert_eq!(
+        at("/tmp/work/app/src/../../../../Users/dev/.ssh/id"),
+        "/tmp/work/app/src/../../../../Users/dev/.ssh/id"
+    );
+}
+
+/// Windows paths as agents report them: either slash, any drive-letter case, the folder canonicalized to `\\?\…`.
+#[test]
+fn folder_path_reads_windows_paths() {
+    let home = Some(Path::new(r"C:\Users\dev"));
+    let at = |p, root| super::folder_path_on(p, Some(root), home, true);
+    assert_eq!(at(r"C:\repo\src\a.rs", r"C:\repo"), "src/a.rs");
+    assert_eq!(at("c:/repo/src/a.rs", r"C:\repo"), "src/a.rs");
+    assert_eq!(at(r"C:\Repo\src\a.rs", r"\\?\c:\repo"), "src/a.rs");
+    assert_eq!(at(r"\\srv\share\repo\a.rs", r"\\?\UNC\srv\share\repo"), "a.rs");
+    assert_eq!(at(r"C:\repo\.\src\a.rs", r"C:\repo\"), "src/a.rs");
+    for whole in [
+        r"C:\repository\a.rs",
+        r"D:\repo\a.rs",
+        r"C:\repo\src\..\..\x\id",
+        r"C:repo\a.rs",
+        r"\\srv\other\repo\a.rs",
+    ] {
+        assert_eq!(at(whole, r"C:\repo"), whole, "{whole}");
+    }
+    assert_eq!(at(r"C:\repo", r"C:\repo"), r"C:\repo");
+    // By Unix rules a Windows path is relative, so never inside the folder.
+    assert_eq!(
+        super::folder_path_on(r"C:\repo\a.rs", Some(r"C:\repo"), None, false),
+        r"C:\repo\a.rs"
+    );
 }
 
 #[gpui::test]
