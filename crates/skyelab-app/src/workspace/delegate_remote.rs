@@ -135,7 +135,7 @@ impl Workspace {
     }
 
     /// accounts.toml as saved now: a rebind may not have reached this window's copy yet.
-    fn saved_config(&self, cx: &App) -> skyelab_core::AccountsConfig {
+    pub(super) fn saved_config(&self, cx: &App) -> skyelab_core::AccountsConfig {
         let file = cx.try_global::<super::AccountsFile>().map(|f| f.0.clone());
         super::accounts_now(file.as_deref(), &self.config)
     }

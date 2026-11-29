@@ -12,12 +12,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// Longest JSON-RPC line read; a longer one closes the connection.
-const MAX_LINE: u64 = 1 << 20;
+pub(super) const MAX_LINE: u64 = 1 << 20;
 /// A token line is 64 hex chars; anything much longer is not one.
 const MAX_TOKEN_LINE: u64 = 128;
 /// The proxy sends its token right away; a silent connection is dropped.
 const TOKEN_TIMEOUT: Duration = Duration::from_secs(5);
-const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+pub(super) const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
 struct Entry {
     caller: Caller,
@@ -28,7 +28,7 @@ struct Entry {
     conn: Option<Conn>,
 }
 
-struct Inner {
+pub(super) struct Inner {
     dir: PathBuf,
     /// Where the proxy connects: the socket's path, or the pipe's name on Windows.
     socket: PathBuf,
@@ -37,9 +37,38 @@ struct Inner {
     grants: Mutex<HashMap<u64, (String, Entry)>>,
     next: AtomicU64,
     stop: AtomicBool,
+    /// Live outside connections: id → (client id, the connection, cut on revoke).
+    outside: Mutex<HashMap<u64, (String, Conn)>>,
 }
 
 impl Inner {
+    fn outside(&self) -> MutexGuard<'_, HashMap<u64, (String, Conn)>> {
+        self.outside.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Registers an outside connection for `client`. `None` (answered as `busy`) at the cap, or when the connection
+    /// can't be cloned.
+    pub(super) fn add_outside(&self, client: &str, conn: &Conn) -> Option<u64> {
+        use super::outside_conn::{MAX_PER_CLIENT, MAX_TOTAL};
+        let mut live = self.outside();
+        let mine = live.values().filter(|(c, _)| c == client).count();
+        if mine >= MAX_PER_CLIENT || live.len() >= MAX_TOTAL {
+            return None;
+        }
+        let id = self.next.fetch_add(1, Ordering::SeqCst);
+        live.insert(id, (client.to_owned(), conn.try_clone().ok()?));
+        Some(id)
+    }
+
+    pub(super) fn has_outside(&self, id: u64) -> bool {
+        self.outside().contains_key(&id)
+    }
+
+    /// Takes the connection back so the socket really closes when its thread ends.
+    pub(super) fn remove_outside(&self, id: u64) {
+        self.outside().remove(&id);
+    }
+
     fn grants(&self) -> MutexGuard<'_, HashMap<u64, (String, Entry)>> {
         // A panic while holding the map leaves plain data behind, still consistent.
         self.grants.lock().unwrap_or_else(|e| e.into_inner())
@@ -79,7 +108,9 @@ impl Server {
             grants: Mutex::new(HashMap::new()),
             next: AtomicU64::new(0),
             stop: AtomicBool::new(false),
+            outside: Mutex::new(HashMap::new()),
         });
+        write_endpoint(dir, &inner.socket)?;
         let accept = inner.clone();
         std::thread::Builder::new()
             .name("skyelab-mcp-accept".into())
@@ -106,6 +137,25 @@ impl Server {
 
     pub fn socket_path(&self) -> &Path {
         &self.inner.socket
+    }
+
+    /// Cuts every live connection of outside client `id` (revoked or denied): its bridge answers from then on.
+    pub fn cut_outside(&self, id: &str) {
+        let cut: Vec<Conn> = {
+            let mut live = self.inner.outside();
+            let ids: Vec<u64> = live
+                .iter()
+                .filter(|(_, (c, _))| c == id)
+                .map(|(k, _)| *k)
+                .collect();
+            ids.into_iter()
+                .filter_map(|k| live.remove(&k))
+                .map(|(_, conn)| conn)
+                .collect()
+        };
+        for conn in cut {
+            let _ = conn.shutdown(std::net::Shutdown::Both);
+        }
     }
 
     /// Grants that are still live (their agents haven't ended).
@@ -162,6 +212,7 @@ impl Server {
 impl Drop for Server {
     fn drop(&mut self) {
         self.inner.stop.store(true, Ordering::SeqCst);
+        let _ = std::fs::remove_file(self.inner.dir.join(ENDPOINT));
         let _ = transport::connect(&self.inner.socket); // wakes the accept loop so it sees `stop`
         transport::cleanup(&self.inner.socket, self.inner.socket_dir.as_deref());
     }
@@ -219,7 +270,7 @@ fn claim(inner: &Inner, token: &str, conn: &Conn) -> Option<(u64, Caller)> {
 }
 
 /// Reads one line of at most `max` bytes. `None` at EOF, on an error, or for an oversized line.
-fn read_line(reader: &mut BufReader<Conn>, max: u64) -> Option<String> {
+pub(super) fn read_line(reader: &mut BufReader<Conn>, max: u64) -> Option<String> {
     let mut buf = Vec::new();
     match reader.by_ref().take(max + 1).read_until(b'\n', &mut buf) {
         Ok(0) | Err(_) => None,
@@ -230,7 +281,7 @@ fn read_line(reader: &mut BufReader<Conn>, max: u64) -> Option<String> {
 
 /// The token line, which must arrive whole within [`TOKEN_TIMEOUT`] of connecting, not per read: a client
 /// dripping a byte at a time can't hold the connection.
-fn read_token(reader: &mut BufReader<Conn>) -> Option<String> {
+pub(super) fn read_token(reader: &mut BufReader<Conn>) -> Option<String> {
     let deadline = Instant::now() + TOKEN_TIMEOUT;
     let mut buf = Vec::new();
     loop {
@@ -274,6 +325,9 @@ fn serve_until_closed(stream: Conn, inner: &Inner, host: &dyn Host, claimed: &mu
     let Some(token) = read_token(&mut reader) else {
         return;
     };
+    if token.starts_with("outside ") {
+        return super::outside_conn::serve(&token, reader, writer, inner, host);
+    }
     let Some((id, caller)) = claim(inner, token.trim_end(), &writer) else {
         return; // unknown, used or revoked: say nothing
     };
@@ -317,7 +371,7 @@ fn image_content(mut answer: Value) -> Value {
     }
 }
 
-fn rpc_error(id: Value, code: i64, message: &str) -> Value {
+pub(super) fn rpc_error(id: Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
@@ -354,6 +408,7 @@ fn respond(
             })
         }
         "ping" => json!({}),
+        "tools/list" if host.limited(caller) => json!({"tools": super::outside::local_tools()}),
         "tools/list" => json!({"tools": tools::list()}),
         "tools/call" => {
             let name = params["name"].as_str().unwrap_or_default();
@@ -361,8 +416,19 @@ fn respond(
             let logged: String = name.chars().take(64).collect();
             let _span = tracing::info_span!("mcp.tool", tool = %logged).entered();
             let started = std::time::Instant::now();
-            let answer = tools::parse(name, &params["arguments"])
-                .and_then(|tool| host.call_granted(caller, tool, granted));
+            let limited = || host.limited(caller);
+            let answer = if (super::outside::in_app_only(name)
+                || params["arguments"].get("machine").is_some())
+                && limited()
+            {
+                Err(format!(
+                    "{name} is not available to threads an app outside SkyeLab started; they reach this machine's \
+                     threads only"
+                ))
+            } else {
+                tools::parse(name, &params["arguments"])
+                    .and_then(|tool| host.call_granted(caller, tool, granted))
+            };
             // The tool's name, time and outcome only: its input and answer can hold prompts and page text.
             skyelab_core::debug::record(|| {
                 let entry = skyelab_core::debug::Entry::new(skyelab_core::debug::Kind::Mcp, logged)
@@ -409,4 +475,21 @@ pub fn remove_stale_runs(root: &Path) {
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
+}
+
+/// The file in the run dir naming where this server listens, for `skyelab mcp` to find.
+pub(super) const ENDPOINT: &str = "endpoint";
+
+/// Writes [`ENDPOINT`] through a random temp file (created exclusively, 0600) and a rename.
+fn write_endpoint(dir: &Path, socket: &Path) -> Result<()> {
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".endpoint.")
+        .tempfile_in(dir)
+        .context("creating the endpoint file")?;
+    tmp.write_all(socket.to_string_lossy().as_bytes())
+        .context("writing the endpoint file")?;
+    tmp.persist(dir.join(ENDPOINT))
+        .map_err(|e| e.error)
+        .context("saving the endpoint file")?;
+    Ok(())
 }

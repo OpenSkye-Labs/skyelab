@@ -71,6 +71,20 @@ mod delegation_test;
 #[cfg(test)]
 mod delegation_tests;
 #[cfg(all(test, unix))]
+mod outside_harness;
+#[cfg(all(test, unix))]
+mod outside_mcp_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_revoke_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_reach_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_refuse_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_secret_test;
+#[cfg(all(test, unix))]
+mod outside_child_tools_test;
+#[cfg(all(test, unix))]
 mod delegation_window_close_test;
 #[cfg(test)]
 mod device_agent_test;

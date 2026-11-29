@@ -460,6 +460,7 @@ use bindings::BindTested;
 use bindings::ReconfirmBinding;
 pub use bindings::RemoveBinding;
 mod codex_models;
+mod connected_apps;
 pub(crate) use codex_models::KnownCodexModels;
 mod general;
 mod keys;

@@ -57,6 +57,8 @@ that impossible: **every folder is bound to exactly one account (Claude, Codex, 
   Simulators and Android emulators.
 - **Many threads at once**: one list across projects, scheduled tasks, side chats, sending one prompt to several
   models, and agents that start and drive other threads (on the same account only).
+- **Use it from another app**: Claude Code in a terminal, Codex or another outside app can start, drive and stop
+  SkyeLab threads over MCP (`skyelab mcp`), one account per connection, after you allow it in SkyeLab.
 - **Your machines**: share a machine over your Tailscale tailnet and run threads on it from another one; agents can
   delegate there too, under that machine's own account for each folder. A mobile
   client is in progress.

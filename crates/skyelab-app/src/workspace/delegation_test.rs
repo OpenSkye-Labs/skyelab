@@ -32,10 +32,10 @@ pub(super) struct Rig {
     pub(super) store: SharedStore,
     pub(super) work_a: i64,
     pub(super) work_b: i64,
-    personal: i64,
-    unbound: i64,
+    pub(super) personal: i64,
+    pub(super) unbound: i64,
     /// A thread recorded under the other account.
-    other_thread: i64,
+    pub(super) other_thread: i64,
 }
 
 pub(super) fn rig() -> (Rig, PathBuf, AccountsConfig) {
