@@ -4,7 +4,7 @@
 //! text was still marked and lands past it, which we don't copy. Cut with nothing selected leaves the clipboard as it was,
 //! in both (a side-by-side run settled it: theirs writes nothing either).
 
-use super::code_editor_harness::{Engine, Field, Spec, cmd, open, selection, value};
+use super::code_editor_harness::{Engine, Field, Spec, cmd, open, ours, selection, value};
 use super::code_editor_steps::{keys, same, spec};
 use gpui::{ClipboardItem, EntityInputHandler as _, TestAppContext};
 
@@ -89,4 +89,20 @@ fn a_text_field_s_select_all_still_selects_forward(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(h::selection(&view, vcx), 0..5);
     assert_eq!(h::cursor(&view, vcx), 5, "the caret at the end");
+}
+
+/// The code editor colors with gpui-component's table: an `impl`'s name stays plain (diff rows keep theirs).
+#[gpui::test]
+fn the_editor_leaves_an_impl_s_name_plain(cx: &mut TestAppContext) {
+    let text = "struct Counter {}\nimpl Counter {}\n";
+    let (view, vcx) = open(cx, spec("rs", text));
+    let input = ours(&view, vcx);
+    let names = |line: usize| input.read_with(vcx, |i, _| i.painted_spans(line));
+    let at = "impl ".len(); // spans are by byte range of the line
+    assert!(
+        names(1).iter().all(|(r, _)| !r.contains(&at)),
+        "impl's name unnamed: {:?}",
+        names(1)
+    );
+    assert!(names(0).iter().any(|(_, n)| *n == "type"), "the struct's name is a type");
 }

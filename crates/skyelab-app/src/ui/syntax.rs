@@ -35,8 +35,24 @@ fn syntax(language: &str) -> Option<&'static SyntaxReference> {
 }
 
 /// Spans for each of `lines`, parsed in order so a construct that spans lines (a block comment, a docstring) colors
-/// through. Empty spans for a language syntect doesn't know.
+/// through, named by the diff rows' table. Empty spans for a language syntect doesn't know.
 pub fn highlight<'a>(language: &str, lines: impl IntoIterator<Item = &'a str>) -> Vec<Spans> {
+    highlight_by(language, lines, name)
+}
+
+/// As [`highlight`], named by gpui-component's table (the markdown fences' one), as its code editor colored code.
+pub(crate) fn highlight_editor<'a>(
+    language: &str,
+    lines: impl IntoIterator<Item = &'a str>,
+) -> Vec<Spans> {
+    highlight_by(language, lines, fence::name)
+}
+
+fn highlight_by<'a>(
+    language: &str,
+    lines: impl IntoIterator<Item = &'a str>,
+    name: fn(Scope) -> Option<&'static str>,
+) -> Vec<Spans> {
     let Some(syntax) = syntax(language) else {
         return lines.into_iter().map(|_| Spans::new()).collect();
     };
@@ -79,104 +95,45 @@ pub fn highlight<'a>(language: &str, lines: impl IntoIterator<Item = &'a str>) -
         .collect()
 }
 
-/// A TextMate scope as one of the theme's highlight names, or `None` for containers with no color of their own. The
-/// same table as gpui-component's syntect highlighter (`highlighter/syntect_backend.rs`), so code colors as it did.
+/// A TextMate scope as one of the theme's highlight names, or `None` for containers with no color of their own.
 fn name(scope: Scope) -> Option<&'static str> {
     let s = scope.build_string();
     let is = |p: &str| s == p || s.strip_prefix(p).is_some_and(|r| r.starts_with('.'));
-    let any = |ps: &[&str]| ps.iter().any(|p| is(p));
     Some(match () {
-        _ if any(&[
-            "punctuation.definition.string",
-            "punctuation.definition.comment",
-            "invalid",
-            "meta",
-            "source",
-            "text",
-        ]) =>
-        {
+        _ if is("punctuation.definition.string") || is("punctuation.definition.comment") => {
             return None;
         }
-        _ if any(&["comment.block.documentation", "comment.line.documentation"]) => "comment.doc",
+        _ if is("meta") || is("source") || is("text") || is("invalid") => return None,
         _ if is("comment") => "comment",
         _ if is("constant.character.escape") => "string.escape",
-        _ if is("string.regexp") => "string.regex",
         _ if is("string") => "string",
         _ if is("constant.numeric") => "number",
         _ if is("constant.language.boolean") => "boolean",
-        _ if any(&["constant", "support.constant", "entity.name.constant"]) => "constant",
+        _ if is("constant") || is("support.constant") => "constant",
         _ if is("keyword.operator") => "operator",
-        _ if any(&["keyword.control.import", "meta.preprocessor"]) => "preproc",
-        _ if any(&["keyword", "storage.modifier"]) => "keyword",
-        // `fn`, `class` and `let` are declarations, `int` and `bool` are types.
+        _ if is("keyword") || is("storage.modifier") => "keyword",
+        // `fn`, `class`, `def`, `let` are declarations; `int` and `bool` are types.
         _ if is("storage.type") => {
-            const DECL: [&str; 13] = [
-                "class",
-                "enum",
-                "function",
-                "impl",
-                "interface",
-                "module",
-                "namespace",
-                "struct",
-                "trait",
-                "type",
-                "let",
-                "var",
-                "const",
+            const DECL: [&str; 9] = [
+                "class", "function", "impl", "struct", "trait", "type", "let", "const", "enum",
             ];
-            if DECL.iter().any(|w| s.contains(w)) {
+            if DECL.iter().any(|w| s.contains(w)) || s.ends_with(".def") {
                 "keyword"
             } else {
                 "type"
             }
         }
-        _ if any(&[
-            "entity.name.function",
-            "support.function",
-            "variable.function",
-            "meta.function-call",
-        ]) =>
-        {
+        _ if is("entity.name.function") || is("support.function") || is("variable.function") => {
             "function"
         }
-        _ if any(&[
-            "entity.name.type",
-            "entity.name.class",
-            "entity.name.struct",
-            "entity.name.enum",
-            "entity.name.trait",
-            "entity.name.interface",
-            "entity.other.inherited-class",
-            "support.type",
-            "support.class",
-        ]) =>
-        {
+        _ if is("entity.name") || is("entity.other.inherited-class") || is("support.type") => {
             "type"
         }
-        _ if is("entity.name.tag") => "tag",
+        _ if is("support.class") => "type",
         _ if is("entity.other.attribute-name") => "attribute",
-        _ if is("entity.name.label") => "label",
-        _ if any(&["entity.name.section", "markup.heading"]) => "title",
         _ if is("variable.language") => "variable.special",
-        _ if any(&[
-            "variable.other.member",
-            "variable.other.property",
-            "support.variable.property",
-            "meta.mapping.key",
-        ]) =>
-        {
-            "property"
-        }
-        _ if is("variable") => "variable",
-        _ if is("markup.bold") => "emphasis.strong",
-        _ if is("markup.italic") => "emphasis",
-        _ if is("markup.underline.link") => "link_uri",
-        _ if is("markup.raw") => "text.literal",
-        _ if is("markup.list") => "punctuation.list_marker",
-        _ if any(&["punctuation.section", "punctuation.definition.block"]) => "punctuation.bracket",
-        _ if any(&["punctuation.separator", "punctuation.terminator"]) => "punctuation.delimiter",
-        _ if is("punctuation") => "punctuation",
+        _ if is("variable.other.member") || is("variable.other.property") => "property",
+        _ if is("variable.parameter") => "variable",
         _ => return None,
     })
 }
@@ -185,20 +142,57 @@ fn name(scope: Scope) -> Option<&'static str> {
 mod tests {
     use super::*;
 
-    /// gpui-component's table: only a type's own declaration names it (`struct Counter`), not an `impl` of it.
+    /// (language, line, the text to look at, its name in diff rows, its name in the code editor)
+    const CASES: [(&str, &str, &str, &str, &str); 4] = [
+        ("py", "import os", "import", "keyword", "preproc"),
+        ("html", "<div></div>", "div", "type", "tag"),
+        ("rs", "/// Doc.", "Doc", "comment", "comment.doc"),
+        ("js", "let r = /re+/g;", "re+", "string", "string.regex"),
+    ];
+
+    fn named(spans: &Spans, line: &str, text: &str) -> Option<&'static str> {
+        let at = line.find(text).expect("in the line");
+        spans.iter().find(|(r, _)| r.contains(&at)).map(|s| s.1)
+    }
+
+    /// Diff rows keep their table; the code editor names scopes as gpui-component's editor did; a markdown fence keeps
+    /// its own colors (the same names as the editor).
     #[test]
-    fn an_impl_s_name_stays_plain_and_a_struct_s_is_a_type() {
-        let lines = ["struct Counter {}", "impl Counter {}"];
-        let spans = highlight("rs", lines);
-        let at = |line: usize| {
-            let start = lines[line].find("Counter").expect("in the line");
-            spans[line]
-                .iter()
-                .find(|(r, _)| r.contains(&start))
-                .map(|s| s.1)
-        };
-        assert_eq!(at(0), Some("type"));
-        assert_eq!(at(1), None);
+    fn diff_rows_and_fences_keep_their_colors_and_the_editor_takes_gpui_component_s() {
+        let theme = crate::ui::HighlightTheme::default(false);
+        for (lang, line, text, diff, editor) in CASES {
+            assert_eq!(
+                named(&highlight(lang, [line])[0], line, text),
+                Some(diff),
+                "{lang} diff row"
+            );
+            assert_eq!(
+                named(&highlight_editor(lang, [line])[0], line, text),
+                Some(editor),
+                "{lang} editor"
+            );
+            let at = line.find(text).expect("in the line");
+            let fence = highlight_code(lang, line, &theme);
+            let style = fence.iter().find(|(r, _)| r.contains(&at)).map(|s| s.1);
+            assert_eq!(
+                style,
+                Some(theme.style(editor).unwrap_or_default()),
+                "{lang} fence"
+            );
+        }
+        let impl_line = "impl Counter {}";
+        assert_eq!(
+            named(&highlight("rs", [impl_line])[0], impl_line, "Counter"),
+            Some("type")
+        );
+        assert_eq!(
+            named(
+                &highlight_editor("rs", [impl_line])[0],
+                impl_line,
+                "Counter"
+            ),
+            None
+        );
     }
 
     #[test]

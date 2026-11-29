@@ -104,9 +104,10 @@ still draw theirs depend on (until 8j).
   bleed a device pixel into it); only rows in view are painted (built rows above would show in the top padding); a
   selected line break is one space wide (a text area's is a quarter row); chevrons are drawn as gpui-component's ghost
   `Button` was (14 px, a 0.75 rem icon, `secondary_active` while folded, the accent while hovered); and scopes map to
-  highlight names by gpui-component's syntect table (`ui::syntax::name`, so an `impl`'s name stays plain). A hover
-  test inside a custom element reads `window.mouse_position()` against its own boxes: a hit box from the frame
-  before can say "not hovered" right after a click changed the layout.
+  highlight names by gpui-component's syntect table (`ui::syntax::highlight_editor`, the markdown fences' table, so an
+  `impl`'s name stays plain); diff rows keep their own shorter table (`ui::syntax::highlight`), on purpose. A hover inside a
+  custom element asks a `Hitbox` (`is_hovered`), never `window.mouse_position()` against its own boxes: a key press
+  hides hover until the pointer moves, and an overlay blocks it, as gpui-component's buttons behave.
 - No caret line fill, on purpose (6d-2c): `editor.active_line.background` is not read. The file preview never drew
   one on main, because gpui-component's parsed theme drops the highlight's `editor.*` colors. A fill could come back
   later as a deliberate, visible change.
