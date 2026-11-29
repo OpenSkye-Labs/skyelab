@@ -185,3 +185,29 @@ fn a_drag_from_the_viewers_blank_space_selects_diff_text_while_the_reply_holds_a
 fn a_drag_from_the_viewers_blank_space_selects_diff_text_in_a_dialog(cx: &mut TestAppContext) {
     check(cx, true, false);
 }
+
+/// A drag between the reply and the viewer on one page selects both, the viewer's part up to the key nearest the
+/// other end (gpui-base's rule for an end outside its participant), either way round. Cmd-C after a drag that
+/// started in the viewer runs the viewer's own copy (it took the focus), which copies its code alone, as on main.
+#[gpui::test]
+fn a_drag_between_the_reply_and_the_viewer_selects_both(cx: &mut TestAppContext) {
+    let vcx = window(cx, 5, false);
+    let reply = vcx.debug_bounds("reply").expect("control: the reply is drawn");
+    let third = text(vcx, 2);
+    let (in_reply, in_diff) = (
+        point(reply.left() + px(1.), reply.center().y),
+        point(third.right() - px(1.), third.center().y),
+    );
+    for (from, to) in [(in_reply, in_diff), (in_diff, in_reply)] {
+        let copied = copied_after_drag(vcx, from, to);
+        let selected = vcx.update(ui::selection::selected_text);
+        assert!(
+            selected.contains("Reply text") && selected.contains("fn line_2() {}\nfn line_3"),
+            "a drag from {from:?} to {to:?} selected {selected:?}"
+        );
+        let want = if from == in_reply { "Reply text" } else { "fn line_1() {}\nfn line_2() {}\nfn line_3" };
+        assert!(copied.contains(want), "a drag from {from:?} copied {copied:?}");
+        vcx.simulate_click(reply.center(), Modifiers::none());
+        vcx.run_until_parked();
+    }
+}

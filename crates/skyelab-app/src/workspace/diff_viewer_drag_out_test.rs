@@ -13,7 +13,7 @@ impl Render for Behind {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(
             div().absolute().top(px(200.)).left(px(20.)).child(
-                gpui_base::SelectableText::new("behind-text", "Text behind the dialog"),
+                ui::selection::SelectableText::new("behind-text", "Text behind the dialog"),
             ),
         )
     }

@@ -8,7 +8,10 @@ use std::ops::Range;
 use std::rc::{Rc, Weak};
 use unit::{Held, inside_text};
 
+mod keyed;
 mod unit;
+
+pub use keyed::Keyed;
 
 /// One laid-out text of an item: a whole `SelectableText`, or one piece of a markdown reply.
 pub struct Run {
@@ -37,6 +40,8 @@ pub(super) struct Item {
     pub(super) layer: usize,
     pub(super) runs: Vec<Run>,
     pub(super) copy: Option<CopyFn>,
+    /// Text addressed by content keys (the diff viewer's virtualized rows): ends keep a key, copy reads from keys.
+    pub(super) keyed: Option<Keyed>,
     pub(super) bounds: Bounds<Pixels>,
     pub(super) hitbox: Hitbox,
     /// Lives while the element that drew the item keeps its element state: through frames that reuse its view's
@@ -49,6 +54,8 @@ struct Endpoint {
     key: GlobalElementId,
     from_origin: Point<Pixels>,
     last_seen_at: Point<Pixels>,
+    /// The content key a keyed item resolved this end to when it was set.
+    content: Option<u64>,
 }
 
 pub struct State {
@@ -125,7 +132,7 @@ impl State {
         bounds: Bounds<Pixels>,
         hitbox: Hitbox,
         runs: Vec<Run>,
-        copy: Option<CopyFn>,
+        (copy, keyed): (Option<CopyFn>, Option<Keyed>),
         drawn: Weak<()>,
     ) {
         self.items.push(Item {
@@ -133,6 +140,7 @@ impl State {
             layer: self.layer,
             runs,
             copy,
+            keyed,
             bounds,
             hitbox,
             drawn,
@@ -240,11 +248,12 @@ impl State {
             })
         };
         let item = hit.or_else(above).or_else(first)?;
-        Some(Endpoint {
+        Some(self.keyed(Endpoint {
             key: item.key.clone(),
             from_origin: at - item.bounds.origin,
             last_seen_at: at,
-        })
+            content: None,
+        }))
     }
 
     fn resolve(&self, end: &Endpoint) -> Point<Pixels> {
@@ -348,6 +357,9 @@ impl State {
 
     /// `item`'s selected text, or `None` when it holds no visible text.
     fn item_text(&self, item: &Item, cx: &App) -> Option<String> {
+        if let Some(keyed) = &item.keyed {
+            return Some((keyed.copy)(self.keys_in(item)?, cx)).filter(|t| !t.trim().is_empty());
+        }
         let (a, c) = (self.anchor.as_ref()?, self.cursor.as_ref()?);
         let ranges = self.ranges_in(item);
         if a.key != item.key && c.key != item.key && ranges.iter().all(Option::is_none) {
@@ -391,8 +403,9 @@ impl State {
     #[cfg(test)]
     pub(super) fn has_selection(&self) -> bool {
         self.unit_text.is_some()
-            || self
-                .active()
-                .any(|i| self.ranges_in(i).iter().any(Option::is_some))
+            || self.active().any(|i| match i.keyed {
+                Some(_) => self.keys_in(i).is_some(),
+                None => self.ranges_in(i).iter().any(Option::is_some),
+            })
     }
 }

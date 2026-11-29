@@ -7,15 +7,14 @@ use super::diff_view::{self, Line, ROW_H};
 use super::diff_viewer_select::{
     Code, Geometry, Layer, OVERDRAW, expand_tabs, key, lines_between, selected_on, source_byte,
 };
-use crate::ui::Scrollbar;
 use crate::ui::syntax::{self, Spans};
 use crate::ui::{ActiveTheme as _, v_flex};
+use crate::ui::{Scrollbar, selection};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, FocusHandle, Focusable, HighlightStyle, IntoElement,
     KeyBinding, ListAlignment, ListOffset, ListState, Pixels, Render, SharedString, StyledText,
-    Subscription, Task, Window, accesskit, combine_highlights, div, list, prelude::*, px,
+    Task, Window, accesskit, combine_highlights, div, list, prelude::*, px,
 };
-use gpui_base::{TextSelection, TextSelectionContentKey, TextSelectionHandle};
 use std::{cell::RefCell, rc::Rc};
 
 gpui::actions!(
@@ -73,10 +72,12 @@ pub(super) struct DiffViewer {
     gutter: Pixels,
     list: ListState,
     focus: FocusHandle,
-    selection: TextSelectionHandle,
+    keyed: selection::Keyed,
+    /// gpui-base's selection instead of ours, for the parity test.
+    #[cfg(test)]
+    reference: Option<Rc<super::diff_viewer_reference::Reference>>,
     geometry: Rc<RefCell<Geometry>>,
     _colors: Task<()>,
-    _selection_changed: Subscription,
 }
 
 #[cfg(test)]
@@ -114,48 +115,8 @@ fn colors(
     out
 }
 
-/// The selection's two ends in reading order; everything after select-all. A drag that started here and left the
-/// viewer keeps its end where it last was over our text, as the window would hand it to text behind the dialog.
-fn selected_keys(
-    selection: &TextSelectionHandle,
-    rows: &[Row],
-    geometry: &RefCell<Geometry>,
-    cx: &App,
-) -> Option<(u64, u64)> {
-    if selection.has_local_selection(cx) {
-        let last = rows.len().checked_sub(1)?;
-        return Some((0, key(last, rows[last].drawn.len())));
-    }
-    let snapshot = selection.snapshot(cx)?;
-    let ours = Some(selection.entity_id());
-    let anchor = snapshot.anchor();
-    let a = (anchor.entity_id() == ours)
-        .then(|| anchor.content_key())
-        .flatten()?
-        .value();
-    let cursor = snapshot.cursor();
-    let b = match cursor.content_key().filter(|_| cursor.entity_id() == ours) {
-        Some(key) => key.value(),
-        None if snapshot.is_selecting() => {
-            let at = snapshot.window_points()?.cursor();
-            let key = geometry.borrow().key_at_window(at)?;
-            geometry.borrow_mut().last_cursor = Some(key);
-            key
-        }
-        None => geometry.borrow().last_cursor?,
-    };
-    (a != b).then_some((a.min(b), a.max(b)))
-}
-
-fn selected_text(
-    selection: &TextSelectionHandle,
-    rows: &[Row],
-    geometry: &RefCell<Geometry>,
-    cx: &App,
-) -> String {
-    let Some(keys) = selected_keys(selection, rows, geometry, cx) else {
-        return String::new();
-    };
+/// The code between two keys, as written (tabs, no numbers or signs), from every row, drawn or not.
+fn text_between(rows: &[Row], keys: (u64, u64)) -> String {
     let parts: Vec<&str> = lines_between(keys)
         .filter_map(|ix| {
             let row = rows.get(ix)?;
@@ -167,12 +128,39 @@ fn selected_text(
     parts.join("\n")
 }
 
+/// The key at the end of the last row.
+fn last_key(rows: &[Row]) -> Option<u64> {
+    let last = rows.len().checked_sub(1)?;
+    Some(key(last, rows[last].drawn.len()))
+}
+
 impl DiffViewer {
     /// `breaks`: ascending indexes into `lines` where a MultiEdit's later edits start.
     pub(super) fn new(
         path: &str,
         lines: Vec<Line>,
         breaks: Vec<usize>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::build(path, lines, breaks, false, cx)
+    }
+
+    /// The viewer on gpui-base's selection, as before 8g-2: the parity test's reference.
+    #[cfg(test)]
+    pub(super) fn reference_engine(
+        path: &str,
+        lines: Vec<Line>,
+        breaks: Vec<usize>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::build(path, lines, breaks, true, cx)
+    }
+
+    fn build(
+        path: &str,
+        lines: Vec<Line>,
+        breaks: Vec<usize>,
+        reference: bool,
         cx: &mut Context<Self>,
     ) -> Self {
         let rows: Rc<Vec<Row>> = Rc::new(
@@ -189,31 +177,24 @@ impl DiffViewer {
         let widest = rows.iter().filter_map(|r| r.number).max().unwrap_or(1);
         let focus = cx.focus_handle().tab_stop(true);
         let geometry = Rc::new(RefCell::new(Geometry::default()));
-        let selection = TextSelectionHandle::new("", cx);
-        let resolve = geometry.clone();
-        selection.resolve_content_key_with(
-            move |point, _| {
-                let key = resolve.borrow().key_at(point)?;
-                Some(TextSelectionContentKey::new(key))
-            },
-            cx,
-        );
-        let (copied, copied_rows, copied_geometry) =
-            (selection.clone(), rows.clone(), geometry.clone());
-        selection.copy_with(
-            move |cx| selected_text(&copied, &copied_rows, &copied_geometry, cx),
-            cx,
-        );
-        // Copy is dispatched from the focus, so a drag has to bring it here.
-        let focused = focus.clone();
-        selection.focus_with(move |window, cx| window.focus(&focused, cx), cx);
-        let view = cx.weak_entity();
-        let changed = selection.subscribe(
-            move |_, cx| {
-                let _ = view.update(cx, |_, cx| cx.notify());
-            },
-            cx,
-        );
+        let (resolve, copied) = (geometry.clone(), rows.clone());
+        let keyed = selection::Keyed {
+            resolve: Rc::new(move |at| resolve.borrow().key_at_window(at)),
+            copy: Rc::new(move |keys, _| text_between(&copied, keys)),
+        };
+        #[cfg(test)]
+        let reference = reference.then(|| {
+            let last = last_key(&rows);
+            super::diff_viewer_reference::Reference::new(
+                geometry.clone(),
+                keyed.clone(),
+                last,
+                focus.clone(),
+                cx,
+            )
+        });
+        #[cfg(not(test))]
+        let _ = reference;
         let parse: Vec<_> = rows
             .iter()
             .map(|r| (r.kind, r.drawn.clone(), r.source.len()))
@@ -236,10 +217,11 @@ impl DiffViewer {
             rows,
             breaks: Rc::new(breaks),
             focus,
-            selection,
+            keyed,
+            #[cfg(test)]
+            reference,
             geometry,
             _colors: colors,
-            _selection_changed: changed,
         }
     }
 
@@ -253,15 +235,34 @@ impl DiffViewer {
         (self.list.viewport_bounds().size.height - px(2. * ROW_H)).max(px(ROW_H))
     }
 
+    /// The selection's two keys in reading order.
+    fn keys(&self, window: &Window, cx: &App) -> Option<(u64, u64)> {
+        #[cfg(test)]
+        if let Some(reference) = &self.reference {
+            return reference.keys(cx);
+        }
+        selection::keys_of(self.geometry.borrow().item.as_ref()?, window, cx)
+    }
+
     fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
-        TextSelection::clear(window, cx);
-        self.selection.set_local_selection(true, cx);
+        #[cfg(test)]
+        if let Some(reference) = &self.reference {
+            reference.select_all(window, cx);
+            return cx.notify();
+        }
+        let item = self.geometry.borrow().item.clone();
+        if let Some((item, last)) = item.zip(last_key(&self.rows)) {
+            selection::select_keys(&item, (0, last), window, cx);
+        }
         cx.notify();
     }
 
     /// Our own, as the window root's copy trims the text and with it a first line's indent.
-    fn copy(&mut self, _: &CopySelection, _: &mut Window, cx: &mut Context<Self>) {
-        let text = selected_text(&self.selection, &self.rows, &self.geometry, cx);
+    fn copy(&mut self, _: &CopySelection, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self
+            .keys(window, cx)
+            .map(|keys| (self.keyed.copy)(keys, cx))
+            .unwrap_or_default();
         if text.is_empty() {
             cx.propagate();
         } else {
@@ -277,12 +278,12 @@ impl Focusable for DiffViewer {
 }
 
 impl Render for DiffViewer {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let frame = Frame {
             rows: self.rows.clone(),
             breaks: self.breaks.clone(),
             spans: self.spans.clone(),
-            selected: selected_keys(&self.selection, &self.rows, &self.geometry, cx),
+            selected: self.keys(window, cx),
             gutter: self.gutter,
             geometry: self.geometry.clone(),
         };
@@ -325,7 +326,9 @@ impl Render for DiffViewer {
                 child: drawn_rows.into_any_element(),
                 list: self.list.clone(),
                 row_height: px(ROW_H),
-                selection: self.selection.clone(),
+                keyed: self.keyed.clone(),
+                #[cfg(test)]
+                reference: self.reference.clone(),
                 geometry: self.geometry.clone(),
                 view: cx.entity_id(),
                 hitbox: None,

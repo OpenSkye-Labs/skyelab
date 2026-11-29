@@ -247,7 +247,6 @@ const ROWS: &[Row] = &[
         allowed: &[
             // Hands gpui-component's inputs our caret blink.
             "theme_bridge.rs",
-            "selection.rs",
             "leftovers_parity_test.rs",
         ],
     },
@@ -264,16 +263,13 @@ const ROWS: &[Row] = &[
             "GlobalState",
             "keep_text_selection",
         ],
+        // Since 8g-2 only tests name them: the references parity tests compare ours with, until 8j.
         allowed: &[
-            "selection.rs",
-            "diff_viewer.rs",
-            "diff_viewer_select.rs",
-            "diff_viewer_drag_out_test.rs",
-            "dialog_test.rs",
-            "dialog_selection_test.rs",
+            "diff_viewer_reference.rs",
+            "diff_viewer_parity_test.rs",
+            "markdown_select_app_test.rs",
             "selection_rig.rs",
             "selection_parity_test.rs",
-            "selection_their_suppress_test.rs",
         ],
     },
     Row {

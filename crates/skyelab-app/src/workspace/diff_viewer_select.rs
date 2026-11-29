@@ -1,13 +1,13 @@
-//! Joins `DiffViewer`'s virtualized rows to the window's text selection (`gpui_base::TextSelection`). An endpoint is a
-//! content key, (line, byte of its drawn text), so a selection and its copy outlive the rows that scroll away.
+//! Joins `DiffViewer`'s virtualized rows to the window's text selection (`ui::selection`) as one keyed item. An end is
+//! a content key, (line, byte of its drawn text), so a selection and its copy outlive the rows that scroll away.
 
 use super::diff_view::ROW_H;
+use crate::ui::selection;
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, EntityId, GlobalElementId, Hitbox, HitboxBehavior,
     InspectorElementId, LayoutId, ListState, Pixels, Point, ScrollEvent, SharedString, StyledText,
     TextLayout, Window, px,
 };
-use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 const TAB: usize = 4;
@@ -72,24 +72,29 @@ pub(super) fn lines_between((from, to): (u64, u64)) -> std::ops::RangeInclusive<
     line_and_byte(from).0..=line_and_byte(to).0
 }
 
-struct Run {
-    line: usize,
-    text: SharedString,
-    layout: TextLayout,
-    visible: Bounds<Pixels>,
+pub(super) struct Run {
+    pub(super) line: usize,
+    pub(super) text: SharedString,
+    pub(super) layout: TextLayout,
+    pub(super) visible: Bounds<Pixels>,
 }
 
 /// Where the last frame drew each row's code.
 #[derive(Default)]
 pub(super) struct Geometry {
+    #[cfg(test)]
     origin: Point<Pixels>,
+    #[cfg(test)]
     scroll: Point<Pixels>,
-    runs: Vec<Run>,
+    pub(super) runs: Vec<Run>,
+    /// The selection item the rows registered as last frame.
+    pub(super) item: Option<GlobalElementId>,
     hinted_width: Option<Pixels>,
     /// How far a Page Up (or a big upward wheel turn) still has to go: it moves at most [`UP_STEP`] a frame, over rows
     /// the list has measured, or it would jump over wrapped rows it only knew by their one-row hint.
     pub(super) pending_up: Pixels,
-    /// Where the current drag's end was last over our text, for a drag that ends outside the viewer.
+    /// Where the current drag's end was last over our text, for a drag that ends outside the viewer (the reference).
+    #[cfg(test)]
     pub(super) last_cursor: Option<u64>,
     #[cfg(test)]
     pub(super) colored: std::collections::BTreeMap<usize, usize>,
@@ -120,7 +125,8 @@ impl Geometry {
         Some(key(run.line, byte.min(run.text.len())))
     }
 
-    /// The key for `point`, relative to the content, as the window selection asks.
+    /// The key for `point`, relative to the content, as gpui-base's selection asks.
+    #[cfg(test)]
     pub(super) fn key_at(&self, point: Point<Pixels>) -> Option<u64> {
         self.key_at_window(point + self.origin + self.scroll)
     }
@@ -195,7 +201,9 @@ pub(super) struct Layer {
     pub(super) child: AnyElement,
     pub(super) list: ListState,
     pub(super) row_height: Pixels,
-    pub(super) selection: TextSelectionHandle,
+    pub(super) keyed: selection::Keyed,
+    #[cfg(test)]
+    pub(super) reference: Option<std::rc::Rc<super::diff_viewer_reference::Reference>>,
     pub(super) geometry: Rc<RefCell<Geometry>>,
     pub(super) view: EntityId,
     pub(super) hitbox: Option<Hitbox>,
@@ -230,7 +238,7 @@ impl Element for Layer {
 
     fn prepaint(
         &mut self,
-        _: Option<&GlobalElementId>,
+        id: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut (),
@@ -259,18 +267,30 @@ impl Element for Layer {
                 cx.notify(view);
             });
         }
-        let scroll = self.list.scroll_px_offset_for_scrollbar();
-        let text_bounds = {
+        #[cfg(test)]
+        if let Some(reference) = &self.reference {
+            let scroll = self.list.scroll_px_offset_for_scrollbar();
             let mut geometry = self.geometry.borrow_mut();
-            geometry.origin = bounds.origin;
-            geometry.scroll = scroll;
-            geometry.runs.iter().map(|run| run.visible).collect()
-        };
-        let registration = TextSelectionRegistration::new(hitbox, bounds)
-            .with_scroll_offset(scroll)
-            .with_text_bounds(text_bounds)
-            .with_rendered_element(&self.selection, window, cx);
-        self.selection.register(registration, window, cx);
+            (geometry.origin, geometry.scroll) = (bounds.origin, scroll);
+            drop(geometry);
+            return reference.register(hitbox, bounds, scroll, window, cx);
+        }
+        let Some(id) = id else { return };
+        let runs = self
+            .geometry
+            .borrow()
+            .runs
+            .iter()
+            .map(|run| selection::Run {
+                text: run.text.clone(),
+                layout: run.layout.clone(),
+                cell: None,
+                group: run.line,
+                flow: false,
+            })
+            .collect();
+        self.geometry.borrow_mut().item = Some(id.clone());
+        selection::register_keyed(id, bounds, hitbox, runs, self.keyed.clone(), window, cx);
     }
 
     fn paint(
@@ -283,17 +303,10 @@ impl Element for Layer {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let runs: Vec<_> = self
-            .geometry
-            .borrow()
-            .runs
-            .iter()
-            .map(|run| {
-                TextSelectionRun::new(run.text.clone(), run.layout.clone(), run.visible)
-                    .with_document_order(key(run.line, 0))
-            })
-            .collect();
-        self.selection.update_runs(&runs, cx);
+        #[cfg(test)]
+        if let Some(reference) = &self.reference {
+            reference.update_runs(cx);
+        }
         let (geometry, view, hitbox) = (self.geometry.clone(), self.view, self.hitbox.take());
         window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
             let up = event.delta.pixel_delta(px(ROW_H)).y;

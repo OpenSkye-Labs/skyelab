@@ -59,6 +59,8 @@ enum At {
     Below(usize),
     /// Past the viewer's bottom edge, outside it.
     PastBottom,
+    /// Just inside the viewer's bottom edge, where a drag auto-scrolls.
+    NearBottom,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -191,6 +193,11 @@ const ROWS: &[(&str, bool, &[Step])] = &[
         &[Hold(Text(1, 0.3), PastBottom)],
     ),
     (
+        "a drag held inside the bottom edge",
+        true,
+        &[Hold(Text(1, 0.3), NearBottom)],
+    ),
+    (
         "the wheel mid-drag",
         true,
         &[WheelMidDrag(Text(1, 0.3), Text(3, 0.5), 30.)],
@@ -261,6 +268,10 @@ fn place(vcx: &mut VisualTestContext, v: &Entity<DiffViewer>, at: At) -> Point<P
             let view = v.read_with(vcx, |v, _| v.list().viewport_bounds());
             point(view.center().x, view.bottom() + px(20.))
         }
+        NearBottom => {
+            let view = v.read_with(vcx, |v, _| v.list().viewport_bounds());
+            point(view.center().x, view.bottom() - px(4.))
+        }
     }
 }
 
@@ -327,7 +338,11 @@ fn run(vcx: &mut VisualTestContext, v: &Entity<DiffViewer>, steps: &[Step]) {
                 up(vcx, b, 1);
             }
             Keys(keys) => vcx.simulate_keystrokes(keys),
-            Clear => vcx.update(ui::selection::clear),
+            // What `ui::selection::clear` did on main, where it cleared both engines.
+            Clear => vcx.update(|window, cx| {
+                ui::selection::clear(window, cx);
+                gpui_base::TextSelection::clear(window, cx);
+            }),
         }
         vcx.run_until_parked();
     }
@@ -382,11 +397,15 @@ fn first_in_view(vcx: &mut VisualTestContext) -> Option<usize> {
     (0..2_000).find(|&ix| text(vcx, ix).is_some())
 }
 
+/// Sorted: snapshots come in no fixed order.
 fn tree(vcx: &mut VisualTestContext) -> Vec<String> {
-    vcx.update(|window, _| snapshots(window))
+    let mut tree: Vec<String> = vcx
+        .update(|window, _| snapshots(window))
         .iter()
         .map(|s| format!("{:?} {:?} {:?}", s.role(), s.label(), s.description()))
-        .collect()
+        .collect();
+    tree.sort();
+    tree
 }
 
 #[derive(Debug, PartialEq)]

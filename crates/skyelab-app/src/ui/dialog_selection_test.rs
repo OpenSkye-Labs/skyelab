@@ -19,13 +19,13 @@ fn opening_a_dialog_clears_the_selection_behind_it(cx: &mut TestAppContext) {
     vcx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
     vcx.run_until_parked();
     assert!(
-        vcx.update(gpui_base::TextSelection::has_selection),
+        vcx.update(super::selection::has_selection),
         "the drag selected the text behind"
     );
 
     open(vcx, "Rename thread");
     assert!(
-        !vcx.update(gpui_base::TextSelection::has_selection),
+        !vcx.update(super::selection::has_selection),
         "the dialog cleared the selection behind it"
     );
     vcx.simulate_keystrokes("cmd-c");

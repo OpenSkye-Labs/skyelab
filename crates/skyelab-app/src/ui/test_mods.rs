@@ -245,10 +245,6 @@ mod scrollbar_motion_test;
 #[cfg(test)]
 mod selection_rig;
 #[cfg(test)]
-mod selection_one_test;
-#[cfg(test)]
-mod selection_cross_drag_test;
-#[cfg(test)]
 mod selection_parity_test;
 #[cfg(test)]
 mod selection_suppress_test;
@@ -264,8 +260,6 @@ mod selection_ctrl_c_review_test;
 mod selection_focus_bindings_review_test;
 #[cfg(test)]
 mod selection_root_focus_review_test;
-#[cfg(test)]
-mod selection_their_suppress_test;
 #[cfg(test)]
 mod code_editor_cursors;
 #[cfg(test)]

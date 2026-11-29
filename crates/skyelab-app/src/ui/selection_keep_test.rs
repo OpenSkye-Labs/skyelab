@@ -2,7 +2,7 @@
 //! the selection on either engine, and `ui::selection::selected_text` still reads it; any other press clears it.
 
 use super::selection::KeepSelection as _;
-use super::selection_rig::{at, column, drag, ours, theirs, window};
+use super::selection_rig::{at, column, drag, ours, window};
 use gpui::{
     AnyElement, InteractiveElement as _, IntoElement as _,
     StatefulInteractiveElement as _, Styled as _, TestAppContext, VisualTestContext, div, px,
@@ -56,15 +56,5 @@ fn a_keep_region_keeps_our_selection(cx: &mut TestAppContext) {
         case(cx, ours, false),
         "",
         "without the region the press clears ours"
-    );
-}
-
-#[gpui::test]
-fn a_keep_region_keeps_their_selection(cx: &mut TestAppContext) {
-    assert!(case(cx, theirs, true).contains("quote"));
-    assert_eq!(
-        case(cx, theirs, false),
-        "",
-        "without the region the press clears theirs"
     );
 }

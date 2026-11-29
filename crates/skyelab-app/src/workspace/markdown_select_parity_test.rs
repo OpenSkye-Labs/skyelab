@@ -167,7 +167,7 @@ fn read(vcx: &mut VisualTestContext) -> String {
     let copied = vcx
         .update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()))
         .unwrap_or_default();
-    let selected = vcx.update(ui::selection::selected_text);
+    let selected = super::markdown_select_app_test::selected_text(vcx);
     vcx.update(|window, cx| window.draw(cx).clear(cx));
     let color = vcx.update(|_, cx| ui::ActiveTheme::theme(cx).selection);
     let quads: Vec<String> = vcx.update(|window, _| {
@@ -182,7 +182,7 @@ fn read(vcx: &mut VisualTestContext) -> String {
 }
 
 fn reset(vcx: &mut VisualTestContext) {
-    vcx.update(ui::selection::clear);
+    super::markdown_select_app_test::clear(vcx);
     vcx.run_until_parked();
 }
 
