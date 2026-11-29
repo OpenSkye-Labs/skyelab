@@ -47,6 +47,7 @@ fn flow_docs() -> Vec<(String, String)> {
         })
         .collect();
     for name in [
+        "inline-img.md",
         "inline-flow.md",
         "inline-breaks.md",
         "edge-inline.md",

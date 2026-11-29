@@ -5,10 +5,10 @@
 use super::text::LinkFn;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AvailableSpace, ClickEvent, Image, ImageFormat, ImageSource,
-    InteractiveElement as _, IntoElement, MouseButton, ObjectFit, Pixels, SharedString, Size,
-    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, img, px, relative,
-    size,
+    AbsoluteLength, AnyElement, App, AvailableSpace, ClickEvent, DefiniteLength, Image,
+    ImageFormat, ImageSource, InteractiveElement as _, IntoElement, MouseButton, ObjectFit, Pixels,
+    SharedString, Size, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window,
+    img, px, relative, size,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -73,12 +73,24 @@ pub(super) fn open_link(
     }
 }
 
-/// The image, `id` among its flow's, at `at` (its own size when none), opening `link` on click.
+/// An HTML image's `width` or `height` as the engine reads it: a percentage is relative, anything else pixels.
+pub(super) fn length(value: &str) -> Option<DefiniteLength> {
+    match value.strip_suffix('%') {
+        Some(percent) => percent.parse::<f32>().ok().map(|v| relative(v / 100.)),
+        None => value
+            .trim_end_matches("px")
+            .parse::<f32>()
+            .ok()
+            .map(|v| px(v).into()),
+    }
+}
+
+/// The image, `id` among its flow's, `width` and `height` wide and tall where given, opening `link` on click.
 pub(super) fn element(
     id: usize,
     source: &ImageSource,
     link: Option<SharedString>,
-    at: Option<Size<Pixels>>,
+    (width, height): (Option<DefiniteLength>, Option<DefiniteLength>),
     on_link: Option<LinkFn>,
 ) -> AnyElement {
     let image = img(source.clone())
@@ -86,7 +98,8 @@ pub(super) fn element(
         .debug_selector(|| "own-image".into())
         .object_fit(ObjectFit::Contain)
         .max_w(relative(1.))
-        .when_some(at, |i, s| i.w(s.width).h(s.height));
+        .when_some(width, |i, w| i.w(w))
+        .when_some(height, |i, h| i.h(h));
     let Some(url) = link else {
         return image.into_any_element();
     };
@@ -104,24 +117,34 @@ pub(super) fn element(
         .into_any_element()
 }
 
-/// The size an image takes in a line `line_height` tall: its own once loaded, else a square of three quarters of it.
+/// The size an image takes in a line `line_height` tall: `width` and `height` when both are given; one of them with
+/// the other from the image's ratio; else its own once loaded, or a square of three quarters of the line height.
 pub(super) fn measure(
     id: usize,
     source: &ImageSource,
+    (width, height): (Option<DefiniteLength>, Option<DefiniteLength>),
     line_height: Pixels,
     window: &mut Window,
     cx: &mut App,
 ) -> Size<Pixels> {
-    let mut probe = img(source.clone())
-        .id(id)
-        .object_fit(ObjectFit::Contain)
-        .max_w(relative(1.))
-        .into_any_element();
-    let measured = probe.layout_as_root(AvailableSpace::min_size(), window, cx);
-    if measured.width > Pixels::ZERO && measured.height > Pixels::ZERO {
-        measured
+    let own = if width.is_some() && height.is_some() {
+        None
     } else {
-        let side = (line_height * 0.75).max(px(1.));
-        size(side, side)
+        let mut probe = element(id, source, None, (width, height), None);
+        Some(probe.layout_as_root(AvailableSpace::min_size(), window, cx))
+            .filter(|s| s.width > Pixels::ZERO && s.height > Pixels::ZERO)
+    };
+    let (base, rem) = (AbsoluteLength::Pixels(line_height), window.rem_size());
+    match (
+        width.map(|w| w.to_pixels(base, rem)),
+        height.map(|h| h.to_pixels(base, rem)),
+    ) {
+        (Some(w), Some(h)) => size(w, h),
+        (Some(w), None) => size(w, own.map_or(line_height, |s| w * (s.height / s.width))),
+        (None, Some(h)) => size(own.map_or(h, |s| h * (s.width / s.height)), h),
+        (None, None) => own.unwrap_or_else(|| {
+            let side = (line_height * 0.75).max(px(1.));
+            size(side, side)
+        }),
     }
 }

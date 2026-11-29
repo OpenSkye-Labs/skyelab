@@ -388,3 +388,5 @@ mod markdown_draw_flow_test;
 mod markdown_own_flow_test;
 #[cfg(test)]
 mod markdown_own_flow_hang_test;
+#[cfg(test)]
+mod markdown_draw_img_size_test;

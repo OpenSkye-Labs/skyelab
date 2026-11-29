@@ -7,9 +7,10 @@ use super::image;
 use super::text::{LinkFn, Run, Text};
 use super::wrap::{inset, slice};
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Corners, Element, ElementId, GlobalElementId, Hsla,
-    ImageSource, InspectorElementId, IntoElement, LayoutId, Pixels, Refineable as _, SharedString,
-    Size, TextStyle, TextStyleRefinement, WhiteSpace, Window, point, size,
+    AnyElement, App, AvailableSpace, Bounds, Corners, DefiniteLength, Element, ElementId,
+    GlobalElementId, Hsla, ImageSource, InspectorElementId, IntoElement, LayoutId, Pixels,
+    Refineable as _, SharedString, Size, TextStyle, TextStyleRefinement, WhiteSpace, Window, point,
+    size,
 };
 use std::cell::RefCell;
 use std::ops::Range;
@@ -25,6 +26,7 @@ pub(super) struct TextItem {
 pub(super) struct ImageItem {
     pub source: ImageSource,
     pub link: Option<SharedString>,
+    pub size: (Option<DefiniteLength>, Option<DefiniteLength>),
 }
 
 pub(super) enum Item {
@@ -104,7 +106,14 @@ impl Element for Flow {
             .iter()
             .enumerate()
             .map(|(ix, item)| match item {
-                Item::Image(i) => Some(image::measure(ix, &i.source, line_height, window, cx)),
+                Item::Image(i) => Some(image::measure(
+                    ix,
+                    &i.source,
+                    i.size,
+                    line_height,
+                    window,
+                    cx,
+                )),
                 Item::Text(_) => None,
             })
             .collect();
@@ -215,7 +224,7 @@ impl Element for Flow {
                         out.len(),
                         &i.source,
                         i.link.clone(),
-                        Some(*at),
+                        (Some(at.width.into()), Some(at.height.into())),
                         self.on_link.clone(),
                     );
                     let room = size(

@@ -11,7 +11,7 @@ use gpui::{
     ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle, Window, div,
     px, relative,
 };
-use skyelab_core::markdown::{Code, Inline, Link, Mark, Paragraph};
+use skyelab_core::markdown::{Code, Image, Inline, Link, Mark, Paragraph};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash as _, Hasher as _};
 use std::ops::Range;
@@ -263,15 +263,14 @@ impl Draw<'_> {
             return self.flow(p, key);
         }
         if let Some(image) = p.inlines.iter().find_map(|i| i.image.as_ref()) {
-            let source = self.images.borrow_mut().source(&image.url);
-            let link = image.link.as_ref().map(|l| self.link_url(l));
+            let image = self.image_item(image);
             return div()
                 .id(("own-image-p", key.unwrap_or(0)))
                 .child(super::image::element(
                     0,
-                    &source,
-                    link,
-                    None,
+                    &image.source,
+                    image.link,
+                    (image.size.0, None),
                     self.hooks.on_link.clone(),
                 ))
                 .into_any_element();
@@ -290,6 +289,15 @@ impl Draw<'_> {
             .links(links, self.hooks.on_link.clone())
             .backgrounds(marks)
             .into_any_element()
+    }
+
+    fn image_item(&self, image: &Image) -> ImageItem {
+        let size = |v: &Option<String>| v.as_deref().and_then(super::image::length);
+        ImageItem {
+            source: self.images.borrow_mut().source(&image.url),
+            link: image.link.as_ref().map(|l| self.link_url(l)),
+            size: (size(&image.width), size(&image.height)),
+        }
     }
 
     /// A paragraph as the engine's inline flow: its text cut into items at each image.
@@ -321,10 +329,7 @@ impl Draw<'_> {
                 continue;
             };
             flush(&mut text, &mut runs, &mut links, &mut items);
-            items.push(Item::Image(ImageItem {
-                source: self.images.borrow_mut().source(&image.url),
-                link: image.link.as_ref().map(|l| self.link_url(l)),
-            }));
+            items.push(Item::Image(self.image_item(image)));
         }
         flush(&mut text, &mut runs, &mut links, &mut items);
         let id = ("own-flow", key.unwrap_or(0));
