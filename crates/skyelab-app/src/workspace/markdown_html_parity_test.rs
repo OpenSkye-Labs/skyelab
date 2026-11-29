@@ -59,6 +59,27 @@ fn html_parses_the_same_whole(cx: &mut TestAppContext) {
     }
 }
 
+/// A pinned difference: inside inline HTML (`<b>`, `<svg>`, a table cell, a heading, `<pre>`), the engine shows a
+/// script's or style's source as text; ours drops it, as it does everywhere else. The rest of the text is the same.
+#[gpui::test]
+fn scripts_inside_inline_html_drop_where_the_engine_shows_them(cx: &mut TestAppContext) {
+    let (view, cx) = engine(cx, "");
+    for (src, gone) in [
+        ("<p>a <b>b<script>alert('b')</script></b> c</p>\n", "alert('b')"),
+        ("<div><svg><script>alert('svg')</script><text>svg text</text></svg></div>\n", "alert('svg')"),
+        ("<table><tr><td>t<style>td { color: red }</style></td></tr></table>\n", "td { color: red }"),
+        ("<h2>h<script>go()</script></h2>\n", "go()"),
+    ] {
+        show(&view, src, cx);
+        let probes = probes(src);
+        let theirs = engine_parse(&view, &probes, cx);
+        let ours = Document::parse(src, None).rendered().as_str().to_owned();
+        assert!(theirs.text.contains(gone), "the engine shows {gone:?}: {:?}", theirs.text);
+        assert!(!ours.contains(gone), "ours drops {gone:?}: {ours:?}");
+        assert_eq!(theirs.text.replacen(gone, "", 1), ours, "{src}: the rest is the same");
+    }
+}
+
 #[gpui::test]
 fn html_streams_the_same_in_chunks(cx: &mut TestAppContext) {
     let (view, cx) = engine(cx, "");

@@ -196,7 +196,8 @@ fn entities_decode_in_html() {
 fn scripts_styles_comments_and_handlers_leave_nothing() {
     let src = "<script>alert('a')</script>\n\n<style>p { color: red }</style>\n\n\
                <div onclick=\"alert('b')\">Safe <b onmouseover=\"alert('c')\">text</b><!-- secret --></div>\n\n\
-               <img src=\"x.png\" onerror=\"alert('d')\">\n";
+               <img src=\"x.png\" onerror=\"alert('d')\">\n\n<p>in <b>b<script>alert('f')</script></b> \
+               <code><style>q {}</style></code></p>\n";
     let doc = parse(src);
     let rendered = doc.rendered().as_str().to_owned();
     for gone in [

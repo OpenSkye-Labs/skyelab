@@ -540,6 +540,8 @@ fn inline(para: &mut HtmlParagraph, node: &Node) {
                 }),
             );
         }
+        // gpui-base drops these only as blocks; inside inline HTML it showed their source as text. Ours never does.
+        "script" | "style" => {}
         "br" => para.push_break(),
         "img" => {
             if let Some(image) = image(node) {
