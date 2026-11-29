@@ -5,6 +5,7 @@
 
 use super::ActiveTheme as _;
 use super::v_flex;
+use super::{ScrollBounce, Scrollbar, ScrollbarHandle};
 use gpui::{
     AnyElement, App, Context, DefiniteLength, Entity, FocusHandle, Hsla, InteractiveElement as _,
     IntoElement, KeyBinding, ListAlignment, ListOffset, ListSizingBehavior, ListState,
@@ -12,7 +13,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, actions, div, list,
     prelude::FluentBuilder as _, px, rems,
 };
-use gpui_base::{ScrollbarHandle, TestSupportExt as _};
+use gpui_base::TestSupportExt as _;
 use std::rc::Rc;
 
 actions!(skyelab_command_list, [SelectPrev, SelectNext, Confirm]);
@@ -563,12 +564,8 @@ impl RenderOnce for CommandList {
                         .max_h(self.max_h)
                         .p_1();
                         let padded = PaddedList(list_state.clone(), inset);
-                        this.child(gpui_base::ScrollBounce::new(
-                            "command-scroll-bounce",
-                            &padded,
-                            list,
-                        ))
-                        .child(gpui_component::scroll::Scrollbar::vertical(&padded))
+                        this.child(ScrollBounce::new("command-scroll-bounce", &padded, list))
+                            .child(Scrollbar::vertical(&padded))
                     }),
             )
             .children(self.footer)

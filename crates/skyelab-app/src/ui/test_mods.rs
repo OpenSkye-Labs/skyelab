@@ -231,6 +231,18 @@ mod code_editor_fold_stale_test;
 #[cfg(test)]
 mod code_editor_fold_ime_stale_test;
 #[cfg(test)]
+mod scrollbar_theme_test;
+#[cfg(test)]
+mod scrollbar_parity_test;
+#[cfg(test)]
+mod scroll_bounce_parity_test;
+#[cfg(test)]
+mod scrollbar_renders_test;
+#[cfg(test)]
+mod scrollbar_reference;
+#[cfg(test)]
+mod scrollbar_motion_test;
+#[cfg(test)]
 mod selection_rig;
 #[cfg(test)]
 mod selection_one_test;

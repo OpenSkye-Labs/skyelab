@@ -48,9 +48,14 @@ mod menu;
 mod menu_render;
 pub mod motion;
 mod motion_spring;
+mod overscroll;
 mod popover;
 mod popup_place;
 mod pressable;
+mod scroll_bounce;
+mod scrollbar;
+mod scrollbar_input;
+mod scrollbar_motion;
 pub mod selection;
 mod surface;
 pub mod syntax;
@@ -109,6 +114,10 @@ pub use code_editor::CodeEditor;
 pub use kbd::{Kbd, keys};
 pub use menu::{PopupMenu, PopupMenuItem};
 pub use popover::{HoverCard, Popover};
+pub use scroll_bounce::ScrollBounce;
+pub use scrollbar::{Scrollbar, ScrollbarHandle};
+#[cfg(test)]
+use scrollbar_motion::{ScrollbarMode, set_scrollbar_mode};
 pub use surface::{Card, Divider};
 pub use tab_list::TabList;
 pub use text_field::TextField;
@@ -127,6 +136,7 @@ pub use theme::{ActiveTheme, Theme};
 /// Start-up for the UI. Our notification click handler goes after gpui-component's init: GPUI keeps only the last.
 pub fn init(cx: &mut gpui::App) {
     gpui_component::init(cx);
+    scrollbar_motion::init(cx);
     cx.set_app_identity("dev.openskye.skyelab", "SkyeLab");
     toast::init_system(cx);
 }

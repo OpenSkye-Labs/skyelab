@@ -7,6 +7,7 @@ use super::diff_view::{self, Line, ROW_H};
 use super::diff_viewer_select::{
     Code, Geometry, Layer, OVERDRAW, expand_tabs, key, lines_between, selected_on, source_byte,
 };
+use crate::ui::Scrollbar;
 use crate::ui::syntax::{self, Spans};
 use crate::ui::{ActiveTheme as _, v_flex};
 use gpui::{
@@ -14,7 +15,7 @@ use gpui::{
     KeyBinding, ListAlignment, ListOffset, ListState, Pixels, Render, SharedString, StyledText,
     Subscription, Task, Window, accesskit, combine_highlights, div, list, prelude::*, px,
 };
-use gpui_base::{Scrollbar, TextSelection, TextSelectionContentKey, TextSelectionHandle};
+use gpui_base::{TextSelection, TextSelectionContentKey, TextSelectionHandle};
 use std::{cell::RefCell, rc::Rc};
 
 gpui::actions!(
