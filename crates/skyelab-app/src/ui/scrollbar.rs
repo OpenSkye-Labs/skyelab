@@ -48,14 +48,13 @@ impl ScrollbarHandle for ListState {
     }
 }
 
-/// The bar's resting and hovered sizes, as gpui-base drew them: a 16 px track, the thumb 4 px in from the edge.
 const TRACK: Pixels = px(16.);
 const THUMB: Pixels = px(6.);
 const THUMB_HOT: Pixels = px(8.);
 const INSET: Pixels = px(4.);
 const MIN_THUMB: Pixels = px(48.);
 /// A thumb drag redraws at most this often; the last move always lands.
-const DRAG_FRAME: Duration = Duration::from_micros(8_333);
+const DRAG_FRAME: Duration = Duration::from_nanos(8_333_333);
 
 /// The vertical overlay scrollbar over a scroll area. It fills its parent (absolutely placed) and reads the viewport
 /// from `handle`, or from its own layout with [`Self::viewport_from_layout`].
@@ -89,7 +88,7 @@ pub(super) struct Inner {
     pub(super) dragged: bool,
     /// Where the thumb was grabbed, from its top.
     pub(super) grab: Pixels,
-    pub(super) last_offset: Pixels,
+    pub(super) last_offset: Point<Pixels>,
     pub(super) last_activity: Option<Instant>,
     pub(super) last_update: Instant,
     pub(super) drag_update_scheduled: bool,
@@ -106,7 +105,7 @@ impl Inner {
             on_thumb: false,
             dragged: false,
             grab: px(0.),
-            last_offset: px(0.),
+            last_offset: Point::default(),
             last_activity: None,
             last_update: now,
             drag_update_scheduled: false,
@@ -115,6 +114,14 @@ impl Inner {
             visibility: Visibility::hidden(now),
             width: Width::new(now),
         }
+    }
+
+    pub(super) fn start_drag(&mut self, grab: Pixels, now: Instant) {
+        self.dragged = true;
+        self.grab = grab;
+        self.last_update = now;
+        self.drag_update_scheduled = false;
+        self.drag_generation = self.drag_generation.wrapping_add(1);
     }
 
     pub(super) fn end_drag(&mut self, now: Instant) {
@@ -282,8 +289,8 @@ impl Element for Scrollbar {
         let (enter, exit, expand) = motion::durations(mode, cx.reduce_motion());
         let mut inner = state.get();
         let offset = self.handle.offset();
-        if offset.y != inner.last_offset {
-            inner.last_offset = offset.y;
+        if offset != inner.last_offset {
+            inner.last_offset = offset;
             inner.last_activity = Some(now);
         }
         let hovered = inner.hovered || inner.on_thumb;
@@ -342,7 +349,7 @@ impl Element for Scrollbar {
             );
             let geometry = Geometry::new(track.origin.y, viewport, viewport, content);
             let top = geometry.start(offset.y);
-            let right = track.origin.x + TRACK - geometry.inset;
+            let right = track.origin.x + TRACK - INSET;
             let thumb_hit = Bounds::new(point(right - TRACK, top), size(TRACK, geometry.length));
             let thumb = Bounds::new(point(right - width, top), size(width, geometry.length));
             let hitbox = window.with_content_mask(Some(ContentMask { bounds: track }), |window| {

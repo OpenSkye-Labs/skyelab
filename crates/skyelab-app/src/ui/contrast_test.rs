@@ -98,8 +98,10 @@ fn every_theme_meets_body_text_contrast() {
     }
 }
 
-/// A scrollbar thumb carries no text, so no WCAG floor applies; it must still show on its track (the faintest bundled
-/// thumb is 1.29:1), and hovering it must never make it fainter.
+/// A scrollbar thumb carries no text, so no WCAG floor applies; it must still show on its track, and hovering it
+/// must never make it fainter.
+const THUMB_FLOOR: f32 = 1.25;
+
 #[test]
 fn every_scrollbar_thumb_shows_and_hover_strengthens_it() {
     let mut low = Vec::new();
@@ -109,7 +111,7 @@ fn every_scrollbar_thumb_shows_and_hover_strengthens_it() {
             let track = composite(t.scrollbar, t.background);
             let rest = ratio(composite(t.scrollbar_thumb, track), track);
             let hot = ratio(composite(t.scrollbar_thumb_hover, track), track);
-            if rest < 1.25 || hot < rest {
+            if rest < THUMB_FLOOR || hot < rest {
                 low.push(format!("{} dark {dark}: thumb {rest:.2}, hovered {hot:.2}", f.key));
             }
         }

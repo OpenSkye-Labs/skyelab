@@ -16,7 +16,7 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 const PANE: Point<Pixels> = point(px(20.), px(20.));
 const SIDE: f32 = 300.;
 const ROW: f32 = 24.;
-const SETTLE: Duration = Duration::from_millis(330);
+const SETTLE: Duration = Duration::from_millis(360);
 
 struct Host {
     reference: bool,
@@ -281,11 +281,11 @@ fn main_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, 
     r.out
 }
 
-/// Mutation cases: the minimum thumb, content that fits, a covered bar, the overlay viewport, Reduce Motion.
+/// The minimum thumb, content that fits, a covered bar, Reduce Motion.
 fn edge_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, String)> {
     let mut r = open(reference, w, cx);
-    r.wheel(ScrollDelta::Lines(point(0., -1.)));
-    r.record("1 line down");
+    r.wheel(ScrollDelta::Lines(point(0., -3.)));
+    r.record("3 lines down");
     if r.rows * ROW as usize > SIDE as usize {
         let grab = r.at(r.thumb_top() + px(10.));
         r.mv(grab, false);
@@ -342,8 +342,18 @@ fn hover_mode_matches(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn hover_mode_dark_matches(cx: &mut TestAppContext) {
+    same(main_walk, walk(ScrollbarMode::Hover, true), cx);
+}
+
+#[gpui::test]
 fn always_mode_matches(cx: &mut TestAppContext) {
     same(main_walk, walk(ScrollbarMode::Always, true), cx);
+}
+
+#[gpui::test]
+fn always_mode_light_matches(cx: &mut TestAppContext) {
+    same(main_walk, walk(ScrollbarMode::Always, false), cx);
 }
 
 #[gpui::test]

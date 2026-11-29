@@ -22,7 +22,7 @@ impl ScrollbarMode {
         self == Self::Always
     }
 
-    /// macOS auto-hides only while scrolling; Windows reveals auto-hidden bars on hover and otherwise always shows.
+    /// The system's auto-hide setting: on macOS shown while scrolling, else on hover; on Windows on hover, else always.
     fn system(auto_hide: bool) -> Self {
         match (auto_hide, cfg!(target_os = "windows")) {
             (true, true) => Self::Hover,
@@ -37,7 +37,7 @@ struct Mode(ScrollbarMode);
 
 impl Global for Mode {}
 
-/// Reads the system setting once, at start, as the bars it replaces did.
+/// Reads the system setting once, at start; changing it needs a restart.
 pub(super) fn init(cx: &mut App) {
     let mode = ScrollbarMode::system(cx.should_auto_hide_scrollbars());
     set_scrollbar_mode(mode, cx);
@@ -272,11 +272,9 @@ pub(super) fn wants_visible(
     keeps
         || mode.is_always()
         || dragging
-        || (mode.is_hover() && hovered)
         || last_activity.is_some_and(|at| now.saturating_duration_since(at) < IDLE)
 }
 
-/// Whether the pointer's place on the bar is tracked: in Hover mode always, otherwise only while it shows.
 pub(super) fn tracks_hover(mode: ScrollbarMode, visible: bool) -> bool {
     mode.is_hover() || visible
 }

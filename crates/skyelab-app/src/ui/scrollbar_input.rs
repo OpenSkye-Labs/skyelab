@@ -25,9 +25,9 @@ impl Scrollbar {
         window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
             if phase.bubble() && area.contains(&event.position) {
                 let mut inner = st.get();
-                let y = handle.offset().y;
-                if y != inner.last_offset {
-                    inner.last_offset = y;
+                let offset = handle.offset();
+                if offset != inner.last_offset {
+                    inner.last_offset = offset;
                     inner.last_activity = Some(cx.background_executor().now());
                     st.set(inner);
                     cx.notify(view);
@@ -51,11 +51,7 @@ impl Scrollbar {
                     let grab = at - thumb.origin.y;
                     handle.start_drag();
                     let mut inner = st.get();
-                    inner.dragged = true;
-                    inner.grab = grab;
-                    inner.last_update = cx.background_executor().now();
-                    inner.drag_update_scheduled = false;
-                    inner.drag_generation = inner.drag_generation.wrapping_add(1);
+                    inner.start_drag(grab, cx.background_executor().now());
                     st.set(inner);
                     handle.set_offset(geometry.offset_at(at, grab, handle.offset()));
                 } else {
@@ -75,7 +71,7 @@ impl Scrollbar {
             let mut inner = st.get();
             let mut notify = false;
             let on_bar = hitbox.is_hovered(window);
-            if on_bar && (mode == ScrollbarMode::Hover || visible) {
+            if on_bar && tracks_hover(mode, visible) {
                 notify |= !inner.hovered;
                 inner.hovered = true;
                 inner.last_activity = Some(now);

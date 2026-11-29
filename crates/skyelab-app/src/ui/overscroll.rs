@@ -1,5 +1,5 @@
 //! The stretch past a scroll area's end and its return, for [`super::ScrollBounce`]: the list keeps its clamped
-//! offset, and only the drawing moves. Tuned to an `NSScrollView` measured on macOS, as gpui-base 0.11.0 tuned its own.
+//! offset, and only the drawing moves. Tuned to an `NSScrollView` measured on macOS.
 
 use gpui::TouchPhase;
 use std::time::{Duration, Instant};

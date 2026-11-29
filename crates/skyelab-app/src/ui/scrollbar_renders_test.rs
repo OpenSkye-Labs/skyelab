@@ -174,3 +174,40 @@ fn a_thumb_drag_redraws_at_most_120_times_a_second(cx: &mut TestAppContext) {
     assert_eq!(trailing, 1, "the last move's trailing redraw");
     assert!(list.scroll_px_offset_for_scrollbar().y < px(-20.), "the drag moved the list");
 }
+
+/// Pointer moves along a shown bar that don't change what is hovered redraw nothing (gpui-base redraws only when the
+/// hover changes), so a pointer drifting over a list's bar doesn't redraw the whole list per move.
+#[gpui::test]
+fn moves_along_a_shown_bar_redraw_nothing(cx: &mut TestAppContext) {
+    crate::ui::button_test::setup(cx);
+    let list = ListState::new(40, ListAlignment::Top, px(1000.));
+    let (_, vcx) = cx.add_window_view({
+        let list = list.clone();
+        move |window, cx| {
+            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            Host {
+                reference: false,
+                list,
+            }
+        }
+    });
+    vcx.simulate_resize(size(px(400.), px(400.)));
+    vcx.simulate_event(ScrollEvent {
+        position: PANE + point(px(150.), px(150.)),
+        delta: ScrollDelta::Lines(point(0., -1.)),
+        ..Default::default()
+    });
+    vcx.run_until_parked();
+    frames(vcx, 30);
+    let track = PANE + point(px(SIDE - 6.), px(SIDE - 60.));
+    vcx.simulate_mouse_move(track, None, Modifiers::none());
+    vcx.run_until_parked();
+    frames(vcx, 30);
+    take_test_count("bar-ours");
+    for dy in 1..=5 {
+        let p = track + point(px(0.), px(dy as f32 * 4.));
+        vcx.simulate_mouse_move(p, None, Modifiers::none());
+        vcx.run_until_parked();
+    }
+    assert_eq!(take_test_count("bar-ours"), 0, "moves that hovered nothing new redrew the host");
+}
