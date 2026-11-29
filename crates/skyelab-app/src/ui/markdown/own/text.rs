@@ -222,8 +222,10 @@ impl Element for Text {
             let Some(url) = link_at(&layout, &links, event.position) else {
                 return;
             };
-            // A drag that ends on a link selected text; only a click opens it.
-            if !crate::ui::selection::selected_text(window, cx).is_empty() {
+            // A left drag that ends on a link selected text; only a click opens it.
+            if event.button == MouseButton::Left
+                && !crate::ui::selection::selected_text(window, cx).is_empty()
+            {
                 return;
             }
             cx.stop_propagation();

@@ -400,3 +400,7 @@ mod markdown_select_parity_test;
 mod markdown_select_app_test;
 #[cfg(all(test, unix))]
 mod markdown_select_cjk_test;
+#[cfg(all(test, unix))]
+mod markdown_select_reuse_review_test;
+#[cfg(all(test, unix))]
+mod markdown_select_scroll_restart_review_test;

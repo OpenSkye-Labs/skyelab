@@ -63,9 +63,9 @@ impl Draw<'_> {
                 }
             })
             .collect();
-        // shortcut: a table without a span (in HTML) is keyed by its place among its siblings, as the engine keys it,
-        // so two such tables in two HTML blocks share their ids (and their copy button's) on both engines. Give it a
-        // unique id once ours is the only engine (7d-2).
+        // shortcut: a table without a span (in HTML) is keyed by its place among its siblings, as the engine keyed it,
+        // so two such tables in two HTML blocks share their ids (and their copy button's); a stable unique key needs
+        // spans for HTML children (the parse's node addresses change with every parse).
         let id = table.span.as_ref().map_or(opts.ix, |s| s.start);
         let frame = div()
             .id(("table", id))

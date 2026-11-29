@@ -5,7 +5,7 @@ use gpui::{
 };
 use std::collections::HashMap;
 use std::ops::Range;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use unit::{Held, inside_text};
 
 mod unit;
@@ -39,6 +39,9 @@ pub(super) struct Item {
     pub(super) copy: Option<CopyFn>,
     pub(super) bounds: Bounds<Pixels>,
     pub(super) hitbox: Hitbox,
+    /// Lives while the element that drew the item keeps its element state: through frames that reuse its view's
+    /// prepaint, and no longer once it isn't drawn.
+    pub(super) drawn: Weak<()>,
 }
 
 #[derive(Clone)]
@@ -68,11 +71,8 @@ pub struct State {
     anchor_hit: bool,
     held: Option<Held>,
     pub(super) scroll: super::scroll::Scroll,
-    /// The last selected text of each item the selection holds, by where it was drawn: one scrolled out of view
-    /// (a long timeline is virtualized) stays in the copy, as gpui-base keeps a participant's last registration.
-    kept: Vec<(GlobalElementId, Pixels, String)>,
-    /// Where each item was drawn the frame before last: how far the content moved, for an end out of view.
-    last_tops: Vec<(GlobalElementId, Pixels)>,
+    /// Items of earlier frames whose views were reused since (their prepaint didn't run again).
+    carried: Vec<Item>,
 }
 
 impl State {
@@ -93,65 +93,30 @@ impl State {
             anchor_hit: false,
             held: None,
             scroll: Default::default(),
-            kept: Vec::new(),
-            last_tops: Vec::new(),
+            carried: Vec::new(),
         }
     }
 
-    /// Each drawn item's selected text (`None`: it holds none) and top, for [`Self::frame_start`] to keep.
-    pub(super) fn texts(&self, cx: &App) -> Vec<(GlobalElementId, Pixels, Option<String>)> {
-        if self.anchor.is_none() || self.unit_text.is_some() {
-            return Vec::new();
-        }
-        self.active()
-            .map(|item| {
-                (
-                    item.key.clone(),
-                    item.bounds.top(),
-                    self.item_text(item, cx),
-                )
-            })
-            .collect()
-    }
-
-    pub(super) fn frame_start(
-        &mut self,
-        active_layer: usize,
-        last: Vec<(GlobalElementId, Pixels, Option<String>)>,
-    ) {
-        for (key, top, text) in last {
-            self.kept.retain(|(k, ..)| *k != key);
-            if let Some(text) = text {
-                self.kept.push((key, top, text));
+    /// A frame starts: last frame's items are carried while their elements live, and a selection whose end's text
+    /// is no longer drawn clears, as gpui-base clears one whose endpoint's participant departed.
+    pub(super) fn frame_start(&mut self, active_layer: usize) {
+        let mut carried = std::mem::take(&mut self.items);
+        for old in self.carried.drain(..) {
+            if !carried.iter().any(|i| i.key == old.key) {
+                carried.push(old);
             }
         }
-        self.follow_ends();
-        self.last_tops = self
-            .items
-            .iter()
-            .map(|i| (i.key.clone(), i.bounds.top()))
-            .collect();
-        self.items.clear();
+        carried.retain(|i| i.drawn.strong_count() > 0);
+        self.carried = carried;
+        let departed = |e: &Option<Endpoint>| {
+            e.as_ref()
+                .is_some_and(|e| !self.carried.iter().any(|i| i.key == e.key))
+        };
+        if departed(&self.anchor) || departed(&self.cursor) {
+            self.clear();
+        }
         self.layer = 0;
         self.active_layer = active_layer;
-    }
-
-    /// An end whose text was drawn last frame takes its place there; one out of view moves as far as the drawn
-    /// text did, so a selection whose start scrolled away still reaches it.
-    fn follow_ends(&mut self) {
-        let shift = self.items.iter().find_map(|i| {
-            let (_, before) = self.last_tops.iter().find(|(k, _)| *k == i.key)?;
-            Some(i.bounds.top() - *before)
-        });
-        for end in [self.anchor.as_mut(), self.cursor.as_mut()]
-            .into_iter()
-            .flatten()
-        {
-            match self.items.iter().find(|i| i.key == end.key) {
-                Some(item) => end.last_seen_at = item.bounds.origin + end.from_origin,
-                None => end.last_seen_at.y += shift.unwrap_or_default(),
-            }
-        }
     }
 
     pub(super) fn push(
@@ -161,6 +126,7 @@ impl State {
         hitbox: Hitbox,
         runs: Vec<Run>,
         copy: Option<CopyFn>,
+        drawn: Weak<()>,
     ) {
         self.items.push(Item {
             key,
@@ -169,11 +135,21 @@ impl State {
             copy,
             bounds,
             hitbox,
+            drawn,
         });
     }
 
+    /// This frame's items: those drawn, and those whose view was reused.
+    fn all(&self) -> impl Iterator<Item = &Item> {
+        let reused = self
+            .carried
+            .iter()
+            .filter(|c| c.drawn.strong_count() > 0 && !self.items.iter().any(|i| i.key == c.key));
+        self.items.iter().chain(reused)
+    }
+
     fn active(&self) -> impl Iterator<Item = &Item> {
-        self.items.iter().filter(|i| i.layer == self.active_layer)
+        self.all().filter(|i| i.layer == self.active_layer)
     }
 
     pub(super) fn holds_text(&self) -> bool {
@@ -219,9 +195,12 @@ impl State {
         ))
     }
 
-    /// Where the first text is drawn this frame: a drag's scroll has stalled while it stays put.
+    /// Where the anchor's text is drawn this frame: a drag's scroll has stalled while it stays put.
     pub(super) fn anchor_bounds(&self) -> Option<Bounds<Pixels>> {
-        self.active().next().map(|i| i.bounds)
+        let anchor = self.anchor.as_ref()?;
+        self.active()
+            .find(|i| i.key == anchor.key)
+            .map(|i| i.bounds)
     }
 
     /// The gesture ended: one that touched no text selects nothing.
@@ -269,8 +248,7 @@ impl State {
     }
 
     fn resolve(&self, end: &Endpoint) -> Point<Pixels> {
-        self.items
-            .iter()
+        self.all()
             .find(|i| i.key == end.key)
             .map_or(end.last_seen_at, |i| i.bounds.origin + end.from_origin)
     }
@@ -310,7 +288,6 @@ impl State {
         self.unit_text = None;
         self.held = None;
         self.scroll.stop();
-        self.kept.clear();
         self.anchor = None;
         self.cursor = None;
         self.selecting = false;
@@ -369,7 +346,7 @@ impl State {
         .flatten()
     }
 
-    /// `item`'s selected text, or `None` when it holds none and no end of the selection.
+    /// `item`'s selected text, or `None` when it holds no visible text.
     fn item_text(&self, item: &Item, cx: &App) -> Option<String> {
         let (a, c) = (self.anchor.as_ref()?, self.cursor.as_ref()?);
         let ranges = self.ranges_in(item);
@@ -398,25 +375,15 @@ impl State {
         if let Some(text) = &self.unit_text {
             return text.clone();
         }
-        let drawn: Vec<(Pixels, String)> = self
+        // Top to bottom, as the items read (a reused view's item is listed after the drawn ones).
+        let mut texts: Vec<(Pixels, String)> = self
             .active()
             .filter_map(|i| Some((i.bounds.top(), self.item_text(i, cx)?)))
             .collect();
-        // Items scrolled out of view keep their place: above the drawn ones if they left through the top.
-        let first = drawn.first().map(|(top, _)| *top);
-        let gone = self
-            .kept
-            .iter()
-            .filter(|(key, ..)| !self.items.iter().any(|i| &i.key == key));
-        let (mut above, mut below): (Vec<_>, Vec<_>) =
-            gone.partition(|(_, top, _)| first.is_some_and(|f| *top < f));
-        above.sort_by(|a, b| f32::from(a.1).total_cmp(&f32::from(b.1)));
-        below.sort_by(|a, b| f32::from(a.1).total_cmp(&f32::from(b.1)));
-        above
+        texts.sort_by(|a, b| f32::from(a.0).total_cmp(&f32::from(b.0)));
+        texts
             .into_iter()
-            .map(|(_, _, t)| t.as_str())
-            .chain(drawn.iter().map(|(_, t)| t.as_str()))
-            .chain(below.into_iter().map(|(_, _, t)| t.as_str()))
+            .map(|(_, t)| t)
             .collect::<Vec<_>>()
             .join("\n")
     }

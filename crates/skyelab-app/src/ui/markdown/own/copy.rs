@@ -15,7 +15,7 @@ use std::rc::Rc;
 /// The selected range of each leaf, by its key; `None` copies whole leaves.
 type Selected = Option<HashMap<Key, Range<usize>>>;
 
-/// The copy of a reply whose runs are `metas` (leaf and start in it) and whose top-level diagrams are `customs`.
+/// The copy of a reply whose runs are `metas` (leaf and start in it) and whose diagrams (by address in the parse) are `customs`.
 pub(super) fn copy_fn(
     state: WeakEntity<TextViewState>,
     metas: &[(Key, usize)],

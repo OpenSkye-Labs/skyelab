@@ -1,8 +1,9 @@
 //! The window's text selection, as SkyeLab's code sees it: one selection per window, made with the mouse (drag,
 //! shift-click, double and triple click) and copied with Cmd-C / Ctrl-C.
 //!
-//! Ours draws [`SelectableText`]. The diff viewer's and markdown's text still joins gpui-base's selection, so every
-//! call below acts on both, and a press that starts one clears the other: the window never holds two.
+//! Ours draws [`SelectableText`] and agent replies' markdown ([`register`]). The diff viewer's text still joins
+//! gpui-base's selection, so every call below acts on both, and a press that starts one clears the other: the window
+//! never holds two.
 
 mod band;
 mod layer;
@@ -74,14 +75,24 @@ pub fn register(
     hitbox: gpui::Hitbox,
     runs: Vec<Run>,
     copy: CopyFn,
-    window: &Window,
+    window: &mut Window,
     cx: &mut App,
 ) {
+    let drawn = drawn_marker(key, window);
     if let Some(state) = state_of(window, cx) {
         state.update(cx, |s, _| {
-            s.push(key.clone(), bounds, hitbox, runs, Some(copy))
+            s.push(key.clone(), bounds, hitbox, runs, Some(copy), drawn)
         });
     }
+}
+
+/// A token kept in `key`'s element state: GPUI keeps it through frames that reuse the element's view and drops it
+/// once the element isn't drawn, which is how the selection tells a reused text from a departed one.
+pub(crate) fn drawn_marker(key: &gpui::GlobalElementId, window: &mut Window) -> std::rc::Weak<()> {
+    window.with_element_state(key, |token: Option<std::rc::Rc<()>>, _| {
+        let token = token.unwrap_or_default();
+        (std::rc::Rc::downgrade(&token), token)
+    })
 }
 
 /// The selected range of the `run`th run `key` registered this frame.

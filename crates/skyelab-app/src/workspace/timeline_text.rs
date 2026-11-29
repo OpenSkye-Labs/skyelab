@@ -53,7 +53,7 @@ pub(super) fn markdown<V: ItemsView>(
     if markdown::engine::in_timeline(cx) {
         return engine_reply(&id, &text, live, find, on_link, window, cx);
     }
-    // The view's own state (not one `TextView` keeps hidden), so find can mark words in it.
+    // A state kept by the element, so find can mark words in it and a streamed reply grows in place.
     let state = window.use_keyed_state(SharedString::from(format!("{id}/text")), cx, |_, cx| {
         TextViewState::markdown(&text, cx)
     });

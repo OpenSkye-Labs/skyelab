@@ -48,8 +48,7 @@ impl Element for Layer {
         cx: &mut App,
     ) {
         let active = self.active_layer;
-        let last = self.state.read(cx).texts(cx);
-        self.state.update(cx, |s, _| s.frame_start(active, last));
+        self.state.update(cx, |s, _| s.frame_start(active));
     }
     fn paint(
         &mut self,
@@ -118,7 +117,10 @@ fn listen(state: &Entity<State>, window: &mut Window) {
         let Some(state) = moved.upgrade() else { return };
         let left = e.pressed_button == Some(MouseButton::Left);
         if phase.capture() && !left {
-            state.update(cx, |s, _| s.selecting = false);
+            state.update(cx, |s, _| {
+                s.selecting = false;
+                s.scroll.stop();
+            });
         } else if phase.bubble() && left && state.read(cx).selecting {
             state.update(cx, |s, _| s.extend_to(e.position));
             super::scroll::follow(&state, e.position, window, cx);

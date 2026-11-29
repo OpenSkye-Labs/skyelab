@@ -1,8 +1,8 @@
 //! Own UI kit, stage 7d-2 (.agent/plans/2026-11-29-own-ui-kit-markdown-swap.md), criterion 2: in the timeline, a
-//! reply drawn by ours selects as the engine's does on main. Each case runs with the engine (`on = false`) and with
-//! ours (`on = true`) and compares: a drag from one reply into the next, a drag held past the timeline's top edge
-//! (auto-scroll), a drag that ends on a link, a press on the code block's copy button, the Quote button, and a dialog
-//! opening over the selection.
+//! reply drawn by ours selects as the engine's does on main. These cases run with the engine (`on = false`) and with
+//! ours (`on = true`) and compare: a drag from one reply into the next, a drag that ends on a link, a press on the
+//! code block's copy button, the Quote button, and a dialog opening over the selection. Auto-scroll runs on ours
+//! alone (see its test).
 
 use super::claude_folded_turns_test::{One, one_view};
 use super::thread_model::Item;
@@ -17,14 +17,14 @@ use std::time::Duration;
 
 const COPY: &str = if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" };
 
-fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
+pub(super) fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
     cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 
-fn show(one: &One, cx: &mut VisualTestContext, texts: &[String]) {
+pub(super) fn show(one: &One, cx: &mut VisualTestContext, texts: &[String]) {
     one.view.update(cx, |v, cx| {
         v.items = texts.iter().map(|t| Item::Text(t.clone())).collect::<Vec<_>>().into();
         v.lists.reset(v.items.len());
@@ -36,7 +36,7 @@ fn show(one: &One, cx: &mut VisualTestContext, texts: &[String]) {
     cx.run_until_parked();
 }
 
-fn reply(cx: &mut VisualTestContext) -> gpui::Bounds<Pixels> {
+pub(super) fn reply(cx: &mut VisualTestContext) -> gpui::Bounds<Pixels> {
     cx.debug_bounds("reply-text").expect("a reply drawn")
 }
 
@@ -71,7 +71,7 @@ fn click(cx: &mut VisualTestContext, at: Point<Pixels>, count: usize) {
     cx.run_until_parked();
 }
 
-fn copied(cx: &mut VisualTestContext) -> String {
+pub(super) fn copied(cx: &mut VisualTestContext) -> String {
     cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(String::new())));
     cx.simulate_keystrokes(COPY);
     cx.run_until_parked();
@@ -126,50 +126,76 @@ fn a_drag_from_one_reply_into_the_next_copies_as_the_engine(cx: &mut TestAppCont
     assert_eq!(ours, theirs);
 }
 
+/// Forty replies of six lines each, so a press anywhere in the timeline lands on text.
+pub(super) fn tall_replies() -> Vec<String> {
+    (0..40)
+        .map(|n| format!("Reply {n} says marker-{n} here, on a line long enough to press anywhere along it.\n\nA second line of the same reply, long enough to press on.\n\nA third line of the same reply, long enough to press on."))
+        .collect()
+}
+
+/// Presses a third of the way down the timeline, holds the pointer past its top edge for `ticks` 16 ms ticks, lets
+/// go, and returns the first and last markers the copy holds and whether every one between is there.
+pub(super) fn hold_past_top(cx: &mut VisualTestContext, ticks: usize) -> (Option<usize>, Option<usize>, bool) {
+    let r = reply(cx);
+    // Wheeled back a little first, so the top reply is cut off by the timeline's edge: an edge to scroll past.
+    cx.simulate_event(gpui::ScrollEvent {
+        position: r.center(),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.), px(30.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    let r = reply(cx);
+    let height = cx.update(|w, _| w.viewport_size().height);
+    // In from the reply's left edge, clear of a reply footer's buttons (copy, time, fork).
+    let from = point(r.left() + px(200.), height * 0.3);
+    cx.simulate_mouse_move(from, None, Modifiers::none());
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    // Down across a few lines, so the drag touches text wherever the press landed.
+    cx.simulate_mouse_move(from + point(px(30.), px(60.)), Some(MouseButton::Left), Modifiers::none());
+    cx.run_until_parked();
+    let past = point(r.left() + px(40.), px(2.));
+    cx.simulate_mouse_move(past, Some(MouseButton::Left), Modifiers::none());
+    cx.run_until_parked();
+    for _ in 0..ticks {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        cx.run_until_parked();
+    }
+    cx.simulate_mouse_up(past, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    let text = copied(cx);
+    let held: Vec<usize> = (0..40).filter(|n| text.contains(&format!("marker-{n} "))).collect();
+    let whole = held.windows(2).all(|w| w[1] == w[0] + 1);
+    (held.first().copied(), held.last().copied(), whole)
+}
+
+/// Ours alone: in a test window gpui-base's drag selection doesn't survive its list scrolling under it, so it can't
+/// be compared here; both follow gpui-base's rule that a selection whose end leaves the window clears.
 #[gpui::test]
 fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
-    let texts: Vec<String> = (0..40)
-        .map(|n| format!("Reply number {n} says marker-{n} in a few plain words."))
-        .collect();
-    // Ours alone: in a test window gpui-base drops its drag selection on any wheel event, so it can't show its own
-    // auto-scroll here; the live check compares it with main's.
+    let still = {
+        let (one, cx) = view(cx, true);
+        show(&one, cx, &tall_replies());
+        hold_past_top(cx, 0)
+    };
     let (one, cx) = view(cx, true);
-    let held = {
-        show(&one, cx, &texts);
-        let r = reply(cx);
-        let from = r.origin + point(px(4.), px(8.));
-        cx.simulate_mouse_move(from, None, Modifiers::none());
-        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
-        cx.simulate_mouse_move(from + point(px(30.), px(0.)), Some(MouseButton::Left), Modifiers::none());
-        cx.run_until_parked();
-        // Wheeled back a little mid-drag, so the top reply is cut off by the timeline's edge (an edge to scroll past).
-        cx.simulate_event(gpui::ScrollEvent {
-            position: r.center(),
-            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(30.))),
-            ..Default::default()
-        });
-        cx.run_until_parked();
-        // The timeline opens at its end, so the drag leaves through the top edge.
-        let below = point(r.left() + px(40.), px(2.));
-        for _ in 0..40 {
-            cx.simulate_mouse_move(below, Some(MouseButton::Left), Modifiers::none());
-            cx.executor().advance_clock(Duration::from_millis(50));
-            cx.run_until_parked();
-        }
-        cx.simulate_mouse_up(below, MouseButton::Left, Modifiers::none());
-        cx.run_until_parked();
-        let text = copied(cx);
-        // Where the selection starts and how far it reached: the first and last markers it holds, and that it holds
-        // every one between (replies scrolled out of view stay in it).
-        let held: Vec<usize> = (0..40).filter(|n| text.contains(&format!("marker-{n} "))).collect();
-        let whole = held.windows(2).all(|w| w[1] == w[0] + 1);
-        (held.first().copied(), held.last().copied(), whole)
+    show(&one, cx, &tall_replies());
+    let held = hold_past_top(cx, 4);
+    let (Some(top_still), Some(_), true) = still else {
+        panic!("the drag without a hold selected a run of replies: {still:?}");
     };
-    let (Some(reached), Some(start), true) = held else {
-        panic!("the drag selected one unbroken run of replies: {held:?}");
+    let (Some(top), Some(_), true) = held else {
+        panic!("the held drag selected one unbroken run of replies: {held:?}");
     };
-    assert!(start > 30, "it starts in the reply pressed on, at the end: {held:?}");
-    assert_eq!(reached, 0, "held past the top, it scrolled to the first reply: {held:?}");
+    assert!(top < top_still, "held past the top, it scrolled to earlier replies: {still:?} then {held:?}");
+}
+
+/// Held until the reply it started in scrolls out of view, the selection clears (gpui-base clears a selection whose
+/// endpoint's text departs), so the copy holds nothing.
+#[gpui::test]
+fn a_drag_held_until_its_start_scrolls_away_clears(cx: &mut TestAppContext) {
+    let (one, cx) = view(cx, true);
+    show(&one, cx, &tall_replies());
+    assert_eq!(hold_past_top(cx, 200), (None, None, true));
 }
 
 #[gpui::test]
