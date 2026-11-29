@@ -120,8 +120,8 @@ tab while its thread is open. Terminals, side chats and agents' browser tabs don
 **Thread details** (<kbd>⇧⌘B</kbd>, <kbd>Ctrl+Shift+B</kbd> on Linux and Windows) opens a card that floats over the
 chat at the top right: this machine and the folder, the branch with its git actions and Changes, project scripts,
 side chats, the agents this thread delegated (Lineage), every account's usage, the pull request and the editor. It
-stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. When the
-right panel leaves it no room beside the conversation, it covers the chat and a click outside it closes it.
+stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. With too
+little room it floats over the chat ([details](user-guide-thread-details.md)).
 
 <kbd>⌘[</kbd> and <kbd>⌘]</kbd> go back and forward between pages (<kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> on Linux
 and Windows, outside text fields), and so do a mouse's back and forward buttons.
@@ -144,7 +144,8 @@ Several windows, quitting during work, and background mode: [user-guide-windows.
 
 <kbd>⌘,</kbd> (or **Settings** in the left rail, the status bar or the palette) opens Settings as a window-sized
 dialog over the app; **Esc**, a click outside it or the **×** closes it, and it reopens on the section you left.
-Each window has its own. Type in **Search** at the top of its list (or press <kbd>/</kbd>) to find a setting by name.
+Each window has its own. Type in **Search** at the top of its list (or press <kbd>/</kbd>) to find a setting by name
+(it starts empty each time).
 Sections with preferences have **Restore defaults** in the header.
 
 **Settings → Appearance** picks a theme (each has a light and a dark side): **SkyeLab** (the default), **Classic** (SkyeLab's
