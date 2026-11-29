@@ -33,7 +33,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   launch (`folder_watch::init` in `main.rs`): hundreds of gpui tests open threads on temp repos, and a test opts in.
 - Custom markdown blocks (the mermaid card) go through `TextView::markdown_block_parser` / `markdown_block_renderer`;
   equal parser counts keep the parsed document across frames. Match the plain code block by reading the same tokens:
-  `theme.muted` background and `theme.radius` (what `markdown::install` gives code blocks), not `theme.accent`.
+  `theme.muted` background and `theme.radius` (what our code blocks use), not `theme.accent`.
 - `img(path)` caches the decoded image by path for the whole session: a file rewritten on disk keeps drawing its old
   pixels. For a file the user or agent may change (Preview, the image viewer), read the bytes off the main thread and
   pass an `Arc<gpui::Image>` (`Image::from_bytes` keys it by a hash of the bytes).

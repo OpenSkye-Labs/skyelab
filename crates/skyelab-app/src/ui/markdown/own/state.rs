@@ -75,6 +75,8 @@ pub struct TextViewState {
     images: std::cell::RefCell<super::image::ImageCache>,
     /// The rendered text's runs for a screen reader, with the text and scale they were made for.
     a11y: std::cell::RefCell<Option<(RenderedText, f32, Rc<Runs>)>>,
+    /// What the view painted this frame, for the window's selection.
+    pub(super) frame: super::select::FrameRef,
 }
 
 impl TextViewState {
@@ -96,6 +98,7 @@ impl TextViewState {
             highlights: Default::default(),
             images: Default::default(),
             a11y: Default::default(),
+            frame: Default::default(),
         };
         state.set_text(text, cx);
         state
@@ -239,6 +242,10 @@ impl TextViewState {
         }
     }
 
+    pub(super) fn doc(&self) -> &Document {
+        &self.doc
+    }
+
     /// The text this view renders, which find marks index: as of the last parse that landed.
     pub fn rendered_text(&self) -> RenderedText {
         self.rendered.clone()
@@ -374,6 +381,7 @@ impl Render for TextViewState {
             highlights: &self.highlights,
             images: &self.images,
             spanless: std::cell::Cell::new(0),
+            frame: self.hooks.selectable.then_some(&self.frame),
         };
         let document = draw.document(window, cx);
         self.highlights.borrow_mut().sweep();

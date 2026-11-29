@@ -24,9 +24,10 @@ pub(super) fn render(node: &MarkdownNode, window: &mut Window, cx: &mut App) -> 
     }
 }
 
-/// [`render`] for our markdown drawing (`ui::markdown::own`).
-pub(super) fn render_own(
-    node: &crate::ui::markdown::own::MarkdownNode,
+/// [`render`] for gpui-base's engine, which the tests compare ours with.
+#[cfg(test)]
+pub(super) fn render_engine(
+    node: &crate::ui::markdown::engine::MarkdownNode,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {

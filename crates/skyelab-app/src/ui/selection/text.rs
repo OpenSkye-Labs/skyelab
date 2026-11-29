@@ -1,5 +1,5 @@
 use super::band;
-use super::state::Item;
+use super::state::Run;
 use crate::ui::ActiveTheme as _;
 use gpui::{
     App, BorderStyle, Bounds, Corners, Edges, Element, ElementId, GlobalElementId, Hitbox,
@@ -56,22 +56,21 @@ impl Element for SelectableText {
         self.styled
             .prepaint(id, inspector, bounds, &mut (), window, cx);
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
-        if let (Some(key), Some(state)) = (id, super::state_of(window, cx)) {
-            let (text, layout, hitbox) = (
-                self.text.clone(),
-                self.styled.layout().clone(),
-                hitbox.clone(),
-            );
-            state.update(cx, |s, _| {
-                s.items.push(Item {
-                    key: key.clone(),
-                    layer: s.layer,
-                    text,
-                    layout,
-                    bounds,
-                    hitbox,
-                })
-            });
+        if let Some(key) = id {
+            let drawn = super::drawn_marker(key, window);
+            if let Some(state) = super::state_of(window, cx) {
+                let run = Run {
+                    text: self.text.clone(),
+                    layout: self.styled.layout().clone(),
+                    cell: None,
+                    group: 0,
+                    flow: false,
+                };
+                let hitbox = hitbox.clone();
+                state.update(cx, |s, _| {
+                    s.push(key.clone(), bounds, hitbox, vec![run], None, drawn)
+                });
+            }
         }
         Some(hitbox)
     }
@@ -87,7 +86,7 @@ impl Element for SelectableText {
     ) {
         let range = id
             .zip(super::state_of(window, cx))
-            .and_then(|(key, state)| state.read(cx).range_of(key));
+            .and_then(|(key, state)| state.read(cx).range_of(key, 0));
         if let Some(range) = range {
             let color = cx.theme().selection;
             for quad in band::quads(self.styled.layout(), range) {

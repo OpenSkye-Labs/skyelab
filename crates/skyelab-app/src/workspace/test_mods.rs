@@ -388,11 +388,19 @@ mod markdown_draw_flow_test;
 mod markdown_own_flow_test;
 #[cfg(test)]
 mod markdown_own_flow_hang_test;
-#[cfg(all(test, unix))]
-mod markdown_engine_guard_test;
 #[cfg(test)]
 mod markdown_draw_img_size_test;
 #[cfg(test)]
 mod markdown_draw_table_test;
 #[cfg(all(test, unix))]
 mod markdown_own_table_test;
+#[cfg(test)]
+mod markdown_select_parity_test;
+#[cfg(all(test, unix))]
+mod markdown_select_app_test;
+#[cfg(all(test, unix))]
+mod markdown_select_cjk_test;
+#[cfg(all(test, unix))]
+mod markdown_select_reuse_review_test;
+#[cfg(all(test, unix))]
+mod markdown_select_scroll_restart_review_test;

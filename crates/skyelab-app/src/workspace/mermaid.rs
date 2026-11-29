@@ -70,26 +70,23 @@ pub(super) struct Block {
 
 /// The markdown block parser: a code node whose language is `mermaid` becomes a [`NODE`] node.
 pub(super) fn parse(node: &Node, cx: &MarkdownParseContext<'_>) -> Option<MarkdownNode> {
-    let block = block(node, cx.node_source(node).unwrap_or_default())?;
-    let raw = cx.node_source(node).unwrap_or_default().to_owned();
-    Some(
-        MarkdownNode::new(NODE, block.clone())
-            .text(block.source)
-            .markdown(raw),
-    )
-}
-
-/// [`parse`] for our markdown drawing (`ui::markdown::own`).
-pub(super) fn parse_own(
-    node: &Node,
-    cx: &crate::ui::markdown::own::MarkdownParseContext<'_>,
-) -> Option<crate::ui::markdown::own::MarkdownNode> {
     let raw = cx.node_source(node).unwrap_or_default();
     let block = block(node, raw)?;
     let text = block.source.to_string();
+    Some(MarkdownNode::new(NODE, block).text(text).markdown(raw))
+}
+
+/// [`parse`] for gpui-base's engine, which the tests compare ours with.
+#[cfg(test)]
+pub(super) fn parse_engine(
+    node: &Node,
+    cx: &crate::ui::markdown::engine::MarkdownParseContext<'_>,
+) -> Option<crate::ui::markdown::engine::MarkdownNode> {
+    let block = block(node, cx.node_source(node).unwrap_or_default())?;
+    let raw = cx.node_source(node).unwrap_or_default().to_owned();
     Some(
-        crate::ui::markdown::own::MarkdownNode::new(NODE, block)
-            .text(text)
+        crate::ui::markdown::engine::MarkdownNode::new(NODE, block.clone())
+            .text(block.source)
             .markdown(raw),
     )
 }

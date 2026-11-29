@@ -13,8 +13,7 @@ pub(crate) use skyelab_agent::timeline::cards::{count, divider_text, limited_tex
 /// Agent markdown: selectable, a copy button on each code block, web links open in the browser and file links in
 /// the Preview tab (agent text is untrusted, so nothing else opens). Paths in `root` become links, file links outside
 /// it plain text (see `files::linkify`). `live` fades streamed words in. `find` (the find bar's query, and which of
-/// this text's matches is the current one) marks the matched words. Drawn by the engine, or by ours while a debug
-/// build has `SKYELAB_VERIFY_MARKDOWN=own` (`ui::markdown::own`, stage 7d).
+/// this text's matches is the current one) marks the matched words.
 pub(super) fn markdown<V: ItemsView>(
     id: impl Into<gpui::ElementId>,
     text: &str,
@@ -50,25 +49,11 @@ pub(super) fn markdown<V: ItemsView>(
         cx.entity().downgrade(),
         root.map(std::path::Path::to_path_buf),
     );
-    if markdown::own::is_on(cx) || !engine_can_draw(&id, &text, window, cx) {
-        use markdown::own;
-        let state =
-            window.use_keyed_state(SharedString::from(format!("{id}/own-text")), cx, |_, cx| {
-                own::TextViewState::markdown(&text, cx)
-            });
-        state.update(cx, |s, cx| s.set_text(&text, cx));
-        super::find_marks::mark_words_own(&state, find, window, cx);
-        return own::TextView::new(&state)
-            .selectable(true)
-            .motion(own::stream_fade(live))
-            .markdown_block_parser(super::mermaid::parse_own)
-            .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render_own)
-            .code_block_actions(|block, _, _| code_copy(block.code()))
-            .table_actions(super::table_copy::actions_own)
-            .on_link_click(on_link)
-            .into_any_element();
+    #[cfg(test)]
+    if markdown::engine::in_timeline(cx) {
+        return engine_reply(&id, &text, live, find, on_link, window, cx);
     }
-    // The view's own state (not `TextView::markdown`'s hidden one), so find can mark words in it.
+    // A state kept by the element, so find can mark words in it and a streamed reply grows in place.
     let state = window.use_keyed_state(SharedString::from(format!("{id}/text")), cx, |_, cx| {
         TextViewState::markdown(&text, cx)
     });
@@ -82,6 +67,36 @@ pub(super) fn markdown<V: ItemsView>(
         .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render)
         .code_block_actions(|block, _, _| code_copy(block.code()))
         .table_actions(super::table_copy::actions)
+        .on_link_click(on_link)
+        .into_any_element()
+}
+
+/// The reply drawn by gpui-base's engine, as the timeline did before 7d-2, for tests comparing ours with it.
+#[cfg(test)]
+fn engine_reply<V: ItemsView>(
+    id: &gpui::ElementId,
+    text: &SharedString,
+    live: bool,
+    find: Option<(&str, Option<usize>)>,
+    on_link: impl Fn(&SharedString, &gpui::ClickEvent, &mut gpui::Window, &mut gpui::App)
+    + Send
+    + Sync
+    + 'static,
+    window: &mut gpui::Window,
+    cx: &mut Context<V>,
+) -> gpui::AnyElement {
+    use markdown::engine;
+    let key = SharedString::from(format!("{id}/engine-text"));
+    let state = window.use_keyed_state(key, cx, |_, cx| engine::TextViewState::markdown(text, cx));
+    state.update(cx, |s, cx| s.set_text(text, cx));
+    super::find_marks::mark_words_engine(&state, find, window, cx);
+    engine::TextView::new(&state)
+        .selectable(true)
+        .motion(engine::stream_fade(live))
+        .markdown_block_parser(super::mermaid::parse_engine)
+        .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render_engine)
+        .code_block_actions(|block, _, _| code_copy(block.code()))
+        .table_actions(super::table_copy::actions_engine)
         .on_link_click(on_link)
         .into_any_element()
 }
@@ -127,33 +142,6 @@ fn link_handler<V: ItemsView>(
             });
         }
     }
-}
-
-/// Whether the engine can draw `text` (`markdown::engine_can_draw`); the element keeps the parse, and a streamed
-/// reply's deltas append to it.
-fn engine_can_draw<V: 'static>(
-    id: &gpui::ElementId,
-    text: &str,
-    window: &mut gpui::Window,
-    cx: &mut Context<V>,
-) -> bool {
-    use skyelab_core::markdown::Document;
-    // Every offset in ASCII text is a char boundary, so it needs no parse.
-    if text.is_ascii() {
-        return true;
-    }
-    let key = SharedString::from(format!("{id}/engine-check"));
-    let state = window.use_keyed_state(key, cx, |_, _| (Document::default(), true));
-    state.update(cx, |(doc, safe), _| {
-        if doc.source() != text {
-            match text.strip_prefix(doc.source()) {
-                Some(delta) if !doc.source().is_empty() => doc.append(delta, None),
-                _ => *doc = Document::parse(text, None),
-            }
-            *safe = markdown::engine_can_draw(doc);
-        }
-        *safe
-    })
 }
 
 /// A markdown block's last linkified text, kept by its element.

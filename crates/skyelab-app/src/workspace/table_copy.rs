@@ -51,9 +51,10 @@ use crate::ui::h_flex;
 use gpui::{App, ClipboardItem, IntoElement, ParentElement as _, Styled as _, Window};
 use std::sync::Mutex;
 
-/// [`actions`] for our markdown drawing (`ui::markdown::own`), whose table data has the same fields.
-pub(super) fn actions_own(
-    t: &crate::ui::markdown::own::TableData,
+/// [`actions`] for gpui-base's engine, which the tests compare ours with; its table data has the same fields.
+#[cfg(test)]
+pub(super) fn actions_engine(
+    t: &crate::ui::markdown::engine::TableData,
     window: &mut Window,
     cx: &mut App,
 ) -> gpui::AnyElement {

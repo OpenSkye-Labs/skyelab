@@ -17,6 +17,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 pub(super) struct TextItem {
+    /// Where it starts in its paragraph's text.
+    pub start: usize,
     pub text: SharedString,
     pub runs: Vec<(Range<usize>, Run)>,
     pub links: Vec<(Range<usize>, SharedString)>,
@@ -50,6 +52,7 @@ pub(super) struct Flow {
     items: Rc<Vec<Item>>,
     on_link: Option<LinkFn>,
     chip_radius: Pixels,
+    pick: Option<super::select::Pick>,
 }
 
 impl Flow {
@@ -64,7 +67,14 @@ impl Flow {
             items: Rc::new(items),
             on_link,
             chip_radius,
+            pick: None,
         }
+    }
+
+    /// The paragraph's place in the window's selection (offset 0 of its text).
+    pub fn pick(mut self, pick: Option<super::select::Pick>) -> Self {
+        self.pick = pick;
+        self
     }
 }
 
@@ -196,6 +206,11 @@ impl Element for Flow {
                             self.on_link.clone(),
                         )
                         .backgrounds(slice(&t.marks, range.start, range.end))
+                        .pick(self.pick.as_ref().map(|p| super::select::Pick {
+                            offset: p.offset + t.start + range.start,
+                            flow: true,
+                            ..p.clone()
+                        }))
                         .paint_origin(at)
                         .into_any_element();
                     let room = size(

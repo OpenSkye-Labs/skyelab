@@ -316,8 +316,6 @@ fn show(m: ThemeMode, cx: &mut App) {
         dark,
         cx,
     );
-    // After the bridge: gpui-component installs its own markdown defaults there.
-    super::markdown::install(cx);
     cx.refresh_windows();
 }
 

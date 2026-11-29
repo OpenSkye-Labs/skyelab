@@ -1,10 +1,9 @@
-//! Own UI kit, stage 7d-1c-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-tables.md), criterion 5: with our markdown
-//! drawing switched on, a reply's table keeps its copy menu (Markdown and TSV), and an HTML reply draws its blocks
+//! Own UI kit, stage 7d-1c-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-tables.md), criterion 5: drawn by our
+//! markdown drawing, a reply's table keeps its copy menu (Markdown and TSV), and an HTML reply draws its blocks
 //! (as tall as the engine draws it, where 7d-1b drew nothing).
 
 use super::claude_folded_turns_test::{One, one_view};
 use super::thread_model::Item;
-use crate::ui::markdown::own;
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
 use skyelab_core::Provider;
 use std::path::Path;
@@ -12,7 +11,7 @@ use std::path::Path;
 fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
-    cx.update(|_, cx| own::set_on(cx, on));
+    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 
@@ -82,7 +81,7 @@ fn the_table_copy_menu_copies_markdown(cx: &mut TestAppContext) {
 
 /// The reply row's height for `src`, drawn by ours (`on`) or the engine.
 fn reply_height(one: &One, src: &str, on: bool, cx: &mut VisualTestContext) -> Pixels {
-    cx.update(|_, cx| own::set_on(cx, on));
+    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     show(one, cx, vec![Item::Text(src.into())]);
     assert_eq!(cx.debug_bounds("own-markdown").is_some(), on, "the engine asked for draws");
     cx.debug_bounds("reply-text").expect("a reply drawn").size.height
@@ -99,19 +98,17 @@ fn an_html_reply_draws_its_blocks(cx: &mut TestAppContext) {
     assert_eq!(ours, theirs, "as tall as the engine's");
 }
 
-/// A reply the engine can't draw (a chip that crashes its inline flow, `markdown::engine_can_draw`) goes to ours with
-/// the switch off; its table draws with ours too, copy menu and all.
+/// The replies the engine crashed on (a chip that breaks its inline flow, before wide text) draw on the one path
+/// left, their table included, copy menu and all.
 #[gpui::test]
-fn a_reply_the_engine_cant_draw_keeps_its_table(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, false);
+fn a_reply_the_engine_crashed_on_keeps_its_table(cx: &mut TestAppContext) {
+    let (one, cx) = view(cx, true);
     let tail = "一二三四五六七八九十".repeat(12);
-    let crash = (0..140).find_map(|k| {
+    for k in 0..60 {
         let prefix: String = (0..k).map(|i| if i % 6 == 5 { ' ' } else { 'a' }).collect();
         let text = format!("{prefix} `; ls` {tail}\n\n{TABLE}");
-        let doc = skyelab_core::markdown::Document::parse(&text, None);
-        (!crate::ui::markdown::engine_can_draw(&doc)).then_some(text)
-    });
-    show(&one, cx, vec![Item::Text(crash.expect("a reply the engine can't draw"))]);
-    assert!(ours_drew_a_table(cx), "ours drew the reply and its table");
-    assert!(node(cx, "Copy table").is_some(), "with its copy menu");
+        show(&one, cx, vec![Item::Text(text)]);
+        assert!(ours_drew_a_table(cx), "ours drew the reply and its table ({k})");
+        assert!(node(cx, "Copy table").is_some(), "with its copy menu ({k})");
+    }
 }

@@ -3,7 +3,7 @@
 //! same rendered text, source map, code blocks, table data and custom (mermaid) blocks. The engine is read only
 //! through its public outputs, collected while it draws.
 
-use crate::ui::{self, markdown::{TextView, TextViewState}};
+use crate::ui::{self, markdown::engine::{TextView, TextViewState}};
 use gpui::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
     TestAppContext, VisualTestContext, Window, div, px,
@@ -93,7 +93,7 @@ impl Render for Engine {
         window.set_rem_size(ui::ActiveTheme::theme(&**cx).font_size);
         let (codes, tables, customs) = (self.seen.clone(), self.seen.clone(), self.seen.clone());
         let view = TextView::new(&self.state)
-            .markdown_block_parser(super::mermaid::parse)
+            .markdown_block_parser(super::mermaid::parse_engine)
             .markdown_block_renderer(super::mermaid::NODE, move |node, _, _| {
                 let mut s = customs.lock().expect("not poisoned");
                 s.customs.push((node.name().to_owned(), node.as_text().to_owned(), node.source_range()));

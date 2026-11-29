@@ -150,6 +150,8 @@ pub(super) struct Draw<'a> {
     pub images: &'a std::cell::RefCell<super::image::ImageCache>,
     /// How many leaves without a span (HTML children) this frame has drawn: their element ids.
     pub spanless: std::cell::Cell<usize>,
+    /// The frame a selectable view's text joins.
+    pub frame: Option<&'a super::select::FrameRef>,
 }
 
 /// `block` with `gap` below it; a block with none is returned as it is.
@@ -287,6 +289,15 @@ impl Draw<'_> {
                 {
                     Some((_, render)) => render(&node, window, cx),
                     None => div().child(custom.text.clone()).into_any_element(),
+                };
+                let inner = match self.frame {
+                    Some(frame) => super::select::Mark {
+                        frame: frame.clone(),
+                        what: super::select::Marked::Custom(std::ptr::from_ref(custom).addr()),
+                        child: inner,
+                    }
+                    .into_any_element(),
+                    None => inner,
                 };
                 div().pb(mb).child(inner).into_any_element()
             }

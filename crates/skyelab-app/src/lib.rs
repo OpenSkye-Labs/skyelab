@@ -153,9 +153,6 @@ pub fn run() {
     });
     app.run(move |cx: &mut App| {
         ui::init(cx);
-        let value = std::env::var("SKYELAB_VERIFY_MARKDOWN").ok();
-        let own = ui::markdown::own::from_env(value.as_deref(), cfg!(debug_assertions));
-        ui::markdown::own::set_on(cx, own);
         if let Err(e) = ui::install_theme(cx) {
             eprintln!("SkyeLab theme not loaded, using the default: {e:#}");
         }
