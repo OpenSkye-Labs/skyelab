@@ -117,7 +117,7 @@ pub struct Settings {
     pub(super) test_result: Option<Option<Account>>,
     /// Stale bindings' paths and where each resolves now (`None`: can't be resolved).
     pub(super) stale: Vec<(PathBuf, Option<PathBuf>)>,
-    /// Account id chosen in the "Bind a folder to" menu; defaults to the first configured account.
+    /// Account id chosen in the "Bind a folder to" menu; `None` until the user picks one, and again if it is removed.
     pub(super) binding_account: Option<SharedString>,
     pub section: Section,
     /// Settings → Chat's Codex, Cursor and Antigravity model fields, and why the last Chat or Diffs save failed.
@@ -200,8 +200,8 @@ impl Settings {
             i.set_value(antigravity_model.unwrap_or_default(), window, cx)
         });
         let page_host_input = input("cdn.example.com or *.example.com", window, cx);
-        let ids = account_ids(&config);
-        let binding_account = ids.first().map(|c| c.id.clone());
+        // Never pre-picked: binding decides which account a folder runs on, so the user picks it (#30).
+        let binding_account = None;
         let focus = cx.focus_handle();
         let login = crate::workspace::login_status::LoginStatus::shared(cx);
         let subs = vec![
@@ -335,11 +335,7 @@ impl Settings {
         self.refresh_rules(cx);
         let ids = account_ids(&self.config);
         let known = |id: &SharedString| ids.iter().any(|c| &c.id == id);
-        self.binding_account = self
-            .binding_account
-            .take()
-            .filter(known)
-            .or_else(|| ids.first().map(|c| c.id.clone()));
+        self.binding_account = self.binding_account.take().filter(known);
         self.refresh_fs(cx);
         self.check_gh_logins(cx);
         cx.notify();
@@ -405,6 +401,33 @@ fn stale_bindings(config: &AccountsConfig) -> Vec<(PathBuf, Option<PathBuf>)> {
         .collect()
 }
 
+impl Settings {
+    /// The account menus' entries (label, id): `account_ids`, with an account whose sign-in check said "signed out"
+    /// marked, so nobody binds a folder to an account that can't run anything without seeing it.
+    pub(super) fn binding_choices(&self, cx: &App) -> Vec<(SharedString, SharedString)> {
+        let login = self.login.read(cx);
+        account_ids(&self.config)
+            .into_iter()
+            .map(|c| {
+                let out = self
+                    .config
+                    .accounts
+                    .iter()
+                    .find(|a| *a.id == *c.id)
+                    .is_some_and(|a| {
+                        crate::workspace::login_status::Status::signed_out(login.get(a))
+                    });
+                let label = if out {
+                    format!("{} · Not signed in", c.label).into()
+                } else {
+                    c.label
+                };
+                (label, c.id)
+            })
+            .collect()
+    }
+}
+
 fn account_ids(config: &AccountsConfig) -> Vec<AccountChoice> {
     let name = |a: &skyelab_core::Account| {
         if a.label.is_empty() {
@@ -465,6 +488,10 @@ mod threads;
 mod visual_replies;
 pub(crate) mod widgets;
 
+#[cfg(test)]
+mod bind_no_default_test;
+#[cfg(test)]
+mod bind_signed_out_test;
 #[cfg(test)]
 mod editor_blur_save_test;
 #[cfg(test)]

@@ -32,7 +32,7 @@ impl Settings {
         cx: &mut Context<Self>,
     ) {
         let Some(account) = self.binding_account.clone() else {
-            self.error = Some("add an account first, then pick it to bind a folder".into());
+            self.error = Some("pick an account first, then choose the folder".into());
             cx.notify();
             return;
         };
@@ -224,43 +224,42 @@ impl Settings {
                 ))
                 .into_any_element()
         });
-        let choices = account_ids(&self.config);
+        let choices = self.binding_choices(cx);
         let picked = self.binding_account.clone();
         let account_label = picked
             .as_ref()
-            .and_then(|id| choices.iter().find(|c| &c.id == id))
-            .map(|c| c.label.clone())
-            .unwrap_or_else(|| SharedString::from("Account"));
+            .and_then(|id| choices.iter().find(|c| &c.1 == id))
+            .map(|c| c.0.clone())
+            .unwrap_or_else(|| SharedString::from("Pick an account"));
         let view = cx.entity().downgrade();
         let theme = cx.theme();
-        let add = h_flex()
-            .px_4()
-            .py_3()
-            .gap_2()
-            .border_t_1()
-            .border_color(theme.border)
-            .child(
-                div()
-                    .text_size(ui::META)
-                    .text_color(theme.muted_foreground)
-                    .child("Bind a folder to"),
-            )
-            .child(
-                Button::new("binding-account")
-                    .outline()
-                    .small()
-                    .accessibility_label(format!("Account for new binding: {account_label}"))
-                    .label(account_label)
-                    .tooltip("Account for new binding")
-                    .disabled(choices.is_empty())
-                    .dropdown_caret(true)
-                    .dropdown_menu(move |mut menu, _, _| {
-                        for choice in choices.clone() {
-                            let view = view.clone();
-                            let on = picked.as_ref() == Some(&choice.id);
-                            let id = choice.id.clone();
-                            menu =
-                                menu.item(PopupMenuItem::new(choice.label).checked(on).on_click(
+        let add =
+            h_flex()
+                .px_4()
+                .py_3()
+                .gap_2()
+                .border_t_1()
+                .border_color(theme.border)
+                .child(
+                    div()
+                        .text_size(ui::META)
+                        .text_color(theme.muted_foreground)
+                        .child("Bind a folder to"),
+                )
+                .child(
+                    Button::new("binding-account")
+                        .outline()
+                        .small()
+                        .accessibility_label(format!("Account for new binding: {account_label}"))
+                        .label(account_label)
+                        .tooltip("Account for new binding")
+                        .disabled(choices.is_empty())
+                        .dropdown_caret(true)
+                        .dropdown_menu(move |mut menu, _, _| {
+                            for (label, id) in choices.clone() {
+                                let view = view.clone();
+                                let on = picked.as_ref() == Some(&id);
+                                menu = menu.item(PopupMenuItem::new(label).checked(on).on_click(
                                     move |_, _, cx| {
                                         let id = id.clone();
                                         let _ = view.update(cx, |this, cx| {
@@ -269,24 +268,23 @@ impl Settings {
                                         });
                                     },
                                 ));
-                        }
-                        menu
-                    }),
-            )
-            .child(div().flex_1())
-            .child(
-                Button::new("bind-folder")
-                    .label("Choose folder…")
-                    .icon(SkyeIcon::FolderOpen)
-                    .small()
-                    .primary()
-                    .on_click(
-                        cx.listener(|this, _, window, cx| {
-                            this.bind_folder(&BindFolder, window, cx)
+                            }
+                            menu
                         }),
-                    ),
-            )
-            .into_any_element();
+                )
+                .child(div().flex_1())
+                .child(
+                    Button::new("bind-folder")
+                        .label("Choose folder…")
+                        .icon(SkyeIcon::FolderOpen)
+                        .small()
+                        .primary()
+                        .disabled(self.binding_account.is_none())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.bind_folder(&BindFolder, window, cx)
+                        })),
+                )
+                .into_any_element();
         section(
             "Folder bindings",
             "Every folder under a binding runs on that account. The deepest binding wins; nothing falls back to a default.",

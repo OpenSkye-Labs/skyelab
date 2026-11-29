@@ -169,7 +169,7 @@ fn cmd_b_toggles_sidebar_inside_settings(cx: &mut TestAppContext) {
         settings.read_with(cx, |s, _| {
             s.error
                 .as_deref()
-                .is_some_and(|e| e.contains("add an account first"))
+                .is_some_and(|e| e.contains("pick an account first"))
         })
     };
     assert!(sidebar(cx));
