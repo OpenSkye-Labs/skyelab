@@ -33,7 +33,7 @@ fn the_open_sharing_page_redraws_when_a_request_arrives(cx: &mut TestAppContext)
 }
 
 fn denies(cx: &mut gpui::VisualTestContext) -> usize {
-    cx.update(|window, _| gpui_base::test_support::snapshots(window))
+    cx.update(|window, _| crate::ui::test_support::snapshots(window))
         .iter()
         .filter(|s| s.label() == Some("Deny"))
         .count()

@@ -9,7 +9,7 @@ fn click_into_theme_page(cx: &mut VisualTestContext) {
     cx.simulate_input("change theme");
     cx.run_until_parked();
     let row = cx
-        .update(|window, _| gpui_base::test_support::snapshots(window))
+        .update(|window, _| crate::ui::test_support::snapshots(window))
         .into_iter()
         .find(|s| {
             s.role() == Some(Role::ListBoxOption)

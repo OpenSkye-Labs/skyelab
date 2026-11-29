@@ -140,7 +140,7 @@ fn queued_appends_parse_once(cx: &mut TestAppContext) {
 fn element_state_survives_appends(cx: &mut TestAppContext) {
     let (view, cx) = window(cx, "", false, 640.);
     let copied = |cx: &mut VisualTestContext| {
-        cx.update(|window, _| gpui_base::test_support::snapshots(window))
+        cx.update(|window, _| crate::ui::test_support::snapshots(window))
             .into_iter()
             .find(|s| s.label() == Some("Copy code") && s.visible())
             .map(|s| (s.bounds().center(), s.description() == Some("Copied")))

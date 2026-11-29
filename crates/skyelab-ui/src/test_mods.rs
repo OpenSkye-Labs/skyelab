@@ -201,6 +201,8 @@ mod code_editor_review_test;
 #[cfg(test)]
 mod tab_list_test;
 #[cfg(test)]
+mod test_snapshot_parity_test;
+#[cfg(test)]
 mod code_editor_steps;
 #[cfg(test)]
 mod code_editor_pairs_test;

@@ -7,7 +7,7 @@ use gpui::{
     MouseDownEvent, MouseUpEvent, ParentElement as _, Render, Styled as _, TestAppContext,
     VisualTestContext, Window, div, px,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 
 struct Host {
     state: Entity<CommandListState>,

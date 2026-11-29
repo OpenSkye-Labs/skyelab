@@ -105,7 +105,7 @@ pub(super) fn frame(cx: &mut VisualTestContext) -> Frame {
             .map(|u| format!("{:?} {:?} {:?} {:?}", u.bounds, u.color, u.thickness, u.wavy))
             .collect();
         // Sorted: the registry lists them in its own order, which isn't drawing.
-        let mut buttons: Vec<String> = gpui_base::test_support::snapshots(window)
+        let mut buttons: Vec<String> = crate::ui::test_support::snapshots(window)
             .into_iter()
             .filter(|s| matches!(s.label(), Some("Copy code" | "Copy table")) && s.visible())
             .map(|s| format!("{:?}", s.bounds()))

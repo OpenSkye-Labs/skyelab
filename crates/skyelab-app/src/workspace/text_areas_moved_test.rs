@@ -193,7 +193,7 @@ fn the_issue_comment_turns_comment_on_and_rests_while_busy(cx: &mut TestAppConte
     let comment_disabled = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
         cx.update(|window, _| {
-            gpui_base::test_support::snapshots(window)
+            crate::ui::test_support::snapshots(window)
                 .into_iter()
                 .find(|s| s.label() == Some("Comment"))
                 .and_then(|s| s.disabled())

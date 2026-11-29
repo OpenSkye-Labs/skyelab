@@ -7,13 +7,13 @@ use super::{
     PanelControl, Skin, TabGroupRenderer, panel_handle,
 };
 use crate::debug_renders::take_test_count;
+use crate::test_support::reference::snapshots;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels,
     Point, Render, Role, ScrollDelta, ScrollEvent, Styled as _, TestAppContext, VisualTestContext,
     Window, div, point, prelude::FluentBuilder as _, px, size,
 };
-use gpui_base::test_support::snapshots;
 use std::{cell::Cell, rc::Rc};
 
 const RIGHT: [&str; 8] = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7"];

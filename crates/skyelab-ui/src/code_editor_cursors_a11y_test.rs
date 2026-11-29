@@ -5,7 +5,7 @@ use super::code_editor_cursor_steps::{Act, add_above, add_below, keys, run_act, 
 use super::code_editor_harness::{Engine, open};
 use super::code_editor_steps::{Step, spec};
 use gpui::{Role, TestAppContext};
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 
 const TEXT: &str = "let a = 1;\nlet b = 2;\nlet c = 3;\n";
 
