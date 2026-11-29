@@ -133,10 +133,11 @@ impl LineMap {
             _ => None,
         };
         match changes {
-            Some(changes) => match merged(&changes) {
-                Some(span) => self.rewrap(text, span, width, measure),
-                None => {}
-            },
+            Some(changes) => {
+                if let Some(span) = merged(&changes) {
+                    self.rewrap(text, span, width, measure);
+                }
+            }
             None => self.rebuild(text, width, measure),
         }
         (self.version, self.len, self.width) = (Some(buffer.version()), text.len(), Some(width));
@@ -165,7 +166,9 @@ impl LineMap {
         let new_end = old_end + span.n_hi - span.o_hi;
         let from = self.starts[a];
         let starts: Vec<usize> = std::iter::once(from)
-            .chain(memchr::memchr_iter(b'\n', text[from..new_end].as_bytes()).map(|i| from + i + 1))
+            .chain(
+                memchr::memchr_iter(b'\n', &text.as_bytes()[from..new_end]).map(|i| from + i + 1),
+            )
             .collect();
         let wraps: Vec<Wrap> = (starts.iter())
             .map(|&s| wrap_line(line_at(text, s), width, measure))

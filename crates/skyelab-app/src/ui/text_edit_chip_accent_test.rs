@@ -22,8 +22,8 @@ fn chip_then(typed: &str) -> Buffer {
 fn an_accent_at_a_chip_s_end_is_its_own_caret_step() {
     let b = chip_then("\u{301}");
     assert_eq!(b.text(), "@chip\u{301}");
-    let ranges: Vec<_> = b.spans().iter().map(|s| s.range()).collect();
-    assert_eq!(ranges, [0..5], "the chip stays whole");
+    let ranges: Vec<_> = b.spans().iter().map(|s| (s.range().start, s.range().end)).collect();
+    assert_eq!(ranges, [(0, 5)], "the chip stays whole");
     assert_eq!(b.prev_grapheme(7), 5, "Backspace and Left from the end stop at the chip's end");
     assert_eq!(b.snap(5), 5, "the caret can stand after the chip");
     assert_eq!(b.next_grapheme(5), 7);

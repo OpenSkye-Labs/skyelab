@@ -85,10 +85,6 @@ impl TextInput {
         }
     }
 
-    pub fn text(&self) -> &str {
-        self.buffer.text()
-    }
-
     /// The caret's line, from 0.
     pub fn cursor_line(&self) -> usize {
         let head = self.buffer.head();
