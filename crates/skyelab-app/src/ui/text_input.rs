@@ -4,7 +4,9 @@
 
 use super::text_area::Area;
 use super::text_area_element::TextAreaElement;
-use super::text_edit::{Buffer, Intent, fit, fit_lines, line_breaks, one_line};
+use super::text_edit::{
+    Buffer, Intent, MAX_CODE_INSERT, clip_to, fit, fit_lines, line_breaks, one_line,
+};
 use super::text_input_blink::Blink;
 use super::text_input_element::{Layout, TextElement};
 use super::{PopupMenu, Size, text_input_a11y, text_input_keys};
@@ -73,6 +75,8 @@ pub struct TextInput {
     pub(super) blur_held: bool,
     /// Set for a multi-line input ([`Self::auto_grow`]).
     pub(super) area: Option<Area>,
+    /// Set for a code editor ([`Self::code_editor`]).
+    pub(super) code: Option<Box<super::code_editor::Code>>,
     /// Made in the window the input is drawn in ([`Self::rebind`] makes them again in another).
     pub(super) focus_hooks: [Subscription; 2],
 }
@@ -105,6 +109,7 @@ impl TextInput {
             menu: None,
             blur_held: false,
             area: None,
+            code: None,
             focus_hooks: hooks,
         }
     }
@@ -194,6 +199,8 @@ impl TextInput {
     /// `value` as this input holds it: one line, or line breaks as `\n`.
     fn held<'a>(&self, value: &'a str) -> std::borrow::Cow<'a, str> {
         match self.area {
+            // Code keeps its line breaks as they are: a saved file must not change where it wasn't edited.
+            Some(_) if self.is_code() => value.into(),
             Some(_) => line_breaks(value),
             None => one_line(value),
         }
@@ -215,7 +222,8 @@ impl TextInput {
         self.scroll_x = px(0.);
         if let Some(area) = self.area.as_mut() {
             area.scroll.set_y(px(0.));
-            (area.goal_x, area.line_end, area.swallow_newline) = (None, false, false);
+            (area.goal_x, area.goal_column) = (None, None);
+            (area.line_end, area.swallow_newline) = (false, false);
         }
         self.revealed = Some((self.buffer.anchor(), self.buffer.head()));
         window.notify_text_input_changed(&self.focus);
@@ -281,7 +289,7 @@ impl TextInput {
     pub fn range_bounds(&self, range: Range<usize>) -> Option<Bounds<Pixels>> {
         if let Some(area) = &self.area {
             let lines = area.lines.as_ref()?;
-            return (lines.text == self.buffer.text()).then(|| lines.range_bounds(&range));
+            return (lines.version == self.buffer.version()).then(|| lines.range_bounds(&range));
         }
         let layout = self.layout.as_ref()?;
         (layout.text == self.buffer.text()).then(|| layout.range_bounds(&range))
@@ -323,7 +331,8 @@ impl TextInput {
     /// The text and the caret may have changed: the caret shows, the view follows it and the platform hears of it.
     pub(super) fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(area) = self.area.as_mut() {
-            (area.goal_x, area.line_end, area.swallow_newline) = (None, false, false);
+            (area.goal_x, area.goal_column) = (None, None);
+            (area.line_end, area.swallow_newline) = (false, false);
         }
         self.pause_blink(cx);
         self.revealed = None;
@@ -360,7 +369,9 @@ impl TextInput {
         if !self.is_editable() {
             return;
         }
-        let new = if self.is_multi_line() {
+        let new = if self.is_code() {
+            clip_to(new, MAX_CODE_INSERT).into()
+        } else if self.is_multi_line() {
             fit_lines(new)
         } else {
             fit(new)
@@ -371,6 +382,7 @@ impl TextInput {
 
     /// The element, before test support wraps it.
     pub(super) fn element(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.sync_code(cx);
         let disabled = self.is_disabled();
         let exposed = window.is_a11y_active() || cfg!(test);
         let runs = window
@@ -383,7 +395,9 @@ impl TextInput {
             .id("text-input")
             // Keys meant for our open menu must not edit the text behind it.
             .when(self.menu.is_none(), |d| {
-                d.key_context(if multi {
+                d.key_context(if self.is_code() {
+                    super::code_keys::KEY_CONTEXT
+                } else if multi {
                     text_input_keys::AREA_KEY_CONTEXT
                 } else {
                     text_input_keys::KEY_CONTEXT
@@ -423,6 +437,7 @@ impl TextInput {
             .flex()
             .flex_1()
             .map(|d| match multi {
+                true if self.is_code() => d.relative().size_full(),
                 true => {
                     let (x, y) = area_padding(self.frame.size);
                     d.relative().h_full().px(x).py(y)
@@ -446,6 +461,13 @@ impl TextInput {
         };
         let el = text_input_keys::on_actions(el, self.is_editable(), !disabled, cx);
         let el = match &self.area {
+            Some(area) if self.code.is_some() => {
+                super::code_keys::on_actions(super::text_area_keys::on_actions(el, cx), cx)
+                    .child(super::code_element::CodeElement::new(cx.entity()))
+                    .when(area.scroll.overflows(), |d| {
+                        d.child(gpui_base::Scrollbar::vertical(&area.scroll))
+                    })
+            }
             Some(area) => super::text_area_keys::on_actions(el, cx)
                 .child(TextAreaElement::new(cx.entity()))
                 .when(area.scroll.overflows(), |d| {

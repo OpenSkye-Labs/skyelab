@@ -57,7 +57,7 @@ fn capture(
     let mut starts = vec![(0, false)];
     let mut line_start = 0;
     for n in 1..=characters.len() {
-        if characters[n - 1].text == "\n" {
+        if matches!(characters[n - 1].text.as_str(), "\n" | "\r\n") {
             starts.push((n, false));
             line_start = n;
         } else if n < characters.len() && (n - line_start) % RUN == 0 {
@@ -79,16 +79,19 @@ pub(super) fn runs_of(input: &TextInput, scale: f32) -> Runs {
     let layout = input.layout.as_ref().filter(|l| l.text == text);
     let ends = text.grapheme_indices(true).map(|(at, g)| at + g.len());
     let bounds = match &input.area {
-        Some(area) => (area.lines.as_ref().filter(|l| l.text == text)).map(|lines| {
-            let mut from = 0;
-            ends.map(|end| {
-                let (a, b) = (lines.place(from, false), lines.place(end, true));
-                from = end;
-                let right = if b.y == a.y { b.x } else { a.x };
-                Bounds::from_corners(a, gpui::point(right, a.y + lines.line_height))
-            })
-            .collect()
-        }),
+        // A code editor builds only the rows around the view: its runs carry no places, as gpui-base's editor's.
+        Some(area) => (area.lines.as_ref())
+            .filter(|l| l.version == input.buffer.version() && l.total == l.rows.len())
+            .map(|lines| {
+                let mut from = 0;
+                ends.map(|end| {
+                    let (a, b) = (lines.place(from, false), lines.place(end, true));
+                    from = end;
+                    let right = if b.y == a.y { b.x } else { a.x };
+                    Bounds::from_corners(a, gpui::point(right, a.y + lines.line_height))
+                })
+                .collect()
+            }),
         None => layout.map(|l| l.bounds_of_each(ends)),
     };
     capture(text, selection, scale, bounds)

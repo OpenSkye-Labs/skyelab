@@ -7,7 +7,22 @@ use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation as _};
 
 /// The most one paste, accessibility `SetValue` or platform insert adds: a field shapes its whole line each frame.
 pub(super) const MAX_INSERT: usize = 64 * 1024;
+/// A code editor's insert cap: the file preview's own (`MAX_TEXT_BYTES`), since it builds only the rows in view.
+pub(super) const MAX_CODE_INSERT: usize = skyelab_core::files::MAX_TEXT_BYTES as usize;
 const MAX_STEPS: usize = 1000;
+/// The text the undo history holds before its oldest steps go (the newest step stays, however big).
+const MAX_UNDO_BYTES: usize = 64 << 20;
+/// Changes kept for views that catch up with the text (a code editor's line map and colors).
+const MAX_CHANGES: usize = 256;
+
+/// One edit to the text: `removed` bytes at `start` became `inserted` bytes. `version` is the text's after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Change {
+    pub version: u64,
+    pub start: usize,
+    pub removed: usize,
+    pub inserted: usize,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Intent {
@@ -40,6 +55,9 @@ pub(super) struct Buffer {
     redo: Vec<Step>,
     joinable: bool,
     spans: Vec<TokenSpan>,
+    /// Counts every change to the text, so a frame can tell it drew this one.
+    version: u64,
+    changes: std::collections::VecDeque<Change>,
 }
 
 /// What an insert of `text` adds: one line, at most [`MAX_INSERT`].
@@ -79,10 +97,15 @@ pub(super) fn one_line(text: &str) -> Cow<'_, str> {
 /// The first [`MAX_INSERT`] bytes of `text`, cut between grapheme clusters (between characters when one cluster alone
 /// is longer).
 pub(super) fn clip(text: &str) -> &str {
-    if text.len() <= MAX_INSERT {
+    clip_to(text, MAX_INSERT)
+}
+
+/// The first `max` bytes of `text`, cut as [`clip`] cuts.
+pub(super) fn clip_to(text: &str, max: usize) -> &str {
+    if text.len() <= max {
         return text;
     }
-    let at = text.floor_char_boundary(MAX_INSERT);
+    let at = text.floor_char_boundary(max);
     let mut cursor = GraphemeCursor::new(at, text.len(), true);
     let cut = match cursor.is_boundary(text, 0) {
         Ok(false) => cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(0),
@@ -154,6 +177,7 @@ impl Buffer {
     pub(super) fn set_text(&mut self, text: &str) {
         *self = Self {
             text: text.to_owned(),
+            version: self.version + 1,
             ..Self::default()
         };
         self.anchor = self.text.len();
@@ -162,6 +186,9 @@ impl Buffer {
 
     pub(super) fn snap(&self, offset: usize) -> usize {
         let offset = self.text.floor_char_boundary(offset);
+        if self.is_token_edge(offset) {
+            return offset;
+        }
         match GraphemeCursor::new(offset, self.text.len(), true).is_boundary(&self.text, 0) {
             Ok(false) => self.prev_grapheme(offset),
             _ => offset,
@@ -173,6 +200,64 @@ impl Buffer {
         text_tokens::out_of(&self.spans, offset, left)
     }
 
+    pub(super) fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// The changes after `version`, oldest first; `None` when they are no longer all known (new text was set, or
+    /// more changes passed than the log keeps).
+    pub(super) fn changes_since(&self, version: u64) -> Option<Vec<Change>> {
+        let after: Vec<Change> = self
+            .changes
+            .iter()
+            .filter(|c| c.version > version)
+            .copied()
+            .collect();
+        let known = version + after.len() as u64 == self.version;
+        known.then_some(after)
+    }
+
+    fn changed(&mut self, start: usize, removed: usize, inserted: usize) {
+        self.version += 1;
+        if self.changes.len() == MAX_CHANGES {
+            self.changes.pop_front();
+        }
+        self.changes.push_back(Change {
+            version: self.version,
+            start,
+            removed,
+            inserted,
+        });
+    }
+
+    /// The bytes of text the undo history holds.
+    pub(super) fn undo_bytes(&self) -> usize {
+        let step = |s: &Step| s.removed.len() + s.inserted.len();
+        self.undo.iter().chain(&self.redo).map(step).sum()
+    }
+
+    /// A token's edges are caret stops even where Unicode joins across them (an accent typed after a chip).
+    fn is_token_edge(&self, offset: usize) -> bool {
+        self.spans
+            .iter()
+            .any(|s| s.range().start == offset || s.range().end == offset)
+    }
+
+    /// The token edge nearest `from` strictly between `from` and `to`, either direction.
+    fn edge_between(&self, from: usize, to: usize) -> Option<usize> {
+        let edges = self
+            .spans
+            .iter()
+            .flat_map(|s| [s.range().start, s.range().end]);
+        let (lo, hi) = (from.min(to), from.max(to));
+        let inside = edges.filter(|&e| lo < e && e < hi);
+        if to < from {
+            inside.max()
+        } else {
+            inside.min()
+        }
+    }
+
     /// The grapheme before `offset`; a token is one.
     pub(super) fn prev_grapheme(&self, offset: usize) -> usize {
         let at = GraphemeCursor::new(offset, self.text.len(), true)
@@ -180,7 +265,8 @@ impl Buffer {
             .ok()
             .flatten()
             .unwrap_or(0);
-        self.out_of_token(at, true)
+        self.edge_between(offset, at)
+            .unwrap_or_else(|| self.out_of_token(at, true))
     }
 
     pub(super) fn next_grapheme(&self, offset: usize) -> usize {
@@ -189,7 +275,8 @@ impl Buffer {
             .ok()
             .flatten()
             .unwrap_or(self.text.len());
-        self.out_of_token(at, false)
+        self.edge_between(offset, at)
+            .unwrap_or_else(|| self.out_of_token(at, false))
     }
 
     /// The start of the word before `offset`.
@@ -287,6 +374,7 @@ impl Buffer {
         let before = (self.anchor, self.head);
         let removed = self.text[range.clone()].to_owned();
         self.text.replace_range(range.clone(), new);
+        self.changed(range.start, range.len(), new.len());
         let gone = text_tokens::edit(&mut self.spans, &range, new.len());
         self.head = range.start + new.len();
         self.anchor = self.head;
@@ -341,6 +429,9 @@ impl Buffer {
             });
         }
         self.joinable = intent != Intent::Atomic && gone.is_empty();
+        while self.undo.len() > 1 && self.undo_bytes() > MAX_UNDO_BYTES {
+            self.undo.remove(0);
+        }
         true
     }
 
@@ -384,12 +475,20 @@ impl Buffer {
         self.joinable = false;
     }
 
+    /// The selection the last undo step leaves on redo, when its edit set one of its own (a block indent).
+    pub(super) fn set_step_after(&mut self, anchor: usize, head: usize) {
+        if let Some(step) = self.undo.last_mut() {
+            step.after = (anchor, head);
+        }
+    }
+
     pub(super) fn undo(&mut self) -> bool {
         let Some(step) = self.undo.pop() else {
             return false;
         };
         let end = step.start + step.inserted.len();
         self.text.replace_range(step.start..end, &step.removed);
+        self.changed(step.start, step.inserted.len(), step.removed.len());
         text_tokens::edit(&mut self.spans, &(step.start..end), step.removed.len());
         text_tokens::restore(&mut self.spans, &step.gone, step.start);
         (self.anchor, self.head) = step.before;
@@ -404,6 +503,7 @@ impl Buffer {
         };
         let end = step.start + step.removed.len();
         self.text.replace_range(step.start..end, &step.inserted);
+        self.changed(step.start, step.removed.len(), step.inserted.len());
         text_tokens::edit(&mut self.spans, &(step.start..end), step.inserted.len());
         (self.anchor, self.head) = step.after;
         self.unmark();
