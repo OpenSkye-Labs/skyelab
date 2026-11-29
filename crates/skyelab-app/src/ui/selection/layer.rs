@@ -2,7 +2,7 @@ use super::state::State;
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, Entity, GlobalElementId, HitboxBehavior,
     InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Style, Window, px,
+    Pixels, ScrollEvent, Style, Window, px,
 };
 
 /// Starts the window's selection frame and listens to the mouse. Drawn before the window's content.
@@ -122,6 +122,18 @@ fn listen(state: &Entity<State>, window: &mut Window) {
         } else if phase.bubble() && left && state.read(cx).selecting {
             state.update(cx, |s, _| s.extend_to(e.position));
             super::scroll::follow(&state, e.position, window, cx);
+            window.refresh();
+        }
+    });
+    // A scroll under a held drag moves its end to the pointer, reading the rows the last frame drew (gpui-base's rule).
+    let scrolled = state.downgrade();
+    window.on_mouse_event(move |_: &ScrollEvent, phase, window, cx| {
+        let Some(state) = scrolled.upgrade() else {
+            return;
+        };
+        if phase.bubble() && state.read(cx).selecting {
+            let at = window.mouse_position();
+            state.update(cx, |s, _| s.extend_to(at));
             window.refresh();
         }
     });
