@@ -4,8 +4,8 @@
 use super::thread_items::ItemsView;
 use super::thread_model::Item;
 use crate::ui::ActiveTheme as _;
+use crate::ui::markdown::{RangeHighlight, RenderedText, TextViewState};
 use gpui::{AnyElement, Context, Hsla, SharedString, div, prelude::*};
-use gpui_component::text::{RangeHighlight, RenderedText, TextViewState};
 use skyelab_agent::DeltaKind;
 use std::ops::Range;
 

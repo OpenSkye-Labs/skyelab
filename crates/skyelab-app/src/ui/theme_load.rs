@@ -1,10 +1,10 @@
 //! Reads a theme family file into our [`Theme`]: its light or dark theme with the user's accent and sizes written in
 //! (`themes::adjust`), every color in hex.
 
+use super::HighlightTheme;
 use super::theme::{Theme, ThemeMode};
 use anyhow::{Context as _, anyhow, bail};
 use gpui::{App, Hsla, SharedString, font, px};
-use gpui_component::highlighter::{HighlightTheme, HighlightThemeStyle};
 use serde_json::Value;
 use skyelab_core::AppearanceSettings;
 use std::sync::{Arc, OnceLock};
@@ -64,20 +64,22 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
             bail!("{name}: {key} = {text:?} is not a #hex color");
         }
     }
+    // The first of `keys` the file sets, as gpui-component falls back from table to list colors.
+    let first = |keys: &[&str]| {
+        keys.iter()
+            .find_map(|k| colors[*k].as_str().and_then(parse_color))
+    };
     let number = |key: &str| t[key].as_f64().map(|n| px(n as f32));
     let (background, danger) = (color("background")?, color("danger.background")?);
     let blue = color("base.blue")?;
     // A selection stays see-through enough to read the text under it.
     let selection = color("selection.background")?;
     let selection = selection.alpha(selection.a.min(0.3));
-    let highlight = match t.get("highlight") {
-        Some(style) => serde_json::from_value::<HighlightThemeStyle>(style.clone())
-            .with_context(|| format!("{name}: highlight"))?,
-        None => default_highlight(dark).style.clone(),
-    };
-    let mut highlight_theme = (*default_highlight(dark)).clone();
-    highlight_theme.name = name.to_string();
-    highlight_theme.style = highlight;
+    let highlight = t
+        .get("highlight")
+        .unwrap_or_else(|| HighlightTheme::default_json(dark));
+    let highlight_theme = HighlightTheme::from_json(name, dark, highlight)
+        .with_context(|| format!("{name}: highlight"))?;
     Ok(Theme {
         mode: if dark {
             ThemeMode::Dark
@@ -125,6 +127,20 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
         sidebar_accent: color("sidebar.accent.background")?,
         sidebar_accent_foreground: color("sidebar.accent.foreground")?,
         sidebar_border: color("sidebar.border")?,
+        table_head: first(&[
+            "table.head.background",
+            "list.head.background",
+            "list.background",
+        ])
+        .unwrap_or(background),
+        table_head_foreground: match first(&["table.head.foreground"]) {
+            Some(c) => c,
+            None => color("muted.foreground")?,
+        },
+        table_hover: match first(&["table.hover.background", "list.hover.background"]) {
+            Some(c) => c,
+            None => color("accent.background")?.opacity(0.6),
+        },
         red: color("base.red")?,
         green: color("base.green")?,
         blue,
@@ -145,14 +161,6 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
         radius_lg: number("radius.lg").unwrap_or(px(8.)),
         highlight_theme: Arc::new(highlight_theme),
     })
-}
-
-pub(crate) fn default_highlight(dark: bool) -> Arc<HighlightTheme> {
-    if dark {
-        HighlightTheme::default_dark()
-    } else {
-        HighlightTheme::default_light()
-    }
 }
 
 pub(crate) fn lighten(c: Hsla, by: f32) -> Hsla {

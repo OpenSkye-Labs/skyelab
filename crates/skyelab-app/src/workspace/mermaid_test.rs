@@ -1,7 +1,7 @@
 //! Which fences become diagrams: only a closed `mermaid` fence; a streamed one still open stays code.
 
 use super::mermaid::{Block, block};
-use gpui_component::text::markdown_ast::{Code, Node};
+use crate::ui::markdown::markdown_ast::{Code, Node};
 
 fn code(lang: Option<&str>, value: &str) -> Node {
     Node::Code(Code {
@@ -91,7 +91,7 @@ fn fence_of_another_language_or_none_is_left_alone() {
     assert_eq!(block(&code(None, "graph TD"), "```\ngraph TD\n```"), None);
     assert_eq!(
         block(
-            &Node::Text(gpui_component::text::markdown_ast::Text {
+            &Node::Text(crate::ui::markdown::markdown_ast::Text {
                 value: "mermaid".into(),
                 position: None
             }),

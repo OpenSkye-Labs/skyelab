@@ -6,8 +6,8 @@ use super::files::{lexically_inside, link_line, linkify};
 use super::thread_items::ItemsView;
 use super::thread_render::opens_in_browser;
 use super::tool_cards;
+use crate::ui::markdown::{self, TextView, TextViewState};
 use gpui::{Context, SharedString, div, prelude::*};
-use gpui_component::text::{TextView, TextViewState};
 pub(crate) use skyelab_agent::timeline::cards::{count, divider_text, limited_text, wait};
 
 /// Agent markdown: selectable, a copy button on each code block, web links open in the browser and file links in
@@ -55,7 +55,7 @@ pub(super) fn markdown<V: ItemsView>(
     let root = root.map(std::path::Path::to_path_buf);
     TextView::new(&state)
         .selectable(true)
-        .stream_fade(live)
+        .motion(markdown::stream_fade(live))
         // A closed ```mermaid fence draws as a diagram (see `mermaid`).
         .markdown_block_parser(super::mermaid::parse)
         .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render)

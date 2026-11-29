@@ -119,7 +119,7 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
 ## 9. Mapping to GPUI (chat side)
 
 - Message column: a `v_flex` capped at `ui::CHAT_MAX_W` (736) and centered; user prompts in a `secondary` bubble with
-  radius 16 and padding 12; assistant markdown through gpui-component's `TextView::markdown`.
+  radius 16 and padding 12; assistant markdown through `ui::markdown`'s `TextView`.
 - Tool rows: `ui` tool row = 24 tall, 16 px `IconName` icon in `muted_foreground`, name medium, summary muted mono,
   chevron 12 px; expanded blocks indented 28, mono at `ui::CODE`, on `muted`.
 - Turn meta: "Worked for 4.2s · $0.0421" as muted 12 px between hairlines.

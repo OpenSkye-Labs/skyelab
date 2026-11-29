@@ -366,3 +366,5 @@ mod diff_viewer_midpoint_test;
 mod text_areas_moved_test;
 #[cfg(all(test, unix))]
 mod add_project_double_pick_test;
+#[cfg(all(test, unix))]
+mod markdown_skin_test;

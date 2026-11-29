@@ -316,6 +316,8 @@ fn show(m: ThemeMode, cx: &mut App) {
         dark,
         cx,
     );
+    // After the bridge: gpui-component installs its own markdown defaults there.
+    super::markdown::install(cx);
     cx.refresh_windows();
 }
 
@@ -352,10 +354,8 @@ pub fn adjusted(key: &str, s: &AppearanceSettings, dark: bool) -> Value {
 pub(crate) fn adjust(theme: &mut Value, s: &AppearanceSettings, dark: bool) {
     // A theme with no `highlight` would keep whatever code colors were applied before, so a dark theme drew code in
     // light-theme colors. Give each mode its own default.
-    if theme.get("highlight").is_none()
-        && let Ok(style) = serde_json::to_value(&theme_load::default_highlight(dark).style)
-    {
-        theme["highlight"] = style;
+    if theme.get("highlight").is_none() {
+        theme["highlight"] = super::HighlightTheme::default_json(dark).clone();
     }
     theme["font.size"] = f32::from(s.ui_font_size).into();
     theme["mono_font.size"] = f32::from(s.code_font_size).into();
