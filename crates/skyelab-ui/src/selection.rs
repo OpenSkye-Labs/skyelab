@@ -1,9 +1,8 @@
 //! The window's text selection, as SkyeLab's code sees it: one selection per window, made with the mouse (drag,
 //! shift-click, double and triple click) and copied with Cmd-C / Ctrl-C.
 //!
-//! Ours draws [`SelectableText`] and agent replies' markdown ([`register`]). The diff viewer's text still joins
-//! gpui-base's selection, so every call below acts on both, and a press that starts one clears the other: the window
-//! never holds two.
+//! It holds [`SelectableText`], agent replies' markdown ([`register`]) and the diff viewer's virtualized rows
+//! ([`register_keyed`]).
 
 mod band;
 mod layer;
@@ -19,7 +18,7 @@ use gpui::{
     IntoElement, KeyBinding, ParentElement, Styled as _, WeakEntity, Window, WindowId, actions,
 };
 pub use state::State;
-pub use state::{CopyFn, Picked, Run};
+pub use state::{CopyFn, Keyed, Picked, Run};
 use std::collections::HashMap;
 
 actions!(selection, [Copy]);
@@ -81,8 +80,52 @@ pub fn register(
     let drawn = drawn_marker(key, window);
     if let Some(state) = state_of(window, cx) {
         state.update(cx, |s, _| {
-            s.push(key.clone(), bounds, hitbox, runs, Some(copy), drawn)
+            s.push(key.clone(), bounds, hitbox, runs, (Some(copy), None), drawn)
         });
+    }
+}
+
+/// Joins text addressed by content keys (virtualized rows) to the window's selection as one item, for this frame:
+/// `runs` are the rows drawn now (double and triple click read them), `keyed` resolves points and copies from keys.
+pub fn register_keyed(
+    key: &gpui::GlobalElementId,
+    bounds: gpui::Bounds<gpui::Pixels>,
+    hitbox: gpui::Hitbox,
+    runs: Vec<Run>,
+    keyed: Keyed,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let drawn = drawn_marker(key, window);
+    if let Some(state) = state_of(window, cx) {
+        state.update(cx, |s, _| {
+            s.push(
+                key.clone(),
+                bounds,
+                hitbox,
+                runs,
+                (None, Some(keyed)),
+                drawn,
+            )
+        });
+    }
+}
+
+/// The selection's two content keys in the keyed item `key`, in reading order.
+pub fn keys_of(key: &gpui::GlobalElementId, window: &Window, cx: &App) -> Option<(u64, u64)> {
+    state_of(window, cx)?.read(cx).keys_of(key)
+}
+
+/// Selects from `keys.0` to `keys.1` in the keyed item `key` (select-all).
+pub fn select_keys(
+    key: &gpui::GlobalElementId,
+    keys: (u64, u64),
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if let Some(state) = state_of(window, cx) {
+        state.update(cx, |s, _| s.select_keys(key, keys));
+        window.refresh();
     }
 }
 
@@ -144,60 +187,30 @@ pub fn reaches(
         && bounds.top() <= start.y.max(end.y)
 }
 
-/// Clears the window's selection, on either engine.
+/// Clears the window's selection.
 pub fn clear(window: &mut Window, cx: &mut App) {
     if let Some(state) = state_of(window, cx)
         && state.update(cx, |s, _| s.clear())
     {
         window.refresh();
     }
-    gpui_base::TextSelection::clear(window, cx);
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn has_selection(window: &mut Window, cx: &mut App) -> bool {
     state_of(window, cx).is_some_and(|s| s.read(cx).has_selection())
-        || gpui_base::TextSelection::has_selection(window, cx)
 }
 
-/// The selected text, from whichever engine holds the selection.
+/// The selected text.
 pub fn selected_text(window: &mut Window, cx: &mut App) -> String {
-    let ours = state_of(window, cx).map(|s| s.read(cx).selected_text(cx));
-    match ours.filter(|t| !t.is_empty()) {
-        Some(text) => text,
-        None => gpui_base::TextSelection::selected_text(window, cx),
-    }
-}
-
-#[cfg(test)]
-pub fn ours_selected_text(window: &mut Window, cx: &mut App) -> String {
     state_of(window, cx).map_or_else(String::new, |s| s.read(cx).selected_text(cx))
 }
 
-/// Called from a control's mouse-down: this press starts no selection on either engine.
+/// Called from a control's mouse-down: this press starts no selection.
 pub fn suppress(window: &Window, cx: &mut App) {
     if let Some(state) = state_of(window, cx) {
         state.update(cx, |s, _| s.suppressed = true);
     }
-    if cx.has_global::<gpui_base::GlobalState>() {
-        gpui_base::GlobalState::suppress_text_selection(cx);
-    }
-}
-
-fn theirs_suppressed(cx: &App) -> bool {
-    cx.has_global::<gpui_base::GlobalState>()
-        && gpui_base::GlobalState::is_text_selection_suppressed(cx)
-}
-
-fn on_their_text(at: gpui::Point<gpui::Pixels>, window: &Window, cx: &mut App) -> bool {
-    gpui_base::TextSelection::is_selectable_at(at, window, cx)
-}
-
-/// gpui-base starts a selection from any press, and its listener runs after ours: this press is ours alone.
-fn take_press_from_theirs(window: &mut Window, cx: &mut App) {
-    gpui_base::GlobalState::init(cx);
-    gpui_base::GlobalState::suppress_text_selection(cx);
-    gpui_base::TextSelection::clear(window, cx);
 }
 
 pub fn copy(window: &mut Window, cx: &mut App) {
@@ -213,9 +226,7 @@ pub trait KeepSelection: ParentElement + Sized {
     /// A press anywhere on this element neither clears the selection nor starts one, so its click still reads it.
     /// `id` must be unique among the element's children.
     fn keep_selection(self, id: impl Into<ElementId>) -> Self {
-        let id = id.into();
-        let ours = ElementId::Name(format!("{id}-ours").into());
-        gpui_base::ElementExt::keep_text_selection(self, id).child(layer::Keep { id: ours })
+        self.child(layer::Keep { id: id.into() })
     }
 }
 

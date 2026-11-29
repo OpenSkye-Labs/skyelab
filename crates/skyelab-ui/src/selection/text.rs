@@ -68,7 +68,7 @@ impl Element for SelectableText {
                 };
                 let hitbox = hitbox.clone();
                 state.update(cx, |s, _| {
-                    s.push(key.clone(), bounds, hitbox, vec![run], None, drawn)
+                    s.push(key.clone(), bounds, hitbox, vec![run], (None, None), drawn)
                 });
             }
         }

@@ -1,6 +1,6 @@
 //! Own UI kit, stage 8g-1: the window the selection tests share. A page is built by a closure, inside a window built
-//! the way SkyeLab builds every window (`ui::window_root`, 14 px rem), and holds text on our engine (`ours`), on
-//! gpui-base's (`theirs`, the reference until 8g-2), or both.
+//! the way SkyeLab builds every window (`ui::window_root`, 14 px rem), and holds text on our engine (`ours`) or on
+//! gpui-base's (`theirs_at`, the parity test's reference until 8j), never both since 8g-2.
 
 use crate as ui;
 use gpui::{
@@ -72,14 +72,6 @@ pub(super) fn ours(id: &'static str, text: &'static str) -> AnyElement {
     div()
         .debug_selector(move || id.into())
         .child(ui::selection::SelectableText::new(id, text))
-        .into_any_element()
-}
-
-/// `text` on gpui-base's engine, findable by `id`.
-pub(super) fn theirs(id: &'static str, text: &'static str) -> AnyElement {
-    div()
-        .debug_selector(move || id.into())
-        .child(gpui_base::SelectableText::new(id, text))
         .into_any_element()
 }
 
@@ -161,5 +153,5 @@ pub(super) fn theirs_selected(vcx: &mut VisualTestContext) -> String {
 }
 
 pub(super) fn ours_selected(vcx: &mut VisualTestContext) -> String {
-    vcx.update(ui::selection::ours_selected_text)
+    vcx.update(ui::selection::selected_text)
 }

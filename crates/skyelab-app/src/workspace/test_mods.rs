@@ -404,3 +404,11 @@ mod markdown_select_cjk_test;
 mod markdown_select_reuse_review_test;
 #[cfg(all(test, unix))]
 mod markdown_select_scroll_restart_review_test;
+#[cfg(test)]
+mod diff_viewer_parity_test;
+#[cfg(test)]
+mod diff_viewer_one_engine_test;
+#[cfg(test)]
+mod diff_viewer_suppress_test;
+#[cfg(test)]
+mod diff_viewer_wheel_hold_test;

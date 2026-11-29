@@ -70,10 +70,13 @@ impl State {
         );
         let half = |r: &Run| gpui::point(Pixels::ZERO, r.layout.line_height() / 2.);
         let caret = |r: &Run, i| {
-            r.layout.position_for_index(i).map(|p| Endpoint {
-                key: item.key.clone(),
-                from_origin: p + half(r) - item.bounds.origin,
-                last_seen_at: p + half(r),
+            r.layout.position_for_index(i).map(|p| {
+                self.keyed(Endpoint {
+                    key: item.key.clone(),
+                    from_origin: p + half(r) - item.bounds.origin,
+                    last_seen_at: p + half(r),
+                    content: None,
+                })
             })
         };
         let text: String = (first..=last)
@@ -89,10 +92,18 @@ impl State {
         let stored = (clicks == 2 || item.copy.is_none() || (on_glyph && !run.flow))
             .then(|| if blank { String::new() } else { text });
         let top = |r: &Run, i| {
-            r.layout.position_for_index(i).map(|p| Endpoint {
-                key: item.key.clone(),
-                from_origin: p - item.bounds.origin,
-                last_seen_at: p,
+            r.layout.position_for_index(i).map(|p| {
+                // A keyed item's key is read at the row's middle; the end itself sits at its top.
+                let middle = self.keyed(Endpoint {
+                    key: item.key.clone(),
+                    from_origin: p - item.bounds.origin,
+                    last_seen_at: p + half(r),
+                    content: None,
+                });
+                Endpoint {
+                    last_seen_at: p,
+                    ..middle
+                }
             })
         };
         let held = top(&item.runs[first], start)
@@ -126,6 +137,7 @@ impl State {
             from_origin: e.from_origin + gpui::point(Pixels::ZERO, h / 2.),
             last_seen_at: e.last_seen_at + gpui::point(Pixels::ZERO, h / 2.),
             key: e.key.clone(),
+            content: e.content,
         };
         self.hit_text = true;
         if !before && !after {
@@ -176,11 +188,12 @@ impl State {
         let i = if before { range.start } else { range.end };
         let p = run.layout.position_for_index(i)?
             + gpui::point(Pixels::ZERO, run.layout.line_height() / 2.);
-        Some(Endpoint {
+        Some(self.keyed(Endpoint {
             key: item.key.clone(),
             from_origin: p - item.bounds.origin,
             last_seen_at: p,
-        })
+            content: None,
+        }))
     }
 }
 

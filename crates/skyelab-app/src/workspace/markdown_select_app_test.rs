@@ -114,9 +114,9 @@ fn a_drag_from_one_reply_into_the_next_copies_as_the_engine(cx: &mut TestAppCont
         click(cx, word, 2);
         let clicked = copied(cx);
         assert_eq!(clicked.trim(), "The", "{side}: the first reply is where it was");
-        cx.update(ui::selection::clear);
+        super::markdown_select_parity_test::clear(cx);
         drag(cx, first.origin + point(px(4.), px(8.)), point(second.left() + px(240.), second.top() + px(10.)));
-        (copied(cx), cx.update(ui::selection::selected_text))
+        (copied(cx), super::markdown_select_parity_test::selected_text(cx))
     });
     assert!(
         theirs.0.contains("The first reply") && theirs.0.contains("The second reply"),
@@ -212,44 +212,45 @@ fn a_drag_that_ends_on_a_link_opens_nothing(cx: &mut TestAppContext) {
     assert_eq!(ours, theirs);
 }
 
+/// Ours alone since 8g-2: the copy button suppresses our selection only, so the engine's half tested the bridge.
 #[gpui::test]
 fn a_press_on_the_code_copy_button_starts_no_selection(cx: &mut TestAppContext) {
-    let (theirs, ours) = both(cx, |one, cx, _| {
-        show(one, cx, &["Run:\n\n```rust\nfn main() {}\n```\n\nand then more words.".into()]);
-        let button = cx.debug_bounds("code-copy").expect("a copy button on the block");
-        let r = reply(cx);
-        drag(cx, button.center(), r.origin + point(px(4.), px(4.)));
-        cx.update(ui::selection::selected_text)
-    });
-    assert_eq!(theirs, "", "the engine's button press selected nothing");
-    assert_eq!(ours, theirs);
+    let (one, cx) = view(cx, true);
+    show(&one, cx, &["Run:\n\n```rust\nfn main() {}\n```\n\nand then more words.".into()]);
+    let button = cx.debug_bounds("code-copy").expect("a copy button on the block");
+    let r = reply(cx);
+    drag(cx, button.center(), r.origin + point(px(4.), px(4.)));
+    assert_eq!(super::markdown_select_parity_test::selected_text(cx), "", "the button press selected nothing");
 }
 
+/// Ours alone since 8g-2: the app's Quote reads our selection only, so the engine's half tested the bridge.
 #[gpui::test]
 fn the_quote_button_quotes_what_cmd_c_copies(cx: &mut TestAppContext) {
-    let (theirs, ours) = both(cx, |one, cx, side| {
-        show(one, cx, &two_replies());
+    let ours = {
+        let (one, cx) = view(cx, true);
+        show(&one, cx, &two_replies());
         let r = reply(cx);
         let y = r.top() + px(8.);
         drag(cx, point(r.left() + px(4.), y), point(r.left() + px(200.), y));
         let button = cx
             .debug_bounds("quote-selection")
-            .unwrap_or_else(|| panic!("NO_QUOTE_BUTTON on {side}"));
+            .expect("NO_QUOTE_BUTTON");
         let text = copied(cx);
         cx.simulate_click(button.center(), Modifiers::none());
         cx.run_until_parked();
         let chip = one.view.read_with(cx, |t, _| t.composer.contexts.first().map(|c| c.text.clone()));
         (text, chip)
-    });
-    assert!(!theirs.0.is_empty());
-    assert_eq!(theirs.1.as_deref().map(str::trim), Some(theirs.0.trim()), "the chip is the copy");
-    assert_eq!(ours, theirs);
+    };
+    assert!(!ours.0.is_empty());
+    assert_eq!(ours.1.as_deref().map(str::trim), Some(ours.0.trim()), "the chip is the copy");
 }
 
+/// Ours alone since 8g-2: the dialog clears our selection only, so the engine's half tested the bridge.
 #[gpui::test]
 fn opening_a_dialog_clears_a_reply_selection(cx: &mut TestAppContext) {
-    let (theirs, ours) = both(cx, |one, cx, _| {
-        show(one, cx, &two_replies());
+    let ours = {
+        let (one, cx) = view(cx, true);
+        show(&one, cx, &two_replies());
         let r = reply(cx);
         let y = r.top() + px(8.);
         drag(cx, point(r.left() + px(4.), y), point(r.left() + px(200.), y));
@@ -259,7 +260,6 @@ fn opening_a_dialog_clears_a_reply_selection(cx: &mut TestAppContext) {
         });
         cx.run_until_parked();
         (before.is_empty(), cx.update(ui::selection::selected_text), copied(cx))
-    });
-    assert_eq!(theirs, (false, String::new(), String::new()), "the engine's selection cleared");
-    assert_eq!(ours, theirs);
+    };
+    assert_eq!(ours, (false, String::new(), String::new()), "the selection cleared");
 }

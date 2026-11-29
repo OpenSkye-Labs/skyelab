@@ -37,7 +37,7 @@ impl Render for Behind {
                     .child("Behind"),
             )
             .child(div().debug_selector(|| "behind-text".into()).child(
-                gpui_base::SelectableText::new("behind-text", "Text behind the dialog"),
+                ui::selection::SelectableText::new("behind-text", "Text behind the dialog"),
             ))
     }
 }

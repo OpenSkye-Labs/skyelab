@@ -2,7 +2,7 @@ use super::state::State;
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, Entity, GlobalElementId, HitboxBehavior,
     InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Style, Window, px,
+    Pixels, ScrollEvent, Style, Window, px,
 };
 
 /// Starts the window's selection frame and listens to the mouse. Drawn before the window's content.
@@ -80,8 +80,7 @@ fn listen(state: &Entity<State>, window: &mut Window) {
         }
         if phase.capture() {
             let s = state.read(cx);
-            let ours = s.on_text(e.position, window)
-                || (s.holds_text() && !super::on_their_text(e.position, window, cx));
+            let ours = s.on_text(e.position, window) || s.holds_text();
             let cleared = state.update(cx, |s, _| {
                 s.suppressed = false;
                 s.press_ours = ours;
@@ -96,10 +95,9 @@ fn listen(state: &Entity<State>, window: &mut Window) {
             let s = state.read(cx);
             (s.press_ours, s.suppressed)
         };
-        if !ours || suppressed || super::theirs_suppressed(cx) {
+        if !ours || suppressed {
             return;
         }
-        super::take_press_from_theirs(window, cx);
         let focus = state.update(cx, |s, _| {
             match e.click_count {
                 1 => s.begin(e.position, e.modifiers.shift),
@@ -124,6 +122,18 @@ fn listen(state: &Entity<State>, window: &mut Window) {
         } else if phase.bubble() && left && state.read(cx).selecting {
             state.update(cx, |s, _| s.extend_to(e.position));
             super::scroll::follow(&state, e.position, window, cx);
+            window.refresh();
+        }
+    });
+    // A scroll under a held drag moves its end to the pointer, reading the rows the last frame drew (gpui-base's rule).
+    let scrolled = state.downgrade();
+    window.on_mouse_event(move |_: &ScrollEvent, phase, window, cx| {
+        let Some(state) = scrolled.upgrade() else {
+            return;
+        };
+        if phase.bubble() && state.read(cx).selecting {
+            let at = window.mouse_position();
+            state.update(cx, |s, _| s.extend_to(at));
             window.refresh();
         }
     });
