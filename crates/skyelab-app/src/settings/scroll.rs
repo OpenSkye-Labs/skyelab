@@ -45,9 +45,12 @@ pub(crate) fn track_focused<E: IntoElement>(
     }
 }
 
-/// Wraps a `gpui_base::Button` so it reports its bounds while focused without altering its focus handle scope,
+/// Wraps a [`crate::ui::Pressable`] so it reports its bounds while focused without altering its focus handle scope,
 /// Tab stop behavior, or click semantics.
-pub(crate) fn track_button(id: impl Into<ElementId>, button: gpui_base::Button) -> TrackedButton {
+pub(crate) fn track_button(
+    id: impl Into<ElementId>,
+    button: crate::ui::Pressable,
+) -> TrackedButton {
     TrackedButton {
         id: id.into(),
         button,
@@ -58,7 +61,7 @@ pub(crate) fn track_button(id: impl Into<ElementId>, button: gpui_base::Button) 
 #[derive(IntoElement)]
 pub(crate) struct TrackedButton {
     id: ElementId,
-    button: gpui_base::Button,
+    button: crate::ui::Pressable,
     focus: Option<FocusHandle>,
 }
 

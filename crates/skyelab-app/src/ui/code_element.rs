@@ -147,7 +147,7 @@ impl Element for CodeElement {
             .fold(px(0.), Pixels::max);
         let stop = window.text_system().layout_width(font_id, font_size, ' ') * TAB_SIZE as f32;
         let theme = cx.theme().clone();
-        self.input.update(cx, |input, _| {
+        let mut painted = self.input.update(cx, |input, _| {
             let Some(mut code) = input.code.take() else {
                 return Painted::default();
             };
@@ -180,6 +180,9 @@ impl Element for CodeElement {
                     d => shown_digits = d,
                 }
             };
+            let hidden =
+                super::code_fold::hidden_lines(&code.folds.folded, |b| code.map.line_of(b));
+            code.map.set_hidden(hidden);
             let total = code.map.total_rows();
             let area = input.area.as_mut().expect("a code editor is multi-line");
             let shown = text_box.size.height.max(line_height);
@@ -274,11 +277,21 @@ impl Element for CodeElement {
                 view: in_view..view_end,
                 active,
             };
-            let painted = layout_painted(&code, &lines, frame, text, &row_style, window);
+            let mut painted = layout_painted(&code, &lines, frame, text, &row_style, window);
+            painted.gutter = super::code_gutter::layout(
+                &code,
+                &lines,
+                bounds,
+                in_view..view_end,
+                active,
+                style.color,
+            );
             area.lines = Some(lines);
             input.code = Some(code);
             painted
-        })
+        });
+        super::code_gutter::prepaint(&self.input, &mut painted.gutter, window, cx);
+        painted
     }
 
     fn paint(
@@ -305,5 +318,6 @@ impl Element for CodeElement {
             }
         });
         super::code_paint::paint(&self.input, bounds, painted, window, cx);
+        super::code_gutter::paint(&self.input, &mut painted.gutter, window, cx);
     }
 }

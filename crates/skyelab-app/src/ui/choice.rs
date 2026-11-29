@@ -135,9 +135,8 @@ impl RenderOnce for SegmentedControl {
                     a11y_label.as_deref().is_some_and(|s| !s.trim().is_empty()),
                     "ui::SegmentedControl item {ix} must have a non-empty label (docs/gpui/accessibility.md)"
                 );
-                // gpui-base's headless button: a tab stop that Space and Enter pick, a press that keeps focus put.
-                let button = super::a11y_scroll::scrolls_into_view(gpui_base::Button::new(ix))
-                    .selected(on)
+                // Our headless button: a tab stop that Space and Enter pick, a press that keeps focus put.
+                let button = super::a11y_scroll::scrolls_into_view(super::Pressable::new(ix))
                     .on_any_mouse_down(|_, window, _| window.prevent_default())
                     .role(accesskit::Role::RadioButton)
                     .when_some(a11y_label, |d, l| d.accessibility_label(l))
@@ -197,9 +196,8 @@ impl RenderOnce for Tabs {
                     a11y_label.as_deref().is_some_and(|s| !s.trim().is_empty()),
                     "ui::Tabs item {ix} must have a non-empty label (docs/gpui/accessibility.md)"
                 );
-                // gpui-base's headless button: a tab stop that Space and Enter pick, a press that keeps focus put.
-                let button = super::a11y_scroll::scrolls_into_view(gpui_base::Button::new(ix))
-                    .selected(on)
+                // Our headless button: a tab stop that Space and Enter pick, a press that keeps focus put.
+                let button = super::a11y_scroll::scrolls_into_view(super::Pressable::new(ix))
                     .on_any_mouse_down(|_, window, _| window.prevent_default())
                     .role(accesskit::Role::Tab)
                     .when_some(a11y_label, |d, l| d.accessibility_label(l))

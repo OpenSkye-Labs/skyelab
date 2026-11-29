@@ -15,15 +15,6 @@ use gpui::{
 use skyelab_core::markdown::{Block, Document};
 use std::sync::{Arc, Mutex};
 
-/// The corpus documents that hold a table: what 7d-1c still has to draw.
-const TABLES: &[&str] = &[
-    "agent-review.md",
-    "edge-blocks.md",
-    "edge-html-in-marks.md",
-    "fake-table.md",
-    "kitchen-sink.md",
-];
-
 /// Whether `src` holds inline code or an image somewhere, headings included: what 7d-1a left undrawn.
 fn has_flow(src: &str) -> bool {
     Document::parse(src, None).walk().any(|b| match b {
@@ -62,10 +53,9 @@ fn flow_docs() -> Vec<(String, String)> {
     docs
 }
 
-/// After 7d-1b only tables are skipped: `markdown_draw_test` draws every other document.
+/// `markdown_draw_test` draws every document, the flow ones among them.
 #[test]
-fn only_documents_with_tables_are_skipped() {
-    assert_eq!(super::markdown_draw_test::SKIPPED, TABLES);
+fn the_flow_documents_are_drawn() {
     let drawn = super::markdown_draw_test::docs();
     for (name, _) in flow_docs() {
         assert!(drawn.iter().any(|(n, _)| *n == name), "{name} is drawn");
@@ -76,7 +66,7 @@ fn sweep(cx: &mut TestAppContext, dark: bool, widths: &[f32]) {
     sweep_docs(cx, flow_docs(), dark, widths);
 }
 
-fn sweep_docs(cx: &mut TestAppContext, docs: Vec<(String, String)>, dark: bool, widths: &[f32]) {
+pub(super) fn sweep_docs(cx: &mut TestAppContext, docs: Vec<(String, String)>, dark: bool, widths: &[f32]) {
     let (view, cx) = window(cx, "", dark, 640.);
     for width in widths {
         set_width(&view, *width, cx);
@@ -98,7 +88,7 @@ fn sweep_docs(cx: &mut TestAppContext, docs: Vec<(String, String)>, dark: bool, 
     }
 }
 
-fn set_width(view: &Entity<Pair>, width: f32, cx: &mut VisualTestContext) {
+pub(super) fn set_width(view: &Entity<Pair>, width: f32, cx: &mut VisualTestContext) {
     view.update(cx, |v, cx| {
         v.width = gpui::px(width);
         cx.notify();
@@ -133,7 +123,7 @@ fn break_rules_match_at_every_pixel(cx: &mut TestAppContext) {
 }
 
 /// A quad's bounds and corners, without its colors: what a fading frame shows the same on both engines at any moment.
-fn shapes(frame: &Frame) -> Vec<String> {
+pub(super) fn shapes(frame: &Frame) -> Vec<String> {
     frame
         .0
         .iter()

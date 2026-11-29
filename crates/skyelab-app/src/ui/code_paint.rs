@@ -36,6 +36,7 @@ pub(super) struct Painted {
     guide_color: Hsla,
     numbers: Vec<(Point<Pixels>, ShapedLine)>,
     matches: Vec<(Bounds<Pixels>, bool)>,
+    pub gutter: super::code_gutter::Gutter,
 }
 
 /// Columns of leading whitespace, a tab to the next multiple of the tab size.

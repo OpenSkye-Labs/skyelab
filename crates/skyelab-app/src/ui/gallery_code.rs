@@ -1,11 +1,15 @@
 //! The UI Gallery's code editor: an editable and a read-only `ui::CodeEditor` over a short Rust file with indents, a
-//! line that wraps and a tab, a search for `total` open so its matches show.
+//! line that wraps and a tab, a search for `total` open so its matches show, a block folded in the read-only one.
 
 use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, CodeEditor, META, TextInput, h_flex, v_flex};
 use gpui::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Styled as _, Window, div, px,
 };
+
+/// `SAMPLE`'s `for` line (the editable one's caret, so its chevron shows) and its `if` line (folded in the other).
+const FOR_LINE: usize = 3;
+const IF_LINE: usize = 4;
 
 const SAMPLE: &str = "/// Adds up the order's lines.
 fn total(lines: &[Line]) -> u64 {
@@ -31,12 +35,13 @@ impl CodeSample {
             input.update(cx, |i, cx| {
                 i.set_language("rs", cx);
                 i.set_value(SAMPLE, window, cx);
-                i.set_cursor_line(2, window, cx);
+                i.set_cursor_line(FOR_LINE, window, cx);
             });
             input
         };
         let (editable, read_only) = (make(window, cx), make(window, cx));
         editable.update(cx, |i, cx| i.set_search("total", cx));
+        read_only.update(cx, |i, cx| i.toggle_fold(IF_LINE, cx));
         Self {
             editable,
             read_only,

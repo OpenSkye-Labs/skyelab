@@ -2,8 +2,7 @@
 //! elements, under the names the app uses of the engine in [`super`], so stage 7d-2 swaps by re-export. Until then
 //! the timeline draws with it only when a debug build asks (`SKYELAB_VERIFY_MARKDOWN=own`, [`set_on`]).
 //! Drawn here: paragraphs and inline marks, inline code and images (the engine's inline flow), headings, lists and
-//! task boxes, quotes, rules, code blocks, custom blocks, find marks and the stream fade. Tables draw plainly until
-//! 7d-1c.
+//! task boxes, quotes, rules, code blocks, tables, HTML blocks, custom blocks, find marks and the stream fade.
 
 mod blocks;
 pub mod fade;
@@ -14,6 +13,7 @@ mod list;
 mod paragraph;
 mod state;
 mod style;
+mod table;
 mod text;
 mod view;
 mod wrap;

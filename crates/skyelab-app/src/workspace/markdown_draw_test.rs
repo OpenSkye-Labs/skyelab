@@ -1,7 +1,7 @@
-//! Own UI kit, stages 7d-1a and 7d-1b (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md, -inline.md),
-//! criteria 1, 2 and 3 of 7d-1a and 1 of 7d-1b: our
+//! Own UI kit, stages 7d-1a, 7d-1b and 7d-1c (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md, -inline.md,
+//! -tables.md), criteria 1, 2 and 3 of 7d-1a, 1 of 7d-1b and 1 of 7d-1c: our
 //! markdown drawing (`ui::markdown::own`) paints what the engine (`ui::markdown`, gpui-base's text view with our skin)
-//! paints, quad for quad and underline for underline, over 7c's corpus, with the app's hooks (mermaid, the code copy
+//! paints, quad for quad and underline for underline, over 7c's corpus and the HTML files, with the app's hooks (mermaid, the code copy
 //! button, the table menu), at the app's 14 px rem, 640 and 320 px wide, light and dark; every character lands where
 //! the engine puts it; and find marks paint alike.
 
@@ -76,7 +76,7 @@ impl Render for Pair {
     }
 }
 
-/// Quads, underlines, and the bounds of every visible "Copy code" button (an icon: it paints a sprite, no quad).
+/// Quads, underlines, and the bounds of every visible "Copy code" and "Copy table" button (an icon: it paints a sprite, no quad).
 pub(super) type Frame = (Vec<String>, Vec<String>, Vec<String>);
 
 pub(super) fn frame(cx: &mut VisualTestContext) -> Frame {
@@ -88,8 +88,14 @@ pub(super) fn frame(cx: &mut VisualTestContext) -> Frame {
             .iter()
             .map(|q| {
                 format!(
-                    "{:?} {:?} {:?} {:?} {:?} {:?}",
-                    q.bounds, q.background, q.border_color, q.border_widths, q.corner_radii, q.border_style
+                    "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+                    q.bounds,
+                    q.background,
+                    q.border_color,
+                    q.border_widths,
+                    q.corner_radii,
+                    q.border_style,
+                    q.content_mask
                 )
             })
             .collect();
@@ -101,7 +107,7 @@ pub(super) fn frame(cx: &mut VisualTestContext) -> Frame {
         // Sorted: the registry lists them in its own order, which isn't drawing.
         let mut buttons: Vec<String> = gpui_base::test_support::snapshots(window)
             .into_iter()
-            .filter(|s| s.label() == Some("Copy code") && s.visible())
+            .filter(|s| matches!(s.label(), Some("Copy code" | "Copy table")) && s.visible())
             .map(|s| format!("{:?}", s.bounds()))
             .collect();
         buttons.sort();
@@ -205,29 +211,19 @@ pub(super) fn rendered(view: &Entity<Pair>, cx: &mut VisualTestContext) -> Strin
     }
 }
 
-/// The corpus documents ours skips: they hold a table (7d-1c). Each later stage shrinks this list on purpose.
-pub(super) const SKIPPED: &[&str] = &[
-    "agent-review.md",
-    "edge-blocks.md",
-    "edge-html-in-marks.md",
-    "fake-table.md",
-    "kitchen-sink.md",
-];
-
-/// Whether ours draws all of `src` as the engine does: anything but a table (7d-1c).
-pub(super) fn drawable(src: &str) -> bool {
-    use skyelab_core::markdown::{Block, Document};
-    !Document::parse(src, None).walk().any(|b| matches!(b, Block::Table(_)))
-}
-
-/// The corpus this stage draws: 7c's (HTML left out, 7e), less [`SKIPPED`], which must be exactly what it skips.
+/// The corpus ours draws: all of it, 7c's and the HTML files (7e). Nothing is skipped since 7d-1c.
 pub(super) fn docs() -> Vec<(String, String)> {
-    let (docs, skipped): (Vec<_>, Vec<_>) = super::markdown_model_test::corpus()
-        .into_iter()
-        .partition(|(_, src)| drawable(src));
-    let skipped: Vec<&str> = skipped.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(skipped, SKIPPED, "the documents ours skips");
-    for name in ["plain-blocks.md", "plain-agent.md", "fake-mermaid.md"] {
+    let mut docs = super::markdown_model_test::corpus();
+    docs.extend(super::markdown_html_parity_test::html_corpus());
+    for name in [
+        "plain-blocks.md",
+        "plain-agent.md",
+        "fake-mermaid.md",
+        "fake-table.md",
+        "tables.md",
+        "html-blocks.md",
+        "html-nested.md",
+    ] {
         assert!(docs.iter().any(|(n, _)| n == name), "{name} is drawn");
     }
     docs

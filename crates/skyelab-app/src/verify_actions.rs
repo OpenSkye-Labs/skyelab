@@ -61,7 +61,17 @@ pub(crate) fn dispatch_verify_actions(cx: &mut App) {
                 target = n.trim().parse().unwrap_or(0);
                 continue;
             }
-            let windows = cx.update(|cx| crate::workspace::window_handles(cx));
+            // Workspace windows first, then the app's others (the UI Gallery), so existing indices keep their window.
+            let windows = cx.update(|cx| {
+                let mut w = crate::workspace::window_handles(cx);
+                let others: Vec<_> = cx
+                    .windows()
+                    .into_iter()
+                    .filter(|h| !w.contains(h))
+                    .collect();
+                w.extend(others);
+                w
+            });
             let Some(handle) = windows.get(target).copied() else {
                 eprintln!("SKYELAB_VERIFY_ACTIONS: no window {target}");
                 continue;

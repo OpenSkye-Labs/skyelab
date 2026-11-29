@@ -200,6 +200,12 @@ const ROWS: &[Row] = &[
         ],
     },
     Row {
+        stage: "8d button",
+        crates: &["gpui_base"],
+        names: &["Button"],
+        allowed: &["pressable_parity_test.rs"],
+    },
+    Row {
         stage: "8c leftovers",
         crates: &["gpui_component", "gpui_base"],
         names: &[

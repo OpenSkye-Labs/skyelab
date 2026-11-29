@@ -1,20 +1,23 @@
 //! Paragraphs (inline marks, links, `<mark>`, find marks, the fade; inline code and images go to the flow) and code
 //! blocks (our highlighter, the actions hook).
 
-use super::blocks::{Draw, Opts, gapped};
+use super::blocks::{Draw, Key, Opts, gapped};
 use super::flow::{Flow, ImageItem, Item, TextItem};
 use super::text::{Run, Text};
 use super::wrap::slice;
 use crate::ui::{HighlightTheme, syntax::highlight_code};
 use gpui::{
-    AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle, Window, div,
-    px, relative,
+    AnyElement, App, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle,
+    Window, div, px, relative,
 };
 use skyelab_core::markdown::{Code, Image, Inline, Link, Mark, Paragraph};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash as _, Hasher as _};
 use std::ops::Range;
+
+/// Link ranges and the URLs they open.
+type Links = Vec<(Range<usize>, SharedString)>;
 use std::sync::Arc;
 
 type Styles = Arc<Vec<(Range<usize>, HighlightStyle)>>;
@@ -193,7 +196,7 @@ impl Draw<'_> {
     }
 
     /// The find marks over the leaf `key` (`len` bytes), in its own offsets.
-    fn leaf_marks(&self, key: Option<usize>, len: usize) -> Vec<(Range<usize>, gpui::Hsla)> {
+    fn leaf_marks(&self, key: Option<Key>, len: usize) -> Vec<(Range<usize>, gpui::Hsla)> {
         let Some(start) = key.and_then(|k| self.leaves.get(&k)).copied() else {
             return Vec::new();
         };
@@ -206,7 +209,7 @@ impl Draw<'_> {
             .collect()
     }
 
-    fn leaf_fades(&self, key: Option<usize>) -> &[(Range<usize>, f32)] {
+    fn leaf_fades(&self, key: Option<Key>) -> &[(Range<usize>, f32)] {
         key.and_then(|k| self.fades.get(&k))
             .map_or(&[], Vec::as_slice)
     }
@@ -244,12 +247,37 @@ impl Draw<'_> {
         }
     }
 
+    /// A paragraph's element id: `name` and its block's start (a table cell's is scoped by its cell's own id), or, for
+    /// an HTML child, which has no source span, `html` and its place among the spanless leaves drawn so far this
+    /// frame, so it stays put while a reply streams after it.
+    fn leaf_id(&self, name: &'static str, html: &'static str, key: Option<Key>) -> ElementId {
+        match key {
+            Some(k) => (name, k.0).into(),
+            None => {
+                let n = self.spanless.get();
+                self.spanless.set(n + 1);
+                (html, n).into()
+            }
+        }
+    }
+
+    /// The text of `p` with its runs and links, as one `Text` draws it and a table measures it.
+    pub(super) fn text_runs(&self, p: &Paragraph) -> (String, Vec<(Range<usize>, Run)>, Links) {
+        let (mut text, mut runs, mut links) = (String::new(), Vec::new(), Vec::new());
+        for inline in &p.inlines {
+            let at = text.len();
+            text.push_str(&inline.text);
+            self.inline_runs(inline, at, &mut runs, &mut links);
+        }
+        (text, runs, links)
+    }
+
     /// A paragraph's text; `key` names its leaf (a heading's is its own block's start). Inline code, an image among
     /// text or several images take the inline flow, one image alone stands as it is, and text alone is one `Text`.
     pub fn paragraph(
         &self,
         p: &Paragraph,
-        key: Option<usize>,
+        key: Option<Key>,
         _: &mut Window,
         _: &mut App,
     ) -> AnyElement {
@@ -265,7 +293,7 @@ impl Draw<'_> {
         if let Some(image) = p.inlines.iter().find_map(|i| i.image.as_ref()) {
             let image = self.image_item(image);
             return div()
-                .id(("own-image-p", key.unwrap_or(0)))
+                .id(self.leaf_id("own-image-p", "own-image-p-html", key))
                 .child(super::image::element(
                     0,
                     &image.source,
@@ -275,12 +303,7 @@ impl Draw<'_> {
                 ))
                 .into_any_element();
         }
-        let (mut text, mut runs, mut links) = (String::new(), Vec::new(), Vec::new());
-        for inline in &p.inlines {
-            let at = text.len();
-            text.push_str(&inline.text);
-            self.inline_runs(inline, at, &mut runs, &mut links);
-        }
+        let (text, runs, links) = self.text_runs(p);
         if text.is_empty() {
             return div().into_any_element();
         }
@@ -309,7 +332,22 @@ impl Draw<'_> {
     }
 
     /// A paragraph as the engine's inline flow: its text cut into items at each image.
-    fn flow(&self, p: &Paragraph, key: Option<usize>) -> AnyElement {
+    fn flow(&self, p: &Paragraph, key: Option<Key>) -> AnyElement {
+        let id = self.leaf_id("own-flow", "own-flow-html", key);
+        let flow = Flow::new(
+            id,
+            self.flow_items(p, key),
+            self.hooks.on_link.clone(),
+            self.style.chip_radius,
+        );
+        div()
+            .debug_selector(|| "own-flow".into())
+            .child(flow)
+            .into_any_element()
+    }
+
+    /// The inline flow's items of `p`: its text cut at each image, with the marks and fades of the leaf `key`.
+    pub(super) fn flow_items(&self, p: &Paragraph, key: Option<Key>) -> Vec<Item> {
         let marks = self.leaf_marks(key, p.text().len());
         let fades = self.leaf_fades(key);
         let mut items = Vec::new();
@@ -340,17 +378,7 @@ impl Draw<'_> {
             items.push(Item::Image(self.image_item(image)));
         }
         flush(&mut text, &mut runs, &mut links, &mut items);
-        let id = ("own-flow", key.unwrap_or(0));
-        let flow = Flow::new(
-            id,
-            items,
-            self.hooks.on_link.clone(),
-            self.style.chip_radius,
-        );
-        div()
-            .debug_selector(|| "own-flow".into())
-            .child(flow)
-            .into_any_element()
+        items
     }
 
     pub fn code_block(
@@ -360,7 +388,7 @@ impl Draw<'_> {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let key = code.span.as_ref().map(|s| s.start);
+        let key = super::blocks::block_key(&code.span);
         let styles = match &code.lang {
             Some(lang) => self
                 .highlights
@@ -401,7 +429,7 @@ impl Draw<'_> {
             .child(text);
         let block = match &self.hooks.code_actions {
             Some(actions) => block
-                .id(("codeblock", key.unwrap_or(opts.ix)))
+                .id(("codeblock", key.map_or(opts.ix, |k| k.0)))
                 .child(
                     div()
                         .id("actions")
