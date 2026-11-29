@@ -190,7 +190,8 @@ pub(super) fn corpus_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/markdown")
 }
 
-/// The corpus documents both parsers must agree on, by name. HTML blocks are 7e's, so their file is left out.
+/// The corpus documents both parsers must agree on, by name. The HTML files (`html-*.md`) have their own parity
+/// test, `markdown_html_parity_test`.
 pub(super) fn corpus() -> Vec<(String, String)> {
     let mut docs = Vec::new();
     let mut skipped = Vec::new();
@@ -206,7 +207,16 @@ pub(super) fn corpus() -> Vec<(String, String)> {
         }
         docs.push((name, std::fs::read_to_string(&path).expect("utf-8")));
     }
-    assert_eq!(skipped, ["html-blocks.md"], "only the HTML file is left out");
+    skipped.sort();
+    let html = [
+        "html-blocks.md",
+        "html-entities.md",
+        "html-inline.md",
+        "html-malformed.md",
+        "html-nested.md",
+        "html-unsafe.md",
+    ];
+    assert_eq!(skipped, html, "only the HTML files are left out");
     docs.sort();
     assert!(docs.len() >= 9, "the corpus is there: {docs:?}");
     docs
