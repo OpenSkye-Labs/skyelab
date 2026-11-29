@@ -18,7 +18,7 @@ use gpui::{
 use skyelab_agent::Decision;
 
 const ANSWER_HINT: &str = "Type your own answer, or leave this blank to use the selected option";
-const PICK_HINT: &str = "Pick an option above, or type your own answer";
+pub(in crate::workspace) const PICK_HINT: &str = "Pick an option above, or type your own answer";
 const DIGITS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 /// How far the composer covers the question panel's bottom edge.
 const OVERLAP: gpui::Pixels = px(18.);

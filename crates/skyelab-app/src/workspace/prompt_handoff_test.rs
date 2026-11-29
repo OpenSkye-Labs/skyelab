@@ -1,11 +1,12 @@
-//! The prompt moving to another window keeps the draft exactly: its text and its files. Its undo history can't move
-//! (gpui-base keeps the undo stack private, see docs/gpui.md), so Undo in the new window must not lose the text.
+//! The prompt moving to another window keeps the draft exactly: its text and its files (`composer_swap_test.rs`
+//! checks its undo history comes along).
 
 use super::multi_window_test::{in_window, seed};
 use super::threads_test::{fixture, open_workspace, setup};
 use super::*;
 use gpui::TestAppContext;
 use skyelab_agent::Attachment;
+
 
 #[gpui::test]
 fn the_prompt_keeps_its_draft_when_another_window_takes_it(cx: &mut TestAppContext) {
@@ -51,18 +52,4 @@ fn the_prompt_keeps_its_draft_when_another_window_takes_it(cx: &mut TestAppConte
     });
     assert_eq!(text, typed, "the text, byte for byte");
     assert_eq!(kept, files, "the files, in order");
-
-    // Undo in the new window has nothing of the old window's to replay: it never empties the draft.
-    let prompt = view.read_with(cx, |t, _| t.prompt.clone());
-    cx.update(|_, cx| {
-        b_window
-            .update(cx, |_, window, cx| {
-                prompt.update(cx, |p, cx| p.focus(window, cx));
-                window.dispatch_action(Box::new(gpui_component::input::Undo), cx);
-            })
-            .expect("B open")
-    });
-    cx.run_until_parked();
-    let after = view.read_with(cx, |t, cx| t.prompt.read(cx).value());
-    assert_eq!(after, typed, "Undo kept the draft");
 }

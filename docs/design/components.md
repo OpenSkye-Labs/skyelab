@@ -56,8 +56,8 @@ reaches for these.
   (`small`, `xsmall`, `prefix`, `suffix`, `cleanable`, `disabled`, `invalid`, `accessibility_label`, `accessibility_id`).
   Inside a chrome of its own (the settings search, find-in-thread) it is `.bare()`, in the palette `.bare_large()`.
   Over a `TextInput::new(..).auto_grow(min, max)` it is a text area (commit message, PR body, comments, prompts) in
-  gpui-component's textarea look, which the areas kept. The composer is still gpui-component's `Textarea` with
-  `appearance(false)`.
+  gpui-component's textarea look, which the areas kept. `.bare()` on a text area drops the fill, border and ring
+  (gpui-component's `appearance(false)`): the composer's prompt.
 - **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`.
   **`AccountBadge`**, **`StatusDot`**, **`SectionHeader`**, **`EmptyState`**, **`KeyHint`** are in `ui/components.rs`.
 - **`provider_logo(provider, size, cx)`** (`ui/provider_logo.rs`): a provider's own logo file drawn as an image in
@@ -105,7 +105,7 @@ reaches for these.
 
 ## Still gpui-component
 
-- **`Textarea`** in the composer (stage 6c) and **`EditorState`** in the file preview (6d).
+- **`EditorState`** in the file preview (6d).
 - **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
 - **The scrollbar and scroll bounce** inside `CommandList` (stage 8).
 - **The browser crate** (`skyelab-browser`) keeps gpui-component's buttons, `h_flex` and `Icon`, since it can't depend on the app's `ui`.

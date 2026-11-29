@@ -6,12 +6,12 @@
 use super::thread_find::FindHost as _;
 use super::thread_model::{Item, Record, apply, limit_after, replay, stamp_done};
 use super::{Backend, SharedStore, lock};
+use crate::ui::TextInput;
 use anyhow::Result;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
     Subscription, Task, Window, actions,
 };
-use gpui_component::input::TextareaState;
 use skyelab_agent::{Mode, Session};
 use skyelab_core::AccountsConfig;
 use skyelab_store::Thread;
@@ -73,7 +73,7 @@ pub struct ThreadView {
     /// The account `cwd` resolves to now, for display (resolving touches the disk, so never in render).
     pub(super) folder_account: Option<skyelab_core::Account>,
     pub(super) backend: Backend,
-    pub(super) prompt: Entity<TextareaState>,
+    pub(super) prompt: Entity<TextInput>,
     pub(super) thread: Option<Thread>,
     pub(super) session: Option<Arc<Mutex<Session>>>,
     /// Prompts the session was sent that haven't had their result yet. The row says `idle` only at zero, so a
@@ -217,7 +217,6 @@ impl ThreadView {
         this.init_extras(window, cx);
         // Read-only until the fresh row below says whether there's a session to resume.
         this.read_only = true;
-        this.prompt.update(cx, |p, cx| p.set_disabled(true, cx));
         this._task = Some(cx.spawn(async move |this, cx| {
             let loaded = cx
                 .background_spawn(async move {

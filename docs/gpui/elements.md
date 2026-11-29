@@ -11,7 +11,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   scrolls up, and starts again once they scroll back down; `scroll_to_end()` on your own send follows again.
 - Controls come from `crate::ui` ([docs/design/components.md](../design/components.md)): `Button`, `icon_button`,
   `Switch`, `Checkbox`, `SegmentedControl`, `Tabs`, `TextField`, `Kbd`, `Tooltip`, `Card`, `Divider`. Use gpui-component
-  for what `ui` doesn't cover (`Textarea`, `List`, `Table`, `Markdown`, the code
+  for what `ui` doesn't cover (`List`, `Table`, `Markdown`, the code
   editor). Only drop to raw `div()` for layout.
 - A `ui` component is a `#[derive(IntoElement)]` + `RenderOnce` builder: no entity, no `cx.notify()`, no state across
   frames. Hover and press are GPUI styles (`.hover(..)`, `.active(..)`, `.focus_visible(..)`), never a hovered flag in

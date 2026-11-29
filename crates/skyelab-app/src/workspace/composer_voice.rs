@@ -21,6 +21,8 @@ use std::rc::Rc;
 
 #[path = "composer_voice_consent.rs"]
 mod consent;
+#[path = "composer_voice_verify.rs"]
+mod verify;
 
 actions!(skyelab, [ToggleDictation, CancelDictation]);
 
@@ -33,12 +35,10 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     if skyelab_speech_sys::SUPPORTED {
         cx.bind_keys([
             KeyBinding::new(MIC_KEY, ToggleDictation, Some(thread::CONTEXT)),
-            KeyBinding::new("escape", CancelDictation, Some("ComposerDictation > Input")),
-            // A read-only text field drops ⌘↩ instead of reporting it, so Send is bound here while dictating.
             KeyBinding::new(
-                "cmd-enter",
-                thread::SendPrompt,
-                Some("ComposerDictation > Input"),
+                "escape",
+                CancelDictation,
+                Some("ComposerDictation > SkyeTextInput"),
             ),
         ]);
     }
@@ -96,7 +96,10 @@ pub(in crate::workspace) fn use_recognizer(r: Rc<dyn Recognizer>, cx: &mut App) 
 fn recognizer(cx: &App) -> Rc<dyn Recognizer> {
     match cx.try_global::<Voice>() {
         Some(v) => v.0.clone(),
-        None => Rc::new(Apple),
+        None => match verify::from_env() {
+            Some(v) => Rc::new(v),
+            None => Rc::new(Apple),
+        },
     }
 }
 

@@ -1,13 +1,13 @@
 //! `@` file, `model:` model, `$` skill and `/` command mentions drawn as inline chips in the prompt, after T3's
-//! (`ComposerPromptEditorTiptap.tsx`). A chip is one of gpui-base's atomic inline tokens over the mention's own text:
+//! (`ComposerPromptEditorTiptap.tsx`). A chip is one of our text field's atomic inline tokens over the mention's own text:
 //! the text field steps the caret over it, deletes it whole, undoes it and copies its text, so the prompt's value
 //! (what is sent, drafted, stashed and queued) stays the plain text. This file only finds mentions and draws them.
 
 use crate::ui::ActiveTheme as _;
 use crate::ui::{self, SkyeIcon};
 use crate::ui::{Icon, h_flex};
+use crate::ui::{TextInput, Token, TokenContext};
 use gpui::{AnyElement, App, Entity, FontWeight, IntoElement, Styled as _, div, prelude::*, px};
-use gpui_component::input::{InlineToken, InlineTokenContext, InputContent, TextareaState};
 use skyelab_core::Provider;
 use std::ops::Range;
 
@@ -91,39 +91,22 @@ fn label(word: &str, kind: Kind, model_name: &dyn Fn(&str, &str) -> String) -> S
 /// and every `set_value` of the composer's prompt. Does nothing during an IME composition (the next change after it
 /// catches up).
 pub(in crate::workspace) fn sync(
-    prompt: &Entity<TextareaState>,
+    prompt: &Entity<TextInput>,
     model_name: &dyn Fn(&str, &str) -> String,
     cx: &mut App,
 ) {
-    let (text, sel, held) = {
-        let p = prompt.read(cx);
-        (p.value(), p.selected_range(), p.tokens().to_vec())
-    };
-    let found = parse(&text);
-    if found.is_empty() && held.is_empty() {
-        return; // most prompts: no work on a keystroke
-    }
-    let inside = |r: &Range<usize>| {
-        [sel.start, sel.end]
-            .iter()
-            .any(|&at| r.start < at && at < r.end)
-    };
-    let mut content = InputContent::new(text.clone());
-    let spans = held.iter().map(|s| (s.range(), s.token().clone()));
-    let new = found.into_iter().filter(|(r, _)| !inside(r)).map(|(r, k)| {
-        let word = &text[r.clone()];
-        let token = InlineToken::new(word.to_owned(), word.to_owned())
-            .with_label(label(word, k, model_name));
-        (r, token)
-    });
-    for (range, token) in spans.chain(new) {
-        // A parsed mention a held chip already covers is refused as overlapping: the held one stays.
-        content = content.clone().with_token(range, token).unwrap_or(content);
-    }
-    prompt.update(cx, |p, cx| {
-        // Refused only mid-composition, which the next change after it retries.
-        let _ = p.set_tokens(content, cx);
-    });
+    let text = prompt.read(cx).value();
+    let found: Vec<_> = parse(&text)
+        .into_iter()
+        .map(|(r, k)| {
+            let word = &text[r.clone()];
+            (
+                r,
+                Token::new(word.to_owned()).with_label(label(word, k, model_name)),
+            )
+        })
+        .collect();
+    prompt.update(cx, |p, cx| p.merge_tokens(found, cx));
 }
 
 /// The provider a `model:<provider>/<id>` mention names (an unknown one reads as Claude).
@@ -141,7 +124,7 @@ pub(in crate::workspace) fn provider_of(mention: &str) -> Provider {
 
 /// A chip as T3's inline context chip draws it: no box, the kind's icon and a medium label in the kind's ink (the
 /// accent for files, the provider's color and logo for models). Selected, it takes the selection's fill.
-pub(in crate::workspace) fn chip(ctx: &InlineTokenContext, cx: &App) -> AnyElement {
+pub(in crate::workspace) fn chip(ctx: &TokenContext, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let text = ctx.token().text();
     let size = px(14.);
@@ -191,7 +174,8 @@ impl crate::workspace::thread::ThreadView {
         sync(&prompt, &|p, id| this.mention_model_name(p, id), cx);
     }
 
-    /// Puts `text` in the prompt (its undo history goes), with its mentions as chips.
+    /// Puts `text` in the prompt (its undo history goes), with its mentions as chips and the caret at the start, so
+    /// Up on a shown history entry goes to the one before it.
     pub(in crate::workspace) fn set_prompt(
         &mut self,
         text: impl Into<gpui::SharedString>,
@@ -199,8 +183,10 @@ impl crate::workspace::thread::ThreadView {
         cx: &mut gpui::Context<Self>,
     ) {
         let text = text.into();
-        self.prompt
-            .update(cx, |p, cx| p.set_value(text, window, cx));
+        self.prompt.update(cx, |p, cx| {
+            p.set_value(text, window, cx);
+            p.set_selected_range(0..0, cx);
+        });
         self.sync_chips(cx);
     }
 }

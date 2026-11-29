@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex};
 
 #[path = "composer_voice_consent_test.rs"]
 mod consent;
+#[path = "composer_voice_keys_test.rs"]
+mod keys;
 
 const MIC_KEY: &str = "cmd-shift-m";
 

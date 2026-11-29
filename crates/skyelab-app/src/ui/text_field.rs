@@ -165,8 +165,11 @@ impl RenderOnce for TextField {
             state.frame.paste_hook = self.paste_hook;
             state.frame.token_renderer = self.token_renderer;
         });
-        if self.state.read(cx).is_multi_line() && self.chrome == Chrome::Field {
-            return area_frame(self.state, focused, disabled, cx).into_any_element();
+        if self.state.read(cx).is_multi_line() {
+            // Bare: no fill, border or ring (the composer's prompt).
+            let framed = self.chrome == Chrome::Field;
+            return area_frame(self.state, focused && framed, disabled, framed, cx)
+                .into_any_element();
         }
         let theme = cx.theme();
         let dim = |el: Div| el.when(disabled, |d| d.opacity(DISABLED_TEXT));
@@ -260,6 +263,7 @@ fn area_frame(
     state: Entity<TextInput>,
     focused: bool,
     disabled: bool,
+    framed: bool,
     cx: &App,
 ) -> impl IntoElement {
     use gpui_component::Colorize as _;
@@ -279,10 +283,12 @@ fn area_frame(
         .line_height(rems(1.25))
         .text_size(rems(0.875))
         .text_color(theme.foreground)
-        .bg(bg)
-        .rounded(radius)
-        .border_1()
-        .border_color(if focused { theme.ring } else { theme.input })
+        .when(framed, |d| {
+            d.bg(bg)
+                .rounded(radius)
+                .border_1()
+                .border_color(if focused { theme.ring } else { theme.input })
+        })
         .when(disabled, |d| {
             d.capture_any_mouse_down(|_, _, cx| cx.stop_propagation())
         })
