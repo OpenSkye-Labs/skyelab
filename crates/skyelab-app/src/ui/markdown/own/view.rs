@@ -1,0 +1,136 @@
+//! The element that shows a [`TextViewState`]: it hands the state this frame's hooks (block parser and renderers,
+//! code block and table actions, the link handler, the motion) and draws it in the text color around it.
+
+use super::fade::Motion;
+use super::text::LinkFn;
+use super::{CodeBlock, MarkdownNode, MarkdownParseContext, TableData, TextViewState};
+use gpui::{
+    AnyElement, App, ClickEvent, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    RenderOnce, SharedString, Styled as _, Window, div,
+};
+use skyelab_core::markdown::BlockParser;
+use std::sync::Arc;
+
+pub(super) type RenderFn = Arc<dyn Fn(&MarkdownNode, &mut Window, &mut App) -> AnyElement>;
+pub(super) type CodeActionsFn = Arc<dyn Fn(&CodeBlock, &mut Window, &mut App) -> AnyElement>;
+pub(super) type TableActionsFn = Arc<dyn Fn(&TableData, &mut Window, &mut App) -> AnyElement>;
+
+/// What the view gave the state this frame.
+#[derive(Clone, Default)]
+pub(crate) struct Hooks {
+    pub renderers: Vec<(String, RenderFn)>,
+    pub code_actions: Option<CodeActionsFn>,
+    pub table_actions: Option<TableActionsFn>,
+    pub on_link: Option<LinkFn>,
+    pub motion: Motion,
+}
+
+#[derive(IntoElement)]
+pub struct TextView {
+    state: Entity<TextViewState>,
+    parser: Option<Arc<BlockParser>>,
+    motion: Option<Motion>,
+    hooks: Hooks,
+}
+
+impl TextView {
+    pub fn new(state: &Entity<TextViewState>) -> Self {
+        Self {
+            state: state.clone(),
+            parser: None,
+            motion: None,
+            hooks: Hooks::default(),
+        }
+    }
+
+    /// shortcut: selection comes with 7d-2; until then our text isn't selectable.
+    pub fn selectable(self, _selectable: bool) -> Self {
+        self
+    }
+
+    pub fn motion(mut self, motion: Motion) -> Self {
+        self.motion = Some(motion);
+        self
+    }
+
+    pub fn markdown_block_parser<F>(mut self, parser: F) -> Self
+    where
+        F: Fn(&markdown::mdast::Node, &MarkdownParseContext) -> Option<MarkdownNode>
+            + Send
+            + Sync
+            + 'static,
+    {
+        self.parser = Some(Arc::new(move |node: &markdown::mdast::Node, raw: &str| {
+            parser(node, &MarkdownParseContext { raw }).map(|n| n.0)
+        }));
+        self
+    }
+
+    pub fn markdown_block_renderer<F, E>(mut self, name: impl Into<String>, render: F) -> Self
+    where
+        F: Fn(&MarkdownNode, &mut Window, &mut App) -> E + 'static,
+        E: IntoElement,
+    {
+        self.hooks.renderers.push((
+            name.into(),
+            Arc::new(move |node, window, cx| render(node, window, cx).into_any_element()),
+        ));
+        self
+    }
+
+    pub fn code_block_actions<F, E>(mut self, actions: F) -> Self
+    where
+        F: Fn(&CodeBlock, &mut Window, &mut App) -> E + 'static,
+        E: IntoElement,
+    {
+        self.hooks.code_actions = Some(Arc::new(move |block, window, cx| {
+            actions(block, window, cx).into_any_element()
+        }));
+        self
+    }
+
+    pub fn table_actions<F, E>(mut self, actions: F) -> Self
+    where
+        F: Fn(&TableData, &mut Window, &mut App) -> E + 'static,
+        E: IntoElement,
+    {
+        self.hooks.table_actions = Some(Arc::new(move |table, window, cx| {
+            actions(table, window, cx).into_any_element()
+        }));
+        self
+    }
+
+    pub fn on_link_click<F>(mut self, handler: F) -> Self
+    where
+        F: Fn(&SharedString, &ClickEvent, &mut Window, &mut App) + 'static,
+    {
+        self.hooks.on_link = Some(Arc::new(handler));
+        self
+    }
+}
+
+impl RenderOnce for TextView {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let foreground = window.text_style().color;
+        let Self {
+            state,
+            parser,
+            motion,
+            mut hooks,
+        } = self;
+        state.update(cx, |s, cx| {
+            hooks.motion = motion.unwrap_or(s.hooks.motion);
+            s.set_motion(hooks.motion);
+            s.hooks = hooks;
+            if let Some(parser) = parser {
+                s.set_parser(parser, cx);
+            }
+        });
+        div()
+            .id(("own-markdown", state.entity_id()))
+            .debug_selector(|| "own-markdown".into())
+            .relative()
+            .text_color(foreground)
+            .child(state)
+    }
+}

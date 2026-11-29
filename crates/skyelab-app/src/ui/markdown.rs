@@ -16,12 +16,16 @@ use gpui_base::{Easing, TextViewDefaults, TextViewStyle};
 use std::sync::Arc;
 use std::time::Duration;
 
+pub mod own;
+
 #[cfg(test)]
 mod markdown_code_test;
 #[cfg(test)]
 mod markdown_install_test;
 #[cfg(test)]
 mod markdown_parity_test;
+#[cfg(test)]
+mod own_fade_test;
 
 /// How long a streamed word takes to reach full color, and how much later each next word of a chunk starts: a chunk
 /// lights up as one gesture, while the fade outlasts the pause between chunks.

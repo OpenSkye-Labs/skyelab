@@ -169,7 +169,8 @@ pub(super) fn engine_parse(view: &Entity<Engine>, probes: &[Range<usize>], cx: &
         text: text.as_str().to_owned(),
         map: probes.iter().map(|r| text.range_for_source(r.clone())).collect(),
         codes: first_by(seen.codes, |c| c.0).into_iter().map(|c| c.1).collect(),
-        tables: first_by(seen.tables, |t| t.3.clone()),
+        // Converted HTML tables have no span: those are told apart by what they hold.
+        tables: first_by(seen.tables, |t| (t.3.clone(), t.3.is_none().then(|| t.clone()))),
         customs: first_by(seen.customs, |c| c.2.clone()),
     }
 }
@@ -190,7 +191,8 @@ pub(super) fn corpus_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/markdown")
 }
 
-/// The corpus documents both parsers must agree on, by name. HTML blocks are 7e's, so their file is left out.
+/// The corpus documents both parsers must agree on, by name. The HTML files (`html-*.md`) have their own parity
+/// test, `markdown_html_parity_test`.
 pub(super) fn corpus() -> Vec<(String, String)> {
     let mut docs = Vec::new();
     let mut skipped = Vec::new();
@@ -206,7 +208,16 @@ pub(super) fn corpus() -> Vec<(String, String)> {
         }
         docs.push((name, std::fs::read_to_string(&path).expect("utf-8")));
     }
-    assert_eq!(skipped, ["html-blocks.md"], "only the HTML file is left out");
+    skipped.sort();
+    let html = [
+        "html-blocks.md",
+        "html-entities.md",
+        "html-inline.md",
+        "html-malformed.md",
+        "html-nested.md",
+        "html-unsafe.md",
+    ];
+    assert_eq!(skipped, html, "only the HTML files are left out");
     docs.sort();
     assert!(docs.len() >= 9, "the corpus is there: {docs:?}");
     docs
@@ -238,14 +249,14 @@ fn the_corpus_parses_the_same_whole(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn html_blocks_are_kept_raw() {
+fn html_blocks_keep_their_source() {
     let src = std::fs::read_to_string(corpus_dir().join("html-blocks.md")).expect("the HTML file");
     let doc = Document::parse(&src, None);
     let html: Vec<&str> = doc
         .blocks()
         .iter()
         .filter_map(|b| match b {
-            Block::Html { raw, span } => {
+            Block::Html { raw, span, .. } => {
                 assert_eq!(span.clone().map(|s| &src[s]), Some(raw.as_str()), "the span is the raw HTML");
                 Some(raw.as_str())
             }

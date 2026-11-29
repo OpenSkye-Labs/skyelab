@@ -13,7 +13,8 @@ pub(crate) use skyelab_agent::timeline::cards::{count, divider_text, limited_tex
 /// Agent markdown: selectable, a copy button on each code block, web links open in the browser and file links in
 /// the Preview tab (agent text is untrusted, so nothing else opens). Paths in `root` become links, file links outside
 /// it plain text (see `files::linkify`). `live` fades streamed words in. `find` (the find bar's query, and which of
-/// this text's matches is the current one) marks the matched words.
+/// this text's matches is the current one) marks the matched words. Drawn by the engine, or by ours while a debug
+/// build has `SKYELAB_VERIFY_MARKDOWN=own` (`ui::markdown::own`, stage 7d).
 pub(super) fn markdown<V: ItemsView>(
     id: impl Into<gpui::ElementId>,
     text: &str,
@@ -22,9 +23,8 @@ pub(super) fn markdown<V: ItemsView>(
     find: Option<(&str, Option<usize>)>,
     window: &mut gpui::Window,
     cx: &mut Context<V>,
-) -> TextView {
+) -> gpui::AnyElement {
     let id = id.into();
-    let view = cx.entity().downgrade();
     let text: SharedString = match root {
         None => text.to_owned().into(),
         // Linkified once per text, not on every frame: the element keeps the last result.
@@ -46,52 +46,87 @@ pub(super) fn markdown<V: ItemsView>(
             }
         }
     };
+    let on_link = link_handler(
+        cx.entity().downgrade(),
+        root.map(std::path::Path::to_path_buf),
+    );
+    if markdown::own::is_on(cx) {
+        use markdown::own;
+        let state =
+            window.use_keyed_state(SharedString::from(format!("{id}/own-text")), cx, |_, cx| {
+                own::TextViewState::markdown(&text, cx)
+            });
+        state.update(cx, |s, cx| s.set_text(&text, cx));
+        super::find_marks::mark_words_own(&state, find, window, cx);
+        return own::TextView::new(&state)
+            .selectable(true)
+            .motion(own::stream_fade(live))
+            .markdown_block_parser(super::mermaid::parse_own)
+            .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render_own)
+            .code_block_actions(|block, _, _| code_copy(block.code()))
+            .table_actions(super::table_copy::actions_own)
+            .on_link_click(on_link)
+            .into_any_element();
+    }
     // The view's own state (not `TextView::markdown`'s hidden one), so find can mark words in it.
     let state = window.use_keyed_state(SharedString::from(format!("{id}/text")), cx, |_, cx| {
         TextViewState::markdown(&text, cx)
     });
     state.update(cx, |s, cx| s.set_text(&text, cx));
     super::find_marks::mark_words(&state, find, window, cx);
-    let root = root.map(std::path::Path::to_path_buf);
     TextView::new(&state)
         .selectable(true)
         .motion(markdown::stream_fade(live))
         // A closed ```mermaid fence draws as a diagram (see `mermaid`).
         .markdown_block_parser(super::mermaid::parse)
         .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render)
-        .code_block_actions(move |block, _, _| {
-            let code = block.code();
-            let key = code.len() as u64
-                ^ code
-                    .bytes()
-                    .fold(0u64, |h, b| h.rotate_left(5) ^ u64::from(b));
-            div()
-                .debug_selector(|| "code-copy".into())
-                .child(tool_cards::copy(("copy-code", key), code).accessibility_label("Copy code"))
-        })
+        .code_block_actions(|block, _, _| code_copy(block.code()))
         .table_actions(super::table_copy::actions)
-        .on_link_click(move |url, _, _, cx| {
-            if opens_in_browser(url) {
-                cx.open_url(url);
-            } else if let Some(path) = file_link(url)
-                // A link form linkify didn't unwrap (a reference link) still opens nothing outside the folder.
-                && root.as_deref().is_some_and(|r| lexically_inside(&path, r))
-            {
-                let line = link_line(url);
-                let _ = view.update(cx, |v, cx| v.preview_path(&path, line, cx));
-            } else if let Some(path) = file_url(url)
-                && root.is_some()
-            {
-                // agy links its files as `file:///…`: in the folder they preview; outside it only the plan it wrote
-                // for review opens (as its card, never read from disk).
-                let inside = root.as_deref().is_some_and(|r| lexically_inside(&path, r));
-                let _ = view.update(cx, |v, cx| {
-                    if !v.reveal_plan(&path, cx) && inside {
-                        v.preview_path(&path, None, cx)
-                    }
-                });
-            }
-        })
+        .on_link_click(on_link)
+        .into_any_element()
+}
+
+/// A code block's copy button, keyed by the code so each block keeps its own "copied" state.
+pub(super) fn code_copy(code: SharedString) -> gpui::AnyElement {
+    let key = code.len() as u64
+        ^ code
+            .bytes()
+            .fold(0u64, |h, b| h.rotate_left(5) ^ u64::from(b));
+    div()
+        .debug_selector(|| "code-copy".into())
+        .child(tool_cards::copy(("copy-code", key), code).accessibility_label("Copy code"))
+        .into_any_element()
+}
+
+/// What a click on a reply's link does: web links open in the browser and file links in the Preview tab (agent text
+/// is untrusted, so nothing else opens).
+fn link_handler<V: ItemsView>(
+    view: gpui::WeakEntity<V>,
+    root: Option<std::path::PathBuf>,
+) -> impl Fn(&SharedString, &gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + Send + Sync + 'static
+{
+    move |url, _, _, cx| {
+        if opens_in_browser(url) {
+            cx.open_url(url);
+        } else if let Some(path) = file_link(url)
+            // A link form linkify didn't unwrap (a reference link) still opens nothing outside the folder.
+            && root.as_deref().is_some_and(|r| lexically_inside(&path, r))
+        {
+            let line = link_line(url);
+            let _ = view.update(cx, |v, cx| v.preview_path(&path, line, cx));
+        } else if let Some(path) = file_url(url)
+            && root.is_some()
+        {
+            // agy links its files as `file:///…`: in the folder they preview; outside it only the plan it wrote
+            // for review opens (as its card, never read from disk).
+            let inside = root.as_deref().is_some_and(|r| lexically_inside(&path, r));
+            let _ = view.update(cx, |v, cx| {
+                if !v.reveal_plan(&path, cx) && inside {
+                    v.preview_path(&path, None, cx)
+                }
+            });
+        }
+    }
 }
 
 /// A markdown block's last linkified text, kept by its element.

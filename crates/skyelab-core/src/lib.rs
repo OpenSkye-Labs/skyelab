@@ -542,4 +542,6 @@ mod update_install_test;
 mod files_save_test;
 
 #[cfg(test)]
+mod markdown_html_test;
+#[cfg(test)]
 mod markdown_test;

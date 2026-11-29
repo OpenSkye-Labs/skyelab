@@ -24,3 +24,5 @@ SkyeLab, Classic, Skye, Graphite, Dawn and Grove are SkyeLab's own.
 
 `crates/skyelab-app/src/ui/code_colors.json` (the default code colors in light and dark) is the `highlight` data of
 [gpui-component](https://github.com/longbridge/gpui-kit) 0.11.0's default theme, © Longbridge, Apache-2.0.
+The check mark a done task draws in `crates/skyelab-app/src/ui/markdown/own/list.rs` is the SVG path of gpui-base 0.11.0's
+task box (same repository and license), kept so our markdown draws the same pixels.
