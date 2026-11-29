@@ -2,6 +2,8 @@ Plain **bold** and __bold__, *italic* and _italic_, ***both***, ~~strike~~ and ~
 
 Escapes: \*not italic\*, \# not heading, \[not a link\], a back\\slash, \`tick\`.
 
+\*Starts escaped\*, then **b**\*c, `c`\*d and [a](b)\*e.
+
 Entities: &amp; &lt;tag&gt; &copy; &#169; &#x1F600; &nbsp;end &acE; done.
 
 Links: [inline](https://example.com "Title"), [ref][one], [collapsed][], [shortcut], <https://auto.example>, https://bare.example/path?q=1, www.example.org, mail@example.com.

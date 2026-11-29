@@ -20,3 +20,5 @@ footnote[^1]
 **unclosed bold
 `unclosed code
 [unclosed link](https://
+![ref image][img]
+word `  spaced code `

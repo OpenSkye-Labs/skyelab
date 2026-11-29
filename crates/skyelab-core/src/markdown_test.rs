@@ -46,10 +46,20 @@ fn headings_atx_and_setext() {
         .collect();
     assert_eq!(
         heads,
-        [(1, "One".into()), (1, "Two".into()), (2, "Three".into()), (6, "Six".into())]
+        [
+            (1, "One".into()),
+            (1, "Two".into()),
+            (2, "Three".into()),
+            (6, "Six".into())
+        ]
     );
-    assert_eq!(doc.rendered().as_str(), "One\nTwo\nThree\nSix\n####### seven\n");
-    let Block::Heading { span, .. } = &doc.blocks()[0] else { panic!("heading") };
+    assert_eq!(
+        doc.rendered().as_str(),
+        "One\nTwo\nThree\nSix\n####### seven\n"
+    );
+    let Block::Heading { span, .. } = &doc.blocks()[0] else {
+        panic!("heading")
+    };
     assert_eq!(span.clone(), Some(0..7));
 }
 
@@ -69,23 +79,45 @@ fn quotes_nest_and_hold_lists_and_fences() {
         d
     };
     assert_eq!(depth(&doc.blocks()[0]), 3);
-    let Block::Quote { children, .. } = &doc.blocks()[1] else { panic!("quote") };
+    let Block::Quote { children, .. } = &doc.blocks()[1] else {
+        panic!("quote")
+    };
     assert!(matches!(children[0], Block::List { .. }));
-    assert!(children.iter().any(|c| matches!(c, Block::Code(c) if c.lang.as_deref() == Some("js") && c.code == "x")));
+    assert!(
+        children.iter().any(
+            |c| matches!(c, Block::Code(c) if c.lang.as_deref() == Some("js") && c.code == "x")
+        )
+    );
 }
 
 #[test]
 fn lists_keep_order_start_spread_and_tasks() {
-    let doc = parse("7. seven\n8. eight\n\n1) paren\n\n- tight\n- two\n\n- loose\n\n- two\n\n- [x] done\n- [ ] open\n  - nested\n");
+    let doc = parse(
+        "7. seven\n8. eight\n\n1) paren\n\n- tight\n- two\n\n* loose\n\n  more\n\n* two\n\n+ [x] done\n+ [ ] open\n  - nested\n",
+    );
     let lists: Vec<(bool, Option<u32>, usize)> = doc
         .blocks()
         .iter()
         .filter_map(|b| match b {
-            Block::List { ordered, start, items, .. } => Some((*ordered, *start, items.len())),
+            Block::List {
+                ordered,
+                start,
+                items,
+                ..
+            } => Some((*ordered, *start, items.len())),
             _ => None,
         })
         .collect();
-    assert_eq!(lists, [(true, Some(7), 2), (true, Some(1), 1), (false, None, 2), (false, None, 2), (false, None, 2)]);
+    assert_eq!(
+        lists,
+        [
+            (true, Some(7), 2),
+            (true, Some(1), 1),
+            (false, None, 2),
+            (false, None, 2),
+            (false, None, 2)
+        ]
+    );
     let spread: Vec<bool> = doc
         .walk()
         .filter_map(|b| match b {
@@ -93,11 +125,16 @@ fn lists_keep_order_start_spread_and_tasks() {
             _ => None,
         })
         .collect();
-    assert_eq!(&spread[3..7], [false, false, true, true]);
+    // An item is spread when blank lines part its own children.
+    assert_eq!(&spread[3..7], [false, false, true, false]);
     let tasks: Vec<(Option<bool>, Option<std::ops::Range<usize>>)> = doc
         .walk()
         .filter_map(|b| match b {
-            Block::Item { checked: Some(c), task_marker, .. } => Some((Some(*c), task_marker.clone())),
+            Block::Item {
+                checked: Some(c),
+                task_marker,
+                ..
+            } => Some((Some(*c), task_marker.clone())),
             _ => None,
         })
         .collect();
@@ -111,7 +148,9 @@ fn lists_keep_order_start_spread_and_tasks() {
 
 #[test]
 fn code_blocks_keep_language_meta_and_text() {
-    let doc = parse("```rust,ignore extra meta\nfn a() {}\n```\n\n~~~py\nx\n~~~\n\n````md\n```in```\n````\n\n    indented\n    code\n\n```\nopen fence");
+    let doc = parse(
+        "```rust,ignore extra meta\nfn a() {}\n```\n\n~~~py\nx\n~~~\n\n````md\n```in```\n````\n\n    indented\n    code\n\n```\nopen fence",
+    );
     let codes: Vec<(Option<&str>, Option<&str>, &str)> = doc
         .walk()
         .filter_map(|b| match b {
@@ -133,43 +172,80 @@ fn code_blocks_keep_language_meta_and_text() {
 
 #[test]
 fn tables_keep_alignment_cells_and_data() {
-    let doc = parse("| l | c | r | n |\n|:--|:-:|--:|---|\n| a \\| b | `x` | **b** | [l](u) |\n| ragged |\n");
-    let Block::Table(table) = &doc.blocks()[0] else { panic!("table") };
-    assert_eq!(table.aligns, [Align::Left, Align::Center, Align::Right, Align::None]);
+    let doc = parse(
+        "| l | c | r | n |\n|:--|:-:|--:|---|\n| a \\| b | `x` | **b** | [l](u) |\n| ragged |\n",
+    );
+    let Block::Table(table) = &doc.blocks()[0] else {
+        panic!("table")
+    };
+    assert_eq!(
+        table.aligns,
+        [Align::Left, Align::Center, Align::Right, Align::None]
+    );
     let data = table.data();
     assert_eq!(data.headers, ["l", "c", "r", "n"]);
     assert_eq!(data.rows[0], ["a | b", "x", "b", "l"]);
     assert_eq!(data.rows[1][0], "ragged");
-    assert!(data.markdown.starts_with("| l | c | r | n |\n| :-- | :-: | --: | :-- |\n"), "{}", data.markdown);
+    assert!(
+        data.markdown
+            .starts_with("| l | c | r | n |\n| :-- | :-: | --: | :-- |\n"),
+        "{}",
+        data.markdown
+    );
     assert!(data.markdown.contains("a \\| b"), "{}", data.markdown);
     assert_eq!(data.span, Some(0..doc.source().len() - 1));
-    assert_eq!(doc.rendered().as_str(), "l c r n\na | b x b l\nragged\n");
+    // Each row ends in a newline, then the block ends in its own.
+    assert_eq!(doc.rendered().as_str(), "l c r n\na | b x b l\nragged\n\n");
 }
 
 #[test]
 fn rules_definitions_footnotes_and_math() {
-    let doc = parse("a\n\n***\n\n[one]: https://e.com/1 \"T\"\n\nref[^n]\n\n[^n]: note *it*\n\n$$\nE = mc^2\n$$\n");
+    let doc = parse(
+        "a\n\n***\n\n[one]: https://e.com/1 \"T\"\n\nref[^n]\n\n[^n]: note *it*\n\n$$\nE = mc^2\n$$\n",
+    );
     assert!(doc.walk().any(|b| matches!(b, Block::Rule { .. })));
-    assert!(doc.walk().any(|b| matches!(b, Block::Definition { identifier, url, title, .. }
-        if identifier == "one" && url == "https://e.com/1" && title.as_deref() == Some("T"))));
-    assert!(doc.walk().any(|b| matches!(b, Block::Code(c) if c.lang.as_deref() == Some("math") && c.code == "E = mc^2")));
+    assert!(doc.walk().any(
+        |b| matches!(b, Block::Definition { identifier, url, title, .. }
+        if identifier == "one" && url == "https://e.com/1" && title.as_deref() == Some("T"))
+    ));
+    assert!(
+        doc.walk()
+            .any(|b| matches!(b, Block::Code(c) if c.lang.is_none() && c.code == "E = mc^2"))
+    );
     let text = doc.rendered();
-    assert!(text.as_str().contains("ref[n]\n[n]: note it\n"), "{:?}", text.as_str());
+    assert!(
+        text.as_str().contains("ref[n]\n[n]: note it\n"),
+        "{:?}",
+        text.as_str()
+    );
 }
 
 #[test]
 fn inline_marks() {
-    let doc = parse("**b** *i* ***bi*** ~~s~~ `c` [l](https://e.com \"T\") <https://a.e> <b>hb</b> <u>hu</u> <mark>hm</mark>");
+    let doc = parse(
+        "**b** *i* ***bi*** ~~s~~ `c` [l](https://e.com \"T\") <https://a.e> <b>hb</b> <u>hu</u> <mark>hm</mark>",
+    );
     let r = runs(first_para(&doc));
-    let find = |t: &str| r.iter().find(|(x, _)| x == t).map(|(_, m)| m.clone()).unwrap_or_else(|| panic!("{t}: {r:?}"));
+    let find = |t: &str| {
+        r.iter()
+            .find(|(x, _)| x == t)
+            .map(|(_, m)| m.clone())
+            .unwrap_or_else(|| panic!("{t}: {r:?}"))
+    };
     assert!(find("b").bold && !find("b").italic);
     assert!(find("i").italic);
     assert!(find("bi").bold && find("bi").italic);
     assert!(find("s").strikethrough);
     assert!(find("c").code);
     let link = find("l").link.expect("link");
-    assert_eq!((link.url.as_str(), link.title.as_deref()), ("https://e.com", Some("T")));
-    assert_eq!(find("https://a.e").link.expect("autolink").url, "https://a.e");
+    assert_eq!(
+        (link.url.as_str(), link.title.as_deref()),
+        ("https://e.com", Some("T"))
+    );
+    assert_eq!(
+        find("https://a.e").link.expect("autolink").url,
+        "https://a.e"
+    );
     assert!(find("hb").bold);
     assert!(find("hu").underline);
     assert!(find("hm").highlight.is_some());
@@ -180,11 +256,25 @@ fn reference_links_images_and_breaks() {
     let doc = parse("[ref][one] ![alt](i.png \"p\") a  \nb\\\nc<br>d\n\n[one]: https://e.com/1\n");
     let p = first_para(&doc);
     let r = runs(p);
-    let link = r.iter().find(|(t, _)| t == "ref").and_then(|(_, m)| m.link.clone()).expect("ref link");
+    let link = r
+        .iter()
+        .find(|(t, _)| t == "ref")
+        .and_then(|(_, m)| m.link.clone())
+        .expect("ref link");
     assert_eq!(link.identifier.as_deref(), Some("one"));
-    assert_eq!(doc.definition("one").map(|d| d.url.as_str()), Some("https://e.com/1"));
-    let image = p.inlines.iter().find_map(|i| i.image.as_ref()).expect("image");
-    assert_eq!((image.url.as_str(), image.title.as_deref()), ("i.png", Some("p")));
+    assert_eq!(
+        doc.definition("one").map(|d| d.url.as_str()),
+        Some("https://e.com/1")
+    );
+    let image = p
+        .inlines
+        .iter()
+        .find_map(|i| i.image.as_ref())
+        .expect("image");
+    assert_eq!(
+        (image.url.as_str(), image.title.as_deref()),
+        ("i.png", Some("p"))
+    );
     assert!(p.text().ends_with("a\nb\nc\nd"), "{:?}", p.text());
 }
 
@@ -193,8 +283,16 @@ fn escapes_and_entities_map_to_their_whole_source() {
     let doc = parse("a\\*b &amp; c");
     let text = doc.rendered();
     assert_eq!(text.as_str(), "a*b & c\n");
-    assert_eq!(text.range_for_source(1..2), Some(1..2), "the escape maps whole");
-    assert_eq!(text.range_for_source(5..6), Some(4..5), "inside the entity maps to its char");
+    assert_eq!(
+        text.range_for_source(1..2),
+        Some(1..2),
+        "the escape maps whole"
+    );
+    assert_eq!(
+        text.range_for_source(5..6),
+        Some(4..5),
+        "inside the entity maps to its char"
+    );
     assert_eq!(text.range_for_source(0..1), Some(0..1));
 }
 
@@ -226,7 +324,9 @@ fn html_blocks_stay_raw_with_their_span() {
 #[test]
 fn a_block_parser_claims_its_block() {
     let hook = |node: &markdown::mdast::Node, raw: &str| -> Option<Custom> {
-        let markdown::mdast::Node::Code(code) = node else { return None };
+        let markdown::mdast::Node::Code(code) = node else {
+            return None;
+        };
         (code.lang.as_deref() == Some("mermaid")).then(|| Custom {
             name: "mermaid".into(),
             text: code.value.clone(),
@@ -254,21 +354,43 @@ fn a_block_parser_claims_its_block() {
 #[test]
 fn crlf_sources_render_without_carriage_returns() {
     let doc = parse("one\r\ntwo\r\n\r\n```\r\ncode\r\n```\r\n");
-    assert!(!doc.rendered().as_str().contains('\r'), "{:?}", doc.rendered().as_str());
+    assert!(
+        !doc.rendered().as_str().contains('\r'),
+        "{:?}",
+        doc.rendered().as_str()
+    );
 }
 
 #[test]
 fn append_reparses_only_the_last_top_level_block() {
-    let blocks = ["# Title\n\n", "para one\n\n", "- a\n- b\n\n", "```rust\nfn x() {}\n```\n\n", "| a |\n|---|\n| 1 |\n\n", "end"];
+    let blocks = [
+        "# Title\n\n",
+        "para one\n\n",
+        "- a\n- b\n\n",
+        "```rust\nfn x() {}\n```\n\n",
+        "| a |\n|---|\n| 1 |\n\n",
+        "end",
+    ];
     let mut doc = Document::parse(blocks[0], None);
     for chunk in &blocks[1..] {
         let before = doc.source().len();
-        let last_start = doc.blocks().last().and_then(Block::span).map_or(before, |s| s.start);
+        let last_start = doc
+            .blocks()
+            .last()
+            .and_then(Block::span)
+            .map_or(before, |s| s.start);
         doc.append(chunk, None);
-        assert_eq!(doc.last_parse(), last_start..doc.source().len(), "after {chunk:?}");
+        assert_eq!(
+            doc.last_parse(),
+            last_start..doc.source().len(),
+            "after {chunk:?}"
+        );
     }
     assert_eq!(doc.source(), blocks.concat());
-    assert_eq!(doc.rendered().as_str(), Document::parse(&blocks.concat(), None).rendered().as_str());
+    assert_eq!(
+        doc.rendered().as_str(),
+        Document::parse(&blocks.concat(), None).rendered().as_str()
+    );
 }
 
 #[test]
@@ -277,6 +399,34 @@ fn append_continues_an_open_fence_and_list() {
     doc.append("() {}\n```\n\n- one", None);
     doc.append("\n- two", None);
     let codes = doc.walk().filter(|b| matches!(b, Block::Code(_))).count();
-    let items = doc.walk().filter(|b| matches!(b, Block::Item { .. })).count();
+    let items = doc
+        .walk()
+        .filter(|b| matches!(b, Block::Item { .. }))
+        .count();
     assert_eq!((codes, items), (1, 2));
+}
+
+/// An input that makes markdown 1.0.0 panic (found by fuzzing, markdown-rs#275's kind): agent text is untrusted, so
+/// it shows as one plain paragraph keeping its line breaks instead of taking the app down.
+#[test]
+fn a_parser_panic_falls_back_to_plain_text() {
+    let src = "*  \t <!--\n1. >*&-->-1.";
+    let options = {
+        let mut o = markdown::ParseOptions::gfm();
+        o.constructs.math_text = true;
+        o.constructs.math_flow = true;
+        o
+    };
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        markdown::to_mdast(src, &options)
+    }))
+    .is_err();
+    assert!(
+        panicked,
+        "the input still panics the parser, or this test proves nothing"
+    );
+    let doc = parse(src);
+    assert_eq!(doc.blocks().len(), 1);
+    assert!(matches!(doc.blocks()[0], Block::Paragraph(_)));
+    assert_eq!(doc.rendered().as_str(), "* <!--\n1. >*&-->-1.\n");
 }

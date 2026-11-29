@@ -13,6 +13,9 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+/// A table's headers, rows, markdown and source span.
+pub(super) type TableSeen = (Vec<String>, Vec<Vec<String>>, String, Option<Range<usize>>);
+
 /// What one parse shows through the engine's public outputs.
 #[derive(Debug, Default, PartialEq, Clone)]
 pub(super) struct Parse {
@@ -20,7 +23,7 @@ pub(super) struct Parse {
     /// `range_for_source` of each probed source range, in the order of [`probes`].
     pub map: Vec<Option<Range<usize>>>,
     pub codes: Vec<(Option<String>, String)>,
-    pub tables: Vec<(Vec<String>, Vec<Vec<String>>, String, Option<Range<usize>>)>,
+    pub tables: Vec<TableSeen>,
     pub customs: Vec<(String, String, Option<Range<usize>>)>,
 }
 
@@ -74,8 +77,9 @@ pub(super) fn ours(doc: &Document, probes: &[Range<usize>]) -> Parse {
 
 #[derive(Default)]
 struct Seen {
-    codes: Vec<(Option<String>, String)>,
-    tables: Vec<(Vec<String>, Vec<Vec<String>>, String, Option<Range<usize>>)>,
+    /// With the block's address in the engine's document, which tells a block seen again from its twin.
+    codes: Vec<(usize, (Option<String>, String))>,
+    tables: Vec<TableSeen>,
     customs: Vec<(String, String, Option<Range<usize>>)>,
 }
 
@@ -97,7 +101,8 @@ impl Render for Engine {
             })
             .code_block_actions(move |block, _, _| {
                 let mut s = codes.lock().expect("not poisoned");
-                s.codes.push((block.lang().map(|l| l.to_string()), block.code().to_string()));
+                let at = std::ptr::from_ref(block) as usize;
+                s.codes.push((at, (block.lang().map(|l| l.to_string()), block.code().to_string())));
                 div()
             })
             .table_actions(move |t, _, _| {
@@ -163,10 +168,22 @@ pub(super) fn engine_parse(view: &Entity<Engine>, probes: &[Range<usize>], cx: &
     Parse {
         text: text.as_str().to_owned(),
         map: probes.iter().map(|r| text.range_for_source(r.clone())).collect(),
-        codes: seen.codes,
-        tables: seen.tables,
-        customs: seen.customs,
+        codes: first_by(seen.codes, |c| c.0).into_iter().map(|c| c.1).collect(),
+        tables: first_by(seen.tables, |t| t.3.clone()),
+        customs: first_by(seen.customs, |c| c.2.clone()),
     }
+}
+
+/// The engine calls the block hooks on more than one pass of a draw, each in document order: the first of each
+/// block, by `key`, in the order seen.
+fn first_by<T, K: PartialEq>(seen: Vec<T>, key: impl Fn(&T) -> K) -> Vec<T> {
+    let mut out: Vec<T> = Vec::new();
+    for item in seen {
+        if !out.iter().any(|o| key(o) == key(&item)) {
+            out.push(item);
+        }
+    }
+    out
 }
 
 pub(super) fn corpus_dir() -> PathBuf {
@@ -247,7 +264,8 @@ fn inline_marks_serialize_the_same_in_table_cells(cx: &mut TestAppContext) {
     let cells = std::fs::read_to_string(corpus_dir().join("cells.txt")).expect("cells.txt");
     let (view, cx) = engine(cx, "");
     for cell in cells.lines().filter(|l| !l.is_empty()) {
-        let src = format!("| cell |\n|---|\n| {cell} |\n");
+        // The definition after the table is for the image reference cell.
+        let src = format!("| cell |\n|---|\n| {cell} |\n\n[img]: pic.png \"T\"\n");
         show(&view, &src, cx);
         let theirs = engine_parse(&view, &[], cx);
         assert_eq!(theirs.tables.len(), 1, "{cell}: one table drawn");
