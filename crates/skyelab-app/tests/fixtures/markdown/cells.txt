@@ -1,0 +1,26 @@
+plain words
+**bold** and *italic*
+***both*** and ~~strike~~
+`inline code` here
+`a | b` code with escaped pipe
+[link](https://example.com)
+[link **bold**](https://example.com "t")
+<https://auto.example>
+https://bare.example
+![alt](img.png)
+\*escaped\* \| pipe
+&amp; &copy; &#169;
+$5 and $10
+$x^2$ math
+<b>b</b> <i>i</i> <u>u</u> <s>s</s>
+<mark>m</mark>
+a<br>b
+日本語 🎉
+footnote[^1]
+**unclosed bold
+`unclosed code
+[unclosed link](https://
+![ref image][img]
+word `  spaced code `
+a<br class="x">b
+c</br>d

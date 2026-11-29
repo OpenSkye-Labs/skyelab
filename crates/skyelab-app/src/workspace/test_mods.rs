@@ -368,3 +368,7 @@ mod text_areas_moved_test;
 mod add_project_double_pick_test;
 #[cfg(all(test, unix))]
 mod markdown_skin_test;
+#[cfg(test)]
+mod markdown_model_test;
+#[cfg(test)]
+mod markdown_model_stream_test;
