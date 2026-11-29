@@ -298,7 +298,8 @@ fn deeply_nested_html_parses_in_bounded_time_and_stack() {
     }
 }
 
-/// Under the start-tag cap the tree is built, so these reach the DOM walk: one that recurses per level overflows.
+/// Under the start-tag cap the tree is built, then the depth check falls back to text: a walk or a depth check that
+/// recursed per level would overflow here.
 #[test]
 fn nesting_under_the_tag_cap_walks_in_bounded_stack() {
     for open in ["<div>", "<b>", "<blockquote>", "<span>"] {

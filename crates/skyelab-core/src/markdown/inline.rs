@@ -304,7 +304,7 @@ fn push_image(
 
 /// Converts `children` with `mark` over each text run they make, keeping their own marks inside it (`**_x_**` is
 /// bold and italic). An image splits the run; raw HTML inside it is dropped, as gpui-base's HTML conversion leaves
-/// a lone tag no text (shortcut: its raw HTML is lost inside marks, keep it when stage 7e converts HTML).
+/// a lone tag no text (shortcut: a lone tag's raw HTML is lost inside marks; keep it if 7d's selection needs it).
 fn marked_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &Cx) {
     let mut run = Inline::default();
     for group in groups(children, cx) {

@@ -83,12 +83,16 @@ Part of [kit.md](kit.md).
   and the doctype dropped, attribute values trimmed and optional end tags left out, then parses that again. We do
   the same round trip (`html_space::write`), because the reparse moves text an omitted `</p>` or `</li>` lets in.
 - Only `href`, `title`, `src`, `alt`, `width`, `height`, `style`, `color` and `class` are read; `script` and
-  `style` drop. A link keeps its decoded `href` for the click check (`opens_in_browser`, https only).
-- Bounds, all pinned in `markdown_html_test.rs`: html5ever's tree builder is quadratic in nesting, so a block with
-  more than 2,048 start tags or 32 open formatting elements (counted by one tokenizer pass) never reaches it, and
+  `style` drop anywhere in an HTML block. gpui-base drops them only as blocks and shows their source inside inline
+  HTML (`<b>`, a cell, a heading): a pinned difference (`scripts_inside_inline_html_drop_where_the_engine_shows_them`).
+  A link keeps its decoded `href` for the click check (`opens_in_browser`: http and https only).
+- Bounds, pinned in `markdown_html_test.rs` and `html_bounds.rs`'s own test: html5ever's tree builder is quadratic in nesting, so a block with
+  more than 2,048 start tags or 32 open formatting elements (counted by one tokenizer pass that never reads raw text, so a `<style>` inside `<svg>` can't hide tags from it, and
+  that counts formatting per table cell) never reaches it, and
   one nested deeper than 32 levels isn't converted; such a block shows its text as one paragraph (tags, scripts,
   styles and comments dropped). Inline tag pairs nest at most 32 deep and pair in one pass. A debug build's walk
-  takes about 6 KB of stack a level: keep the caps if a parse moves to a smaller stack than GCD's 512 KB.
-- `markdown_html_parity_test.rs` compares the `html-*.md` corpus with gpui-base whole and streamed (1-byte chunks
-  cut every tag); 7c's parity tests skip those files by name. Converted HTML tables have no span, so the harness
+  takes about 6 KB of stack a level (measured: 40 nested `<div>` overflowed 256 KB): keep the caps if a parse moves
+  to a smaller stack than the 512 KB macOS gives secondary threads.
+- `markdown_html_parity_test.rs` compares the `html-*.md` corpus with gpui-base whole and streamed (files up to 1 KB
+  in 1-byte chunks, so every tag is cut at every byte); 7c's parity tests skip those files by name. Converted HTML tables have no span, so the harness
   tells them apart by content, and the corpus must not repeat one.

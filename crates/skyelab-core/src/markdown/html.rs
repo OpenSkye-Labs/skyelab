@@ -74,7 +74,7 @@ fn tree(html: &str) -> Option<RcDom> {
     (depth(&second.document) <= MAX_DEPTH).then_some(second)
 }
 
-/// The deepest element level under `root`, without recursing.
+/// The deepest level of any node (element, text or comment) under `root`, without recursing.
 fn depth(root: &Handle) -> usize {
     let mut deepest = 0;
     let mut stack = vec![(root.clone(), 0)];
@@ -292,6 +292,7 @@ fn node(node: &Node, para: &mut HtmlParagraph) -> Option<Block> {
             "img" => {
                 let mut before = Vec::new();
                 consume(&mut before, para);
+                // Taken before the `src` check: gpui-base loses the text before an image without one, so ours does.
                 let image = image(node)?;
                 let mut img = HtmlParagraph::default();
                 img.push(image);
@@ -311,8 +312,6 @@ fn node(node: &Node, para: &mut HtmlParagraph) -> Option<Block> {
             }),
             "li" => Some(item(node, para)),
             "table" => {
-                let mut before = Vec::new();
-                consume(&mut before, para);
                 let mut table = Table::default();
                 for child in node.children.borrow().iter() {
                     if matches!(local(child), Some("tbody" | "thead")) {
@@ -323,13 +322,7 @@ fn node(node: &Node, para: &mut HtmlParagraph) -> Option<Block> {
                         table_row(&mut table, child);
                     }
                 }
-                consume(&mut before, para);
-                if before.is_empty() {
-                    Some(Block::Table(table))
-                } else {
-                    before.push(Block::Table(table));
-                    Some(root(before))
-                }
+                Some(after_paragraph(para, Block::Table(table)))
             }
             "blockquote" => Some(Block::Quote {
                 children: consume_children(node, para),
@@ -474,7 +467,7 @@ fn image(node: &Node) -> Option<Inline> {
     })
 }
 
-/// A `style` attribute's declarations, names lowercased, in order (the last of a name wins).
+/// A `style` attribute's declarations, names lowercased, in order.
 fn styles(css: &str) -> Vec<(String, String)> {
     css.split(';')
         .filter_map(|decl| {
@@ -484,7 +477,7 @@ fn styles(css: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A length gpui-base can draw: a number, with `%` or `px` after it or nothing.
+/// A length gpui-base can draw: a number with any run of `%` (or else `px`) after it, as its parse reads it.
 fn is_length(value: &str) -> bool {
     match value.strip_suffix('%') {
         Some(_) => value.trim_end_matches('%').parse::<f32>().is_ok(),
