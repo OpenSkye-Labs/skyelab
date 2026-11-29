@@ -102,3 +102,29 @@ pub(super) fn plain_text(html: &str) -> String {
     let text = scan(html).text.into_inner();
     text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::within_bounds;
+
+    /// html5ever rebuilds every open formatting element at each new paragraph (Noah's Ark keeps three alike, so
+    /// distinct ids pass): 1,000 open over 1,000 paragraphs is a million elements, which no later check can undo.
+    #[test]
+    fn open_formatting_elements_past_the_cap_never_reach_the_tree_builder() {
+        let opens = |n: usize| {
+            (0..n)
+                .map(|i| format!("<b id=\"{i}\">"))
+                .collect::<String>()
+        };
+        let reopened = |n: usize| format!("<p>{}{}", opens(n), "</p><p>x".repeat(50));
+        assert!(within_bounds(&reopened(32)), "32 open is within");
+        assert!(!within_bounds(&reopened(33)), "33 open is not");
+        let closed = format!("<p>{}</p>", "<b>x</b>".repeat(1_000));
+        assert!(within_bounds(&closed), "closed ones don't count");
+        assert!(
+            !within_bounds(&"<i>".repeat(2_049)),
+            "past the start-tag cap"
+        );
+        assert!(within_bounds(&"<br>".repeat(2_048)), "at the start-tag cap");
+    }
+}

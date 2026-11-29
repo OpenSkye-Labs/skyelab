@@ -372,3 +372,5 @@ mod markdown_skin_test;
 mod markdown_model_test;
 #[cfg(test)]
 mod markdown_model_stream_test;
+#[cfg(test)]
+mod markdown_html_parity_test;

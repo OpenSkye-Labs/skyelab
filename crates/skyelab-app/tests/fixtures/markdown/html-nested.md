@@ -4,6 +4,7 @@
 <p>Para with <b>bold</b>, <a href="https://example.com/a" title="A">link</a> and <code>code</code>.</p>
 Hello <p>inner text</p> World
 <blockquote><p>Quoted</p> tail</blockquote>
+<section>Intro <h2>Heading after text</h2> outro <img alt="no source"> gone <pre>code after</pre></section>
 <hr>
 <ul>
   <li>one</li>
@@ -40,6 +41,7 @@ print(1)</pre>
 <tbody>
 <tr><td><b>bold</b> cell</td><td><a href="https://example.com/t">t</a></td></tr>
 <tr><td>line<br>two</td><td></td><td><code>c</code></td></tr>
+<tr><td><i>it</i> and <em>em</em></td><td><del>del</del> <s>s</s> <u>u</u> <strong>st</strong></td><td><mark color="blue">mk</mark></td></tr>
 </tbody>
 </table>
 

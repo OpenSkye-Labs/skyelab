@@ -322,14 +322,19 @@ fn reopened_formatting_elements_are_bounded() {
     let rendered =
         on_small_stack(move || Document::parse(&src, None).rendered().as_str().to_owned());
     let took = started.elapsed();
-    assert!(rendered.contains('x'), "the text survives");
+    // Past the open-formatting cap the block is its text on one line, not 1,000 paragraphs of rebuilt elements.
+    assert_eq!(
+        rendered.trim_end(),
+        "x".repeat(1_000),
+        "the text survives, as plain text"
+    );
     assert!(took < Duration::from_secs(3), "took {took:?}");
 }
 
 #[test]
 fn a_huge_html_block_parses_in_bounded_time() {
     let src = format!(
-        "<div>\n{}</div>\n",
+        "<div>\n<script>alert('huge')</script><style>p {{ color: red }}</style><!-- hidden -->\n{}</div>\n",
         "<p>word <b>bold</b> <i>it</i></p>\n".repeat(60_000)
     );
     assert!(src.len() > 2_000_000);
@@ -342,6 +347,12 @@ fn a_huge_html_block_parses_in_bounded_time() {
         "the text survives"
     );
     assert!(!rendered.as_str().contains("<p>"), "no tags as text");
+    for gone in ["alert", "color", "hidden"] {
+        assert!(
+            !rendered.as_str().contains(gone),
+            "{gone}: no script, style or comment in the plain text"
+        );
+    }
     assert!(took < Duration::from_secs(5), "took {took:?}");
 }
 
