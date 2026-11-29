@@ -1,7 +1,7 @@
 # Text input
 
-SkyeLab's own text editing (own UI kit, stage 6), and the gpui-component text field lessons the file preview still
-depends on until it moves onto our code editor (6d-2).
+SkyeLab's own text editing (own UI kit, stage 6), and the gpui-component text field lessons the parity tests that
+still draw theirs depend on (until 8j).
 
 ## Ours (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
 
@@ -9,7 +9,9 @@ depends on until it moves onto our code editor (6d-2).
   `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
   or `Input`: `kit_boundaries_test` fails on it. A text area is the same entity with `.auto_grow(min, max)`
   (`ui/text_area*.rs`); the composer's prompt is one too (`.bare()`, inline tokens); a code editor is the same entity
-  with `.code_editor()`, drawn by `ui::CodeEditor` (below). Only the file preview still draws gpui-component's.
+  with `.code_editor()`, drawn by `ui::CodeEditor` (below); the file preview draws one (6d-2c). No production file
+  names gpui-component's `input` module (`Editor`, `EditorState`, `Position`, `Rope`, `InputEvent`): only the parity
+  tests, their harnesses and `theme_bridge.rs` do.
 - A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
   continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
   own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),
@@ -87,6 +89,16 @@ depends on until it moves onto our code editor (6d-2).
   line and a `\r` before it is part of the break. Inserts are capped at 2 MiB (the preview's file cap), not 64 KiB.
 - The wheel scrolls by the editor's own row height (its last frame's `line_height`): `window.line_height()` there is
   the window's text style, 23 px against the code's 19.5.
+- Past the last line there is room to scroll, half the text box without its padding and at least three rows, as
+  gpui-base's `empty_bottom_height`: a file's end can come up to the middle. A trackpad (pixel deltas) past either end
+  stretches the text and springs it back with `ui::overscroll`, the port lists use; the scroll itself stays held and
+  only `Lines::scroll_y` moves by the stretch, so paint and hit tests follow it. Line deltas (a wheel) and reduce
+  motion only scroll; text with room to scroll keeps the event even at an end, as theirs.
+- Select All keeps a backward selection backward (the caret at the start), as gpui-base's `set_selection`; text
+  fields and areas select forward. Kept different on purpose: after an input method commit theirs' Down takes the
+  column from the layout while text was still marked (two columns past after `let 你`); ours from the caret.
+- The file preview focuses the editor when it opens a file at a line and after Discard, as gpui-component's
+  `set_cursor_position` did; Discard puts the caret back at its line and character column (held to the line's end).
 - Colors: up to 64 KiB the whole text is parsed on each change; above it the colors move with each edit until a
   background parse 150 ms after the last one, as gpui-component's syntect highlighter did.
 - Language rules (`code_pairs`): plain text (`text`, `plain`, `plaintext`) has no brackets or pairs, JSON pairs
@@ -107,7 +119,10 @@ depends on until it moves onto our code editor (6d-2).
 - **Tests that measure text need real fonts.** `#[gpui::test]` lays text out with GPUI's no-op text system, where every
   character is equally wide, so summed widths always equal shaping there. Build the context with
   `TestAppContext::build_with_text_system(.., Arc::new(gpui_apple::AppleTextSystem::new()))` (macOS; the macOS
-  platform itself can't be made off the main thread), as `code_editor_real_text_test.rs` does.
+  platform itself can't be made off the main thread), as `code_editor_real_text_test.rs` does. `bounds_for_range`
+  (the harness's `bounds_of`) takes UTF-16 offsets: convert a byte offset first, or a non-ASCII text reads the wrong
+  place. GPUI caches shaped lines, so shaping the same text twice costs nothing: a slowdown probe must change what is
+  shaped or how often lines are measured.
 - **Timing against gpui-component in tests is unfair by default:** dependencies build at `opt-level = 2` in dev and
   tests (`[profile.dev.package."*"]`), our crate at 0. Hot loops over a whole file go through `std` or `memchr`
   (optimized), not a byte loop of ours; compare in alternating runs, best of five.
@@ -133,7 +148,7 @@ depends on until it moves onto our code editor (6d-2).
 - gpui-component answers the input method's `bounds_for_range` from the box it is handed, without the padding it
   draws inside; to compare where text is drawn, read theirs with `range_to_bounds`.
 
-## gpui-component's text fields (the file preview until 6d-2)
+## gpui-component's text fields (the parity tests, until 8j)
 
 - gpui-component's `Textarea` / `Input` element writes its own `disabled` and `readonly` builder values into the state
   on every render, so `state.set_disabled(..)` / `set_readonly(..)` is undone by the next frame (the composer's
