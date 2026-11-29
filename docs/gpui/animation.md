@@ -58,12 +58,12 @@ things that switch, get selected or go away change at once.
 | Toast | fade in, no slide; leaves at once | 150 ms | ease-out quad | `ui::toast` (our own layer; gpui-component's is banned) |
 | New list row | fade + ~0.97 scale | 80–100 ms | — | `motion::appear_row` (new thread in the sidebar, new timeline rows) |
 | Menus, popovers | native (system) | — | — | already instant: gpui-component's `PopupMenu`, `DropdownMenu`, context menu, and `HoverCard` have no motion; `Select` is banned in clippy in favor of `ui::Button::dropdown_menu`. Floating overlays (`settings_modal`, `details_card`, `env_menu`) fade in over `FADE` / `FADE_FAST` with a `t³` shadow ramp (`motion::overlay_shadow`) and dismiss at once. |
-| Switch thumb | critically damped spring | ~150 ms to rest | `SPRING_PX` | `ui::Switch` (`ui/toggle.rs`) drives thumb `.ml(...)` via `gpui_base::spring`; 0 idle frames, snaps under `reduce_motion` |
+| Switch thumb | critically damped spring | ~150 ms to rest | `SPRING_PX` | `ui::Switch` (`ui/toggle.rs`) drives thumb `.ml(...)` via `ui::motion::spring`; 0 idle frames, snaps under `reduce_motion` |
 
 - Put the values into gpui-component's `Theme::motion` (`MotionTokens`) once at `install_theme`; `Theme::change` and
   a family switch keep the field (`motion_test.rs`), so its dialogs, dock tab bars and resize handles follow them.
   The toast and dropdown timings are constants in gpui-component, not tokens: changing them means our own layer.
-- `gpui_base::spring(id, target, Spring, window, cx)` is the retargetable spring: it keeps position and velocity in
+- `ui::motion::spring(id, target, Spring, window, cx)` is the retargetable spring (ours, `ui/motion_spring.rs`): it keeps position and velocity in
   keyed element state, asks for frames only while moving, settles within `epsilon` (use `SPRING_PX`, 0.5, over
   pixels or it chases sub-pixels), and adopts the target at once under `reduce_motion`. Its first call adopts the
   target, so keep calling it at rest (`with_travel(false)`) where a later change must animate from the current value.
@@ -112,6 +112,6 @@ things that switch, get selected or go away change at once.
   renders (not inside an element's own layout), two components drawn by the same view share one animation, and an
   idle one pulls the other's value back every frame: key it by the component's id, `transition((id, "name"), ..)`
   (`ui/dock/handle.rs`; a reduce-motion test can't see it, `each_handle_animates_its_own_pill` pumps frames).
-- **Building an element that calls gpui-base's `transition` outside a draw panics** (it reads element state). Keep the
+- **Building an element that calls `ui::motion::transition` outside a draw panics** (it reads element state). Keep the
   plain style part in its own fn (`ui/dock/handle.rs` `band`) so a unit test can read `style().mouse_cursor` without a
   window.

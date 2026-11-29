@@ -108,6 +108,19 @@ patching around it.
 - Syntax is parsed in the background, each MultiEdit edit on its own, lines over 1,000 bytes not at all.
 - Never import gpui-component's `diff`: `kit_boundaries_test` fails on it.
 
+## Motion (`ui/motion.rs`, `ui/motion_spring.rs`)
+
+- Springs and timed moves are ours: `ui::motion::spring(id, target, SPRING_PX, ..)` (on GPUI's `SpringConfig`) and
+  `transition(id, f32, Transition::new(FADE_FAST).ease(ease_out_quad_bezier), ..)`, each keyed element state. A
+  retarget carries the spring's velocity; a transition sent back to where its running move began returns in the share
+  of the time it had covered (CSS's rule). Never import gpui-base's `spring`, `Spring`, `transition`, `Transition` or
+  `Easing`: `kit_boundaries_test` fails on it, and on a renamed crate (`use gpui_base as ..`).
+- `theme_bridge.rs` converts `SPRING` and `EASE_OUT_QUAD_POINTS` into gpui-base's types for gpui-component's
+  `MotionTokens`, until its widgets go (stage 8j). `Spring`'s `Debug` prints as gpui-base's did, so `motion_test`
+  still compares them.
+- Tests retarget one frame after the last draw (`motion_own_test`'s `Rig::retarget`): a retarget at zero elapsed time
+  can't tell a spring stepped toward the old target from one stepped toward the new.
+
 ## Markdown skin
 
 See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, code fence colors, the markdown model.

@@ -176,7 +176,7 @@ impl RenderOnce for Switch {
         let track_w = thumb * 2. - px(2.);
         let travel = track_w - pad * 2. - thumb;
         // Retargetable spring for the thumb: 0 idle frames at rest, instant under Reduce Motion.
-        let offset = gpui_base::spring(
+        let offset = super::motion::spring(
             self.0.id.clone(),
             if on { travel } else { px(0.) },
             super::motion::SPRING_PX,

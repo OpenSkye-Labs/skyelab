@@ -203,7 +203,7 @@ pub(super) fn pill(view: EntityId, window: &mut Window, cx: &mut App) -> Option<
     let room_w = room.get();
     let open = expanded(room_w);
     // 0 collapsed, 100 open: the slot's width moves on drag at once, only the collapse and expand spring.
-    let t = gpui_base::spring(
+    let t = ui::motion::spring(
         "update-pill-open",
         px(if open { 100. } else { 0. }),
         ui::motion::SPRING_PX,

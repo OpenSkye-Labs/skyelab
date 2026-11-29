@@ -2,7 +2,7 @@
 //! the text view, the terminal and browser crates). It gets the same adjusted theme files as our loader, so both
 //! resolve the same colors (`theme_match_test`), and our motion and caret blink. It goes with gpui-component.
 
-use super::motion::{FADE, FADE_FAST, SPRING, ease_out_quad_bezier};
+use super::motion::{EASE_OUT_QUAD_POINTS, FADE, FADE_FAST, SPRING, Spring};
 use gpui::App;
 use gpui_component::theme::MotionTokens;
 use gpui_component::{Theme, ThemeConfig, ThemeMode};
@@ -42,9 +42,18 @@ pub(super) fn motion_tokens() -> MotionTokens {
     m.duration_fast = FADE_FAST;
     m.duration_normal = FADE;
     m.duration_slow = Duration::from_millis(250);
-    m.easing_enter = ease_out_quad_bezier();
-    m.easing_move = ease_out_quad_bezier();
-    m.spring_control = SPRING;
-    m.spring_move = SPRING.with_epsilon(0.1);
+    let [x1, y1, x2, y2] = EASE_OUT_QUAD_POINTS;
+    let ease =
+        gpui_base::Easing::cubic_bezier(x1, y1, x2, y2).expect("static ease-out quad is valid");
+    m.easing_enter = ease.clone();
+    m.easing_move = ease;
+    m.spring_control = gpui_base_spring(SPRING);
+    m.spring_move = gpui_base_spring(SPRING.with_epsilon(0.1));
     m
+}
+
+fn gpui_base_spring(s: Spring) -> gpui_base::Spring {
+    gpui_base::Spring::new(s.response())
+        .with_epsilon(s.epsilon())
+        .with_travel(s.travel())
 }
