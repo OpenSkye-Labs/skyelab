@@ -6,7 +6,7 @@ use gpui::{
     MouseButton, ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled as _,
     TestAppContext, VisualTestContext, Window, div, px,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 use std::{cell::Cell, rc::Rc};
 
 const NAMES: [&str; 3] = ["Alpha", "Beta", "Gamma"];

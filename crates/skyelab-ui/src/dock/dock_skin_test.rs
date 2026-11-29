@@ -4,13 +4,13 @@
 //! one "…" button unless a test adds the bottom dock, so selectors name one element.
 
 use crate::dock::{self as dock, DockArea, DockLayout, DockPlacement, PanelControl, ToggleZoom};
+use crate::test_support::snapshots;
 use crate::{PopupMenu, PopupMenuItem};
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     Modifiers, MouseButton, ParentElement as _, Render, Role, Styled as _, TestAppContext,
     VisualTestContext, Window, div, point, px, size,
 };
-use gpui_base::test_support::snapshots;
 use std::{cell::Cell, rc::Rc};
 
 struct Fix {

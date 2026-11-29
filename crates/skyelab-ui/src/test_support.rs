@@ -6,7 +6,12 @@ use gpui::{
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, TestAppContext,
     VisualTestContext, Window, accesskit, div, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+
+#[path = "test_support_reference.rs"]
+pub mod reference;
+#[path = "test_snapshot.rs"]
+mod snapshot;
+pub use snapshot::{ElementSnapshot, Observed, Registration, snapshots};
 
 /// gpui-component's init, the bundled themes and the kit's keys: what a kit test window needs.
 pub fn setup(cx: &mut TestAppContext) {
