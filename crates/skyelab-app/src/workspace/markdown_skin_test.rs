@@ -58,7 +58,6 @@ fn reply_start(cx: &mut VisualTestContext) -> Point<Pixels> {
     b.origin + point(px(10.), px(8.))
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn the_code_block_copy_button_copies_its_code(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
@@ -68,7 +67,6 @@ fn the_code_block_copy_button_copies_its_code(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx).trim_end(), "fn main() {}");
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn the_table_copy_menu_copies_tsv(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
@@ -84,7 +82,6 @@ fn the_table_copy_menu_copies_tsv(cx: &mut TestAppContext) {
     assert_eq!(clipboard(cx), "a\tb\n1\t2\n");
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_web_link_opens_in_the_browser(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
@@ -94,7 +91,6 @@ fn a_web_link_opens_in_the_browser(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_script_link_opens_nothing(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
@@ -104,7 +100,6 @@ fn a_script_link_opens_nothing(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url(), None);
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_drag_selects_a_reply_s_text_for_copy(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
@@ -141,7 +136,6 @@ fn find_tinted(cx: &mut VisualTestContext) -> usize {
     })
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn find_paints_a_mark_on_each_matched_word(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
@@ -158,7 +152,6 @@ fn find_paints_a_mark_on_each_matched_word(cx: &mut TestAppContext) {
     assert_eq!(find_tinted(cx), 3, "one mark per match, the current one included");
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_streamed_reply_grows_in_place(cx: &mut TestAppContext) {
     let (one, cx) = view(cx);
