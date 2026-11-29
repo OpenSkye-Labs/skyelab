@@ -1,6 +1,7 @@
 # SkyeLab components
 
-SkyeLab draws its controls with its own components in `crates/skyelab-app/src/ui/`, not gpui-component's defaults.
+SkyeLab draws its controls with its own components in `crates/skyelab-ui/src/` (the `skyelab-ui` crate; the app reaches
+them as `crate::ui::`), not gpui-component's defaults. The UI Gallery lives in the app, `crates/skyelab-app/src/ui/gallery.rs`.
 Each looks like its T3 counterpart ([t3-reference.md §6](t3-reference.md#6-primitives)). Each is built the way Zed's
 `crates/ui` builds components: a stateless `RenderOnce` builder with size and variant enums (only a tooltip is a
 view, built when the pointer rests). Colors come from the theme
@@ -10,7 +11,7 @@ and geometry from `ui::Size` and the `ui` constants, so a redesign changes token
 window showing every component, variant, size and state in the current theme and family. Redesign from there:
 change a token, rebuild, and check both appearances with `SKYELAB_VERIFY_THEME=light|dark`.
 
-`crates/skyelab-app/clippy.toml` bans gpui-component's `Button`, `ButtonVariant`, `Switch`, `Checkbox`, `Tooltip`,
+`crates/skyelab-app/clippy.toml` and `crates/skyelab-ui/clippy.toml` ban gpui-component's `Button`, `ButtonVariant`, `Switch`, `Checkbox`, `Tooltip`,
 `DialogFooter`, `Select`, and the `Kbd` constructors, plus its `Notification` and `push_notification`, so new code
 reaches for these.
 
@@ -117,7 +118,7 @@ reaches for these.
 
 ## Restyling
 
-- **Colors**: change the theme JSON (`crates/skyelab-app/themes/*.json`; hex colors only, read by `ui::theme_load`). A button's look is one function,
+- **Colors**: change the theme JSON (`crates/skyelab-ui/themes/*.json`; hex colors only, read by `ui::theme_load`). A button's look is one function,
   `ui::button::colors(variant, selected, theme)` (`ui/button_colors.rs`), which maps each variant to theme fields. Change that function to
   change which fields a variant uses.
 - **Sizes**: change `ui::Size` (heights, text, icons, padding, gap, radius). Every control follows it.

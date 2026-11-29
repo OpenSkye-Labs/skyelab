@@ -2,7 +2,7 @@
 //! filter on half-typed Pinyin or Japanese (as gpui-component's field did).
 
 use super::text_input_harness::{events, focused, input, value};
-use crate::ui::TextInputEvent;
+use crate::TextInputEvent;
 use gpui::{EntityInputHandler as _, TestAppContext, VisualTestContext};
 
 fn mark(

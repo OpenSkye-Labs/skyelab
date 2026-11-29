@@ -1,5 +1,5 @@
 //! Review proof: Escape still closes a dialog after the keymap reloads.
-use super::dialog_test::{dialogs, open, settle, window};
+use super::test_support::{dialogs, open, settle, window};
 use gpui::TestAppContext;
 
 #[gpui::test]

@@ -3,7 +3,7 @@
 //! can't be stepped (it reads wall time), so its math is the reference.
 
 use super::scrollbar_reference::{Painted, RefBar, RefMode};
-use crate::ui::ScrollbarMode;
+use crate::ScrollbarMode;
 use gpui::{
     Context, Hsla, IntoElement, ListAlignment, ListState, Modifiers, MouseButton,
     ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
@@ -39,7 +39,7 @@ impl Render for Host {
                     })
                     .size_full(),
                 )
-                .child(crate::ui::Scrollbar::vertical(&self.list)),
+                .child(crate::Scrollbar::vertical(&self.list)),
         )
     }
 }
@@ -54,23 +54,23 @@ struct Rig<'a> {
 }
 
 fn open(mode: ScrollbarMode, reduce: bool, cx: &mut TestAppContext) -> Rig<'_> {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     cx.update(|cx| {
         cx.set_reduce_motion(reduce);
-        crate::ui::set_scrollbar_mode(mode, cx);
+        crate::set_scrollbar_mode(mode, cx);
     });
     let list = ListState::new(ROWS, ListAlignment::Top, px(1000.));
     let drawn = Rc::new(RefCell::new(Vec::new()));
     let (_, vcx) = cx.add_window_view({
         let (list, drawn) = (list.clone(), drawn.clone());
         move |window, cx| {
-            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host { list, drawn }
         }
     });
     vcx.simulate_resize(size(px(400.), px(400.)));
     let colors = vcx.update(|_, cx| {
-        let t = crate::ui::ActiveTheme::theme(cx);
+        let t = crate::ActiveTheme::theme(cx);
         (t.scrollbar_thumb, t.scrollbar_thumb_hover)
     });
     let now = vcx.executor().now();

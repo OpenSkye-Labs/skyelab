@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-pub(crate) type LinkFn = Arc<dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App)>;
+pub type LinkFn = Arc<dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App)>;
 
 /// A highlight over a range of the text, the font family it is set in when it names one, and whether it is inline
 /// code (smaller, padded, on a chip: the inline flow lays it out).
@@ -197,7 +197,7 @@ impl Element for Text {
             .zip(self.run)
             .and_then(|(p, run)| p.range(run, window, cx));
         if let Some(range) = selected {
-            let color = crate::ui::ActiveTheme::theme(cx).selection;
+            let color = crate::ActiveTheme::theme(cx).selection;
             Self::paint_backgrounds(&layout, &[(range, color)], window);
         }
         if !self.backgrounds.is_empty() {
@@ -224,7 +224,7 @@ impl Element for Text {
             };
             // A left drag that ends on a link selected text; only a click opens it.
             if event.button == MouseButton::Left
-                && !crate::ui::selection::selected_text(window, cx).is_empty()
+                && !crate::selection::selected_text(window, cx).is_empty()
             {
                 return;
             }

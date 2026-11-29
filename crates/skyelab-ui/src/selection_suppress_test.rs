@@ -4,7 +4,7 @@
 use super::selection_rig::{
     at, column, drag, ours, ours_selected, theirs, theirs_selected, window,
 };
-use crate::ui::{Button, TextField, TextInput};
+use crate::{Button, TextField, TextInput};
 use gpui::{
     AnyElement, AppContext as _, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Styled as _, TestAppContext, div, px,

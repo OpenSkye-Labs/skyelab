@@ -2,7 +2,7 @@
 //! `DockSkin` did (the app's look before stage 5a). The same fixture panels are drawn by each in a 1000x700 window at
 //! the app's 14 px rem, in layouts chosen so every selector names one element, and every selector's bounds must match.
 
-use crate::ui::dock as ours;
+use crate::dock as ours;
 use gpui::{
     AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
@@ -183,7 +183,7 @@ pub(super) fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) 
     let mut built: Option<(gpui::AnyView, Option<_>, Option<_>)> = None;
     let (_host, vcx) = cx.add_window_view(|window, cx| {
         // As `WindowRoot` sets it: rem-sized pieces (the toolbar buttons) differ from pixel-sized ones under 16 px.
-        window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+        window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
         if reference {
             let mut skin = None;
             let area = cx.new(|cx| {

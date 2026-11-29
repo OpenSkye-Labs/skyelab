@@ -122,7 +122,7 @@ impl DockArea {
         panels.find(|p| id_of(p) == id)
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn is_empty(&self, at: DockPlacement, _: &App) -> bool {
         self.group(at).panels.is_empty()
     }

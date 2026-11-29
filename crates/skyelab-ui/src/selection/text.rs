@@ -1,6 +1,6 @@
 use super::band;
 use super::state::Run;
-use crate::ui::ActiveTheme as _;
+use crate::ActiveTheme as _;
 use gpui::{
     App, BorderStyle, Bounds, Corners, Edges, Element, ElementId, GlobalElementId, Hitbox,
     HitboxBehavior, InspectorElementId, LayoutId, PaintQuad, Pixels, SharedString, StyledText,

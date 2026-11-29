@@ -44,10 +44,10 @@ actions!(
     ]
 );
 
-pub(crate) const KEY_CONTEXT: &str = "SkyeTextInput";
+pub const KEY_CONTEXT: &str = "SkyeTextInput";
 /// A text area's element context, and the predicate its own keys bind in.
 pub(super) const AREA_KEY_CONTEXT: &str = "SkyeTextInput multi_line";
-pub(crate) const AREA_CONTEXT: &str = "SkyeTextInput && multi_line";
+pub const AREA_CONTEXT: &str = "SkyeTextInput && multi_line";
 
 pub(super) fn bind_keys(cx: &mut App) {
     let mac = cfg!(target_os = "macos");
@@ -58,7 +58,7 @@ pub(super) fn bind_keys(cx: &mut App) {
 }
 
 /// The keys on macOS (`mac`) or elsewhere; a parameter so tests load both on any host.
-pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
+pub fn bindings(mac: bool) -> Vec<KeyBinding> {
     macro_rules! keys {
         ($($key:literal => $action:expr),* $(,)?) => {
             vec![$(KeyBinding::new($key, $action, Some(KEY_CONTEXT))),*]

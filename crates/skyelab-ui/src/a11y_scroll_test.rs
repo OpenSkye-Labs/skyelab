@@ -1,6 +1,6 @@
 use super::{A11yScrollArea as _, Area, Seen, area_for, area_recorder, scroll_for, wheel};
-use crate::ui::Button;
-use crate::ui::v_flex;
+use crate::Button;
+use crate::v_flex;
 use gpui::{
     Bounds, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
     StatefulInteractiveElement as _, Styled as _, TestAppContext, VisualTestContext, Window, div,
@@ -32,7 +32,7 @@ fn the_box() -> Bounds<Pixels> {
 }
 
 fn long(cx: &mut TestAppContext) -> (Area, &mut VisualTestContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let area: Area = Default::default();
     let a = area.clone();
     let (_, cx) = cx.add_window_view(move |_, _| Long(a));
@@ -140,7 +140,7 @@ impl Render for Padded {
 
 #[gpui::test]
 fn the_area_recorder_adds_no_scroll_range(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let handle = gpui::ScrollHandle::new();
     let h = handle.clone();
     let (_, cx) = cx.add_window_view(move |_, _| Padded(h));

@@ -3,8 +3,8 @@
 //! sections. Both are stateless: the caller owns the selected index and gets the clicked one in `on_click`.
 
 use super::{META, Size, SkyeIcon};
-use crate::ui::ActiveTheme as _;
-use crate::ui::{Icon, h_flex};
+use crate::ActiveTheme as _;
+use crate::{Icon, h_flex};
 use gpui::{
     App, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString,
     Styled as _, Window, accesskit, div, prelude::*, px,
@@ -166,7 +166,7 @@ impl RenderOnce for SegmentedControl {
                     .when_some(item.icon, |d, i| d.child(Icon::new(i).size(c.size.icon())))
                     .when_some(item.label, |d, l| d.child(l))
                     .when_some(f, |d, f| d.on_click(move |_, w, cx| f(&ix, w, cx)));
-                crate::settings::scroll::track_button(ix, button)
+                crate::focus_scroll::track_button(ix, button)
             }))
     }
 }
@@ -229,7 +229,7 @@ impl RenderOnce for Tabs {
                     .when_some(item.icon, |d, i| d.child(Icon::new(i).size(c.size.icon())))
                     .when_some(item.label, |d, l| d.child(div().child(l)))
                     .when_some(f, |d, f| d.on_click(move |_, w, cx| f(&ix, w, cx)));
-                crate::settings::scroll::track_button(ix, button)
+                crate::focus_scroll::track_button(ix, button)
             }))
     }
 }

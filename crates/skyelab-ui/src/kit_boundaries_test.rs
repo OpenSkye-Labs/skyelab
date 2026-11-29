@@ -269,7 +269,7 @@ const ROWS: &[Row] = &[
             "diff_viewer.rs",
             "diff_viewer_select.rs",
             "diff_viewer_drag_out_test.rs",
-            "dialog_test.rs",
+            "test_support.rs",
             "dialog_selection_test.rs",
             "selection_rig.rs",
             "selection_parity_test.rs",
@@ -376,11 +376,24 @@ fn src_root() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
 }
 
+/// The crates folder: scanned paths are reported from it (`skyelab-app/src/..`).
+fn crates_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+/// Every source the scan covers: the kit's and the app's.
+fn all_sources() -> Vec<std::path::PathBuf> {
+    let mut files = Vec::new();
+    for src in ["skyelab-ui/src", "skyelab-app/src"] {
+        sources(&crates_root().join(src), &mut files);
+    }
+    files
+}
+
 #[test]
 fn each_stage_s_names_come_from_our_kit() {
-    let root = src_root();
-    let mut files = Vec::new();
-    sources(&root, &mut files);
+    let root = crates_root();
+    let files = all_sources();
     let mut hits = Vec::new();
     for path in &files {
         let file = path.file_name().and_then(|f| f.to_str()).unwrap_or("");
@@ -408,8 +421,8 @@ fn each_stage_s_names_come_from_our_kit() {
 #[test]
 fn one_scanner_holds_every_stage() {
     for old in [
-        "ui/theme_boundary_test.rs",
-        "ui/layout_icon_boundary_test.rs",
+        "theme_boundary_test.rs",
+        "layout_icon_boundary_test.rs",
     ] {
         assert!(
             !src_root().join(old).exists(),
@@ -420,8 +433,8 @@ fn one_scanner_holds_every_stage() {
 
 #[test]
 fn the_theme_bridge_only_writes_gpui_component_s_theme() {
-    let src = fs::read_to_string(src_root().join("ui/theme_bridge.rs"))
-        .expect("the bridge is ui/theme_bridge.rs");
+    let src = fs::read_to_string(src_root().join("theme_bridge.rs"))
+        .expect("the bridge is skyelab-ui/src/theme_bridge.rs");
     let reads: Vec<_> = src
         .lines()
         .enumerate()
@@ -468,8 +481,7 @@ fn the_scan_sees_imports_and_paths_but_not_longer_names() {
 
 #[test]
 fn no_file_renames_a_replaced_crate() {
-    let mut files = Vec::new();
-    sources(&src_root(), &mut files);
+    let files = all_sources();
     let renames: Vec<_> = files
         .iter()
         .filter(|p| p.file_name().is_some_and(|f| f != "kit_boundaries_test.rs"))
@@ -502,7 +514,7 @@ fn the_rename_check_sees_every_spelling() {
     let base = ["gpui", "_base"].concat();
     for line in [
         format!("use {base} as gb;"),
-        format!("pub(crate) use {base} as gb;"),
+        format!("pub use {base} as gb;"),
         format!("use {base}::{{self as gb, Spring}};"),
         format!("extern crate {base} as gb;"),
     ] {

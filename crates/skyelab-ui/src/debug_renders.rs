@@ -17,8 +17,8 @@ fn on() -> bool {
 
 /// One `render` of the view `name`: call it first in the render and keep the guard (`let _render = …`), so the trace
 /// span covers the render.
-pub(crate) fn count(name: &'static str) -> tracing::span::EnteredSpan {
-    #[cfg(test)]
+pub fn count(name: &'static str) -> tracing::span::EnteredSpan {
+    #[cfg(any(test, feature = "test-support"))]
     TEST_COUNTS.with(|c| *c.borrow_mut().entry(name).or_default() += 1);
     if on() {
         *COUNTS
@@ -31,12 +31,12 @@ pub(crate) fn count(name: &'static str) -> tracing::span::EnteredSpan {
 }
 
 /// The last second's renders per view, busiest first.
-pub(crate) fn last_second() -> Vec<(&'static str, u64)> {
+pub fn last_second() -> Vec<(&'static str, u64)> {
     LAST.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 /// Starts the once-a-second roll (and the stderr line when `print`). Safe to call again: one thread at most.
-pub(crate) fn start(print: bool) {
+pub fn start(print: bool) {
     if print {
         PRINT.store(true, Ordering::Relaxed);
     }
@@ -63,14 +63,14 @@ pub(crate) fn start(print: bool) {
     });
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     /// Tests count every render on their own thread, whatever the switches say (GPUI tests render on the test thread).
     static TEST_COUNTS: std::cell::RefCell<BTreeMap<&'static str, u64>> = Default::default();
 }
 
 /// Renders of `name` on this thread since the last call (tests only).
-#[cfg(test)]
-pub(crate) fn take_test_count(name: &str) -> u64 {
+#[cfg(any(test, feature = "test-support"))]
+pub fn take_test_count(name: &str) -> u64 {
     TEST_COUNTS.with(|c| c.borrow_mut().remove(name).unwrap_or(0))
 }

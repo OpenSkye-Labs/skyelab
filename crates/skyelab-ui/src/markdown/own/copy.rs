@@ -5,7 +5,7 @@
 use super::TextViewState;
 use super::blocks::{Key, block_key};
 use super::select::leaf_key;
-use crate::ui::selection::{self, CopyFn, Picked};
+use crate::selection::{self, CopyFn, Picked};
 use gpui::{Bounds, Pixels, Point, WeakEntity};
 use skyelab_core::markdown::{Block, Custom, Paragraph};
 use std::collections::HashMap;

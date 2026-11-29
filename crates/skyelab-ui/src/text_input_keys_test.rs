@@ -4,7 +4,7 @@
 use super::text_input_harness::{
     cmd, cursor, events, field, focused, input, key, selection, value,
 };
-use crate::ui::TextInputEvent;
+use crate::TextInputEvent;
 use gpui::{Focusable as _, TestAppContext};
 
 #[gpui::test]

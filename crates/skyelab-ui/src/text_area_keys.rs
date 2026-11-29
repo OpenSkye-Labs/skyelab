@@ -22,7 +22,7 @@ actions!(
 );
 
 /// The keys on macOS (`mac`) or elsewhere; bound after the one-line keys, so they win in a text area.
-pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
+pub fn bindings(mac: bool) -> Vec<KeyBinding> {
     macro_rules! keys {
         ($($key:literal => $action:expr),* $(,)?) => {
             vec![$(KeyBinding::new($key, $action, Some(AREA_CONTEXT))),*]

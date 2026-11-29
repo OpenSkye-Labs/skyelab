@@ -4,9 +4,7 @@
 use super::{
     ClosePanel, PanelControl, TabGroupContext, TabGroupRenderer, ToggleZoom, zoom_control,
 };
-use crate::ui::{
-    A11yScrollArea as _, ActiveTheme as _, Button, Icon, PopupMenuItem, SkyeIcon, h_flex,
-};
+use crate::{A11yScrollArea as _, ActiveTheme as _, Button, Icon, PopupMenuItem, SkyeIcon, h_flex};
 use gpui::{
     Anchor, AnyElement, AnyView, App, Div, Empty, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, ScrollHandle, Stateful, StatefulInteractiveElement as _,
@@ -369,7 +367,7 @@ impl TabGroupRenderer for RefTabs {
             .a11y_scroll_area()
             .overflow_x_hidden()
             .flex_1()
-            .child(crate::ui::cached_view(
+            .child(crate::cached_view(
                 panel,
                 StyleRefinement::default().absolute().size_full(),
                 window,

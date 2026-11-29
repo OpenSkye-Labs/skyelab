@@ -6,9 +6,9 @@ use gpui::{
 };
 
 /// Starts the window's selection frame and listens to the mouse. Drawn before the window's content.
-pub(crate) struct Layer {
-    pub(crate) state: Entity<State>,
-    pub(crate) active_layer: usize,
+pub struct Layer {
+    pub state: Entity<State>,
+    pub active_layer: usize,
 }
 
 fn zero_size(window: &mut Window, cx: &mut App) -> LayoutId {
@@ -142,8 +142,8 @@ fn listen(state: &Entity<State>, window: &mut Window) {
 }
 
 /// Marks texts drawn inside `child` as a dialog's: while a dialog is open, a selection lives among those only.
-pub(crate) struct DialogTexts {
-    pub(crate) child: AnyElement,
+pub struct DialogTexts {
+    pub child: AnyElement,
 }
 
 fn shift_layer(window: &Window, cx: &mut App, by: isize) {

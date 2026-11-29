@@ -1,7 +1,7 @@
 //! Every theme family carries 16 terminal ANSI colors for light and dark, readable on its terminal's background,
 //! and the terminal uses them and the Appearance code font size.
 
-use super::contrast_test::ratio;
+use super::themes::ratio;
 use super::themes::{FAMILIES, ansi, apply, get, set};
 use crate::ui::Theme;
 use gpui::TestAppContext;

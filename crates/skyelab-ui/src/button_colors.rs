@@ -1,6 +1,6 @@
 //! A [`super::Button`] variant's colors over theme fields: where a variant's look changes.
 
-use crate::ui::Theme;
+use crate::Theme;
 use gpui::Hsla;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,8 +20,8 @@ pub enum Variant {
     Warning,
 }
 
-/// One variant's colors over theme fields. Geometry comes from [`crate::ui::Size`]; this is where a variant's colors change.
-pub(crate) struct Colors {
+/// One variant's colors over theme fields. Geometry comes from [`crate::Size`]; this is where a variant's colors change.
+pub struct Colors {
     pub bg: Hsla,
     pub hover: Hsla,
     pub active: Hsla,
@@ -30,7 +30,7 @@ pub(crate) struct Colors {
     pub border: Hsla,
 }
 
-pub(crate) fn colors(variant: Variant, selected: bool, theme: &Theme) -> Colors {
+pub fn colors(variant: Variant, selected: bool, theme: &Theme) -> Colors {
     let clear = gpui::transparent_black();
     let c = match variant {
         Variant::Primary => Colors {
@@ -89,8 +89,8 @@ pub(crate) fn colors(variant: Variant, selected: bool, theme: &Theme) -> Colors 
                 .warning
                 .opacity(if theme.is_dark() { 0.24 } else { 0.16 }),
             active: theme.warning.opacity(0.24),
-            fg: crate::ui::ink(theme, theme.warning),
-            icon: crate::ui::ink(theme, theme.warning),
+            fg: crate::ink(theme, theme.warning),
+            icon: crate::ink(theme, theme.warning),
             border: theme.warning.opacity(0.32),
         },
     };

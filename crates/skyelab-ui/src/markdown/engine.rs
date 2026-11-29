@@ -2,14 +2,14 @@
 //! reference our drawing (`super::own`) is compared with, until stage 8 removes gpui-base (8k deletes this module and
 //! the tests' engine halves). [`install`] styles it from our theme as the app did.
 
-use crate::ui::syntax::highlight_code;
+use crate::syntax::highlight_code;
 pub use gpui_base::TextView;
 pub use gpui_base::text::{
     CodeBlock, MarkdownNode, MarkdownParseContext, RangeHighlight, RenderedText, TableData,
     TextViewState,
 };
 
-use crate::ui::ActiveTheme as _;
+use crate::ActiveTheme as _;
 use gpui::{App, HighlightStyle, StyleRefinement, Styled as _};
 use gpui_base::text::TextViewMotion;
 use gpui_base::{Easing, TextViewDefaults, TextViewStyle};
@@ -61,7 +61,7 @@ pub fn install(cx: &mut App) {
             ..Default::default()
         })
         .with_dark(theme.is_dark());
-    let colors: Arc<crate::ui::HighlightTheme> = theme.highlight_theme.clone();
+    let colors: Arc<crate::HighlightTheme> = theme.highlight_theme.clone();
     TextViewDefaults::new()
         .with_style(style)
         .with_code_block_highlighter(move |block: &CodeBlock| match block.lang() {

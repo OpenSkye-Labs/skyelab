@@ -30,7 +30,7 @@ impl Render for Page {
 }
 
 fn page(cx: &mut TestAppContext, mac: bool) -> (Entity<Page>, &mut VisualTestContext) {
-    ui::button_test::setup(cx);
+    ui::test_support::setup(cx);
     let back = if mac { "cmd-[" } else { "alt-left" };
     cx.update(|cx| {
         cx.clear_key_bindings();

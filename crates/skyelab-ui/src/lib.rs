@@ -6,7 +6,7 @@
 
 mod a11y_disabled;
 mod a11y_scroll;
-pub(crate) use a11y_scroll::A11yScrollArea;
+pub use a11y_scroll::A11yScrollArea;
 
 /// `view` drawn as a cached view, except while an accessibility client is attached: GPUI 0.3.14 doesn't re-emit a
 /// reused view's a11y nodes, so a cached view would drop out of the tree on every frame that redraws only others.
@@ -37,11 +37,12 @@ mod code_pairs;
 mod code_syntax;
 mod command_row;
 mod components;
-mod dialog;
+pub mod debug_renders;
+pub mod dialog;
 mod dialog_layer;
 pub mod dock;
 mod dropdown;
-pub mod gallery;
+pub mod focus_scroll;
 mod highlight_theme;
 mod kbd;
 mod menu;
@@ -75,22 +76,24 @@ pub use text_input_blink::CursorBlink;
 pub mod color;
 mod text_input_element;
 mod text_input_handler;
-pub(crate) mod text_input_keys;
+pub mod text_input_keys;
 mod text_input_mouse;
 mod text_input_tokens;
 mod text_tokens;
 mod text_wrap;
 pub mod theme;
 mod theme_bridge;
-pub(crate) mod theme_load;
+pub mod theme_load;
 pub use highlight_theme::HighlightTheme;
 pub mod markdown;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 pub mod themes;
 pub mod toast;
 mod toggle;
-pub(crate) mod tooltip;
+pub mod tooltip;
 pub mod window_controls;
-mod window_root;
+pub mod window_root;
 
 pub use button::{Button, Variant, icon_button};
 pub use choice::{SegmentedControl, Tabs};
@@ -284,14 +287,14 @@ pub const PAGE_MAX_W: Pixels = px(896.);
 pub const SETTINGS_MAX_W: Pixels = px(780.);
 
 /// FNV-1a (64-bit): stable across runs, builds and platforms, unlike std's `DefaultHasher`.
-pub(crate) fn fnv1a(s: &str) -> u64 {
+pub fn fnv1a(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     })
 }
 
 /// The hues an account can take. No red: an account must never read as an error.
-pub(crate) fn account_palette(theme: &Theme) -> [Hsla; 5] {
+pub fn account_palette(theme: &Theme) -> [Hsla; 5] {
     [
         theme.blue,
         theme.magenta,
@@ -316,7 +319,7 @@ pub fn account_color(theme: &Theme, id: &str) -> Hsla {
 /// Each configured account's palette slot. Hashed first; on a clash the later id (in sorted order) takes the next free
 /// slot, so two accounts share a color only when there are more accounts than colors. The result depends only on the
 /// set of ids, so it is the same in every session and whatever order accounts.toml lists them in.
-pub(crate) fn account_slots<'a>(
+pub fn account_slots<'a>(
     ids: impl IntoIterator<Item = &'a str>,
 ) -> std::collections::HashMap<String, usize> {
     let mut ids: Vec<&str> = ids.into_iter().collect();
@@ -356,8 +359,8 @@ pub fn account_color_in(cx: &gpui::App, id: &str) -> Hsla {
     let slot = cx
         .try_global::<AccountSlots>()
         .and_then(|s| s.0.get(id).copied())
-        .map(|slot| account_palette(crate::ui::ActiveTheme::theme(cx))[slot]);
-    slot.unwrap_or_else(|| account_color(crate::ui::ActiveTheme::theme(cx), id))
+        .map(|slot| account_palette(crate::ActiveTheme::theme(cx))[slot]);
+    slot.unwrap_or_else(|| account_color(crate::ActiveTheme::theme(cx), id))
 }
 
 /// A status color used as text. In light themes the 500-weight status colors are too light to read on the canvas
@@ -508,9 +511,9 @@ mod icon;
 mod icons;
 mod layout;
 pub use icon::Icon;
-pub(crate) use icons::SkyeIcon;
+pub use icons::SkyeIcon;
 pub use layout::{h_flex, on_prepaint, v_flex};
-pub(crate) use pressable::Pressable;
+pub use pressable::Pressable;
 mod provider_logo;
 pub use provider_logo::provider_logo;
 

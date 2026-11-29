@@ -2,7 +2,7 @@
 //! only dialog text, never the page text behind the dialog.
 
 use super::selection_rig::{at, bounds, column, drag, ours, ours_selected, window};
-use crate::ui;
+use crate as ui;
 use gpui::{IntoElement as _, ParentElement as _, Styled as _, TestAppContext, point, px};
 
 #[gpui::test]

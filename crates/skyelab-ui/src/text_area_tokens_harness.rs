@@ -4,8 +4,8 @@
 //! window's top left with the same chip renderer. A parent around it counts the keys that reach it.
 
 use super::text_area_harness::Passed;
-use crate::ui::{
-    self, TextContent, TextField, TextInput, TextInputEvent, Token, TokenContext, h_flex,
+use crate::{
+    self as ui, TextContent, TextField, TextInput, TextInputEvent, Token, TokenContext, h_flex,
 };
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Entity, Focusable as _,

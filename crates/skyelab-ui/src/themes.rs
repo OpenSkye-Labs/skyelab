@@ -16,7 +16,7 @@ pub struct Family {
     pub key: &'static str,
     pub label: &'static str,
     pub about: &'static str,
-    pub(crate) json: &'static str,
+    pub json: &'static str,
 }
 
 pub const FAMILIES: [Family; 14] = [
@@ -24,85 +24,85 @@ pub const FAMILIES: [Family; 14] = [
         key: "skyelab",
         label: "SkyeLab",
         about: "Porcelain by day, midnight slate by night.",
-        json: include_str!("../../themes/skyelab.json"),
+        json: include_str!("../themes/skyelab.json"),
     },
     Family {
         key: "classic",
         label: "Classic",
         about: "The first SkyeLab: zinc and true black.",
-        json: include_str!("../../themes/classic.json"),
+        json: include_str!("../themes/classic.json"),
     },
     Family {
         key: "skye",
         label: "Skye",
         about: "Midnight navy from the app icon.",
-        json: include_str!("../../themes/skye.json"),
+        json: include_str!("../themes/skye.json"),
     },
     Family {
         key: "graphite",
         label: "Graphite",
         about: "Soft warm grays and teal.",
-        json: include_str!("../../themes/graphite.json"),
+        json: include_str!("../themes/graphite.json"),
     },
     Family {
         key: "dawn",
         label: "Dawn",
         about: "Warm paper by day, embers by night.",
-        json: include_str!("../../themes/dawn.json"),
+        json: include_str!("../themes/dawn.json"),
     },
     Family {
         key: "grove",
         label: "Grove",
         about: "Quiet greens for long sessions.",
-        json: include_str!("../../themes/grove.json"),
+        json: include_str!("../themes/grove.json"),
     },
     Family {
         key: "catppuccin",
         label: "Catppuccin",
         about: "Soft pastels: Latte by day, Mocha by night.",
-        json: include_str!("../../themes/catppuccin.json"),
+        json: include_str!("../themes/catppuccin.json"),
     },
     Family {
         key: "rose-pine",
         label: "Rosé Pine",
         about: "Muted rose and pine on dusky violet.",
-        json: include_str!("../../themes/rose-pine.json"),
+        json: include_str!("../themes/rose-pine.json"),
     },
     Family {
         key: "tokyo-night",
         label: "Tokyo Night",
         about: "Neon blues over a deep night sky.",
-        json: include_str!("../../themes/tokyo-night.json"),
+        json: include_str!("../themes/tokyo-night.json"),
     },
     Family {
         key: "kanagawa",
         label: "Kanagawa",
         about: "Ink and woodblock tones after Hokusai.",
-        json: include_str!("../../themes/kanagawa.json"),
+        json: include_str!("../themes/kanagawa.json"),
     },
     Family {
         key: "everforest",
         label: "Everforest",
         about: "Warm, low-glare forest greens.",
-        json: include_str!("../../themes/everforest.json"),
+        json: include_str!("../themes/everforest.json"),
     },
     Family {
         key: "gruvbox",
         label: "Gruvbox",
         about: "Retro warm browns with bright accents.",
-        json: include_str!("../../themes/gruvbox.json"),
+        json: include_str!("../themes/gruvbox.json"),
     },
     Family {
         key: "nord",
         label: "Nord",
         about: "Arctic frost blues on polar night.",
-        json: include_str!("../../themes/nord.json"),
+        json: include_str!("../themes/nord.json"),
     },
     Family {
         key: "flexoki",
         label: "Flexoki",
         about: "Ink on paper, tuned for reading.",
-        json: include_str!("../../themes/flexoki.json"),
+        json: include_str!("../themes/flexoki.json"),
     },
 ];
 
@@ -239,13 +239,13 @@ pub fn set(settings: AppearanceSettings, cx: &mut App) -> Task<anyhow::Result<()
 }
 
 /// Numbers each save in the order `set` was called.
-pub(crate) fn next_save() -> u64 {
+pub fn next_save() -> u64 {
     static SAVES: AtomicU64 = AtomicU64::new(0);
     SAVES.fetch_add(1, Ordering::SeqCst) + 1
 }
 
 /// Writes save `n` unless a newer one already landed: quick changes save on the thread pool in any order.
-pub(crate) fn save(n: u64, path: &Path, settings: AppearanceSettings) -> anyhow::Result<()> {
+pub fn save(n: u64, path: &Path, settings: AppearanceSettings) -> anyhow::Result<()> {
     static WRITTEN: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
     let mut written = WRITTEN.lock().unwrap_or_else(PoisonError::into_inner);
     if written.get(path).is_some_and(|w| *w > n) {
@@ -306,9 +306,9 @@ fn show(m: ThemeMode, cx: &mut App) {
     theme_load::installed_fonts(&mut theme, cx);
     COMPACT.store(s.compact, Ordering::Relaxed);
     super::motion::apply_reduce_motion(cx);
-    // Every family has them (`terminal_colors_test`); a broken file keeps the last family's.
-    if let Some(colors) = ansi(f) {
-        cx.set_global(colors);
+    // The app sets the terminal's colors here (`terminal_colors_test`), before the theme as before the move.
+    if let Some(on_show) = cx.try_global::<OnShow>().map(|h| h.0) {
+        on_show(f, cx);
     }
     cx.set_global(theme);
     super::theme_bridge::write(
@@ -319,26 +319,10 @@ fn show(m: ThemeMode, cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// The family's terminal colors: each theme's `terminal.ansi`, 16 hex colors (gpui-component ignores the key).
-pub(crate) fn ansi(f: &Family) -> Option<skyelab_terminal::AnsiColors> {
-    let file: serde_json::Value = serde_json::from_str(f.json).ok()?;
-    let theme = |mode: &str| -> Option<[Hsla; 16]> {
-        let t = file["themes"]
-            .as_array()?
-            .iter()
-            .find(|t| t["mode"] == mode)?;
-        let list = t["terminal.ansi"].as_array()?;
-        let colors: Vec<Hsla> = list
-            .iter()
-            .filter_map(|c| parse_color(c.as_str()?))
-            .collect();
-        colors.try_into().ok()
-    };
-    Some(skyelab_terminal::AnsiColors {
-        light: theme("light")?,
-        dark: theme("dark")?,
-    })
-}
+/// Runs each time a family is shown, right before its theme is set: the app writes the terminal's colors from it.
+pub struct OnShow(pub fn(&Family, &mut App));
+
+impl gpui::Global for OnShow {}
 
 /// One theme of family `key` as JSON, with the accent preset and text sizes of `s` written in.
 pub fn adjusted(key: &str, s: &AppearanceSettings, dark: bool) -> Value {
@@ -349,7 +333,7 @@ pub fn adjusted(key: &str, s: &AppearanceSettings, dark: bool) -> Value {
 }
 
 /// Writes the text sizes, the mode's code colors and, when set, the accent preset into one theme of a family file.
-pub(crate) fn adjust(theme: &mut Value, s: &AppearanceSettings, dark: bool) {
+pub fn adjust(theme: &mut Value, s: &AppearanceSettings, dark: bool) {
     // A theme with no `highlight` would keep whatever code colors were applied before, so a dark theme drew code in
     // light-theme colors. Give each mode its own default.
     if theme.get("highlight").is_none() {
@@ -412,7 +396,7 @@ fn luminance(c: Hsla) -> f32 {
 }
 
 /// WCAG contrast ratio between two opaque colors.
-pub(crate) fn ratio(a: Hsla, b: Hsla) -> f32 {
+pub fn ratio(a: Hsla, b: Hsla) -> f32 {
     let (x, y) = (luminance(a), luminance(b));
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }

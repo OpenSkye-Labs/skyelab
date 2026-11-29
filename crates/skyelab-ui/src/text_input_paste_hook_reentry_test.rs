@@ -2,7 +2,7 @@
 //! paste in with `replace` and returns true), as gpui-component's hook can.
 
 use super::text_area_harness::cmd;
-use crate::ui::{self, TextField, TextInput};
+use crate::{self as ui, TextField, TextInput};
 use gpui::{
     App, AppContext as _, ClipboardItem, Context, Entity, Focusable as _, IntoElement,
     ParentElement as _, Render, Styled as _, TestAppContext, Window, div, px,

@@ -14,7 +14,7 @@ pub(super) struct Held {
 }
 
 impl State {
-    pub(in crate::ui::selection) fn select_unit(&mut self, at: Point<Pixels>, clicks: usize) {
+    pub(in crate::selection) fn select_unit(&mut self, at: Point<Pixels>, clicks: usize) {
         let Some(item) = self.hit(at) else {
             return;
         };

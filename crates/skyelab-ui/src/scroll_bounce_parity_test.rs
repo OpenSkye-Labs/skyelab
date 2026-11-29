@@ -50,7 +50,7 @@ impl Host {
         if self.reference {
             gpui_base::ScrollBounce::new(id, state, child).into_any_element()
         } else {
-            crate::ui::ScrollBounce::new(id, state, child).into_any_element()
+            crate::ScrollBounce::new(id, state, child).into_any_element()
         }
     }
 }
@@ -159,7 +159,7 @@ fn run(reference: bool, rows: usize, nested: bool, reduce: bool, script: Script,
     let (_, vcx) = cx.add_window_view({
         let (outer, inner, tops) = (outer.clone(), inner.clone(), tops.clone());
         move |window, cx| {
-            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host {
                 reference,
                 outer,
@@ -184,7 +184,7 @@ fn run(reference: bool, rows: usize, nested: bool, reduce: bool, script: Script,
 }
 
 fn same(rows: usize, nested: bool, reduce: bool, script: Script, cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = run(true, rows, nested, reduce, script, cx);
     let ours = run(false, rows, nested, reduce, script, cx);
     assert_eq!(theirs.len(), ours.len());
@@ -330,7 +330,7 @@ fn a_nested_area_takes_its_own_wheel_on_both(cx: &mut TestAppContext) {
 /// The walk must reach a stretch on macOS (bounce on by default there), or every case above compares two still lists.
 #[gpui::test]
 fn gpui_base_s_bounce_stretches_in_the_harness(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = run(true, 40, false, false, pull_top, cx);
     let moved = theirs.iter().any(|l| !l.contains("shift 0.0000"));
     assert_eq!(moved, cfg!(target_os = "macos"), "stretched: {theirs:#?}");

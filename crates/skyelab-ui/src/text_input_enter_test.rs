@@ -2,7 +2,7 @@
 //! and still reaches an ancestor's binding (a dialog's confirm); Escape is the ancestor's, after an IME composition.
 
 use super::text_input_harness::{ParentEnter, ParentEscape, cmd, events, focused, input, value};
-use crate::ui::TextInputEvent;
+use crate::TextInputEvent;
 use gpui::{EntityInputHandler as _, KeyBinding, TestAppContext};
 
 #[gpui::test]

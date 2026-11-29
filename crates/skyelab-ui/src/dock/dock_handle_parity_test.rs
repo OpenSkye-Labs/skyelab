@@ -19,7 +19,7 @@ struct Case {
 
 impl Render for Case {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+        window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
         let Case { axis, edge, base } = *self;
         let band = if base {
             let edge = match edge {

@@ -1,6 +1,6 @@
 //! Review proof: a dialog that is fading out must not take clicks.
 use super::dialog_test::{tree, window};
-use crate::ui::{self, Button};
+use crate::{self as ui, Button};
 use gpui::{Modifiers, ParentElement as _, TestAppContext, accesskit, px};
 use std::cell::Cell;
 use std::rc::Rc;

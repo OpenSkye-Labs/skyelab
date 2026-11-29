@@ -5,8 +5,8 @@
 //! that isn't in front (no in-app toast).
 
 use super::{Button, HEADER_H, META, RADIUS_LG, SkyeIcon, icon_button, motion};
-use crate::ui::ActiveTheme as _;
-use crate::ui::{Icon, h_flex, v_flex};
+use crate::ActiveTheme as _;
+use crate::{Icon, h_flex, v_flex};
 use gpui::{
     Animation, AnimationExt as _, AnyWindowHandle, App, AppContext as _, Context, Entity,
     FontWeight, Global, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
@@ -381,7 +381,7 @@ pub fn layer(window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
 }
 
 /// The messages shown in `window`, newest last (tests).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn shown(window: &Window, cx: &App) -> Vec<SharedString> {
     cx.try_global::<Layers>()
         .and_then(|l| l.0.get(&window.window_handle().window_id()))

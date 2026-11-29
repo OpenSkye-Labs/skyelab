@@ -1,4 +1,4 @@
-use crate::ui::{self, SkyeIcon};
+use crate::{self as ui, SkyeIcon};
 use gpui::{
     Context, Entity, InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Render,
     Styled as _, TestAppContext, Window, div, px,

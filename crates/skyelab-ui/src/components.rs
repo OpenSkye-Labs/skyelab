@@ -2,8 +2,8 @@
 //! badges, pills, dots, section headers, empty states, rows, headers, key hints, settings groups.
 
 use super::{BODY, HEADER_H, META, PAGE, RADIUS_MD, RADIUS_SM, ROW_H, SECTION};
-use crate::ui::{ActiveTheme as _, Theme};
-use crate::ui::{h_flex, v_flex};
+use crate::{ActiveTheme as _, Theme};
+use crate::{h_flex, v_flex};
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, Hsla, IntoElement, SharedString, Stateful, Window,
     div, prelude::*, px,
@@ -137,7 +137,7 @@ impl RenderOnce for Pill {
             .text_color(fg)
             .map(|d| match (self.icon, self.color) {
                 (Some(i), c) => d.child(
-                    crate::ui::Icon::new(i)
+                    crate::Icon::new(i)
                         .size(px(12.))
                         .text_color(c.unwrap_or(theme.muted_foreground)),
                 ),

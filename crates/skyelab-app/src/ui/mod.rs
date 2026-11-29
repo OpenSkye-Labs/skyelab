@@ -1,0 +1,60 @@
+//! The app's side of SkyeLab's UI kit (`crates/skyelab-ui`): the kit is re-exported here, so app code keeps its
+//! `crate::ui::` paths, plus the pieces that name app code (the UI Gallery, the terminal's theme colors) and their tests.
+
+pub use skyelab_ui::*;
+
+pub mod gallery;
+
+/// The kit's theme families, plus the terminal's colors (the kit doesn't depend on skyelab-terminal).
+pub mod themes {
+    use gpui::Hsla;
+    use skyelab_ui::theme_load::parse_color;
+    pub use skyelab_ui::themes::*;
+
+    /// The family's terminal colors: each theme's `terminal.ansi`, 16 hex colors (gpui-component ignores the key).
+    pub fn ansi(f: &Family) -> Option<skyelab_terminal::AnsiColors> {
+        let file: serde_json::Value = serde_json::from_str(f.json).ok()?;
+        let theme = |mode: &str| -> Option<[Hsla; 16]> {
+            let t = file["themes"]
+                .as_array()?
+                .iter()
+                .find(|t| t["mode"] == mode)?;
+            let list = t["terminal.ansi"].as_array()?;
+            let colors: Vec<Hsla> = list
+                .iter()
+                .filter_map(|c| parse_color(c.as_str()?))
+                .collect();
+            colors.try_into().ok()
+        };
+        Some(skyelab_terminal::AnsiColors {
+            light: theme("light")?,
+            dark: theme("dark")?,
+        })
+    }
+}
+
+/// The kit's [`skyelab_ui::install_theme`], with the terminal's colors written each time a family is shown.
+pub fn install_theme(cx: &mut gpui::App) -> anyhow::Result<()> {
+    cx.set_global(themes::OnShow(|f, cx| {
+        // Every family has them (`terminal_colors_test`); a broken file keeps the last family's.
+        if let Some(colors) = themes::ansi(f) {
+            cx.set_global(colors);
+        }
+    }));
+    skyelab_ui::install_theme(cx)
+}
+
+#[cfg(test)]
+mod a11y_audit_test;
+#[cfg(test)]
+mod a11y_test;
+#[cfg(test)]
+mod dialog_keymap_reload_test;
+#[cfg(test)]
+mod gallery_test;
+#[cfg(test)]
+mod os_notification_test;
+#[cfg(test)]
+mod terminal_colors_test;
+#[cfg(test)]
+mod text_input_context_test;

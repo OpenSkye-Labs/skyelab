@@ -3,10 +3,8 @@
 //! handles resize and the bottom one closes its dock, and the tab bar reads right in the a11y tree. Each dock area has
 //! one "…" button unless a test adds the bottom dock, so selectors name one element.
 
-use crate::ui::dock::{
-    self as dock, DockArea, DockLayout, DockPlacement, PanelControl, ToggleZoom,
-};
-use crate::ui::{PopupMenu, PopupMenuItem};
+use crate::dock::{self as dock, DockArea, DockLayout, DockPlacement, PanelControl, ToggleZoom};
+use crate::{PopupMenu, PopupMenuItem};
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     Modifiers, MouseButton, ParentElement as _, Render, Role, Styled as _, TestAppContext,

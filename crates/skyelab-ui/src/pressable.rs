@@ -20,7 +20,7 @@ use std::rc::Rc;
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
-pub(crate) struct Pressable {
+pub struct Pressable {
     id: ElementId,
     base: Stateful<Div>,
     /// The caller's style, kept apart so it refines over ours at render.
@@ -37,7 +37,7 @@ pub(crate) struct Pressable {
 }
 
 impl Pressable {
-    pub(crate) fn new(id: impl Into<ElementId>) -> Self {
+    pub fn new(id: impl Into<ElementId>) -> Self {
         let id = id.into();
         Self {
             base: div().id(id.clone()),
@@ -56,39 +56,36 @@ impl Pressable {
     }
 
     /// Ignores pointer and keyboard activation and leaves the Tab order (focus it holds stays until it moves).
-    pub(crate) fn disabled(mut self, disabled: bool) -> Self {
+    pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
     /// Whether Tab stops on it (on by default).
-    pub(crate) fn tab_stop(mut self, tab_stop: bool) -> Self {
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
         self.tab_stop = tab_stop;
         self
     }
 
     /// The accessibility role, Button by default.
-    pub(crate) fn role(mut self, role: Role) -> Self {
+    pub fn role(mut self, role: Role) -> Self {
         self.role = Some(role);
         self
     }
 
-    pub(crate) fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// Tracks the caller's focus handle instead of one keyed under its id.
-    pub(crate) fn track_focus(mut self, focus: &FocusHandle) -> Self {
+    pub fn track_focus(mut self, focus: &FocusHandle) -> Self {
         self.focus = Some(focus.clone());
         self
     }
 
     /// Runs on a left click, Enter or Space (on key-up), and an accessibility press; never while disabled.
-    pub(crate) fn on_click(
-        mut self,
-        f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
         self
     }

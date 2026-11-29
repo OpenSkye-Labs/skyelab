@@ -285,7 +285,7 @@ impl LineMap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::text_edit::Intent;
+    use crate::text_edit::Intent;
 
     /// Every character 1 px wide, a tab to the next multiple of 4 from the range's start.
     struct Fixed;
@@ -377,7 +377,7 @@ mod tests {
         assert_eq!(map.line_of_row(2), (4, 0));
         assert_eq!(map.row_of(6), 0, "inside the fold: the header's row");
         assert_eq!(map.row_of(17), 1);
-        b.replace(18..18, "x\ny", crate::ui::text_edit::Intent::Atomic);
+        b.replace(18..18, "x\ny", crate::text_edit::Intent::Atomic);
         map.sync(&b, px(6.), false, &mut Fixed);
         assert_eq!(
             map.total_rows(),

@@ -4,8 +4,8 @@
 
 use super::text_input::DISABLED_TEXT;
 use super::{DISABLED_OPACITY, Icon, Size, SkyeIcon, TextInput};
-use crate::ui::ActiveTheme as _;
-use crate::ui::h_flex;
+use crate::ActiveTheme as _;
+use crate::h_flex;
 use gpui::{
     AnyElement, App, Div, Entity, Focusable as _, IntoElement, ParentElement as _, Pixels,
     RenderOnce, Role, SharedString, Styled as _, Window, div, prelude::*, px, rems,
@@ -226,7 +226,7 @@ impl RenderOnce for TextField {
             .text_size(size.text())
             .when(disabled, |d| d.opacity(DISABLED_OPACITY))
             .child(line);
-        crate::settings::scroll::track_focused(focused, field).into_any_element()
+        crate::focus_scroll::track_focused(focused, field).into_any_element()
     }
 }
 
@@ -305,5 +305,5 @@ fn area_frame(
             )
         })
         .child(state);
-    crate::settings::scroll::track_focused(focused, field)
+    crate::focus_scroll::track_focused(focused, field)
 }

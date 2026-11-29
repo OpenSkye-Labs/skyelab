@@ -3,7 +3,7 @@
 //! (gpui-component's `Textarea`), drawn at the app's 14 px rem at the window's top left, so the same window point
 //! means the same place in both. A parent around it counts the keys and wheel turns that reach it.
 
-use crate::ui::{self, Size, TextField, TextInput, TextInputEvent};
+use crate::{self as ui, Size, TextField, TextInput, TextInputEvent};
 use gpui::{
     AnyElement, AppContext as _, Bounds, Context, Entity, EntityInputHandler as _, Focusable as _,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Pixels, Render,

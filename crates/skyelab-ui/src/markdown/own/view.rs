@@ -18,7 +18,7 @@ pub(super) type TableActionsFn = Arc<dyn Fn(&TableData, &mut Window, &mut App) -
 
 /// What the view gave the state this frame.
 #[derive(Clone, Default)]
-pub(crate) struct Hooks {
+pub struct Hooks {
     pub renderers: Vec<(String, RenderFn)>,
     pub code_actions: Option<CodeActionsFn>,
     pub table_actions: Option<TableActionsFn>,

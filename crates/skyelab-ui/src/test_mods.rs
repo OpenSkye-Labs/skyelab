@@ -1,10 +1,6 @@
 // The kit's test modules, kept out of mod.rs (its size cap); pulled in with include!, so they stay children of `ui`.
 
 #[cfg(test)]
-mod a11y_audit_test;
-#[cfg(test)]
-mod a11y_test;
-#[cfg(test)]
 mod button_test;
 #[cfg(test)]
 mod contrast_test;
@@ -14,8 +10,6 @@ mod dialog_close_test;
 mod dialog_fade_click_test;
 #[cfg(test)]
 mod dialog_focus_test;
-#[cfg(test)]
-mod dialog_keymap_reload_test;
 #[cfg(test)]
 mod dialog_look_test;
 #[cfg(test)]
@@ -30,8 +24,6 @@ mod dialog_title_strip_test;
 mod dropdown_keys_test;
 #[cfg(test)]
 mod leftovers_parity_test;
-#[cfg(test)]
-mod gallery_test;
 #[cfg(test)]
 mod icon_layout_test;
 #[cfg(test)]
@@ -56,8 +48,6 @@ mod popover_follow_test;
 mod popover_test;
 #[cfg(test)]
 mod pressable_parity_test;
-#[cfg(test)]
-mod terminal_colors_test;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -102,8 +92,6 @@ mod text_input_a11y_test;
 mod text_input_blink_test;
 #[cfg(test)]
 mod text_input_clipboard_test;
-#[cfg(test)]
-mod text_input_context_test;
 #[cfg(test)]
 mod text_input_enter_test;
 #[cfg(test)]
@@ -154,8 +142,6 @@ mod command_list_pick_test;
 mod command_list_regress_test;
 #[cfg(test)]
 mod command_list_test;
-#[cfg(test)]
-mod os_notification_test;
 #[cfg(test)]
 mod small_pieces_parity_test;
 #[cfg(test)]

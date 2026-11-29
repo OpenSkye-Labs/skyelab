@@ -5,7 +5,7 @@ use super::wheel::SidewaysWheel;
 use super::{
     ClosePanel, PanelControl, TabGroupContext, TabGroupRenderer, ToggleZoom, zoom_control,
 };
-use crate::ui::{
+use crate::{
     A11yScrollArea as _, ActiveTheme as _, Button, Icon, PopupMenuItem, SkyeIcon, TabList, h_flex,
 };
 use gpui::{
@@ -376,7 +376,7 @@ impl TabGroupRenderer for Tabs {
             .a11y_scroll_area()
             .overflow_x_hidden()
             .flex_1()
-            .child(crate::ui::cached_view(
+            .child(crate::cached_view(
                 panel,
                 StyleRefinement::default().absolute().size_full(),
                 window,

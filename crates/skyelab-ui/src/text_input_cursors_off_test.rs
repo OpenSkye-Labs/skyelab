@@ -3,7 +3,7 @@
 //! Alt-click is a plain click and an Alt-Shift drag a plain drag.
 
 use super::code_editor_cursor_steps::add_key;
-use crate::ui::{self, TextField, TextInput};
+use crate::{self as ui, TextField, TextInput};
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
     KeyBinding, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,

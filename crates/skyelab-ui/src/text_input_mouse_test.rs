@@ -2,7 +2,7 @@
 //! drag, shift-click, double and triple click) and the right-click menu, by simulated mouse events.
 
 use super::text_input_harness::{events, focused, range_bounds, selection, value};
-use crate::ui::TextInputEvent;
+use crate::TextInputEvent;
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
     TestAppContext, VisualTestContext, point,

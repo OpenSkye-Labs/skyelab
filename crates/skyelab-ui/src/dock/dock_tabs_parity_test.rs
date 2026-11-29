@@ -157,7 +157,7 @@ fn draw<'a>(reference: bool, spec: Spec, cx: &'a mut TestAppContext) -> Drawn<'a
     let (cover, reached) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
     let mut built = None;
     let (host, vcx) = cx.add_window_view(|window, cx| {
-        window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+        window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
         let area = cx.new(|cx| {
             let skin = Skin::new(cx);
             let renderer: Rc<dyn DockAreaRenderer> = if reference {
@@ -292,7 +292,7 @@ impl Drawn<'_> {
 
     fn press(&mut self, key: &str) {
         if key == "tab" {
-            crate::ui::tab_list_test::tab(self.vcx, true);
+            crate::tab_list_test::tab(self.vcx, true);
             return;
         }
         let stroke = self.vcx.update(|_, cx| {
@@ -368,7 +368,7 @@ fn scroll_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, V
 
 #[gpui::test]
 fn our_tab_bar_draws_and_scrolls_like_main_s(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = scroll_walk(true, cx);
     let ours = scroll_walk(false, cx);
     assert!(
@@ -428,7 +428,7 @@ fn key_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(Option<String>, us
 
 #[gpui::test]
 fn our_tab_bar_takes_keys_like_main_s(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = key_walk(true, cx);
     let ours = key_walk(false, cx);
     assert_eq!(
@@ -474,7 +474,7 @@ fn render_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(String, Vec<u64
 
 #[gpui::test]
 fn our_tab_bar_renders_no_panel_more_than_main_s(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = render_walk(true, cx);
     let ours = render_walk(false, cx);
     for ((step, t), (_, o)) in theirs.iter().zip(&ours) {

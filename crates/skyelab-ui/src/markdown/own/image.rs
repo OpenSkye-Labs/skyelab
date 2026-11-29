@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 /// `data:` images decoded once, by URL; those a frame didn't draw are dropped after it.
 #[derive(Default)]
-pub(crate) struct ImageCache {
+pub struct ImageCache {
     decoded: HashMap<String, Option<Arc<Image>>>,
     used: HashSet<String>,
 }

@@ -171,7 +171,7 @@ impl TextInput {
     }
 
     /// A text area's (min, max) rows.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn rows(&self) -> (usize, usize) {
         self.area
             .as_ref()
@@ -179,7 +179,7 @@ impl TextInput {
     }
 
     /// The size its `TextField` drew it at.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn drawn_size(&self) -> Size {
         self.frame.size
     }
@@ -230,7 +230,7 @@ impl TextInput {
         cx.notify();
     }
 
-    #[cfg(all(test, unix))]
+    #[cfg(all(any(test, feature = "test-support"), unix))]
     pub fn placeholder_text(&self) -> SharedString {
         self.placeholder.clone()
     }
@@ -281,7 +281,7 @@ impl TextInput {
     }
 
     /// Where the text shows, in the last frame.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn text_bounds(&self) -> Option<Bounds<Pixels>> {
         match &self.area {
             Some(area) => area.lines.as_ref().map(|l| l.bounds),
@@ -301,7 +301,7 @@ impl TextInput {
     }
 
     /// The caret's place in the last frame, if it had one.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn caret_bounds(&self) -> Option<Bounds<Pixels>> {
         if let Some(area) = &self.area {
             return area.lines.as_ref()?.caret;
@@ -396,7 +396,7 @@ impl TextInput {
             }
         }
         let disabled = self.is_disabled();
-        let exposed = window.is_a11y_active() || cfg!(test);
+        let exposed = window.is_a11y_active() || cfg!(any(test, feature = "test-support"));
         let runs = window
             .is_a11y_active()
             .then(|| text_input_a11y::runs_of(self, window.scale_factor()));

@@ -3,7 +3,7 @@
 //! and read-only, and an accessibility `SetValue` is an undoable edit that emits `Change`, refused while read-only.
 
 use super::code_editor_harness::{Engine, Spec, cmd, events, open, ours, value};
-use crate::ui::TextInputEvent;
+use crate::TextInputEvent;
 use gpui::{Role, TestAppContext};
 use gpui_base::test_support::snapshots;
 

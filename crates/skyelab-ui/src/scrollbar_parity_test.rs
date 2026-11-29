@@ -2,7 +2,7 @@
 //! Each side runs the same walk in its own window (one pointer each); after every step the motion settles and the
 //! painted quads and the list offset must be the same. Theirs fades on wall time, so a settle sleeps for real too.
 
-use crate::ui::ScrollbarMode;
+use crate::ScrollbarMode;
 use gpui::{
     Context, InteractiveElement as _, IntoElement, ListAlignment, ListState,
     Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent,
@@ -39,8 +39,8 @@ impl Render for Host {
             (true, true) => gpui_base::Scrollbar::vertical(&self.list)
                 .viewport_from_layout()
                 .into_any_element(),
-            (false, false) => crate::ui::Scrollbar::vertical(&self.list).into_any_element(),
-            (false, true) => crate::ui::Scrollbar::vertical(&self.list)
+            (false, false) => crate::Scrollbar::vertical(&self.list).into_any_element(),
+            (false, true) => crate::Scrollbar::vertical(&self.list)
                 .viewport_from_layout()
                 .into_any_element(),
         };
@@ -200,7 +200,7 @@ fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
             mode,
             ..Default::default()
         };
-        crate::ui::themes::set(s, cx).detach();
+        crate::themes::set(s, cx).detach();
         gpui_component::Theme::set_scrollbar_mode(
             match w.mode {
                 ScrollbarMode::Scrolling => gpui_component::scroll::ScrollbarMode::Scrolling,
@@ -209,13 +209,13 @@ fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
             },
             cx,
         );
-        crate::ui::set_scrollbar_mode(w.mode, cx);
+        crate::set_scrollbar_mode(w.mode, cx);
     });
     let list = ListState::new(w.rows, ListAlignment::Top, px(1000.));
     let (host, vcx) = cx.add_window_view({
         let list = list.clone();
         move |window, cx| {
-            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host {
                 reference,
                 list,
@@ -313,7 +313,7 @@ fn same(
     w: Walk,
     cx: &mut TestAppContext,
 ) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = walk(true, w, cx);
     let ours = walk(false, w, cx);
     assert_eq!(theirs.len(), ours.len());

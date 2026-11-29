@@ -3,7 +3,7 @@
 //! chat or its owner window closes). The move runs after the old window is gone, as `thread_window::attach` does.
 
 use super::text_area_harness::cmd;
-use crate::ui::{self, TextContent, TextField, TextInput, TextInputEvent, Token};
+use crate::{self as ui, TextContent, TextField, TextInput, TextInputEvent, Token};
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, IntoElement, ParentElement as _, Render,
     Styled as _, Subscription, TestAppContext, Window, div, px,

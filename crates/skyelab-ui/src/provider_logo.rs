@@ -1,7 +1,7 @@
 //! The providers' own logos, drawn as images in their official colors: never a tinted icon, never recolored or faded
 //! (docs/design/third-party-marks.md). An account's color goes in a badge beside the logo, never on it.
 
-use crate::ui::ActiveTheme as _;
+use crate::ActiveTheme as _;
 use gpui::{App, Pixels, Styled as _, img};
 use skyelab_core::Provider;
 
@@ -26,12 +26,12 @@ pub(super) const PATHS: &[&str] = &[
 
 pub(super) fn bytes(path: &str) -> Option<&'static [u8]> {
     match path {
-        CLAUDE => Some(include_bytes!("../../icons/brand/claude.svg")),
-        OPENAI_BLACK => Some(include_bytes!("../../icons/brand/openai-black.svg")),
-        OPENAI_WHITE => Some(include_bytes!("../../icons/brand/openai-white.svg")),
-        CURSOR_BLACK => Some(include_bytes!("../../icons/brand/cursor-black.svg")),
-        CURSOR_WHITE => Some(include_bytes!("../../icons/brand/cursor-white.svg")),
-        ANTIGRAVITY => Some(include_bytes!("../../icons/brand/antigravity.svg")),
+        CLAUDE => Some(include_bytes!("../icons/brand/claude.svg")),
+        OPENAI_BLACK => Some(include_bytes!("../icons/brand/openai-black.svg")),
+        OPENAI_WHITE => Some(include_bytes!("../icons/brand/openai-white.svg")),
+        CURSOR_BLACK => Some(include_bytes!("../icons/brand/cursor-black.svg")),
+        CURSOR_WHITE => Some(include_bytes!("../icons/brand/cursor-white.svg")),
+        ANTIGRAVITY => Some(include_bytes!("../icons/brand/antigravity.svg")),
         _ => None,
     }
 }

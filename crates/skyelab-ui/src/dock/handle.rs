@@ -2,8 +2,8 @@
 //! hairline at rest and a pill that grows and firms up as the pointer hovers, presses and drags. What a drag resizes
 //! is the skin's (`skin.rs`); the band only starts GPUI's drag and tracks how far the pointer has gone.
 
-use crate::ui::ActiveTheme as _;
-use crate::ui::motion::{FADE_FAST, Transition, ease_out_quad_bezier, transition};
+use crate::ActiveTheme as _;
+use crate::motion::{FADE_FAST, Transition, ease_out_quad_bezier, transition};
 use gpui::{
     AnyElement, App, Axis, Div, ElementId, HitboxBehavior, InteractiveElement as _, IntoElement,
     MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,

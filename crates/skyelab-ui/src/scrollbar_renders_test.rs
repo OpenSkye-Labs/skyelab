@@ -32,8 +32,8 @@ impl Render for Host {
             )
         } else {
             (
-                crate::ui::ScrollBounce::new("b", &self.list, rows).into_any_element(),
-                crate::ui::Scrollbar::vertical(&self.list).into_any_element(),
+                crate::ScrollBounce::new("b", &self.list, rows).into_any_element(),
+                crate::Scrollbar::vertical(&self.list).into_any_element(),
             )
         };
         div().size_full().relative().child(
@@ -63,7 +63,7 @@ fn walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
     let (_, vcx) = cx.add_window_view({
         let list = list.clone();
         move |window, cx| {
-            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host { reference, list }
         }
     });
@@ -123,7 +123,7 @@ fn walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
 
 #[gpui::test]
 fn ours_renders_the_host_no_more_than_gpui_base_s(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let theirs = walk(true, cx);
     let ours = walk(false, cx);
     assert!(theirs.iter().map(|(_, n)| n).sum::<u64>() > 0, "nothing counted: the walk proves nothing");
@@ -137,12 +137,12 @@ fn ours_renders_the_host_no_more_than_gpui_base_s(cx: &mut TestAppContext) {
 /// (the first move, then one trailing redraw).
 #[gpui::test]
 fn a_thumb_drag_redraws_at_most_120_times_a_second(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let list = ListState::new(40, ListAlignment::Top, px(1000.));
     let (_, vcx) = cx.add_window_view({
         let list = list.clone();
         move |window, cx| {
-            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host {
                 reference: false,
                 list,
@@ -179,12 +179,12 @@ fn a_thumb_drag_redraws_at_most_120_times_a_second(cx: &mut TestAppContext) {
 /// hover changes), so a pointer drifting over a list's bar doesn't redraw the whole list per move.
 #[gpui::test]
 fn moves_along_a_shown_bar_redraw_nothing(cx: &mut TestAppContext) {
-    crate::ui::button_test::setup(cx);
+    crate::button_test::setup(cx);
     let list = ListState::new(40, ListAlignment::Top, px(1000.));
     let (_, vcx) = cx.add_window_view({
         let list = list.clone();
         move |window, cx| {
-            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host {
                 reference: false,
                 list,

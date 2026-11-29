@@ -7,8 +7,8 @@
 //! inside it is only its picture (docs/gpui/elements.md).
 
 use super::{DISABLED_OPACITY, META, RADIUS_SM, SkyeIcon};
-use crate::ui::ActiveTheme as _;
-use crate::ui::Icon;
+use crate::ActiveTheme as _;
+use crate::Icon;
 use gpui::{
     App, ClickEvent, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce,
     SharedString, Styled as _, Window, accesskit, div, prelude::*, px,
@@ -57,7 +57,7 @@ impl Toggle {
         let theme = cx.theme();
         let ring = theme.ring;
         if self.decorative {
-            return crate::ui::h_flex()
+            return crate::h_flex()
                 .flex_shrink_0()
                 .justify_start()
                 .gap_2()
@@ -116,7 +116,7 @@ impl Toggle {
             .when_some(self.on_click.filter(|_| interactive), |d, f| {
                 d.on_click(move |_: &ClickEvent, window, cx| f(&!checked, window, cx))
             });
-        crate::settings::scroll::track_button(id, button).into_any_element()
+        crate::focus_scroll::track_button(id, button).into_any_element()
     }
 }
 

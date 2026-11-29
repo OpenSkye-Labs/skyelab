@@ -11,7 +11,7 @@ use gpui_base::TestSupportExt as _;
 
 const ROW_H: Rems = rems(1.625);
 
-pub(crate) fn popover_surface<E: gpui::Styled>(el: E, cx: &gpui::App) -> E {
+pub fn popover_surface<E: gpui::Styled>(el: E, cx: &gpui::App) -> E {
     let theme = cx.theme();
     let ring = hsla(
         theme.foreground.h,

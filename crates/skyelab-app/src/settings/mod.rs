@@ -459,7 +459,7 @@ mod nav;
 mod page;
 mod project_scope;
 pub use page::Section;
-pub(crate) mod scroll;
+pub(crate) use skyelab_ui::focus_scroll as scroll;
 mod source_control;
 mod threads;
 mod visual_replies;

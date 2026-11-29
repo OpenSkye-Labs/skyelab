@@ -81,7 +81,7 @@ impl MarkdownNode {
     }
 
     /// What find and copy see of the block.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn as_text(&self) -> &str {
         &self.0.text
     }

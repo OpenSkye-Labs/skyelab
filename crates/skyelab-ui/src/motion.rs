@@ -103,7 +103,7 @@ pub fn apply_reduce_motion(cx: &mut gpui::App) {
 }
 
 /// Parses `gsettings get org.gnome.desktop.interface enable-animations` output: `"false"` means Reduce Motion is on.
-pub(crate) fn linux_animations_disabled(stdout: &str) -> bool {
+pub fn linux_animations_disabled(stdout: &str) -> bool {
     stdout.trim().eq_ignore_ascii_case("false")
 }
 
@@ -112,7 +112,7 @@ pub(crate) fn linux_animations_disabled(stdout: &str) -> bool {
 /// when returning from System Settings.
 pub fn follow_reduce_motion(cx: &mut gpui::App) {
     // Tests set reduce_motion explicitly: the host machine's setting must not leak in on a window activation.
-    if cfg!(test) {
+    if cfg!(any(test, feature = "test-support")) {
         return;
     }
     if cfg!(target_os = "macos") {

@@ -13,11 +13,11 @@ mod scan;
 use scan::*;
 
 const PRIMITIVE_FILES: &[&str] = &[
-    "ui/button.rs",
-    "ui/choice.rs",
-    "ui/toast.rs",
-    "ui/toggle.rs",
-    "ui/components.rs",
+    "skyelab-ui/src/button.rs",
+    "skyelab-ui/src/choice.rs",
+    "skyelab-ui/src/toast.rs",
+    "skyelab-ui/src/toggle.rs",
+    "skyelab-ui/src/components.rs",
 ];
 
 fn collect_non_test_rs_files(dir: &Path, root: &Path, out: &mut Vec<(String, PathBuf)>) {
@@ -192,6 +192,8 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
     let crates = src_root.join("../..");
     let browser = crates.join("skyelab-browser/src");
     collect_non_test_rs_files(&browser, &crates, &mut files);
+    // So is the kit (`skyelab-ui/src/..`).
+    collect_non_test_rs_files(&crates.join("skyelab-ui/src"), &crates, &mut files);
     files.sort_by(|a, b| a.0.cmp(&b.0));
 
     let mut violations = Vec::new();
@@ -236,7 +238,7 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
         }
 
         // GPUI drops a reused view's a11y nodes from the frame's tree: views are cached only through `ui::cached_view`.
-        if rel != "ui/mod.rs" && !rel.starts_with("skyelab-browser/") {
+        if rel != "skyelab-ui/src/lib.rs" && !rel.starts_with("skyelab-browser/") {
             let mut from = 0;
             while let Some(at) = masked[from..].find(".cached(") {
                 let pos = from + at;
@@ -286,8 +288,11 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
         // page around it, which GPUI scrolls vertically by it. The image viewer pans a picture and holds no controls.
         // The dock's one tab strip scrolls its tabs sideways and registers no area: a vertical page there would scroll
         // the tabs.
-        let dock_strip = |call: &str| rel == "ui/dock/tabs.rs" && call == ".overflow_x_scroll()";
-        if rel == "ui/dock/tabs.rs" && masked.matches(".overflow_x_scroll()").count() > 1 {
+        let dock_strip =
+            |call: &str| rel == "skyelab-ui/src/dock/tabs.rs" && call == ".overflow_x_scroll()";
+        if rel == "skyelab-ui/src/dock/tabs.rs"
+            && masked.matches(".overflow_x_scroll()").count() > 1
+        {
             violations.push(format!("{rel}: only the tab strip may scroll sideways"));
         }
         for call in [".overflow_x_scroll()", ".overflow_scroll()"] {

@@ -19,7 +19,7 @@ actions!(
 );
 
 pub(super) const KEY_CONTEXT: &str = "SkyeMenu";
-pub(crate) const POPUP_PRIORITY: usize = 100;
+pub const POPUP_PRIORITY: usize = 100;
 const _: () = assert!(
     POPUP_PRIORITY > super::dialog_layer::PRIORITY,
     "a menu opened in a dialog paints over it"

@@ -24,7 +24,7 @@ pub fn language(path: &Path) -> String {
 }
 
 /// Whether syntect knows `language` (a code editor offers folds only then, as gpui-component's did).
-pub(crate) fn known(language: &str) -> bool {
+pub fn known(language: &str) -> bool {
     syntax(language).is_some()
 }
 
@@ -41,7 +41,7 @@ pub fn highlight<'a>(language: &str, lines: impl IntoIterator<Item = &'a str>) -
 }
 
 /// As [`highlight`], named by gpui-component's table (the markdown fences' one), as its code editor colored code.
-pub(crate) fn highlight_editor<'a>(
+pub fn highlight_editor<'a>(
     language: &str,
     lines: impl IntoIterator<Item = &'a str>,
 ) -> Vec<Spans> {
@@ -159,7 +159,7 @@ mod tests {
     /// its own colors (the same names as the editor).
     #[test]
     fn diff_rows_and_fences_keep_their_colors_and_the_editor_takes_gpui_component_s() {
-        let theme = crate::ui::HighlightTheme::default(false);
+        let theme = crate::HighlightTheme::default(false);
         for (lang, line, text, diff, editor) in CASES {
             assert_eq!(
                 named(&highlight(lang, [line])[0], line, text),

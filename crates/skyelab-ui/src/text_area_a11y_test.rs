@@ -3,7 +3,7 @@
 
 use super::text_area_harness::{Engine, Spec, events, open, ours};
 use super::text_input_a11y;
-use crate::ui::TextInputEvent;
+use crate::TextInputEvent;
 use gpui::{Role, TestAppContext};
 use gpui_base::test_support::snapshots;
 

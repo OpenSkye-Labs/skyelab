@@ -5,8 +5,8 @@
 
 use super::HEADER_H;
 use super::SkyeIcon;
-use crate::ui::ActiveTheme as _;
-use crate::ui::{Icon, h_flex};
+use crate::ActiveTheme as _;
+use crate::{Icon, h_flex};
 use gpui::{
     App, InteractiveElement, IntoElement, ParentElement as _, Pixels, RenderOnce, Styled as _,
     Window, WindowControlArea, div, prelude::*, px,
@@ -97,7 +97,7 @@ impl RenderOnce for WindowControls {
 }
 
 /// The glyph a caption button draws.
-pub(crate) fn caption_icon(area: WindowControlArea, maximized: bool) -> SkyeIcon {
+pub fn caption_icon(area: WindowControlArea, maximized: bool) -> SkyeIcon {
     match area {
         WindowControlArea::Min => SkyeIcon::WindowMinimize,
         WindowControlArea::Max if maximized => SkyeIcon::WindowRestore,

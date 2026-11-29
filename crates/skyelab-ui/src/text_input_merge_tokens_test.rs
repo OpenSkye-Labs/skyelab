@@ -4,7 +4,7 @@
 //! changes while an input method composes.
 
 use super::text_area_tokens_harness::{Engine, Spec, chips, open, ours, select, value};
-use crate::ui::Token;
+use crate::Token;
 use gpui::{EntityInputHandler as _, TestAppContext};
 
 fn found(text: &str, ranges: &[(usize, usize)]) -> Vec<(std::ops::Range<usize>, Token)> {

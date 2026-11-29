@@ -2,7 +2,7 @@
 //! the way SkyeLab builds every window (`ui::window_root`, 14 px rem), and holds text on our engine (`ours`), on
 //! gpui-base's (`theirs`, the reference until 8g-2), or both.
 
-use crate::ui;
+use crate as ui;
 use gpui::{
     AnyElement, AppContext as _, Bounds, ClipboardItem, Context, FocusHandle,
     InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels,

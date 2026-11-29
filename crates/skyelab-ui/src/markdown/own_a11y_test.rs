@@ -3,7 +3,7 @@
 //! isn't editable), kept until the text changes. The live agent-desktop comparison found ours gave none.
 
 use super::own::TextViewState;
-use crate::ui::text_input_a11y;
+use crate::text_input_a11y;
 use gpui::{AppContext as _, TestAppContext};
 use std::rc::Rc;
 

@@ -4,7 +4,7 @@
 //! `TextInput::accessibility_set_value`, the one function our handler calls (the live check covers the real path).
 
 use super::text_input_a11y;
-use crate::ui::{self, TextField, TextInput, TextInputEvent};
+use crate::{self as ui, TextField, TextInput, TextInputEvent};
 use gpui::{
     AppContext as _, Context, Element as _, Entity, IntoElement, ParentElement as _, Render,
     Styled as _, Subscription, TestAppContext, VisualTestContext, Window, accesskit, div, px,

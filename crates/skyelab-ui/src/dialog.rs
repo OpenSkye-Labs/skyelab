@@ -4,7 +4,7 @@
 
 use super::dialog_layer::DialogLayer;
 use super::{BODY, Button};
-use crate::ui::h_flex;
+use crate::h_flex;
 use gpui::{
     AnyElement, App, Div, FontWeight, IntoElement, ParentElement, Pixels, SharedString,
     StyleRefinement, Styled, Window, div, prelude::*, px,
@@ -144,7 +144,7 @@ pub fn has_active_dialog(window: &mut Window, cx: &mut App) -> bool {
     DialogLayer::of(window, cx).is_some_and(|layer| layer.read(cx).is_open())
 }
 
-pub(super) fn heading(title: SharedString) -> gpui::Stateful<Div> {
+pub fn heading(title: SharedString) -> gpui::Stateful<Div> {
     div()
         .id(SharedString::from(format!("dialog-title:{title}")))
         .role(gpui::accesskit::Role::Heading)

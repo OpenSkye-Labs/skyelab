@@ -3,8 +3,8 @@
 //! text and a chevron on a row that opens a page. The list around it draws the hover and selected background.
 
 use super::{BODY, Kbd, META, SkyeIcon};
-use crate::ui::ActiveTheme as _;
-use crate::ui::{Icon, h_flex, v_flex};
+use crate::ActiveTheme as _;
+use crate::{Icon, h_flex, v_flex};
 use gpui::{
     App, FontWeight, HighlightStyle, IntoElement, ParentElement as _, RenderOnce, SharedString,
     Styled as _, StyledText, Window, div, prelude::*, px,

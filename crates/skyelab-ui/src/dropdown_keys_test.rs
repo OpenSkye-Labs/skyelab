@@ -1,4 +1,4 @@
-use crate::ui::{self, Button, PopupMenuItem};
+use crate::{self as ui, Button, PopupMenuItem};
 use gpui::{
     AppContext as _, Context, IntoElement, ParentElement as _, Render, Role, Styled as _,
     TestAppContext, VisualTestContext, Window, div,

@@ -5,7 +5,7 @@ use super::blocks::{Draw, Key, Opts, gapped};
 use super::flow::{Flow, ImageItem, Item, TextItem};
 use super::text::{Run, Text};
 use super::wrap::slice;
-use crate::ui::{HighlightTheme, syntax::highlight_code};
+use crate::{HighlightTheme, syntax::highlight_code};
 use gpui::{
     AnyElement, App, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _,
     IntoElement, ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle,
@@ -25,7 +25,7 @@ type Styles = Arc<Vec<(Range<usize>, HighlightStyle)>>;
 /// Code blocks colored by our highlighter, by what they hold, so a block is colored once and not every frame; blocks
 /// that left the view are dropped after the frame that last drew them.
 #[derive(Default)]
-pub(crate) struct HighlightCache {
+pub struct HighlightCache {
     colors: Option<Arc<HighlightTheme>>,
     blocks: HashMap<u64, Styles>,
     used: HashSet<u64>,

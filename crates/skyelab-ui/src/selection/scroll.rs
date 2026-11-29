@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// A drag's scrolling: the tick, where it wheels, how fast, and how many ticks moved nothing.
 #[derive(Default)]
-pub(crate) struct Scroll {
+pub struct Scroll {
     task: Option<Task<()>>,
     at: Option<Point<Pixels>>,
     delta: Option<Pixels>,

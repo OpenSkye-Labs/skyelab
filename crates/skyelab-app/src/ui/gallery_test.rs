@@ -5,7 +5,7 @@ use gpui::TestAppContext;
 
 #[gpui::test]
 fn the_gallery_opens_in_its_own_window(cx: &mut TestAppContext) {
-    super::button_test::setup(cx);
+    super::test_support::setup(cx);
     let before = cx.update(|cx| cx.windows().len());
     let handle = cx
         .update(super::gallery::open)
@@ -32,7 +32,7 @@ fn the_gallery_opens_in_its_own_window(cx: &mut TestAppContext) {
 /// The loading button's spinner turns only under the pointer: an open, idle gallery asks for no animation frames.
 #[gpui::test]
 fn the_loading_spinner_turns_only_while_hovered(cx: &mut TestAppContext) {
-    super::button_test::setup(cx);
+    super::test_support::setup(cx);
     let handle = cx
         .update(super::gallery::open)
         .expect("the gallery window opens");

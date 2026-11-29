@@ -1,7 +1,7 @@
 //! The look our markdown draws with, read from our theme: the same values `markdown::engine::install` gives the
 //! engine the tests compare ours with.
 
-use crate::ui::{ActiveTheme as _, HighlightTheme};
+use crate::{ActiveTheme as _, HighlightTheme};
 use gpui::{App, Hsla, Pixels, Rems, Rgba, SharedString, rems, rgb};
 use skyelab_core::markdown::Highlight;
 use std::sync::Arc;

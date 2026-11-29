@@ -1,7 +1,7 @@
 //! Theme families load, and switching one changes the live theme, fonts and density.
 
 use super::themes::{self, ACCENTS, FAMILIES, ratio};
-use crate::ui::ActiveTheme as _;
+use crate::ActiveTheme as _;
 use gpui::{TestAppContext, px};
 use skyelab_core::{AppearanceSettings, ColorMode};
 
@@ -56,10 +56,10 @@ fn every_family_registers_light_and_dark() {
 fn switching_applies_family_mode_accent_sizes_and_density(cx: &mut TestAppContext) {
     setup(cx);
     let before = cx.update(|cx| {
-        crate::ui::themes::set(
+        crate::themes::set(
             skyelab_core::AppearanceSettings {
                 mode: skyelab_core::ColorMode::Dark,
-                ..crate::ui::themes::get(cx)
+                ..crate::themes::get(cx)
             },
             cx,
         )

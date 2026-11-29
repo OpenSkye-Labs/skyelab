@@ -2,7 +2,7 @@
 //! back to what had it before the dialog opened.
 
 use super::dialog_test::{behind_focused, dialogs, open, settle, window};
-use crate::ui;
+use crate as ui;
 use gpui::TestAppContext;
 
 #[gpui::test]

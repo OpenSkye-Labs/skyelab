@@ -5,8 +5,8 @@
 //! backend gives each byte range. It was written by running that backend's own code over the blocks (the plan's
 //! reference spike), because its highlighter is private to it.
 
-use crate::ui::HighlightTheme;
-use crate::ui::highlight_theme::NAMES;
+use crate::HighlightTheme;
+use crate::highlight_theme::NAMES;
 use gpui::HighlightStyle;
 use gpui_component::highlighter::HighlightTheme as TheirTheme;
 use std::ops::Range;
@@ -76,7 +76,7 @@ fn code_blocks_get_gpui_components_colors_in_every_language() {
         };
         for case in &cases {
             assert_eq!(
-                crate::ui::syntax::highlight_code(&case.lang, &case.code, &ours),
+                crate::syntax::highlight_code(&case.lang, &case.code, &ours),
                 theirs(case, &their),
                 "{} (dark {dark})",
                 case.lang
@@ -91,7 +91,7 @@ fn unknown_and_plain_languages_stay_uncolored() {
     // `shell` too: gpui-component's syntect lookup doesn't know it (the reference spike).
     for lang in ["", "text", "plain", "shell", "no-such-language"] {
         assert!(
-            crate::ui::syntax::highlight_code(lang, "let x = 1;", &theme).is_empty(),
+            crate::syntax::highlight_code(lang, "let x = 1;", &theme).is_empty(),
             "{lang:?}"
         );
     }

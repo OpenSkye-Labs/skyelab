@@ -41,7 +41,7 @@ pub(super) fn pick(file: &Value, dark: bool) -> anyhow::Result<&Value> {
 }
 
 /// `#rgb`, `#rrggbb` or `#rrggbbaa`.
-pub(crate) fn parse_color(s: &str) -> Option<Hsla> {
+pub fn parse_color(s: &str) -> Option<Hsla> {
     let hex = s.strip_prefix('#')?;
     if !matches!(hex.len(), 3 | 6 | 8) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
@@ -170,14 +170,14 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
     })
 }
 
-pub(crate) fn lighten(c: Hsla, by: f32) -> Hsla {
+pub fn lighten(c: Hsla, by: f32) -> Hsla {
     Hsla {
         l: c.l * (1.0 + by.clamp(0., 1.)),
         ..c
     }
 }
 
-pub(crate) fn darken(c: Hsla, by: f32) -> Hsla {
+pub fn darken(c: Hsla, by: f32) -> Hsla {
     Hsla {
         l: c.l * (1.0 - by.clamp(0., 1.)),
         ..c
@@ -185,7 +185,7 @@ pub(crate) fn darken(c: Hsla, by: f32) -> Hsla {
 }
 
 /// `#RRGGBB`, or `#RRGGBBAA` when not opaque.
-pub(crate) fn to_hex(c: Hsla) -> String {
+pub fn to_hex(c: Hsla) -> String {
     let rgb = c.to_rgb();
     let byte = |v: f32| (v * 255.) as u32;
     if rgb.a < 1. {

@@ -4,8 +4,8 @@
 //! [`super::PopupMenu`] from it.
 
 use super::{DISABLED_OPACITY, Kbd, Size, SkyeIcon, Tooltip};
-use crate::ui::ActiveTheme as _;
-use crate::ui::Icon;
+use crate::ActiveTheme as _;
+use crate::Icon;
 use gpui::{
     Action, AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, Interactivity, IntoElement,
     ParentElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
@@ -20,7 +20,7 @@ gpui::actions!(skye_button_test, [A11yPress]);
 #[path = "button_colors.rs"]
 mod variant_colors;
 pub use variant_colors::Variant;
-pub(crate) use variant_colors::colors;
+pub use variant_colors::colors;
 
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type ActionRef = (Rc<dyn Action>, Option<SharedString>);
@@ -476,7 +476,7 @@ impl RenderOnce for Button {
                     })
                 },
             );
-        crate::settings::scroll::track_button(self.id, button).focus(dropdown_focus)
+        crate::focus_scroll::track_button(self.id, button).focus(dropdown_focus)
     }
 }
 

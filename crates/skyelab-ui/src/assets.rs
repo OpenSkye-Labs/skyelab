@@ -37,8 +37,8 @@ impl gpui::AssetSource for AppAssets {
         let resolved = native_icon.map(SkyeIcon::path);
         let path = resolved.as_deref().unwrap_or(path);
         let bytes: &'static [u8] = match path {
-            BRAND_MARK => include_bytes!("../../icons/mark.svg"),
-            PEEK_MARK => include_bytes!("../../icons/peek.svg"),
+            BRAND_MARK => include_bytes!("../icons/mark.svg"),
+            PEEK_MARK => include_bytes!("../icons/peek.svg"),
             _ => match icons::bytes(path).or_else(|| provider_logo::bytes(path)) {
                 Some(bytes) => bytes,
                 None => return gpui_kit_assets::Assets.load(path),

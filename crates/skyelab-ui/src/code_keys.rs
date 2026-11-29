@@ -19,7 +19,7 @@ const CONTEXT: &str = "SkyeTextInput && code";
 pub(super) const TAB: &str = "  ";
 
 /// The keys on macOS (`mac`) or elsewhere; bound after the text area's, so they win in a code editor.
-pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
+pub fn bindings(mac: bool) -> Vec<KeyBinding> {
     let (indent, outdent) = if mac {
         ("cmd-]", "cmd-[")
     } else {

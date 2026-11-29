@@ -13,7 +13,7 @@ use std::{
     rc::{Rc, Weak},
 };
 
-pub(crate) type Area = Rc<Cell<Option<Bounds<Pixels>>>>;
+pub type Area = Rc<Cell<Option<Bounds<Pixels>>>>;
 type WeakArea = Weak<Cell<Option<Bounds<Pixels>>>>;
 
 thread_local! {
@@ -28,9 +28,9 @@ const MARGIN: Pixels = px(8.);
 
 /// Where a control was last drawn and the clip it was drawn in (its own included, so only its visible part).
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Seen {
-    pub(crate) bounds: Bounds<Pixels>,
-    pub(crate) clip: Bounds<Pixels>,
+pub struct Seen {
+    pub bounds: Bounds<Pixels>,
+    pub clip: Bounds<Pixels>,
 }
 
 /// A scroll container whose controls can be scrolled into view. Put it right after `.overflow_*_scroll()` (the audit
@@ -72,10 +72,7 @@ impl<E: StatefulInteractiveElement + ParentElement> A11yScrollArea for E {}
 /// The child that records a scroll container's visible rect into `area`. Absolute with no insets and no size, it sits
 /// at the start of the content box, so it adds no scroll range; inside the container, the content mask is the part of
 /// the container on screen whatever the scroll offset.
-pub(crate) fn area_recorder(
-    area: Area,
-    then: impl FnOnce(&mut gpui::Window) + 'static,
-) -> Canvas<()> {
+pub fn area_recorder(area: Area, then: impl FnOnce(&mut gpui::Window) + 'static) -> Canvas<()> {
     canvas(
         move |_, window, _| {
             let shown = window.content_mask().bounds;
@@ -89,7 +86,7 @@ pub(crate) fn area_recorder(
 }
 
 /// Adds the recorder and the `ScrollIntoView` handler to a control.
-pub(crate) fn scrolls_into_view<E: StatefulInteractiveElement + ParentElement>(el: E) -> E {
+pub fn scrolls_into_view<E: StatefulInteractiveElement + ParentElement>(el: E) -> E {
     let seen: Rc<Cell<Option<Seen>>> = Rc::default();
     let record = seen.clone();
     el.child(
@@ -124,7 +121,7 @@ pub(crate) fn scrolls_into_view<E: StatefulInteractiveElement + ParentElement>(e
 }
 
 /// The wheel event that brings `target` into the scroll area holding it, if it isn't in view already.
-pub(crate) fn scroll_for(target: Seen, areas: &[Bounds<Pixels>]) -> Option<ScrollEvent> {
+pub fn scroll_for(target: Seen, areas: &[Bounds<Pixels>]) -> Option<ScrollEvent> {
     let clip = area_for(target, areas)?;
     wheel_toward(target.bounds, clip)
 }
@@ -132,7 +129,7 @@ pub(crate) fn scroll_for(target: Seen, areas: &[Bounds<Pixels>]) -> Option<Scrol
 /// The scroll area holding a control: the frontmost (last drawn) one spanning the control's clip horizontally. The
 /// clip is every ancestor's clip intersected, so it lies within the area's columns even when the control is scrolled
 /// fully away (only its height goes to zero); a narrower box over the same column (a popover) can't hold it.
-pub(crate) fn area_for(target: Seen, areas: &[Bounds<Pixels>]) -> Option<Bounds<Pixels>> {
+pub fn area_for(target: Seen, areas: &[Bounds<Pixels>]) -> Option<Bounds<Pixels>> {
     let (lo, hi) = (target.clip.left(), target.clip.right());
     let slack = px(0.5);
     areas
@@ -142,7 +139,7 @@ pub(crate) fn area_for(target: Seen, areas: &[Bounds<Pixels>]) -> Option<Bounds<
 }
 
 /// The vertical wheel event that brings `bounds` inside `clip`, or `None` when it already is.
-pub(crate) fn wheel_toward(bounds: Bounds<Pixels>, clip: Bounds<Pixels>) -> Option<ScrollEvent> {
+pub fn wheel_toward(bounds: Bounds<Pixels>, clip: Bounds<Pixels>) -> Option<ScrollEvent> {
     if !has_room(clip) {
         return None;
     }

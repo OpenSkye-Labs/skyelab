@@ -1,7 +1,7 @@
 //! Pressing a Checkbox keeps the text field being typed in focused, as a button press does.
 
 use super::Checkbox;
-use crate::ui::{TextField, TextInput};
+use crate::{TextField, TextInput};
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
     IntoElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, Window, div,

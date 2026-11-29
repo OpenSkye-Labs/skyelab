@@ -2,7 +2,7 @@
 //! measured on gpui-base's engine at planning (main `8147abe11`), so the engine swap changes none of them. Resizes and
 //! events are in `dock_engine_resize_test.rs`.
 
-use crate::ui::dock::{
+use crate::dock::{
     self as dock, BasePanel, ClosePanel, DockArea, DockEvent, DockLayout, DockPlacement,
     PanelControl, ToggleZoom,
 };
@@ -232,7 +232,7 @@ pub(super) fn rig(cx: &mut TestAppContext) -> Rig<'_> {
     super::super::button_test::setup(cx);
     let mut built = None;
     let (_host, vcx) = cx.add_window_view(|window, cx| {
-        window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+        window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
         let area = cx
             .new(|cx| DockArea::new("engine-test", window, cx).with_renderer(dock::Skin::new(cx)));
         built = Some(area.clone());

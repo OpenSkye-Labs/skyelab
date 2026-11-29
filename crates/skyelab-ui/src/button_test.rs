@@ -1,5 +1,5 @@
 use super::{Button, Size, Variant, icon_button};
-use crate::ui::{TextField, TextInput};
+use crate::{TextField, TextInput};
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
     Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window,
@@ -7,13 +7,7 @@ use gpui::{
 };
 use std::{cell::Cell, rc::Rc};
 
-pub(super) fn setup(cx: &mut TestAppContext) {
-    cx.update(|cx| {
-        gpui_component::init(cx);
-        super::install_theme(cx).expect("the bundled themes parse");
-        super::bind_keys(cx);
-    });
-}
+pub(super) use super::test_support::setup;
 
 const SELECTORS: [&str; 18] = [
     "v0s0", "v0s1", "v0s2", "v1s0", "v1s1", "v1s2", "v2s0", "v2s1", "v2s2", "v3s0", "v3s1", "v3s2",

@@ -17,7 +17,7 @@ pub struct WindowRoot {
 
 impl WindowRoot {
     /// What the window shows, under our layers.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn content(&self) -> &AnyView {
         &self.content
     }

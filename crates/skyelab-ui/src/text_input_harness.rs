@@ -2,7 +2,7 @@
 //! acceptance tests type into. One `ui::TextField` over a `ui::TextInput`, drawn at the app's 14 px rem, with every
 //! event the input emits recorded and the parent's renders counted.
 
-use crate::ui::{self, TextField, TextInput, TextInputEvent};
+use crate::{self as ui, TextField, TextInput, TextInputEvent};
 use gpui::{
     AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Render, Styled as _, Subscription, TestAppContext,

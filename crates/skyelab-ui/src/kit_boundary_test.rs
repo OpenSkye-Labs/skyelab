@@ -39,9 +39,12 @@ fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
 
 #[test]
 fn dialogs_never_reach_gpui_component() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    // The kit's sources and the app's, reported from the crates folder.
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut hits = Vec::new();
-    scan(&root, &root, &mut hits);
+    for src in ["skyelab-ui/src", "skyelab-app/src"] {
+        scan(&crates.join(src), &crates, &mut hits);
+    }
     assert!(
         hits.is_empty(),
         "gpui-component's dialog is still used:\n{}",

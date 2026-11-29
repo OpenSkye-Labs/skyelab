@@ -5,7 +5,7 @@
 use super::TextInputEvent::Change;
 use super::text_area_tokens_harness::{Engine, Spec, chips, events, open, ours, select, value};
 use super::text_tokens::TokenError;
-use crate::ui::{TextContent, TextInput, Token};
+use crate::{TextContent, TextInput, Token};
 use gpui::TestAppContext;
 
 fn a_rs() -> Token {

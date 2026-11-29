@@ -1,5 +1,5 @@
 use super::{Status, account_color, ago, folder_path, short_path};
-use crate::ui::{ActiveTheme as _, Theme};
+use crate::{ActiveTheme as _, Theme};
 use gpui::TestAppContext;
 use std::path::Path;
 
@@ -135,19 +135,19 @@ fn skyelab_theme_installs_for_both_modes(cx: &mut TestAppContext) {
     let (light, dark) = cx.update(|cx| {
         gpui_component::init(cx);
         super::install_theme(cx).expect("skyelab.json parses and names both themes");
-        crate::ui::themes::set(
+        crate::themes::set(
             skyelab_core::AppearanceSettings {
                 mode: skyelab_core::ColorMode::Light,
-                ..crate::ui::themes::get(cx)
+                ..crate::themes::get(cx)
             },
             cx,
         )
         .detach();
         let light = cx.theme().clone();
-        crate::ui::themes::set(
+        crate::themes::set(
             skyelab_core::AppearanceSettings {
                 mode: skyelab_core::ColorMode::Dark,
-                ..crate::ui::themes::get(cx)
+                ..crate::themes::get(cx)
             },
             cx,
         )

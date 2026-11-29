@@ -11,22 +11,22 @@ mod scroll;
 mod state;
 mod text;
 
-pub(crate) use layer::{DialogTexts, Layer};
+pub use layer::{DialogTexts, Layer};
 pub use text::SelectableText;
 
 use gpui::{
     App, AppContext as _, ClipboardItem, ElementId, Entity, Global, InteractiveElement as _,
     IntoElement, KeyBinding, ParentElement, Styled as _, WeakEntity, Window, WindowId, actions,
 };
-pub(crate) use state::State;
+pub use state::State;
 pub use state::{CopyFn, Picked, Run};
 use std::collections::HashMap;
 
 actions!(selection, [Copy]);
 
-pub(crate) const CONTEXT: &str = "SkyeSelection";
+pub const CONTEXT: &str = "SkyeSelection";
 
-pub(crate) fn bind_keys(cx: &mut App) {
+pub fn bind_keys(cx: &mut App) {
     // ctrl-c on macOS is a terminal's interrupt, never Copy (gpui-base splits it the same way).
     let key = if cfg!(target_os = "macos") {
         "cmd-c"
@@ -41,7 +41,7 @@ struct Windows(HashMap<WindowId, WeakEntity<State>>);
 
 impl Global for Windows {}
 
-pub(crate) fn new_state(window: &Window, cx: &mut App) -> Entity<State> {
+pub fn new_state(window: &Window, cx: &mut App) -> Entity<State> {
     let state = cx.new(|cx| State::new(cx));
     let windows = cx.default_global::<Windows>();
     windows.0.retain(|_, s| s.upgrade().is_some());
@@ -60,7 +60,7 @@ fn state_of(window: &Window, cx: &App) -> Option<Entity<State>> {
 
 /// Where Cmd-C is dispatched from after a press on our text when nothing else in the window has the focus: with no
 /// focus, keys reach only the window's outermost node, outside [`CONTEXT`].
-pub(crate) fn focus_target(state: &Entity<State>, cx: &App) -> impl IntoElement {
+pub fn focus_target(state: &Entity<State>, cx: &App) -> impl IntoElement {
     gpui::div()
         .absolute()
         .size_0()
@@ -88,7 +88,7 @@ pub fn register(
 
 /// A token kept in `key`'s element state: GPUI keeps it through frames that reuse the element's view and drops it
 /// once the element isn't drawn, which is how the selection tells a reused text from a departed one.
-pub(crate) fn drawn_marker(key: &gpui::GlobalElementId, window: &mut Window) -> std::rc::Weak<()> {
+pub fn drawn_marker(key: &gpui::GlobalElementId, window: &mut Window) -> std::rc::Weak<()> {
     window.with_element_state(key, |token: Option<std::rc::Rc<()>>, _| {
         let token = token.unwrap_or_default();
         (std::rc::Rc::downgrade(&token), token)
@@ -200,7 +200,7 @@ fn take_press_from_theirs(window: &mut Window, cx: &mut App) {
     gpui_base::TextSelection::clear(window, cx);
 }
 
-pub(crate) fn copy(window: &mut Window, cx: &mut App) {
+pub fn copy(window: &mut Window, cx: &mut App) {
     let text = selected_text(window, cx).trim().to_string();
     if text.is_empty() {
         return cx.propagate();

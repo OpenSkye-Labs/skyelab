@@ -14,7 +14,7 @@ actions!(code_editor, [AddCursorAbove, AddCursorBelow]);
 const CONTEXT: &str = "SkyeTextInput && code";
 
 /// This OS's add-cursor keys (above, below), as gpui-base binds them (`input/base/state.rs:242-252`).
-pub(crate) fn add_cursor_keys() -> (&'static str, &'static str) {
+pub fn add_cursor_keys() -> (&'static str, &'static str) {
     if cfg!(target_os = "macos") {
         ("cmd-alt-up", "cmd-alt-down")
     } else if cfg!(target_os = "windows") {
@@ -24,7 +24,7 @@ pub(crate) fn add_cursor_keys() -> (&'static str, &'static str) {
     }
 }
 
-pub(crate) fn bindings() -> Vec<KeyBinding> {
+pub fn bindings() -> Vec<KeyBinding> {
     let (up, down) = add_cursor_keys();
     vec![
         KeyBinding::new(up, AddCursorAbove, Some(CONTEXT)),

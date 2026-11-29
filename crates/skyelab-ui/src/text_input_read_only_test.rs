@@ -167,8 +167,8 @@ fn a_read_only_field_takes_clicks_drags_and_the_programs_content(cx: &mut TestAp
     vcx.simulate_mouse_move(at(200.), Some(MouseButton::Left), Modifiers::none());
     vcx.simulate_mouse_up(at(200.), MouseButton::Left, Modifiers::none());
     assert_eq!(selection(&view, vcx), (0, 5), "a drag selects");
-    let content = crate::ui::TextContent::new("@a b")
-        .with_token(0..2, crate::ui::Token::new("@a"))
+    let content = crate::TextContent::new("@a b")
+        .with_token(0..2, crate::Token::new("@a"))
         .expect("valid");
     input.update_in(vcx, |i, window, cx| i.set_content(content, window, cx));
     assert_eq!(value(&view, vcx), "@a b");

@@ -3,7 +3,7 @@
 //! table in `syntax.rs` until their colors change on purpose.
 
 use super::SYNTAXES;
-use crate::ui::HighlightTheme;
+use crate::HighlightTheme;
 use gpui::HighlightStyle;
 use std::collections::HashMap;
 use std::ops::Range;

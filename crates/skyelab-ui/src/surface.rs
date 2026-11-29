@@ -2,8 +2,8 @@
 //! hairline that splits areas).
 
 use super::RADIUS_LG;
-use crate::ui::ActiveTheme as _;
-use crate::ui::v_flex;
+use crate::ActiveTheme as _;
+use crate::v_flex;
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,
     prelude::*, px,

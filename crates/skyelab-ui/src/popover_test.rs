@@ -1,4 +1,4 @@
-use crate::ui::{self, Button, HoverCard, Popover};
+use crate::{self as ui, Button, HoverCard, Popover};
 use gpui::{
     AppContext as _, Context, InteractiveElement as _, IntoElement, Modifiers, ParentElement as _,
     Point, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,

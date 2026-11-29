@@ -4,7 +4,7 @@
 //! left in a box of the spec's size, so the same window point means the same place in both. A parent around it
 //! counts the keys that reach it.
 
-use crate::ui::{self, CodeEditor, TextInput, TextInputEvent};
+use crate::{self as ui, CodeEditor, TextInput, TextInputEvent};
 use gpui::{
     AnyElement, AppContext as _, Bounds, Context, Entity, EntityInputHandler as _, Focusable as _,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Pixels, Render,

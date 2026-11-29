@@ -4,12 +4,12 @@ use gpui::SharedString;
 macro_rules! icons {
     ($($name:ident => $file:literal,)*) => {
         #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-        pub(crate) enum SkyeIcon {
+        pub enum SkyeIcon {
             $($name,)*
         }
 
         impl SkyeIcon {
-            pub(crate) fn path(self) -> SharedString {
+            pub fn path(self) -> SharedString {
                 match self {
                     $(Self::$name => concat!("icons/skyelab/", $file, ".svg"),)*
                 }.into()
@@ -31,7 +31,7 @@ macro_rules! icons {
         pub(super) fn bytes(path: &str) -> Option<&'static [u8]> {
             match path {
                 $(concat!("icons/skyelab/", $file, ".svg") =>
-                    Some(include_bytes!(concat!("../../icons/ui/", $file, ".svg"))),)*
+                    Some(include_bytes!(concat!("../icons/ui/", $file, ".svg"))),)*
                 _ => None,
             }
         }

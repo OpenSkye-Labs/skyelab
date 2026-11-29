@@ -3,8 +3,8 @@
 //! entity: built only when the pointer rests on the trigger, never per frame.
 
 use super::{Kbd, META, RADIUS_MD};
-use crate::ui::ActiveTheme as _;
-use crate::ui::h_flex;
+use crate::ActiveTheme as _;
+use crate::h_flex;
 use gpui::{
     Action, AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Window, div, prelude::FluentBuilder as _,
@@ -171,11 +171,11 @@ mod tests {
     fn a_tooltip_under_a_new_dialog_hides_and_one_inside_it_shows(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_component::init(cx);
-            crate::ui::install_theme(cx).expect("themes parse");
+            crate::install_theme(cx).expect("themes parse");
         });
         let window = cx.add_window(|window, cx| {
             let view = cx.new(|_| Blank);
-            crate::ui::window_root(view.into(), window, cx)
+            crate::window_root(view.into(), window, cx)
         });
         let cx = gpui::VisualTestContext::from_window(window.into(), cx).into_mut();
         cx.simulate_mouse_move(point(px(20.), px(20.)), None, gpui::Modifiers::none());
@@ -193,7 +193,7 @@ mod tests {
             t
         });
         assert!(!cx.update(|window, cx| before.hidden(window, cx)));
-        cx.update(|window, cx| crate::ui::open_dialog(window, cx, |d, _, _| d.title("PR")));
+        cx.update(|window, cx| crate::open_dialog(window, cx, |d, _, _| d.title("PR")));
         cx.run_until_parked();
         assert!(
             cx.update(|window, cx| before.hidden(window, cx)),
@@ -205,7 +205,7 @@ mod tests {
             !built(cx),
             "a control elsewhere in the dialog keeps its tooltip"
         );
-        cx.update(crate::ui::close_dialog);
+        cx.update(crate::close_dialog);
         cx.run_until_parked();
         assert!(
             !cx.update(|window, cx| before.hidden(window, cx)),

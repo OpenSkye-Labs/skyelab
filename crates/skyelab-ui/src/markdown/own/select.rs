@@ -2,7 +2,7 @@
 //! one item, and its copy is the engine's plain text (`copy.rs`).
 
 use super::blocks::Key;
-use crate::ui::selection::{self, Run};
+use crate::selection::{self, Run};
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, HitboxBehavior,
     InspectorElementId, LayoutId, Pixels, TextLayout, Window,
@@ -13,13 +13,13 @@ use std::rc::Rc;
 
 /// The key a leaf joins the selection under: its own, or for a leaf without a source span (an HTML child) the
 /// address of its node in the parse, which drawing and copy both walk.
-pub(crate) fn leaf_key<T>(key: Option<Key>, node: &T) -> Key {
+pub fn leaf_key<T>(key: Option<Key>, node: &T) -> Key {
     key.unwrap_or((std::ptr::from_ref(node).addr(), usize::MAX))
 }
 
 /// What a reply painted this frame, for its selection.
 #[derive(Default)]
-pub(crate) struct Frame {
+pub struct Frame {
     pub key: Option<GlobalElementId>,
     /// Each run's leaf, where it starts in the leaf's text, and the run.
     pub runs: Vec<(Key, usize, Run)>,
@@ -28,11 +28,11 @@ pub(crate) struct Frame {
     pub customs: Vec<(usize, Bounds<Pixels>)>,
 }
 
-pub(crate) type FrameRef = Rc<RefCell<Frame>>;
+pub type FrameRef = Rc<RefCell<Frame>>;
 
 /// Where a text piece sits in its reply: the frame it joins, its leaf, and its start in the leaf's text.
 #[derive(Clone)]
-pub(crate) struct Pick {
+pub struct Pick {
     pub frame: FrameRef,
     pub leaf: Key,
     pub offset: usize,
@@ -65,14 +65,14 @@ impl Pick {
 }
 
 /// What a [`Mark`] records.
-pub(crate) enum Marked {
+pub enum Marked {
     /// A custom block, by its address in the parse: it has no text, so it is selected whole.
     Custom(usize),
     Cell(Key),
 }
 
 /// Records its child's bounds in the frame before the child lays out its text.
-pub(crate) struct Mark {
+pub struct Mark {
     pub frame: FrameRef,
     pub what: Marked,
     pub child: AnyElement,
@@ -131,10 +131,7 @@ impl Element for Mark {
             let key = self.frame.borrow().key.clone();
             let band = key.and_then(|k| selection::band_of(&k, window, cx));
             if band.is_some_and(|b| selection::covers_block(bounds, b)) {
-                window.paint_quad(gpui::fill(
-                    bounds,
-                    crate::ui::ActiveTheme::theme(cx).selection,
-                ));
+                window.paint_quad(gpui::fill(bounds, crate::ActiveTheme::theme(cx).selection));
             }
         }
         self.child.paint(window, cx);
@@ -142,11 +139,10 @@ impl Element for Mark {
 }
 
 /// Builds a reply's copy from its runs' leaves and its diagrams' bounds.
-pub(crate) type CopyMaker =
-    dyn Fn(&[(Key, usize)], &[(usize, Bounds<Pixels>)]) -> selection::CopyFn;
+pub type CopyMaker = dyn Fn(&[(Key, usize)], &[(usize, Bounds<Pixels>)]) -> selection::CopyFn;
 
 /// A reply's view: clears the frame, lays its text out, then joins the selection as one item.
-pub(crate) struct Register {
+pub struct Register {
     pub id: ElementId,
     pub frame: FrameRef,
     pub copy: Rc<CopyMaker>,

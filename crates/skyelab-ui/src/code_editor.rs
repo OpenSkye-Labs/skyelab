@@ -395,7 +395,7 @@ impl TextInput {
     }
 
     /// The highlight names line `line` is drawn with, by byte range of the line.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn painted_spans(&self, line: usize) -> Vec<(Range<usize>, &'static str)> {
         let text = self.buffer.text();
         let start = super::code_layout::nth_line_start(text, line).unwrap_or(text.len());

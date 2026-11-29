@@ -3,7 +3,7 @@
 //! saves the layout) comes when it did. Every expected value was measured on gpui-base's engine at planning.
 
 use super::dock_engine_test::{RIGHT, Rig, rig};
-use crate::ui::dock::DockPlacement;
+use crate::dock::DockPlacement;
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px};
 
 const LEFT: DockPlacement = DockPlacement::Left;

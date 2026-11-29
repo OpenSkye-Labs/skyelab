@@ -35,22 +35,16 @@ fn record_focused_bounds(bounds: Bounds<Pixels>, window: &Window, cx: &mut App) 
 
 /// Wraps `child` so that when `focused` is true its prepaint bounds are reported to any enclosing [`BodyScroll`].
 /// Transparent to layout, painting, hitboxes, focus order, and accessibility.
-pub(crate) fn track_focused<E: IntoElement>(
-    focused: bool,
-    child: E,
-) -> ReportFocusedBounds<E::Element> {
+pub fn track_focused<E: IntoElement>(focused: bool, child: E) -> ReportFocusedBounds<E::Element> {
     ReportFocusedBounds {
         focused,
         child: child.into_element(),
     }
 }
 
-/// Wraps a [`crate::ui::Pressable`] so it reports its bounds while focused without altering its focus handle scope,
+/// Wraps a [`crate::Pressable`] so it reports its bounds while focused without altering its focus handle scope,
 /// Tab stop behavior, or click semantics.
-pub(crate) fn track_button(
-    id: impl Into<ElementId>,
-    button: crate::ui::Pressable,
-) -> TrackedButton {
+pub fn track_button(id: impl Into<ElementId>, button: crate::Pressable) -> TrackedButton {
     TrackedButton {
         id: id.into(),
         button,
@@ -59,15 +53,15 @@ pub(crate) fn track_button(
 }
 
 #[derive(IntoElement)]
-pub(crate) struct TrackedButton {
+pub struct TrackedButton {
     id: ElementId,
-    button: crate::ui::Pressable,
+    button: crate::Pressable,
     focus: Option<FocusHandle>,
 }
 
 impl TrackedButton {
     /// Tracks `focus` instead of a handle of its own, for a caller that dispatches to its button's handle.
-    pub(crate) fn focus(mut self, focus: Option<FocusHandle>) -> Self {
+    pub fn focus(mut self, focus: Option<FocusHandle>) -> Self {
         self.focus = focus;
         self
     }
@@ -86,7 +80,7 @@ impl RenderOnce for TrackedButton {
     }
 }
 
-pub(crate) struct ReportFocusedBounds<E: Element> {
+pub struct ReportFocusedBounds<E: Element> {
     focused: bool,
     child: E,
 }
@@ -169,28 +163,28 @@ impl<E: Element> Element for ReportFocusedBounds<E> {
 
 /// Scroll state for `settings-body`, auto-scrolling newly focused controls into view.
 #[derive(Clone, Default)]
-pub(crate) struct BodyScroll {
+pub struct BodyScroll {
     handle: ScrollHandle,
     last_focused: Rc<RefCell<Option<FocusHandle>>>,
 }
 
 impl BodyScroll {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
-    pub(crate) fn handle(&self) -> &ScrollHandle {
+    pub fn handle(&self) -> &ScrollHandle {
         &self.handle
     }
 
     /// Scrolls back to the top and clears the last-seen focus target (called on section switches).
-    pub(crate) fn reset(&self) {
+    pub fn reset(&self) {
         self.handle.set_offset(Point::default());
         *self.last_focused.borrow_mut() = None;
     }
 
     /// Wraps `settings-body`'s content so any newly focused descendant outside the viewport scrolls into view.
-    pub(crate) fn wrap<E: IntoElement>(&self, child: E) -> ScrollFocusedIntoView<E::Element> {
+    pub fn wrap<E: IntoElement>(&self, child: E) -> ScrollFocusedIntoView<E::Element> {
         ScrollFocusedIntoView {
             handle: self.handle.clone(),
             last_focused: self.last_focused.clone(),
@@ -199,7 +193,7 @@ impl BodyScroll {
     }
 }
 
-pub(crate) struct ScrollFocusedIntoView<E: Element> {
+pub struct ScrollFocusedIntoView<E: Element> {
     handle: ScrollHandle,
     last_focused: Rc<RefCell<Option<FocusHandle>>>,
     child: E,
