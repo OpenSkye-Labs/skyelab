@@ -14,7 +14,7 @@
 #                               State after each round (live counts and memory_mb in home/.../skyelab-dev/debug/state-*.json)
 #   scripts/perf.sh preview     open a 10,000-line and a 1 MB file in the Preview tab through the file picker, wheel
 #                               scroll each, turn Edit on, type twenty keys and undo them; frames after the preview
-#                               first draws, and it fails when the preview never drew
+#                               first draws; it fails on a run with under 20 such frames (it never reached the preview)
 #   PERF_BIN=<skyelab binary> scripts/perf.sh preview    run another build (main's, for a before/after) on the fixture
 #   PERF_BASELINE=<an earlier run's output dir> scripts/perf.sh preview   also fail when the median or worst frame
 #                               is over the baseline's by more than 25% and 2 ms
@@ -134,6 +134,10 @@ if [ "$scenario" = preview ]; then
     exit 1
   fi
   if [ -n "${PERF_BASELINE:-}" ]; then
+    if [ "$(jq '.frames' "$PERF_BASELINE/preview.json")" -lt 20 ]; then
+      echo "  the baseline run never reached the preview: nothing to compare" >&2
+      exit 1
+    fi
     over=$(jq -n --slurpfile a "$out/preview.json" --slurpfile b "$PERF_BASELINE/preview.json" \
       '[("p50", "max") as $k | select($a[0][$k] > $b[0][$k] * 1.25 + 2) | "\($k) \($a[0][$k]) ms against \($b[0][$k])"] | join(", ")')
     echo "  baseline: $(jq -c . "$PERF_BASELINE/preview.json")"

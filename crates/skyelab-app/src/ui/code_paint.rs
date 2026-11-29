@@ -1,4 +1,4 @@
-//! What a code editor's frame draws besides its rows, and the painting: the caret line's fill, indent guides (one per
+//! What a code editor's frame draws besides its rows, and the painting: the gutter's fill, indent guides (one per
 //! level at a line's first row; an empty line keeps the ones above it), line numbers, find matches (all in a faded
 //! selection color, the current one in the selection color too), the selection, the text and the caret.
 
@@ -33,7 +33,7 @@ pub(super) struct Frame {
 #[derive(Default)]
 pub(super) struct Painted {
     /// The line numbers' column, filled as gpui-component's editor filled it.
-    gutter_fill: Option<(Bounds<Pixels>, Hsla)>,
+    gutter_fill: (Bounds<Pixels>, Hsla),
     guides: Vec<Bounds<Pixels>>,
     guide_color: Hsla,
     numbers: Vec<(Point<Pixels>, ShapedLine)>,
@@ -176,10 +176,10 @@ pub(super) fn layout_painted(
         false => theme.background,
     };
     let mut painted = Painted {
-        gutter_fill: Some((
+        gutter_fill: (
             Bounds::from_corners(bounds.origin, point(lines.bounds.left(), bounds.bottom())),
             gutter_color,
-        )),
+        ),
         guide_color: theme.border.opacity(0.85),
         ..Painted::default()
     };
@@ -313,15 +313,8 @@ pub(super) fn paint(
             guides.line_to(point(g.origin.x, g.bottom()));
         }
         // Clipped to the text, right of the gutter: a guide at the text's edge shows half, as theirs.
-        let text = Bounds::from_corners(
-            point(
-                painted
-                    .gutter_fill
-                    .map_or(bounds.left(), |(g, _)| g.right()),
-                bounds.top(),
-            ),
-            bounds.bottom_right(),
-        );
+        let (gutter, gutter_color) = painted.gutter_fill;
+        let text = Bounds::from_corners(point(gutter.right(), bounds.top()), bounds.bottom_right());
         if !painted.guides.is_empty()
             && let Ok(path) = guides.build()
         {
@@ -329,9 +322,7 @@ pub(super) fn paint(
                 window.paint_path(path, painted.guide_color)
             });
         }
-        if let Some((gutter, color)) = painted.gutter_fill {
-            window.paint_quad(fill(gutter, color));
-        }
+        window.paint_quad(fill(gutter, gutter_color));
         // Matches and selections are clipped to the text too, as theirs: an edge at the gutter doesn't bleed into it.
         window.with_content_mask(Some(gpui::ContentMask { bounds: text }), |window| {
             if active {

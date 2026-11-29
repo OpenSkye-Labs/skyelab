@@ -32,7 +32,6 @@ pub(super) struct Code {
     pub view_start: usize,
     /// A place to bring into view on the next frame (a find step).
     pub reveal: Option<usize>,
-    /// The stretch past an end of the text on a trackpad, and its return.
     pub overscroll: super::overscroll::Overscroll,
     /// Where an Alt press started a column block: its offset and the columns past its line's end.
     pub column: Option<(usize, usize)>,
@@ -60,6 +59,8 @@ impl Search {
     }
 
     /// Finds the query again when the text changed; the current match goes back to the first, as theirs.
+    // shortcut: ASCII case folding only, as gpui-component's matcher (the thread's find folds all of Unicode); fold
+    // Unicode here if non-ASCII code needs it.
     fn sync(&mut self, text: &str, version: u64) {
         if !self.active || self.version == Some(version) {
             return;
@@ -131,11 +132,7 @@ impl TextInput {
         let text = self.buffer.text();
         let start = super::code_layout::nth_line_start(text, line)
             .unwrap_or_else(|| text.rfind('\n').map_or(0, |i| i + 1));
-        let rest = &text[start..];
-        let line_end = rest.find('\n').unwrap_or(rest.len());
-        let line_text = rest[..line_end]
-            .strip_suffix('\r')
-            .unwrap_or(&rest[..line_end]);
+        let line_text = super::code_layout::line_at(text, start);
         let at = start
             + line_text
                 .char_indices()
@@ -232,11 +229,13 @@ impl TextInput {
         let (before, overflows) = (scroll.y(), scroll.overflows());
         let precise = matches!(event.delta, ScrollDelta::Pixels(_));
         let mut changed = false;
-        if !precise || cx.reduce_motion() || !overflows {
+        // A stretch only where gpui-base's bounces (macOS, `ScrollBounce::enabled_by_default`).
+        let still = !super::scroll_bounce::BOUNCES || cx.reduce_motion();
+        if !precise || still || !overflows {
             changed = code.overscroll.offset() != 0.;
             code.overscroll.reset();
         }
-        if precise && !cx.reduce_motion() && delta.y.abs() >= delta.x.abs() && overflows {
+        if precise && !still && delta.y.abs() >= delta.x.abs() && overflows {
             changed |= code.overscroll.packet(
                 f32::from(delta.y),
                 event.touch_phase,

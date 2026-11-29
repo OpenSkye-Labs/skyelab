@@ -36,8 +36,6 @@ pub(super) struct Edit {
     pub on: bool,
     /// The file's text as loaded or last saved; `None` when the preview shows no text.
     pub base: Option<String>,
-    /// The editor's text at `base`, for the unsaved check.
-    saved: String,
     pub dirty: bool,
     pub banner: Option<Banner>,
     saving: Option<Task<()>>,
@@ -56,10 +54,10 @@ pub(super) fn differs(text: &str, saved: &str) -> bool {
 impl PreviewPanel {
     /// The editor reports an edit.
     pub(super) fn editor_event(&mut self, e: &TextInputEvent, cx: &mut Context<Self>) {
-        if !matches!(e, TextInputEvent::Change) || self.edit.base.is_none() {
+        let (TextInputEvent::Change, Some(base)) = (e, &self.edit.base) else {
             return;
-        }
-        let dirty = differs(self.editor.read(cx).text(), &self.edit.saved);
+        };
+        let dirty = differs(self.editor.read(cx).text(), base);
         if dirty != self.edit.dirty {
             self.edit.dirty = dirty;
             cx.notify();
@@ -67,8 +65,7 @@ impl PreviewPanel {
     }
 
     /// A text file loaded (or reloaded): it is clean again.
-    pub(super) fn text_loaded(&mut self, text: String, cx: &mut Context<Self>) {
-        self.edit.saved = self.editor.read(cx).text().to_owned();
+    pub(super) fn text_loaded(&mut self, text: String) {
         self.edit.base = Some(text);
         self.edit.dirty = false;
         self.edit.banner = None;
@@ -179,11 +176,10 @@ impl PreviewPanel {
                 }
                 match result {
                     Ok(Saved::Written) => {
-                        this.edit.saved = text.clone();
+                        // Typing during the save stays unsaved.
+                        this.edit.dirty = differs(this.editor.read(cx).text(), &text);
                         this.edit.base = Some(text);
                         this.edit.banner = None;
-                        // Typing during the save stays unsaved.
-                        this.edit.dirty = differs(this.editor.read(cx).text(), &this.edit.saved);
                         if let Some(then) = then {
                             then(this, window, cx);
                         }
@@ -355,7 +351,6 @@ impl PreviewPanel {
             // As gpui-component's `set_cursor_position` did.
             e.focus(window, cx);
         });
-        self.edit.saved = self.editor.read(cx).text().to_owned();
         self.edit.dirty = false;
         if self.edit.banner == Some(Banner::Changed) {
             self.edit.banner = None;

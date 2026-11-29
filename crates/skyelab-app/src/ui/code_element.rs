@@ -1,5 +1,5 @@
 //! Draws a code-mode [`TextInput`]: only the rows in view and a page above and below, beside a gutter of line
-//! numbers (the caret's in the text color), with the caret line's fill, indent guides, syntax colors, find matches,
+//! numbers (the caret's in the text color), with indent guides, syntax colors, find matches,
 //! the selection and the caret. Sizes are gpui-component's code editor's: 8 px above and below, 6 px left, 10 right,
 //! at least three digits, a 6 px gap and an 18 px fold lane before the text. It never notifies from layout or paint.
 
@@ -153,7 +153,10 @@ impl Element for CodeElement {
             .fold(px(0.), Pixels::max);
         let stop = window.text_system().layout_width(font_id, font_size, ' ') * TAB_SIZE as f32;
         let theme = cx.theme().clone();
-        let (reduce_motion, now) = (cx.reduce_motion(), cx.background_executor().now());
+        let (still, now) = (
+            !super::scroll_bounce::BOUNCES || cx.reduce_motion(),
+            cx.background_executor().now(),
+        );
         let mut painted = self.input.update(cx, |input, _| {
             let Some(mut code) = input.code.take() else {
                 return Painted::default();
@@ -197,7 +200,7 @@ impl Element for CodeElement {
             let room = (shown / 2.).max(line_height * BOTTOM_ROWS);
             area.scroll
                 .update(bounds, shown, line_height * total as f32 + room);
-            if reduce_motion || !area.scroll.overflows() {
+            if still || !area.scroll.overflows() {
                 code.overscroll.reset();
             } else if code.overscroll.step(now) {
                 window.request_animation_frame();
@@ -274,7 +277,7 @@ impl Element for CodeElement {
                 scroll_y: scroll_y - stretch,
                 caret: None,
                 // One space, as gpui-base's code editor (`element.rs`, a selected newline's cell).
-                line_break: ascii.advances[0],
+                line_break: ascii.space(),
             };
             if input.focus.is_focused(window) && !input.frame.disabled {
                 let at = lines.place(head, area.line_end);

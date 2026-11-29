@@ -11,8 +11,8 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 
 const TEXT: &str = "fn alpha() {\n    let b = 2;\n    let c = 3;\n}\n";
 
-/// Painted quads as (x, y, width, height) in window pixels, rounded to 1/10 px: the 1 px carets and the fills
-/// as wide as the editor's text area (the active line).
+/// Painted quads as (x, y, width, height) in window pixels, rounded to 1/10 px: the 1 px carets and any fill as
+/// wide as the editor's text area (an active line, which neither editor paints).
 fn quads(vcx: &mut VisualTestContext) -> (Vec<[i32; 4]>, Vec<[i32; 4]>) {
     let (quads, scale) = vcx.update(|w, _| (w.painted_quads(), w.scale_factor()));
     let r = |p: gpui::ScaledPixels| (p.0 / scale * 10.).round() as i32;

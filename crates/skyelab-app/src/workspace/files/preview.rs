@@ -153,7 +153,7 @@ impl PreviewPanel {
                     e.set_cursor_line(row as usize, window, cx);
                     e.focus(window, cx);
                 });
-                self.text_loaded(text, cx);
+                self.text_loaded(text);
                 Body::Text
             }
             Ok((Preview::Binary | Preview::Image(_), _)) => {
@@ -195,8 +195,6 @@ impl PreviewPanel {
         if query == self.find.query {
             return; // Enter reports a change too, with the same text: it keeps the place
         }
-        // shortcut: the editor folds ASCII case only (the thread's find folds all of Unicode); match it here if
-        // non-ASCII code needs it.
         self.editor
             .update(cx, |e, cx| e.set_search(query.trim(), cx));
         self.find.query = query;

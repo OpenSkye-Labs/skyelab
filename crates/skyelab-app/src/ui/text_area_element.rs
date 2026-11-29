@@ -311,7 +311,6 @@ impl Element for TextAreaElement {
                 line_height,
                 scroll_y: px(0.),
                 caret: None,
-                // A quarter row, as gpui-base's text area.
                 line_break: line_height / 4.,
             };
             // The scrollbar covers the padded box, as gpui-base's did: the padding above, below and to the right.

@@ -26,6 +26,7 @@ pub(super) struct Chevron {
     folded: bool,
     bounds: Bounds<Pixels>,
     element: Option<AnyElement>,
+    hitbox: Option<Hitbox>,
 }
 
 #[derive(Default)]
@@ -68,6 +69,7 @@ pub(super) fn layout(
                 folded: code.folds.is_folded(start),
                 bounds: Bounds::new(origin, size(ICON, ICON)),
                 element: None,
+                hitbox: None,
             })
         })
         .collect();
@@ -88,6 +90,7 @@ pub(super) fn prepaint(
 ) {
     gutter.hitbox = Some(window.insert_hitbox(gutter.area, HitboxBehavior::Normal));
     for c in &mut gutter.chevrons {
+        c.hitbox = Some(window.insert_hitbox(c.bounds, HitboxBehavior::Normal));
         let line = c.line;
         let toggle = {
             let input = input.clone();
@@ -124,19 +127,21 @@ pub(super) fn paint(
         return;
     };
     window.set_cursor_style(CursorStyle::Arrow, &hitbox);
-    let mouse = window.mouse_position();
-    let hovered = gutter.area.contains(&mouse);
-    let under = gutter
+    // Hit boxes, not the pointer's position: a key press hides the hover until the pointer moves, and an overlay
+    // over the gutter isn't hovered, as for gpui-component's buttons.
+    let hovered = hitbox.is_hovered(window);
+    let hits: Vec<Hitbox> = gutter
         .chevrons
         .iter()
-        .position(|c| c.bounds.contains(&mouse));
+        .filter_map(|c| c.hitbox.clone())
+        .collect();
+    let under = hits.iter().position(|h| h.is_hovered(window));
     if !gutter.chevrons.is_empty() {
         // Moving the pointer repaints nothing by itself: repaint when it enters or leaves the gutter or a chevron.
-        let (id, area) = (input.entity_id(), gutter.area);
-        let boxes: Vec<_> = gutter.chevrons.iter().map(|c| c.bounds).collect();
-        window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
-            let now = boxes.iter().position(|b| b.contains(&e.position));
-            if phase.bubble() && (area.contains(&e.position) != hovered || now != under) {
+        let id = input.entity_id();
+        window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+            let now = hits.iter().position(|h| h.is_hovered(window));
+            if phase.bubble() && (hitbox.is_hovered(window) != hovered || now != under) {
                 cx.notify(id);
             }
         });
