@@ -22,6 +22,7 @@ pub mod files;
 pub mod instance;
 pub mod keymap;
 pub mod onboarding;
+pub mod outside_clients;
 pub mod page_hosts;
 mod write_atomic;
 use write_atomic::write_atomic;
