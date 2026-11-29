@@ -432,6 +432,14 @@ mod diff_viewer_one_engine_test;
 mod diff_viewer_suppress_test;
 #[cfg(test)]
 mod diff_viewer_wheel_hold_test;
+#[cfg(test)]
+mod reply_links_bold_test;
+#[cfg(test)]
+mod ask_detail_lines_test;
+#[cfg(test)]
+mod approval_rows_test;
+#[cfg(test)]
+mod read_row_path_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod thread_control_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -440,3 +448,5 @@ mod stop_after_interrupt_test;
 mod status_follows_draft_test;
 #[cfg(all(test, unix))]
 mod add_project_bound_recent_test;
+#[cfg(test)]
+mod sidebar_preview_test;

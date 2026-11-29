@@ -210,6 +210,7 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
         .file_name()
         .map_or(path.clone(), |n| n.to_string_lossy().into_owned());
     let open_path = path.clone();
+    let asked = super::shell_card::ask_status(this.items(), tool).unwrap_or_default();
     let head = h_flex()
         .gap_2()
         .px_3()
@@ -242,6 +243,14 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
                 .child(name),
         )
         .child(div().flex_1())
+        .when(!asked.is_empty(), |d| {
+            d.child(
+                div()
+                    .flex_shrink_0()
+                    .text_color(theme.muted_foreground)
+                    .child(asked),
+            )
+        })
         .child(
             h_flex()
                 .gap_1()
@@ -425,8 +434,26 @@ pub(super) fn render_output<V: ItemsView>(
         .into_any_element()
 }
 
-/// The first argument's value, as T3 shows it (`ls crates`, not `"command": "ls crates"`).
-pub(super) fn tool_summary(tool: &ToolItem) -> String {
+/// The absolute file a call reads or changes (`file_path`, `notebook_path`), when its input names one.
+pub(super) fn tool_path(tool: &ToolItem) -> Option<String> {
+    ["file_path", "notebook_path"]
+        .iter()
+        .find_map(|k| tool.raw[*k].as_str())
+        .filter(|p| std::path::Path::new(p).is_absolute())
+        .map(str::to_owned)
+}
+
+/// The first argument's value, as T3 shows it (`ls crates`, not `"command": "ls crates"`); a file it touches as
+/// [`ui::folder_path`] shows it (relative to the thread's folder `root`, `~/…` under `home`).
+pub(super) fn tool_summary(
+    tool: &ToolItem,
+    root: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+) -> String {
+    // A file the call reads or changes: relative to the folder, as shell rows and edit cards show it.
+    if let Some(path) = tool_path(tool) {
+        return ui::folder_path(&path, root, home);
+    }
     tool.input
         .lines()
         .filter_map(|l| l.split_once(':').map(|(_, v)| v.trim()))

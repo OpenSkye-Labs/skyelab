@@ -53,6 +53,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
     };
     let id = s.id.clone();
     let mono = theme.mono_font_family.clone();
+    let home = dirs::home_dir();
     let header = h_flex()
         .id(SharedString::from(format!("subagent-{}", s.id)))
         .role(gpui::accesskit::Role::Button)
@@ -134,7 +135,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
                     .truncate()
                     .font_family(mono.clone())
                     .text_color(theme.muted_foreground)
-                    .child(tool_summary(t)),
+                    .child(tool_summary(t, this.files_root(), home.as_deref())),
             )
     });
     let report = s

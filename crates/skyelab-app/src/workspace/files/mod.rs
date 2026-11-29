@@ -5,6 +5,8 @@ mod links;
 #[cfg(test)]
 mod links_angle_test;
 #[cfg(test)]
+mod links_exist_test;
+#[cfg(test)]
 mod links_test;
 mod picker;
 #[cfg(test)]
@@ -16,7 +18,7 @@ mod preview;
 mod remote_test;
 mod search;
 
-pub(super) use links::{lexically_inside, link_line, linkify};
+pub(super) use links::{lexically_inside, link_line, linkify, plain_file};
 pub(super) use picker::bind_keys;
 pub(super) use preview::PREVIEW_CONTEXT;
 

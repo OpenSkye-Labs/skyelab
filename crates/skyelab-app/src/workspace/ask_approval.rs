@@ -2,7 +2,7 @@
 //! file change shows as a diff, anything else as its description or escaped JSON (`ask_detail.rs`).
 
 use super::ask_cards::waiting_row;
-use super::ask_detail::{Detail, PREVIEW_LINES, Preview, detail, whole};
+use super::ask_detail::{Detail, PREVIEW_LINES, Preview, detail, file_text, located, whole};
 use super::diff_view;
 use super::diff_viewer::DiffViewer;
 use super::thread_items::{ItemsView, clip};
@@ -30,6 +30,49 @@ fn decided(d: Decision) -> &'static str {
         Decision::Deny => "Denied",
         Decision::Withdrawn => "Withdrawn",
     }
+}
+
+/// What was decided, naming the rule that answered for the user, so an allow nobody clicked is never silent (empty
+/// while it waits).
+pub(super) fn decision_text(a: &ApprovalItem) -> String {
+    match (a.decision, &a.rule) {
+        (None, _) => String::new(),
+        (Some(Decision::AllowThread), Some(rule)) => format!("Allowed for this thread · {rule}"),
+        (Some(_), Some(rule)) => format!("Allowed by project rule · {rule}"),
+        (Some(d), None) => decided(d).to_owned(),
+    }
+}
+
+/// Whether approval `a` draws no row of its own because its call's row says it: answered (or waiting in the composer's
+/// dock), and that row shows its status. A rule's allow keeps its own row while a folded turn hides the call's, so it
+/// is never silent; a page card shows no status, so its ask keeps its row.
+pub(super) fn drawn_by_call<V: ItemsView>(this: &V, a: &ApprovalItem) -> bool {
+    hidden_ask(
+        this.items(),
+        a,
+        |key| this.is_expanded(key),
+        this.docks_asks(&a.id),
+    )
+}
+
+/// [`drawn_by_call`] for `items`, given which fold keys are open and whether the dock holds `a`.
+pub(super) fn hidden_ask(
+    items: &super::thread_model::Items,
+    a: &ApprovalItem,
+    open: impl Fn(&str) -> bool,
+    docked: bool,
+) -> bool {
+    use super::timeline_fold::{fold_key, folded_by};
+    let Some(ci) = super::shell_card::call_of(items, a) else {
+        return false;
+    };
+    let Item::Tool(call) = &items[ci] else {
+        return false;
+    };
+    let call_shown = folded_by(items, ci).is_none_or(|done| open(&fold_key(items, done)));
+    (call_shown || a.rule.is_none())
+        && super::html_card::page_of(call).is_none()
+        && (a.decision.is_some() || docked)
 }
 
 /// What a request's row says it touches: a file change's path relative to the thread's folder (`~/…` outside it),
@@ -100,14 +143,7 @@ pub(super) fn render_approval<V: ItemsView>(
                     .flex_shrink_0()
                     .text_size(ui::META)
                     .text_color(color)
-                    // Which rule answered for the user, so an allow nobody clicked is never silent.
-                    .child(match &a.rule {
-                        Some(rule) if d == Decision::AllowThread => {
-                            format!("Allowed for this thread · {rule}")
-                        }
-                        Some(rule) => format!("Allowed by project rule · {rule}"),
-                        None => decided(d).to_owned(),
-                    }),
+                    .child(decision_text(a)),
             )
             .into_any_element();
     }
@@ -188,7 +224,7 @@ pub(super) fn render_approval<V: ItemsView>(
             .into_any_element()
     };
     let shown = match detail(a, PREVIEW_LINES) {
-        Detail::Diff(p) => Some(approval_diff(a, p, cx)),
+        Detail::Diff(p) => Some(approval_diff(a, p, this.files_root(), cx)),
         Detail::Json => Some(json_box(a, cx)),
         Detail::Note(note) => Some(
             div()
@@ -269,7 +305,12 @@ fn json_box<V: ItemsView>(a: &ApprovalItem, cx: &Context<V>) -> AnyElement {
 
 /// A Write / Edit / MultiEdit as T3 shows a file change: its size, then the first lines as the edit card draws them
 /// (a line between MultiEdit's edits), and when that is a part, "Showing N of M lines" with View all.
-fn approval_diff<V: ItemsView>(a: &ApprovalItem, p: Preview, cx: &mut Context<V>) -> AnyElement {
+fn approval_diff<V: ItemsView>(
+    a: &ApprovalItem,
+    p: Preview,
+    root: Option<&std::path::Path>,
+    cx: &mut Context<V>,
+) -> AnyElement {
     let theme = cx.theme();
     let mono = theme.mono_font_family.clone();
     let size = if a.tool == "Write" {
@@ -299,7 +340,11 @@ fn approval_diff<V: ItemsView>(a: &ApprovalItem, p: Preview, cx: &mut Context<V>
     let (shown, total) = (p.lines.len(), p.lines.len() + p.more);
     let breaks = p.breaks;
     let key = format!("approval:{}:{shown}", a.id);
-    let d = diff_view::prepared(&key, &a.summary, || p.lines);
+    // The file is read only when the card first draws (the diff is kept by its key).
+    let d = diff_view::prepared(&key, &a.summary, || {
+        let file = file_text(&a.summary, root);
+        located(a, PREVIEW_LINES, file.as_deref()).map_or(p.lines, |l| l.lines)
+    });
     let rows = (0..d.lines.len()).flat_map(|ix| {
         let divider = breaks
             .contains(&ix)
@@ -348,9 +393,11 @@ fn approval_diff<V: ItemsView>(a: &ApprovalItem, p: Preview, cx: &mut Context<V>
                             Item::Approval(a) if a.id == id => Some(a),
                             _ => None,
                         });
-                        if let Some((path, change)) =
-                            a.and_then(|a| Some((a.summary.clone(), whole(a)?)))
-                        {
+                        let root = this.files_root();
+                        if let Some((path, change)) = a.and_then(|a| {
+                            let file = file_text(&a.summary, root);
+                            Some((a.summary.clone(), whole(a, file.as_deref())?))
+                        }) {
                             view_all(path, change, window, cx);
                         }
                     })),
