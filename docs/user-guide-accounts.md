@@ -114,12 +114,29 @@ Accounts and bindings are saved in `accounts.toml` in the platform config folder
 
 ### Bind a folder
 
-In Settings → **Folder bindings**, pick the account and click **Choose folder…**. Each
+In Settings → **Folder bindings**, pick the account next to "Bind a folder to" and click **Choose folder…**. No
+account is picked for you: the button reads **Pick an account** and Choose folder… stays off until you pick one. An
+account whose sign-in check said it is signed out reads "· Not signed in" in the menu. Each
 binding shows as folder → account. Everything under that folder now runs on that account. A deeper binding wins over a
 shallower one, so you can bind `~/work` to your work account and `~/work/oss-fork` to your personal one. Use **Test a
-folder** to check which account a path resolves to.
+folder** to check which account a path resolves to. When it answers **No account**, **Bind to…** next to the answer
+binds that exact path to the account you pick, so you don't have to find it again in the folder dialog.
 
-The status bar shows the account for the current folder, or **No account** in the warning color. If you send a prompt in an unbound
+A row gets a note when a binding sits inside another binding of the same account (it is redundant: removing it changes
+nothing), or when it decides the account for other projects than its own folder, or binds your whole home folder. The
+notes never block anything; binding a parent such as `~/work` on purpose is fine. A folder bound to another account
+inside a binding gets no note: that's an override.
+
+**Remove binding** (the unlink button) removes it at once and shows **Removed binding for <folder>** with **Undo**.
+Undo puts back the same binding in the same place, including the folder it was confirmed for, so a stale binding stays
+stale. Undo is refused, and nothing changes, if the folder was bound again since, another binding now covers the same
+folder, or its account was removed.
+
+A bound folder that isn't a project yet shows under **Add project** → **Recent**, and adding it skips the account
+question.
+
+The status bar shows the account and folder of the thread or draft on screen (the account it runs on), or of the
+selected project when no thread is shown, or **No account** in the warning color. If you send a prompt in an unbound
 folder, the thread asks you to bind it first and offers a **Bind this folder to an account** button.
 
 An agent keeps the account it started with. If you rebind (or unbind) the folder while a thread's agent is still
