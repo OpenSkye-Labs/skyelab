@@ -222,6 +222,13 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
             if let Some(ix) = settle_live(items) {
                 first_changed = Some(first_changed.map_or(ix, |f: usize| f.min(ix)));
             }
+            // Claude sends text an interrupt cut off as a complete message, so it reaches here unmarked.
+            if *is_error
+                && result.as_deref().map(str::trim) == Some("interrupted")
+                && matches!(items.last(), Some(Item::Text(_)))
+            {
+                items.push(Item::Interrupted);
+            }
             // The failure that says a resumed session is gone is explained by the note just above it.
             let explained = match items.last_mut() {
                 Some(Item::Notice {

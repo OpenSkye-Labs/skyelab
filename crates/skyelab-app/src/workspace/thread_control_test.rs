@@ -174,7 +174,16 @@ fn an_interrupted_reply_is_marked_and_the_row_says_interrupted(cx: &mut TestAppC
     assert_eq!(row_status(cx), Some(Status::Interrupted));
 
     send(&thread, "turn", cx);
-    ends(3, cx);
+    // The resumed fake may replay its first turn before this one: wait for the last turn to end cleanly.
+    super::threads_test::wait_until(cx, "the follow-up's end", |cx| {
+        thread.read_with(cx, |t, _| {
+            !t.turn_running()
+                && matches!(
+                    t.items.iter().rev().find(|i| matches!(i, Item::Done { .. })),
+                    Some(Item::Done { is_error: false, .. })
+                )
+        })
+    });
     assert_eq!(row_status(cx), Some(Status::Idle), "a follow-up clears the mark");
     super::threads_test::wait_until(cx, "idle stored", |cx| stored(cx) == "idle");
 }

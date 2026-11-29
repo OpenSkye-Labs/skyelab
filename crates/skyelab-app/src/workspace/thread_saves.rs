@@ -27,9 +27,10 @@ pub(super) type Turns = Arc<AtomicUsize>;
 #[derive(Default)]
 struct Inner {
     queue: VecDeque<Held>,
-    /// A session's last turn ended: write `idle` if its count is still zero by then (a follow-up may have started one).
-    /// Kept apart from the rows, so a row the store refuses never holds the thread busy and its child slot taken.
-    idle: Option<Turns>,
+    /// A session's last turn ended: write its status (`idle`, or `interrupted` for a turn the user cut off) if its
+    /// count is still zero by then (a follow-up may have started one). Kept apart from the rows, so a row the store
+    /// refuses never holds the thread busy and its child slot taken.
+    idle: Option<(Turns, &'static str)>,
     /// The session the view runs now: an idle from an older one never lands.
     current: Option<Turns>,
 }
@@ -52,7 +53,7 @@ impl Unsaved {
         store: &SharedStore,
         id: i64,
         record: Option<Record>,
-        idle: Option<Turns>,
+        idle: Option<(Turns, &'static str)>,
     ) -> (usize, Result<()>) {
         let mut inner = self.inner();
         if let Some(record) = record {
@@ -94,7 +95,7 @@ impl Unsaved {
 
 fn save_in_order(store: &SharedStore, id: i64, inner: &mut Inner) -> Result<()> {
     let mut store = lock(store)?;
-    if let Some(turns) = &inner.idle {
+    if let Some((turns, status)) = &inner.idle {
         // Only for the current session, with no turn started since, and only over "running": a Stop or an exit
         // written meanwhile stays.
         let current = inner
@@ -105,7 +106,7 @@ fn save_in_order(store: &SharedStore, id: i64, inner: &mut Inner) -> Result<()> 
             && turns.load(Ordering::SeqCst) == 0
             && store.thread(id)?.is_some_and(|t| t.status == "running")
         {
-            store.set_thread_status(id, "idle")?;
+            store.set_thread_status(id, status)?;
         }
         inner.idle = None;
     }
@@ -141,7 +142,7 @@ pub(super) async fn save(
                     Some(n.saturating_sub(answered))
                 })
                 .unwrap_or_default();
-            (before <= answered).then(|| turns.clone())
+            (before <= answered).then(|| (turns.clone(), turn_end_status(&record)))
         }
         _ => None,
     };
@@ -170,7 +171,42 @@ pub(super) async fn save(
     left
 }
 
+/// The status a thread keeps once `record`, a turn's `Result`, ends its last turn: `interrupted` when the user cut it
+/// off (Interrupt), else `idle`.
+pub(super) fn turn_end_status(record: &Record) -> &'static str {
+    match record {
+        Record::Agent(Event::Result {
+            is_error: true,
+            result,
+            ..
+        }) if result.as_deref().map(str::trim) == Some("interrupted") => "interrupted",
+        _ => "idle",
+    }
+}
+
+/// The status a thread released for sitting idle keeps (`was` is its status in the view): as done as it was, an
+/// interrupted turn still marked.
+pub(super) fn released_status(was: &str) -> &'static str {
+    if was == "interrupted" {
+        "interrupted"
+    } else {
+        "idle"
+    }
+}
+
 impl ThreadView {
+    /// Keeps the view's status in step with how its turn ended (`record`, the `Result`): an interrupted turn marks
+    /// it until the next turn ends.
+    pub(super) fn note_turn_end(&mut self, record: &Record) {
+        if let Some(t) = &mut self.thread {
+            match turn_end_status(record) {
+                "interrupted" => t.status = "interrupted".into(),
+                _ if t.status == "interrupted" => t.status = "running".into(),
+                _ => {}
+            }
+        }
+    }
+
     /// Text still streaming when its turn ends without the final message (Stop, a crash, an interrupt) is stored as a
     /// partial message, so a reload shows it. It is queued ahead of whatever is saved next (the turn's result).
     pub(super) fn keep_partial(&mut self, cx: &mut Context<Self>) {

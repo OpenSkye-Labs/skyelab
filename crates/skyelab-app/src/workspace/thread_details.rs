@@ -252,6 +252,22 @@ impl ThreadView {
         }
     }
 
+    /// The sidebar row's state: [`Self::live_status`], except that an idle agent whose last turn was interrupted
+    /// reads Interrupted, as a stopped one does.
+    pub(in crate::workspace) fn row_status(&self) -> crate::ui::Status {
+        match self.live_status() {
+            crate::ui::Status::Idle
+                if self
+                    .thread
+                    .as_ref()
+                    .is_some_and(|t| t.status == "interrupted") =>
+            {
+                crate::ui::Status::Interrupted
+            }
+            status => status,
+        }
+    }
+
     /// Mid-turn or starting: what archiving, the compare cap and the Compare page all count as working.
     pub(in crate::workspace) fn working(&self) -> bool {
         matches!(

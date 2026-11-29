@@ -162,6 +162,7 @@ impl ThreadView {
                     if matches!(record, Record::Agent(Event::Result { .. })) {
                         if launch == this.launches {
                             this.hooks.clear();
+                            this.note_turn_end(&record);
                         }
                         this.checkpoint_turn_end(cx);
                         cx.emit(ThreadViewEvent::TurnDone);
@@ -254,7 +255,7 @@ impl ThreadView {
         let status = if self.stop_requested {
             super::teardown::ended_status(thread.status == "interrupted") // as Stop wrote it
         } else if self.release.releasing {
-            "idle" // ended for sitting idle: the thread is as done as it was
+            super::saves::released_status(&thread.status)
         } else {
             "exited"
         };
