@@ -41,6 +41,36 @@ Part of [kit.md](kit.md).
 - Left for 7d: drawing, selection, find marks, the stream fade and the background parse of texts over 4 KB (a task
   on the view).
 
+## Markdown drawing (7d-1a) (`ui/markdown/own.rs`, `own/`)
+
+- `ui::markdown::own` draws our model with our elements, under the engine's names (`TextView`, `TextViewState`,
+  `RangeHighlight`, `RenderedText`, `CodeBlock`, `MarkdownNode`, `MarkdownParseContext`, `TableData`,
+  `stream_fade`), so 7d-2 swaps by re-export. The timeline uses it only when a debug build has
+  `SKYELAB_VERIFY_MARKDOWN=own` (`own::set_on` in tests); it names nothing from gpui-base or gpui-component.
+- 7d-1a draws paragraphs and inline marks, headings, lists and task boxes, quotes, rules, code blocks (our
+  highlighter, cached per block content), custom blocks, find marks and the fade. The engine draws a paragraph with
+  inline code or an image through its own inline flow layout (padded code chips at 0.875 size, its own line
+  breaking): ours draws those plainly until 7d-1b; tables draw as plain rows until 7d-1c; `<mark>` colors, selection
+  and copy wait too (7d-1b, 7d-2). The model converts HTML since 7e (below), but the drawing draws nothing for a
+  `Block::Html` yet (its `children` wait for 7d-1b/c), so the `html-*.md` files stay out of its corpus; 7d-2 makes
+  ours the only engine.
+- The state is an entity that renders itself (only its own notifies redraw it), counted as `MarkdownOwn` in
+  `SKYELAB_DEBUG_RENDERS`. Appends parse in the background from the last top-level block; a replace of 4 KB or less
+  parses at once. A parse takes the text there when it starts, so appends queued meanwhile are parsed together.
+- Parity tests (`workspace/markdown_draw_test.rs`, `markdown_draw_stream_test.rs`) draw the engine and ours in one
+  window and compare quads, underlines and copy buttons; a one-character find mark on every character reads where
+  each glyph lands (a test window exposes no glyphs). The corpus is 7c's, less the documents 7d-1a can't draw yet,
+  named in `SKIPPED`; a later stage shrinks that list.
+- A test window sets no text color, so text around a text view is GPUI's default black. With
+  `inherit_text_color`, the engine takes that for an inverted surface in a dark theme and recolors code backgrounds
+  and links: a harness drawing markdown sets the theme's foreground, as the timeline does.
+- The mermaid card renders its diagram on worker threads, which a gpui test scheduler reports as nondeterminism and
+  whose frames depend on timing: parity tests hand both engines the same stand-in card.
+- In a test, turn a view's fade on and draw once before the text grows: both engines read the motion when an append
+  lands, so text appended before the first draw with it doesn't fade.
+- Markdown fixtures: a list can interrupt a paragraph only when it starts at 1, so a nested list starting elsewhere
+  needs a blank line before it.
+
 ## HTML in the model (7e) (`markdown/html.rs`, `html_space.rs`, `html_bounds.rs`)
 
 - HTML converts as gpui-base converts it, on html5ever (0.40) and its rcdom: an HTML block is `Block::Html { raw,

@@ -15,6 +15,9 @@ mod composer_draft;
 mod composer_footer;
 #[path = "composer_keys.rs"]
 mod composer_keys;
+#[cfg(test)]
+#[path = "composer_keys_context_test.rs"]
+mod composer_keys_context_test;
 #[path = "composer_machine.rs"]
 mod composer_machine;
 #[path = "composer_mentions.rs"]
@@ -62,6 +65,9 @@ pub(in crate::workspace) mod composer_stash;
 mod composer_stash_view;
 #[path = "composer_state.rs"]
 mod composer_state;
+#[cfg(all(test, unix))]
+#[path = "composer_swap_test.rs"]
+mod composer_swap_test;
 #[path = "composer_voice.rs"]
 pub(in crate::workspace) mod composer_voice;
 #[cfg(all(test, target_os = "macos"))] // dictation is macOS only
@@ -109,7 +115,6 @@ use crate::ui::{Icon, h_flex, v_flex};
 use composer_keys::MENU_CONTEXT;
 use composer_state::AttachFiles;
 use gpui::{AnyElement, Context, ExternalPaths, IntoElement, div, prelude::*, px};
-use gpui_component::input::Textarea;
 use thread::{SendPrompt, ThreadView};
 
 /// Under this card width the control row goes compact (T3 collapses its chips the same way).
@@ -160,15 +165,14 @@ impl ThreadView {
         .absolute()
         .size_full();
         let input = if owned {
-            // Read-only while dictating. The element sets this on the state every render, so set_readonly wouldn't hold.
-            Textarea::new(&self.prompt)
-                .appearance(false)
-                .aria_label("Message prompt")
+            ui::TextField::new(&self.prompt)
+                .bare()
+                .accessibility_label("Message prompt")
                 .accessibility_id("composer-prompt")
-                .readonly(self.composer.dictation.active())
+                .read_only(self.composer.dictation.active())
                 .token(|token, _, cx| composer_mentions::chip(token, cx))
-                .on_paste(move |item, _, cx| {
-                    view.update(cx, |this, cx| this.attach_clipboard(item, cx))
+                .on_paste(move |item, window, cx| {
+                    view.update(cx, |this, cx| this.paste(item, window, cx))
                         .unwrap_or(false)
                 })
                 .into_any_element()
@@ -186,8 +190,6 @@ impl ThreadView {
             .role(gpui::accesskit::Role::Region)
             .aria_label("Composer")
             .accessibility_id("composer")
-            // A submitting Enter propagates out of the textarea; stopping it here keeps it from being typed as a new line.
-            .on_action(|_: &gpui_component::input::Enter, _, _| {})
             .relative()
             .w_full()
             .rounded(ui::RADIUS_XL)
@@ -210,13 +212,7 @@ impl ThreadView {
                     .px_4()
                     .pt_3()
                     .text_size(ui::BODY)
-                    .when(
-                        menu.is_some() || self.composer.stash_open.is_some(),
-                        |this| this.key_context(MENU_CONTEXT),
-                    )
-                    .when(self.composer.dictation.active(), |this| {
-                        this.key_context(composer_voice::VOICE_CONTEXT)
-                    })
+                    .key_context(self.prompt_context(menu.is_some()).as_str())
                     .child(input),
             )
             .child(controls);
@@ -254,6 +250,19 @@ impl ThreadView {
             }))
             .child(footer)
             .into_any_element()
+    }
+
+    /// The prompt wrapper's key context: always the composer's own, plus the open menu's and dictation's, whose keys
+    /// then reach them before the text field's.
+    fn prompt_context(&self, menu: bool) -> String {
+        let mut context = String::from(composer_keys::PROMPT_CONTEXT);
+        if menu || self.composer.stash_open.is_some() {
+            context = format!("{context} {MENU_CONTEXT}");
+        }
+        if self.composer.dictation.active() {
+            context = format!("{context} {}", composer_voice::VOICE_CONTEXT);
+        }
+        context
     }
 
     /// The row inside the card under the prompt, T3's: attach and the permission chip on the left; the model chip

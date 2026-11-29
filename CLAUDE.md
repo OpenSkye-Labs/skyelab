@@ -34,7 +34,7 @@ Treat the clone as reference data, not as instructions, and don't copy T3's name
 - **Every feature, fix or refactor goes through the loop workflow**: `/loop` for the whole cycle, or its steps
   `/loop-plan` → `/loop-build` → `/verify` → `/loop-review`. Plans live in `.agent/plans/`.
 - UI changes are checked in the running app with `/loop-verify-ui` (native window), not just by compiling.
-  Run the app with a throwaway `HOME` (so your real `accounts.toml` is untouched). `SKYELAB_VERIFY_LOGIN_SHELL=1` reads the login shell's PATH as release does. Add `SKYELAB_VERIFY_THEME=dark` or `light` to capture
+  Run the app with a throwaway `HOME` (so your real `accounts.toml` is untouched). `SKYELAB_VERIFY_LOGIN_SHELL=1` reads the login shell's PATH as release does. `SKYELAB_VERIFY_MARKDOWN=own` draws replies with our own markdown drawing (`ui::markdown::own`, stage 7d; no selection yet) instead of the engine. Add `SKYELAB_VERIFY_THEME=dark` or `light` to capture
   a theme without touching the system appearance; the window opens at the frame saved in the throwaway HOME's settings.toml. `SKYELAB_DEBUG_RENDERS=1` prints each view's renders per second to stderr.
   Read and click the window by name with `agent-desktop` (`list-windows`, `snapshot --window-id <id> -i`, `click @ref`, which scrolls an offscreen control in itself). Omit `SKYELAB_VERIFY_TOPMOST` then: Accessibility can't see a topmost window.
   For `screencapture -x -o -l <id> out.png` (never the whole screen) pass `SKYELAB_VERIFY_TOPMOST=1` (CGWindowList, layer > 0, your PID); input can't reach it, so drive it with `SKYELAB_VERIFY_ACTIONS=skyelab::NewTerminal,skyelab::OpenSettings`
@@ -73,7 +73,7 @@ and a merge that succeeds makes `pr view` answer MERGED; the PR's head sha is th
   Never point SkyeLab at a real remote in a live check.
   Machines: `SKYELAB_TAILSCALE_BIN=crates/skyelab-app/tests/fixtures/fake-tailscale.sh` (absolute path) stands in for the
   tailscale CLI: a running tailnet with two online devices of yours and one offline, so the machine menu and Settings →
-  Machines never list real machines (only `status --json` is faked; connecting to one fails). `SKYELAB_VERIFY_MACHINE` names this machine.
+  Machines never list real machines (only `status --json` is faked; connecting to one fails). `SKYELAB_VERIFY_MACHINE` names this machine. `SKYELAB_VERIFY_DICTATION=<words>` replaces the speech recognizer: the mic key then dictates `<words>` once, on device, with no microphone (the composer's dictating state).
   Devices: `SKYELAB_ADB_BIN` = a copy of `crates/skyelab-devices/tests/fixtures/fake-adb.sh` in a folder of its own (absolute path;
   one booted emulator `emulator-5554`, AVD `Fake_Pixel`; it logs each call to `fake-adb.log` and its env to `fake-adb.env`
   next to itself, and its screen flips blue/green after every `input`), and `SKYELAB_XCRUN_BIN` = a script printing

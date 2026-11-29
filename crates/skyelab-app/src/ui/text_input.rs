@@ -222,6 +222,11 @@ impl TextInput {
         cx.notify();
     }
 
+    #[cfg(all(test, unix))]
+    pub fn placeholder_text(&self) -> SharedString {
+        self.placeholder.clone()
+    }
+
     pub fn set_placeholder(
         &mut self,
         placeholder: impl Into<SharedString>,
@@ -258,7 +263,6 @@ impl TextInput {
     }
 
     /// The moving end of the selection, in bytes.
-    #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.buffer.head()
     }

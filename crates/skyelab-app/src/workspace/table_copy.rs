@@ -51,6 +51,21 @@ use crate::ui::h_flex;
 use gpui::{App, ClipboardItem, IntoElement, ParentElement as _, Styled as _, Window};
 use std::sync::Mutex;
 
+/// [`actions`] for our markdown drawing (`ui::markdown::own`), whose table data has the same fields.
+pub(super) fn actions_own(
+    t: &crate::ui::markdown::own::TableData,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui::AnyElement {
+    let data = TableData {
+        headers: t.headers.clone(),
+        rows: t.rows.clone(),
+        markdown: t.markdown.clone(),
+        span: t.span.clone(),
+    };
+    actions(&data, window, cx)
+}
+
 /// The table's actions row: one copy button, right-aligned, whose menu picks the format.
 pub(super) fn actions(t: &TableData, _: &mut Window, _: &mut App) -> gpui::AnyElement {
     let t = t.clone();

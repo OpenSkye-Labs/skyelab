@@ -16,7 +16,7 @@ actions!(skyelab, [HistoryUp, HistoryDown]);
 
 /// Up and Down in the prompt. When the history doesn't take the key, it goes on to the menu or the text field.
 pub(in crate::workspace) fn bind_keys(cx: &mut App) {
-    let input = Some("Thread > Input");
+    let input = Some("ComposerPrompt > SkyeTextInput");
     cx.bind_keys([
         KeyBinding::new("up", HistoryUp, input),
         KeyBinding::new("down", HistoryDown, input),

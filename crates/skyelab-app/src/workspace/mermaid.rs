@@ -79,6 +79,21 @@ pub(super) fn parse(node: &Node, cx: &MarkdownParseContext<'_>) -> Option<Markdo
     )
 }
 
+/// [`parse`] for our markdown drawing (`ui::markdown::own`).
+pub(super) fn parse_own(
+    node: &Node,
+    cx: &crate::ui::markdown::own::MarkdownParseContext<'_>,
+) -> Option<crate::ui::markdown::own::MarkdownNode> {
+    let raw = cx.node_source(node).unwrap_or_default();
+    let block = block(node, raw)?;
+    let text = block.source.to_string();
+    Some(
+        crate::ui::markdown::own::MarkdownNode::new(NODE, block)
+            .text(text)
+            .markdown(raw),
+    )
+}
+
 /// The [`Block`] for `node`, whose markdown source is `raw`, when it is a mermaid fence.
 pub(super) fn block(node: &Node, raw: &str) -> Option<Block> {
     let Node::Code(code) = node else { return None };
