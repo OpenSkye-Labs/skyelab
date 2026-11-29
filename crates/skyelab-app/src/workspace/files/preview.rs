@@ -1,6 +1,6 @@
-//! The Preview tab: one file of the thread's folder. Text shows in gpui-component's code editor (line numbers, syntect
-//! highlighting) at the asked line, read-only until Edit is on (`preview_edit`); images draw as images; binary and huge
-//! files get a note.
+//! The Preview tab: one file of the thread's folder. Text shows in our code editor (`ui::CodeEditor`: line numbers,
+//! syntax colors, folding) at the asked line, read-only until Edit is on (`preview_edit`); images draw as images;
+//! binary and huge files get a note.
 //! mod+F finds in the text with the thread's find bar; the editor's own matcher counts and highlights the matches.
 
 use crate::ui;
@@ -17,7 +17,6 @@ use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, ObjectFit,
     SharedString, Task, Window, div, img, prelude::*,
 };
-use gpui_component::input::{Editor, EditorState, Position};
 use skyelab_core::files::Preview;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -38,6 +37,9 @@ mod image_cache_test;
 #[cfg(test)]
 #[path = "../preview_image_test.rs"]
 mod image_test;
+#[cfg(all(test, unix))] // the workspace fixture runs the fake agent, a shell script
+#[path = "../preview_swap_test.rs"]
+mod swap_test;
 
 /// The key context of a focused preview: mod+F there opens its find bar.
 pub(in crate::workspace) const PREVIEW_CONTEXT: &str = "FilePreview";
@@ -62,7 +64,7 @@ pub(in crate::workspace) struct PreviewPanel {
     /// As asked: relative to `root`, or absolute.
     pub(in crate::workspace) path: PathBuf,
     body: Body,
-    pub(in crate::workspace) editor: Entity<EditorState>,
+    pub(in crate::workspace) editor: Entity<ui::TextInput>,
     /// The find bar, while open. `matches` holds each match's byte offset; the editor keeps the current one.
     find: Find,
     edit: edit::Edit,
@@ -71,8 +73,8 @@ pub(in crate::workspace) struct PreviewPanel {
 
 impl PreviewPanel {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // Not its own search panel (a library default): mod+F goes on to the thread's find bar.
-        let editor = cx.new(|cx| EditorState::new(window, cx).searchable(false));
+        // It has no search panel of its own: mod+F goes on to the thread's find bar.
+        let editor = cx.new(|cx| ui::TextInput::new(window, cx).code_editor());
         let mut edit = edit::Edit::default();
         edit.sub = Some(cx.subscribe(&editor, |this, _, e, cx| this.editor_event(e, cx)));
         Self {
@@ -146,10 +148,10 @@ impl PreviewPanel {
                 let lang = crate::ui::syntax::language(&self.path);
                 let row = line.map_or(0, |l| l.saturating_sub(1));
                 self.editor.update(cx, |e, cx| {
-                    e.set_highlighter(lang, cx);
-                    e.set_value(text.clone(), window, cx);
-                    // Moves the caret there and scrolls it into view (and focuses the preview).
-                    e.set_cursor_position(Position::new(row, 0), window, cx);
+                    e.set_language(&lang, cx);
+                    e.set_value(&text, window, cx);
+                    e.set_cursor_line(row as usize, window, cx);
+                    e.focus(window, cx);
                 });
                 self.text_loaded(text, cx);
                 Body::Text
@@ -193,15 +195,10 @@ impl PreviewPanel {
         if query == self.find.query {
             return; // Enter reports a change too, with the same text: it keeps the place
         }
-        self.editor.update(cx, |e, cx| {
-            // shortcut: the editor folds ASCII case only (the thread's find folds all of Unicode); match it here if
-            // non-ASCII code needs it.
-            e.set_search_query(query.trim(), true, cx);
-            // Back and forth lands on the match the query started at, and scrolls to it.
-            if e.previous_search_match(cx).is_some() {
-                e.next_search_match(cx);
-            }
-        });
+        // shortcut: the editor folds ASCII case only (the thread's find folds all of Unicode); match it here if
+        // non-ASCII code needs it.
+        self.editor
+            .update(cx, |e, cx| e.set_search(query.trim(), cx));
         self.find.query = query;
         self.sync_find(cx);
     }
@@ -211,18 +208,15 @@ impl PreviewPanel {
         if self.find.input.is_none() {
             return; // no bar, no search to step through
         }
-        self.editor.update(cx, |e, cx| match forward {
-            true => e.next_search_match(cx),
-            false => e.previous_search_match(cx),
-        });
+        self.editor.update(cx, |e, cx| e.search_step(forward, cx));
         self.sync_find(cx);
     }
 
     /// The bar's count from the editor's matcher.
     fn sync_find(&mut self, cx: &mut Context<Self>) {
-        let m = &self.editor.read(cx).search_session().matcher;
-        self.find.matches = m.matched_ranges().iter().map(|r| r.start).collect();
-        self.find.active = m.current_match_index();
+        let e = self.editor.read(cx);
+        self.find.matches = e.search_matches().iter().map(|r| r.start).collect();
+        self.find.active = e.search_current().unwrap_or(0);
         cx.notify();
     }
 
@@ -230,7 +224,7 @@ impl PreviewPanel {
     fn end_find(&mut self, cx: &mut Context<Self>) {
         if self.find.input.take().is_some() {
             self.find = Find::default();
-            self.editor.update(cx, |e, cx| e.close_search(cx));
+            self.editor.update(cx, |e, cx| e.clear_search(cx));
         }
     }
 
@@ -441,11 +435,9 @@ impl Render for PreviewPanel {
                     })
                     .into_any_element()
             }
-            Body::Text => Editor::new(&self.editor)
-                .readonly(!self.edit.on)
-                .bordered(false)
-                .appearance(false)
-                .h_full()
+            Body::Text => ui::CodeEditor::new(&self.editor)
+                .read_only(!self.edit.on)
+                .accessibility_label(self.name())
                 .into_any_element(),
         };
         v_flex()

@@ -33,7 +33,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(FIND_KEY, FindInThread, Some(CONTEXT)),
         KeyBinding::new(FIND_KEY, FindInThread, Some(super::remote_thread::CONTEXT)),
-        // A file preview's editor takes mod+F first (its own search), and passes it on: it isn't searchable.
+        // A file preview's editor binds no mod+F: it reaches the preview's find bar.
         KeyBinding::new(FIND_KEY, FindInThread, Some(super::files::PREVIEW_CONTEXT)),
         KeyBinding::new("escape", CloseFind, Some(FIND_CONTEXT)),
     ]);

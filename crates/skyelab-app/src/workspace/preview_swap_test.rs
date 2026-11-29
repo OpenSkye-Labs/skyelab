@@ -8,7 +8,8 @@ use crate::workspace::worktree_thread_test::{fixture, open_thread_with};
 use gpui::VisualTestContext;
 use gpui_base::test_support::snapshots;
 
-const RUST: &str = "// a file\nfn main() {\n    let a = 1;\n    let b = 2;\n    println!(\"{a}{b}\");\n}\n";
+const RUST: &str =
+    "// a file\nfn main() {\n    let a = 1;\n    let b = 2;\n    println!(\"{a}{b}\");\n}\n";
 
 fn open_at<'a>(
     name: &str,
@@ -43,10 +44,18 @@ fn opening_at_a_line_puts_the_caret_there_and_focuses_the_editor(cx: &mut gpui::
     let (line, at, focused) = p.update_in(cx, |p, window, cx| {
         let e: &Entity<crate::ui::TextInput> = &p.editor;
         let e = e.read(cx);
-        (e.cursor_line(), e.cursor(), e.focus_handle(cx).is_focused(window))
+        (
+            e.cursor_line(),
+            e.cursor(),
+            e.focus_handle(cx).is_focused(window),
+        )
     });
     assert_eq!(line, 3, "line 4, 1-based");
-    assert_eq!(at, RUST.match_indices('\n').nth(2).map_or(0, |(i, _)| i + 1), "at its start");
+    assert_eq!(
+        at,
+        RUST.match_indices('\n').nth(2).map_or(0, |(i, _)| i + 1),
+        "at its start"
+    );
     assert!(focused, "the editor takes the focus, as theirs did");
 }
 
@@ -55,10 +64,21 @@ fn the_file_s_language_colors_it(cx: &mut gpui::TestAppContext) {
     let (_f, p, cx) = open_at("main.rs", RUST, None, cx);
     let names = p.read_with(cx, |p, cx| {
         let e = p.editor.read(cx);
-        [0, 1].map(|l| e.painted_spans(l).into_iter().map(|(_, n)| n).collect::<Vec<_>>())
+        [0, 1].map(|l| {
+            e.painted_spans(l)
+                .into_iter()
+                .map(|(_, n)| n)
+                .collect::<Vec<_>>()
+        })
     });
-    assert!(names[0].contains(&"comment"), "line 0 is a comment: {names:?}");
-    assert!(names[1].contains(&"keyword"), "`fn` is a keyword: {names:?}");
+    assert!(
+        names[0].contains(&"comment"),
+        "line 0 is a comment: {names:?}"
+    );
+    assert!(
+        names[1].contains(&"keyword"),
+        "`fn` is a keyword: {names:?}"
+    );
 }
 
 #[gpui::test]
@@ -74,8 +94,14 @@ fn read_only_until_edit_then_typing_marks_it_dirty(cx: &mut gpui::TestAppContext
     cx.run_until_parked();
     cx.simulate_keystrokes("x");
     cx.run_until_parked();
-    assert!(text(&p, cx).contains("\nxfn main()"), "the key lands at line 2's start");
-    assert!(p.read_with(cx, |p, _| p.title_text().ends_with(" •")), "the dot marks it");
+    assert!(
+        text(&p, cx).contains("\nxfn main()"),
+        "the key lands at line 2's start"
+    );
+    assert!(
+        p.read_with(cx, |p, _| p.title_text().ends_with(" •")),
+        "the dot marks it"
+    );
 }
 
 #[gpui::test]

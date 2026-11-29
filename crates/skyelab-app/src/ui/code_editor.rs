@@ -107,13 +107,47 @@ impl TextInput {
             .count()
     }
 
-    /// The caret to the start of `line` (from 0, held to the last), brought into view.
-    pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// The text as it is, without a copy.
+    pub fn text(&self) -> &str {
+        self.buffer.text()
+    }
+
+    /// The caret's line and its column in characters, from 0.
+    pub fn cursor_position(&self) -> (usize, usize) {
+        let (text, head) = (self.buffer.text(), self.buffer.head());
+        let start = text[..head].rfind('\n').map_or(0, |i| i + 1);
+        (self.cursor_line(), text[start..head].chars().count())
+    }
+
+    /// The caret to `column` characters into `line` (both from 0, held to the line's end and the last line), brought
+    /// into view.
+    pub fn set_cursor_position(
+        &mut self,
+        line: usize,
+        column: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let text = self.buffer.text();
-        let at = super::code_layout::nth_line_start(text, line)
+        let start = super::code_layout::nth_line_start(text, line)
             .unwrap_or_else(|| text.rfind('\n').map_or(0, |i| i + 1));
+        let rest = &text[start..];
+        let line_end = rest.find('\n').unwrap_or(rest.len());
+        let line_text = rest[..line_end]
+            .strip_suffix('\r')
+            .unwrap_or(&rest[..line_end]);
+        let at = start
+            + line_text
+                .char_indices()
+                .nth(column)
+                .map_or(line_text.len(), |(i, _)| i);
         self.buffer.move_to(at);
         self.moved(window, cx);
+    }
+
+    /// The caret to the start of `line` (from 0, held to the last), brought into view.
+    pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_cursor_position(line, 0, window, cx);
     }
 
     /// Finds `query` and highlights every match; the current one is the first that ends in view or after it.
