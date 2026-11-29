@@ -34,7 +34,6 @@ pub(super) struct Frame {
 pub(super) struct Painted {
     /// The line numbers' column, filled as gpui-component's editor filled it.
     gutter_fill: Option<(Bounds<Pixels>, Hsla)>,
-    active: Option<(Bounds<Pixels>, Hsla)>,
     guides: Vec<Bounds<Pixels>>,
     guide_color: Hsla,
     numbers: Vec<(Point<Pixels>, ShapedLine)>,
@@ -185,17 +184,6 @@ pub(super) fn layout_painted(
         ..Painted::default()
     };
     let map = &code.map;
-    if let Some(color) = theme.highlight_theme.active_line {
-        let first = map.first_row(active);
-        let rows = map.wrap(active).count();
-        painted.active = Some((
-            Bounds::new(
-                point(bounds.left(), top(first)),
-                size(bounds.size.width, lh * rows as f32),
-            ),
-            color,
-        ));
-    }
     let numbers_right = lines.bounds.left() - FOLD_LANE - NUMBER_GAP;
     let mut last_indents: Vec<Pixels> = Vec::new();
     for r in view {
@@ -318,9 +306,6 @@ pub(super) fn paint(
         None => &[],
     };
     window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-        if let Some((b, color)) = painted.active {
-            window.paint_quad(fill(b, color));
-        }
         // A 1 px stroke centered on each guide's x, as gpui-component's editor draws them.
         let mut guides = PathBuilder::stroke(px(1.));
         for g in &painted.guides {
@@ -344,12 +329,8 @@ pub(super) fn paint(
                 window.paint_path(path, painted.guide_color)
             });
         }
-        // Then the caret line's number background again over the gutter, as theirs.
         if let Some((gutter, color)) = painted.gutter_fill {
             window.paint_quad(fill(gutter, color));
-            if let Some((b, active)) = painted.active {
-                window.paint_quad(fill(b.intersect(&gutter), active));
-            }
         }
         // Matches and selections are clipped to the text too, as theirs: an edge at the gutter doesn't bleed into it.
         window.with_content_mask(Some(gpui::ContentMask { bounds: text }), |window| {

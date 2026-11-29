@@ -107,6 +107,9 @@ still draw theirs depend on (until 8j).
   highlight names by gpui-component's syntect table (`ui::syntax::name`, so an `impl`'s name stays plain). A hover
   test inside a custom element reads `window.mouse_position()` against its own boxes: a hit box from the frame
   before can say "not hovered" right after a click changed the layout.
+- No caret line fill, on purpose (6d-2c): `editor.active_line.background` is not read. The file preview never drew
+  one on main, because gpui-component's parsed theme drops the highlight's `editor.*` colors. A fill could come back
+  later as a deliberate, visible change.
 - The file preview focuses the editor when it opens a file at a line and after Discard, as gpui-component's
   `set_cursor_position` did; Discard puts the caret back at its line and character column (held to the line's end).
 - Colors: up to 64 KiB the whole text is parsed on each change; above it the colors move with each edit until a
