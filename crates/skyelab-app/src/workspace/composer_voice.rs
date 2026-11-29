@@ -21,6 +21,8 @@ use std::rc::Rc;
 
 #[path = "composer_voice_consent.rs"]
 mod consent;
+#[path = "composer_voice_verify.rs"]
+mod verify;
 
 actions!(skyelab, [ToggleDictation, CancelDictation]);
 
@@ -96,7 +98,10 @@ pub(in crate::workspace) fn use_recognizer(r: Rc<dyn Recognizer>, cx: &mut App) 
 fn recognizer(cx: &App) -> Rc<dyn Recognizer> {
     match cx.try_global::<Voice>() {
         Some(v) => v.0.clone(),
-        None => Rc::new(Apple),
+        None => match verify::from_env() {
+            Some(v) => Rc::new(v),
+            None => Rc::new(Apple),
+        },
     }
 }
 
