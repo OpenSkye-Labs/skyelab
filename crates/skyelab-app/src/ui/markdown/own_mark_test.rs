@@ -69,6 +69,16 @@ fn the_text_takes_the_color_that_reads_on_the_mark() {
         mark_colors(&mark(Some("#000000"), None), dark).1,
         Some(gpui::white())
     );
+    // A mid gray just past the even-contrast point (L = 0.188, (L + 0.05)^2 = 0.0566 > 0.0525) takes black.
+    assert_eq!(
+        mark_colors(&mark(Some("#787878"), None), light).1,
+        Some(gpui::black())
+    );
+    assert_eq!(
+        mark_colors(&mark(Some("#6e6e6e"), None), light).1,
+        Some(gpui::white()),
+        "and just short of it, white"
+    );
     // A translucent mark is read over the page it sits on.
     assert_eq!(
         mark_colors(&mark(Some("#00000020"), None), light).1,

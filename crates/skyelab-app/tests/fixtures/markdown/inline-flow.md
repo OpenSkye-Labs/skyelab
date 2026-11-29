@@ -43,4 +43,6 @@ A long paragraph so the line wrapper sees more than one reach: word0 `chip0` and
 
 長い日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます日本語の文章が続きます`コード`そして漢字の文章が続きますそして漢字の文章が続きますそして漢字の文章が続きますそして漢字の文章が続きますそして漢字の文章が続きますそして漢字の文章が続きますそして漢字の文章が続きますそして漢字の文章が続きます。
 
+A wide and tall ![banner](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAaQAAAAyCAIAAACcZjiIAAAAm0lEQVR42u3UQQkAAAgEwYtjHGMbyxiCDEyCfWymC+C9SACYHYDZAZgdgNkBmB2A2QGYHYDZAWYHYHYAZgdgdgBmB2B2AGYHYHYAZgeYHYDZAZgdgNkBmB2A2QGYHYDZAZgdYHYAZgdgdgBmB2B2AGYHYHYAZgdgdoDZAZgdgNkBmB2A2QGYHYDZAZgdgNkBZgdgdgBmB2B2ALcWOpKP++jGKskAAAAASUVORK5CYII=) image with text after it.
+
 The last paragraph, so the images above move it.

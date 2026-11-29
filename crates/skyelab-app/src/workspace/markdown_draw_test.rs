@@ -137,9 +137,14 @@ pub(super) fn window<'a>(
         width: px(width),
         live: false,
     });
+    // Tall enough for the longest corpus document at 200 px: GPUI paints nothing below the window, so a shorter one
+    // would leave the end of a long document uncompared.
+    vcx.simulate_resize(gpui::size(px(1536.), px(WINDOW_HEIGHT)));
     vcx.run_until_parked();
     (view, vcx)
 }
+
+const WINDOW_HEIGHT: f32 = 16000.;
 
 /// Swaps the window to `ours` (or back to a fresh engine state) of `src` and draws it.
 pub(super) fn show(view: &Entity<Pair>, src: &str, ours: bool, cx: &mut VisualTestContext) {
@@ -155,6 +160,9 @@ pub(super) fn show(view: &Entity<Pair>, src: &str, ours: bool, cx: &mut VisualTe
     // A fresh engine state parses without mermaid's parser until drawn once (kit-markdown.md, 7c).
     let _ = frame(cx);
     let _ = frame(cx);
+    if let Some(drawn) = cx.debug_bounds("own-markdown") {
+        assert!(drawn.bottom() < px(WINDOW_HEIGHT), "the whole document is in the window");
+    }
 }
 
 /// Marks `ranges` of the rendered text (rendered byte ranges) with `tint(n)` on whichever engine is on screen.
