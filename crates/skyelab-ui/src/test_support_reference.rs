@@ -7,7 +7,7 @@ use gpui::{ElementId, Window};
 fn theirs(s: &gpui_base::test_support::ElementSnapshot) -> ElementSnapshot {
     // Their `focused()` panics when the binding was missed; their Debug names that case instead.
     // shortcut: reads Debug text, until 8j deletes this bridge.
-    let missed = format!("{s:?}").contains("<binding missed>");
+    let missed = format!("{s:?}").contains("focused: <binding missed>");
     ElementSnapshot {
         role: s.role(),
         path: s.path().to_vec(),
@@ -18,7 +18,7 @@ fn theirs(s: &gpui_base::test_support::ElementSnapshot) -> ElementSnapshot {
         bounds: s.bounds(),
         visible: s.visible(),
         focused: if missed { None } else { s.focused() },
-        focus_action: missed,
+        offers_focus: missed,
         disabled: s.disabled(),
         label: s.label().map(|v| v.to_owned().into()),
         description: s.description().map(|v| v.to_owned().into()),

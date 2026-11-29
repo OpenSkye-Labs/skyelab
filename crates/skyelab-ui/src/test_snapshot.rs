@@ -24,8 +24,7 @@ pub struct ElementSnapshot {
     pub(crate) bounds: Bounds<Pixels>,
     pub(crate) visible: bool,
     pub(crate) focused: Option<bool>,
-    /// The node offers focus, so a missing `focused` means the binding was missed.
-    pub(crate) focus_action: bool,
+    pub(crate) offers_focus: bool,
     pub(crate) disabled: Option<bool>,
     pub(crate) label: Option<SharedString>,
     pub(crate) description: Option<SharedString>,
@@ -64,7 +63,7 @@ impl ElementSnapshot {
     /// offers focus but that binding was not seen (`track_focus` came first).
     pub fn focused(&self) -> Option<bool> {
         assert!(
-            self.focused.is_some() || !self.focus_action,
+            self.focused.is_some() || !self.offers_focus,
             "focus binding was not observed for {:?}; call .test_support() before .track_focus(&handle)",
             self.path
         );
@@ -107,11 +106,10 @@ impl Drop for Registration {
             if let Ok(mut registry) = registry.try_borrow_mut()
                 && let Some(entries) = registry.get_mut(&self.window)
             {
-                // A newer registration under the same id (a redraw) stays.
-                if entries
+                let replaced = entries
                     .get(&self.global_id)
-                    .is_some_and(|w| w.strong_count() == 0)
-                {
+                    .is_some_and(|w| w.strong_count() > 0);
+                if !replaced {
                     entries.remove(&self.global_id);
                 }
                 if entries.is_empty() {
@@ -206,7 +204,7 @@ impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element fo
             bounds,
             visible: false,
             focused: None,
-            focus_action: node.supports_action(accesskit::Action::Focus),
+            offers_focus: node.supports_action(accesskit::Action::Focus),
             disabled: node.is_disabled().then_some(true),
             label: own(node.label()),
             description: own(node.description()),
