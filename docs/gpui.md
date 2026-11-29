@@ -97,6 +97,7 @@ See [gpui/accessibility.md](gpui/accessibility.md).
 ## SkyeLab's own UI kit
 
 How kit components, windows and dialogs are built: [gpui/kit.md](gpui/kit.md).
+Text fields and text areas (ours, inline tokens, read-only, paste hook; gpui-component's until 6c-2): [gpui/text-input.md](gpui/text-input.md).
 Virtualized lists (selection, row heights): [gpui/lists.md](gpui/lists.md).
 
 ## Testing

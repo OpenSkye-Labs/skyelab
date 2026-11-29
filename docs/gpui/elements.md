@@ -35,19 +35,11 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - Register app SVGs in `ui/icons.rs` and use `SkyeIcon` at the call site. The registry
   embeds the file and supplies the same path to `AppAssets::load` and `AppAssets::list`.
   GPUI tints the SVG with the element's text color. Check the glyph in a live screenshot.
-- Text input is not built into GPUI. One line or a text area: `ui::TextField` over `ui::TextInput` (kit.md); the
+- Text input is not built into GPUI ([text-input.md](text-input.md)). One line or a text area: `ui::TextField` over `ui::TextInput`; the
   composer and the code editor are `gpui_component::input` until stages 6c and 6d.
 - `img()` takes its height from its width and the image's aspect ratio, even with `.h(..)` set: a wide box draws a
   square image as tall as the box is wide. Cap it with `.max_h(..)` (the image viewer does), and check a fit in a live
   screenshot, not only by reading the layout.
-- `Textarea::on_paste` sees the `ClipboardItem` before the text goes in; returning `true` keeps it out (long pastes
-  become attachments that way).
-- Something inline in a text field that must act as one unit (the composer's mention chips) is a gpui-base inline token:
-  `InputContent::with_token` over the text's own bytes, `set_tokens` / `set_value(content)`, drawn by
-  `Textarea::token(..)`. The engine already steps the caret over it, expands edits to the whole token, keeps it in
-  undo, copies its text and refuses to change tokens mid IME composition, so no overlay or custom text element.
-  `set_value` drops the tokens and emits no `Change`: re-mark them after it (`ThreadView::set_prompt`), and move a
-  field's text with `content()`, not `value()` (`composer_mentions.rs`).
 - `ListState::reset_with_uniform_height` gives every item the same height, so a row that grows (a comment under a
   diff line) is clipped. Use the measured `reset` while any row is taller, and lay the list out again (keeping the top
   row) whenever that set changes (`ChangesView::comments_changed`).
@@ -180,9 +172,6 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A `v_flex` stretches its children across its width (align-items: stretch), so a segmented control or pill row
   dropped straight into one paints its background edge to edge. Wrap it in an `h_flex()` to keep it content width
   (`pr_actions.rs` merge methods).
-- gpui-component's `Textarea` / `Input` element writes its own `disabled` and `readonly` builder values into the state
-  on every render, so `state.set_readonly(true)` is undone by the next frame. Drive read-only from the element
-  (`.readonly(dictating)` in `composer.rs`). Programmatic `set_value` / `insert` still edit a read-only field.
 - An `img()` of a 2x bitmap (a webview snapshot) given only `.w_full()` takes its height from the bitmap's pixel
   height, not its aspect, and letterboxes the picture inside (blank bands above and below). Give it its logical size
   (`.w(px(css_w)).h(px(css_h))`), or put it `size_full` in a div that has `.max_w_full().aspect_ratio(..)`
