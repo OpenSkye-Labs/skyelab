@@ -33,13 +33,17 @@ pub(crate) fn waiting_thread(cx: &mut VisualTestContext) -> Entity<ThreadView> {
 
 /// Allows the waiting thread's request.
 pub(crate) fn approve(view: &Entity<ThreadView>, cx: &mut VisualTestContext) {
-    let id = view.read_with(cx, |v, _| {
-        v.items.iter().find_map(|i| match i {
-            Item::Approval(a) if a.decision.is_none() => Some(a.id.clone()),
-            _ => None,
+    let pending = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| {
+            v.items.iter().find_map(|i| match i {
+                Item::Approval(a) if a.decision.is_none() => Some(a.id.clone()),
+                _ => None,
+            })
         })
-    });
-    let id = id.expect("a request waiting");
+    };
+    // The thread counts as blocked a moment before its approval row reaches the view.
+    wait_until(cx, "the approval row in the view", |cx| pending(cx).is_some());
+    let id = pending(cx).expect("a request waiting");
     view.update(cx, |v, cx| v.answer(&id, Decision::AllowOnce, cx));
 }
 
