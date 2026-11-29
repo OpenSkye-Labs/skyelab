@@ -214,8 +214,7 @@ const CONTEXT: &str = "Workspace";
 pub use keys::init;
 pub(crate) use keys::*;
 
-/// Thread id → the matched line of its message (none for a title match).
-/// Each matched thread's snippet and where the typed words sit in it.
+/// Thread id → the matched line of its message and where the typed words sit in it (none for a title match).
 type SearchHits = std::collections::HashMap<i64, Option<(String, Vec<std::ops::Range<usize>>)>>;
 
 pub struct Workspace {

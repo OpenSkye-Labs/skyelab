@@ -1,7 +1,7 @@
 //! Shell commands, T3's command block: the command, how it ended, and its output with escape sequences dropped.
 
 use super::thread_items::{ItemsView, clip};
-use super::thread_model::{ApprovalItem, Item, Items, ToolItem};
+use super::thread_model::{ApprovalItem, Item, ToolItem};
 use super::tool_cards::chevron;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
@@ -38,7 +38,11 @@ pub(super) fn render_bash<V: ItemsView>(
     let line = h_flex()
         .id(SharedString::from(format!("bash-{}", tool.id)))
         .role(gpui::accesskit::Role::Button)
-        .aria_label(format!("Shell command: {command}"))
+        .aria_label(if state.is_empty() {
+            format!("Shell command: {command}")
+        } else {
+            format!("Shell command: {command}, {state}")
+        })
         .aria_expanded(open)
         .gap_2()
         .px_3()
@@ -117,7 +121,7 @@ pub(super) fn render_bash<V: ItemsView>(
 }
 
 /// Whether call `tool` waits on an approval still open in its turn: it is drawn as waiting, not running.
-pub(super) fn waits(items: &Items, tool: &ToolItem) -> bool {
+pub(super) fn waits(items: &[Item], tool: &ToolItem) -> bool {
     tool.result.is_none() && approval_of(items, tool).is_some_and(|a| a.decision.is_none())
 }
 
@@ -136,7 +140,7 @@ fn is_shell_tool(name: &str) -> bool {
 
 /// The turn around row `at` paired up: each permission ask with the earliest call before it in the turn that is the
 /// same call and has no ask yet. Questions and plans keep their own rows.
-fn turn_pairs(items: &Items, at: usize) -> Vec<(usize, usize)> {
+fn turn_pairs(items: &[Item], at: usize) -> Vec<(usize, usize)> {
     let is_prompt = |i: &Item| matches!(i, Item::Prompt(_));
     let start = items[..at].iter().rposition(is_prompt).map_or(0, |p| p + 1);
     let end = items[at..]
@@ -161,7 +165,7 @@ fn turn_pairs(items: &Items, at: usize) -> Vec<(usize, usize)> {
 }
 
 /// The approval asked for call `tool` (see [`turn_pairs`]).
-pub(super) fn approval_of<'a>(items: &'a Items, tool: &ToolItem) -> Option<&'a ApprovalItem> {
+pub(super) fn approval_of<'a>(items: &'a [Item], tool: &ToolItem) -> Option<&'a ApprovalItem> {
     let at = items
         .iter()
         .position(|i| matches!(i, Item::Tool(t) if t.id == tool.id))?;
@@ -175,7 +179,7 @@ pub(super) fn approval_of<'a>(items: &'a Items, tool: &ToolItem) -> Option<&'a A
 }
 
 /// Whether approval `a` is drawn by its call's row instead of its own (see [`turn_pairs`]).
-pub(super) fn folded(items: &Items, a: &ApprovalItem) -> bool {
+pub(super) fn folded(items: &[Item], a: &ApprovalItem) -> bool {
     items
         .iter()
         .position(|i| matches!(i, Item::Approval(x) if x.id == a.id))
@@ -183,7 +187,7 @@ pub(super) fn folded(items: &Items, a: &ApprovalItem) -> bool {
 }
 
 /// A call's approval state: waiting while it waits, then what was decided and by which rule.
-pub(super) fn ask_status(items: &Items, tool: &ToolItem) -> Option<String> {
+pub(super) fn ask_status(items: &[Item], tool: &ToolItem) -> Option<String> {
     let a = approval_of(items, tool)?;
     match a.decision {
         None if tool.result.is_none() => Some("waiting for approval".into()),
@@ -194,7 +198,7 @@ pub(super) fn ask_status(items: &Items, tool: &ToolItem) -> Option<String> {
 
 /// What a call's row says after its name: its approval's state when it has one, else `running` / `interrupted`
 /// until it ends (`live`: its agent can still finish it), then nothing.
-pub(super) fn call_status(items: &Items, tool: &ToolItem, live: bool) -> String {
+pub(super) fn call_status(items: &[Item], tool: &ToolItem, live: bool) -> String {
     match ask_status(items, tool) {
         Some(s) => s,
         None if tool.result.is_some() => String::new(),

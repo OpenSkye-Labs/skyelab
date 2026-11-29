@@ -191,9 +191,6 @@ fn diff(
     })
 }
 
-/// The most a file may hold for an approval to read it for line numbers: it is read while the card draws.
-const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
-
 /// [`detail`]'s diff numbered by the file's own lines: an Edit's snippet found once in `file` (the file as it is
 /// before the edit runs) counts from where it sits; a Write's lines are the new file's; anything else (a MultiEdit,
 /// a replace-all, a snippet not found once, no file) shows no numbers.
@@ -211,19 +208,13 @@ pub(super) fn located(a: &ApprovalItem, limit: usize, file: Option<&str>) -> Opt
     Some(p)
 }
 
-/// The text of the file an approval changes, for its line numbers: only a regular file of at most
-/// [`MAX_FILE_BYTES`] inside the thread's folder `root`, by its text and once resolved.
+/// The text of the file an approval changes, for its line numbers: what the Preview tab would show for it (a text
+/// file of at most 2 MB inside the thread's folder `root`).
 pub(super) fn file_text(path: &str, root: Option<&std::path::Path>) -> Option<String> {
-    let root = root?;
-    if !super::files::lexically_inside(path, root) {
-        return None;
+    match skyelab_core::files::read_preview(root?, std::path::Path::new(path)) {
+        Ok(skyelab_core::files::Preview::Text(text)) => Some(text),
+        _ => None,
     }
-    let file = std::fs::canonicalize(root.join(path)).ok()?;
-    let meta = std::fs::metadata(&file).ok()?;
-    let inside = file.starts_with(std::fs::canonicalize(root).ok()?);
-    (inside && meta.is_file() && meta.len() <= MAX_FILE_BYTES)
-        .then(|| std::fs::read_to_string(&file).ok())
-        .flatten()
 }
 
 /// The whole change for View all. `None` unless the card shows it as a diff, so the same checks cover every line.

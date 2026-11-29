@@ -199,3 +199,17 @@ fn only_the_same_tool_carries_an_ask() {
     assert_eq!(call_status(&items, &question, true), "");
     assert!(!folded(&items, &answered));
 }
+
+/// Find in the thread lands on the call's row, not on the ask it hides.
+#[test]
+fn find_skips_a_folded_ask() {
+    let a = ask(deploy(), Some(Decision::AllowOnce));
+    let items: Items = vec![
+        Item::Prompt("p".into()),
+        Item::Tool(call(deploy())),
+        Item::Approval(a),
+    ]
+    .into();
+    let found = super::thread_find::matches(&items, "deploy");
+    assert!(!found.is_empty() && found.iter().all(|&ix| ix == 1), "{found:?}");
+}
