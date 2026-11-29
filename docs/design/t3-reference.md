@@ -167,8 +167,7 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
 - **Controls are SkyeLab's own** ([components.md](components.md)): `Button` (primary/secondary/ghost/outline/danger/
   warning; `Size` xs 24, sm 28, md 32), `icon_button`, `Switch`, `Checkbox`, `SegmentedControl`, `Tabs`, `TextField`,
   `Kbd`, `Tooltip`, `Card`, `Divider` and the dialog shell, each matching §6, shown together in the debug UI Gallery.
-- **gpui-component reused as is:** `Input`/`Textarea` (inside `TextField`, or bare with `appearance(false)` inside the
-  composer), the popup menu, `Dialog`, `Notification`, `HoverCard`, `IconName` icons (needs `gpui-kit-assets`
+- **gpui-component reused as is:** the popup menu, `Dialog`, `Notification`, `HoverCard`, `IconName` icons (needs `gpui-kit-assets`
   registered), the dock's tab bar (styled through `tab_bar.*`/`tab.*` theme fields).
 - **SkyeLab's one addition: the account badge.** T3 has no account concept. Ours follows T3's context chip: inline,
   no box in sidebar rows (6 px dot in the account's color, label `font-medium`), and a 20 px tinted chip (color 12%,

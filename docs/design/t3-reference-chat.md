@@ -123,7 +123,7 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
 - Tool rows: `ui` tool row = 24 tall, 16 px `IconName` icon in `muted_foreground`, name medium, summary muted mono,
   chevron 12 px; expanded blocks indented 28, mono at `ui::CODE`, on `muted`.
 - Turn meta: "Worked for 4.2s · $0.0421" as muted 12 px between hairlines.
-- Composer: one `v_flex` card, radius 16, `popover` surface, `border` outline; `Textarea` with `appearance(false)`
+- Composer: one `v_flex` card, radius 16, `popover` surface, `border` outline; a bare `TextField` text area
   inside; a footer row with the account chip and a 32 px round primary Send (icon `ArrowUp`); a strip under it with
   the worktree checkbox or the thread's worktree branch.
 - Changes: 40 px header; file rows 28; `+/−` in `success`/`danger`; added/removed line fills at 10–12% alpha.
