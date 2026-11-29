@@ -101,6 +101,9 @@ rustls.workspace = true
 base64.workspace = true
 rcgen.workspace = true
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_apple.workspace = true
+
 [package.metadata.packager]
 product-name = "SkyeLab"
 identifier = "dev.openskye.skyelab"

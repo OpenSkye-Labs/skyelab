@@ -104,7 +104,8 @@ impl EntityInputHandler for TextInput {
         // Asked right after an edit, before the next frame: the last frame's line is the best place known.
         if let Some(area) = &self.area {
             let lines = area.lines.as_ref()?;
-            return Some(lines.range_bounds(&bytes_of_utf16(self.buffer.text(), &range_utf16)));
+            let range = bytes_of_utf16(self.buffer.text(), &range_utf16);
+            return lines.holds(range.start).then(|| lines.range_bounds(&range));
         }
         let layout = self.layout.as_ref()?;
         Some(layout.range_bounds(&bytes_of_utf16(&layout.text, &range_utf16)))

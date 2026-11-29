@@ -1,0 +1,260 @@
+//! SkyeLab's code editor: a [`TextInput`] in code mode ([`TextInput::code_editor`]) drawn by [`CodeEditor`]. It keeps
+//! the text as typed (CRLF too), wraps rows softly, draws a gutter of line numbers, syntax colors, indent guides and
+//! find matches, and builds only the rows around the view (`code_element`, `code_layout`), so a 2 MiB file stays
+//! fast. Its own keys are in `code_keys`.
+
+use super::ActiveTheme as _;
+use super::code_layout::LineMap;
+use super::code_syntax::Syntax;
+use super::text_area::Area;
+use super::{Size, TextInput};
+use gpui::{
+    App, Context, Entity, Font, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
+    Styled as _, Window, div, relative,
+};
+use std::ops::Range;
+
+/// What code mode adds to a text input.
+#[derive(Default)]
+pub(super) struct Code {
+    pub map: LineMap,
+    pub syntax: Syntax,
+    pub search: Search,
+    /// The font and size the line map's widths were measured in, and its ASCII advances.
+    pub font: Option<(Font, Pixels)>,
+    pub ascii: Option<super::code_element::Ascii>,
+    /// The lines the last frame built, and the first byte in view.
+    pub drawn: Range<usize>,
+    pub view_start: usize,
+    /// A place to bring into view on the next frame (a find step).
+    pub reveal: Option<usize>,
+}
+
+/// The find matches: ASCII case folded, as gpui-component's matcher.
+#[derive(Default)]
+pub(super) struct Search {
+    active: bool,
+    query: String,
+    matches: Vec<Range<usize>>,
+    pub current: usize,
+    version: Option<u64>,
+}
+
+impl Search {
+    pub fn matches(&self) -> &[Range<usize>] {
+        if self.active { &self.matches } else { &[] }
+    }
+
+    /// Finds the query again when the text changed; the current match goes back to the first, as theirs.
+    fn sync(&mut self, text: &str, version: u64) {
+        if !self.active || self.version == Some(version) {
+            return;
+        }
+        self.version = Some(version);
+        self.current = 0;
+        self.matches.clear();
+        if self.query.is_empty() {
+            return;
+        }
+        let (hay, needle) = (text.to_ascii_lowercase(), self.query.to_ascii_lowercase());
+        self.matches = hay
+            .match_indices(&needle)
+            .map(|(i, m)| i..i + m.len())
+            .collect();
+    }
+}
+
+impl TextInput {
+    /// Makes it a code editor: draw it with [`CodeEditor`].
+    pub fn code_editor(mut self) -> Self {
+        self.area = Some(Area::new(1, usize::MAX));
+        self.code = Some(Box::default());
+        self
+    }
+
+    pub(super) fn is_code(&self) -> bool {
+        self.code.is_some()
+    }
+
+    /// The language to color, as `ui::syntax::language` names it (`rs`, `py`); empty for none.
+    pub fn set_language(&mut self, language: &str, cx: &mut Context<Self>) {
+        if let Some(code) = self.code.as_mut() {
+            code.syntax.set_language(language);
+            cx.notify();
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        self.buffer.text()
+    }
+
+    /// The caret's line, from 0.
+    pub fn cursor_line(&self) -> usize {
+        let head = self.buffer.head();
+        self.buffer.text().as_bytes()[..head]
+            .iter()
+            .filter(|&&b| b == b'\n')
+            .count()
+    }
+
+    /// The caret to the start of `line` (from 0, held to the last), brought into view.
+    pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.buffer.text();
+        let at = match line {
+            0 => 0,
+            n => text
+                .match_indices('\n')
+                .nth(n - 1)
+                .map_or_else(|| text.rfind('\n').map_or(0, |i| i + 1), |(i, _)| i + 1),
+        };
+        self.buffer.move_to(at);
+        self.moved(window, cx);
+    }
+
+    /// Finds `query` and highlights every match; the current one is the first that ends in view or after it.
+    pub fn set_search(&mut self, query: &str, cx: &mut Context<Self>) {
+        let version = self.buffer.version();
+        let Some(code) = self.code.as_mut() else {
+            return;
+        };
+        let s = &mut code.search;
+        let changed = !s.active || s.query != query;
+        (s.active, s.query, s.version) = (true, query.to_owned(), None);
+        s.sync(self.buffer.text(), version);
+        if changed {
+            let start = code.view_start;
+            let s = &mut code.search;
+            s.current = (s.matches.iter().position(|m| m.end >= start))
+                .unwrap_or(s.matches.len().saturating_sub(1));
+        }
+        code.reveal = code
+            .search
+            .matches
+            .get(code.search.current)
+            .map(|m| m.start);
+        cx.notify();
+    }
+
+    /// The next (or previous) match becomes current, wrapping around, and comes into view.
+    pub fn search_step(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let version = self.buffer.version();
+        let Some(code) = self.code.as_mut() else {
+            return;
+        };
+        let s = &mut code.search;
+        s.sync(self.buffer.text(), version);
+        let n = s.matches.len();
+        if n == 0 {
+            return;
+        }
+        s.current = match forward {
+            true if s.current + 1 < n => s.current + 1,
+            true => 0,
+            false if s.current == 0 => n - 1,
+            false => s.current - 1,
+        };
+        let m = &s.matches[s.current];
+        code.reveal = Some(if forward { m.end } else { m.start });
+        cx.notify();
+    }
+
+    pub fn search_matches(&self) -> &[Range<usize>] {
+        self.code.as_ref().map_or(&[], |c| c.search.matches())
+    }
+
+    pub fn search_current(&self) -> Option<usize> {
+        let code = self.code.as_ref()?;
+        (!code.search.matches().is_empty()).then_some(code.search.current)
+    }
+
+    pub fn clear_search(&mut self, cx: &mut Context<Self>) {
+        if let Some(code) = self.code.as_mut() {
+            code.search = Search::default();
+            cx.notify();
+        }
+    }
+
+    /// Before each frame: the colors and the matches follow the text.
+    pub(super) fn sync_code(&mut self, cx: &mut Context<Self>) {
+        let Some(mut code) = self.code.take() else {
+            return;
+        };
+        code.syntax.sync(&self.buffer, cx);
+        code.search.sync(self.buffer.text(), self.buffer.version());
+        self.code = Some(code);
+    }
+
+    /// The lines the last frame built.
+    #[cfg(test)]
+    pub fn drawn_lines(&self) -> Range<usize> {
+        self.code.as_ref().map_or(0..0, |c| c.drawn.clone())
+    }
+
+    /// The highlight names line `line` is drawn with, by byte range of the line.
+    #[cfg(test)]
+    pub fn painted_spans(&self, line: usize) -> Vec<(Range<usize>, &'static str)> {
+        let text = self.buffer.text();
+        let start = match line {
+            0 => 0,
+            n => text
+                .match_indices('\n')
+                .nth(n - 1)
+                .map_or(text.len(), |(i, _)| i + 1),
+        };
+        let end = start + super::code_layout::line_at(text, start).len();
+        self.code
+            .as_ref()
+            .map_or_else(Vec::new, |c| c.syntax.spans_in(start..end))
+    }
+}
+
+/// Draws a code-mode [`TextInput`]: the theme's code font and size, rows 1.5 times its size, filling its parent.
+#[derive(IntoElement)]
+pub struct CodeEditor {
+    state: Entity<TextInput>,
+    read_only: bool,
+    label: Option<SharedString>,
+}
+
+impl CodeEditor {
+    pub fn new(state: &Entity<TextInput>) -> Self {
+        Self {
+            state: state.clone(),
+            read_only: false,
+            label: None,
+        }
+    }
+
+    /// Refuses the user's, the platform's and accessibility edits; the caret, selection and copy stay.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+}
+
+impl RenderOnce for CodeEditor {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        debug_assert!(
+            self.state.read(cx).is_code(),
+            "CodeEditor draws a code_editor() input"
+        );
+        self.state.update(cx, |state, _| {
+            state.frame.label = self.label;
+            state.frame.read_only = self.read_only;
+            state.frame.size = Size::Md;
+        });
+        let theme = cx.theme();
+        div()
+            .size_full()
+            .font_family(theme.mono_font_family.clone())
+            .text_size(theme.mono_font_size)
+            .line_height(relative(1.5))
+            .text_color(theme.foreground)
+            .child(self.state)
+    }
+}

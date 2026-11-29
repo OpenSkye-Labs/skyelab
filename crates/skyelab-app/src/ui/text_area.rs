@@ -110,7 +110,7 @@ impl Area {
     }
 }
 
-/// Part of a row: shaped text, or an inline token's box (`line` is `None`).
+/// Part of a row: shaped text, a tab (`tab`, no shaped line), or an inline token's box (`line` is `None`).
 pub(super) struct Piece {
     /// Bytes of the whole text.
     pub range: Range<usize>,
@@ -118,6 +118,7 @@ pub(super) struct Piece {
     pub x: Pixels,
     pub width: Pixels,
     pub line: Option<ShapedLine>,
+    pub tab: bool,
 }
 
 impl Piece {
@@ -181,6 +182,12 @@ impl Lines {
     pub fn row(&self, r: usize) -> &Row {
         let i = r.saturating_sub(self.first).min(self.rows.len() - 1);
         &self.rows[i]
+    }
+
+    /// Whether `offset` is on a row built (every row of a text area, those around the view of a code editor).
+    pub fn holds(&self, offset: usize) -> bool {
+        self.row(self.first).range.start <= offset
+            && offset <= self.row(self.last_built()).range.end
     }
 
     /// The last row built.
@@ -248,7 +255,7 @@ impl Lines {
             let mut spans: Vec<(Pixels, Pixels)> = Vec::new();
             for p in &row.pieces {
                 let (a, b) = (from.max(p.range.start), to.min(p.range.end));
-                if p.line.is_some() && (a < b || (a == b && p.range.is_empty())) {
+                if (p.line.is_some() || p.tab) && (a < b || (a == b && p.range.is_empty())) {
                     spans.push((row.x + p.x_of(a), row.x + p.x_of(b)));
                 }
             }
@@ -283,7 +290,7 @@ impl Lines {
         let x = at.x - self.bounds.left() - row.x;
         row.pieces
             .iter()
-            .find(|p| p.line.is_none() && p.x <= x && x < p.x + p.width)
+            .find(|p| p.line.is_none() && !p.tab && p.x <= x && x < p.x + p.width)
             .map(|p| p.range.clone())
     }
 

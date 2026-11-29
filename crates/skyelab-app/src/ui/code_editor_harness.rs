@@ -261,9 +261,9 @@ pub(super) fn box_bounds(vcx: &mut VisualTestContext) -> Bounds<Pixels> {
     vcx.debug_bounds("code-field").expect("the editor is drawn")
 }
 
-/// Where the UTF-16 `range` is drawn in the window, as the platform's input method asks either engine: theirs is
-/// given the editor's box (it answers from the bounds it is given), ours answers in window coordinates. Rounded to
-/// 1/100 px.
+/// Where the UTF-16 `range` is drawn in the window, rounded to 1/100 px: ours as the platform's input method asks
+/// it (in window coordinates), theirs from its last layout (`range_to_bounds`), since theirs answers the input method
+/// from the box it is handed, without the padding it draws inside.
 pub(super) fn bounds_of(
     view: &Entity<Host>,
     vcx: &mut VisualTestContext,
@@ -273,7 +273,19 @@ pub(super) fn bounds_of(
     let given = box_bounds(vcx);
     let b = vcx.update(|window, cx| match field {
         Field::Ours(i) => i.update(cx, |i, cx| i.bounds_for_range(range, given, window, cx)),
-        Field::Theirs(s) => s.update(cx, |s, cx| s.bounds_for_range(range, given, window, cx)),
+        Field::Theirs(s) => {
+            let text = s.read(cx).value();
+            let byte = |u: usize| {
+                let mut n = 0;
+                text.char_indices()
+                    .find(|(_, c)| {
+                        n += c.len_utf16();
+                        n > u
+                    })
+                    .map_or(text.len(), |(i, _)| i)
+            };
+            s.read(cx).range_to_bounds(&(byte(range.start)..byte(range.end)))
+        }
     })?;
     let r = |p: Pixels| px((f32::from(p) * 100.).round() / 100.);
     Some(Bounds::new(

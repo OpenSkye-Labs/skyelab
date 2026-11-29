@@ -14,6 +14,8 @@ rust-version = "1.100"
 # One pin for the whole UI stack: gpui-component 0.11 requires gpui-pre =0.3.14. Bump them together.
 gpui = { package = "gpui-pre", version = "=0.3.14" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["font-kit", "x11", "wayland"] }
+# The macOS text system alone (tests lay code out on real fonts; the platform itself needs the main thread).
+gpui_apple = { package = "gpui-pre-apple", version = "=0.3.14", features = ["font-kit"] }
 # syntect: the lighter highlighter (file preview, chat code blocks); tree-sitter costs tens of MB more.
 gpui-component = { version = "=0.11.0", features = ["syntect"] }
 # The system clipboard with an HTML flavor (Copy table as HTML): GPUI's clipboard carries only text, images and paths.

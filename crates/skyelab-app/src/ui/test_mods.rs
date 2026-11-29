@@ -178,3 +178,9 @@ mod text_input_paste_hook_reentry_test;
 mod text_tokens_review_test;
 #[cfg(test)]
 mod text_edit_chip_accent_test;
+#[cfg(test)]
+mod code_editor_harness;
+#[cfg(test)]
+mod code_editor_look_test;
+#[cfg(all(test, target_os = "macos"))]
+mod code_editor_real_text_test;

@@ -253,6 +253,7 @@ impl Element for TextAreaElement {
                     x,
                     width: line.width,
                     line: Some(line),
+                    tab: false,
                 }
             };
             let rows: Vec<Row> = ranges
@@ -275,6 +276,7 @@ impl Element for TextAreaElement {
                             x: px_at,
                             width,
                             line: None,
+                            tab: false,
                         });
                         px_at += width;
                         at = c.end;

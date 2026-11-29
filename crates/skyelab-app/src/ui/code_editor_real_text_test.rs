@@ -14,6 +14,7 @@ use gpui::{
     Bounds, Modifiers, Pixels, PlatformTextSystem, ScrollDelta, ScrollEvent, ScrollSource,
     TestAppContext, TestDispatcher, TouchPhase, point,
 };
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,23 +28,24 @@ fn done(cx: TestAppContext) {
     cx.run_until_parked();
 }
 
-fn boxes(engine: Engine, text: &str, width: f32, at: &[usize]) -> Vec<Option<Bounds<Pixels>>> {
+fn boxes(engine: Engine, text: &str, width: f32, at: &[Range<usize>]) -> Vec<Option<Bounds<Pixels>>> {
     let mut cx = real_text();
     let mut spec = Spec::new(engine, text);
     spec.width = width;
     let out = {
         let (view, vcx) = open(&mut cx, spec);
-        at.iter()
-            .map(|&o| bounds_of(&view, vcx, o..o + 1))
-            .collect()
+        at.iter().map(|r| bounds_of(&view, vcx, r.clone())).collect()
     };
     done(cx);
     out
 }
 
-fn utf16(text: &str, needle: &str) -> usize {
+/// The UTF-16 range of `needle`'s first character in `text`.
+fn utf16(text: &str, needle: &str) -> Range<usize> {
     let byte = text.find(needle).expect("in the text");
-    text[..byte].encode_utf16().count()
+    let start = text[..byte].encode_utf16().count();
+    let first = needle.chars().next().expect("a needle").len_utf16();
+    start..start + first
 }
 
 #[test]
@@ -63,24 +65,28 @@ fn real_fonts_wrap_and_place_text_where_theirs_did() {
     let theirs = boxes(Engine::Theirs, &text, 320., &at);
     let ours = boxes(Engine::Ours, &text, 320., &at);
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
-    for ((o, t), offset) in ours.iter().zip(&theirs).zip(at) {
+    for ((o, t), offset) in ours.iter().zip(&theirs).zip(&at) {
         let (o, t) = (o.expect("ours drawn"), t.expect("theirs drawn"));
         assert!(
             near(o.left(), t.left()) && near(o.top(), t.top()) && near(o.size.width, t.size.width),
-            "UTF-16 offset {offset}: ours {o:?}, theirs {t:?}"
+            "UTF-16 range {offset:?}: ours {o:?}, theirs {t:?}"
         );
     }
 }
 
 /// Each sampled box before and after Settings changes the code font size from the default to 16 px in the open
 /// window: summed widths cached for the old size would wrap and place text at the old width.
-fn boxes_across_a_size_change(engine: Engine, text: &str, at: &[usize]) -> Vec<Option<Bounds<Pixels>>> {
+fn boxes_across_a_size_change(
+    engine: Engine,
+    text: &str,
+    at: &[Range<usize>],
+) -> Vec<Option<Bounds<Pixels>>> {
     let mut cx = real_text();
     let mut spec = Spec::new(engine, text);
     spec.width = 320.;
     let out = {
         let (view, vcx) = open(&mut cx, spec);
-        let mut out: Vec<_> = at.iter().map(|&o| bounds_of(&view, vcx, o..o + 1)).collect();
+        let mut out: Vec<_> = at.iter().map(|r| bounds_of(&view, vcx, r.clone())).collect();
         vcx.update(|window, cx| {
             let s = skyelab_core::AppearanceSettings {
                 code_font_size: 16,
@@ -90,7 +96,7 @@ fn boxes_across_a_size_change(engine: Engine, text: &str, at: &[usize]) -> Vec<O
             window.refresh();
         });
         vcx.run_until_parked();
-        out.extend(at.iter().map(|&o| bounds_of(&view, vcx, o..o + 1)));
+        out.extend(at.iter().map(|r| bounds_of(&view, vcx, r.clone())));
         out
     };
     done(cx);

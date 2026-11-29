@@ -8,11 +8,39 @@ use super::text_wrap::wrap;
 use gpui::{Pixels, px};
 use std::ops::Range;
 
-/// A line's rows (byte ranges of the line) and the width its continuation rows are indented by.
+/// A line's rows (byte ranges of the line) and the width its continuation rows are indented by. A line on one row
+/// keeps no list (most lines: a 2 MiB file makes no allocation per line).
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Wrap {
-    pub rows: Vec<Range<usize>>,
+    len: usize,
+    wrapped: Vec<Range<usize>>,
     pub indent: Pixels,
+}
+
+impl Wrap {
+    fn one(len: usize) -> Self {
+        Self {
+            len,
+            wrapped: Vec::new(),
+            indent: px(0.),
+        }
+    }
+
+    pub fn count(&self) -> usize {
+        self.wrapped.len().max(1)
+    }
+
+    pub fn row(&self, k: usize) -> Range<usize> {
+        match self.wrapped.get(k) {
+            Some(r) => r.clone(),
+            None => 0..self.len,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn rows(&self) -> Vec<Range<usize>> {
+        (0..self.count()).map(|k| self.row(k)).collect()
+    }
 }
 
 /// The width of a byte range of one line, tabs at their stops from the range's start.
@@ -41,11 +69,8 @@ pub(super) fn line_at(text: &str, start: usize) -> &str {
 }
 
 fn wrap_line(line: &str, width: Pixels, measure: &mut dyn Measure) -> Wrap {
-    if line.is_empty() {
-        return Wrap {
-            rows: vec![0..0],
-            indent: px(0.),
-        };
+    if line.is_empty() || measure.width(line, 0..line.len()) <= width {
+        return Wrap::one(line.len());
     }
     let w = wrap(line, width, &[], |r| measure.width(line, r));
     let indent = if w.rows.len() > 1 && w.indent > 0 {
@@ -53,8 +78,12 @@ fn wrap_line(line: &str, width: Pixels, measure: &mut dyn Measure) -> Wrap {
     } else {
         px(0.)
     };
+    if w.rows.len() < 2 {
+        return Wrap::one(line.len());
+    }
     Wrap {
-        rows: w.rows,
+        len: line.len(),
+        wrapped: w.rows,
         indent,
     }
 }
@@ -114,12 +143,14 @@ impl LineMap {
     }
 
     fn rebuild(&mut self, text: &str, width: Pixels, measure: &mut dyn Measure) {
-        self.starts = std::iter::once(0)
-            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
-            .collect();
-        self.wraps = (self.starts.iter())
-            .map(|&s| wrap_line(line_at(text, s), width, measure))
-            .collect();
+        (self.starts, self.wraps) = (Vec::new(), Vec::new());
+        let mut start = 0;
+        for line in text.split('\n') {
+            self.starts.push(start);
+            let content = line.strip_suffix('\r').unwrap_or(line);
+            self.wraps.push(wrap_line(content, width, measure));
+            start += line.len() + 1;
+        }
         self.count_from(0);
     }
 
@@ -156,7 +187,15 @@ impl LineMap {
         }
         for w in &self.wraps[line..] {
             let last = *self.before.last().expect("starts at 0");
-            self.before.push(last + w.rows.len());
+            self.before.push(last + w.count());
+        }
+    }
+
+    /// The lines `buffer`'s text has, before a sync: the gutter's width depends on it, and the wrap on that.
+    pub fn lines_of(&self, buffer: &Buffer) -> usize {
+        match self.version == Some(buffer.version()) {
+            true => self.lines(),
+            false => buffer.text().matches('\n').count() + 1,
         }
     }
 
@@ -198,8 +237,11 @@ impl LineMap {
     pub fn row_of(&self, offset: usize) -> usize {
         let line = self.line_of(offset);
         let local = offset - self.starts[line];
-        let rows = &self.wraps[line].rows;
-        let k = rows.partition_point(|r| r.start <= local).saturating_sub(1);
+        let w = &self.wraps[line];
+        let k = (0..w.count())
+            .take_while(|&k| w.row(k).start <= local)
+            .count()
+            .saturating_sub(1);
         self.before[line] + k
     }
 }
@@ -227,7 +269,7 @@ mod tests {
 
     fn rows(map: &LineMap) -> Vec<(usize, Vec<Range<usize>>)> {
         (0..map.lines())
-            .map(|l| (map.line_start(l), map.wrap(l).rows.clone()))
+            .map(|l| (map.line_start(l), map.wrap(l).rows()))
             .collect()
     }
 
@@ -239,7 +281,7 @@ mod tests {
         map.sync(&b, px(9.), false, &mut Fixed);
         assert_eq!(map.lines(), 4);
         assert_eq!(
-            map.wrap(0).rows,
+            map.wrap(0).rows(),
             [0..8, 8..14, 14..18],
             "the \\r is not drawn"
         );

@@ -53,6 +53,7 @@ pub(super) fn bind_keys(cx: &mut App) {
     let mac = cfg!(target_os = "macos");
     cx.bind_keys(bindings(mac));
     cx.bind_keys(super::text_area_keys::bindings(mac));
+    cx.bind_keys(super::code_keys::bindings(mac));
 }
 
 /// The keys on macOS (`mac`) or elsewhere; a parameter so tests load both on any host.

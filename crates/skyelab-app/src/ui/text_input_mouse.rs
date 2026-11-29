@@ -132,7 +132,13 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let delta = event.delta.pixel_delta(window.line_height());
+        // A code editor's rows aren't the window's line height: a wheel line is one of its rows.
+        let code_rows = (self.is_code())
+            .then(|| self.area.as_ref()?.lines.as_ref().map(|l| l.line_height))
+            .flatten();
+        let delta = event
+            .delta
+            .pixel_delta(code_rows.unwrap_or_else(|| window.line_height()));
         if let Some(area) = &self.area {
             // A scroll that moves nothing here is the page's.
             if area.scroll.set_y(area.scroll.y() - delta.y) {
