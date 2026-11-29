@@ -6,13 +6,13 @@
 //!   letters, CJK and emoji (measured, not summed), and again after the code font size changes in the open window
 //!   (Settings → Appearance);
 //! - large files: after scrolling 200 lines and typing at line 5,000 of a 10,000-line and a 1 MB file, the scroll and
-//!   the keystroke land where the reference's did. (Their speed was compared with the reference's run beside ours;
-//!   with the reference gone there is no fair bound, so the timings are no longer checked.)
+//!   the keystroke land where the reference's did. Their speed was compared with the reference's run beside ours;
+//!   now `keystrokes_and_scrolls_do_not_grow_with_the_file` holds how a 1 MB file's times grow over a 10 KB file's.
 //!
 //! The records come from CoreText and this Mac's fonts (Menlo, and the CJK and emoji fallbacks).
 
 use super::code_editor_harness::{
-    Engine, Host, Spec, bounds_of, box_bounds, caret_line, code_lines, go_to_line, value,
+    Engine, Field, Host, Spec, bounds_of, box_bounds, caret_line, code_lines, go_to_line, value,
 };
 use gpui::{
     Bounds, Modifiers, Pixels, PlatformTextSystem, ScrollDelta, ScrollEvent, ScrollSource,
@@ -166,15 +166,28 @@ fn a_code_font_size_change_rewraps_as_theirs() {
     record.finish();
 }
 
-/// One run's timings (open, scroll, type), where line 200 sits after the scroll, and line 5,000 after typing.
+/// One run's timings (open, scroll, type), where line 200 sits after the scroll, and line `at` after typing on it.
 type Run = ([Duration; 3], Option<Bounds<Pixels>>, String);
 
-fn timed(engine: Engine, text: &str) -> Run {
+fn timed(engine: Engine, text: &str, at: usize, language: &'static str, height: f32) -> Run {
     let mut cx = real_text();
     cx.executor().allow_parking();
     let out = {
+        let mut spec = Spec::new(engine, "");
+        spec.language = language;
+        spec.height = height;
+        let (view, vcx) = open(&mut cx, spec);
+        // Loading the file into the open editor, and its first frame: the window's own setup is the same for any
+        // file, so it stays out of the time.
         let started = Instant::now();
-        let (view, vcx) = open(&mut cx, Spec::new(engine, text));
+        let field = view.read_with(vcx, |h, _| h.field.clone_handle());
+        vcx.update(|window, cx| match field {
+            Field::Ours(i) => i.update(cx, |i, cx| {
+                i.set_value(text, window, cx);
+                i.set_cursor_line(0, window, cx);
+            }),
+        });
+        vcx.run_until_parked();
         let opened = started.elapsed();
         let center = box_bounds(vcx).center();
         let started = Instant::now();
@@ -193,19 +206,15 @@ fn timed(engine: Engine, text: &str) -> Run {
         // `bounds_of` takes UTF-16 offsets: the same as bytes only for ASCII.
         let line_200 = text[..line_200].encode_utf16().count();
         let place = bounds_of(&view, vcx, line_200..line_200 + 1);
-        go_to_line(&view, vcx, 5000);
+        go_to_line(&view, vcx, at);
         let started = Instant::now();
         vcx.simulate_keystrokes("x");
         vcx.run_until_parked();
         let typed = started.elapsed();
-        assert_eq!(
-            caret_line(&view, vcx),
-            5000,
-            "{engine:?} typed on line 5,000"
-        );
+        assert_eq!(caret_line(&view, vcx), at, "{engine:?} typed on line {at}");
         let line = value(&view, vcx)
             .lines()
-            .nth(5000)
+            .nth(at)
             .unwrap_or_default()
             .to_owned();
         ([opened, scrolled, typed], place, line)
@@ -215,7 +224,7 @@ fn timed(engine: Engine, text: &str) -> Run {
 }
 
 pub(super) fn no_slower(text: &str) {
-    let (_, place, line) = timed(Engine::Ours, text);
+    let (_, place, line) = timed(Engine::Ours, text, 5000, "rs", 320.);
     assert!(line.starts_with('x'), "the keystroke landed: {line:?}");
     assert!(place.is_some(), "line 200 in view after the scroll");
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
@@ -234,4 +243,61 @@ fn a_megabyte_is_no_slower_than_theirs() {
     let mut text = code_lines(45_000);
     text.truncate(text.floor_char_boundary(1 << 20));
     no_slower(&text);
+}
+
+/// The best of ten runs' (open, scroll, type) times on each of `texts`, typing on its line: the runs alternate
+/// between the texts after one warm-up each, so process-wide caches (fonts, glyphs) warmed by the first run favor
+/// neither.
+fn best_times<const N: usize>(texts: [(&str, usize); N]) -> [[Duration; 3]; N] {
+    let mut best = [[Duration::MAX; 3]; N];
+    for round in 0..11 {
+        for (n, (text, at)) in texts.iter().enumerate() {
+            let (times, _, line) = timed(Engine::Ours, text, *at, "", 40.);
+            assert!(line.starts_with('x'), "the keystroke landed: {line:?}");
+            if round > 0 {
+                for (b, t) in best[n].iter_mut().zip(times) {
+                    *b = (*b).min(t);
+                }
+            }
+        }
+    }
+    best
+}
+
+/// Speed without a reference to race: the same load, five-wheel scroll and keystroke on about 10 KB and on 1 MB of
+/// code (100x the text), as plain text (with a language, a file under 64 KB re-parses on every edit and a larger one
+/// in the background, so the sizes would time different work), in a two-row box, so drawing the rows in view (fixed
+/// work) doesn't hide what grows. Both sizes slow down alike on a loaded machine, so a ratio of their times holds
+/// where a time would not. Each bound sits between what our editor does and the bug it guards against (a dev Mac,
+/// best of ten):
+/// - a keystroke: ours about 3x (the text is one string, so an insert moves its tail); with 9c0fdd04d's bug back
+///   (every keystroke recounting every line's start and row) 9.4x; bound 5x;
+/// - a scroll: ours about 2x, with the same bug 4.2x; bound 3x;
+/// - loading the file may grow linearly (100x; ours about 30x, the first frame being fixed work) but not
+///   quadratically: with each line's start shifting every earlier one, 320x; bound 200x.
+#[test]
+fn keystrokes_and_scrolls_do_not_grow_with_the_file() {
+    let sized = |bytes: usize| {
+        let mut text = code_lines(bytes / 20);
+        text.truncate(text.floor_char_boundary(bytes));
+        assert_eq!(text.len(), bytes, "code_lines makes over 20 bytes a line");
+        text
+    };
+    let (small, big) = (sized(10 << 10), sized(1 << 20));
+    let [s, b] = best_times([(&small, 300), (&big, 5_000)]);
+    // A floor of 0.1 ms under the small run's times keeps a too-fast-to-measure run from turning noise into a ratio.
+    let ratio = |i: usize| b[i].as_secs_f64() / s[i].as_secs_f64().max(1e-4);
+    let over: Vec<String> = [(0, "load", 200.), (1, "scroll", 3.), (2, "keystroke", 5.)]
+        .into_iter()
+        .filter(|&(i, _, bound)| ratio(i) >= bound)
+        .map(|(i, what, bound)| {
+            format!(
+                "{what} took {:?} on 1 MB and {:?} on 10 KB: {:.1}x, over {bound}x",
+                b[i],
+                s[i],
+                ratio(i)
+            )
+        })
+        .collect();
+    assert!(over.is_empty(), "{}", over.join("\n"));
 }
