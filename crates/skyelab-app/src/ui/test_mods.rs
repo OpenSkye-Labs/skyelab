@@ -171,6 +171,8 @@ mod text_input_read_only_test;
 #[cfg(test)]
 mod text_input_rebind_test;
 #[cfg(test)]
+mod text_input_merge_tokens_test;
+#[cfg(test)]
 mod text_input_paste_hook_reentry_test;
 #[cfg(test)]
 mod text_tokens_review_test;

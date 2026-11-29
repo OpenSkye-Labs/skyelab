@@ -16,6 +16,8 @@ const STOP_KEY: &str = if cfg!(target_os = "macos") {
 
 /// Set on the composer while a menu is open, so its keys reach the menu before the text field.
 pub(in crate::workspace) const MENU_CONTEXT: &str = "ComposerMenu";
+/// Always set on the prompt's wrapper: the keys only the composer's prompt takes (history).
+pub(in crate::workspace) const PROMPT_CONTEXT: &str = "ComposerPrompt";
 const STEER_KEY: &str = if cfg!(target_os = "macos") {
     "cmd-shift-enter"
 } else {
@@ -24,7 +26,7 @@ const STEER_KEY: &str = if cfg!(target_os = "macos") {
 
 /// Binds the composer's keys. The menu's override the text field's own up/down/enter/tab/escape: same depth, bound later.
 pub(in crate::workspace) fn bind_keys(cx: &mut App) {
-    let menu = Some("ComposerMenu > Input");
+    let menu = Some("ComposerMenu > SkyeTextInput");
     cx.bind_keys([
         KeyBinding::new("up", MenuUp, menu),
         KeyBinding::new("down", MenuDown, menu),

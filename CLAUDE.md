@@ -73,7 +73,7 @@ and a merge that succeeds makes `pr view` answer MERGED; the PR's head sha is th
   Never point SkyeLab at a real remote in a live check.
   Machines: `SKYELAB_TAILSCALE_BIN=crates/skyelab-app/tests/fixtures/fake-tailscale.sh` (absolute path) stands in for the
   tailscale CLI: a running tailnet with two online devices of yours and one offline, so the machine menu and Settings →
-  Machines never list real machines (only `status --json` is faked; connecting to one fails). `SKYELAB_VERIFY_MACHINE` names this machine.
+  Machines never list real machines (only `status --json` is faked; connecting to one fails). `SKYELAB_VERIFY_MACHINE` names this machine. `SKYELAB_VERIFY_DICTATION=<words>` replaces the speech recognizer: the mic key then dictates `<words>` once, on device, with no microphone (the composer's dictating state).
   Devices: `SKYELAB_ADB_BIN` = a copy of `crates/skyelab-devices/tests/fixtures/fake-adb.sh` in a folder of its own (absolute path;
   one booted emulator `emulator-5554`, AVD `Fake_Pixel`; it logs each call to `fake-adb.log` and its env to `fake-adb.env`
   next to itself, and its screen flips blue/green after every `input`), and `SKYELAB_XCRUN_BIN` = a script printing

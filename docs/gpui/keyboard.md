@@ -39,14 +39,14 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   `.focus_trap(id, &focus)`, or Tab walks past its last control into the window behind it (Settings did).
 - A modal that closes on focus-out must not give the focus back on that path: whatever took it (the palette, F6)
   keeps it. Restore the saved focus only when the focus is still inside the modal or nowhere (Esc, ×, backdrop).
-- A read-only gpui-component text field drops ⌘↩ instead of emitting `InputEvent::PressEnter`, so a submit hung on
-  that event stops working while it is read-only: bind the send action in a key context set only then
-  (`ComposerDictation > Input`, `composer_voice.rs`).
-- gpui-component's textarea with `submit_on_enter` (the composer, until 6c) handles a plain Enter by calling
-  `cx.propagate()`, so if nothing above it handles `input::Enter` the keystroke falls through to text input and still
-  types a new line. Put a no-op `.on_action(|_: &input::Enter, ..| {})` on an ancestor (the composer card,
-  `composer.rs`); our `ui::TextInput` drops that keystroke's text itself and needs none. Update
-  `set_submit_on_enter` on every Change: the field has no getter, and the composer's send shortcut depends on the text.
+- A binding meant for one of our text fields names its context `… > SkyeTextInput`, never gpui-component's `Input`:
+  a binding in a context the focused field doesn't set never fires, and nothing reports it. Scope it to a context only
+  its owner sets (`ComposerMenu`, `ComposerPrompt`, `ComposerDictation` on the composer's prompt wrapper), so a search
+  field elsewhere in the same view doesn't get it (`composer_keys_context_test.rs`).
+- Our read-only `ui::TextInput` still reports Enter and ⌘↩ (`PressEnter`), and a submitting Enter never types a line,
+  so the composer needs no dictation-only Send binding and no Enter no-op on its card. It ignores a plain Enter while
+  dictating itself (`prompt_subscription`). Update `set_submit_on_enter` on every Change: the composer's send
+  shortcut depends on the text.
 - A popup the workspace draws (even through `deferred`) still has the Workspace on its key dispatch path, and key
   bindings run before any element's `on_key_down`. So the workspace's `escape` → `FocusComposer` takes Escape before an
   open menu's own handler sees it, whenever a composer is on screen. Close such a popup from the bound action

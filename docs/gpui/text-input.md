@@ -1,15 +1,15 @@
 # Text input
 
-SkyeLab's own text editing (own UI kit, stage 6), and the gpui-component text field lessons the composer still
-depends on until 6c-2.
+SkyeLab's own text editing (own UI kit, stage 6), and the gpui-component text field lessons the code editor still
+depends on until 6d.
 
 ## Ours (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
 
 - A one-line field is a `ui::TextInput` entity (`TextInput::new(window, cx).placeholder(..)`) drawn by
   `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
   or `Input`: `kit_boundaries_test` fails on it. A text area is the same entity with `.auto_grow(min, max)`
-  (`ui/text_area*.rs`); `Textarea` / `TextareaState` stay only in the composer (until 6c-2, which moves it onto our
-  tokens), the code editor is 6d.
+  (`ui/text_area*.rs`); the composer's prompt is one too (`.bare()`, inline tokens); only the code editor (6d) is
+  still gpui-component's.
 - A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
   continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
   own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),
@@ -67,17 +67,14 @@ depends on until 6c-2.
   (keep it in the prepaint state) and `paint` it in `paint` (`text_area_tokens.rs`). Its drawn bounds snap to device
   pixels while text positions don't, so a test comparing the two allows half a pixel.
 
-## gpui-component's text fields (the composer until 6c-2, the code editor until 6d)
+- Multi-line `set_value` leaves the caret at the end; gpui-base's left it at 0..0. Code that relied on theirs sets
+  the caret itself (`ThreadView::set_prompt` puts it at the start, so Up walks prompt history).
+- A field's chip step lives in the kit: `TextInput::merge_tokens(found, cx)` keeps the held tokens and adds the found
+  ones the selection isn't inside (the composer's mentions and the Gallery's sample both call it).
 
-- `Textarea::on_paste` sees the `ClipboardItem` before the text goes in; returning `true` keeps it out (long pastes
-  become attachments that way).
-- Our `ui::TextInput` has inline tokens of its own (above); until 6c-2 the composer still uses gpui-base's:
-- Something inline in a text field that must act as one unit (the composer's mention chips) is a gpui-base inline token:
-  `InputContent::with_token` over the text's own bytes, `set_tokens` / `set_value(content)`, drawn by
-  `Textarea::token(..)`. The engine already steps the caret over it, expands edits to the whole token, keeps it in
-  undo, copies its text and refuses to change tokens mid IME composition, so no overlay or custom text element.
-  `set_value` drops the tokens and emits no `Change`: re-mark them after it (`ThreadView::set_prompt`), and move a
-  field's text with `content()`, not `value()` (`composer_mentions.rs`).
+## gpui-component's text fields (the code editor until 6d)
+
 - gpui-component's `Textarea` / `Input` element writes its own `disabled` and `readonly` builder values into the state
-  on every render, so `state.set_readonly(true)` is undone by the next frame. Drive read-only from the element
-  (`.readonly(dictating)` in `composer.rs`). Programmatic `set_value` / `insert` still edit a read-only field.
+  on every render, so `state.set_disabled(..)` / `set_readonly(..)` is undone by the next frame (the composer's
+  `set_disabled` calls did nothing for that reason; read-only threads kept an editable prompt). Drive both from the
+  element.
