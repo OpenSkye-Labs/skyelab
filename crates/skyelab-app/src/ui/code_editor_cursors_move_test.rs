@@ -173,3 +173,15 @@ fn moves_over_folds_and_wrapped_rows(cx: &mut TestAppContext) {
     ]);
     same(cx, &s, &v);
 }
+
+#[gpui::test]
+fn pages_move_selections_from_their_heads(cx: &mut TestAppContext) {
+    // A page lands inside the text: a selection moves from its head (forward and backward), not from a side.
+    let mut s = spec("rs", &super::code_editor_harness::code_lines(40));
+    s.height = 200.;
+    for sel in ["shift-right shift-right shift-right", "shift-left shift-left"] {
+        let mut v = vec![step(Step::Line(12)), keys("right right right right")];
+        v.extend([add_below(), keys(sel), keys("pagedown"), keys(sel), keys("pageup")]);
+        same(cx, &s, &v);
+    }
+}
