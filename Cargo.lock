@@ -8496,6 +8496,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "console-subscriber",
+ "data-url",
  "dhat",
  "dirs 7.0.0",
  "flume 0.12.0",

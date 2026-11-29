@@ -1,4 +1,5 @@
-//! Own UI kit, stage 7d-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md), criteria 1, 2 and 3: our
+//! Own UI kit, stages 7d-1a and 7d-1b (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md, -inline.md),
+//! criteria 1, 2 and 3 of 7d-1a and 1 of 7d-1b: our
 //! markdown drawing (`ui::markdown::own`) paints what the engine (`ui::markdown`, gpui-base's text view with our skin)
 //! paints, quad for quad and underline for underline, over 7c's corpus, with the app's hooks (mermaid, the code copy
 //! button, the table menu), at the app's 14 px rem, 640 and 320 px wide, light and dark; every character lands where
@@ -196,36 +197,19 @@ pub(super) fn rendered(view: &Entity<Pair>, cx: &mut VisualTestContext) -> Strin
     }
 }
 
-/// The corpus documents 7d-1a skips: they hold inline code or images (the inline flow, 7d-1b) or a table (7d-1c).
-/// Each later stage shrinks this list on purpose.
+/// The corpus documents ours skips: they hold a table (7d-1c). Each later stage shrinks this list on purpose.
 pub(super) const SKIPPED: &[&str] = &[
-    "agent-error.md",
-    "agent-plan.md",
     "agent-review.md",
     "edge-blocks.md",
     "edge-html-in-marks.md",
-    "edge-image.md",
-    "edge-inline.md",
     "fake-table.md",
-    "fake-timeline.md",
-    "inline-breaks.md",
-    "inline-flow.md",
     "kitchen-sink.md",
 ];
 
-/// Whether 7d-1a draws all of `src`: no table, no inline code and no image anywhere, headings included.
+/// Whether ours draws all of `src` as the engine does: anything but a table (7d-1c), headings included.
 pub(super) fn drawable(src: &str) -> bool {
-    use skyelab_core::markdown::{Block, Document, Paragraph};
-    let plain = |p: &Paragraph| {
-        p.inlines
-            .iter()
-            .all(|i| i.image.is_none() && i.marks.iter().all(|(_, m)| !m.code))
-    };
-    Document::parse(src, None).walk().all(|b| match b {
-        Block::Table(_) => false,
-        Block::Paragraph(p) | Block::Heading { text: p, .. } => plain(p),
-        _ => true,
-    })
+    use skyelab_core::markdown::{Block, Document};
+    !Document::parse(src, None).walk().any(|b| matches!(b, Block::Table(_)))
 }
 
 /// The corpus this stage draws: 7c's (HTML left out, 7e), less [`SKIPPED`], which must be exactly what it skips.
@@ -234,7 +218,7 @@ pub(super) fn docs() -> Vec<(String, String)> {
         .into_iter()
         .partition(|(_, src)| drawable(src));
     let skipped: Vec<&str> = skipped.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(skipped, SKIPPED, "the documents 7d-1a skips");
+    assert_eq!(skipped, SKIPPED, "the documents ours skips");
     for name in ["plain-blocks.md", "plain-agent.md", "fake-mermaid.md"] {
         assert!(docs.iter().any(|(n, _)| n == name), "{name} is drawn");
     }

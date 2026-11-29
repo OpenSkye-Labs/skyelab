@@ -24,6 +24,17 @@ const TABLES: &[&str] = &[
     "kitchen-sink.md",
 ];
 
+/// Whether `src` holds inline code or an image somewhere (headings included): what the engine draws as a flow.
+fn has_flow(src: &str) -> bool {
+    Document::parse(src, None).walk().any(|b| match b {
+        Block::Paragraph(p) | Block::Heading { text: p, .. } => p
+            .inlines
+            .iter()
+            .any(|i| i.image.is_some() || i.marks.iter().any(|(_, m)| m.code)),
+        _ => false,
+    })
+}
+
 /// The documents 7d-1b adds to the drawn corpus: no table, but inline code or an image somewhere.
 fn flow_docs() -> Vec<(String, String)> {
     let docs: Vec<_> = super::markdown_model_test::corpus()
@@ -32,7 +43,7 @@ fn flow_docs() -> Vec<(String, String)> {
             !Document::parse(src, None)
                 .walk()
                 .any(|b| matches!(b, Block::Table(_)))
-                && !super::markdown_draw_test::drawable(src)
+                && has_flow(src)
         })
         .collect();
     for name in [

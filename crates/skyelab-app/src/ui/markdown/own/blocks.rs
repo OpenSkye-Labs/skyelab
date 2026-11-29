@@ -133,6 +133,7 @@ pub(super) struct Draw<'a> {
     pub marks: &'a [(Range<usize>, Hsla)],
     pub fades: &'a HashMap<usize, Vec<(Range<usize>, f32)>>,
     pub highlights: &'a std::cell::RefCell<HighlightCache>,
+    pub images: &'a std::cell::RefCell<super::image::ImageCache>,
 }
 
 /// `block` with `gap` below it; a block with none is returned as it is.
