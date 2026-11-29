@@ -142,7 +142,8 @@ impl Element for Mark {
 }
 
 /// Builds a reply's copy from its runs' leaves and its diagrams' bounds.
-pub(crate) type CopyMaker = dyn Fn(&[(Key, usize)], &[(usize, Bounds<Pixels>)]) -> selection::CopyFn;
+pub(crate) type CopyMaker =
+    dyn Fn(&[(Key, usize)], &[(usize, Bounds<Pixels>)]) -> selection::CopyFn;
 
 /// A reply's view: clears the frame, lays its text out, then joins the selection as one item.
 pub(crate) struct Register {

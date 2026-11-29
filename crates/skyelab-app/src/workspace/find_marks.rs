@@ -100,18 +100,16 @@ pub(super) fn mark_words<V: 'static>(
     last.update(cx, |l, _| *l = Some((rendered, want, warning)));
 }
 
-/// [`mark_words`] for our markdown drawing (`ui::markdown::own`).
-pub(super) fn mark_words_own<V: 'static>(
-    state: &gpui::Entity<crate::ui::markdown::own::TextViewState>,
+/// [`mark_words`] for gpui-base's engine, which the tests compare ours with.
+#[cfg(test)]
+pub(super) fn mark_words_engine<V: 'static>(
+    state: &gpui::Entity<crate::ui::markdown::engine::TextViewState>,
     find: Option<(&str, Option<usize>)>,
     window: &mut gpui::Window,
     cx: &mut Context<V>,
 ) {
-    type Marked = Option<(
-        crate::ui::markdown::own::RenderedText,
-        Option<(String, Option<usize>)>,
-        Hsla,
-    )>;
+    use crate::ui::markdown::engine::{RangeHighlight, RenderedText};
+    type Marked = Option<(RenderedText, Option<(String, Option<usize>)>, Hsla)>;
     let rendered = state.read(cx).rendered_text();
     let want = find.map(|(q, active)| (q.to_owned(), active));
     let warning = cx.theme().warning; // part of the key: a theme switch paints them again
@@ -127,7 +125,7 @@ pub(super) fn mark_words_own<V: 'static>(
             let marks = word_ranges(rendered.as_str(), query)
                 .into_iter()
                 .enumerate()
-                .map(|(n, r)| crate::ui::markdown::own::RangeHighlight::new(r, tint(n)));
+                .map(|(n, r)| RangeHighlight::new(r, tint(n)));
             // The ranges come from this same rendered text, so they are valid.
             let _ = s.set_range_highlights(marks, cx);
         }

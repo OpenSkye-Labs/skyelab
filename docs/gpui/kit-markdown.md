@@ -5,14 +5,11 @@ Part of [kit.md](kit.md).
 ## Markdown skin (`ui/markdown.rs`, `ui/highlight_theme.rs`, `ui/syntax/fence.rs`)
 
 - Import markdown names (`TextView`, `TextViewState`, `RangeHighlight`, `TableData`, `MarkdownNode`, ...) from
-  `ui::markdown` only. It is the one file that names gpui-base's engine, so stages 7c/7d swap the parser and the
-  drawing behind the same names. `kit_boundaries_test` fails on the `text` and `highlighter` modules of
-  gpui-component and on gpui-base's markdown names anywhere else.
-- `markdown::install` builds gpui-base's `TextViewDefaults` from our theme (colors, radius, table head and hover,
-  inline code on `accent`, code blocks on `muted`, text following its container's color) with our code highlighter.
-  gpui-component installs its own on every `Theme::change`, so `themes::show` calls ours right after the bridge.
-- Installing the defaults (a global) redraws nothing: `themes::show` refreshes the windows after it, and a test notifies
-  its view before reading the next frame, or it reads the old one.
+  `ui::markdown` only: since 7d-2 they are ours (`ui::markdown::own`), the only drawing. gpui-base's engine is
+  `#[cfg(test)] ui::markdown::engine` (`engine.rs`), the reference the parity tests compare ours with until stage 8
+  removes gpui-base (8k deletes it and the tests' engine halves). `kit_boundaries_test` (rows `7b markdown skin`,
+  `7d-2 markdown engine`) fails on gpui-base's markdown names anywhere but `engine.rs`. A test that draws the engine
+  calls `engine::install` after setting the theme; one that wants it in the timeline calls `engine::draw_timeline`.
 - A reply fades in with `.motion(markdown::stream_fade(live))` (280 ms per word, 10 ms stagger, ease-out).
 - Code fences: `ui::syntax::highlight_code` parses the whole block (a block comment colors through) and names scopes
   with the fence table, which matches gpui-component's colors (`markdown_code_test`, a fixture from its own code).
@@ -20,11 +17,9 @@ Part of [kit.md](kit.md).
 - The engine (gpui-base 0.11) panics ("is not a char boundary", `inline_flow.rs` `hanging_len`) when a line breaks
   right before an inline code chip that starts with up to two closing marks and a space, a space, or a mark and a tab
   (`` `; ls` ``, `` ` x` ``) and non-ASCII text follows in that paragraph: the hang ends inside the chip's measured
-  piece and shifts the next line's offsets by its length. `markdown::engine_can_draw` finds such a document (every
-  paragraph, heading, table cell and HTML block `<code>`), and `timeline_text::markdown` draws it with ours instead
-  (no selection until 7d-2; a table in it draws plainly until 7d-1c). Never `catch_unwind` around a draw. The
-  sweep that found the set: every closing mark, CJK/kana/hangul/emoji/Cyrillic/accents, soft-broken lines; ASCII-only
-  text never panics (every offset is a char boundary), so it skips the parse. `markdown_engine_guard_test` (both).
+  piece and shifts the next line's offsets by its length. Until 7d-2 the timeline drew such a reply with ours; since
+  then ours draws every reply, and `markdown_select_cjk_test` / `markdown_own_table_test` draw, select and copy those
+  inputs. A test that draws the engine must not hand it one. Never `catch_unwind` around a draw.
 - `ui::HighlightTheme` reads a theme's `highlight.syntax` names; with none, `ui/code_colors.json` (NOTICE.md). The
   bridge passes the same JSON to gpui-component's input (the file preview).
 
@@ -53,11 +48,10 @@ Part of [kit.md](kit.md).
 
 - `ui::markdown::own` draws our model with our elements, under the engine's names (`TextView`, `TextViewState`,
   `RangeHighlight`, `RenderedText`, `CodeBlock`, `MarkdownNode`, `MarkdownParseContext`, `TableData`,
-  `stream_fade`), so 7d-2 swaps by re-export. The timeline uses it only when a debug build has
-  `SKYELAB_VERIFY_MARKDOWN=own` (`own::set_on` in tests); it names nothing from gpui-base or gpui-component.
+  `stream_fade`), re-exported by `ui::markdown` since 7d-2; it names nothing from gpui-base or gpui-component.
 - 7d-1a draws paragraphs and inline marks, headings, lists and task boxes, quotes, rules, code blocks (our
   highlighter, cached per block content), custom blocks, find marks and the fade; 7d-1b adds the inline flow (below).
-  7d-1c-1 adds tables and HTML blocks (below); selection and copy wait for 7d-2, which makes ours the only engine.
+  7d-1c-1 adds tables and HTML blocks (below); 7d-2 adds selection and copy and makes ours the only drawing.
 - The state is an entity that renders itself (only its own notifies redraw it), counted as `MarkdownOwn` in
   `SKYELAB_DEBUG_RENDERS`. Appends parse in the background from the last top-level block; a replace of 4 KB or less
   parses at once. A parse takes the text there when it starts, so appends queued meanwhile are parsed together.
@@ -148,7 +142,7 @@ Part of [kit.md](kit.md).
   address in the parse. A table without a span takes its place among its siblings as its id, as the engine's does,
   so two in two HTML blocks share ids on both engines (a pinned quirk until 7d-2).
 - Shortcut: columns are measured every frame (the engine caches them on the parsed table); no cross-frame cache
-  needed (7d-1c-2, below). Selection inside cells (the engine's `TableCellElement`) is 7d-2's.
+  needed (7d-1c-2, below). A selection that starts in a cell stays in it (7d-2, below).
 - Tests: `markdown_draw_table_test` (every table document at twelve widths, hover, a streamed cell's fade),
   `markdown_own_table_test` (the copy menu, an HTML reply's height, a table in a reply the engine can't draw);
   `tables.md` holds the table and HTML-flow inputs the mutations asked for.
@@ -166,4 +160,29 @@ Part of [kit.md](kit.md).
 - Live checks with agent-desktop: `snapshot --max-depth` is at most 50 (more is an error envelope, not a short tree),
   a snapshot can fail as "not exposed through accessibility" or time out while another app is unresponsive (retry,
   and check `"ok":true`), and its focus and AX reads redraw the whole window: count render settling before them.
+
+## Markdown selection (7d-2) (`own/select.rs`, `own/copy.rs`, `ui::selection`)
+
+- A reply is one `ui::selection` item: `select::Register` (around the view) clears the frame, lets every `Text` leaf
+  and flow piece push its run (`select::Pick`: leaf key, start in the leaf, flow or not), records table cells and
+  diagrams (`select::Mark`), then registers the runs with a copy function. A leaf paints its selected range under its
+  glyphs with the find-mark row boxes (each row to its text's end, as the engine paints), not the run's box.
+- Copy is gpui-base 0.11's plain serializer (`copy.rs`): a reply isn't a scrolling text view, so the engine finds no
+  block under the ends (`state.rs` 860) and copies from the first block holding a selection to the last: each block's
+  selected text then `\n`, list items one after another, table rows a line (cells by a space) and a blank line after,
+  a diagram's text when the band covers it (`selection::covers_block`), blocks it only reached nothing. Cmd-C trims;
+  `selection::selected_text` doesn't (the engine's facade keeps the newline too).
+- A leaf without a source span (an HTML child) is keyed by its node's address in the parse (`select::leaf_key`): the
+  drawing and the copy walk the same `Document`.
+- Engine rules ported, each found by the corpus parity test: a gesture whose points never touch a glyph (or a
+  newline's half-line slot) selects nothing when it ends; a Shift-click counts the anchor's own press, not the drag
+  before it; a double click needs a glyph and on spaces paints them but copies nothing; a triple click on a glyph of
+  plain text copies that text as is, anywhere else (an inline flow, past a line's end) it selects the paragraph and
+  copies it through the serializer (with its `\n`); a drag or Shift-click after a multi-click extends by its unit; a
+  selection that starts in a table cell (the whole cell, padding included) stays in it; a link opens on a click, not
+  at the end of a drag.
+- Tests: `markdown_select_parity_test` (every corpus file, drags, double and triple clicks, Shift-click, a
+  multi-click's drag, a table drag, on both engines: Cmd-C, the facade's text and the highlight boxes),
+  `markdown_select_app_test` (in the timeline: across replies, Quote, a dialog clearing it, links, the code copy
+  button, auto-scroll), `markdown_select_cjk_test`.
 

@@ -1,6 +1,6 @@
 //! SkyeLab's own markdown drawing (own UI kit, stage 7d): our model (`skyelab_core::markdown`) drawn with our
-//! elements, under the names the app uses of the engine in [`super`], so stage 7d-2 swaps by re-export. Until then
-//! the timeline draws with it only when a debug build asks (`SKYELAB_VERIFY_MARKDOWN=own`, [`set_on`]).
+//! elements, under the names gpui-base's engine used (re-exported by [`super`]), and its text on the window's
+//! selection (`select.rs`, `copy.rs`).
 //! Drawn here: paragraphs and inline marks, inline code and images (the engine's inline flow), headings, lists and
 //! task boxes, quotes, rules, code blocks, tables, HTML blocks, custom blocks, find marks and the stream fade.
 
@@ -26,7 +26,7 @@ pub use state::{RangeHighlight, RenderedText, TextViewState};
 pub use style::mark_colors;
 pub use view::TextView;
 
-use gpui::{App, Global, SharedString};
+use gpui::SharedString;
 use skyelab_core::markdown::{Code, Custom};
 
 /// The motion for a reply: `live` words fade in as they stream, as the engine's skin times them; a finished reply
@@ -100,22 +100,4 @@ impl MarkdownParseContext<'_> {
     pub fn node_source(&self, _node: &markdown::mdast::Node) -> Option<&str> {
         Some(self.raw)
     }
-}
-
-/// Whether the timeline draws markdown with ours (a debug-build switch until 7d-2 makes ours the only path).
-struct On(bool);
-
-impl Global for On {}
-
-pub fn set_on(cx: &mut App, on: bool) {
-    cx.set_global(On(on));
-}
-
-pub fn is_on(cx: &App) -> bool {
-    cx.try_global::<On>().is_some_and(|o| o.0)
-}
-
-/// The switch for `SKYELAB_VERIFY_MARKDOWN`'s `value`: on only for `own`, and only in a debug build.
-pub fn from_env(value: Option<&str>, debug: bool) -> bool {
-    debug && value == Some("own")
 }

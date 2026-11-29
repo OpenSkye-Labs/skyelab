@@ -5,7 +5,7 @@
 //! button, the table menu), at the app's 14 px rem, 640 and 320 px wide, light and dark; every character lands where
 //! the engine puts it; and find marks paint alike.
 
-use crate::ui::markdown::{self, own};
+use crate::ui::markdown::{engine as markdown, own};
 use crate::ui::{self, themes};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Pixels, Render,
@@ -53,18 +53,18 @@ impl Render for Pair {
         let live = self.live;
         let view: AnyElement = match &self.st {
             St::Theirs(s) => draw!(
-                crate::ui::markdown,
+                crate::ui::markdown::engine,
                 s,
                 live,
-                super::mermaid::parse,
-                super::table_copy::actions
+                super::mermaid::parse_engine,
+                super::table_copy::actions_engine
             ),
             St::Ours(s) => draw!(
                 crate::ui::markdown::own,
                 s,
                 live,
-                super::mermaid::parse_own,
-                super::table_copy::actions_own
+                super::mermaid::parse,
+                super::table_copy::actions
             ),
         };
         // The text color the timeline gives replies (a container in another color reads as an inverted surface).

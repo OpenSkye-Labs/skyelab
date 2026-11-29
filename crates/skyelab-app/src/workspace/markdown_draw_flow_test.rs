@@ -6,7 +6,7 @@
 use super::markdown_draw_test::{
     Frame, Pair, St, assert_same, every_char, frame, mark, rendered, show, tint, window,
 };
-use crate::ui::{self, markdown, markdown::own};
+use crate::ui::{self, markdown::engine as markdown, markdown::own};
 use gpui::{
     App, AppContext as _, ClickEvent, Context, Entity, IntoElement, Modifiers, MouseButton,
     ParentElement as _, Render, SharedString, Styled as _, TestAppContext, VisualTestContext,

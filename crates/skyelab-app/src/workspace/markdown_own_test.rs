@@ -1,11 +1,10 @@
 //! Own UI kit, stage 7d-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md), criteria 7 and 8: with our
 //! markdown drawing switched on, replies keep what the timeline does with them (7b's cases: the code block's copy
 //! button, link clicks with the allowlist, find marks on the matched words, a streamed reply
-//! growing in place; the table menu is 7d-1c's), and the switch is on only when a debug build asks for it.
+//! growing in place; the table menu is 7d-1c's).
 
 use super::claude_folded_turns_test::{One, one_view};
 use super::thread_model::Item;
-use crate::ui::markdown::own;
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 use skyelab_agent::DeltaKind;
 use skyelab_core::Provider;
@@ -20,7 +19,7 @@ const M: &str = "ctrl";
 fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
-    cx.update(|_, cx| own::set_on(cx, on));
+    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 
@@ -59,25 +58,6 @@ fn drawn_in(cx: &mut VisualTestContext, row: &'static str) -> bool {
         return false;
     };
     reply.contains(&own.center())
-}
-
-#[gpui::test]
-fn the_switch_picks_the_engine(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, false);
-    show(&one, cx, vec![Item::Text("plain words".into())]);
-    assert!(!ours_drawn(cx), "off: the engine draws");
-    cx.update(|_, cx| own::set_on(cx, true));
-    show(&one, cx, vec![Item::Text("plain words".into())]);
-    assert!(ours_drawn(cx), "on: ours draws");
-}
-
-#[test]
-fn only_a_debug_build_that_asks_switches_it_on() {
-    assert!(own::from_env(Some("own"), true));
-    assert!(!own::from_env(Some("own"), false), "release builds ignore it");
-    assert!(!own::from_env(None, true));
-    assert!(!own::from_env(Some("engine"), true));
-    assert!(!own::from_env(Some(""), true));
 }
 
 #[gpui::test]

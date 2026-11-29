@@ -6,7 +6,7 @@
 
 use super::claude_folded_turns_test::{One, one_view};
 use super::thread_model::Item;
-use crate::ui::{self, markdown::own};
+use crate::ui;
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext,
     point, px,
@@ -20,7 +20,7 @@ const COPY: &str = if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" };
 fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
-    cx.update(|_, cx| own::set_on(cx, on));
+    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 

@@ -31,8 +31,6 @@ pub(super) fn write(themes: [Value; 2], dark: bool, cx: &mut App) {
         ThemeMode::Light
     };
     Theme::change(mode, None, cx);
-    #[cfg(test)]
-    cx.set_global(super::markdown::LastWriter::Bridge);
 }
 
 /// Our caret blink as gpui-component's policy, for its inputs still in use (the file preview's editor, the browser).

@@ -4,7 +4,7 @@
 //! the app builds one (`ui::window_root`, 14 px rem), and Cmd-C, `ui::selection::selected_text` and the quads painted
 //! in the selection color must match.
 
-use crate::ui::markdown::{self, own};
+use crate::ui::markdown::{engine as markdown, own};
 use crate::ui::{self, themes};
 use gpui::{
     AnyElement, AppContext as _, ClipboardItem, Context, Entity, FocusHandle,
@@ -32,17 +32,17 @@ impl Render for Page {
         let view: AnyElement = match &self.st {
             St::Theirs(s) => markdown::TextView::new(s)
                 .selectable(true)
+                .markdown_block_parser(super::mermaid::parse_engine)
+                .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
+                .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
+                .table_actions(super::table_copy::actions_engine)
+                .into_any_element(),
+            St::Ours(s) => own::TextView::new(s)
+                .selectable(true)
                 .markdown_block_parser(super::mermaid::parse)
                 .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
                 .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
                 .table_actions(super::table_copy::actions)
-                .into_any_element(),
-            St::Ours(s) => own::TextView::new(s)
-                .selectable(true)
-                .markdown_block_parser(super::mermaid::parse_own)
-                .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
-                .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
-                .table_actions(super::table_copy::actions_own)
                 .into_any_element(),
         };
         // As the timeline holds a reply: its text color, body size, the chat width; blank space under it.
