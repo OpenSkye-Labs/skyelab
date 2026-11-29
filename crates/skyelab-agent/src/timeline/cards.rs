@@ -154,6 +154,24 @@ pub fn line_diff(old: &str, new: &str) -> Vec<(Option<u32>, Option<u32>, LineKin
     out
 }
 
+/// The 1-based line of `file` where `old` starts, when it is there exactly once (an Edit's snippet before it runs).
+pub fn edit_start(file: &str, old: &str) -> Option<u32> {
+    if old.is_empty() || file.matches(old).nth(1).is_some() {
+        return None;
+    }
+    let at = file.find(old)?;
+    u32::try_from(file[..at].matches('\n').count() + 1).ok()
+}
+
+/// `lines` (numbered from 1 within their snippet) moved to start at file line `start`, or unnumbered without one.
+pub fn renumber(lines: &mut [(Option<u32>, Option<u32>, LineKind, String)], start: Option<u32>) {
+    for (old, new, ..) in lines {
+        for n in [old, new] {
+            *n = start.and_then(|s| n.map(|n| n + s - 1));
+        }
+    }
+}
+
 /// An Edit / Write / MultiEdit's lines: each edit's diff in turn, or every written line added.
 pub fn edit_lines(tool: &super::ToolItem) -> Vec<(Option<u32>, Option<u32>, LineKind, String)> {
     input_lines(&tool.name, &tool.raw, DIFF_LINES)

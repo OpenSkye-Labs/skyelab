@@ -2,7 +2,7 @@
 //! file change shows as a diff, anything else as its description or escaped JSON (`ask_detail.rs`).
 
 use super::ask_cards::waiting_row;
-use super::ask_detail::{Detail, PREVIEW_LINES, Preview, detail, whole};
+use super::ask_detail::{Detail, PREVIEW_LINES, Preview, detail, file_text, located, whole};
 use super::diff_view;
 use super::diff_viewer::DiffViewer;
 use super::thread_items::{ItemsView, clip};
@@ -188,7 +188,7 @@ pub(super) fn render_approval<V: ItemsView>(
             .into_any_element()
     };
     let shown = match detail(a, PREVIEW_LINES) {
-        Detail::Diff(p) => Some(approval_diff(a, p, cx)),
+        Detail::Diff(p) => Some(approval_diff(a, p, this.files_root(), cx)),
         Detail::Json => Some(json_box(a, cx)),
         Detail::Note(note) => Some(
             div()
@@ -269,7 +269,12 @@ fn json_box<V: ItemsView>(a: &ApprovalItem, cx: &Context<V>) -> AnyElement {
 
 /// A Write / Edit / MultiEdit as T3 shows a file change: its size, then the first lines as the edit card draws them
 /// (a line between MultiEdit's edits), and when that is a part, "Showing N of M lines" with View all.
-fn approval_diff<V: ItemsView>(a: &ApprovalItem, p: Preview, cx: &mut Context<V>) -> AnyElement {
+fn approval_diff<V: ItemsView>(
+    a: &ApprovalItem,
+    p: Preview,
+    root: Option<&std::path::Path>,
+    cx: &mut Context<V>,
+) -> AnyElement {
     let theme = cx.theme();
     let mono = theme.mono_font_family.clone();
     let size = if a.tool == "Write" {
@@ -299,7 +304,11 @@ fn approval_diff<V: ItemsView>(a: &ApprovalItem, p: Preview, cx: &mut Context<V>
     let (shown, total) = (p.lines.len(), p.lines.len() + p.more);
     let breaks = p.breaks;
     let key = format!("approval:{}:{shown}", a.id);
-    let d = diff_view::prepared(&key, &a.summary, || p.lines);
+    // The file is read only when the card first draws (the diff is kept by its key).
+    let d = diff_view::prepared(&key, &a.summary, || {
+        let file = file_text(&a.summary, root);
+        located(a, PREVIEW_LINES, file.as_deref()).map_or(p.lines, |l| l.lines)
+    });
     let rows = (0..d.lines.len()).flat_map(|ix| {
         let divider = breaks
             .contains(&ix)
@@ -348,9 +357,11 @@ fn approval_diff<V: ItemsView>(a: &ApprovalItem, p: Preview, cx: &mut Context<V>
                             Item::Approval(a) if a.id == id => Some(a),
                             _ => None,
                         });
-                        if let Some((path, change)) =
-                            a.and_then(|a| Some((a.summary.clone(), whole(a)?)))
-                        {
+                        let root = this.files_root();
+                        if let Some((path, change)) = a.and_then(|a| {
+                            let file = file_text(&a.summary, root);
+                            Some((a.summary.clone(), whole(a, file.as_deref())?))
+                        }) {
                             view_all(path, change, window, cx);
                         }
                     })),

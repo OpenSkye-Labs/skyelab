@@ -414,3 +414,5 @@ mod diff_viewer_suppress_test;
 mod diff_viewer_wheel_hold_test;
 #[cfg(test)]
 mod reply_links_bold_test;
+#[cfg(test)]
+mod ask_detail_lines_test;

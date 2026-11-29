@@ -228,7 +228,7 @@ fn a_hidden_character_deep_in_a_big_write_shows_the_json() {
         json!({"file_path": "/r/big.rs", "content": content}),
     );
     assert_eq!(detail(&write, PREVIEW_LINES), Detail::Json);
-    assert_eq!(whole(&write), None, "no View all either");
+    assert_eq!(whole(&write, None), None, "no View all either");
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn view_all_holds_every_line() {
         "/r/big.rs",
         json!({"file_path": "/r/big.rs", "content": content}),
     );
-    let all = whole(&write).expect("the whole change");
+    let all = whole(&write, None).expect("the whole change");
     assert_eq!((all.lines.len(), all.added, all.removed), (2000, 2000, 0));
     assert_eq!((all.more, &all.breaks[..]), (0, &[][..]));
     assert_eq!(all.lines[1999].3, "line 2000");
@@ -254,9 +254,9 @@ fn view_all_holds_every_line() {
         ]}),
     );
     assert_eq!(preview(detail(&multi, PREVIEW_LINES)).breaks, vec![3]);
-    let all = whole(&multi).expect("the whole change");
+    let all = whole(&multi, None).expect("the whole change");
     assert_eq!((all.breaks, all.added, all.removed), (vec![3], 3, 1));
 
     let bash = item("make", json!({"command": "make"}));
-    assert_eq!(whole(&bash), None);
+    assert_eq!(whole(&bash, None), None);
 }

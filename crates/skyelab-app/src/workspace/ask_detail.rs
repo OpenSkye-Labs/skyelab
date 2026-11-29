@@ -5,7 +5,7 @@ use super::changes_model::LineKind;
 use super::thread_items::clip;
 use super::thread_model::ApprovalItem;
 use serde_json::Value;
-use skyelab_agent::timeline::cards::line_diff;
+use skyelab_agent::timeline::cards::{edit_start, line_diff, renumber};
 
 /// How many diff lines a file-change approval shows; View all opens the rest.
 pub(super) const PREVIEW_LINES: usize = 20;
@@ -162,12 +162,44 @@ fn diff(
     })
 }
 
-/// The whole change for View all. `None` unless the card shows it as a diff, so the same checks cover every line.
-pub(super) fn whole(a: &ApprovalItem) -> Option<Preview> {
-    match detail(a, usize::MAX) {
-        Detail::Diff(p) => Some(p),
-        _ => None,
+/// The most a file may hold for an approval to read it for line numbers: it is read while the card draws.
+const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+/// [`detail`]'s diff numbered by the file's own lines: an Edit's snippet found once in `file` (the file as it is
+/// before the edit runs) counts from where it sits; a Write's lines are the new file's; anything else (a MultiEdit,
+/// a replace-all, a snippet not found once, no file) shows no numbers.
+pub(super) fn located(a: &ApprovalItem, limit: usize, file: Option<&str>) -> Option<Preview> {
+    let Detail::Diff(mut p) = detail(a, limit) else {
+        return None;
+    };
+    if a.tool != "Write" {
+        let start = file
+            .filter(|_| a.tool == "Edit" && !p.replace_all)
+            .zip(a.raw["old_string"].as_str())
+            .and_then(|(file, old)| edit_start(file, old));
+        renumber(&mut p.lines, start);
     }
+    Some(p)
+}
+
+/// The text of the file an approval changes, for its line numbers: only a regular file of at most
+/// [`MAX_FILE_BYTES`] inside the thread's folder `root`, by its text and once resolved.
+pub(super) fn file_text(path: &str, root: Option<&std::path::Path>) -> Option<String> {
+    let root = root?;
+    if !super::files::lexically_inside(path, root) {
+        return None;
+    }
+    let file = std::fs::canonicalize(root.join(path)).ok()?;
+    let meta = std::fs::metadata(&file).ok()?;
+    let inside = file.starts_with(std::fs::canonicalize(root).ok()?);
+    (inside && meta.is_file() && meta.len() <= MAX_FILE_BYTES)
+        .then(|| std::fs::read_to_string(&file).ok())
+        .flatten()
+}
+
+/// The whole change for View all. `None` unless the card shows it as a diff, so the same checks cover every line.
+pub(super) fn whole(a: &ApprovalItem, file: Option<&str>) -> Option<Preview> {
+    located(a, usize::MAX, file)
 }
 
 #[cfg(test)]
