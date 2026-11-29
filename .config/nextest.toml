@@ -41,3 +41,9 @@ test-group = "fs-watch"
 [[profile.default.overrides]]
 filter = "test(/code_editor_(real_text|cjk_speed)_test::.*_no_slower_than_theirs/)"
 retries = 2
+
+# Wall-clock bounds (3 s) against a quadratic parse: 1.5 s alone in a debug build, but 4-5 s when two full gates
+# share the machine, so a slow run retries instead of failing the gate; a quadratic parse fails all three.
+[[profile.default.overrides]]
+filter = "test(/markdown_html_test::(deep_inline_tag_pairs_are_bounded|a_huge_html_block_parses_in_bounded_time)/)"
+retries = 2
