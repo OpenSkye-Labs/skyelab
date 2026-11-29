@@ -18,6 +18,30 @@ impl Workspace {
         if self.is_remote() {
             return; // the project is on another machine; a local shell here would be misleading
         }
+        // The shown thread's (or draft's) folder under its own account, never the selected project's (#66): Add
+        // project or a narrowed scope selects another project while this thread stays on screen.
+        if let Some(view) = self.current_thread() {
+            let v = view.read(cx);
+            let cwd = v.cwd.clone();
+            let account = match &v.thread {
+                Some(t) => Some(t.account_id.clone()),
+                None => v.folder_account.as_ref().map(|a| a.id.clone()),
+            };
+            match account {
+                Some(id) => self.open_thread_terminal(&view, cwd, id, window, cx),
+                None => {
+                    let job = self.terminal_job_in(cwd, cx); // an unbound draft: no account, like any unbound folder
+                    self.open_terminal(
+                        job,
+                        |_, _| true,
+                        window,
+                        cx,
+                        |_, e, _| eprintln!("failed to open terminal: {e:#}"),
+                    );
+                }
+            }
+            return;
+        }
         let job = self.terminal_job(cx);
         // A terminal for the folder the window showed when asked; a switch meanwhile drops it.
         let same_folder = |this: &Self, o: &SpawnOptions| o.cwd == this.folder;
