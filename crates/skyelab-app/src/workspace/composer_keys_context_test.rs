@@ -3,23 +3,44 @@
 //! field inside a thread doesn't get them. And Send needs no dictation-only binding any more: our read-only field still
 //! reports Cmd/Ctrl-Enter (gpui-component's dropped it, lesson 90).
 
-/// Each composer action and the one context its keys bind in.
-const WANT: &[(&str, &str)] = &[
-    ("skyelab::MenuUp", "ComposerMenu > SkyeTextInput"),
-    ("skyelab::MenuDown", "ComposerMenu > SkyeTextInput"),
-    ("skyelab::MenuAccept", "ComposerMenu > SkyeTextInput"),
-    ("skyelab::MenuClose", "ComposerMenu > SkyeTextInput"),
-    ("skyelab::HistoryUp", "ComposerPrompt > SkyeTextInput"),
-    ("skyelab::HistoryDown", "ComposerPrompt > SkyeTextInput"),
+/// Each composer action, the one context its keys bind in, and those keys.
+const WANT: &[(&str, &str, &[&str])] = &[
+    ("skyelab::MenuUp", "ComposerMenu > SkyeTextInput", &["up"]),
+    (
+        "skyelab::MenuDown",
+        "ComposerMenu > SkyeTextInput",
+        &["down"],
+    ),
+    (
+        "skyelab::MenuAccept",
+        "ComposerMenu > SkyeTextInput",
+        &["enter", "tab"],
+    ),
+    (
+        "skyelab::MenuClose",
+        "ComposerMenu > SkyeTextInput",
+        &["escape"],
+    ),
+    (
+        "skyelab::HistoryUp",
+        "ComposerPrompt > SkyeTextInput",
+        &["up"],
+    ),
+    (
+        "skyelab::HistoryDown",
+        "ComposerPrompt > SkyeTextInput",
+        &["down"],
+    ),
     (
         "skyelab::CancelDictation",
         "ComposerDictation > SkyeTextInput",
+        &["escape"],
     ),
 ];
 
 #[gpui::test]
 fn composer_keys_bind_in_our_text_field_context(cx: &mut gpui::TestAppContext) {
-    let bindings: Vec<(String, String)> = cx.update(|cx| {
+    let bindings: Vec<(String, String, String)> = cx.update(|cx| {
         super::bind_keys(cx);
         let keymap = cx.key_bindings();
         let keymap = keymap.borrow();
@@ -27,12 +48,13 @@ fn composer_keys_bind_in_our_text_field_context(cx: &mut gpui::TestAppContext) {
             .bindings()
             .map(|b| {
                 let context = b.predicate().map(|p| p.to_string()).unwrap_or_default();
-                (b.action().name().to_owned(), context)
+                let keys: Vec<&str> = b.keystrokes().iter().map(|k| k.key()).collect();
+                (b.action().name().to_owned(), context, keys.join(" "))
             })
             .collect()
     });
     let mut wrong = Vec::new();
-    for (action, context) in &bindings {
+    for (action, context, _) in &bindings {
         let theirs = context
             .split(|c: char| !c.is_alphanumeric())
             .any(|w| w == "Input");
@@ -40,10 +62,14 @@ fn composer_keys_bind_in_our_text_field_context(cx: &mut gpui::TestAppContext) {
             wrong.push(format!("{action} in {context}"));
         }
     }
-    for (action, context) in WANT {
-        let mine: Vec<_> = bindings.iter().filter(|(a, _)| a == action).collect();
-        if mine.is_empty() || mine.iter().any(|(_, c)| c != context) {
-            wrong.push(format!("{action}: want only {context}, have {mine:?}"));
+    for (action, context, keys) in WANT {
+        let mine: Vec<_> = bindings.iter().filter(|(a, _, _)| a == action).collect();
+        let mut have: Vec<&str> = mine.iter().map(|(_, _, k)| k.as_str()).collect();
+        have.sort_unstable();
+        if have != *keys || mine.iter().any(|(_, c, _)| c != context) {
+            wrong.push(format!(
+                "{action}: want {keys:?} in {context}, have {mine:?}"
+            ));
         }
     }
     assert!(
