@@ -198,7 +198,7 @@ pub(super) fn rendered(view: &Entity<Pair>, cx: &mut VisualTestContext) -> Strin
 
 /// The corpus documents 7d-1a skips: they hold inline code or images (the inline flow, 7d-1b) or a table (7d-1c).
 /// Each later stage shrinks this list on purpose.
-const SKIPPED: &[&str] = &[
+pub(super) const SKIPPED: &[&str] = &[
     "agent-error.md",
     "agent-plan.md",
     "agent-review.md",
@@ -208,6 +208,8 @@ const SKIPPED: &[&str] = &[
     "edge-inline.md",
     "fake-table.md",
     "fake-timeline.md",
+    "inline-breaks.md",
+    "inline-flow.md",
     "kitchen-sink.md",
 ];
 
@@ -239,7 +241,7 @@ pub(super) fn docs() -> Vec<(String, String)> {
     docs
 }
 
-fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
+pub(super) fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
     if theirs.0 != ours.0 {
         let at = theirs.0.iter().zip(&ours.0).position(|(a, b)| a != b);
         panic!(
@@ -284,7 +286,7 @@ fn every_doc(
     assert!(painted > 0, "the engine painted quads");
 }
 
-fn tint(n: usize) -> gpui::Hsla {
+pub(super) fn tint(n: usize) -> gpui::Hsla {
     gpui::red().opacity(if n == 1 { 0.6 } else { 0.25 })
 }
 
@@ -294,7 +296,7 @@ fn no_marks(_: &str) -> Vec<std::ops::Range<usize>> {
 
 /// Each character on its own (a space too; a newline ends a line and draws no glyph): its quad is where the engine
 /// laid that glyph out.
-fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
+pub(super) fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
     text.char_indices()
         .filter(|(_, c)| *c != '\n')
         .map(|(i, c)| i..i + c.len_utf8())
@@ -302,7 +304,7 @@ fn every_char(text: &str) -> Vec<std::ops::Range<usize>> {
 }
 
 /// Find's words, as `find_marks::word_ranges` folds them.
-fn find_words(text: &str) -> Vec<std::ops::Range<usize>> {
+pub(super) fn find_words(text: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     for q in ["the", "a", "one"] {
         out.extend(super::find_marks::word_ranges(text, q));
