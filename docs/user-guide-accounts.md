@@ -119,8 +119,9 @@ account is picked for you: the button reads **Pick an account** and Choose folde
 account whose sign-in check said it is signed out reads "· Not signed in" in the menu. Each
 binding shows as folder → account. Everything under that folder now runs on that account. A deeper binding wins over a
 shallower one, so you can bind `~/work` to your work account and `~/work/oss-fork` to your personal one. Use **Test a
-folder** to check which account a path resolves to. When it answers **No account**, **Bind to…** next to the answer
-binds that exact path to the account you pick, so you don't have to find it again in the folder dialog.
+folder** to check which account a path resolves to. When it answers **No account** for an existing folder, **Bind to…**
+next to the answer binds that exact path to the account you pick, so you don't have to find it again in the folder
+dialog. It refuses if the path no longer leads to the folder you tested (a link pointed elsewhere since).
 
 A row gets a note when a binding sits inside another binding of the same account (it is redundant: removing it changes
 nothing), or when it decides the account for other projects than its own folder, or binds your whole home folder. The
