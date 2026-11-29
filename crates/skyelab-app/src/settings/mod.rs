@@ -454,9 +454,11 @@ pub(crate) use accounts::provider_mark;
 mod appearance;
 mod binding_undo;
 mod bindings;
-pub use bindings::RemoveBinding;
 #[cfg(test)]
-use bindings::{BindTested, ReconfirmBinding};
+use bindings::BindTested;
+#[cfg(all(test, unix))]
+use bindings::ReconfirmBinding;
+pub use bindings::RemoveBinding;
 mod codex_models;
 pub(crate) use codex_models::KnownCodexModels;
 mod general;
