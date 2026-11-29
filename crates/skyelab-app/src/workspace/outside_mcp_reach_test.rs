@@ -96,23 +96,29 @@ fn wait_interrupt_stop_and_full_access(cx: &mut TestAppContext) {
     );
     let held = started(&text);
     let store = o.rig.store.clone();
-    wait_until(cx, "running", |_| {
+    // The fake has read the prompt and is holding its turn (it echoes each stdin line). Not the store's "running":
+    // the fake's canned opening turn can end before it reads the prompt, so that status may come and go first.
+    wait_until(cx, "the agent holds the hang turn", |_| {
         store
             .lock()
             .expect("lock")
-            .thread(held)
-            .expect("read")
-            .is_some_and(|t| t.status == "running")
+            .events_since(held, 0)
+            .expect("events")
+            .iter()
+            .any(|e| e.payload_json.contains(r#""content":"hang""#) && e.payload_json.contains("Unknown"))
     });
     let (err, text) = a.call_in(cx, "interrupt_thread", json!({"thread_id": held}));
     assert!(!err, "{text}");
-    wait_until(cx, "the turn ended", |_| {
+    // The interrupt reached the agent and ended its turn the way Claude Code ends an aborted one.
+    wait_until(cx, "the aborted turn's result", |_| {
         store
             .lock()
             .expect("lock")
-            .thread(held)
-            .expect("read")
-            .is_some_and(|t| t.status != "running")
+            .events_since(held, 0)
+            .expect("events")
+            .iter()
+            .skip_while(|e| !e.payload_json.contains(r#""subtype":"interrupt""#))
+            .any(|e| e.payload_json.contains(r#""result":"interrupted""#))
     });
 
     // Any mode looser than Ask or Plan takes the thread over: outside sends are refused.

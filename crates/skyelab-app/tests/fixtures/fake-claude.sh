@@ -193,10 +193,13 @@ while IFS= read -r line; do
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
     *'"content":"hang'*)
-      # Runs until the next stdin line (Stop's interrupt), then ends the way Claude Code ends an aborted turn: an
-      # error result with terminal_reason aborted_*. "hang fail" ends in a real API error instead.
-      IFS= read -r reply
-      printf '%s\n' "$reply"
+      # Runs until an interrupt (Stop sends one too), then ends the way Claude Code ends an aborted turn: an error
+      # result with terminal_reason aborted_*. Other control requests (a mode or model change) are echoed and the turn
+      # keeps going, as Claude Code's does. A closed stdin ends it too. "hang fail" ends in a real API error instead.
+      while IFS= read -r reply; do
+        printf '%s\n' "$reply"
+        case "$reply" in *'"subtype":"interrupt"'*) break ;; esac
+      done
       case "$line" in
         *'"content":"hang fail'*) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"result":"API Error: 500 overloaded","total_cost_usd":0}\n' ;;
         *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0}\n' ;;
