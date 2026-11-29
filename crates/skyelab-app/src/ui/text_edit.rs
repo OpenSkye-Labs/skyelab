@@ -1,6 +1,7 @@
 //! The text of a field and every edit to it, with no GPUI types: offsets are bytes, the caret moves by grapheme
 //! cluster, and undo steps are runs of one kind of edit.
 
+use super::text_tokens::{self, TokenSpan};
 use std::{borrow::Cow, ops::Range};
 use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation as _};
 
@@ -25,6 +26,8 @@ struct Step {
     before: (usize, usize),
     after: (usize, usize),
     intent: Intent,
+    /// The tokens the edit took, relative to `start`.
+    gone: Vec<TokenSpan>,
 }
 
 #[derive(Default)]
@@ -36,6 +39,7 @@ pub(super) struct Buffer {
     undo: Vec<Step>,
     redo: Vec<Step>,
     joinable: bool,
+    spans: Vec<TokenSpan>,
 }
 
 /// What an insert of `text` adds: one line, at most [`MAX_INSERT`].
@@ -133,6 +137,15 @@ impl Buffer {
         self.anchor.min(self.head)..self.anchor.max(self.head)
     }
 
+    pub(super) fn spans(&self) -> &[TokenSpan] {
+        &self.spans
+    }
+
+    /// Tokens over the text as it is; the caller checked them against it.
+    pub(super) fn set_spans(&mut self, spans: Vec<TokenSpan>) {
+        self.spans = spans;
+    }
+
     pub(super) fn marked(&self) -> Option<Range<usize>> {
         self.marked.clone()
     }
@@ -155,36 +168,46 @@ impl Buffer {
         }
     }
 
+    /// `offset` moved out of a token: to its start (`left`) or end.
+    pub(super) fn out_of_token(&self, offset: usize, left: bool) -> usize {
+        text_tokens::out_of(&self.spans, offset, left)
+    }
+
+    /// The grapheme before `offset`; a token is one.
     pub(super) fn prev_grapheme(&self, offset: usize) -> usize {
-        GraphemeCursor::new(offset, self.text.len(), true)
+        let at = GraphemeCursor::new(offset, self.text.len(), true)
             .prev_boundary(&self.text, 0)
             .ok()
             .flatten()
-            .unwrap_or(0)
+            .unwrap_or(0);
+        self.out_of_token(at, true)
     }
 
     pub(super) fn next_grapheme(&self, offset: usize) -> usize {
-        GraphemeCursor::new(offset, self.text.len(), true)
+        let at = GraphemeCursor::new(offset, self.text.len(), true)
             .next_boundary(&self.text, 0)
             .ok()
             .flatten()
-            .unwrap_or(self.text.len())
+            .unwrap_or(self.text.len());
+        self.out_of_token(at, false)
     }
 
     /// The start of the word before `offset`.
     pub(super) fn prev_word(&self, offset: usize) -> usize {
-        self.text[..offset]
+        let at = self.text[..offset]
             .split_word_bound_indices()
             .rfind(|(_, s)| !s.trim().is_empty())
-            .map_or(0, |(i, _)| i)
+            .map_or(0, |(i, _)| i);
+        self.out_of_token(at, true)
     }
 
     /// The end of the word after `offset`.
     pub(super) fn next_word(&self, offset: usize) -> usize {
-        self.text[offset..]
+        let at = self.text[offset..]
             .split_word_bound_indices()
             .find(|(_, s)| !s.trim().is_empty())
-            .map_or(self.text.len(), |(i, s)| offset + i + s.len())
+            .map_or(self.text.len(), |(i, s)| offset + i + s.len());
+        self.out_of_token(at, false)
     }
 
     /// The end of the run of spaces at `offset`, or `offset` when it isn't at one.
@@ -194,6 +217,9 @@ impl Buffer {
 
     /// What a double click at `offset` selects: a word, a run of spaces, or one other character.
     pub(super) fn word_at(&self, offset: usize) -> Range<usize> {
+        if let Some(s) = self.spans.iter().find(|s| s.range().contains(&offset)) {
+            return s.range();
+        }
         let mut start = self.snap(offset);
         if start == self.text.len() {
             start = self.prev_grapheme(start);
@@ -220,9 +246,14 @@ impl Buffer {
         bytes_of_utf16(&self.text, range)
     }
 
-    /// A caret move ends the undo step being typed.
+    /// A caret move ends the undo step being typed. A selection never ends inside a token: it grows to cover it.
     pub(super) fn select(&mut self, anchor: usize, head: usize) {
-        (self.anchor, self.head) = (self.snap(anchor), self.snap(head));
+        let (anchor, head) = (self.snap(anchor), self.snap(head));
+        let forward = anchor <= head;
+        (self.anchor, self.head) = (
+            self.out_of_token(anchor, forward),
+            self.out_of_token(head, !forward),
+        );
         self.end_step();
     }
 
@@ -242,6 +273,7 @@ impl Buffer {
     /// Replaces `range` (byte offsets on character boundaries) and puts the caret after `new`. False when that
     /// changes nothing.
     pub(super) fn replace(&mut self, range: Range<usize>, new: &str, intent: Intent) -> bool {
+        let range = text_tokens::grown(&self.spans, range);
         self.marked = None;
         if self.text[range.clone()] == *new {
             self.select(range.end, range.end);
@@ -250,11 +282,13 @@ impl Buffer {
         let before = (self.anchor, self.head);
         let removed = self.text[range.clone()].to_owned();
         self.text.replace_range(range.clone(), new);
+        let gone = text_tokens::edit(&mut self.spans, &range, new.len());
         self.head = range.start + new.len();
         self.anchor = self.head;
         self.redo.clear();
         let after = (self.anchor, self.head);
         let joined = self.joinable
+            && gone.is_empty()
             && self.undo.last_mut().is_some_and(|last| {
                 if last.intent != intent {
                     return false;
@@ -298,9 +332,10 @@ impl Buffer {
                 before,
                 after,
                 intent,
+                gone: gone.clone(),
             });
         }
-        self.joinable = intent != Intent::Atomic;
+        self.joinable = intent != Intent::Atomic && gone.is_empty();
         true
     }
 
@@ -311,6 +346,7 @@ impl Buffer {
         new: &str,
         caret: Option<Range<usize>>,
     ) -> bool {
+        let range = text_tokens::grown(&self.spans, range);
         let continues = self.marked.as_ref() == Some(&range);
         self.joinable &= continues;
         let changed = self.replace(range.clone(), new, Intent::Compose);
@@ -349,6 +385,8 @@ impl Buffer {
         };
         let end = step.start + step.inserted.len();
         self.text.replace_range(step.start..end, &step.removed);
+        text_tokens::edit(&mut self.spans, &(step.start..end), step.removed.len());
+        text_tokens::restore(&mut self.spans, &step.gone, step.start);
         (self.anchor, self.head) = step.before;
         self.unmark();
         self.redo.push(step);
@@ -361,6 +399,7 @@ impl Buffer {
         };
         let end = step.start + step.removed.len();
         self.text.replace_range(step.start..end, &step.inserted);
+        text_tokens::edit(&mut self.spans, &(step.start..end), step.inserted.len());
         (self.anchor, self.head) = step.after;
         self.unmark();
         self.undo.push(step);

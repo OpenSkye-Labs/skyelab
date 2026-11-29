@@ -132,6 +132,10 @@ const ROWS: &[Row] = &[
             "text_area_parity_test.rs",
             "text_area_passed_keys_test.rs",
             "text_area_look_test.rs",
+            "text_area_tokens_harness.rs",
+            "text_area_tokens_parity_test.rs",
+            "text_area_tokens_look_test.rs",
+            "text_area_tokens_passed_keys_test.rs",
         ],
     },
     Row {

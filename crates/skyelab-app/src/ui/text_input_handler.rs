@@ -46,7 +46,7 @@ impl EntityInputHandler for TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_disabled() {
+        if !self.is_editable() {
             return;
         }
         let swallowed = self
@@ -78,7 +78,7 @@ impl EntityInputHandler for TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_disabled() {
+        if !self.is_editable() {
             return;
         }
         let range = self.target(range);

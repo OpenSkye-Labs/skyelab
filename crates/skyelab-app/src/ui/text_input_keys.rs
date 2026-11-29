@@ -197,12 +197,21 @@ impl TextInput {
     }
 }
 
+/// `editable`: the user may change the text; `enabled`: not disabled (a read-only field still reports Enter).
 pub(super) fn on_actions(
     el: Stateful<Div>,
     editable: bool,
+    enabled: bool,
     cx: &mut Context<TextInput>,
 ) -> Stateful<Div> {
-    el.when(editable, |el| {
+    el.when(enabled, |el| {
+        el.on_action(cx.listener(|this, _: &Enter, w, cx| this.enter(false, false, w, cx)))
+            .on_action(
+                cx.listener(|this, _: &SecondaryEnter, w, cx| this.enter(true, false, w, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ShiftEnter, w, cx| this.enter(false, true, w, cx)))
+    })
+    .when(editable, |el| {
         el.on_action(cx.listener(|this, _: &Backspace, window, cx| {
             if this.buffer.range() == (0..0) {
                 return cx.propagate();
@@ -253,7 +262,15 @@ pub(super) fn on_actions(
             }
         }))
         .on_action(cx.listener(|this, _: &Paste, window, cx| {
-            if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text())
+            let Some(item) = cx.read_from_clipboard() else {
+                return;
+            };
+            if let Some(hook) = this.frame.paste_hook.clone()
+                && hook(&item, window, cx)
+            {
+                return;
+            }
+            if let Some(text) = item.text()
                 && !text.is_empty()
             {
                 this.edit(this.buffer.range(), &text, Intent::Atomic, window, cx);
@@ -267,9 +284,6 @@ pub(super) fn on_actions(
             let changed = this.buffer.redo();
             this.edited(changed, window, cx);
         }))
-        .on_action(cx.listener(|this, _: &Enter, w, cx| this.enter(false, false, w, cx)))
-        .on_action(cx.listener(|this, _: &SecondaryEnter, w, cx| this.enter(true, false, w, cx)))
-        .on_action(cx.listener(|this, _: &ShiftEnter, w, cx| this.enter(false, true, w, cx)))
         .on_action(cx.listener(|this, _: &Escape, window, cx| {
             if this.buffer.marked().is_some() {
                 this.end_composition(window, cx);
