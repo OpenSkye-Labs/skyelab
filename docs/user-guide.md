@@ -117,8 +117,8 @@ The expand button at the panel's top right fills the window with it; press it ag
 back the tab you closed last in this window: a browser tab on its page, the file preview on its file, or a Changes
 tab while its thread is open. Terminals, side chats and agents' browser tabs don't come back.
 
-**Thread details** (<kbd>⇧⌘B</kbd>, <kbd>Ctrl+Shift+B</kbd> on Linux and Windows) opens a card that floats over the
-chat at the top right: this machine and the folder, the branch with its git actions and Changes, project scripts,
+**Thread details** (<kbd>⇧⌘B</kbd>, <kbd>Ctrl+Shift+B</kbd> on Linux and Windows) opens a card at the top right of the
+chat: this machine and the folder, the branch with its git actions and Changes, project scripts,
 side chats, the agents this thread delegated (Lineage), every account's usage, the pull request and the editor. It
 stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. With too
 little room it floats over the chat ([details](user-guide-thread-details.md)).

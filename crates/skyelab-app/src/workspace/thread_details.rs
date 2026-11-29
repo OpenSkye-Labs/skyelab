@@ -90,7 +90,7 @@ pub struct Details {
     _stat: Option<Task<()>>,
     _gh: Option<Task<()>>,
     /// The thread page's width last frame, for the chat's lane beside this card (`chat_lane.rs`).
-    pub(in crate::workspace) page_width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
+    pub(in crate::workspace) page_width: super::chat_lane::Widths,
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -158,14 +158,9 @@ pub(in crate::workspace) fn mcp_summary(
     let counts = if ended {
         "agent stopped".to_owned()
     } else {
-        let count = |states: &[&str]| {
-            servers
-                .iter()
-                .filter(|s| states.contains(&s.status.as_str()))
-                .count()
-        };
-        let connected = count(&["connected", "ready"]);
-        let starting = count(&["pending", "starting"]);
+        let count = |state: &str| servers.iter().filter(|s| s.state() == state).count();
+        let connected = count("Connected");
+        let starting = count("Starting");
         let not = servers.len() - connected - starting;
         let mut parts = vec![format!("{connected} connected")];
         if starting > 0 {

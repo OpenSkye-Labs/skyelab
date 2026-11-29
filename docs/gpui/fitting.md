@@ -62,7 +62,10 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 
 - **A `flex_1` item has a zero basis**: beside a content-sized chip it gets only what the chip leaves. The thread
   header's breadcrumb (flex_1) went to 0 px while the account chip kept its width; a `min_w` measured from the folder's
-  text (`shape_line` at the row's weight, capped) is the floor that makes the chip truncate first. Inside it, the title
-  is `flex_1().min_w(40)` so it truncates before the folder (T3's breadcrumb).
+  text (`shape_line` at the row's weight, capped so the row's fixed items still fit its narrowest width) is the floor
+  that makes the chip truncate first. Inside it, the title truncates before the folder with `flex_shrink(100.)` and
+  `min_w(40)`, not `flex_1`: growing would push what follows it (a fork's source link) to the row's far end.
+- **One view in two windows needs a measurement per window**: the thread page's width is kept per `WindowId`
+  (`chat_lane::Widths`); one shared cell made each window lay out with the other's width and notify it back.
 - **Every path that opens a dock must fit it**: `fit_right_dock` ran on the toggle and on resize, but opening a tool
   (Changes, a preview) opened the dock directly and left the page 336 px wide, under its 360 px minimum.

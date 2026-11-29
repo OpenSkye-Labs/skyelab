@@ -1,6 +1,6 @@
 # Thread details
 
-The thread details card floats over the chat at the top right, for the thread on screen. The first button at the
+The thread details card sits at the top right, for the thread on screen. The first button at the
 page's top right opens and closes it (<kbd>⇧⌘B</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> elsewhere), and so
 does <kbd>Esc</kbd>. It stays open while you work beside the conversation: the chat moves left and narrows to make
 room for it, down to 640 px, and moves back when the card closes. When the window, the sidebar or the right panel

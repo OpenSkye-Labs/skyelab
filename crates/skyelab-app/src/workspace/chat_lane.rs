@@ -3,19 +3,19 @@
 //! over a chat that doesn't move.
 
 use crate::ui;
-use gpui::{EntityId, IntoElement, Pixels, Styled as _, px};
-use std::{cell::Cell, rc::Rc};
+use gpui::{EntityId, IntoElement, Pixels, Styled as _, WindowId, px};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-/// The floating card's width (T3's is 280; ours holds the project script form).
+/// The floating card's width (it holds the project script form).
 pub(super) const CARD_W: Pixels = px(320.);
-/// Its gap from the page header's toggles and the thread page's right edge.
+/// Its gap from the thread page's right and bottom edges.
 pub(super) const CARD_GAP: Pixels = px(12.);
 /// The room between the chat column and the card (T3's `DETAILS_CARD_CLEARANCE`).
 const CLEARANCE: Pixels = px(32.);
 /// The narrowest chat the card may sit beside (T3's `minChatWidth`).
 pub(super) const MIN_CHAT: Pixels = px(640.);
-/// The side padding every chat row has (`px_6`).
-const PAD: Pixels = px(24.);
+/// The side padding every chat row has (`px_6`); the page's own padding is this plus the lane.
+pub(super) const PAD: Pixels = px(24.);
 
 /// Extra padding for the thread page's rows, so their centered column (at most `CHAT_MAX_W`) lands in the lane.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -48,16 +48,23 @@ pub(super) fn lane(width: Pixels, card_open: bool) -> Lane {
     }
 }
 
-/// Stores the page's width in `width` each frame (`docs/gpui/fitting.md`); the page draws with last frame's, so a
-/// width that moves the lane redraws `view` once.
+/// A thread page's width in each window that shows it: one view can be on screen in two windows of different widths.
+pub(super) type Widths = Rc<RefCell<HashMap<WindowId, Pixels>>>;
+
+/// Stores the page's width in `window`'s slot each frame (`docs/gpui/fitting.md`); the page draws with last frame's,
+/// so a width that moves this window's lane redraws `view` once. Another window's width never moves this one's lane.
 pub(super) fn measure(
-    width: Rc<Cell<Pixels>>,
+    widths: Widths,
+    window: WindowId,
     card_open: bool,
     view: EntityId,
 ) -> impl IntoElement {
     gpui::canvas(
         move |bounds, _, cx| {
-            let old = width.replace(bounds.size.width);
+            let old = widths
+                .borrow_mut()
+                .insert(window, bounds.size.width)
+                .unwrap_or_default();
             if lane(old, card_open) != lane(bounds.size.width, card_open) {
                 cx.defer(move |cx| cx.notify(view));
             }

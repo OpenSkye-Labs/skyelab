@@ -321,6 +321,7 @@ impl ThreadView {
             .child(
                 h_flex()
                     .debug_selector(|| "composer-send".into())
+                    .flex_shrink_0()
                     .pl_1()
                     .gap_1()
                     .children(self.render_primary(cx)),

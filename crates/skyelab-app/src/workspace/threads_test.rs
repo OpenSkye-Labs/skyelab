@@ -475,3 +475,7 @@ mod narrow_center;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "chat_lane_test.rs"]
 mod chat_lane;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "narrow_header_toggles_test.rs"]
+mod narrow_header_toggles;

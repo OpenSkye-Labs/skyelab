@@ -158,6 +158,8 @@ mod mermaid_href_test;
 mod mermaid_test;
 #[cfg(test)]
 mod multi_window_test;
+#[cfg(all(test, unix))] // the fake claude is a shell script
+mod chat_lane_windows_test;
 #[cfg(all(test, unix))]
 mod onboarding_test;
 #[cfg(test)]
