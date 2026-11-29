@@ -44,6 +44,21 @@ pub fn install_theme(cx: &mut gpui::App) -> anyhow::Result<()> {
     skyelab_ui::install_theme(cx)
 }
 
+/// The kit's test helpers, with a `setup` that installs the themes through the app's [`install_theme`], as the app
+/// starts, so the terminal's colors are there too.
+#[cfg(test)]
+pub mod test_support {
+    pub use skyelab_ui::test_support::*;
+
+    pub fn setup(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            super::install_theme(cx).expect("the bundled themes parse");
+            super::bind_keys(cx);
+        });
+    }
+}
+
 #[cfg(test)]
 mod a11y_audit_test;
 #[cfg(test)]
