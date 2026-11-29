@@ -28,6 +28,8 @@ const ROWS: &[Row] = &[
             "theme_switch_test.rs",
             "motion_test.rs",
             "small_pieces_parity_test.rs",
+            "scrollbar_parity_test.rs",
+            "scrollbar_theme_test.rs",
         ],
     },
     Row {
