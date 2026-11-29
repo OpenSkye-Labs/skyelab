@@ -66,7 +66,7 @@ pub struct TextViewState {
     generation: u64,
     parse_count: usize,
     marks: Vec<(Range<usize>, Hsla)>,
-    fades: HashMap<usize, Fade>,
+    fades: HashMap<blocks::Key, Fade>,
     fade_tick: bool,
     pub(super) hooks: Hooks,
     pub(super) highlights: std::cell::RefCell<blocks::HighlightCache>,
@@ -220,7 +220,7 @@ impl TextViewState {
             .min();
         let Some(from) = reached else { return };
         let now = Instant::now();
-        for leaf in leaves.iter().filter(|l| l.key >= from) {
+        for leaf in leaves.iter().filter(|l| l.key.0 >= from) {
             let old = self
                 .leaves
                 .iter()
@@ -298,7 +298,10 @@ impl TextViewState {
     }
 
     /// This frame's fades by leaf, dropping the ones that ended; asks for the next frame while any runs.
-    fn fade_frame(&mut self, cx: &mut Context<Self>) -> HashMap<usize, Vec<(Range<usize>, f32)>> {
+    fn fade_frame(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> HashMap<blocks::Key, Vec<(Range<usize>, f32)>> {
         let (now, reduce) = (Instant::now(), cx.reduce_motion());
         let mut frame = HashMap::new();
         self.fades
@@ -328,7 +331,8 @@ impl Render for TextViewState {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("MarkdownOwn");
         let fades = self.fade_frame(cx);
-        let leaves: HashMap<usize, usize> = self.leaves.iter().map(|l| (l.key, l.start)).collect();
+        let leaves: HashMap<blocks::Key, usize> =
+            self.leaves.iter().map(|l| (l.key, l.start)).collect();
         let rem = window.rem_size();
         let draw = blocks::Draw {
             doc: &self.doc,

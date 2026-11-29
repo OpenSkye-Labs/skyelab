@@ -11,7 +11,7 @@ use gpui::TestAppContext;
 use skyelab_core::markdown::{Block, Document, Paragraph};
 
 /// The HTML documents of the corpus (`html-*.md`), by name.
-fn html_corpus() -> Vec<(String, String)> {
+pub(super) fn html_corpus() -> Vec<(String, String)> {
     let mut docs: Vec<(String, String)> = std::fs::read_dir(corpus_dir())
         .expect("the corpus folder")
         .map(|e| e.expect("an entry").path())
