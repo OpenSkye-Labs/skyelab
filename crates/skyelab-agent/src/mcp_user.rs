@@ -46,6 +46,23 @@ fn shadows_skyelab(name: &str) -> bool {
     normalized.starts_with("skyelab")
 }
 
+/// Whether an MCP server entry runs `skyelab mcp`, SkyeLab's bridge for apps outside it: added to the account's own
+/// config by mistake, it would let an in-app agent act through another account's connection.
+pub(crate) fn runs_skyelab_bridge(server: &Value) -> bool {
+    let Some(command) = server["command"].as_str() else {
+        return false;
+    };
+    let file = Path::new(command)
+        .file_name()
+        .and_then(|f| f.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let ours = file == "skyelab"
+        || file == "skyelab.exe"
+        || std::env::current_exe().is_ok_and(|me| Path::new(command) == me);
+    ours && server["args"].as_array().and_then(|a| a.first()) == Some(&Value::from("mcp"))
+}
+
 /// Adds `servers` to the `--mcp-config` file at `grant`, minus any named like SkyeLab's own (which must keep its
 /// name and its pre-allowed tools). Returns the names added and the names skipped.
 pub(crate) fn merge(
@@ -63,7 +80,7 @@ pub(crate) fn merge(
         .context("the MCP grant has no mcpServers")?;
     let (mut added, mut skipped) = (Vec::new(), Vec::new());
     for (name, server) in servers {
-        if shadows_skyelab(&name) || list.contains_key(&name) {
+        if shadows_skyelab(&name) || runs_skyelab_bridge(&server) || list.contains_key(&name) {
             skipped.push(name);
             continue;
         }

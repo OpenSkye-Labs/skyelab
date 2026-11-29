@@ -204,7 +204,9 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
         }
         Provider::Codex => {
             cmd.args(codex::args(dir)?);
-            let mcp = mcp_config.map(codex::mcp_servers).transpose()?;
+            let mcp = mcp_config
+                .map(|g| codex::mcp_servers(g, &account.config_dir))
+                .transpose()?;
             let (mut state, opening) = codex::Codex::new(
                 dir,
                 resume,

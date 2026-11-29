@@ -134,26 +134,40 @@ fn claude_drops_skyelab_mcp_entries_from_user_scope_and_plugins() {
 }
 
 #[test]
-fn codex_disables_skyelab_mcp_entries_by_their_quoted_key() {
+fn codex_disables_skyelab_mcp_entries_and_refuses_a_name_it_cant_switch_off() {
     let f = fixture(Provider::Codex);
+    let toml_path = f.config.accounts[0].config_dir.join("config.toml");
     std::fs::write(
-        f.config.accounts[0].config_dir.join("config.toml"),
-        "[mcp_servers.\"my.tools\"]\ncommand = \"/usr/local/bin/skyelab\"\nargs = [\"mcp\", \"--client\", \"skyc_1\"]\n\n\
+        &toml_path,
+        "[mcp_servers.tools]\ncommand = \"/usr/local/bin/skyelab\"\nargs = [\"mcp\", \"--client\", \"skyc_1\"]\n\n\
          [mcp_servers.linear]\nurl = \"https://mcp.linear.app/mcp\"\n",
     )
     .expect("config.toml");
     let config = launched_config(&f, "fake-codex.sh");
     let text = config.to_string();
-    let disabled =
-        config.as_object().expect("config").iter().any(|(k, v)| {
-            k.contains("\"my.tools\"") && k.ends_with(".enabled") && *v == json!(false)
-        });
-    assert!(
-        disabled,
-        "the dotted bridge entry isn't disabled by its quoted key: {text}"
-    );
-    assert!(
-        !text.contains("linear\".enabled") && !text.contains("linear.enabled"),
-        "{text}"
-    );
+    assert_eq!(config["mcp_servers.tools.enabled"], json!(false), "{text}");
+    assert!(config.get("mcp_servers.linear.enabled").is_none(), "{text}");
+
+    // Codex splits an override key on every `.`, so a dotted name can't be switched off: the launch is refused.
+    std::fs::write(
+        &toml_path,
+        "[mcp_servers.\"my.tools\"]\ncommand = \"skyelab\"\nargs = [\"mcp\", \"--client\", \"skyc_1\"]\n",
+    )
+    .expect("config.toml");
+    let launch = Launch {
+        account: &f.config.accounts[0],
+        dir: &f.dir,
+        resume: None,
+        prompt: "hi",
+        mcp_config: Some(&f.grant),
+        model: None,
+        effort: None,
+        attachments: &[],
+        mode: Default::default(),
+    };
+    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-codex.sh");
+    let err = start_with_bin(&bin, &f.config, &launch)
+        .err()
+        .expect("refused");
+    assert!(format!("{err:#}").contains("my.tools"), "{err:#}");
 }
