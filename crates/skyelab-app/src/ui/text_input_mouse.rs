@@ -24,7 +24,11 @@ impl TextInput {
     /// The offset under `at`, and whether it is the end of a soft-wrapped row (where the caret then stays).
     fn hit(&self, at: Point<Pixels>) -> (usize, bool) {
         if let Some(area) = &self.area {
-            return match area.lines.as_ref().filter(|l| l.text == self.buffer.text()) {
+            return match area
+                .lines
+                .as_ref()
+                .filter(|l| l.version == self.buffer.version())
+            {
                 Some(lines) => {
                     let (offset, line_end) = lines.offset_at(at);
                     (self.buffer.snap(offset), line_end)

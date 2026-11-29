@@ -1,0 +1,282 @@
+//! A code editor's lines and their soft-wrapped rows, kept in step with the text by the buffer's changes: an edit
+//! wraps again only the lines it touched. Rows break where a text area's do (`text_wrap`); a tab ends on the next
+//! stop counted from its row's start, as gpui-base's editor widened them. `\n` ends a line, and a `\r` before it
+//! belongs to the line break.
+
+use super::text_edit::{Buffer, Change};
+use super::text_wrap::wrap;
+use gpui::{Pixels, px};
+use std::ops::Range;
+
+/// A line's rows (byte ranges of the line) and the width its continuation rows are indented by.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Wrap {
+    pub rows: Vec<Range<usize>>,
+    pub indent: Pixels,
+}
+
+/// The width of a byte range of one line, tabs at their stops from the range's start.
+pub(super) trait Measure {
+    fn width(&mut self, line: &str, range: Range<usize>) -> Pixels;
+}
+
+#[derive(Default)]
+pub(super) struct LineMap {
+    /// The buffer version these lines are of, and that text's length.
+    version: Option<u64>,
+    len: usize,
+    /// The wrap width the rows were made at.
+    width: Option<Pixels>,
+    starts: Vec<usize>,
+    wraps: Vec<Wrap>,
+    /// Rows before each line, and the total last.
+    before: Vec<usize>,
+}
+
+/// `text[start..]` up to its line break: the line's content, a `\r` before the `\n` left out.
+pub(super) fn line_at(text: &str, start: usize) -> &str {
+    let rest = &text[start..];
+    let line = rest.find('\n').map_or(rest, |n| &rest[..n]);
+    line.strip_suffix('\r').unwrap_or(line)
+}
+
+fn wrap_line(line: &str, width: Pixels, measure: &mut dyn Measure) -> Wrap {
+    if line.is_empty() {
+        return Wrap {
+            rows: vec![0..0],
+            indent: px(0.),
+        };
+    }
+    let w = wrap(line, width, &[], |r| measure.width(line, r));
+    let indent = if w.rows.len() > 1 && w.indent > 0 {
+        measure.width(line, 0..w.indent)
+    } else {
+        px(0.)
+    };
+    Wrap {
+        rows: w.rows,
+        indent,
+    }
+}
+
+/// The text before `o_lo` and after `o_hi` of the old text is the new text's before `n_lo` and after `n_hi`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Span {
+    o_lo: usize,
+    o_hi: usize,
+    n_lo: usize,
+    n_hi: usize,
+}
+
+fn merged(changes: &[Change]) -> Option<Span> {
+    let mut span: Option<Span> = None;
+    for c in changes {
+        let (s, e) = (c.start, c.start + c.removed);
+        span = Some(match span {
+            None => Span {
+                o_lo: s,
+                o_hi: e,
+                n_lo: s,
+                n_hi: s + c.inserted,
+            },
+            Some(p) => {
+                let n_lo = p.n_lo.min(s);
+                let end = p.n_hi.max(e);
+                Span {
+                    o_lo: p.o_lo - (p.n_lo - n_lo),
+                    o_hi: p.o_hi + (end - p.n_hi),
+                    n_lo,
+                    n_hi: end - c.removed + c.inserted,
+                }
+            }
+        });
+    }
+    span
+}
+
+impl LineMap {
+    /// Brings the lines to `buffer`'s text, wrapped at `width`: the lines its changes touched, or all of them when
+    /// the width changed, the text was replaced or `force` (the font changed).
+    pub fn sync(&mut self, buffer: &Buffer, width: Pixels, force: bool, measure: &mut dyn Measure) {
+        let text = buffer.text();
+        let changes = match self.version {
+            Some(v) if !force && self.width == Some(width) => buffer.changes_since(v),
+            _ => None,
+        };
+        match changes {
+            Some(changes) => match merged(&changes) {
+                Some(span) => self.rewrap(text, span, width, measure),
+                None => {}
+            },
+            None => self.rebuild(text, width, measure),
+        }
+        (self.version, self.len, self.width) = (Some(buffer.version()), text.len(), Some(width));
+    }
+
+    fn rebuild(&mut self, text: &str, width: Pixels, measure: &mut dyn Measure) {
+        self.starts = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+            .collect();
+        self.wraps = (self.starts.iter())
+            .map(|&s| wrap_line(line_at(text, s), width, measure))
+            .collect();
+        self.count_from(0);
+    }
+
+    fn rewrap(&mut self, text: &str, span: Span, width: Pixels, measure: &mut dyn Measure) {
+        let a = self.line_of(span.o_lo);
+        let b = self.line_of(span.o_hi);
+        // Where line `b` ended (its `\n`, or the text's end), in the new text.
+        let old_end = self.starts.get(b + 1).map_or(self.len, |s| s - 1);
+        let new_end = old_end + span.n_hi - span.o_hi;
+        let from = self.starts[a];
+        let starts: Vec<usize> = std::iter::once(from)
+            .chain(
+                text[from..new_end]
+                    .match_indices('\n')
+                    .map(|(i, _)| from + i + 1),
+            )
+            .collect();
+        let wraps: Vec<Wrap> = (starts.iter())
+            .map(|&s| wrap_line(line_at(text, s), width, measure))
+            .collect();
+        let shift = |s: usize| s + span.n_hi - span.o_hi;
+        let after: Vec<usize> = self.starts[b + 1..].iter().map(|&s| shift(s)).collect();
+        self.starts.truncate(a);
+        self.starts.extend(starts);
+        self.starts.extend(after);
+        self.wraps.splice(a..=b, wraps);
+        self.count_from(a);
+    }
+
+    fn count_from(&mut self, line: usize) {
+        self.before.truncate(line + 1);
+        if self.before.is_empty() {
+            self.before.push(0);
+        }
+        for w in &self.wraps[line..] {
+            let last = *self.before.last().expect("starts at 0");
+            self.before.push(last + w.rows.len());
+        }
+    }
+
+    pub fn lines(&self) -> usize {
+        self.starts.len()
+    }
+
+    pub fn total_rows(&self) -> usize {
+        self.before.last().copied().unwrap_or(0)
+    }
+
+    /// The line holding byte `offset`.
+    pub fn line_of(&self, offset: usize) -> usize {
+        self.starts
+            .partition_point(|&s| s <= offset)
+            .saturating_sub(1)
+    }
+
+    pub fn line_start(&self, line: usize) -> usize {
+        self.starts[line]
+    }
+
+    pub fn first_row(&self, line: usize) -> usize {
+        self.before[line]
+    }
+
+    pub fn wrap(&self, line: usize) -> &Wrap {
+        &self.wraps[line]
+    }
+
+    /// The line row `r` belongs to, and which of its rows it is.
+    pub fn line_of_row(&self, r: usize) -> (usize, usize) {
+        let line = self.before.partition_point(|&b| b <= r).saturating_sub(1);
+        let line = line.min(self.lines() - 1);
+        (line, r - self.before[line])
+    }
+
+    /// The row byte `offset` is on; at a soft wrap the later row (`Lines::row_of` keeps `line_end`).
+    pub fn row_of(&self, offset: usize) -> usize {
+        let line = self.line_of(offset);
+        let local = offset - self.starts[line];
+        let rows = &self.wraps[line].rows;
+        let k = rows.partition_point(|r| r.start <= local).saturating_sub(1);
+        self.before[line] + k
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::text_edit::Intent;
+
+    /// Every character 1 px wide, a tab to the next multiple of 4 from the range's start.
+    struct Fixed;
+    impl Measure for Fixed {
+        fn width(&mut self, line: &str, range: Range<usize>) -> Pixels {
+            let mut x = 0.;
+            for c in line[range].chars() {
+                x = if c == '\t' {
+                    (x / 4f32).floor() * 4. + 4.
+                } else {
+                    x + 1.
+                };
+            }
+            px(x)
+        }
+    }
+
+    fn rows(map: &LineMap) -> Vec<(usize, Vec<Range<usize>>)> {
+        (0..map.lines())
+            .map(|l| (map.line_start(l), map.wrap(l).rows.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn edits_rewrap_only_what_they_touch_and_match_a_rebuild() {
+        let mut b = Buffer::default();
+        b.set_text("one two three four\r\nfive\n\nsix seven");
+        let mut map = LineMap::default();
+        map.sync(&b, px(9.), false, &mut Fixed);
+        assert_eq!(map.lines(), 4);
+        assert_eq!(
+            map.wrap(0).rows,
+            [0..8, 8..14, 14..18],
+            "the \\r is not drawn"
+        );
+        let edits: [(Range<usize>, &str); 5] = [
+            (4..4, "x\ny "),
+            (0..3, ""),
+            (20..26, "\n\n"),
+            (2..2, "abcdefghijklmnop"),
+            (5..30, "z"),
+        ];
+        for (range, new) in edits {
+            let end = range.end.min(b.text().len());
+            b.replace(range.start.min(end)..end, new, Intent::Atomic);
+            map.sync(&b, px(9.), false, &mut Fixed);
+            let mut fresh = LineMap::default();
+            fresh.sync(&b, px(9.), true, &mut Fixed);
+            assert_eq!(rows(&map), rows(&fresh), "after {new:?} in {:?}", b.text());
+            assert_eq!(map.total_rows(), fresh.total_rows());
+        }
+        assert!(b.undo() && b.undo());
+        map.sync(&b, px(9.), false, &mut Fixed);
+        let mut fresh = LineMap::default();
+        fresh.sync(&b, px(9.), true, &mut Fixed);
+        assert_eq!(rows(&map), rows(&fresh));
+    }
+
+    #[test]
+    fn rows_and_lines_map_both_ways() {
+        let mut b = Buffer::default();
+        b.set_text("aaaa aaaa aaaa\nb\n");
+        let mut map = LineMap::default();
+        map.sync(&b, px(6.), false, &mut Fixed);
+        assert_eq!(map.total_rows(), 5);
+        assert_eq!(map.line_of_row(2), (0, 2));
+        assert_eq!(map.line_of_row(3), (1, 0));
+        assert_eq!(map.row_of(10), 2);
+        assert_eq!(map.row_of(15), 3);
+        assert_eq!(map.row_of(17), 4, "the empty last line");
+    }
+}

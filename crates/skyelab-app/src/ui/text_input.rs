@@ -281,7 +281,7 @@ impl TextInput {
     pub fn range_bounds(&self, range: Range<usize>) -> Option<Bounds<Pixels>> {
         if let Some(area) = &self.area {
             let lines = area.lines.as_ref()?;
-            return (lines.text == self.buffer.text()).then(|| lines.range_bounds(&range));
+            return (lines.version == self.buffer.version()).then(|| lines.range_bounds(&range));
         }
         let layout = self.layout.as_ref()?;
         (layout.text == self.buffer.text()).then(|| layout.range_bounds(&range))

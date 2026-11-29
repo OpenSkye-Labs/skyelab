@@ -162,9 +162,13 @@ impl Row {
 }
 
 pub(super) struct Lines {
-    /// The text drawn (empty while the placeholder shows).
-    pub text: String,
+    /// The buffer's version drawn, and whether it was empty (the placeholder shows).
+    pub version: u64,
+    pub empty: bool,
+    /// The rows built: `first..first + rows.len()` of `total` (a code editor builds only those around the view).
     pub rows: Vec<Row>,
+    pub first: usize,
+    pub total: usize,
     /// Where the rows show: the text's box inside the field's padding.
     pub bounds: Bounds<Pixels>,
     pub line_height: Pixels,
@@ -173,18 +177,32 @@ pub(super) struct Lines {
 }
 
 impl Lines {
+    /// Row `r` (of all rows), held to the ones built.
+    pub fn row(&self, r: usize) -> &Row {
+        let i = r.saturating_sub(self.first).min(self.rows.len() - 1);
+        &self.rows[i]
+    }
+
+    /// The last row built.
+    pub fn last_built(&self) -> usize {
+        self.first + self.rows.len() - 1
+    }
+
     /// Whether row `r` continues row `r - 1`'s paragraph (a soft wrap, not a line break).
     fn continues(&self, r: usize) -> bool {
-        r > 0 && r < self.rows.len() && self.rows[r - 1].range.end == self.rows[r].range.start
+        r > self.first
+            && r <= self.last_built()
+            && self.row(r - 1).range.end == self.row(r).range.start
     }
 
     /// The row `offset` is drawn on; at a soft wrap, `line_end` keeps it on the earlier row.
     pub fn row_of(&self, offset: usize, line_end: bool) -> usize {
-        let r = self
-            .rows
-            .partition_point(|row| row.range.start <= offset)
-            .saturating_sub(1);
-        if line_end && self.continues(r) && self.rows[r].range.start == offset {
+        let r = self.first
+            + self
+                .rows
+                .partition_point(|row| row.range.start <= offset)
+                .saturating_sub(1);
+        if line_end && self.continues(r) && self.row(r).range.start == offset {
             r - 1
         } else {
             r
@@ -197,7 +215,7 @@ impl Lines {
 
     /// The x of `offset` on row `r`, from the text's left edge.
     pub fn x_in(&self, r: usize, offset: usize) -> Pixels {
-        let row = &self.rows[r];
+        let row = self.row(r);
         let at = offset.clamp(row.range.start, row.range.end);
         row.x + row.piece_at(at).x_of(at)
     }
@@ -222,7 +240,7 @@ impl Lines {
         let last = self.row_of(range.end, true);
         let mut out = Vec::new();
         for r in first..=last {
-            let row = &self.rows[r];
+            let row = self.row(r);
             let (from, to) = (
                 range.start.max(row.range.start),
                 range.end.min(row.range.end),
@@ -257,10 +275,11 @@ impl Lines {
     /// The token drawn under a window point: its bytes.
     pub fn token_at(&self, at: Point<Pixels>) -> Option<Range<usize>> {
         let y = at.y - self.bounds.top() + self.scroll_y;
-        if y < px(0.) || self.text.is_empty() {
+        if y < px(0.) || self.empty {
             return None;
         }
-        let row = self.rows.get((y / self.line_height).floor() as usize)?;
+        let r = ((y / self.line_height).floor() as usize).checked_sub(self.first)?;
+        let row = self.rows.get(r)?;
         let x = at.x - self.bounds.left() - row.x;
         row.pieces
             .iter()
@@ -270,17 +289,18 @@ impl Lines {
 
     /// The offset nearest a window point, and whether it is the end of a soft-wrapped row.
     pub fn offset_at(&self, at: Point<Pixels>) -> (usize, bool) {
-        if self.text.is_empty() {
+        if self.empty {
             return (0, false);
         }
         let y = at.y - self.bounds.top() + self.scroll_y;
-        let r = ((y / self.line_height).floor().max(0.) as usize).min(self.rows.len() - 1);
+        let r =
+            ((y / self.line_height).floor().max(0.) as usize).clamp(self.first, self.last_built());
         self.offset_in_row(r, at.x - self.bounds.left())
     }
 
     /// The offset nearest `x` (from the text's left edge) on row `r`.
     pub fn offset_in_row(&self, r: usize, x: Pixels) -> (usize, bool) {
-        let row = &self.rows[r];
+        let row = self.row(r);
         let x = x - row.x;
         let piece = row
             .pieces
@@ -293,7 +313,7 @@ impl Lines {
     }
 
     pub fn content_height(&self) -> Pixels {
-        self.line_height * self.rows.len() as f32
+        self.line_height * self.total as f32
     }
 
     /// Whole rows that fit the text's box, at least one.

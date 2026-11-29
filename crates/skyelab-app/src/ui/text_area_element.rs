@@ -255,7 +255,7 @@ impl Element for TextAreaElement {
                     line: Some(line),
                 }
             };
-            let rows = ranges
+            let rows: Vec<Row> = ranges
                 .into_iter()
                 .map(|(range, x)| {
                     let mut pieces = Vec::new();
@@ -293,9 +293,13 @@ impl Element for TextAreaElement {
                 .area
                 .as_mut()
                 .expect("a text area element draws a multi-line input");
+            let total = rows.len();
             let mut lines = Lines {
-                text,
+                version: input.buffer.version(),
+                empty,
                 rows,
+                first: 0,
+                total,
                 bounds,
                 line_height,
                 scroll_y: px(0.),

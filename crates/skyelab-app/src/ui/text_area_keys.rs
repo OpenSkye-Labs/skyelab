@@ -76,7 +76,11 @@ impl TextInput {
         let Some(area) = self.area.as_ref() else {
             return;
         };
-        let Some(lines) = area.lines.as_ref().filter(|l| l.text == self.buffer.text()) else {
+        let Some(lines) = area
+            .lines
+            .as_ref()
+            .filter(|l| l.version == self.buffer.version())
+        else {
             return;
         };
         let range = self.buffer.range();
@@ -87,7 +91,7 @@ impl TextInput {
         };
         let row = lines.row_of(from, line_end);
         let goal = area.goal_x.unwrap_or_else(|| lines.x_in(row, from));
-        let last = lines.rows.len() - 1;
+        let last = lines.total - 1;
         let target = row.saturating_add_signed(rows).min(last);
         let (to, to_line_end) = if select && target == row {
             (

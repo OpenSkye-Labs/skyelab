@@ -24,6 +24,7 @@ pub fn cached_view(
 }
 mod button;
 mod choice;
+mod code_layout;
 mod command_row;
 mod components;
 mod dialog;
