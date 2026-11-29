@@ -37,9 +37,10 @@ pub(super) struct Painted {
     guide_color: Hsla,
     numbers: Vec<(Point<Pixels>, ShapedLine)>,
     matches: Vec<(Bounds<Pixels>, bool)>,
-    /// Every selection's row boxes, and the extra cursors' carets (the primary's is `Lines::caret`).
+    /// Every selection's row boxes.
     pub fills: Vec<Bounds<Pixels>>,
-    pub carets: Vec<Bounds<Pixels>>,
+    /// The primary's caret is `Lines::caret`.
+    pub extra_carets: Vec<Bounds<Pixels>>,
     pub gutter: super::code_gutter::Gutter,
 }
 
@@ -241,26 +242,21 @@ pub(super) fn layout_painted(
     painted
 }
 
-/// Every selection's row boxes, the primary's first, when the editor shows them (`shows`: focused or its menu
-/// open; the window active, no composition); also the union of each selection's boxes, for tests.
+/// Each selection's row boxes, the primary's first, when the editor shows them (`shows`: focused or its menu open;
+/// the window active, no composition).
 pub(super) fn selection_fills(
     buffer: &Buffer,
     shows: bool,
     lines: &Lines,
     window: &Window,
-) -> (Vec<Bounds<Pixels>>, Vec<Bounds<Pixels>>) {
+) -> Vec<Vec<Bounds<Pixels>>> {
     if !(window.is_window_active() && shows && buffer.marked().is_none()) {
-        return (Vec::new(), Vec::new());
+        return Vec::new();
     }
-    let (mut fills, mut each) = (Vec::new(), Vec::new());
-    for (a, h) in buffer.selections() {
-        let boxes = lines.row_boxes(&(a.min(h)..a.max(h)));
-        if let Some(union) = boxes.iter().copied().reduce(|u, b| u.union(&b)) {
-            each.push(union);
-        }
-        fills.extend(boxes);
-    }
-    (fills, each)
+    (buffer.ranges().iter())
+        .map(|r| lines.row_boxes(r))
+        .filter(|boxes| !boxes.is_empty())
+        .collect()
 }
 
 fn fill_path(b: Bounds<Pixels>, color: Hsla, window: &mut Window) {
@@ -306,7 +302,7 @@ pub(super) fn paint(
         (texts, caret, lh)
     };
     let extra_carets: &[Bounds<Pixels>] = match caret {
-        Some(_) => &painted.carets,
+        Some(_) => &painted.extra_carets,
         None => &[],
     };
     window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {

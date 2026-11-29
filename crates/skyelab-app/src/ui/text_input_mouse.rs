@@ -96,7 +96,6 @@ impl TextInput {
                 self.buffer.select(word.start, word.end);
                 self.word = Some(word);
             }
-            // Shift extends the primary and keeps a code editor's other cursors, unmerged, as gpui-base's.
             _ if event.modifiers.shift => self.select_to_keeping_extras(at),
             _ => self.buffer.move_to(at),
         }

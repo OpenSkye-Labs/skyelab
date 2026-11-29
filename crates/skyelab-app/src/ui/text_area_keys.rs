@@ -104,8 +104,7 @@ impl TextInput {
         };
         let range = self.buffer.range();
         let code = self.is_code();
-        // `fresh`: the column comes from `from` itself, not the last vertical move.
-        let (from, line_end, fresh) = match () {
+        let (from, line_end, own_column) = match () {
             _ if select || range.is_empty() || (code && page) => {
                 (self.buffer.head(), area.line_end, false)
             }
@@ -133,14 +132,15 @@ impl TextInput {
         let row = unbuilt.unwrap_or_else(|| lines.row_of(from, line_end));
         // A code editor takes the column from the offset's own row, not the one a soft wrap's end keeps it on, as
         // gpui-component's code editor did: after End, Down goes to the next row's start.
-        let column_row = if self.is_code() && !fresh {
+        let column_row = if self.is_code() && !own_column {
             lines.row_of(from, false)
         } else {
             row
         };
-        let goal = (area.goal_x.filter(|_| !fresh)).unwrap_or_else(|| lines.x_in(column_row, from));
-        let column =
-            (area.goal_column.filter(|_| !fresh)).unwrap_or_else(|| from - self.line_start(from));
+        let goal =
+            (area.goal_x.filter(|_| !own_column)).unwrap_or_else(|| lines.x_in(column_row, from));
+        let column = (area.goal_column.filter(|_| !own_column))
+            .unwrap_or_else(|| from - self.line_start(from));
         let last = lines.total - 1;
         let target = row.saturating_add_signed(rows).min(last);
         let off_view = match unbuilt {

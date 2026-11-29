@@ -63,14 +63,8 @@ pub(super) fn add_below() -> Act {
 }
 
 pub(super) fn add_key(dir: &str) -> String {
-    let m = if cfg!(target_os = "macos") {
-        "cmd-alt"
-    } else if cfg!(target_os = "windows") {
-        "ctrl-alt"
-    } else {
-        "shift-alt"
-    };
-    format!("{m}-{dir}")
+    let (up, down) = super::code_cursors::add_cursor_keys();
+    (if dir == "up" { up } else { down }).to_owned()
 }
 
 fn modifiers(mods: &str) -> Modifiers {

@@ -283,16 +283,17 @@ impl Element for CodeElement {
             };
             let mut painted = layout_painted(&code, &lines, frame, text, &row_style, window);
             let shows = input.focus.is_focused(window) || input.menu.is_some();
-            let (fills, _each) =
-                super::code_paint::selection_fills(&input.buffer, shows, &lines, window);
-            painted.fills = fills;
+            let fills = super::code_paint::selection_fills(&input.buffer, shows, &lines, window);
             #[cfg(test)]
             {
-                code.fills = _each;
+                code.fills = (fills.iter())
+                    .filter_map(|b| b.iter().copied().reduce(|u, b| u.union(&b)))
+                    .collect();
             }
+            painted.fills = fills.into_iter().flatten().collect();
             if let Some(caret) = lines.caret {
                 // Extra carets off the built rows are not drawn (theirs skips those far outside the view).
-                painted.carets = (input.buffer.extras().iter())
+                painted.extra_carets = (input.buffer.extras().iter())
                     .filter(|s| lines.holds(s.head))
                     .map(|s| {
                         let at = lines.place(s.head, false);

@@ -99,7 +99,15 @@ impl Buffer {
         std::mem::take(&mut self.extras)
     }
 
+    /// Every selection's range, the primary's first.
+    pub(super) fn ranges(&self) -> Vec<Range<usize>> {
+        std::iter::once(self.range())
+            .chain(self.extras.iter().map(Sel::range))
+            .collect()
+    }
+
     /// Every selection as (anchor, head), the primary first.
+    #[cfg(test)]
     pub(super) fn selections(&self) -> Vec<(usize, usize)> {
         std::iter::once((self.anchor(), self.head()))
             .chain(self.extras.iter().map(|s| (s.anchor, s.head)))

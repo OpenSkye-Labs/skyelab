@@ -352,8 +352,9 @@ impl Buffer {
         self.end_step();
     }
 
-    /// The primary's ends as they are (a caret already on a boundary), keeping the extras.
+    /// The primary's ends as they are, keeping the extras.
     pub(super) fn set_primary(&mut self, anchor: usize, head: usize) {
+        debug_assert!(self.text.is_char_boundary(anchor) && self.text.is_char_boundary(head));
         (self.anchor, self.head) = (anchor, head);
     }
 

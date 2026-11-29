@@ -35,7 +35,8 @@ fn alt_click_adds_carets(cx: &mut TestAppContext) {
             click("alt", 5, 1),
         ],
     );
-    // On a caret already there, and inside a selection (its start, middle and end): nothing added.
+    // On a caret already there and inside a selection: nothing added; at the selection's end a caret is (both
+    // editors test "inside" as start <= at < end).
     same(
         cx,
         &s,

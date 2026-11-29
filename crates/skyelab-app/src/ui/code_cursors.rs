@@ -13,35 +13,19 @@ actions!(code_editor, [AddCursorAbove, AddCursorBelow]);
 
 const CONTEXT: &str = "SkyeTextInput && code";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Os {
-    Mac,
-    Windows,
-    Linux,
-}
-
-impl Os {
-    pub(crate) fn this() -> Self {
-        if cfg!(target_os = "macos") {
-            Os::Mac
-        } else if cfg!(target_os = "windows") {
-            Os::Windows
-        } else {
-            Os::Linux
-        }
+/// This OS's add-cursor keys (above, below), as gpui-base binds them (`input/base/state.rs:242-252`).
+pub(crate) fn add_cursor_keys() -> (&'static str, &'static str) {
+    if cfg!(target_os = "macos") {
+        ("cmd-alt-up", "cmd-alt-down")
+    } else if cfg!(target_os = "windows") {
+        ("ctrl-alt-up", "ctrl-alt-down")
+    } else {
+        ("shift-alt-up", "shift-alt-down")
     }
 }
 
-/// The add-cursor keys on `os`, as gpui-base binds them (`input/base/state.rs:242-252`).
-pub(crate) fn bindings(os: Os) -> Vec<KeyBinding> {
-    let m = match os {
-        Os::Mac => "cmd-alt",
-        Os::Windows => "ctrl-alt",
-        Os::Linux => "shift-alt",
-    };
-    let (up, down) = (format!("{m}-up"), format!("{m}-down"));
-    // A binding keeps its keystroke text for the app's life; there are two per OS.
-    let (up, down): (&'static str, &'static str) = (up.leak(), down.leak());
+pub(crate) fn bindings() -> Vec<KeyBinding> {
+    let (up, down) = add_cursor_keys();
     vec![
         KeyBinding::new(up, AddCursorAbove, Some(CONTEXT)),
         KeyBinding::new(down, AddCursorBelow, Some(CONTEXT)),
@@ -111,7 +95,7 @@ impl TextInput {
                 primary_line_end = self.line_end_flag();
             }
         }
-        // A step at the text's ends passes its key on with one caret only, as gpui-base's.
+        // gpui-base lets Left at 0 and Right at the end through only with one caret (`movement.rs:317,344`).
         cx.stop_propagation();
         merge(&mut all);
         let primary = all.remove(0);
@@ -169,30 +153,18 @@ impl TextInput {
         true
     }
 
-    /// What Copy puts on the clipboard with extras: every selected text in text order, joined by line breaks
-    /// (gpui-base `state.rs:3337`); `None` when nothing is selected (or there are no extras: the caller copies).
-    pub(super) fn copied_from_all(&self) -> Option<Option<String>> {
-        if !self.buffer.has_extras() {
-            return None;
-        }
-        let mut ranges: Vec<_> = self
-            .buffer
-            .selections()
-            .into_iter()
-            .map(|(a, h)| a.min(h)..a.max(h))
+    /// Copy with extras: every selected text in text order, joined by line breaks (gpui-base `state.rs:3337`);
+    /// nothing selected leaves the key to the window.
+    pub(super) fn copy_all(&mut self, cx: &mut Context<Self>) {
+        let mut ranges: Vec<_> = (self.buffer.ranges().into_iter())
             .filter(|r| !r.is_empty())
             .collect();
         ranges.sort_by_key(|r| r.start);
         let text = self.buffer.text();
         let texts: Vec<&str> = ranges.into_iter().map(|r| &text[r]).collect();
-        Some((!texts.is_empty()).then(|| texts.join("\n")))
-    }
-
-    /// Copy with extras: every selection; nothing selected leaves the key to the window.
-    pub(super) fn copy_all(&mut self, cx: &mut Context<Self>) {
-        match self.copied_from_all().flatten() {
-            Some(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            None => cx.propagate(),
+        match texts.is_empty() {
+            false => cx.write_to_clipboard(ClipboardItem::new_string(texts.join("\n"))),
+            true => cx.propagate(),
         }
     }
 }
@@ -237,10 +209,8 @@ impl TextInput {
             self.moved(window, cx);
             return true;
         }
-        let taken = self.buffer.selections().into_iter().any(|(a, h)| {
-            let r = a.min(h)..a.max(h);
-            r.contains(&at) || (r.is_empty() && r.start == at)
-        });
+        let taken = (self.buffer.ranges().into_iter())
+            .any(|r| r.contains(&at) || (r.is_empty() && r.start == at));
         if !taken {
             let mut extras = self.buffer.take_extras();
             extras.push(Sel::caret(at));

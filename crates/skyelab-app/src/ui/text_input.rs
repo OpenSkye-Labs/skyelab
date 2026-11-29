@@ -384,8 +384,11 @@ impl TextInput {
     pub(super) fn element(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         self.sync_code(cx);
         #[cfg(test)]
-        if let Some(pointer) = self.code.is_some().then(|| self.pointer(window)) {
-            self.code.as_mut().expect("checked").pointer = pointer;
+        {
+            let pointer = self.pointer(window);
+            if let Some(code) = self.code.as_mut() {
+                code.pointer = pointer;
+            }
         }
         let disabled = self.is_disabled();
         let exposed = window.is_a11y_active() || cfg!(test);
@@ -428,7 +431,6 @@ impl TextInput {
                 })
                 .cursor(self.pointer(window))
             })
-            // Alt turns the pointer into a crosshair over a code editor (Alt-click adds a cursor).
             .when(self.is_code() && !disabled, |d| {
                 d.on_modifiers_changed(cx.listener(|_, _, _, cx| cx.notify()))
             })

@@ -54,9 +54,7 @@ pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys(bindings(mac));
     cx.bind_keys(super::text_area_keys::bindings(mac));
     cx.bind_keys(super::code_keys::bindings(mac));
-    cx.bind_keys(super::code_cursors::bindings(
-        super::code_cursors::Os::this(),
-    ));
+    cx.bind_keys(super::code_cursors::bindings());
 }
 
 /// The keys on macOS (`mac`) or elsewhere; a parameter so tests load both on any host.
