@@ -47,12 +47,13 @@ pub(super) fn motion_tokens() -> MotionTokens {
         gpui_base::Easing::cubic_bezier(x1, y1, x2, y2).expect("static ease-out quad is valid");
     m.easing_enter = ease.clone();
     m.easing_move = ease;
-    m.spring_control = theirs(SPRING);
-    m.spring_move = theirs(SPRING.with_epsilon(0.1));
+    m.spring_control = gpui_base_spring(SPRING);
+    m.spring_move = gpui_base_spring(SPRING.with_epsilon(0.1));
     m
 }
 
-/// Our spring in gpui-base's type, which gpui-component's tokens hold.
-fn theirs(s: Spring) -> gpui_base::Spring {
-    gpui_base::Spring::new(s.response()).with_epsilon(s.epsilon())
+fn gpui_base_spring(s: Spring) -> gpui_base::Spring {
+    gpui_base::Spring::new(s.response())
+        .with_epsilon(s.epsilon())
+        .with_travel(s.travel())
 }

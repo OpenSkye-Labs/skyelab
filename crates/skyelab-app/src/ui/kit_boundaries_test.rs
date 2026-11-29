@@ -372,7 +372,6 @@ fn the_scan_sees_imports_and_paths_but_not_longer_names() {
     );
 }
 
-/// A renamed crate (`use gpui_base as gb;`) would hide its names from every row.
 #[test]
 fn no_file_renames_a_replaced_crate() {
     let mut files = Vec::new();
@@ -383,16 +382,38 @@ fn no_file_renames_a_replaced_crate() {
         .flat_map(|path| {
             let src = fs::read_to_string(path).expect("read source");
             src.lines()
-                .filter(|l| {
-                    let t = l.trim_start();
-                    let t = t.strip_prefix("pub ").unwrap_or(t);
-                    ["gpui_base", "gpui_component", "gpui_kit_assets"]
-                        .iter()
-                        .any(|c| t.starts_with(&format!("use {c} as")))
-                })
+                .filter(|l| renames_a_replaced_crate(l))
                 .map(|l| format!("{}: {}", path.display(), l.trim()))
                 .collect::<Vec<_>>()
         })
         .collect();
-    assert!(renames.is_empty(), "renamed crates:\n{}", renames.join("\n"));
+    assert!(
+        renames.is_empty(),
+        "a renamed crate hides its names from every row:\n{}",
+        renames.join("\n")
+    );
+}
+
+fn renames_a_replaced_crate(line: &str) -> bool {
+    let t = line.trim_start();
+    let imports = t.contains("use ") || t.starts_with("extern crate");
+    imports
+        && ["gpui_base", "gpui_component", "gpui_kit_assets"]
+            .iter()
+            .any(|c| t.contains(&format!("{c} as ")) || (t.contains(c) && t.contains("self as ")))
+}
+
+#[test]
+fn the_rename_check_sees_every_spelling() {
+    let base = ["gpui", "_base"].concat();
+    for line in [
+        format!("use {base} as gb;"),
+        format!("pub(crate) use {base} as gb;"),
+        format!("use {base}::{{self as gb, Spring}};"),
+        format!("extern crate {base} as gb;"),
+    ] {
+        assert!(renames_a_replaced_crate(&line), "{line}");
+    }
+    assert!(!renames_a_replaced_crate(&format!("use {base}::Spring;")));
+    assert!(!renames_a_replaced_crate(&format!("use {base}::Spring as _;")));
 }

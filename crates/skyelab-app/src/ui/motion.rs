@@ -82,7 +82,7 @@ pub fn appear_since(
     }
 }
 
-/// [`ease_out_quad`] as CSS's bezier (`EASE_OUT_QUAD_POINTS`): the dock handle's pill, and gpui-component's tokens.
+/// [`ease_out_quad`] as CSS's bezier (`EASE_OUT_QUAD_POINTS`).
 pub fn ease_out_quad_bezier(t: f32) -> f32 {
     super::motion_spring::cubic_bezier(EASE_OUT_QUAD_POINTS, t)
 }

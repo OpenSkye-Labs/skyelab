@@ -4,10 +4,11 @@
 use gpui::{App, ElementId, SpringConfig, SpringState, SpringTarget, Window};
 use std::time::{Duration, Instant};
 
-/// A spring with no overshoot by default, reaching its target in about `response` (the undamped period).
+/// A critically damped spring (no overshoot), reaching its target in about `response` (the undamped period).
 #[derive(Clone, Copy, Debug)]
 pub struct Spring {
     response: Duration,
+    /// Always 1; kept so `Debug` prints as gpui-base's, which gpui-component's theme still holds (`motion_test`).
     damping: f32,
     epsilon: f32,
     travel: bool,
@@ -45,6 +46,10 @@ impl Spring {
 
     pub const fn response(self) -> Duration {
         self.response
+    }
+
+    pub const fn travel(self) -> bool {
+        self.travel
     }
 
     fn config(self) -> SpringConfig {
@@ -115,6 +120,7 @@ pub struct Transition {
 }
 
 impl Transition {
+    /// Eases out on `motion::ease_out_quad`, the app's fade curve, unless [`Self::ease`] says otherwise.
     pub fn new(duration: Duration) -> Self {
         Self {
             duration,
@@ -131,8 +137,7 @@ impl Transition {
 #[derive(Clone, Copy)]
 struct Fade {
     from: f32,
-    /// Where the running move logically began: a new target equal to it is a reversal.
-    start: f32,
+    reverses_to: f32,
     target: f32,
     at: Instant,
     factor: f32,
@@ -144,7 +149,7 @@ impl Fade {
     fn rest(target: f32, policy: Transition, at: Instant) -> Self {
         Self {
             from: target,
-            start: target,
+            reverses_to: target,
             target,
             at,
             factor: 1.0,
@@ -169,7 +174,7 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 /// The value moving toward `target` this frame, keyed by `id`, as a CSS transition moves: a new target starts from
-/// the value now; sent back to where a running move began, it returns in the share of the time it had covered.
+/// the value now; sent back to where a running move began, it returns in the share of the eased way it had covered.
 pub fn transition(
     id: impl Into<ElementId>,
     target: f32,
@@ -194,7 +199,7 @@ pub fn transition(
         }
         return value;
     }
-    let reversing = running && target == last.start;
+    let reversing = running && target == last.reverses_to;
     let factor = if reversing {
         (eased * last.factor + (1.0 - last.factor))
             .abs()
@@ -204,7 +209,7 @@ pub fn transition(
     };
     let next = Fade {
         from: value,
-        start: if reversing { last.target } else { value },
+        reverses_to: if reversing { last.target } else { value },
         target,
         at: now,
         factor,
