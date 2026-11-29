@@ -18,7 +18,7 @@ if [ "$1 $2" = "auth status" ]; then
 fi
 # Stand-in for `claude` (tests and SKYELAB_CLAUDE_BIN): replays a recorded session, reports the
 # account dir and args it got, then echoes every stdin line so tests can see what was sent.
-# A prompt starting "permit" asks to run `make deploy` ("permit tool" streams the Bash call first) (a can_use_tool control request; under bypassPermissions it
+# A prompt starting "permit" asks to run `make deploy` ("permit tool" streams the Bash call first, with a timeout) (a can_use_tool control request; under bypassPermissions it
 # runs without asking and reports `fake_answer` "bypassed"), waits for the answer,
 # reports it as `fake_answer` and ends the turn ("permit write" asks a 2,000-line Write, "permit edit" an Edit, "permit multi" a two-edit MultiEdit and "permit big multi" one of 26 rows
 # instead); one starting "crash" writes to stderr and exits 3, and one starting
@@ -175,10 +175,13 @@ while IFS= read -r line; do
         continue ;;
       esac
       # "permit tool" first streams the call, as real Claude does before it asks.
+      # ... with a timeout, as Claude Code sends one (the card says it in words).
+      ask_input='{"command":"make deploy","description":"Deploy the site"}'
       case "$line" in *'"content":"permit tool'*)
-        printf '{"type":"assistant","message":{"id":"msg_p","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_p","name":"Bash","input":{"command":"make deploy","description":"Deploy the site"}}]},"session_id":"fake-sess-1"}\n' ;;
+        ask_input='{"command":"make deploy","description":"Deploy the site","timeout":120000}'
+        printf '{"type":"assistant","message":{"id":"msg_p","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_p","name":"Bash","input":%s}]},"session_id":"fake-sess-1"}\n' "$ask_input" ;;
       esac
-      printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make deploy","description":"Deploy the site"},"tool_use_id":"toolu_p"}}\n'
+      printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":%s,"tool_use_id":"toolu_p"}}\n' "$ask_input"
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;

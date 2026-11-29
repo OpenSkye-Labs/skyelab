@@ -416,3 +416,5 @@ mod diff_viewer_wheel_hold_test;
 mod reply_links_bold_test;
 #[cfg(test)]
 mod ask_detail_lines_test;
+#[cfg(test)]
+mod approval_rows_test;

@@ -6,7 +6,7 @@ use super::ask_detail::{Detail, PREVIEW_LINES, Preview, detail, file_text, locat
 use super::diff_view;
 use super::diff_viewer::DiffViewer;
 use super::thread_items::{ItemsView, clip};
-use super::thread_model::{ApprovalItem, Item};
+use super::thread_model::{ApprovalItem, Item, Items};
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
@@ -30,6 +30,32 @@ fn decided(d: Decision) -> &'static str {
         Decision::Deny => "Denied",
         Decision::Withdrawn => "Withdrawn",
     }
+}
+
+/// What was decided, naming the rule that answered for the user, so an allow nobody clicked is never silent (empty
+/// while it waits).
+pub(super) fn decision_text(a: &ApprovalItem) -> String {
+    match (a.decision, &a.rule) {
+        (None, _) => String::new(),
+        (Some(Decision::AllowThread), Some(rule)) => format!("Allowed for this thread · {rule}"),
+        (Some(_), Some(rule)) => format!("Allowed by project rule · {rule}"),
+        (Some(d), None) => decided(d).to_owned(),
+    }
+}
+
+/// Whether approval `a` is drawn by its call's row instead of its own: a call for it comes before it in its turn.
+pub(super) fn folded(items: &Items, a: &ApprovalItem) -> bool {
+    let Some(at) = items
+        .iter()
+        .position(|i| matches!(i, Item::Approval(x) if x.id == a.id))
+    else {
+        return false;
+    };
+    items[..at]
+        .iter()
+        .rev()
+        .take_while(|i| !matches!(i, Item::Prompt(_)))
+        .any(|i| matches!(i, Item::Tool(t) if super::shell_card::same_call(a, t)))
 }
 
 /// What a request's row says it touches: a file change's path relative to the thread's folder (`~/…` outside it),
@@ -100,14 +126,7 @@ pub(super) fn render_approval<V: ItemsView>(
                     .flex_shrink_0()
                     .text_size(ui::META)
                     .text_color(color)
-                    // Which rule answered for the user, so an allow nobody clicked is never silent.
-                    .child(match &a.rule {
-                        Some(rule) if d == Decision::AllowThread => {
-                            format!("Allowed for this thread · {rule}")
-                        }
-                        Some(rule) => format!("Allowed by project rule · {rule}"),
-                        None => decided(d).to_owned(),
-                    }),
+                    .child(decision_text(a)),
             )
             .into_any_element();
     }

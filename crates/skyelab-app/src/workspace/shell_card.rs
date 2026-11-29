@@ -1,7 +1,7 @@
 //! Shell commands, T3's command block: the command, how it ended, and its output with escape sequences dropped.
 
 use super::thread_items::{ItemsView, clip};
-use super::thread_model::ToolItem;
+use super::thread_model::{ApprovalItem, Item, Items, ToolItem};
 use super::tool_cards::chevron;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
@@ -26,6 +26,7 @@ pub(super) fn render_bash<V: ItemsView>(
     let status = exit_status(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
     let waits = waits(this.items(), tool);
+    let state = call_status(this.items(), tool, live);
     let (icon, color) = match (&tool.result, &status) {
         (None, _) if waits => (SkyeIcon::Clock, ui::ink(theme, theme.warning)),
         (None, _) if !live => (SkyeIcon::CircleAlert, theme.muted_foreground),
@@ -66,16 +67,16 @@ pub(super) fn render_bash<V: ItemsView>(
                 .text_color(ui::ink(theme, theme.danger))
                 .child(s)
         }))
-        .when(tool.result.is_none(), |d| {
+        .when(!state.is_empty(), |d| {
             d.child(
                 div()
                     .flex_shrink_0()
-                    .text_color(color)
-                    .child(match (waits, live) {
-                        (true, _) => "waiting for approval",
-                        (false, true) => "running",
-                        (false, false) => "interrupted",
-                    }),
+                    .text_color(if tool.result.is_none() {
+                        color
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .child(state),
             )
         })
         .child(chevron(open, cx));
@@ -118,14 +119,36 @@ pub(super) fn render_bash<V: ItemsView>(
 /// Whether call `tool` waits on an approval still open in its turn (the same input, or the same command: Codex's ask
 /// carries more fields than its call): it is drawn as waiting, not running.
 pub(super) fn waits(items: &super::thread_model::Items, tool: &ToolItem) -> bool {
-    use super::thread_model::Item;
-    tool.result.is_none()
-        && items
-            .iter()
-            .rev()
-            .take_while(|i| !matches!(i, Item::Prompt(_)))
-            .any(|i| {
-                matches!(i, Item::Approval(a) if a.decision.is_none()
-                    && (a.raw == tool.raw || (a.raw["command"].is_string() && a.raw["command"] == tool.raw["command"])))
-            })
+    tool.result.is_none() && approval_of(items, tool).is_some_and(|a| a.decision.is_none())
+}
+
+/// Whether approval `a` asks for call `tool`: the same input, or the same command.
+pub(super) fn same_call(a: &ApprovalItem, tool: &ToolItem) -> bool {
+    a.raw == tool.raw || (a.raw["command"].is_string() && a.raw["command"] == tool.raw["command"])
+}
+
+/// The approval asked for call `tool`: the first one for the same call after it in its turn.
+pub(super) fn approval_of<'a>(items: &'a Items, tool: &ToolItem) -> Option<&'a ApprovalItem> {
+    let at = items
+        .iter()
+        .position(|i| matches!(i, Item::Tool(t) if t.id == tool.id))?;
+    items[at + 1..]
+        .iter()
+        .take_while(|i| !matches!(i, Item::Prompt(_)))
+        .find_map(|i| match i {
+            Item::Approval(a) if same_call(a, tool) => Some(a),
+            _ => None,
+        })
+}
+
+/// What a call's row says after its name: its approval's state when it has one (waiting, or what was decided and by
+/// which rule), else `running` / `interrupted` until it ends (`live`: its agent can still finish it), then nothing.
+pub(super) fn call_status(items: &Items, tool: &ToolItem, live: bool) -> String {
+    match approval_of(items, tool) {
+        Some(a) if a.decision.is_none() && tool.result.is_none() => "waiting for approval".into(),
+        Some(a) if a.decision.is_some() => super::ask_approval::decision_text(a),
+        _ if tool.result.is_some() => String::new(),
+        _ if live => "running".into(),
+        _ => "interrupted".into(),
+    }
 }

@@ -281,6 +281,13 @@ fn render_row<V: ItemsView>(
         Item::Approval(a) if a.tool == skyelab_agent::PLAN_TOOL => {
             column(ask_cards::render_plan(this, a, window, cx))
         }
+        // Its call's row says what it waits for or what was decided; a pending card stays where it is answered.
+        Item::Approval(a)
+            if super::ask_approval::folded(this.items(), a)
+                && (a.decision.is_some() || this.docks_asks(&a.id)) =>
+        {
+            div().into_any_element()
+        }
         Item::Approval(a) => column(ask_cards::render_approval(this, a, false, cx)),
         // A quiet history line (T3's work-log row); the docked banner is the loud one, with the actions.
         Item::Limit { resets_at } => column(
@@ -365,12 +372,9 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
     let summary = tool_summary(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
     let waits = super::shell_card::waits(this.items(), tool);
-    let state = match (&tool.result, tool.is_error) {
-        (None, _) if waits => "waiting for approval",
-        (None, _) if !live => "interrupted",
-        (None, _) => "running",
-        (Some(_), true) => "error",
-        (Some(_), false) => "",
+    let state = match super::shell_card::call_status(this.items(), tool, live) {
+        s if s.is_empty() && tool.is_error => "error".to_owned(),
+        s => s,
     };
     let id = tool.id.clone();
     let (icon, icon_color) = match (&tool.result, tool.is_error) {

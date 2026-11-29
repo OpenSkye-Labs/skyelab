@@ -65,13 +65,42 @@ pub(super) fn detail(a: &ApprovalItem, limit: usize) -> Detail {
     if matches!(a.tool.as_str(), "Write" | "Edit" | "MultiEdit") {
         return diff(a, fields, limit).map_or(Detail::Json, Detail::Diff);
     }
-    let plain = fields.keys().all(|k| k == "command" || k == "description")
-        && fields.get("command").and_then(|c| c.as_str()) == Some(a.summary.as_str())
-        && !hides(&a.summary, false);
-    match fields.get("description").and_then(|d| d.as_str()) {
-        _ if !plain => Detail::Json,
-        Some(d) if !d.trim().is_empty() => Detail::Note(clip(d)),
-        _ => Detail::Nothing,
+    // Fields that say how the command runs, not what it does, read as words; anything else keeps the JSON in view.
+    let timeout = fields.get("timeout").map(Value::as_u64);
+    let background = fields.get("run_in_background").map(Value::as_bool);
+    let plain = fields.keys().all(|k| {
+        matches!(
+            k.as_str(),
+            "command" | "description" | "timeout" | "run_in_background"
+        )
+    }) && fields.get("command").and_then(|c| c.as_str()) == Some(a.summary.as_str())
+        && !hides(&a.summary, false)
+        && timeout.is_none_or(|t| t.is_some())
+        && background.is_none_or(|b| b.is_some());
+    if !plain {
+        return Detail::Json;
+    }
+    let description = fields
+        .get("description")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(clip);
+    let how = [
+        timeout.flatten().map(|ms| match ms % 60_000 {
+            0 => format!("timeout {} min", ms / 60_000),
+            _ => format!("timeout {} s", ms.div_ceil(1000)),
+        }),
+        (background == Some(Some(true))).then(|| "runs in the background".to_owned()),
+    ];
+    let note: Vec<String> = description
+        .into_iter()
+        .chain(how.into_iter().flatten())
+        .collect();
+    if note.is_empty() {
+        Detail::Nothing
+    } else {
+        Detail::Note(note.join(" · "))
     }
 }
 
