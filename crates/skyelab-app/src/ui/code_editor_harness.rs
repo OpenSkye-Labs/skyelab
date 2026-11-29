@@ -227,7 +227,8 @@ pub(super) fn selection(view: &Entity<Host>, vcx: &mut VisualTestContext) -> (us
     })
 }
 
-/// The caret's line, 0-based.
+/// The caret's line, 0-based (the macOS-only real-text test reads it).
+#[cfg(target_os = "macos")]
 pub(super) fn caret_line(view: &Entity<Host>, vcx: &mut VisualTestContext) -> usize {
     view.read_with(vcx, |h, cx| match &h.field {
         Field::Ours(i) => i.read(cx).cursor_line(),
