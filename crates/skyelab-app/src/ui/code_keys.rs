@@ -114,6 +114,9 @@ impl TextInput {
     /// line's where the caret sits on one of them.
     fn enter_row(&self, at: usize) -> (usize, usize) {
         let (start, end) = (self.line_start(at), self.line_end(at));
+        if self.code_hidden(at) {
+            return (start, end);
+        }
         match self.visual_row(at) {
             Some((s, e, _)) => (
                 if s != at { s } else { start },

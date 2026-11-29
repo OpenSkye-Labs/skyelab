@@ -6,7 +6,7 @@
 
 use super::code_editor_harness::{Engine, Host, box_bounds, open};
 use super::code_editor_steps::{Step, keys, line_top, press, same, spec};
-use gpui::{Entity, Pixels, TestAppContext, VisualTestContext, point, px};
+use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, point, px};
 
 pub(super) const BLOCKS: &str = "fn outer() {
     let s = \"{\";
@@ -37,54 +37,71 @@ fn tops(view: &Entity<Host>, vcx: &mut VisualTestContext) -> Vec<Option<Pixels>>
     (0..LINES).map(|l| line_top(view, vcx, l)).collect()
 }
 
-/// Presses across each line's gutter (x, 1 px apart, at the row's middle) and down lines 0 and 3 (y, 1 px apart,
-/// at three x's): whether each press changed which lines are drawn, and the selection after it (a press that misses
-/// the chevron goes to the text as theirs does).
-fn presses(
+type Press = (usize, i32, i32, bool, (usize, usize));
+
+/// A fresh window of `engine` and the presses `at` picks there (line, x, y) from each line's first character box:
+/// whether each changed which lines are drawn, and the selection after it (a press that misses the chevron goes to
+/// the text as theirs does).
+fn presses_in(
     cx: &mut TestAppContext,
     engine: Engine,
     language: &'static str,
-) -> Vec<(usize, i32, i32, bool, (usize, usize))> {
+    at: impl Fn(usize, Bounds<Pixels>, Bounds<Pixels>) -> Vec<(Pixels, Pixels)>,
+) -> Vec<Press> {
     let mut s = spec(language, BLOCKS);
     s.engine = engine;
     let (view, vcx) = open(cx, s);
-    let left = box_bounds(vcx).left();
-    let mut out = Vec::new();
-    let mut probe = |vcx: &mut VisualTestContext, line: usize, x: Pixels, y: Pixels| {
-        let before = tops(&view, vcx);
-        press(vcx, point(x, y));
-        let changed = tops(&view, vcx) != before;
-        out.push((
-            line,
-            f32::from(x - left) as i32,
-            f32::from(y) as i32,
-            changed,
-            super::code_editor_harness::selection(&view, vcx),
-        ));
-    };
+    let shown = box_bounds(vcx);
     let rows: Vec<_> = (0..LINES)
         .map(|l| {
             let at = super::code_editor_steps::line_start(BLOCKS, l);
             super::code_editor_harness::bounds_of(&view, vcx, at..at + 1)
         })
         .collect();
+    let mut out = Vec::new();
     for (line, b) in rows.iter().enumerate() {
-        let Some(b) = b else { continue };
-        let mut x = left + px(1.);
-        while x < b.left() {
-            probe(vcx, line, x, b.center().y);
-            x += px(1.);
+        // Only rows wholly in the box: a press on a row cut by its edge scrolls, and that is not what this measures.
+        let Some(b) = b.filter(|b| b.bottom() <= shown.bottom()) else {
+            continue;
+        };
+        for (x, y) in at(line, b, shown) {
+            let before = tops(&view, vcx);
+            press(vcx, point(x, y));
+            out.push((
+                line,
+                f32::from(x - shown.left()) as i32,
+                f32::from(y - shown.top()) as i32,
+                tops(&view, vcx) != before,
+                super::code_editor_harness::selection(&view, vcx),
+            ));
         }
     }
+    out
+}
+
+/// Presses across every line's gutter (1 px apart, at the row's middle), then down lines 0 and 3 (1 px apart, from
+/// 4 px above the row to 4 px below it, at three x's, a fresh window for each).
+fn presses(cx: &mut TestAppContext, engine: Engine, language: &'static str) -> Vec<Press> {
+    let mut out = presses_in(cx, engine, language, |_, b, shown| {
+        let mut v = Vec::new();
+        let mut x = shown.left() + px(1.);
+        while x < b.left() {
+            v.push((x, b.center().y));
+            x += px(1.);
+        }
+        v
+    });
     for line in [0, 3] {
-        let Some(b) = rows[line] else { continue };
         for dx in [16., 10., 4.] {
-            let x = b.left() - px(dx);
-            let mut y = b.top() - px(4.);
-            while y < b.bottom() + px(4.) {
-                probe(vcx, line, x, y);
-                y += px(1.);
-            }
+            out.extend(presses_in(cx, engine, language, |l, b, _| {
+                let mut v = Vec::new();
+                let mut y = b.top() - px(4.);
+                while l == line && y < b.bottom() + px(4.) {
+                    v.push((b.left() - px(dx), y));
+                    y += px(1.);
+                }
+                v
+            }));
         }
     }
     out
@@ -129,6 +146,14 @@ fn folded_rows_and_keys_match(cx: &mut TestAppContext) {
         ]
     };
     let mut steps = vec![Step::Fold(3), Step::Fold(13)];
+    // Clicks and drags below and between folds land on the line drawn there.
+    steps.extend([
+        Step::Click(7, 5),
+        Step::Click(8, 0),
+        Step::Click(16, 0),
+        Step::Drag((2, 3), (7, 6)),
+        Step::Drag((16, 0), (12, 4)),
+    ]);
     for line in [2, 3, 6, 7, 12, 13, 16] {
         steps.extend(around(line));
     }
@@ -139,14 +164,6 @@ fn folded_rows_and_keys_match(cx: &mut TestAppContext) {
         keys("up up"),
         keys("pageup"),
         keys("pagedown"),
-    ]);
-    // Clicks and drags below and between folds land on the line drawn there.
-    steps.extend([
-        Step::Click(7, 5),
-        Step::Click(8, 0),
-        Step::Click(16, 0),
-        Step::Drag((2, 3), (7, 6)),
-        Step::Drag((16, 0), (12, 4)),
     ]);
     steps.extend([Step::Fold(0), Step::Fold(3), Step::Line(4), keys("right")]);
     same(cx, spec("rs", BLOCKS), &steps, &all_lines());

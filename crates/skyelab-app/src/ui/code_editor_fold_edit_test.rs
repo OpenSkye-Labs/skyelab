@@ -14,9 +14,13 @@ fn ty(t: &'static str) -> Step {
 #[gpui::test]
 fn edits_move_or_open_folds(cx: &mut TestAppContext) {
     let watched: Vec<usize> = (0..19).collect();
+    // Tall enough to hold the text: after a fold shrinks it, ours holds the scroll inside the text and theirs keeps
+    // the old offset until the next scroll (the plan's named difference); this test is about which lines hide.
+    let mut s = spec("rs", BLOCKS);
+    s.height = 480.;
     same(
         cx,
-        spec("rs", BLOCKS),
+        s,
         &[
             Step::Fold(3),
             Step::Fold(13),
@@ -46,6 +50,15 @@ fn edits_move_or_open_folds(cx: &mut TestAppContext) {
             Step::Fold(3),
             keys(cmd("a")),
             keys("backspace"),
+            keys(cmd("z")),
+            // Backspace and Delete at a fold's edges step over the hidden lines, so they delete them.
+            Step::Fold(3),
+            Step::Line(6),
+            keys("backspace"),
+            keys(cmd("z")),
+            Step::Fold(3),
+            Step::Line(3),
+            keys("end delete"),
             keys(cmd("z")),
         ],
         &watched,

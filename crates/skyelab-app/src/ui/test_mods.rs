@@ -206,3 +206,17 @@ mod code_editor_caps_test;
 mod text_edit_version_test;
 #[cfg(test)]
 mod code_editor_review_test;
+#[cfg(test)]
+mod code_editor_steps;
+#[cfg(test)]
+mod code_editor_pairs_test;
+#[cfg(test)]
+mod code_editor_indent_rules_test;
+#[cfg(test)]
+mod code_editor_pairs_passed_keys_test;
+#[cfg(test)]
+mod code_editor_fold_test;
+#[cfg(test)]
+mod code_editor_fold_edit_test;
+#[cfg(test)]
+mod code_editor_fold_a11y_test;

@@ -1,5 +1,6 @@
 //! The UI Gallery's code editor: an editable and a read-only `ui::CodeEditor` over a short Rust file with indents, a
-//! line that wraps and a tab, a search for `total` open so its matches show.
+//! line that wraps and a tab, a search for `total` open so its matches show; the editable one's caret on a line
+//! that folds (its chevron shows), the read-only one's `if` block folded.
 
 use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, CodeEditor, META, TextInput, h_flex, v_flex};
@@ -31,12 +32,13 @@ impl CodeSample {
             input.update(cx, |i, cx| {
                 i.set_language("rs", cx);
                 i.set_value(SAMPLE, window, cx);
-                i.set_cursor_line(2, window, cx);
+                i.set_cursor_line(3, window, cx);
             });
             input
         };
         let (editable, read_only) = (make(window, cx), make(window, cx));
         editable.update(cx, |i, cx| i.set_search("total", cx));
+        read_only.update(cx, |i, cx| i.toggle_fold(4, cx));
         Self {
             editable,
             read_only,

@@ -26,6 +26,8 @@ mod button;
 mod choice;
 mod code_editor;
 mod code_element;
+mod code_fold;
+mod code_gutter;
 mod code_keys;
 mod code_layout;
 mod code_paint;

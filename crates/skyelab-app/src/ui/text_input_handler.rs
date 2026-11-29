@@ -105,6 +105,9 @@ impl EntityInputHandler for TextInput {
         if let Some(area) = &self.area {
             let lines = area.lines.as_ref()?;
             let range = bytes_of_utf16(self.buffer.text(), &range_utf16);
+            if self.code_hidden(range.start) {
+                return None;
+            }
             // Right after an edit the last frame is the best place known, held to its rows or not.
             let stale = lines.version != self.buffer.version();
             return (stale || lines.holds(range.start)).then(|| lines.range_bounds(&range));

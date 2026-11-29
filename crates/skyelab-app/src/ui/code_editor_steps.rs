@@ -50,7 +50,7 @@ pub(super) fn line_start(text: &str, line: usize) -> usize {
     }
 }
 
-/// Where a line's first character is drawn, `None` when it isn't (hidden in a fold, or out of the built rows).
+/// Where a line's first character is drawn, `None` when it isn't (hidden in a fold, or outside the editor's box).
 pub(super) fn line_top(
     view: &Entity<Host>,
     vcx: &mut VisualTestContext,
@@ -59,7 +59,11 @@ pub(super) fn line_top(
     let text = value(view, vcx);
     let at = line_start(&text, line);
     let u16 = |b: usize| text[..b].encode_utf16().count();
-    bounds_of(view, vcx, u16(at)..u16(at) + 1).map(|b| b.top())
+    // Theirs answers only for the lines it laid out (those in view); ours also for the rows built around them.
+    let shown = box_bounds(vcx);
+    bounds_of(view, vcx, u16(at)..u16(at) + 1)
+        .filter(|b| b.bottom() > shown.top() && b.top() < shown.bottom())
+        .map(|b| b.top())
 }
 
 /// The point the fold presses use on `line`: 9 px left of its text, at its first row's middle (inside the 14 px
@@ -152,9 +156,16 @@ pub(super) fn run_step(view: &Entity<Host>, vcx: &mut VisualTestContext, step: &
                 Field::Ours(i) => Field::Ours(i.clone()),
                 Field::Theirs(s) => Field::Theirs(s.clone()),
             });
+            // The preview's Reload sets the value, then opens it at a line again.
             vcx.update(|window, cx| match field {
-                Field::Ours(i) => i.update(cx, |i, cx| i.set_value(&text, window, cx)),
-                Field::Theirs(s) => s.update(cx, |s, cx| s.set_value(text.clone(), window, cx)),
+                Field::Ours(i) => i.update(cx, |i, cx| {
+                    i.set_value(&text, window, cx);
+                    i.set_cursor_line(0, window, cx);
+                }),
+                Field::Theirs(s) => s.update(cx, |s, cx| {
+                    s.set_value(text.clone(), window, cx);
+                    s.set_cursor_position(gpui_component::input::Position::new(0, 0), window, cx);
+                }),
             });
         }
         Step::Wait(ms) => vcx.executor().advance_clock(Duration::from_millis(*ms)),

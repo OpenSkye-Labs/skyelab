@@ -19,6 +19,7 @@ use std::ops::Range;
 pub(super) struct Code {
     pub map: LineMap,
     pub syntax: Syntax,
+    pub folds: super::code_fold::Folds,
     pub search: Search,
     /// The font and size the line map's widths were measured in, and its ASCII advances.
     pub font: Option<(Font, Pixels)>,
@@ -98,13 +99,8 @@ impl TextInput {
     /// The caret to the start of `line` (from 0, held to the last), brought into view.
     pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.buffer.text();
-        let at = match line {
-            0 => 0,
-            n => text
-                .match_indices('\n')
-                .nth(n - 1)
-                .map_or_else(|| text.rfind('\n').map_or(0, |i| i + 1), |(i, _)| i + 1),
-        };
+        let at = super::code_layout::nth_line_start(text, line)
+            .unwrap_or_else(|| text.rfind('\n').map_or(0, |i| i + 1));
         self.buffer.move_to(at);
         self.moved(window, cx);
     }
@@ -197,8 +193,101 @@ impl TextInput {
             return;
         };
         code.syntax.sync(&self.buffer, cx);
+        code.folds.sync(
+            &self.buffer,
+            &code.syntax.candidates,
+            code.syntax.generation,
+        );
         code.search.sync(self.buffer.text(), self.buffer.version());
         self.code = Some(code);
+    }
+
+    /// A point above the rows in view lands on the first one's line start, below them on the last one's line end,
+    /// as in gpui-base's `resolve_mouse_position` (its laid-out lines are those in view and one more).
+    pub(super) fn code_hit_outside(
+        &self,
+        lines: &super::text_area::Lines,
+        at: gpui::Point<Pixels>,
+    ) -> Option<(usize, bool)> {
+        let code = self.code.as_ref()?;
+        let rows = code.visible.start..code.visible.end.min(code.map.total_rows());
+        let top = |r: usize| lines.bounds.top() - lines.scroll_y + lines.line_height * r as f32;
+        if rows.is_empty() || self.buffer.text().is_empty() {
+            return None;
+        }
+        if at.y < top(rows.start) {
+            let line = code.map.line_of_row(rows.start).0;
+            return Some((code.map.line_start(line), false));
+        }
+        if at.y >= top(rows.end) {
+            let line = code.map.line_of_row(rows.end - 1).0;
+            let start = code.map.line_start(line);
+            let end = start + super::code_layout::line_at(self.buffer.text(), start).len();
+            return Some((end, false));
+        }
+        None
+    }
+
+    /// One character back from `at`; in a code editor, out of a fold to the end of its first line, as gpui-base's
+    /// `previous_boundary` steps.
+    pub(super) fn prev_char(&self, at: usize) -> usize {
+        let to = self.buffer.prev_grapheme(at);
+        self.out_of_fold(to, true)
+    }
+
+    /// One character on from `at`; in a code editor, out of a fold to the start of its last line.
+    pub(super) fn next_char(&self, at: usize) -> usize {
+        let to = self.buffer.next_grapheme(at);
+        self.out_of_fold(to, false)
+    }
+
+    fn out_of_fold(&self, at: usize, back: bool) -> usize {
+        let Some(code) = self.code.as_ref().filter(|_| self.code_hidden(at)) else {
+            return at;
+        };
+        let map = &code.map;
+        let line = map.line_of(at);
+        let fold = code.folds.folded.iter().find(|f| {
+            let (s, e) = (map.line_of(f.start), map.line_of(f.end));
+            s < line && line < e
+        });
+        match fold {
+            Some(f) if back => {
+                f.start + super::code_layout::line_at(self.buffer.text(), f.start).len()
+            }
+            Some(f) => map.line_start(map.line_of(f.end)),
+            None => at,
+        }
+    }
+
+    /// Whether byte `offset` is on a line a fold hides.
+    pub(super) fn code_hidden(&self, offset: usize) -> bool {
+        self.code
+            .as_ref()
+            .is_some_and(|c| c.map.is_hidden(c.map.line_of(offset)))
+    }
+
+    /// The fold that starts on `line` (from 0), if the text offers one there.
+    fn fold_at(&self, line: usize) -> Option<super::code_fold::Fold> {
+        let code = self.code.as_ref()?;
+        let start = super::code_layout::nth_line_start(self.buffer.text(), line)?;
+        code.syntax
+            .candidates
+            .iter()
+            .find(|f| f.start == start)
+            .copied()
+    }
+
+    /// Folds or unfolds the block that starts on `line` (from 0); nothing when none starts there.
+    pub fn toggle_fold(&mut self, line: usize, cx: &mut Context<Self>) {
+        self.sync_code(cx);
+        let Some(fold) = self.fold_at(line) else {
+            return;
+        };
+        if let Some(code) = self.code.as_mut() {
+            code.folds.toggle(fold);
+            cx.notify();
+        }
     }
 
     /// The lines the last frame built.

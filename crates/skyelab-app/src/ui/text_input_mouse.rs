@@ -30,6 +30,9 @@ impl TextInput {
                 .filter(|l| l.version == self.buffer.version())
             {
                 Some(lines) => {
+                    if let Some(hit) = self.code_hit_outside(lines, at) {
+                        return hit;
+                    }
                     let (offset, line_end) = lines.offset_at(at);
                     (self.buffer.snap(offset), line_end)
                 }

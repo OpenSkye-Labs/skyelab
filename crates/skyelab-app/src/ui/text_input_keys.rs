@@ -225,11 +225,11 @@ pub(super) fn on_actions(
             if this.delete_pair(window, cx) {
                 return;
             }
-            let reach = |t: &TextInput, at| t.buffer.prev_grapheme(at)..at;
+            let reach = |t: &TextInput, at| t.prev_char(at)..at;
             this.delete(Intent::Backspace, reach, window, cx);
         }))
         .on_action(cx.listener(|this, _: &Delete, window, cx| {
-            let reach = |t: &TextInput, at| at..t.buffer.next_grapheme(at);
+            let reach = |t: &TextInput, at| at..t.next_char(at);
             this.delete(Intent::DeleteForward, reach, window, cx);
         }))
         .on_action(cx.listener(|this, _: &DeleteWordLeft, window, cx| {
@@ -300,7 +300,7 @@ pub(super) fn on_actions(
         let range = this.buffer.range();
         match range {
             Range { start: 0, end: 0 } => cx.propagate(),
-            r if r.is_empty() => this.go(this.buffer.prev_grapheme(r.start), false, window, cx),
+            r if r.is_empty() => this.go(this.prev_char(r.start), false, window, cx),
             r => this.go(r.start, false, window, cx),
         }
     }))
@@ -309,7 +309,7 @@ pub(super) fn on_actions(
         if range.start == this.buffer.text().len() {
             cx.propagate();
         } else if range.is_empty() {
-            this.go(this.buffer.next_grapheme(range.end), false, window, cx);
+            this.go(this.next_char(range.end), false, window, cx);
         } else {
             this.go(range.end, false, window, cx);
         }
@@ -325,20 +325,10 @@ pub(super) fn on_actions(
     }))
     .on_action(cx.listener(|this, _: &End, window, cx| this.go_end(false, window, cx)))
     .on_action(cx.listener(|this, _: &SelectLeft, window, cx| {
-        this.go(
-            this.buffer.prev_grapheme(this.buffer.head()),
-            true,
-            window,
-            cx,
-        );
+        this.go(this.prev_char(this.buffer.head()), true, window, cx);
     }))
     .on_action(cx.listener(|this, _: &SelectRight, window, cx| {
-        this.go(
-            this.buffer.next_grapheme(this.buffer.head()),
-            true,
-            window,
-            cx,
-        );
+        this.go(this.next_char(this.buffer.head()), true, window, cx);
     }))
     .on_action(cx.listener(|this, _: &SelectWordLeft, window, cx| {
         this.go(this.buffer.prev_word(this.buffer.head()), true, window, cx);
