@@ -54,9 +54,12 @@ fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
 
 #[test]
 fn edit_keys_in_tests_are_spelled_for_every_os() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    // The kit's tests and the app's, reported from the crates folder.
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut hits = Vec::new();
-    scan(&root, &root, &mut hits);
+    for src in ["skyelab-ui/src", "skyelab-app/src"] {
+        scan(&crates.join(src), &crates, &mut hits);
+    }
     assert!(
         hits.is_empty(),
         "edit keys spelled cmd- for every OS (use secondary-, or pick by cfg!(target_os = \"macos\")):\n{}",

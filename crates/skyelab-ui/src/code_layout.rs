@@ -417,7 +417,7 @@ mod tests {
         );
         // Lines that wrap more or less, after the fold and inside it, keep the same lines: compare with a fresh map.
         for (at, new) in [(19, " dddd dddd"), (6, " bb bb"), (0, "a a a a a ")] {
-            b.replace(at..at, new, crate::ui::text_edit::Intent::Atomic);
+            b.replace(at..at, new, crate::text_edit::Intent::Atomic);
             map.sync(&b, px(6.), false, &mut Fixed);
             let mut fresh = LineMap::default();
             fresh.sync(&b, px(6.), true, &mut Fixed);
