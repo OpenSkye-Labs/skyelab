@@ -188,6 +188,21 @@ const ROWS: &[(&str, bool, &[Step])] = &[
         &[Drag(Text(0, 0.0), Text(3, 0.6)), Keys("end")],
     ),
     (
+        "a double-click, then End scrolls it away",
+        true,
+        &[Click(Text(2, 0.35), 2, false), Keys("end")],
+    ),
+    (
+        "a triple-click, then End scrolls it away",
+        true,
+        &[Click(Text(2, 0.5), 3, false), Keys("end")],
+    ),
+    (
+        "a double-click and drag, then End scrolls it away",
+        true,
+        &[Click(Text(2, 0.35), 2, false), Drag(Text(2, 0.35), Text(4, 0.5)), Keys("end")],
+    ),
+    (
         "a drag held past the bottom edge",
         true,
         &[Hold(Text(1, 0.3), PastBottom)],
