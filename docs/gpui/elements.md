@@ -166,7 +166,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   `ui::theme_load::resolve`, which bakes in the accent preset (`themes::adjust`).
 - `apply_config` swaps any theme color it can't parse for the default, with no error. Theme files use hex or a
   color name gpui-component knows (0.11 has no `zinc`, `slate` or `stone`); `themes_test::every_theme_color_parses`
-  runs every value through `try_parse_color`.
+  holds every value to our loader's `#` hex (`theme_load::parse_color`), which gpui-component reads the same way.
 - A hex color loaded into a theme is stored as `Hsla`, and the round trip moves its contrast by a few hundredths
   (`scripts/gen-themes.py` computed 4.50:1, `contrast_test` read 4.48). A generator aiming at a floor aims a little
   over it (the script uses 4.6 for 4.5).

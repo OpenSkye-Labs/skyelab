@@ -12,7 +12,6 @@ use crate::ui::ActiveTheme as _;
 use crate::workspace::thread::ThreadView;
 use crate::workspace::thread_model::Item;
 use gpui::{AnyElement, Context, ListOffset, SharedString, Window, div, prelude::*, px, relative};
-use gpui_component::StyledExt as _;
 
 #[cfg(test)]
 #[path = "minimap_test.rs"]
@@ -310,7 +309,7 @@ impl ThreadView {
                 .child(
                     div()
                         .text_size(ui::BODY)
-                        .font_medium()
+                        .font_weight(gpui::FontWeight::MEDIUM)
                         .truncate()
                         .child(prompt),
                 )

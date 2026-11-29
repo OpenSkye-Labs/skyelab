@@ -184,7 +184,8 @@ fn an_older_save_finishing_last_never_wins() {
 }
 
 /// gpui-component's `apply_config` drops a color it can't parse for its default (`unwrap_or`), so a typo or a color
-/// name it doesn't know (0.11 has no `zinc`) silently paints the wrong color. Parse each one the way it does.
+/// name it doesn't know (0.11 has no `zinc`) silently paints the wrong color. Every color is `#` hex our loader reads,
+/// which gpui-component parses with the same `Rgba::try_from`.
 #[test]
 fn every_theme_color_parses() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
@@ -200,9 +201,9 @@ fn every_theme_color_parses() {
             for (key, value) in colors {
                 seen += 1;
                 let value = value.as_str().expect("color is a string");
-                if let Err(e) = gpui_component::try_parse_color(value) {
+                if super::theme_load::parse_color(value).is_none() {
                     bad.push(format!(
-                        "{} {}: {key} = {value} ({e})",
+                        "{} {}: {key} = {value}",
                         path.display(),
                         theme["name"]
                     ));

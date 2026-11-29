@@ -29,6 +29,8 @@ mod dialog_title_strip_test;
 #[cfg(test)]
 mod dropdown_keys_test;
 #[cfg(test)]
+mod leftovers_parity_test;
+#[cfg(test)]
 mod gallery_test;
 #[cfg(test)]
 mod icon_layout_test;

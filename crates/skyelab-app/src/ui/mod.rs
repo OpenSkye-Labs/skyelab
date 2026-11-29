@@ -59,6 +59,8 @@ mod text_field;
 mod text_input;
 mod text_input_a11y;
 mod text_input_blink;
+pub use text_input_blink::CursorBlink;
+pub mod color;
 mod text_input_element;
 mod text_input_handler;
 pub(crate) mod text_input_keys;
@@ -131,9 +133,10 @@ pub fn install_theme(cx: &mut gpui::App) -> anyhow::Result<()> {
 
 /// The caret blinks while you type, then holds still: each blink re-renders the thread page around the composer (not
 /// its timeline rows, docs/gpui/redraw.md), so an idle window should not redraw twice a second forever.
-pub const CURSOR_BLINK: gpui_component::input::CursorBlink =
-    gpui_component::input::CursorBlink::blinking(std::time::Duration::from_millis(500))
-        .with_idle_timeout(std::time::Duration::from_secs(5));
+pub const CURSOR_BLINK: CursorBlink = CursorBlink {
+    phase: std::time::Duration::from_millis(500),
+    idle: std::time::Duration::from_secs(5),
+};
 
 /// Follows the Appearance setting (System follows the window's appearance). Debug builds only:
 /// `SKYELAB_VERIFY_THEME=dark|light` forces one, so `/loop-verify-ui` can capture both without changing the system.
@@ -342,11 +345,10 @@ pub fn account_color_in(cx: &gpui::App, id: &str) -> Hsla {
 /// (amber is about 2:1), so text takes them 45% toward the foreground, like T3's `-foreground` 700 shades; dots and
 /// icons keep the plain color. Dark themes read fine as is.
 pub fn ink(theme: &Theme, color: Hsla) -> Hsla {
-    use gpui_component::Colorize as _;
     if theme.is_dark() {
         color
     } else {
-        color.mix_oklab(theme.foreground, 0.55)
+        color::mix_oklab(color, theme.foreground, 0.55)
     }
 }
 
@@ -488,7 +490,7 @@ mod icons;
 mod layout;
 pub use icon::Icon;
 pub(crate) use icons::SkyeIcon;
-pub use layout::{h_flex, v_flex};
+pub use layout::{h_flex, on_prepaint, v_flex};
 mod provider_logo;
 pub use provider_logo::provider_logo;
 
