@@ -7,15 +7,13 @@ use markdown::ParseOptions;
 use markdown::mdast::Node;
 use markdown::unist::Point;
 
-/// The paragraph of `children`.
-pub(super) fn paragraph(children: &[Node], cx: &mut Cx) -> Paragraph {
+pub(super) fn paragraph(children: &[Node], cx: &Cx) -> Paragraph {
     let mut para = Paragraph::default();
     children_into(&mut para, children, cx);
     para
 }
 
-/// The paragraph of `children`, after `first`.
-pub(super) fn paragraph_after(first: Inline, children: &[Node], cx: &mut Cx) -> Paragraph {
+pub(super) fn paragraph_after(first: Inline, children: &[Node], cx: &Cx) -> Paragraph {
     let mut para = Paragraph {
         inlines: vec![first],
         span: None,
@@ -24,7 +22,7 @@ pub(super) fn paragraph_after(first: Inline, children: &[Node], cx: &mut Cx) -> 
     para
 }
 
-fn children_into(para: &mut Paragraph, children: &[Node], cx: &mut Cx) -> String {
+fn children_into(para: &mut Paragraph, children: &[Node], cx: &Cx) {
     for group in groups(children) {
         match group {
             Group::Node(node) => {
@@ -35,7 +33,7 @@ fn children_into(para: &mut Paragraph, children: &[Node], cx: &mut Cx) -> String
             }
         }
     }
-    normalize(para)
+    fold_white_space(para);
 }
 
 enum Group<'a> {
@@ -150,7 +148,7 @@ fn closing_tag(children: &[Node], open: usize, name: &str) -> Option<usize> {
     None
 }
 
-/// Whether raw inline HTML is a line break.
+/// Whether raw inline HTML is a line break: `<br>`, `<br/>`, `<br class="x">`, `</br>`.
 fn is_br(raw: &str) -> bool {
     let Some(inner) = raw
         .trim()
@@ -159,13 +157,14 @@ fn is_br(raw: &str) -> bool {
     else {
         return false;
     };
-    inner
-        .trim_end_matches('/')
-        .trim()
-        .eq_ignore_ascii_case("br")
+    let name = inner.strip_prefix('/').unwrap_or(inner);
+    name.get(..2).is_some_and(|n| n.eq_ignore_ascii_case("br"))
+        && name[2..]
+            .chars()
+            .next()
+            .is_none_or(|c| c.is_whitespace() || c == '/')
 }
 
-/// Text with its source segments, when its node has a span.
 fn mapped(text: String, node: &Node, cx: &Cx) -> Inline {
     let segments = text_segments(
         cx.src,
@@ -187,8 +186,7 @@ fn mark_of(f: impl FnOnce(&mut Mark)) -> Mark {
     mark
 }
 
-/// Converts one inline node into `para`; returns its text.
-fn node_into(para: &mut Paragraph, node: &Node, cx: &mut Cx) -> String {
+fn node_into(para: &mut Paragraph, node: &Node, cx: &Cx) {
     let span = cx.span(node.position());
     if span.is_some() {
         para.span.clone_from(&span);
@@ -196,9 +194,8 @@ fn node_into(para: &mut Paragraph, node: &Node, cx: &mut Cx) -> String {
     match node {
         Node::Paragraph(p) => children_into(para, &p.children, cx),
         Node::Text(t) => {
-            let text = collapse(&t.value.replace("\r\n", " ").replace(['\n', '\r'], " "));
-            para.inlines.push(mapped(text.clone(), node, cx));
-            text
+            let text = fold_spaces(&t.value.replace("\r\n", " ").replace(['\n', '\r'], " "));
+            para.inlines.push(mapped(text, node, cx));
         }
         Node::Emphasis(e) => marked_into(para, &e.children, mark_of(|m| m.italic = true), cx),
         Node::Strong(s) => marked_into(para, &s.children, mark_of(|m| m.bold = true), cx),
@@ -208,10 +205,9 @@ fn node_into(para: &mut Paragraph, node: &Node, cx: &mut Cx) -> String {
             para.inlines.push(Inline {
                 segments: code_segments(cx.src, &text, span, cx.offset),
                 marks: vec![(0..text.len(), mark_of(|m| m.code = true))],
-                text: text.clone(),
+                text,
                 ..Default::default()
             });
-            text
         }
         Node::Link(l) => {
             let link = Link {
@@ -231,49 +227,37 @@ fn node_into(para: &mut Paragraph, node: &Node, cx: &mut Cx) -> String {
         }
         Node::Image(i) => {
             push_image(para, i.url.clone(), i.title.clone(), i.alt.clone(), span);
-            String::new()
         }
         Node::ImageReference(i) => {
             if let Some(def) = cx.definitions.get(&i.identifier) {
                 let (url, title) = (def.url.clone(), def.title.clone());
                 push_image(para, url, title, i.alt.clone(), span);
             }
-            String::new()
         }
-        Node::Break(_) => {
-            para.inlines.push(mapped("\n".into(), node, cx));
-            "\n".into()
-        }
+        Node::Break(_) => para.inlines.push(mapped("\n".into(), node, cx)),
         Node::InlineMath(m) => {
             // Unclaimed math shows as written, dollars and all.
             let text = cx
                 .node_source(node)
                 .map_or_else(|| m.value.clone(), str::to_owned);
-            para.inlines.push(mapped(text.clone(), node, cx));
-            text
+            para.inlines.push(mapped(text, node, cx));
         }
-        Node::Html(h) if is_br(&h.value) => {
-            para.inlines.push(Inline {
-                text: "\n".into(),
-                ..Default::default()
-            });
-            "\n".into()
-        }
-        Node::Html(h) => {
-            para.inlines.push(Inline {
-                html: Some(h.value.clone()),
-                ..Default::default()
-            });
-            String::new()
-        }
+        Node::Html(h) if is_br(&h.value) => para.inlines.push(Inline {
+            text: "\n".into(),
+            ..Default::default()
+        }),
+        Node::Html(h) => para.inlines.push(Inline {
+            html: Some(h.value.clone()),
+            ..Default::default()
+        }),
         Node::FootnoteReference(f) => {
             let text = format!("[{}]", f.identifier);
-            let mut inline = mapped(text.clone(), node, cx);
-            inline.marks = vec![(0..text.len(), mark_of(|m| m.italic = true))];
+            let len = text.len();
+            let mut inline = mapped(text, node, cx);
+            inline.marks = vec![(0..len, mark_of(|m| m.italic = true))];
             para.inlines.push(inline);
-            text
         }
-        _ => String::new(),
+        _ => {}
     }
 }
 
@@ -297,16 +281,16 @@ fn push_image(
 }
 
 /// Converts `children` with `mark` over each text run they make, keeping their own marks inside it (`**_x_**` is
-/// bold and italic). An image splits the run. Returns the children's text.
-fn marked_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &mut Cx) -> String {
-    let mut text = String::new();
+/// bold and italic). An image splits the run; raw HTML inside it is dropped, as gpui-base's HTML conversion leaves
+/// a lone tag no text (shortcut: its raw HTML is lost inside marks, keep it when stage 7e converts HTML).
+fn marked_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &Cx) {
     let mut run = Inline::default();
     for group in groups(children) {
         let mut inner = Paragraph::default();
-        text.push_str(&match group {
+        match group {
             Group::Node(child) => node_into(&mut inner, child, cx),
             Group::Marked(child_mark, nodes) => marked_into(&mut inner, nodes, child_mark, cx),
-        });
+        }
         for node in inner.inlines {
             let at = run.text.len();
             run.text.push_str(&node.text);
@@ -328,17 +312,10 @@ fn marked_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &mut Cx)
                     image: Some(image),
                     ..Default::default()
                 });
-            } else if node.html.is_some() {
-                push_merged(para, std::mem::take(&mut run), &mark);
-                para.inlines.push(Inline {
-                    html: node.html,
-                    ..Default::default()
-                });
             }
         }
     }
     push_merged(para, run, &mark);
-    text
 }
 
 /// Pushes `run` with `mark` over all of it, merged into its last mark when that one already covers it.
@@ -355,11 +332,10 @@ fn push_merged(para: &mut Paragraph, mut run: Inline, mark: &Mark) {
 }
 
 /// Drops a run's leading white space after white space or a line break, so a folded run stays one space and
-/// nothing follows a break. Returns the paragraph's text.
-fn normalize(para: &mut Paragraph) -> String {
+/// nothing follows a break.
+fn fold_white_space(para: &mut Paragraph) {
     let mut line_start = true;
     let mut after_space = false;
-    let mut text = String::new();
     for node in &mut para.inlines {
         if node.image.is_some() {
             line_start = false;
@@ -369,7 +345,6 @@ fn normalize(para: &mut Paragraph) -> String {
         if node.text == "\n" && node.marks.is_empty() {
             line_start = true;
             after_space = false;
-            text.push('\n');
             continue;
         }
         let leading = node.text.len() - node.text.trim_start_matches([' ', '\t']).len();
@@ -389,11 +364,9 @@ fn normalize(para: &mut Paragraph) -> String {
         }
         line_start = false;
         after_space = node.text.ends_with([' ', '\t']);
-        text.push_str(&node.text);
     }
     para.inlines
         .retain(|n| n.image.is_some() || n.html.is_some() || !n.text.is_empty());
-    text
 }
 
 /// Removes `count` leading bytes of white space, moving the marks and segments with the text.
@@ -424,7 +397,7 @@ fn trim_leading(node: &mut Inline, count: usize) {
 }
 
 /// Folds each run of spaces and tabs to one space.
-fn collapse(text: &str) -> String {
+fn fold_spaces(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_space = false;
     for ch in text.chars() {

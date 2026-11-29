@@ -9,7 +9,7 @@ pub struct TableData {
     pub headers: Vec<String>,
     /// The other rows' cells, as text; ragged while a table streams in.
     pub rows: Vec<Vec<String>>,
-    /// The table as GFM pipe-table markdown, alignments kept.
+    /// The table as GFM pipe-table markdown; a column with no alignment is written left-aligned.
     pub markdown: String,
     pub span: Option<Range<usize>>,
 }

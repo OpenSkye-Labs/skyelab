@@ -86,6 +86,12 @@ fn the_fake_stream_reply_streams_the_same(cx: &mut TestAppContext) {
     let pieces: Vec<&str> = deltas.split('\u{1e}').collect();
     assert_eq!(pieces.len(), 1500, "fake-stream.sh sends 1,500 deltas");
     let (view, cx) = engine(cx, "");
+    let whole = pieces.concat();
+    show(&view, &whole, cx);
+    let probes = probes(&whole);
+    let theirs = engine_parse(&view, &probes, cx);
+    let doc = Document::parse(&whole, Some(&mermaid_hook));
+    assert_same("the stream reply, whole", &whole, &probes, &theirs, &ours(&doc, &probes));
     stream("the stream reply", &pieces, 1, &view, cx);
     stream("the stream reply, 8 deltas per parse", &pieces, 8, &view, cx);
 }

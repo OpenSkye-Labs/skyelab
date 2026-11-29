@@ -430,3 +430,48 @@ fn a_parser_panic_falls_back_to_plain_text() {
     assert!(matches!(doc.blocks()[0], Block::Paragraph(_)));
     assert_eq!(doc.rendered().as_str(), "* <!--\n1. >*&-->-1.\n");
 }
+
+#[test]
+fn a_streamed_definition_keeps_its_whole_url() {
+    let mut doc = Document::parse("[a]: http://exa", None);
+    doc.append("mple.com\n", None);
+    assert_eq!(
+        doc.definition("a").map(|d| d.url.as_str()),
+        Some("http://example.com")
+    );
+}
+
+#[test]
+fn reference_titles_footnote_marks_tag_pairs_and_nesting() {
+    let doc = parse(
+        "[r][d] x[^n] **b** <i>hi</i> <s>hs</s>\n\n[d]: https://e.com \"Title\"\n\n[^n]: f\n\n- outer\n  - inner\n",
+    );
+    let r = runs(first_para(&doc));
+    let find = |t: &str| {
+        r.iter()
+            .find(|(x, _)| x == t)
+            .map(|(_, m)| m.clone())
+            .unwrap_or_else(|| panic!("{t}: {r:?}"))
+    };
+    assert_eq!(
+        find("r").link.and_then(|l| l.identifier).as_deref(),
+        Some("d")
+    );
+    assert_eq!(
+        doc.definition("d").and_then(|d| d.title.as_deref()),
+        Some("Title")
+    );
+    assert!(find("[n]").italic, "a footnote reference is italic");
+    assert!(find("hi").italic);
+    assert!(find("hs").strikethrough);
+    let Some(Block::List { items, .. }) = doc.blocks().last() else {
+        panic!("a list last")
+    };
+    let Block::Item { children, .. } = &items[0] else {
+        panic!("an item")
+    };
+    assert!(
+        matches!(&children[1], Block::List { items, .. } if items.len() == 1),
+        "the inner list sits in the outer item: {children:?}"
+    );
+}

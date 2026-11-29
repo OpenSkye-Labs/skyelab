@@ -1,10 +1,9 @@
-//! The rendered text of a document (what find searches and plain copy writes) and its source map.
-
 use super::segments::Segment;
 use super::{Block, Paragraph};
 use std::ops::Range;
 
-/// Each block's text then a newline (blocks without text add nothing); table cells joined by a space, each row
+/// The text a document renders (what find searches and plain copy writes) and where each piece came from: each
+/// block's text then a newline (blocks without text add nothing); table cells joined by a space, each row
 /// ended by a newline; heading and list markers left out.
 #[derive(Clone, Debug, Default)]
 pub struct Rendered {

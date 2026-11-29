@@ -19,7 +19,6 @@ use std::sync::Arc;
 /// Claims a block for a custom renderer (the mermaid card): given a node and its source, the block to draw instead.
 pub type BlockParser = dyn Fn(&markdown::mdast::Node, &str) -> Option<Custom> + Send + Sync;
 
-/// A parsed markdown document.
 #[derive(Clone, Debug, Default)]
 pub struct Document {
     source: String,
@@ -86,7 +85,7 @@ pub enum Block {
     Unknown,
 }
 
-/// A run of inline content: marked text, or an image.
+/// A run of inline content: marked text, an image, or raw inline HTML.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Inline {
     pub text: String,
@@ -216,9 +215,29 @@ impl Document {
     }
 
     fn reparse_from(&mut self, start: usize, parser: Option<&BlockParser>) {
-        let parsed = blocks::parse(&self.source[start..], start, parser);
-        self.blocks.extend(parsed.blocks);
-        for (id, def) in parsed.definitions {
+        self.blocks
+            .extend(blocks::parse(&self.source[start..], start, parser));
+        // Rebuilt from the blocks, so a definition the reparse completed replaces its streamed start.
+        self.definitions.clear();
+        let found: Vec<(String, Definition)> = self
+            .walk()
+            .filter_map(|b| match b {
+                Block::Definition {
+                    identifier,
+                    url,
+                    title,
+                    ..
+                } => Some((
+                    identifier.clone(),
+                    Definition {
+                        url: url.clone(),
+                        title: title.clone(),
+                    },
+                )),
+                _ => None,
+            })
+            .collect();
+        for (id, def) in found {
             self.definitions.entry(id).or_insert(def);
         }
         self.last_parse = start..self.source.len();

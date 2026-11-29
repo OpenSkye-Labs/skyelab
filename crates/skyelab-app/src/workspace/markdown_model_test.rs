@@ -237,9 +237,8 @@ fn the_corpus_parses_the_same_whole(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui::test]
-fn html_blocks_are_kept_raw(cx: &mut TestAppContext) {
-    let _ = cx;
+#[test]
+fn html_blocks_are_kept_raw() {
     let src = std::fs::read_to_string(corpus_dir().join("html-blocks.md")).expect("the HTML file");
     let doc = Document::parse(&src, None);
     let html: Vec<&str> = doc

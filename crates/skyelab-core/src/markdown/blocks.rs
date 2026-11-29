@@ -9,13 +9,7 @@ use markdown::unist::Position;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-pub(super) struct Parsed {
-    pub blocks: Vec<Block>,
-    pub definitions: BTreeMap<String, Definition>,
-}
-
-/// What converting one parse needs: the parsed text, where it sits in the document, its definitions and the
-/// block parser.
+/// One parse: its text, where that sits in the document, its definitions (image references resolve against them).
 pub(super) struct Cx<'a> {
     pub src: &'a str,
     pub offset: usize,
@@ -29,7 +23,6 @@ impl Cx<'_> {
         position.map(|p| self.offset + p.start.offset..self.offset + p.end.offset)
     }
 
-    /// A node's own source.
     pub fn node_source(&self, node: &Node) -> Option<&str> {
         let p = node.position()?;
         self.src.get(p.start.offset..p.end.offset)
@@ -53,7 +46,7 @@ pub(super) fn to_mdast(src: &str, options: &ParseOptions) -> Option<Node> {
 }
 
 /// Parses `src`, which starts at `offset` in the document.
-pub(super) fn parse(src: &str, offset: usize, parser: Option<&BlockParser>) -> Parsed {
+pub(super) fn parse(src: &str, offset: usize, parser: Option<&BlockParser>) -> Vec<Block> {
     let options = options();
     let mut root = to_mdast(src, &options).unwrap_or_else(|| plain_text_root(src));
     let mut prose = options;
@@ -62,27 +55,16 @@ pub(super) fn parse(src: &str, offset: usize, parser: Option<&BlockParser>) -> P
     inline::flatten_unclaimed_math(&mut root, src, &prose);
     let mut definitions = BTreeMap::new();
     collect_definitions(&root, &mut definitions);
-    let mut cx = Cx {
+    let cx = Cx {
         src,
         offset,
         definitions,
         parser,
     };
     let Node::Root(root) = root else {
-        return Parsed {
-            blocks: Vec::new(),
-            definitions: cx.definitions,
-        };
+        return Vec::new();
     };
-    let blocks = root
-        .children
-        .into_iter()
-        .map(|n| block(n, &mut cx))
-        .collect();
-    Parsed {
-        blocks,
-        definitions: cx.definitions,
-    }
+    root.children.into_iter().map(|n| block(n, &cx)).collect()
 }
 
 /// `src` as one paragraph that keeps its line breaks, for text the parser can't handle.
@@ -136,11 +118,11 @@ fn collect_definitions(node: &Node, out: &mut BTreeMap<String, Definition>) {
     }
 }
 
-fn blocks(children: Vec<Node>, cx: &mut Cx) -> Vec<Block> {
+fn blocks(children: Vec<Node>, cx: &Cx) -> Vec<Block> {
     children.into_iter().map(|n| block(n, cx)).collect()
 }
 
-fn block(node: Node, cx: &mut Cx) -> Block {
+fn block(node: Node, cx: &Cx) -> Block {
     let span = cx.span(node.position());
     if let Some(parser) = cx.parser
         && let Some(mut custom) = parser(&node, cx.node_source(&node).unwrap_or_default())

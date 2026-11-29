@@ -22,3 +22,5 @@ footnote[^1]
 [unclosed link](https://
 ![ref image][img]
 word `  spaced code `
+a<br class="x">b
+c</br>d
