@@ -56,6 +56,8 @@ pub struct BrowserView {
     /// The host shows the pane ([`Self::set_visible`]); the page is also hidden while the ⋯ menu is open.
     shown: bool,
     menu_open: bool,
+    /// The address or find field's right-click menu is open: it hangs over the page too.
+    field_menu: bool,
     /// On a private, in-memory web store of its own ([`Self::new_private`], an agent's tab). It stays private for
     /// good: its copies are private and it never opens in the system browser or comes back on the user's profile.
     private: bool,
@@ -65,6 +67,7 @@ pub struct BrowserView {
     _find_task: Task<()>,
     _data_dir: Option<tempfile::TempDir>,
     _subscription: Subscription,
+    _url_bar_menu: Subscription,
     _sync_url_bar: Task<()>,
     _popups: Task<()>,
     _sync_title: Task<()>,
@@ -170,6 +173,7 @@ impl BrowserView {
             }
         });
 
+        let url_bar_menu = cx.observe(&url_bar, |this, _, cx| this.field_menu_changed(cx));
         Self {
             _live: skyelab_core::debug::Live::new("browser tabs"),
             webview,
@@ -192,6 +196,7 @@ impl BrowserView {
             zoom: 1.0,
             shown: true,
             menu_open: false,
+            field_menu: false,
             private: false,
             agent_page: false,
             find: None,
@@ -199,6 +204,7 @@ impl BrowserView {
             _probe: Task::ready(()),
             _data_dir: None,
             _subscription: subscription,
+            _url_bar_menu: url_bar_menu,
             _sync_url_bar: sync_url_bar,
             _popups: Task::ready(()),
             _sync_title: Task::ready(()),
@@ -284,7 +290,7 @@ impl BrowserView {
     fn apply_visibility(&self, cx: &gpui::App) {
         if let Some(page) = &self.webview {
             let _ = page.read(cx).set_visible(
-                self.shown && !self.menu_open && self.load_error.is_none() && self.asked,
+                self.shown && !self.menu_open() && self.load_error.is_none() && self.asked,
             );
         }
     }
@@ -299,9 +305,19 @@ impl BrowserView {
         cx.notify();
     }
 
-    /// The ⋯ menu is open, so the native page is hidden under it.
+    /// A menu hangs over the page (the ⋯ menu, or a field's right-click menu), so the native page is hidden.
     pub fn menu_open(&self) -> bool {
-        self.menu_open
+        self.menu_open || self.field_menu
+    }
+
+    /// Hides or shows the page when a field's right-click menu opens or closes.
+    pub(super) fn field_menu_changed(&mut self, cx: &mut Context<Self>) {
+        let open = self.url_bar.read(cx).menu_open()
+            || self.find.as_ref().is_some_and(|f| f.menu_open(cx));
+        if open != self.field_menu {
+            self.field_menu = open;
+            self.apply_visibility(cx);
+        }
     }
 
     /// How many pages have committed since the pane opened; one more after a load the caller started.

@@ -7,7 +7,7 @@ use gpui::{
     Window, div, prelude::FluentBuilder as _, px,
 };
 use skyelab_ui::{
-    ActiveTheme as _, Button, PopupMenuItem, SkyeIcon, TextField, TextInput, TextInputEvent, h_flex,
+    ActiveTheme as _, Button, SkyeIcon, TextField, TextInput, TextInputEvent, h_flex,
 };
 
 use super::BrowserView;
@@ -22,9 +22,16 @@ impl EventEmitter<DuplicateTab> for BrowserView {}
 pub(super) struct Find {
     input: Entity<TextInput>,
     missed: bool,
-    /// The query last searched: a Change that leaves it as it was (Enter sends one) doesn't start over.
+    /// The query last searched: a Change that leaves it as it was doesn't start over.
     searched: String,
     _sub: Subscription,
+    _menu: Subscription,
+}
+
+impl Find {
+    pub(super) fn menu_open(&self, cx: &gpui::App) -> bool {
+        self.input.read(cx).menu_open()
+    }
 }
 
 impl BrowserView {
@@ -192,11 +199,13 @@ impl BrowserView {
                 TextInputEvent::PressEnter { .. } => this.run_find(false, false, cx),
                 _ => {}
             });
+            let menu = cx.observe(&input, |this, _, cx| this.field_menu_changed(cx));
             self.find = Some(Find {
                 input,
                 missed: false,
                 searched: String::new(),
                 _sub: sub,
+                _menu: menu,
             });
         }
         if let Some(find) = &self.find {
@@ -223,6 +232,7 @@ impl BrowserView {
             {
                 let _ = engine.find("", false, false, Box::new(|_| {}), cx);
             }
+            self.field_menu_changed(cx);
             self.focus.focus(window, cx);
             cx.notify();
         }
@@ -310,19 +320,16 @@ impl BrowserView {
                 let no_page = url.is_none();
                 let private = this.upgrade().is_some_and(|b| b.read(cx).is_private());
                 let no_web = private || url.as_deref().and_then(controls::external_url).is_none();
-                let row = |label: &'static str, action: Box<dyn gpui::Action>, disabled: bool| {
-                    PopupMenuItem::new(label).action(action).disabled(disabled)
-                };
                 let menu = menu
                     .action_context(focus.clone())
                     .menu("Reload", Box::new(BrowserReload))
                     .menu("Duplicate tab", Box::new(BrowserDuplicate))
-                    .item(row("Copy URL", Box::new(BrowserCopyUrl), no_page))
-                    .item(row(
+                    .menu_with_disabled("Copy URL", Box::new(BrowserCopyUrl), no_page)
+                    .menu_with_disabled(
                         "Open in system browser",
                         Box::new(BrowserOpenExternal),
                         no_web,
-                    ))
+                    )
                     .separator()
                     .menu("Find in page", Box::new(BrowserFind))
                     .menu("Zoom in", Box::new(BrowserZoomIn))

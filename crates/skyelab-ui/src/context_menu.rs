@@ -1,31 +1,31 @@
-//! A right-click menu on any element: [`ContextMenuExt::context_menu`] opens a [`PopupMenu`] at the pointer. The
-//! element keeps its own layout; the menu draws in a deferred layer at the popup priority.
-
 use super::PopupMenu;
 use super::menu::POPUP_PRIORITY;
 use gpui::{
     AnyElement, App, Bounds, Context, DismissEvent, Element, ElementId, Entity, Focusable as _,
-    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement,
-    LayoutId, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, StyleRefinement, Styled,
-    Subscription, Window, anchored, deferred, div, px,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, InteractiveElement as _,
+    IntoElement, LayoutId, MouseButton, MouseDownEvent, ParentElement, Pixels, Point,
+    StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Window, anchored, deferred,
+    div, px,
 };
 use std::{cell::RefCell, rc::Rc};
 
 type Build = dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu;
 
-pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled + Sized {
+/// The element must have an id (`.id(..)`): the open menu is kept under it, so rows without ids can't share one.
+pub trait ContextMenuExt: StatefulInteractiveElement + ParentElement + Styled + Sized {
     /// Opens the menu `build` fills at the pointer on a right press inside this element. A child that stops the
-    /// press's propagation (a terminal handing the click to its program) keeps it. The menu is built each time.
-    #[track_caller]
+    /// press's propagation (a terminal handing the click to its program) keeps it. The menu is built each time; one
+    /// with no rows doesn't open.
     fn context_menu(
         mut self,
         build: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
     ) -> ContextMenu<Self> {
-        let caller = std::panic::Location::caller();
-        let id = self.interactivity().element_id.clone().map_or_else(
-            || ElementId::CodeLocation(*caller),
-            |id| ElementId::Name(format!("context-menu-{id:?}").into()),
-        );
+        let id = self
+            .interactivity()
+            .element_id
+            .clone()
+            .expect("a stateful element has an id");
+        let id = ElementId::Name(format!("context-menu-{id:?}").into());
         ContextMenu {
             id,
             element: Some(self),
@@ -35,7 +35,7 @@ pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled + Sized {
     }
 }
 
-impl<E: InteractiveElement + ParentElement + Styled> ContextMenuExt for E {}
+impl<E: StatefulInteractiveElement + ParentElement + Styled> ContextMenuExt for E {}
 
 pub struct ContextMenu<E> {
     id: ElementId,
@@ -183,13 +183,16 @@ fn open_at(
     // After the press is dispatched: whatever it focuses is what the menu gives focus back to.
     window.defer(cx, move |window, cx| {
         let menu = PopupMenu::build(window, cx, move |m, window, cx| build(m, window, cx));
+        if menu.read(cx).items.is_empty() {
+            return;
+        }
         menu.focus_handle(cx).focus(window, cx);
         let weak = Rc::downgrade(&open);
         let dismissed = menu.downgrade();
         let dismiss = window.subscribe(&menu, cx, move |_, _: &DismissEvent, window, _| {
             let Some(open) = weak.upgrade() else { return };
             let mut open = open.borrow_mut();
-            // An older menu closing (the press that opened this one landed outside it) leaves this one open.
+            // Only the menu held here clears it, never an older one closing late.
             if open
                 .menu
                 .as_ref()

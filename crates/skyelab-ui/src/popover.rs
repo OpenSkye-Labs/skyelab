@@ -179,7 +179,6 @@ impl Popover {
         }
     }
 
-    /// Called with the new state each time the popover opens or closes, however it closes.
     pub(super) fn on_open_change_rc(mut self, f: Option<OnOpenChange>) -> Self {
         self.on_change = f;
         self

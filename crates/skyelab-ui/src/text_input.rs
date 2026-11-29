@@ -270,6 +270,11 @@ impl TextInput {
         self.revealed = Some((self.buffer.anchor(), self.buffer.head()));
     }
 
+    /// Its right-click menu is open.
+    pub fn menu_open(&self) -> bool {
+        self.menu.is_some()
+    }
+
     /// In bytes.
     pub fn selected_range(&self) -> Range<usize> {
         self.buffer.range()

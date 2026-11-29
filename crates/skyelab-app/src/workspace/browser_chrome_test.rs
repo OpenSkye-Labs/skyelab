@@ -1,7 +1,4 @@
-//! Stage 8i: the browser tab's chrome (toolbar, address bar, find bar, the ⋯ menu, the zoom chip) as a user and an
-//! accessibility client reach it, on a fake page engine. These read the window through our kit's test snapshots, which
-//! gpui-component's buttons and input never registered with, so they describe the chrome on our kit; parity with main's
-//! accessibility tree is the live agent-desktop diff (plan criterion 11).
+//! The browser tab's chrome as a user and an accessibility client reach it, on a fake page engine.
 
 use crate::ui;
 use gpui::{
@@ -11,7 +8,6 @@ use gpui_base::test_support::{ElementSnapshot, snapshots};
 use skyelab_browser::{BrowserView, Engine, EvalDone, FindDone};
 use std::{cell::RefCell, rc::Rc};
 
-/// A page that loads anything and finds only "hello".
 #[derive(Default)]
 struct Page {
     url: RefCell<String>,
@@ -45,8 +41,6 @@ impl Engine for Page {
     }
 }
 
-/// A user tab on a fake page in a window of its own (our window root, as the app's windows have), focused;
-/// `url` is loaded first when given.
 fn tab<'a>(
     url: Option<&str>,
     cx: &'a mut TestAppContext,
@@ -86,6 +80,14 @@ fn node(vcx: &mut VisualTestContext, label: &str) -> ElementSnapshot {
         .into_iter()
         .find(|s| s.label() == Some(label) && s.visible())
         .unwrap_or_else(|| panic!("a visible node named {label}"))
+}
+
+/// Not `node`: the toolbar has a Reload button too.
+fn menu_item(vcx: &mut VisualTestContext, name: &str) -> ElementSnapshot {
+    tree(vcx)
+        .into_iter()
+        .find(|s| s.label() == Some(name) && s.visible() && s.role() == Some(Role::MenuItem))
+        .unwrap_or_else(|| panic!("a menu item named {name}"))
 }
 
 fn menus(vcx: &mut VisualTestContext) -> usize {
@@ -173,19 +175,15 @@ fn the_menu_opens_named_hides_the_page_and_picks_by_keys(cx: &mut TestAppContext
         .iter()
         .chain(cfg!(debug_assertions).then_some(&"Open DevTools"))
     {
-        // The toolbar has a Reload button too: the row is the menu item of that name.
-        let row = tree(vcx)
-            .into_iter()
-            .find(|s| s.label() == Some(*name) && s.visible() && s.role() == Some(Role::MenuItem))
-            .unwrap_or_else(|| panic!("a menu item named {name}"));
+        let row = menu_item(vcx, name);
         assert_ne!(
             row.disabled(),
             Some(true),
             "{name} can be picked on an http page"
         );
     }
-    // Reload, Duplicate tab, Copy URL, Open in system browser, Find in page, then Zoom in.
-    keys(vcx, "down down down down down down");
+    let to_zoom_in = ROWS.iter().position(|r| *r == "Zoom in").expect("a Zoom in row") + 1;
+    keys(vcx, &vec!["down"; to_zoom_in].join(" "));
     keys(vcx, "enter");
     assert_eq!(
         browser.read_with(vcx, |b, _| b.zoom()),
@@ -200,7 +198,6 @@ fn the_menu_opens_named_hides_the_page_and_picks_by_keys(cx: &mut TestAppContext
     assert!(browser_focused(&browser, vcx), "focus is back on the tab");
     assert_eq!(node(vcx, "Browser menu").expanded(), Some(false));
 
-    // The zoom chip says the zoom and resets it.
     let chip = node(vcx, "110%");
     assert_eq!(chip.role(), Some(Role::Button));
     click(vcx, "110%");
@@ -289,4 +286,26 @@ fn the_find_bar_is_named_and_says_when_nothing_matches(cx: &mut TestAppContext) 
         "Escape closes the bar"
     );
     assert!(browser_focused(&browser, vcx), "focus is back on the tab");
+}
+
+/// The page is a native view over everything in its bounds: a field's right-click menu hangs over it, so the page
+/// hides while that menu is open, as for the ⋯ menu.
+#[gpui::test]
+fn a_fields_right_click_menu_hides_the_page(cx: &mut TestAppContext) {
+    let (browser, _, vcx) = tab(Some("http://localhost:3000/"), cx);
+    for field in ["Address", "Find in page"] {
+        if field == "Find in page" {
+            keys(vcx, skyelab_browser::FIND_KEY);
+        }
+        let at = node(vcx, field).bounds().center();
+        vcx.simulate_mouse_move(at, None, Modifiers::none());
+        vcx.simulate_mouse_down(at, gpui::MouseButton::Right, Modifiers::none());
+        vcx.simulate_mouse_up(at, gpui::MouseButton::Right, Modifiers::none());
+        vcx.run_until_parked();
+        assert_eq!(menus(vcx), 1, "{field}: its edit menu opens");
+        assert!(browser.read_with(vcx, |b, _| b.menu_open()), "{field}: the page hides under it");
+        keys(vcx, "escape");
+        assert_eq!(menus(vcx), 0, "{field}: Escape closes it");
+        assert!(!browser.read_with(vcx, |b, _| b.menu_open()), "{field}: the page shows again");
+    }
 }

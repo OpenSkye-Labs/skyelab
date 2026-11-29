@@ -1,6 +1,4 @@
-//! Stage 8i: the browser and terminal crates draw with our kit only. No source or test of theirs names gpui-component,
-//! gpui-base or their icon assets; neither Cargo.toml depends on them (gpui-webview stays); and each crate's
-//! clippy.toml carries the kit's bans, since clippy reads only the nearest one.
+//! Clippy reads only the nearest clippy.toml, so the browser and terminal crates each carry the kit's bans.
 
 use std::{
     fs,
@@ -24,7 +22,6 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every word of `line`, so `gpui_component::init`, `use gpui_base::{..}` and `gpui_kit_assets::Assets` all count.
 fn names_a_replaced_crate(line: &str) -> bool {
     line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .any(|w| REPLACED.contains(&w))
@@ -35,6 +32,7 @@ fn bans(krate: &str) -> Vec<String> {
         fs::read_to_string(crates_root().join(krate).join("clippy.toml")).unwrap_or_default();
     let mut paths: Vec<String> = text
         .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
         .filter_map(|l| l.split("path = \"").nth(1))
         .filter_map(|rest| rest.split('"').next())
         .map(str::to_owned)
@@ -72,7 +70,9 @@ fn the_browser_and_terminal_are_on_our_kit() {
         }
         let manifest = fs::read_to_string(dir.join("Cargo.toml")).expect("read Cargo.toml");
         for dep in ["gpui-component", "gpui-base", "gpui-kit-assets"] {
-            if manifest.lines().any(|l| l.trim_start().starts_with(dep)) {
+            // By name or renamed (`x = { package = "gpui-component" }`); comments don't count.
+            let uses = |l: &str| l.split('#').next().is_some_and(|code| code.contains(dep));
+            if manifest.lines().any(uses) {
                 hits.push(format!("{krate}/Cargo.toml depends on {dep}"));
             }
         }

@@ -1,6 +1,4 @@
-//! Stage 8i: the terminal's right-click menu, as a user and an accessibility client reach it, read through our kit's
-//! test snapshots (the menu rows are ours since the menus stage; the menu itself opens through our kit's
-//! `ContextMenu` after 8i).
+//! The terminal's right-click menu, as a user and an accessibility client reach it.
 
 use crate::ui;
 use gpui::{
@@ -119,7 +117,6 @@ fn a_right_click_opens_a_named_menu_at_the_pointer(cx: &mut TestAppContext) {
     assert!(menus(vcx).is_empty(), "Escape closes it");
     assert!(focused(&view, vcx), "focus is back on the terminal");
 
-    // A press outside the menu closes it too, and a second right-click opens it again where that one landed.
     right_click(vcx, at);
     vcx.simulate_click(point(px(300.), px(200.)), Modifiers::none());
     vcx.run_until_parked();
@@ -136,15 +133,22 @@ fn a_right_click_opens_a_named_menu_at_the_pointer(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn paste_from_the_menu_reaches_the_program(cx: &mut TestAppContext) {
-    let (view, vcx) = open("cat", cx);
+    // No echo, and the program prints what it read in capitals: only bytes it received can match.
+    let (view, vcx) = open(
+        "stty -echo -icanon; printf ready; head -c 11 | tr a-z A-Z; sleep 30",
+        cx,
+    );
+    wait(vcx, "the program is reading", |vcx| {
+        text(&view, vcx).contains("ready")
+    });
     vcx.write_to_clipboard(ClipboardItem::new_string("menu-pasted".into()));
     right_click(vcx, point(px(120.), px(60.)));
-    // Copy is disabled, so the first row Down reaches is Paste.
+    assert_eq!(row(vcx, "Copy").disabled(), Some(true));
     vcx.simulate_keystrokes("down enter");
     vcx.run_until_parked();
     assert!(menus(vcx).is_empty(), "a pick closes the menu");
-    wait(vcx, "the pasted text echoed", |vcx| {
-        text(&view, vcx).contains("menu-pasted")
+    wait(vcx, "the program read the pasted text", |vcx| {
+        text(&view, vcx).contains("MENU-PASTED")
     });
     assert!(focused(&view, vcx), "focus is back on the terminal");
 }

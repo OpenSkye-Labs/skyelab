@@ -7,7 +7,7 @@ use gpui::{
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     ScrollEvent, Task, Window, actions, canvas, div, font, point, prelude::*,
 };
-use skyelab_ui::{ActiveTheme as _, ContextMenuExt as _, PopupMenuItem};
+use skyelab_ui::{ActiveTheme as _, ContextMenuExt as _};
 
 use crate::{
     Event, Link, LinkKind, OptionKeys, Terminal, key_to_bytes,
@@ -452,14 +452,11 @@ impl Render for TerminalView {
                 .size_full(),
             )
             .context_menu(move |menu, _, _| {
-                let row = |label: &'static str, action: Box<dyn gpui::Action>, disabled: bool| {
-                    PopupMenuItem::new(label).action(action).disabled(disabled)
-                };
                 menu.action_context(focus.clone())
-                    .item(row("Copy", Box::new(Copy), !selected))
+                    .menu_with_disabled("Copy", Box::new(Copy), !selected)
                     .menu("Paste", Box::new(Paste))
                     .separator()
-                    .item(row("Add to prompt", Box::new(AddToPrompt), !selected))
+                    .menu_with_disabled("Add to prompt", Box::new(AddToPrompt), !selected)
             })
     }
 }

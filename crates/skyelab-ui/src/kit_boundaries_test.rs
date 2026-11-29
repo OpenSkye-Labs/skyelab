@@ -25,7 +25,7 @@ const ROWS: &[Row] = &[
         allowed: &[
             "theme_bridge.rs",
             "theme_match_test.rs",
-            // Stage 8i: the terminal brights rule against gpui-component's `*_light`, until 8j.
+            // Reads gpui-component's `*_light` as its reference.
             "terminal_brights_parity_test.rs",
             "theme_switch_test.rs",
             "motion_test.rs",

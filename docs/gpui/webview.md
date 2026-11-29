@@ -7,6 +7,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. The browser tab is `sk
   over it (the tab's ⋯ menu) hides the page while open: the kit's `dropdown_menu(..).on_open_change` reports
   both edges. Keep the host's wish (`set_visible` from the dock) apart from the menu's (`shown && !menu_open`), or
   closing the menu shows the page of a tab that went inactive meanwhile.
+- A text field's right-click menu (Cut, Copy, Paste) is a GPUI menu too, not a native one: the address and find
+  fields hang theirs over the page, so the page also hides while `TextInput::menu_open()` holds for either (the tab
+  observes both fields).
 - A right-click inside the page goes to the engine, never to GPUI, and wry has no hook to add items to its menu.
   Our commands live in the toolbar's ⋯ menu; the page keeps the engine's own menu (WebKit: Reload, Inspect Element).
 - WKWebView's Web Inspector opens docked and lays itself out across the whole host window, stretching the page over
@@ -17,8 +20,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. The browser tab is `sk
   menu item and its handler are debug-only too.
 - Find in page is the page's own `window.find(q, false, backwards, wrap)` (WebKit and Chromium): it selects and
   scrolls like WKWebView's `findString`, with no FFI. Quote the query with `serde_json` (a JSON string is a valid JS
-  literal). A find that restarts on `Change` compares with the query it searched last, so a `Change` that leaves the
-  text as it was never starts over.
+  literal).
 - A script whose result comes back through `evaluate_script_with_callback` must return a value it made itself
   (`window.find(..) === true` inside `try`/`catch`), never one a page function returns: the page owns `window.find`
   and every prototype, and wry's macOS bridge `unwrap()`s the result's JSON encoding, so `NaN` or a lone surrogate

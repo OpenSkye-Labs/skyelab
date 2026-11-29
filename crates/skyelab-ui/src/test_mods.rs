@@ -5,6 +5,8 @@ mod button_test;
 #[cfg(test)]
 mod contrast_test;
 #[cfg(test)]
+mod context_menu_test;
+#[cfg(test)]
 mod dialog_close_test;
 #[cfg(test)]
 mod dialog_fade_click_test;

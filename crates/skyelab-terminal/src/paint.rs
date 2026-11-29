@@ -276,7 +276,6 @@ pub(crate) struct Palette {
 impl Palette {
     pub(crate) fn new(t: &Theme, ansi: Option<[Hsla; 16]>) -> Self {
         let gray = |v: u8| rgb(Rgb { r: v, g: v, b: v });
-        // gpui-component's `red_light` and the rest, which no theme file sets.
         let bright = |c: Hsla| t.background.blend(c.opacity(0.8));
         Self {
             ansi: ansi.unwrap_or([

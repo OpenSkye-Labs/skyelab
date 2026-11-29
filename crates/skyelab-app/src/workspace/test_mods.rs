@@ -233,7 +233,7 @@ mod stale_status_test;
 mod terminal_close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod terminal_context_test;
-#[cfg(all(test, unix))] // a real PTY child
+#[cfg(all(test, unix))] // runs /bin/sh
 mod terminal_menu_test;
 #[cfg(test)]
 mod terminal_env_test;

@@ -1,6 +1,5 @@
-//! Stage 8i: the terminal's fallback bright colors (skyelab-terminal's `Palette`, when a theme has no `terminal.ansi`)
-//! are each base color at 80% over the background, which is what gpui-component's `*_light` hold, for every family,
-//! mode and accent. gpui-component's theme stays this test's reference until 8j.
+//! The terminal's fallback brights (skyelab-terminal's `Palette`, for a theme without `terminal.ansi`) against
+//! gpui-component's `*_light`, its reference while gpui-component is still a dependency.
 
 use super::themes::{self, ACCENTS, FAMILIES};
 use gpui::{Hsla, TestAppContext};
