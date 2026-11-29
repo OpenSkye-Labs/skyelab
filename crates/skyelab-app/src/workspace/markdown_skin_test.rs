@@ -46,7 +46,7 @@ fn clipboard(cx: &mut VisualTestContext) -> String {
 
 /// The bounds of the visible control named `label`.
 fn node(cx: &mut VisualTestContext, label: &str) -> Option<gpui::Bounds<Pixels>> {
-    cx.update(|window, _| gpui_base::test_support::snapshots(window))
+    cx.update(|window, _| crate::ui::test_support::snapshots(window))
         .into_iter()
         .find(|s| s.label() == Some(label) && s.visible())
         .map(|s| s.bounds())

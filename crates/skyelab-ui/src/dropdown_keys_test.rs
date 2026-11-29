@@ -3,7 +3,7 @@ use gpui::{
     AppContext as _, Context, IntoElement, ParentElement as _, Render, Role, Styled as _,
     TestAppContext, VisualTestContext, Window, div,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 use std::{cell::RefCell, rc::Rc};
 
 struct Harness(Rc<RefCell<Vec<&'static str>>>);

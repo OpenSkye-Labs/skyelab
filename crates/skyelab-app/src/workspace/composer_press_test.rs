@@ -3,8 +3,8 @@
 
 use super::thread_model::Item;
 use super::threads_test::{fixture, open_workspace, project_thread, setup};
+use crate::ui::test_support::snapshots;
 use gpui::{TestAppContext, VisualTestContext};
-use gpui_base::test_support::snapshots;
 
 /// Clicks the center of the control named `name` (or starting with it), as GPUI's AccessKit Click does.
 fn press(name: &str, cx: &mut VisualTestContext) {

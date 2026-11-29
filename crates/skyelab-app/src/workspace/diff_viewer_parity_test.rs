@@ -11,7 +11,7 @@ use gpui::{
     AppContext as _, ClipboardItem, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
     VisualTestContext, point, px, size,
 };
-use gpui_base::test_support::snapshots;
+use crate::ui::test_support::reference::snapshots;
 use std::time::Duration;
 
 const COPY: &str = if cfg!(target_os = "macos") {

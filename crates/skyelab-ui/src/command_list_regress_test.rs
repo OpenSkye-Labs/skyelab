@@ -5,7 +5,7 @@ use gpui::{
     Modifiers, MouseButton, ParentElement as _, Pixels, Render, Role, ScrollDelta, ScrollEvent,
     Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::test_support::{ElementSnapshot, snapshots};
 
 struct Host {
     outer: FocusHandle,

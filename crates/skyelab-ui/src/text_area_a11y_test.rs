@@ -5,7 +5,7 @@ use super::text_area_harness::{Engine, Spec, events, open, ours};
 use super::text_input_a11y;
 use crate::TextInputEvent;
 use gpui::{Role, TestAppContext};
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 
 #[gpui::test]
 fn a_text_area_is_a_named_multiline_input(cx: &mut TestAppContext) {

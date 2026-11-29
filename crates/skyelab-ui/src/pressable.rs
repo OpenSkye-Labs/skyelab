@@ -8,13 +8,13 @@
 //! moves, so Tab and Shift-Tab still leave it both ways. The caller's style goes on last, over our centering and the
 //! one-line line height, so it wins.
 
+use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, InteractiveElement, Interactivity,
     IntoElement, MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     Stateful, StatefulInteractiveElement, StyleRefinement, Styled, Window, div, prelude::*,
     relative,
 };
-use gpui_base::TestSupportExt as _;
 use std::rc::Rc;
 
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;

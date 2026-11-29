@@ -86,6 +86,8 @@ mod theme_bridge;
 pub mod theme_load;
 pub use highlight_theme::HighlightTheme;
 pub mod markdown;
+mod observe;
+pub use observe::{ObservedElement, TestSupportExt};
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 pub mod themes;

@@ -5,7 +5,7 @@
 use super::code_editor_harness::{Engine, Spec, cmd, events, open, ours, value};
 use crate::TextInputEvent;
 use gpui::{Role, TestAppContext};
-use gpui_base::test_support::snapshots;
+use crate::test_support::reference::snapshots;
 
 const TEXT: &str = "fn main() {\r\n    let a = 1;\r\n}\r\n";
 

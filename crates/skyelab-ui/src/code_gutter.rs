@@ -9,12 +9,12 @@ use super::TextInput;
 use super::code_editor::Code;
 use super::code_element::{FOLD_LANE, NUMBER_GAP};
 use super::text_area::Lines;
+use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, App, Bounds, CursorStyle, Entity, Hitbox, HitboxBehavior, InteractiveElement as _,
     IntoElement as _, MouseButton, MouseMoveEvent, Pixels, Role, StatefulInteractiveElement as _,
     Styled as _, TransformationMatrix, Window, div, fill, point, px, size,
 };
-use gpui_base::TestSupportExt as _;
 use std::ops::Range;
 
 const ICON: Pixels = px(14.);

@@ -295,6 +295,19 @@ const ROWS: &[Row] = &[
             "scrollbar_theme_test.rs",
         ],
     },
+    Row {
+        stage: "8b test snapshots",
+        crates: &["gpui_base", "gpui_component"],
+        names: &[
+            "test_support",
+            "TestSupportExt",
+            "ObservedElement",
+            "TestTextExt",
+            "ObservedTextElement",
+        ],
+        // The oracle 8b's parity test compares ours with, and the bridge parity tests read theirs through, until 8j.
+        allowed: &["test_snapshot_parity_test.rs", "test_support_reference.rs"],
+    },
 ];
 
 fn uses(src: &str, crates: &[&str]) -> Vec<(usize, String)> {

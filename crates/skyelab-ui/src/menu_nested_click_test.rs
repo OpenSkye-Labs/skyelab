@@ -3,7 +3,7 @@ use gpui::{
     AppContext as _, Context, IntoElement, Modifiers, ParentElement as _, Render, Role,
     Styled as _, TestAppContext, VisualTestContext, Window, div,
 };
-use gpui_base::test_support::snapshots;
+use crate::test_support::snapshots;
 
 struct Nested;
 
