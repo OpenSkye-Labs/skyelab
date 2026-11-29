@@ -6,9 +6,11 @@
 //! message per line) for tools: `initialize`, `ping`, `tools/list` and `tools/call`. Every tool input is validated
 //! here; the [`Host`] (the app) decides the rest.
 
+pub mod bridge;
 mod browser;
 mod device;
 mod html;
+pub mod outside;
 mod proxy;
 mod server;
 mod tools;
