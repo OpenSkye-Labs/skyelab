@@ -425,7 +425,8 @@ fn one_scanner_holds_every_stage() {
         "layout_icon_boundary_test.rs",
     ] {
         assert!(
-            !src_root().join(old).exists(),
+            !src_root().join(old).exists()
+                && !crates_root().join("skyelab-app/src/ui").join(old).exists(),
             "{old} moved into kit_boundaries_test.rs"
         );
     }
@@ -522,4 +523,25 @@ fn the_rename_check_sees_every_spelling() {
     }
     assert!(!renames_a_replaced_crate(&format!("use {base}::Spring;")));
     assert!(!renames_a_replaced_crate(&format!("use {base}::Spring as _;")));
+}
+
+/// Each crate's clippy.toml bans the same gpui-component names: clippy reads only the nearest file, so a ban added to
+/// one copy alone leaves the other crate open.
+#[test]
+fn the_app_and_the_kit_ban_the_same_names() {
+    let bans = |krate: &str| -> Vec<String> {
+        let text = fs::read_to_string(crates_root().join(krate).join("clippy.toml"))
+            .expect("read clippy.toml");
+        let mut paths: Vec<String> = text
+            .lines()
+            .filter_map(|l| l.split("path = \"").nth(1))
+            .filter_map(|rest| rest.split('"').next())
+            .map(str::to_owned)
+            .collect();
+        paths.sort();
+        paths
+    };
+    let kit = bans("skyelab-ui");
+    assert!(kit.len() > 10, "the kit's bans are read: {kit:?}");
+    assert_eq!(kit, bans("skyelab-app"));
 }

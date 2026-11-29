@@ -111,7 +111,7 @@ A hand-written binding in the throwaway `accounts.toml` needs `resolved = "<same
   boundaries. No `unwrap()`/`expect()` outside tests, except for an invariant with a message saying why it can't fail.
   Don't add lint allows to get past clippy.
 - **UI uses SkyeLab's own components** in `crates/skyelab-ui/src/` ([docs/design/components.md](docs/design/components.md),
-  and the UI Gallery in debug builds). Clippy bans gpui-component's button, switch, checkbox and tooltip in the app.
+  and the UI Gallery in debug builds). Clippy bans gpui-component's button, switch, checkbox and tooltip in the app and the kit.
 - **UI accessibility stays intact.** Every interactive element, landmark, heading, status/alert, and input must expose a semantic AccessKit role, non-empty accessible name, state, and click handler per [docs/gpui/accessibility.md](docs/gpui/accessibility.md). Use `crate::ui` primitives (or `.decorative()` on a `Checkbox` inside a clickable row) so `a11y_test` and `a11y_audit_test` pass.
 - **GPUI lessons go in the docs.** When you hit a GPUI bug, redraw or performance trap, or find a pattern that
   works, add a short rule with the why to [docs/gpui.md](docs/gpui.md) or a file in [docs/gpui/](docs/gpui), in the

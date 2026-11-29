@@ -122,5 +122,5 @@ reaches for these.
   `ui::button::colors(variant, selected, theme)` (`ui/button_colors.rs`), which maps each variant to theme fields. Change that function to
   change which fields a variant uses.
 - **Sizes**: change `ui::Size` (heights, text, icons, padding, gap, radius). Every control follows it.
-- **Type and radius**: change the constants in `ui/mod.rs` (`META`, `CODE`, `BODY`, `RADIUS_*`).
+- **Type and radius**: change the constants in `crates/skyelab-ui/src/lib.rs` (`META`, `CODE`, `BODY`, `RADIUS_*`).
 - Check the change in the gallery in light and dark, then in the real pages with `/loop-verify-ui`.

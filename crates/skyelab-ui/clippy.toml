@@ -1,9 +1,10 @@
-# Clippy reads this file instead of the root one for skyelab-ui (the app has the same bans in its own copy), so it repeats the root settings first.
+# Clippy reads this file instead of the root one for skyelab-ui, so it repeats the root settings first. The bans are
+# skyelab-app's (kit_boundaries_test checks both lists match).
 # CLAUDE.md: unwrap/expect are fine in tests, not in shipped code.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 
-# SkyeLab's own controls replace these gpui-component ones (docs/design/components.md). Use crate::ui's.
+# SkyeLab's own controls replace these gpui-component ones (docs/design/components.md). Use the kit's own.
 disallowed-types = [
     { path = "gpui_component::button::Button", reason = "use skyelab_ui::Button (or ui::icon_button)" },
     { path = "gpui_component::button::ButtonVariant", reason = "use skyelab_ui::Variant" },

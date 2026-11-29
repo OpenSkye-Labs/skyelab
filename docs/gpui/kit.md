@@ -17,6 +17,8 @@ patching around it.
   and the app's dev-dependency turns `test-support` on. Normal builds never do. Keep a kit-only test record
   `cfg(test)`: under the feature alone it is written and never read, a dead-code error with `-D warnings`.
 - Helpers app tests share with kit tests live in `skyelab-ui/src/test_support.rs` (`setup`, the dialog test window).
+- A new gpui-component ban goes in both crates' `clippy.toml` (clippy reads only the nearest one);
+  `kit_boundaries_test` fails when the lists differ.
 
 ## How a kit component is built
 
