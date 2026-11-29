@@ -24,6 +24,8 @@ struct Host {
     overlay: bool,
     cover: bool,
     covered: Rc<Cell<usize>>,
+    /// Presses that reached the pane's parent: a press on the bar stops there.
+    reached: Rc<Cell<usize>>,
 }
 
 impl Render for Host {
@@ -43,9 +45,12 @@ impl Render for Host {
                 .into_any_element(),
         };
         let covered = self.covered.clone();
+        let reached = self.reached.clone();
         div()
+            .id("host")
             .size_full()
             .relative()
+            .on_mouse_down(MouseButton::Left, move |_, _, _| reached.set(reached.get() + 1))
             .child(
                 div()
                     .absolute()
@@ -135,9 +140,10 @@ impl Rig<'_> {
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        let covered = self.host.read_with(self.vcx, |h, _| h.covered.get());
+        let (covered, reached) =
+            self.host.read_with(self.vcx, |h, _| (h.covered.get(), h.reached.get()));
         let state = format!(
-            "offset {:?} covered {covered}\n{quads}",
+            "offset {:?} covered {covered} reached {reached}\n{quads}",
             self.list.scroll_px_offset_for_scrollbar()
         );
         self.out.push((step.to_string(), state));
@@ -216,6 +222,7 @@ fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
                 overlay: w.overlay,
                 cover: false,
                 covered: Rc::default(),
+                reached: Rc::default(),
             }
         }
     });

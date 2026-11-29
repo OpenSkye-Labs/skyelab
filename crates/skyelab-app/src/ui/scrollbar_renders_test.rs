@@ -93,6 +93,7 @@ fn walk(reference: bool, cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
         for dy in 1..=20 {
             let p = thumb + point(px(0.), px(dy as f32 * 3.));
             v.simulate_mouse_move(p, MouseButton::Left, Modifiers::none());
+            v.run_until_parked();
         }
         v.simulate_mouse_up(thumb + point(px(0.), px(60.)), MouseButton::Left, Modifiers::none());
     });
@@ -129,4 +130,47 @@ fn ours_renders_the_host_no_more_than_gpui_base_s(cx: &mut TestAppContext) {
     for ((step, t), (_, o)) in theirs.iter().zip(&ours) {
         assert!(o <= t, "{step}: the host rendered {o} times under ours, {t} under gpui-base's");
     }
+}
+
+/// gpui-base caps a thumb drag at 120 redraws a second on wall time, which a slow test draw always exceeds, so the
+/// walk above can't see the cap: on the test clock, 20 moves inside one 8.3 ms window redraw the host at most twice
+/// (the first move, then one trailing redraw).
+#[gpui::test]
+fn a_thumb_drag_redraws_at_most_120_times_a_second(cx: &mut TestAppContext) {
+    crate::ui::button_test::setup(cx);
+    let list = ListState::new(40, ListAlignment::Top, px(1000.));
+    let (_, vcx) = cx.add_window_view({
+        let list = list.clone();
+        move |window, cx| {
+            window.set_rem_size(crate::ui::ActiveTheme::theme(&**cx).font_size);
+            Host {
+                reference: false,
+                list,
+            }
+        }
+    });
+    vcx.simulate_resize(size(px(400.), px(400.)));
+    vcx.simulate_event(ScrollEvent {
+        position: PANE + point(px(150.), px(150.)),
+        delta: ScrollDelta::Lines(point(0., -1.)),
+        ..Default::default()
+    });
+    vcx.run_until_parked();
+    frames(vcx, 30);
+    let thumb = PANE + point(px(SIDE - 6.), px(30.));
+    vcx.simulate_mouse_down(thumb, MouseButton::Left, Modifiers::none());
+    vcx.run_until_parked();
+    take_test_count("bar-ours");
+    for dy in 1..=20 {
+        let p = thumb + point(px(0.), px(dy as f32 * 3.));
+        vcx.simulate_mouse_move(p, MouseButton::Left, Modifiers::none());
+        vcx.run_until_parked();
+    }
+    let during = take_test_count("bar-ours");
+    vcx.executor().advance_clock(Duration::from_millis(10));
+    vcx.run_until_parked();
+    let trailing = take_test_count("bar-ours");
+    assert!(during <= 1, "20 moves in one window redrew {during} times");
+    assert_eq!(trailing, 1, "the last move's trailing redraw");
+    assert!(list.scroll_px_offset_for_scrollbar().y < px(-20.), "the drag moved the list");
 }

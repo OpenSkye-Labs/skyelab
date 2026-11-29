@@ -121,6 +121,10 @@ Virtualized lists (selection, row heights): [gpui/lists.md](gpui/lists.md).
   `div().debug_selector(..).child(button)` (`thread_failure.rs`, the account card), or `debug_bounds` finds nothing.
   In a `flex_col` the wrapper stretches across the row: give the column `items_start()` when a test clicks the
   wrapper's center (`ui/button_test.rs`).
+- Painted geometry is snapped: `window.painted_quads()` are in device pixels with each edge rounded (halves toward
+  zero), and an element offset (a bounce's stretch) lands on device pixels too. Compare a moving quad against an
+  expected value snapped the same way, or a 0.01 px check fails on a correct build (`scrollbar_motion_test.rs`).
+  A hit area's right edge is outside it (`Bounds::contains`): point 1 px inside it in a test.
 - `#[gpui::test]`'s teardown "quits" with `cx.update(|cx| cx.quit())`, which is `App::quit` on the test platform: a
   no-op. The app is never shut down, so no window drops, no `on_app_quit` hook runs, and nothing a view started ends
   until the test's process exits (one test's under nextest; under `cargo test`, ~200 fake agents by the end of the

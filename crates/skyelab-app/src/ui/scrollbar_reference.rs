@@ -261,6 +261,8 @@ pub(super) struct RefBar {
     visibility: VisibilityAnimation,
     width: WidthAnimation,
     last: Option<Painted>,
+    /// When the idle timer prepaint scheduled (1405-1422) fires and redraws.
+    idle_timer: Option<Instant>,
 }
 
 impl RefBar {
@@ -276,6 +278,7 @@ impl RefBar {
             visibility: VisibilityAnimation::hidden(now),
             width: WidthAnimation::new(now),
             last: None,
+            idle_timer: None,
         }
     }
 
@@ -309,6 +312,15 @@ impl RefBar {
             now,
         );
         let v = self.visibility.sample(now);
+        if !is_hovered
+            && !is_dragging
+            && let Some(last_time) = self.last_scroll_time
+        {
+            let elapsed = now.saturating_duration_since(last_time);
+            if elapsed < IDLE && self.idle_timer.is_none() {
+                self.idle_timer = Some(now + (IDLE - elapsed));
+            }
+        }
         let thumb_width = if self.dragged {
             THUMB_ACTIVE_WIDTH
         } else if (mode.is_hover() || mode == RefMode::Scrolling || mode.is_always())
@@ -332,6 +344,15 @@ impl RefBar {
         };
         self.last = Some(painted);
         painted
+    }
+
+    /// Whether the idle timer fired by `now`: gpui-base redraws then, so a correct bar must draw too.
+    pub fn timer_fires(&mut self, now: Instant) -> bool {
+        let fired = self.idle_timer.is_some_and(|at| at <= now);
+        if fired {
+            self.idle_timer = None;
+        }
+        fired
     }
 
     /// The paint pass's mouse-move listener, 1851-1881, with the last frame's `is_visible`.

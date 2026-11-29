@@ -222,6 +222,25 @@ fn fling_bottom(r: &mut Rig) {
     }
 }
 
+/// A finger lets go mid-list, and its momentum runs into the end 224 ms later: still the same gesture (a 250 ms gap
+/// ends one), so the edge is thrown; as a new gesture on macOS it would only stop.
+fn momentum_after_a_pause(r: &mut Rig) {
+    r.outer.scroll_to(gpui::ListOffset {
+        item_ix: 12,
+        offset_in_item: px(0.),
+    });
+    r.frame();
+    r.px(0., TouchPhase::Started);
+    for _ in 0..3 {
+        r.px(-40., TouchPhase::Moved);
+    }
+    r.px(0., TouchPhase::Ended);
+    r.hold(224);
+    for _ in 0..10 {
+        r.px(-80., TouchPhase::Moved);
+    }
+}
+
 fn smooth_mouse_at_top(r: &mut Rig) {
     for _ in 0..6 {
         r.px(25., TouchPhase::Moved);
@@ -271,6 +290,11 @@ fn a_held_pull_past_the_bottom_matches(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_fling_into_the_bottom_matches(cx: &mut TestAppContext) {
     same(40, false, false, fling_bottom, cx);
+}
+
+#[gpui::test]
+fn momentum_after_a_pause_matches(cx: &mut TestAppContext) {
+    same(40, false, false, momentum_after_a_pause, cx);
 }
 
 #[gpui::test]

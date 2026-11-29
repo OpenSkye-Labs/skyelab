@@ -155,6 +155,11 @@ impl Rig<'_> {
             self.vcx.executor().advance_clock(Duration::from_millis(gap));
             asked += self.vcx.update(|window, cx| window.simulate_next_frame(cx));
             self.vcx.run_until_parked();
+            let now = self.now();
+            let drew = !self.drawn.borrow().is_empty();
+            if self.bar.timer_fires(now) {
+                assert!(drew, "{what} at {t} ms: the hold ended and nothing redrew");
+            }
             self.check(&format!("{what} at {t} ms"));
         }
         asked
@@ -292,9 +297,10 @@ fn the_hold_restarts_when_a_drag_ends(cx: &mut TestAppContext) {
     r.run(400, "shown");
     r.point_at(Some(true), false);
     r.press();
-    r.run(3000, "held while dragging");
+    // Off the bar while still dragging: the leave stamps the hold, and only the release can restart it.
+    r.point_at(None, true);
+    r.run(3000, "held while dragging off the bar");
     r.release();
-    r.point_at(None, false);
     r.run(2700, "held after the release, then fading");
     r.rests("hidden");
 }

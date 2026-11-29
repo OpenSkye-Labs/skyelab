@@ -204,8 +204,12 @@ See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, co
   project's "Add <folder>" once bound the folder on the account page the first click opened.
 - Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
   reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
-- Still theirs inside it: gpui-component's `Scrollbar` and gpui-base's `ScrollBounce` (stage 8), and the `Input`
+- Still theirs inside it: the `Input`
   (stage 6) with its search glyph (`SkyeIcon::SearchField`, kept only for that field's look; use `Search` elsewhere). Never import gpui-component's `command` module or `IndexPath`: `kit_boundaries_test` fails on it.
+
+## Scrollbar and bounce (`ui/scrollbar.rs`, `ui/scroll_bounce.rs`)
+
+In [scrollbar.md](scrollbar.md): `ui::Scrollbar`, `ui::ScrollBounce`, the mode, the fade, their tests.
 
 ## Text input
 
