@@ -78,9 +78,12 @@ impl RenderOnce for AccountBadge {
                     .text_color(theme.foreground)
                     .child(label),
             )
+            // Squeezed, the provider truncates before the account's name: the name says which binding runs here.
             .children(self.provider.map(|p| {
                 div()
-                    .flex_shrink_0()
+                    .min_w_0()
+                    .flex_shrink(100.)
+                    .truncate()
                     .text_color(theme.muted_foreground)
                     .child(p.label())
             }))
