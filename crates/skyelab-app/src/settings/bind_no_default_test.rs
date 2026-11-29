@@ -2,8 +2,8 @@
 //! user made survives saves while its account exists.
 
 use super::*;
+use crate::ui::test_support::snapshots;
 use gpui::TestAppContext;
-use gpui_base::test_support::snapshots;
 
 fn account(id: &str, dir: &Path) -> Account {
     Account {

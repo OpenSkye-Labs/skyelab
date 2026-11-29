@@ -57,7 +57,7 @@ impl Workspace {
             settings.update(cx, |s, cx| {
                 s.return_focus = back;
                 s.projects = projects;
-                s.refresh_fs(cx); // the binding notes read the projects
+                s.refresh_notes(); // they read the projects
                 s.set_scope(None, window, cx);
             });
             self.settings_open = true;

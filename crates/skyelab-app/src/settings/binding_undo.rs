@@ -6,6 +6,15 @@ use crate::ui;
 use skyelab_core::BindingNote;
 
 impl Settings {
+    /// The binding notes, on each save and when the projects change, not per keystroke: they resolve every
+    /// project against every binding.
+    pub(crate) fn refresh_notes(&mut self) {
+        let projects: Vec<PathBuf> = self.projects.iter().map(|(_, p)| p.clone()).collect();
+        self.notes = self
+            .config
+            .binding_notes(&projects, dirs::home_dir().as_deref());
+    }
+
     /// Removes the binding at once (from the file as it is on disk) and offers Undo, which puts back that exact
     /// binding, confirmed snapshot and place included, so Undo can never re-confirm a stale binding.
     pub(super) fn remove_binding(

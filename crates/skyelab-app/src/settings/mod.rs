@@ -351,6 +351,7 @@ impl Settings {
         let known = |id: &SharedString| ids.iter().any(|c| &c.id == id);
         self.binding_account = self.binding_account.take().filter(known);
         self.refresh_fs(cx);
+        self.refresh_notes();
         self.check_gh_logins(cx);
         cx.notify();
     }
@@ -397,12 +398,8 @@ impl Settings {
 
     /// Re-reads everything that depends on the filesystem, so a folder swapped while this
     /// screen is open shows up on the next edit or keystroke in the test field.
-    pub(crate) fn refresh_fs(&mut self, cx: &App) {
+    fn refresh_fs(&mut self, cx: &App) {
         self.stale = stale_bindings(&self.config);
-        let projects: Vec<PathBuf> = self.projects.iter().map(|(_, p)| p.clone()).collect();
-        self.notes = self
-            .config
-            .binding_notes(&projects, dirs::home_dir().as_deref());
         let text = self.test_input.read(cx).value();
         let text = text.trim();
         self.test_path = (!text.is_empty()).then(|| PathBuf::from(text));

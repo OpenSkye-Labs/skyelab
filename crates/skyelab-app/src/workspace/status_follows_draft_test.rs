@@ -5,7 +5,7 @@ use super::add_project_rig::rig;
 use super::threads_test::wait_until;
 use super::*;
 use gpui::{TestAppContext, VisualTestContext};
-use gpui_base::test_support::snapshots;
+use crate::ui::test_support::snapshots;
 use skyelab_core::Binding;
 
 /// The accessible name of the status bar element `id` (`status-account`, `status-path`), as drawn this frame.

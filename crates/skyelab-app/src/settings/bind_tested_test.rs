@@ -2,8 +2,8 @@
 //! its Bind to… menu, and an unbindable path shows the core's error and saves nothing.
 
 use super::*;
+use crate::ui::test_support::snapshots;
 use gpui::{TestAppContext, VisualTestContext};
-use gpui_base::test_support::snapshots;
 
 fn account(id: &str, dir: &Path) -> Account {
     Account {

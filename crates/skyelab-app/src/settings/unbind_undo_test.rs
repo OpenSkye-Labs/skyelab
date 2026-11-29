@@ -1,8 +1,8 @@
 //! Acceptance (#40): Remove binding saves at once and offers Undo in a toast; Undo puts the same binding back.
 
 use super::*;
+use crate::ui::test_support::snapshots;
 use gpui::{TestAppContext, VisualTestContext};
-use gpui_base::test_support::snapshots;
 use skyelab_core::Binding;
 
 fn account(id: &str, dir: &Path) -> Account {
