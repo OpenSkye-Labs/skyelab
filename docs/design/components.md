@@ -104,6 +104,8 @@ reaches for these.
 - **`CopyButton`** (`ui/copy_button.rs`): `CopyButton::new(id).value(text).tooltip("Copy")`, a 1.25 rem ghost square that
   copies its text and shows a check for 2 s ("Copied" to a screen reader). Name it per item with
   `.accessibility_label("Copy reply: …")`.
+- **`Scrollbar`** and **`ScrollBounce`** (`ui/scrollbar.rs`, `ui/scroll_bounce.rs`): the overlay bar over a list, text
+  area or diff, and the macOS stretch past a list's ends. See docs/gpui/kit.md.
 - **`StatusBar`** (`ui/status_bar.rs`): `.left(..)`, `.right(..)` and children for the center, in the theme's
   `status_bar` colors. The workspace's bottom bar.
 
@@ -111,7 +113,6 @@ reaches for these.
 
 - **`EditorState`** in the file preview (6d).
 - **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
-- **The scrollbar and scroll bounce** inside `CommandList` (stage 8).
 - **The browser crate** (`skyelab-browser`) keeps gpui-component's buttons, `h_flex` and `Icon`, since it can't depend on the app's `ui`.
 
 ## Restyling
