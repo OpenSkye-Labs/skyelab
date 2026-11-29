@@ -189,6 +189,17 @@ const ROWS: &[Row] = &[
         ],
     },
     Row {
+        stage: "8a motion",
+        crates: &["gpui_base"],
+        names: &["spring", "Spring", "transition", "Transition", "Easing"],
+        allowed: &[
+            "theme_bridge.rs",
+            "markdown.rs",
+            "markdown_install_test.rs",
+            "motion_parity_test.rs",
+        ],
+    },
+    Row {
         stage: "7c markdown model",
         crates: &["gpui_base"],
         names: &["markdown_ast"],
@@ -359,4 +370,29 @@ fn the_scan_sees_imports_and_paths_but_not_longer_names() {
         hits_in(src, "f.rs", input),
         ["6a single-line text: f.rs:1: names Input"]
     );
+}
+
+/// A renamed crate (`use gpui_base as gb;`) would hide its names from every row.
+#[test]
+fn no_file_renames_a_replaced_crate() {
+    let mut files = Vec::new();
+    sources(&src_root(), &mut files);
+    let renames: Vec<_> = files
+        .iter()
+        .filter(|p| p.file_name().is_some_and(|f| f != "kit_boundaries_test.rs"))
+        .flat_map(|path| {
+            let src = fs::read_to_string(path).expect("read source");
+            src.lines()
+                .filter(|l| {
+                    let t = l.trim_start();
+                    let t = t.strip_prefix("pub ").unwrap_or(t);
+                    ["gpui_base", "gpui_component", "gpui_kit_assets"]
+                        .iter()
+                        .any(|c| t.starts_with(&format!("use {c} as")))
+                })
+                .map(|l| format!("{}: {}", path.display(), l.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(renames.is_empty(), "renamed crates:\n{}", renames.join("\n"));
 }

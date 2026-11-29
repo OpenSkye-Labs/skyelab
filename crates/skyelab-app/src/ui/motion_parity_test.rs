@@ -1,8 +1,7 @@
 //! Acceptance (own UI kit 8a), reference test: our `ui::motion::spring` / `transition` draw what gpui-base's did,
 //! frame by frame, through the paths the app reaches (a run to rest, a retarget mid-flight and back again, a drag with
-//! travel off, a hover reversed mid-fade and reversed again). Kept outside `src` until 8a's build moves it to
-//! `src/ui/motion_parity_test.rs` (allowed by the 8a `kit_boundaries_test` row); the last stage-8 step deletes it,
-//! and `motion_own_test.rs` keeps the numbers.
+//! travel off, a hover reversed mid-fade and reversed again). The 8a `kit_boundaries_test` row allows it; stage 8j
+//! deletes it with gpui-base, and `motion_own_test.rs` keeps the numbers.
 
 use super::motion::{self, Transition};
 use gpui::{Context, IntoElement, Pixels, Render, TestAppContext, VisualTestContext, Window, px};

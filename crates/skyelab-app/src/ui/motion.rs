@@ -3,8 +3,8 @@
 //! tabs, selection, hover and anything that goes away change at once. GPUI has no blur, so where Rex blurs we use
 //! opacity and size only. Reduce Motion ([`follow_reduce_motion`], read at launch and on every window activation) draws every end state.
 
+pub use super::motion_spring::{Spring, Transition, spring, transition};
 use gpui::{BoxShadow, hsla, point, px};
-use gpui_base::{Easing, Spring};
 use std::time::Duration;
 
 /// Rex's pane and sidebar spring: no overshoot, ω ≈ 41 rad/s (response 2π/ω). 93% of the way in 117 ms, at rest by
@@ -82,10 +82,13 @@ pub fn appear_since(
     }
 }
 
-/// [`ease_out_quad`] as a bezier, for gpui-component's tokens.
-pub(super) fn ease_out_quad_bezier() -> Easing {
-    Easing::cubic_bezier(0.25, 0.46, 0.45, 0.94).expect("static ease-out quad is valid")
+/// [`ease_out_quad`] as CSS's bezier (`EASE_OUT_QUAD_POINTS`): the dock handle's pill, and gpui-component's tokens.
+pub fn ease_out_quad_bezier(t: f32) -> f32 {
+    super::motion_spring::cubic_bezier(EASE_OUT_QUAD_POINTS, t)
 }
+
+/// The control points of [`ease_out_quad_bezier`].
+pub const EASE_OUT_QUAD_POINTS: [f32; 4] = [0.25, 0.46, 0.45, 0.94];
 
 /// Last OS-level Reduce Motion reading, combined with Settings → Appearance → Motion by [`apply_reduce_motion`].
 #[derive(Default)]

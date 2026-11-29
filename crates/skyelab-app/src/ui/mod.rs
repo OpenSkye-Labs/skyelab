@@ -36,6 +36,7 @@ mod kbd;
 mod menu;
 mod menu_render;
 pub mod motion;
+mod motion_spring;
 mod popover;
 mod popup_place;
 mod surface;
