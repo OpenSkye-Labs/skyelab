@@ -3,7 +3,7 @@ use gpui::{
     AppContext as _, Context, InteractiveElement as _, IntoElement, Modifiers, ParentElement as _,
     Point, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use gpui_base::test_support::{ElementSnapshot, snapshots};
+use crate::test_support::{ElementSnapshot, snapshots};
 use std::time::Duration;
 
 struct Harness {

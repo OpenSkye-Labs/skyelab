@@ -2,12 +2,12 @@
 //! below the short card, and a press on it is not a press outside the card.
 #![cfg(unix)]
 
+use crate::ui::test_support::snapshots;
 use crate::workspace::layout::ToggleThreadDetails;
 use crate::workspace::threads_test::{fixture, open_workspace, project_thread, setup};
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size,
 };
-use gpui_base::test_support::snapshots;
 
 const URL: &str = "https://github.com/acme/demo/pull/42";
 

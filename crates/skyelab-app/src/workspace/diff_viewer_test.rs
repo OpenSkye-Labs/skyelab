@@ -9,7 +9,7 @@ use gpui::{
     AppContext as _, ClipboardItem, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
     VisualTestContext, accesskit, point, px,
 };
-use gpui_base::test_support::snapshots;
+use crate::ui::test_support::snapshots;
 
 const COPY: &str = if cfg!(target_os = "macos") {
     "cmd-c"
