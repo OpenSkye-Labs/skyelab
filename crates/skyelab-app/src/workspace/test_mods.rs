@@ -450,3 +450,15 @@ mod status_follows_draft_test;
 mod add_project_bound_recent_test;
 #[cfg(test)]
 mod sidebar_preview_test;
+#[cfg(test)]
+mod lineage_child_title_test;
+#[cfg(test)]
+mod lineage_labels_test;
+#[cfg(test)]
+mod details_tick_test;
+#[cfg(test)]
+mod skyelab_tool_rows_test;
+#[cfg(test)]
+mod skyelab_tool_link_test;
+#[cfg(test)]
+mod child_asks_parent_test;

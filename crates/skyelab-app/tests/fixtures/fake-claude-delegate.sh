@@ -3,7 +3,7 @@
 # Stand-in for `claude` that calls SkyeLab's MCP tools (tests and SKYELAB_CLAUDE_BIN). A prompt
 # `mcp:<tool>:<json args>` makes one tools/call through the proxy named in --mcp-config, shown as a
 # tool_use + tool_result pair; `delegate <project id>` is short for a start_thread there (easy to type
-# in /loop-verify-ui; `delegate <project id> hold` starts a child that never finishes), `browse <url>` for a browser_open, `title` for a browser_eval of document.title and `shot` for a browser_screenshot (echoed as text plus a base64 image block, as real claude does), `chart` for an html_render of a small bar chart (`chart cdn`: plus a script from a host off the allowlist), `peek` for an html_preview of it (light), `device <id>` for a device_open and `tap <id>` for a device_tap at 50,100; `hold` never finishes its turn; `usage` reports two usage windows (rate_limit_event); `limit` ends its turn, then reports the account limited; any other prompt gets a short answer. Never contacts a real account.
+# in /loop-verify-ui; `delegate <project id> hold` starts a child that never finishes, `delegate <project id> permit` one that asks to run `make deploy` and waits for the answer), `browse <url>` for a browser_open, `title` for a browser_eval of document.title and `shot` for a browser_screenshot (echoed as text plus a base64 image block, as real claude does), `chart` for an html_render of a small bar chart (`chart cdn`: plus a script from a host off the allowlist), `peek` for an html_preview of it (light), `device <id>` for a device_open and `tap <id>` for a device_tap at 50,100; `hold` never finishes its turn; `permit` asks to run `make deploy` (a can_use_tool control request) and ends its turn once answered; `usage` reports two usage windows (rate_limit_event); `limit` ends its turn, then reports the account limited; any other prompt gets a short answer. Never contacts a real account.
 # A title, commit or PR call (`-p ... --no-session-persistence`) answers as fake-claude.sh does, not with the session.
 case " $* " in *" --no-session-persistence "*) exec sh "$(dirname "$0")/fake-claude.sh" "$@" ;; esac
 head -n 1 "$(dirname "$0")/session.jsonl"
@@ -50,6 +50,12 @@ while IFS= read -r line; do
   case $line in *'"type":"user"'*) ;; *) continue ;; esac
   # A JSON string value: ([^"\\]|\\.)* stops at its closing quote, whatever key comes next.
   case $line in *'"content":"hold"'*) continue ;; esac # stays mid-turn
+  case $line in *'"content":"permit"'*)
+    printf '%s\n' '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make deploy","description":"Deploy the site"},"tool_use_id":"toolu_p"}}'
+    IFS= read -r reply
+    done_turn "deployed"
+    continue ;;
+  esac
   case $line in *'"content":"limit"'*)
     # Claude's order: the refused turn's result first, then the rejected limit.
     done_turn "limit"
@@ -63,8 +69,8 @@ while IFS= read -r line; do
     continue ;;
   esac
   call=$(printf '%s' "$line" | sed -nE 's/.*"content":"mcp:([a-z_]+):(([^"\\]|\\.)*)".*/\1 \2/p')
-  project=$(printf '%s' "$line" | sed -nE 's/.*"content":"delegate ([0-9]+)( hold)?".*/\1/p')
-  child=$(printf '%s' "$line" | sed -nE 's/.*"content":"delegate [0-9]+ hold".*/hold/p')
+  project=$(printf '%s' "$line" | sed -nE 's/.*"content":"delegate ([0-9]+)( hold| permit)?".*/\1/p')
+  child=$(printf '%s' "$line" | sed -nE 's/.*"content":"delegate [0-9]+ (hold|permit)".*/\1/p')
   browse=$(printf '%s' "$line" | sed -nE 's/.*"content":"browse (http[^"\\ ]*)".*/\1/p')
   [ -n "$browse" ] && call="browser_open {\\\"url\\\":\\\"$browse\\\"}"
   case $line in *'"content":"title"'*) call='browser_eval {\"expression\":\"document.title\"}' ;; esac
