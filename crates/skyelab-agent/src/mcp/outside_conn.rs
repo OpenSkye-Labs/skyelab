@@ -88,6 +88,7 @@ fn serve_calls(
     host: &dyn Host,
 ) {
     let live = || inner.has_outside(conn_id) && host.outside_state(id) != OutsideState::Gone;
+    let asked = std::cell::Cell::new(false);
     while let Some(line) = read_line(&mut reader, MAX_LINE) {
         if !live() {
             return; // revoked: the bridge answers from here on
@@ -95,9 +96,8 @@ fn serve_calls(
         if line.trim().is_empty() {
             continue;
         }
-        let Some(answer) = respond(host, id, &line, &|| {
-            live() && host.outside_state(id) == OutsideState::Allowed
-        }) else {
+        let granted = || live() && host.outside_state(id) == OutsideState::Allowed;
+        let Some(answer) = respond(host, id, &line, &granted, &asked) else {
             continue;
         };
         if !live() {
@@ -112,7 +112,14 @@ fn serve_calls(
     }
 }
 
-fn respond(host: &dyn Host, id: &str, line: &str, granted: &dyn Fn() -> bool) -> Option<Value> {
+/// `asked`: this connection already raised its approval prompt (one hello per connection, not one per call).
+fn respond(
+    host: &dyn Host,
+    id: &str,
+    line: &str,
+    granted: &dyn Fn() -> bool,
+    asked: &std::cell::Cell<bool>,
+) -> Option<Value> {
     let Ok(msg) = serde_json::from_str::<Value>(line) else {
         return Some(rpc_error(Value::Null, -32700, "parse error"));
     };
@@ -120,8 +127,13 @@ fn respond(host: &dyn Host, id: &str, line: &str, granted: &dyn Fn() -> bool) ->
         return Some(rpc_error(Value::Null, -32600, "invalid request"));
     };
     let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    let hello = |info: &Value| {
+        if !asked.replace(true) {
+            host.outside_hello(id, info);
+        }
+    };
     if method == "initialize" && host.outside_state(id) == OutsideState::Waiting {
-        host.outside_hello(id, &params["clientInfo"]);
+        hello(&params["clientInfo"]);
     }
     let msg_id = msg.get("id")?.clone();
     let result = match method {
@@ -143,12 +155,13 @@ fn respond(host: &dyn Host, id: &str, line: &str, granted: &dyn Fn() -> bool) ->
         "tools/call" => {
             let name = params["name"].as_str().unwrap_or_default();
             let logged: String = name.chars().take(64).collect();
+            let _span = tracing::info_span!("mcp.tool", tool = %logged, outside = true).entered();
             let started = std::time::Instant::now();
             let answer = match host.outside_state(id) {
                 OutsideState::Allowed => outside::parse(name, &params["arguments"])
                     .and_then(|tool| host.call_outside(id, tool, granted)),
                 OutsideState::Waiting => {
-                    host.outside_hello(id, &Value::Null);
+                    hello(&Value::Null);
                     Err(WAITING.to_owned())
                 }
                 OutsideState::Gone => Err(GONE.to_owned()),

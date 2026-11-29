@@ -96,8 +96,8 @@ fn tool_count(store: &super::SharedStore, thread: i64) -> usize {
         .count()
 }
 
-/// Has `thread`'s own agent make `call`: the outside thread through the client's `send_message`, its child from
-/// its tab (the user's prompt, the agent's call). Returns the send's own outcome.
+/// Has `thread`'s own agent make `call`: the outside thread through the client's `send_message` (returns that
+/// send's outcome), its child from its tab (always `(false, "")`: a tab send has no answer of its own).
 fn drive_call(
     o: &super::outside_harness::Outside,
     bridge: &mut super::outside_harness::Bridge,

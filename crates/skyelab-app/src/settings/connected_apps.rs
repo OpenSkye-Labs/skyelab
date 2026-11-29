@@ -57,7 +57,11 @@ impl Settings {
                 .gap_3()
                 .child(widgets::label(
                     &format!("{} · {}", c.name, c.account),
-                    &format!("Connected {} · {}", ui::ago(now_ms(), c.created_ms), c.id),
+                    &format!(
+                        "Connected {} · {}",
+                        ui::ago(ui::now_ms(), c.created_ms),
+                        c.id
+                    ),
                     cx,
                 ))
                 .child(ui::Pill::new(badge).color(color))
@@ -94,10 +98,4 @@ impl Settings {
             .children(error.map(|e| div().text_color(cx.theme().danger).child(e)))
             .into_any_element()
     }
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
 }

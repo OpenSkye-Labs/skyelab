@@ -34,7 +34,8 @@ impl AppHost {
         }
     }
 
-    /// Whether `thread` or an ancestor was started by an outside app.
+    /// Whether `thread` or an ancestor was started by an outside app; also true when its rows can't be read or the
+    /// chain is broken (the smaller tool set is the safe side).
     pub(super) fn outside_rooted(&self, thread: i64) -> bool {
         let mut at = Some(thread);
         for _ in 0..MAX_CHAIN {

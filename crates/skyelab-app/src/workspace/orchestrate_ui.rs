@@ -355,8 +355,8 @@ pub(super) fn row_result(view: &ThreadView) -> Option<Result<i64, String>> {
             Some(e)
                 if e.contains("running children")
                     || e.contains("working here")
-                    || e.contains("threads working")
-                    || e.contains("no longer allows this app") =>
+                    || e.contains(super::child_slots::OUTSIDE_CAP)
+                    || e.contains(super::outside_mcp::REVOKED) =>
             {
                 e.to_string()
             }

@@ -191,7 +191,8 @@ fn close_prompt(id: &str, cx: &mut App) {
 /// The Connect dialog: pick the app and its one account, then copy the config it shows.
 pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
     cx.set_global(JustConnected(None));
-    let picked = std::rc::Rc::new(std::cell::Cell::new((0usize, 0usize)));
+    // No account is picked for the user: the one an app may use is their choice.
+    let picked = std::rc::Rc::new(std::cell::Cell::new((0usize, None::<usize>)));
     ui::open_dialog(window, cx, move |dialog, _, cx| {
         let accounts = configured_accounts(cx);
         let muted = cx.theme().muted_foreground;
@@ -225,29 +226,30 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                         SegmentedControl::new("outside-account")
                             .accessibility_label("Account")
                             .items(accounts.iter().map(|(_, label)| label.clone()))
-                            .selected(Some(account_ix.min(accounts.len() - 1)))
+                            .selected(account_ix)
                             .on_click(move |ix, window, _| {
-                                set_account.set((set_account.get().0, *ix));
+                                set_account.set((set_account.get().0, Some(*ix)));
                                 window.refresh();
                             }),
                     )
                     .into_any_element()
             }
         };
-        let footer = match (
-            &made,
-            accounts.get(account_ix.min(accounts.len().saturating_sub(1))),
-        ) {
-            (None, Some((account, _))) => ui::dialog_footer()
+        let chosen = account_ix
+            .and_then(|ix| accounts.get(ix))
+            .map(|(id, _)| id.clone());
+        let footer = match &made {
+            None if !accounts.is_empty() => ui::dialog_footer()
                 .child(ui::dialog_cancel("outside-connect-cancel"))
                 .child(
                     Button::new("outside-connect-create")
                         .primary()
                         .small()
                         .label("Connect")
+                        .disabled(chosen.is_none())
                         .on_click(dispatch(Box::new(ConnectOutsideApp {
                             kind: Kind::ALL[kind_ix],
-                            account: account.clone(),
+                            account: chosen.unwrap_or_default(),
                         }))),
                 ),
             _ => ui::dialog_footer().child(
@@ -316,5 +318,12 @@ fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
             "It holds no secret: SkyeLab keeps this app's token itself. When the app first connects, SkyeLab asks you \
              to allow it.",
         ))
+        .when(kind != Kind::Other, |d| {
+            let tool = if kind == Kind::Codex { "codex" } else { "claude" };
+            d.child(div().text_color(theme.muted_foreground).child(format!(
+                "Connected this app for {account} before? Remove the old entry first: {tool} mcp remove {}",
+                clients::shell_word(&server)
+            )))
+        })
         .into_any_element()
 }

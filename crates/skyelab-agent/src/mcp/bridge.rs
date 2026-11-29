@@ -5,7 +5,7 @@
 
 use super::outside_conn::GONE as REVOKED;
 use super::proxy::pump;
-use super::server::ENDPOINT;
+use super::server::{ENDPOINT, MAX_LINE, PROTOCOL_VERSIONS};
 use super::{outside, transport};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
@@ -14,6 +14,9 @@ use std::io::{BufRead as _, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+/// This bridge doesn't connect again later, so the fix includes restarting it.
+const NOT_RUNNING: &str = "SkyeLab isn't running on this machine. Start SkyeLab, then restart this MCP server in \
+    your app (it doesn't reconnect). If it still fails, check the app in SkyeLab: Settings → Connected apps.";
 const FIX: &str =
     "In SkyeLab, open Settings → Connected apps → Connect an app and use the config it shows.";
 /// What every call gets once SkyeLab's end closed.
@@ -78,24 +81,22 @@ fn connect(runs: &Path, data: &Path, client: Option<&str>) -> Result<Connected, 
             Err(e) => last = Some(e),
         }
     }
-    Err(last.unwrap_or_else(|| {
-        "SkyeLab isn't running on this machine. Start it, then call again.".into()
-    }))
+    Err(last.unwrap_or_else(|| NOT_RUNNING.into()))
 }
 
 /// Proof, then the token, then the status line.
 fn handshake(socket: &Path, id: &str, token: &str) -> Result<Connected, String> {
-    const NO_ANSWER: &str = "SkyeLab isn't running on this machine (its socket didn't answer). Start it, then call again.";
-    let fail = |_: std::io::Error| NO_ANSWER.to_owned();
+    let fail = |_: std::io::Error| NOT_RUNNING.to_owned();
     let stream = transport::connect(socket).map_err(fail)?;
     let _ = stream.set_read_timeout(Some(REPLY_TIMEOUT));
     let mut writer = stream.try_clone().map_err(fail)?;
     let mut reader = BufReader::new(stream.try_clone().map_err(fail)?);
     let nonce = clients::nonce().map_err(|e| format!("{e:#}"))?;
     writeln!(writer, "outside {id} {nonce}").map_err(fail)?;
-    let line = reply(&mut reader).ok_or_else(|| NO_ANSWER.to_owned())?;
+    let line = reply(&mut reader).ok_or_else(|| NOT_RUNNING.to_owned())?;
     if line == "unknown" {
-        return Ok((stream, Some(REVOKED.into())));
+        // Not authenticated yet: another candidate may be our SkyeLab.
+        return Err(REVOKED.into());
     }
     let proof = line.strip_prefix("proof ").unwrap_or_default();
     // A server that can't prove it keeps our hash is not our SkyeLab: it never sees the token.
@@ -106,7 +107,7 @@ fn handshake(socket: &Path, id: &str, token: &str) -> Result<Connected, String> 
         );
     }
     writeln!(writer, "{token}").map_err(fail)?;
-    let status = reply(&mut reader).ok_or_else(|| NO_ANSWER.to_owned())?;
+    let status = reply(&mut reader).ok_or_else(|| NOT_RUNNING.to_owned())?;
     let _ = stream.set_read_timeout(None);
     match status.as_str() {
         "ok" | "waiting" => Ok((stream, None)),
@@ -141,7 +142,8 @@ impl Owner {
         }
     }
 
-    /// `meta` is a private file or dir of ours: owned by us, with no group or other bits.
+    /// `meta` is owned by us with exactly `mode` (unix). Windows has no such check here: the data dir's inherited ACL
+    /// and the proof handshake protect the endpoint there.
     fn private(&self, meta: &std::fs::Metadata, mode: u32) -> bool {
         #[cfg(unix)]
         {
@@ -171,8 +173,8 @@ fn candidates(runs: &Path, owner: &Owner) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The address in `run`'s endpoint file: a regular file of ours, 0600, naming a socket in `run` or in the short
-/// private dir SkyeLab makes for a long path (unix), or this run's pipe (Windows).
+/// The address in `run`'s endpoint file: a regular file (not a link), of ours and 0600 on unix, naming a socket in
+/// `run` or in a private `skyelab-*` dir of ours (unix), or this run's pipe (Windows).
 fn endpoint(run: &Path, pid: u32, owner: &Owner) -> Option<PathBuf> {
     let file = run.join(ENDPOINT);
     let meta = std::fs::symlink_metadata(&file).ok()?;
@@ -194,39 +196,57 @@ fn endpoint(run: &Path, pid: u32, owner: &Owner) -> Option<PathBuf> {
     ours.then_some(address)
 }
 
-/// Answers MCP with `why` on every call until `input` ends: no SkyeLab to talk to.
+/// Answers MCP with `why` on every call until `input` ends: the bridge has no SkyeLab connection to pass it to.
 fn serve_alone(why: String, input: impl Read, mut output: impl Write) -> Result<()> {
-    for line in BufReader::new(input).lines() {
-        let Ok(msg) = serde_json::from_str::<Value>(&line.context("reading from the app")?) else {
+    let mut input = BufReader::new(input);
+    loop {
+        let mut line = Vec::new();
+        let n = input
+            .by_ref()
+            .take(MAX_LINE + 1)
+            .read_until(b'\n', &mut line)
+            .context("reading from the app")?;
+        if n == 0 {
+            return Ok(());
+        }
+        if n as u64 > MAX_LINE {
+            anyhow::bail!("the app sent a line over {MAX_LINE} bytes");
+        }
+        let Ok(msg) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
         let (Some(id), Some(method)) = (msg.get("id"), msg.get("method").and_then(Value::as_str))
         else {
-            continue; // a notification
+            continue; // a notification or a response: nothing to answer
         };
-        let result = match method {
-            "initialize" => json!({
-                "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
-                "capabilities": {"tools": {"listChanged": false}},
-                "serverInfo": {"name": "skyelab", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": outside::INSTRUCTIONS,
-            }),
-            "ping" => json!({}),
-            "tools/list" => json!({"tools": outside::list()}),
-            "tools/call" => json!({"content": [{"type": "text", "text": why}], "isError": true}),
+        let answer = match method {
+            "initialize" => {
+                let asked = msg["params"]["protocolVersion"]
+                    .as_str()
+                    .unwrap_or_default();
+                let version = PROTOCOL_VERSIONS
+                    .iter()
+                    .find(|v| **v == asked)
+                    .unwrap_or(&PROTOCOL_VERSIONS[0]);
+                json!({"jsonrpc": "2.0", "id": id, "result": {
+                    "protocolVersion": version,
+                    "capabilities": {"tools": {"listChanged": false}},
+                    "serverInfo": {"name": "skyelab", "version": env!("CARGO_PKG_VERSION")},
+                    "instructions": outside::INSTRUCTIONS,
+                }})
+            }
+            "ping" => json!({"jsonrpc": "2.0", "id": id, "result": {}}),
+            "tools/list" => {
+                json!({"jsonrpc": "2.0", "id": id, "result": {"tools": outside::list()}})
+            }
+            "tools/call" => json!({"jsonrpc": "2.0", "id": id,
+                "result": {"content": [{"type": "text", "text": why}], "isError": true}}),
             _ => {
-                let answer = json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "method not found"}});
-                writeln!(output, "{answer}").and_then(|()| output.flush())?;
-                continue;
+                json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "method not found"}})
             }
         };
-        writeln!(
-            output,
-            "{}",
-            json!({"jsonrpc": "2.0", "id": id, "result": result})
-        )
-        .and_then(|()| output.flush())
-        .context("writing to the app")?;
+        writeln!(output, "{answer}")
+            .and_then(|()| output.flush())
+            .context("writing to the app")?;
     }
-    Ok(())
 }

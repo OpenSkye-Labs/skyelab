@@ -124,7 +124,11 @@ pub fn run() {
         .nth(1)
         .is_some_and(|a| a == MCP_BRIDGE_ARG)
     {
-        let rest: Vec<String> = std::env::args().skip(2).collect();
+        // A non-UTF-8 argument reads as no valid --client, never a panic.
+        let rest: Vec<String> = std::env::args_os()
+            .skip(2)
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
         if let Err(e) = skyelab_agent::mcp::bridge::bridge_main(&rest) {
             eprintln!("skyelab mcp: {e:#}");
             std::process::exit(1);

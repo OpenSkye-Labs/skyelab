@@ -164,5 +164,7 @@ these differences: no HTTP port, one account per client, only threads the client
   so it holds after a resume).
 - **In-app agents never load the bridge.** An account MCP server whose command is a `skyelab` binary run with `mcp`
   is left out of Claude's `--mcp-config` merge (user scope and plugins) and switched off for Codex with
-  `mcp_servers.<name>.enabled=false`; a Codex name that isn't plain `[A-Za-z0-9_-]` refuses the launch (Codex splits
-  override keys on `.`).
+  `mcp_servers.<name>.enabled=false` on every launch, side chats (no grant) included; one named `skyelab` is instead
+  replaced by SkyeLab's own entry when the launch has a grant. A Codex name that isn't plain `[A-Za-z0-9_-]` refuses
+  the launch (Codex splits override keys on `.`). The Connect snippet quotes the binary path and keeps the server
+  name (`skyelab-<account>`) to `[A-Za-z0-9_-]`.

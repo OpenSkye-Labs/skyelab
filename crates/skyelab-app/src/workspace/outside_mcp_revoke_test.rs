@@ -51,15 +51,14 @@ fn revoke_cuts_the_client_and_its_queued_start(cx: &mut TestAppContext) {
     assert!(rows.is_empty(), "a row was made after the revoke");
 
     // The same live bridge, and a new one, are refused with the revoked text; the token file is gone.
+    // The live bridge's connection was cut: it answers itself with the closed-connection text.
     let (err, text) = bridge.call_in(cx, "list_projects", json!({}));
-    assert!(err && text.contains("revoked"), "{text}");
+    assert!(err && text.contains("SkyeLab closed this connection"), "{text}");
     assert!(!token_file.exists(), "revoke deletes the token file");
+    // A new bridge for that client has no token to send.
     let mut again = o.bridge(Some(&id));
     let (err, text) = again.call_in(cx, "list_projects", json!({}));
-    assert!(
-        err && (text.contains("revoked") || text.contains("Connected apps")),
-        "{text}"
-    );
+    assert!(err && text.contains("no token for this app"), "{text}");
 }
 
 #[gpui::test]

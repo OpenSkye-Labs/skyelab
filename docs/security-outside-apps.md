@@ -43,3 +43,23 @@ The same list as the change that added them:
   per-client project list, an Install button for the skill, a per-call activity log, the connecting process's
   pid/executable on the approval dialog, a read-only level (useless while a client only reaches threads it started),
   events/webhooks.
+
+## Also known (from review)
+
+- A bridge that hangs up doesn't cancel the call it had in flight: a `wait_thread` runs to its 45 s limit, and a start
+  or send already handed to the UI thread still runs, as for in-app callers.
+- A follow-up queued behind a running turn, or an interrupt or stop queued before a rebind, is still delivered after
+  a revoke, a rebind or a switch to Full access, as in-app delegation's are.
+- A local child whose outside-started parent thread was deleted no longer counts as outside-rooted (its parent link
+  is gone), so its next session gets the full tool set.
+- Reads (`list_projects`, `thread_status`, `read_thread`, `list_threads`) check against the app's copy of
+  accounts.toml, refreshed when Settings saves it or the file changes, not a fresh read per call. Starts re-read it.
+- In-app agents skip an account MCP server only when its command is the `skyelab` binary run with `mcp`; a wrapper
+  (`env skyelab mcp …`, `sh -c "…"`) isn't recognized.
+- A bridge started before SkyeLab answers "SkyeLab isn't running" until the MCP server is restarted; it doesn't
+  reconnect.
+- A retried `start_thread` with the same `request_id` after its project was rebound answers with the thread it
+  already started (which the client then can't reach).
+- Unverified against the real Claude Code: whether `deniedMcpServers` matches a plugin server by its
+  `plugin:<plugin>:<server>` name, and whether a local-scope (`projects.*`) entry loads under `--setting-sources user`.
+

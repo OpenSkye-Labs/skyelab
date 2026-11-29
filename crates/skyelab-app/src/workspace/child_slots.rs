@@ -90,18 +90,21 @@ pub(super) fn busy(store: &Store, parent: i64, except: Option<i64>) -> Result<us
     Ok(local + remote)
 }
 
-/// The caps for apps outside SkyeLab, in their words: 4 busy threads per app, 8 across all of them.
+/// What every outside cap refusal says, so the start's answer passes it on (`orchestrate_ui::row_result`).
+pub(super) const OUTSIDE_CAP: &str = "threads working";
+
+/// The caps for apps outside SkyeLab, in their words: busy threads per app, and across all of them.
 fn outside_caps(mine: usize, all: usize) -> Result<()> {
     use skyelab_core::delegation::MAX_CHILDREN;
     use skyelab_core::delegation_remote::MAX_PER_ORIGIN;
     if mine >= MAX_CHILDREN {
         return Err(anyhow!(
-            "this app already has {mine} threads working in SkyeLab (max {MAX_CHILDREN}); wait for one to finish"
+            "this app already has {mine} {OUTSIDE_CAP} in SkyeLab (max {MAX_CHILDREN}); wait for one to finish"
         ));
     }
     if all >= MAX_PER_ORIGIN {
         return Err(anyhow!(
-            "apps outside SkyeLab already have {all} threads working (max {MAX_PER_ORIGIN}); wait for one to finish"
+            "apps outside SkyeLab already have {all} {OUTSIDE_CAP} (max {MAX_PER_ORIGIN}); wait for one to finish"
         ));
     }
     Ok(())

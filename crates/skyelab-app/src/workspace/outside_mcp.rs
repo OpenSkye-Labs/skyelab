@@ -142,6 +142,9 @@ impl Workspace {
         let (saved, out) = AppSettings::update(&live.settings, |s| change(&mut s.outside))
             .map_err(|e| format!("{e:#}"))?;
         let out = out.map_err(|e| format!("{e:#}"))?;
+        // Under the store lock, which a start's row save holds across its `claim_outside` check and the insert: a
+        // revoke lands wholly before that check or wholly after the row exists.
+        let _store = lock(&self.backend.store).map_err(|e| format!("{e:#}"))?;
         *lock_clients(&live.clients) = saved.outside;
         Ok(out)
     }
@@ -163,7 +166,7 @@ impl Workspace {
         {
             return Err(format!("there is no account '{account}'"));
         }
-        let now = chrono_ms();
+        let now = crate::ui::now_ms();
         let client =
             clients::make(&live.data, name, kind, account, now).map_err(|e| format!("{e:#}"))?;
         let id = client.id.clone();
@@ -211,7 +214,14 @@ impl Workspace {
         let Ok(live) = self.outside_live(cx) else {
             return;
         };
-        let accounts = self.saved_config(cx).accounts;
+        // Only from a file that loaded: a typo while editing it must not delete every connection.
+        let Some(Ok(config)) = cx
+            .try_global::<super::AccountsFile>()
+            .map(|f| skyelab_core::AccountsConfig::load(&f.0))
+        else {
+            return;
+        };
+        let accounts = config.accounts;
         if let Ok(gone) = self.save_outside(&live, |s| Ok(s.prune(&accounts))) {
             for c in gone {
                 clients::remove_token(&live.data, &c.id);
@@ -525,10 +535,4 @@ impl Workspace {
             });
         }
     }
-}
-
-fn chrono_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
 }

@@ -46,7 +46,8 @@ impl Inner {
         self.outside.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Registers an outside connection for `client`, unless it or everyone is at the cap.
+    /// Registers an outside connection for `client`. `None` (answered as `busy`) at the cap, or when the connection
+    /// can't be cloned.
     pub(super) fn add_outside(&self, client: &str, conn: &Conn) -> Option<u64> {
         use super::outside_conn::{MAX_PER_CLIENT, MAX_TOTAL};
         let mut live = self.outside();
