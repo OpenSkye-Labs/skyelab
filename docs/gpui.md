@@ -104,6 +104,7 @@ See [gpui/accessibility.md](gpui/accessibility.md).
 How kit components, windows and dialogs are built: [gpui/kit.md](gpui/kit.md).
 Text fields and text areas (ours, the composer's too: inline tokens, read-only, paste hook; the code editor is gpui-component's until 6d): [gpui/text-input.md](gpui/text-input.md).
 Virtualized lists (selection, row heights): [gpui/lists.md](gpui/lists.md).
+Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection.md](gpui/selection.md).
 
 ## Testing
 

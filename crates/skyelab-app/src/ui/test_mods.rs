@@ -242,3 +242,59 @@ mod scrollbar_renders_test;
 mod scrollbar_reference;
 #[cfg(test)]
 mod scrollbar_motion_test;
+#[cfg(test)]
+mod selection_rig;
+#[cfg(test)]
+mod selection_one_test;
+#[cfg(test)]
+mod selection_cross_drag_test;
+#[cfg(test)]
+mod selection_parity_test;
+#[cfg(test)]
+mod selection_suppress_test;
+#[cfg(test)]
+mod selection_keep_test;
+#[cfg(test)]
+mod selection_dialog_test;
+#[cfg(test)]
+mod selection_scope_test;
+#[cfg(all(test, target_os = "macos"))]
+mod selection_ctrl_c_review_test;
+#[cfg(test)]
+mod selection_focus_bindings_review_test;
+#[cfg(test)]
+mod selection_root_focus_review_test;
+#[cfg(test)]
+mod selection_their_suppress_test;
+#[cfg(test)]
+mod code_editor_cursors;
+#[cfg(test)]
+mod code_editor_cursor_steps;
+#[cfg(test)]
+mod code_editor_cursors_add_test;
+#[cfg(test)]
+mod code_editor_cursors_paint_test;
+#[cfg(test)]
+mod code_editor_cursors_move_test;
+#[cfg(test)]
+mod code_editor_cursors_keys_test;
+#[cfg(test)]
+mod code_editor_cursors_copy_test;
+#[cfg(test)]
+mod code_editor_cursors_ime_test;
+#[cfg(test)]
+mod code_editor_cursors_interim_test;
+#[cfg(test)]
+mod code_editor_cursors_a11y_test;
+#[cfg(test)]
+mod text_input_cursors_off_test;
+#[cfg(test)]
+mod code_editor_cursors_mouse_test;
+#[cfg(test)]
+mod code_editor_cursors_pointer_test;
+#[cfg(test)]
+mod code_editor_cursors_crlf_test;
+#[cfg(test)]
+mod code_editor_cursors_wrap_down_test;
+#[cfg(test)]
+mod code_editor_cursors_offview_home_test;

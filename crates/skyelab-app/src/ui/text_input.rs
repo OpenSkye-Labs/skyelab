@@ -383,6 +383,13 @@ impl TextInput {
     /// The element, before test support wraps it.
     pub(super) fn element(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         self.sync_code(cx);
+        #[cfg(test)]
+        {
+            let pointer = self.pointer(window);
+            if let Some(code) = self.code.as_mut() {
+                code.pointer = pointer;
+            }
+        }
         let disabled = self.is_disabled();
         let exposed = window.is_a11y_active() || cfg!(test);
         let runs = window
@@ -422,7 +429,10 @@ impl TextInput {
                 d.on_a11y_action(AccessibleAction::Focus, move |_, window, cx| {
                     focus.update(cx, |this, cx| this.focus(window, cx));
                 })
-                .cursor_text()
+                .cursor(self.pointer(window))
+            })
+            .when(self.is_code() && !disabled, |d| {
+                d.on_modifiers_changed(cx.listener(|_, _, _, cx| cx.notify()))
             })
             .when(self.is_editable(), |d| {
                 let set = cx.entity();
@@ -461,13 +471,14 @@ impl TextInput {
         };
         let el = text_input_keys::on_actions(el, self.is_editable(), !disabled, cx);
         let el = match &self.area {
-            Some(area) if self.code.is_some() => {
-                super::code_keys::on_actions(super::text_area_keys::on_actions(el, cx), cx)
-                    .child(super::code_element::CodeElement::new(cx.entity()))
-                    .when(area.scroll.overflows(), |d| {
-                        d.child(super::Scrollbar::vertical(&area.scroll))
-                    })
-            }
+            Some(area) if self.code.is_some() => super::code_cursors::on_actions(
+                super::code_keys::on_actions(super::text_area_keys::on_actions(el, cx), cx),
+                cx,
+            )
+            .child(super::code_element::CodeElement::new(cx.entity()))
+            .when(area.scroll.overflows(), |d| {
+                d.child(super::Scrollbar::vertical(&area.scroll))
+            }),
             Some(area) => super::text_area_keys::on_actions(el, cx)
                 .child(TextAreaElement::new(cx.entity()))
                 .when(area.scroll.overflows(), |d| {

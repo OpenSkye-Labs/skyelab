@@ -52,6 +52,10 @@ impl Ascii {
             .then_some(advances[0]);
         Self { advances, mono }
     }
+
+    pub(super) fn space(&self) -> Pixels {
+        self.advances[0]
+    }
 }
 
 /// Widths by summing advances for printable ASCII (a monospace font's shaping adds them up), by shaping otherwise.
@@ -278,6 +282,26 @@ impl Element for CodeElement {
                 active,
             };
             let mut painted = layout_painted(&code, &lines, frame, text, &row_style, window);
+            let shows = input.focus.is_focused(window) || input.menu.is_some();
+            let fills = super::code_paint::selection_fills(&input.buffer, shows, &lines, window);
+            #[cfg(test)]
+            {
+                code.fills = (fills.iter())
+                    .filter_map(|b| b.iter().copied().reduce(|u, b| u.union(&b)))
+                    .collect();
+            }
+            painted.fills = fills.into_iter().flatten().collect();
+            if let Some(caret) = lines.caret {
+                // Extra carets off the built rows are not drawn (theirs skips those far outside the view).
+                painted.extra_carets = (input.buffer.extras().iter())
+                    .filter(|s| lines.holds(s.head))
+                    .map(|s| {
+                        let at = lines.place(s.head, false);
+                        let top = at.y + (line_height - caret.size.height) / 2.;
+                        Bounds::new(point(at.x, top), caret.size)
+                    })
+                    .collect();
+            }
             painted.gutter = super::code_gutter::layout(
                 &code,
                 &lines,

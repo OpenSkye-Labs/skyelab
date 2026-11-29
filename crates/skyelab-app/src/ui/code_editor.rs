@@ -31,6 +31,14 @@ pub(super) struct Code {
     pub view_start: usize,
     /// A place to bring into view on the next frame (a find step).
     pub reveal: Option<usize>,
+    /// Where an Alt press started a column block: its offset and the columns past its line's end.
+    pub column: Option<(usize, usize)>,
+    /// The pointer the last frame chose.
+    #[cfg(test)]
+    pub pointer: gpui::CursorStyle,
+    /// Each selection's painted fill box in the last frame.
+    #[cfg(test)]
+    pub fills: Vec<gpui::Bounds<gpui::Pixels>>,
 }
 
 /// The find matches: ASCII case folded, as gpui-component's matcher.

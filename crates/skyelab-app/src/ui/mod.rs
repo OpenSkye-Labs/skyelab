@@ -24,6 +24,7 @@ pub fn cached_view(
 }
 mod button;
 mod choice;
+mod code_cursors;
 mod code_editor;
 mod code_element;
 mod code_fold;
@@ -54,6 +55,7 @@ mod scroll_bounce;
 mod scrollbar;
 mod scrollbar_input;
 mod scrollbar_motion;
+pub mod selection;
 mod surface;
 pub mod syntax;
 mod tab_list;
@@ -61,6 +63,7 @@ mod text_area;
 mod text_area_element;
 mod text_area_keys;
 mod text_area_tokens;
+mod text_cursors;
 mod text_edit;
 mod text_field;
 mod text_input;
@@ -99,6 +102,7 @@ pub use dialog::{
 };
 pub fn bind_keys(cx: &mut gpui::App) {
     dialog_layer::bind_keys(cx);
+    selection::bind_keys(cx);
     command_list::bind_keys(cx);
     menu::bind_keys(cx);
     popover::bind_keys(cx);

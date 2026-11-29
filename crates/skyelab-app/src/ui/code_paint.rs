@@ -6,6 +6,7 @@ use super::code_editor::Code;
 use super::code_element::{FOLD_LANE, NUMBER_GAP, TAB_SIZE, next_stop};
 use super::text_area::{Lines, Piece};
 use super::text_area_element::{plain, shape};
+use super::text_edit::Buffer;
 use super::{HighlightTheme, TextInput, Theme};
 use gpui::{
     App, Bounds, Entity, Font, Hsla, PathBuilder, Pixels, Point, ShapedLine, TextAlign, TextRun,
@@ -36,6 +37,10 @@ pub(super) struct Painted {
     guide_color: Hsla,
     numbers: Vec<(Point<Pixels>, ShapedLine)>,
     matches: Vec<(Bounds<Pixels>, bool)>,
+    /// Every selection's row boxes.
+    pub fills: Vec<Bounds<Pixels>>,
+    /// The primary's caret is `Lines::caret`.
+    pub extra_carets: Vec<Bounds<Pixels>>,
     pub gutter: super::code_gutter::Gutter,
 }
 
@@ -237,6 +242,23 @@ pub(super) fn layout_painted(
     painted
 }
 
+/// Each selection's row boxes, the primary's first, when the editor shows them (`shows`: focused or its menu open;
+/// the window active, no composition).
+pub(super) fn selection_fills(
+    buffer: &Buffer,
+    shows: bool,
+    lines: &Lines,
+    window: &Window,
+) -> Vec<Vec<Bounds<Pixels>>> {
+    if !(window.is_window_active() && shows && buffer.marked().is_none()) {
+        return Vec::new();
+    }
+    (buffer.ranges().iter())
+        .map(|r| lines.row_boxes(r))
+        .filter(|boxes| !boxes.is_empty())
+        .collect()
+}
+
 fn fill_path(b: Bounds<Pixels>, color: Hsla, window: &mut Window) {
     let mut path = PathBuilder::fill();
     path.move_to(b.origin);
@@ -259,7 +281,7 @@ pub(super) fn paint(
     use super::ActiveTheme as _;
     let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
     let active = window.is_window_active();
-    let (texts, selection, caret, lh) = {
+    let (texts, caret, lh) = {
         let input = input.read(cx);
         let Some(lines) = input.area.as_ref().and_then(|a| a.lines.as_ref()) else {
             return;
@@ -276,15 +298,12 @@ pub(super) fn paint(
                 Some((at, p.line.clone()?))
             }));
         }
-        let selected = input.buffer.range();
-        let shows = input.focus.is_focused(window) || input.menu.is_some();
-        let selection =
-            match active && shows && !selected.is_empty() && input.buffer.marked().is_none() {
-                true => lines.row_boxes(&selected),
-                false => Vec::new(),
-            };
         let caret = lines.caret.filter(|_| active && input.blink.visible);
-        (texts, selection, caret, lh)
+        (texts, caret, lh)
+    };
+    let extra_carets: &[Bounds<Pixels>] = match caret {
+        Some(_) => &painted.extra_carets,
+        None => &[],
     };
     window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
         if let Some((b, color)) = painted.active {
@@ -305,14 +324,14 @@ pub(super) fn paint(
                 }
             }
         }
-        for b in selection {
-            fill_path(b, selection_color, window);
+        for b in &painted.fills {
+            fill_path(*b, selection_color, window);
         }
         for (at, line) in texts.iter().chain(&painted.numbers) {
             _ = line.paint(*at, lh, TextAlign::Left, None, window, cx);
         }
-        if let Some(mut caret) = caret {
-            let scale = window.scale_factor();
+        let scale = window.scale_factor();
+        for mut caret in caret.into_iter().chain(extra_carets.iter().copied()) {
             caret.origin.x = (caret.origin.x * scale).round() / scale;
             window.paint_quad(fill(caret, caret_color));
         }

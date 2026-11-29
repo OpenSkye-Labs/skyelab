@@ -9,7 +9,7 @@ mod code;
 #[path = "gallery_sections.rs"]
 mod sections;
 use super::A11yScrollArea as _;
-use sections::{badges, buttons, command_rows, section, toasts};
+use sections::{badges, buttons, command_rows, section, selectable_text, toasts};
 
 use super::{
     Button, Card, Checkbox, Divider, EmptyState, SECTION, SegmentedControl, Size, SkyeIcon, Switch,
@@ -369,6 +369,7 @@ impl Render for UiGallery {
                     .child(section("Switch and checkbox", toggles))
                     .child(section("Segmented control and tabs", choices))
                     .child(section("Text field", fields))
+                    .child(section("Selectable text", selectable_text()))
                     .child(section("Text area with chips", self.chips_sample(cx)))
                     .child(section("Code editor", self.code_sample(cx)))
                     .child(section("Card, divider, empty state", surfaces))
