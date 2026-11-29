@@ -7,11 +7,11 @@ use super::ActiveTheme as _;
 use super::code_layout::Measure;
 use super::code_paint::{Frame, Painted, RowStyle, layout_painted, row_pieces};
 use super::text_area::{Lines, RIGHT_MARGIN, Row};
+use super::text_area_element::{plain, shape};
 use super::text_input::TextInput;
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, Font, GlobalElementId,
-    InspectorElementId, LayoutId, Pixels, SharedString, Style, TextRun, Window, point, px,
-    relative, size,
+    InspectorElementId, LayoutId, Pixels, Style, Window, point, px, relative, size,
 };
 use std::ops::Range;
 
@@ -31,27 +31,6 @@ pub(super) fn next_stop(x: Pixels, stop: Pixels) -> Pixels {
         return x;
     }
     stop * ((x / stop).floor() + 1.)
-}
-
-pub(super) fn shape(
-    text: &str,
-    size: Pixels,
-    runs: &[TextRun],
-    window: &mut Window,
-) -> gpui::ShapedLine {
-    let s: SharedString = text.to_owned().into();
-    window.text_system().shape_line(s, size, runs, None)
-}
-
-pub(super) fn plain(len: usize, font: &Font) -> TextRun {
-    TextRun {
-        len,
-        font: font.clone(),
-        color: gpui::Hsla::default(),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    }
 }
 
 /// The advance of each printable ASCII character in a font, and the one they all share in a monospace font.
@@ -102,7 +81,7 @@ impl Measure for Widths<'_> {
             if i > 0 {
                 x = next_stop(x, self.stop);
             }
-            if seg.bytes().all(|b| printable(&b)) {
+            if self.ascii.mono.is_some() && seg.bytes().all(|b| printable(&b)) {
                 x += seg
                     .bytes()
                     .map(|b| self.ascii.advances[(b - 0x20) as usize])

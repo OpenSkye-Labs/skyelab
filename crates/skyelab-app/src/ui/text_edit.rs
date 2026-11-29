@@ -10,7 +10,7 @@ pub(super) const MAX_INSERT: usize = 64 * 1024;
 /// A code editor's insert cap: the file preview's own (`MAX_TEXT_BYTES`), since it builds only the rows in view.
 pub(super) const MAX_CODE_INSERT: usize = skyelab_core::files::MAX_TEXT_BYTES as usize;
 const MAX_STEPS: usize = 1000;
-/// The most text the undo history holds; the oldest steps go first.
+/// The text the undo history holds before its oldest steps go (the newest step stays, however big).
 const MAX_UNDO_BYTES: usize = 64 << 20;
 /// Changes kept for views that catch up with the text (a code editor's line map and colors).
 const MAX_CHANGES: usize = 256;
@@ -204,7 +204,8 @@ impl Buffer {
         self.version
     }
 
-    /// The changes after `version`, oldest first; `None` when they are no longer all known (new text was set).
+    /// The changes after `version`, oldest first; `None` when they are no longer all known (new text was set, or
+    /// more changes passed than the log keeps).
     pub(super) fn changes_since(&self, version: u64) -> Option<Vec<Change>> {
         let after: Vec<Change> = self
             .changes
@@ -472,6 +473,13 @@ impl Buffer {
     pub(super) fn unmark(&mut self) {
         self.marked = None;
         self.joinable = false;
+    }
+
+    /// The selection the last undo step leaves on redo, when its edit set one of its own (a block indent).
+    pub(super) fn set_step_after(&mut self, anchor: usize, head: usize) {
+        if let Some(step) = self.undo.last_mut() {
+            step.after = (anchor, head);
+        }
     }
 
     pub(super) fn undo(&mut self) -> bool {

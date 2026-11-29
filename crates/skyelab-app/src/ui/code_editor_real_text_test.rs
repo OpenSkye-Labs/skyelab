@@ -206,7 +206,7 @@ fn ten_thousand_lines_are_no_slower_than_theirs() {
 
 #[test]
 fn a_megabyte_is_no_slower_than_theirs() {
-    let mut text = code_lines(40_000);
+    let mut text = code_lines(45_000);
     text.truncate(text.floor_char_boundary(1 << 20));
     no_slower(&text);
 }

@@ -305,7 +305,7 @@ pub(super) fn cmd(k: &str) -> String {
     format!("{m}-{k}")
 }
 
-/// `n` lines of Rust-looking code, each ending in its own number so no two are alike.
+/// `n` lines of Rust-looking code, each holding its own number so no two are alike.
 pub(super) fn code_lines(n: usize) -> String {
     (0..n)
         .map(|i| match i % 4 {

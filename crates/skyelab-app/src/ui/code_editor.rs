@@ -23,7 +23,8 @@ pub(super) struct Code {
     /// The font and size the line map's widths were measured in, and its ASCII advances.
     pub font: Option<(Font, Pixels)>,
     pub ascii: Option<super::code_element::Ascii>,
-    /// The lines the last frame built, the rows it showed, and the first byte in view.
+    /// The lines the last frame built, the rows Up and Down reach by x (those in view and one more), and the first
+    /// byte in view.
     pub drawn: Range<usize>,
     pub visible: Range<usize>,
     pub view_start: usize,
@@ -171,10 +172,23 @@ impl TextInput {
         }
     }
 
+    /// The row `offset` is on in a code editor's whole line map (the later row at a soft wrap).
+    pub(super) fn code_row(&self, offset: usize) -> Option<usize> {
+        Some(self.code.as_ref()?.map.row_of(offset))
+    }
+
+    /// The start of the line row `row` is on.
+    pub(super) fn code_row_line_start(&self, row: usize) -> Option<usize> {
+        let map = &self.code.as_ref()?.map;
+        Some(map.line_start(map.line_of_row(row).0))
+    }
+
     /// The start of the line row `row` is on, when that row was outside the last frame's view.
     pub(super) fn code_row_off_view(&self, row: usize) -> Option<usize> {
-        let code = self.code.as_ref()?;
-        (!code.visible.contains(&row)).then(|| code.map.line_start(code.map.line_of_row(row).0))
+        let visible = &self.code.as_ref()?.visible;
+        (!visible.contains(&row))
+            .then(|| self.code_row_line_start(row))
+            .flatten()
     }
 
     /// Before each frame: the colors and the matches follow the text.

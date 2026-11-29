@@ -3,8 +3,9 @@
 //! selection color, the current one in the selection color too), the selection, the text and the caret.
 
 use super::code_editor::Code;
-use super::code_element::{FOLD_LANE, NUMBER_GAP, TAB_SIZE, next_stop, plain, shape};
+use super::code_element::{FOLD_LANE, NUMBER_GAP, TAB_SIZE, next_stop};
 use super::text_area::{Lines, Piece};
+use super::text_area_element::{plain, shape};
 use super::{HighlightTheme, TextInput, Theme};
 use gpui::{
     App, Bounds, Entity, Font, Hsla, PathBuilder, Pixels, Point, ShapedLine, TextAlign, TextRun,
@@ -50,7 +51,7 @@ fn indent_count(line: &str) -> usize {
     n
 }
 
-/// The runs for `len` bytes from `at`: the spans' colors (byte ranges of the row) and the composition's underline.
+/// The runs for the bytes `at` of the text: the spans' colors (byte ranges of the row) and the composition's underline.
 fn runs(
     at: Range<usize>,
     row_start: usize,
@@ -221,9 +222,11 @@ pub(super) fn layout_painted(
     }
     let first = lines.row(lines.first).range.start;
     let last = lines.row(lines.last_built()).range.end;
-    for (i, m) in code.search.matches().iter().enumerate() {
-        if m.end < first || m.start > last {
-            continue;
+    let matches = code.search.matches();
+    let from = matches.partition_point(|m| m.end < first);
+    for (i, m) in matches.iter().enumerate().skip(from) {
+        if m.start > last {
+            break;
         }
         let current = i == code.search.current;
         painted

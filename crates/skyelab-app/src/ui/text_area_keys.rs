@@ -89,7 +89,9 @@ impl TextInput {
             _ if rows < 0 => (range.start, false),
             _ => (range.end, false),
         };
-        let row = lines.row_of(from, line_end);
+        // A caret scrolled out of a code editor's built rows is placed by its whole line map.
+        let unbuilt = self.code_row(from).filter(|_| !lines.holds(from));
+        let row = unbuilt.unwrap_or_else(|| lines.row_of(from, line_end));
         // A code editor takes the column from the offset's own row, not the one a soft wrap's end keeps it on, as
         // gpui-component's code editor did: after End, Down goes to the next row's start.
         let column_row = if self.is_code() {
@@ -103,7 +105,10 @@ impl TextInput {
             .unwrap_or_else(|| from - self.line_start(from));
         let last = lines.total - 1;
         let target = row.saturating_add_signed(rows).min(last);
-        let off_view = self.code_row_off_view(target);
+        let off_view = match unbuilt {
+            Some(_) => self.code_row_line_start(target),
+            None => self.code_row_off_view(target),
+        };
         let (to, to_line_end) = if select && target == row {
             (
                 if rows < 0 {
@@ -123,7 +128,8 @@ impl TextInput {
         self.go(to, select, window, cx);
         if let Some(area) = self.area.as_mut() {
             area.goal_column = Some(column);
-            area.goal_x = Some(goal);
+            // An x read from a row that wasn't built means nothing: the column carries the move.
+            area.goal_x = unbuilt.is_none().then_some(goal);
             area.line_end = to_line_end;
         }
     }

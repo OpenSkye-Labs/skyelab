@@ -12,7 +12,7 @@ fn only_the_rows_in_view_are_built(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx, Spec::new(Engine::Ours, &code_lines(10_000)));
     let input = our_input(&view, vcx);
     let built = |vcx: &mut VisualTestContext| input.read_with(vcx, |i, _| i.drawn_lines());
-    // 320 px at 21 px a row shows 16 rows; a page above and below at most.
+    // 320 px at 19.5 px a row shows 16 rows; a page above and below at most.
     assert!(built(vcx).len() <= 16 * 3 + 2, "{:?}", built(vcx));
     go_to_line(&view, vcx, 7000);
     let lines = built(vcx);

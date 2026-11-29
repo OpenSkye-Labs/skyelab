@@ -31,12 +31,17 @@ pub(super) fn text_color(input: &TextInput, text: Hsla, placeholder: Hsla) -> Hs
     }
 }
 
-fn shape(text: &str, font_size: Pixels, runs: &[TextRun], window: &mut Window) -> gpui::ShapedLine {
+pub(super) fn shape(
+    text: &str,
+    font_size: Pixels,
+    runs: &[TextRun],
+    window: &mut Window,
+) -> gpui::ShapedLine {
     let s: SharedString = text.to_owned().into();
     window.text_system().shape_line(s, font_size, runs, None)
 }
 
-fn plain(len: usize, font: &Font) -> TextRun {
+pub(super) fn plain(len: usize, font: &Font) -> TextRun {
     TextRun {
         len,
         font: font.clone(),

@@ -200,3 +200,5 @@ mod code_editor_a11y_test;
 mod code_editor_caps_test;
 #[cfg(test)]
 mod text_edit_version_test;
+#[cfg(test)]
+mod code_editor_review_test;

@@ -13,7 +13,7 @@ actions!(
     [Indent, Outdent, IndentLines, OutdentLines, NewLine]
 );
 
-/// A code editor's element context, and the predicate its own keys bind in.
+/// A code editor's element context; `CONTEXT` is the predicate its own keys bind in.
 pub(super) const KEY_CONTEXT: &str = "SkyeTextInput multi_line code";
 const CONTEXT: &str = "SkyeTextInput && code";
 const TAB: &str = "  ";
@@ -32,6 +32,7 @@ pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(indent, IndentLines, Some(CONTEXT)),
         KeyBinding::new(outdent, OutdentLines, Some(CONTEXT)),
         KeyBinding::new("enter", NewLine, Some(CONTEXT)),
+        KeyBinding::new("shift-enter", NewLine, Some(CONTEXT)),
     ]
 }
 
@@ -103,9 +104,11 @@ impl TextInput {
             (o as isize + before + added as isize - removed as isize).max(0) as usize
         };
         let (anchor, head) = (map(self.buffer.anchor()), map(self.buffer.head()));
-        self.edit(from..to, &new, Intent::Atomic, window, cx);
+        // Not through `edit`: an indent rewrites text that is there, so the insert cap must not cut it.
+        let changed = self.buffer.replace(from..to, &new, Intent::Atomic);
         self.buffer.select(anchor, head);
-        self.moved(window, cx);
+        self.buffer.set_step_after(anchor, head);
+        self.edited(changed, window, cx);
     }
 
     /// The indent a new line after `at` takes: the line's own leading spaces and tabs, a level more after an
@@ -173,7 +176,7 @@ impl TextInput {
         let lines = area
             .lines
             .as_ref()
-            .filter(|l| l.version == self.buffer.version())?;
+            .filter(|l| l.version == self.buffer.version() && l.holds(at))?;
         let r = lines.row_of(at, area.line_end);
         let row = lines.row(r).range.clone();
         let wrapped = r < lines.last_built() && lines.row(r + 1).range.start == row.end;
