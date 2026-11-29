@@ -27,6 +27,8 @@ mod markdown_install_test;
 #[cfg(test)]
 mod markdown_parity_test;
 #[cfg(test)]
+mod own_a11y_test;
+#[cfg(test)]
 mod own_fade_test;
 #[cfg(test)]
 mod own_mark_test;

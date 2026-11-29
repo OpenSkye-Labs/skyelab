@@ -6,10 +6,12 @@
 use super::blocks::{self, Leaf};
 use super::fade::{Fade, Motion};
 use super::view::Hooks;
+use crate::ui::text_input_a11y::{self, Runs};
 use gpui::{Context, Hsla, IntoElement, Render, Window};
 use skyelab_core::markdown::{BlockParser, Document, Rendered};
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -71,6 +73,8 @@ pub struct TextViewState {
     pub(super) hooks: Hooks,
     pub(super) highlights: std::cell::RefCell<blocks::HighlightCache>,
     images: std::cell::RefCell<super::image::ImageCache>,
+    /// The rendered text's runs for a screen reader, with the text and scale they were made for.
+    a11y: std::cell::RefCell<Option<(RenderedText, f32, Rc<Runs>)>>,
 }
 
 impl TextViewState {
@@ -91,6 +95,7 @@ impl TextViewState {
             hooks: Hooks::default(),
             highlights: Default::default(),
             images: Default::default(),
+            a11y: Default::default(),
         };
         state.set_text(text, cx);
         state
@@ -237,6 +242,21 @@ impl TextViewState {
     /// The text this view renders, which find marks index: as of the last parse that landed.
     pub fn rendered_text(&self) -> RenderedText {
         self.rendered.clone()
+    }
+
+    /// The rendered text as text runs, as the engine's view gives a screen reader its body; kept until the text or
+    /// the scale changes, so a long reply isn't split into characters again on every frame.
+    pub(in crate::ui) fn a11y_runs(&self, scale: f32) -> Rc<Runs> {
+        let mut cached = self.a11y.borrow_mut();
+        if let Some((text, at, runs)) = &*cached
+            && *at == scale
+            && *text == self.rendered
+        {
+            return runs.clone();
+        }
+        let runs = Rc::new(text_input_a11y::read_only(self.rendered.as_str(), scale));
+        *cached = Some((self.rendered.clone(), scale, runs.clone()));
+        runs
     }
 
     pub fn set_range_highlights(
