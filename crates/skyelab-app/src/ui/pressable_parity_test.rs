@@ -32,7 +32,8 @@ struct Case {
     /// Run the keyboard steps before the pointer steps, so a key press (not a click) is what disables it.
     keys_first: bool,
     /// 0: the defaults stand. 1: the caller overrides them (a theme card's column, a switch's start). 2: built as
-    /// `ui::Button` builds it: the caller's style taken out, ours set, the caller's refined back on.
+    /// `ui::Button` builds it: the caller's style taken out, ours set, the caller's refined back on. 3: sized by
+    /// its content, so its line height shows.
     geometry: u8,
 }
 
@@ -94,6 +95,7 @@ macro_rules! side {
                     .line_height(px(24.))
             })
             .when(case.geometry == 2, |b| b.items_start())
+            .when(case.geometry == 3, |b| b.h_auto())
             .map(|mut b| {
                 if case.geometry != 2 {
                     return b;
@@ -147,6 +149,8 @@ impl Render for Rig {
             .id("row")
             .tab_group()
             .flex()
+            // Not stretched, so a content-sized subject shows its own height.
+            .items_start()
             .gap_2()
             .p_4()
             .size_full()
@@ -327,7 +331,7 @@ fn cases() -> Vec<Case> {
             geometry: 0,
         });
     }
-    for geometry in [1, 2] {
+    for geometry in [1, 2, 3] {
         for bits in 0..8u32 {
             let on = |b: u32| bits & (1 << b) != 0;
             out.push(Case {
@@ -363,7 +367,7 @@ fn cases() -> Vec<Case> {
 fn ours_behaves_as_gpui_base_s_headless_button(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
     let mut keyboard_clicks = 0;
-    assert_eq!(cases().len(), 148);
+    assert_eq!(cases().len(), 156);
     let mut rows = 0;
     for case in cases() {
         let theirs = table(cx, true, case);
@@ -377,7 +381,7 @@ fn ours_behaves_as_gpui_base_s_headless_button(cx: &mut TestAppContext) {
     }
     // The script must reach Enter/Space activation at all, or equal tables prove nothing about the keyboard.
     assert!(keyboard_clicks > 0, "no case fired a keyboard click");
-    assert_eq!(rows, 148 * 23);
+    assert_eq!(rows, 156 * 23);
 }
 
 type Node = (Role, Option<String>, bool, bool, bool);
