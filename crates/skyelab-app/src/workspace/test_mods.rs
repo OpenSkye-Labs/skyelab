@@ -414,3 +414,5 @@ mod diff_viewer_suppress_test;
 mod diff_viewer_wheel_hold_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod thread_control_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod stop_after_interrupt_test;

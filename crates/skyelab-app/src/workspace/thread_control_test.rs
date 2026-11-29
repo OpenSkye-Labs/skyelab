@@ -168,24 +168,26 @@ fn interrupted_turn(release: bool, cx: &mut TestAppContext) {
     };
     super::threads_test::wait_until(cx, "the turn's end stored", |cx| stored(cx) == "idle");
     if release {
-    // The idle release (10 minutes after the turn) ends the agent; the mark stays, live and stored. Waits for the
-    // process to exit and the session's end to be written, so an `idle` written there can't land after the check.
-    let pid = super::threads_test::resume::env_reports(&f.store, id)
-        .last()
-        .and_then(|e| e["pid"].as_i64())
-        .expect("the fake reports its pid");
-    cx.executor()
-        .advance_clock(std::time::Duration::from_secs(10 * 60 + 5));
-    crate::test_wait::wait_ticking(cx, "the idle agent released and exited", |cx| {
-        !alive(pid) && thread.read_with(cx, |t, _| t.session.is_none())
-    });
-    // About 2 s for the pump to see the exit and write the session's end.
-    for _ in 0..100 {
-        cx.executor().advance_clock(std::time::Duration::from_millis(100));
-        assert_eq!(stored(cx), "interrupted", "the release keeps the mark");
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    assert_eq!(row_status(cx), Some(Status::Interrupted));
+        // The idle release ends the agent: the mark stays, and its end stores it.
+        let pid = super::threads_test::resume::env_reports(&f.store, id)
+            .last()
+            .and_then(|e| e["pid"].as_i64())
+            .expect("the fake reports its pid");
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(10 * 60 + 5));
+        crate::test_wait::wait_ticking(cx, "the released agent's end stored", |cx| {
+            !alive(pid)
+                && thread.read_with(cx, |t, _| t.session.is_none())
+                && stored(cx) == "interrupted"
+        });
+        // Nothing written after the end (an `idle` from the pump) replaces it.
+        for _ in 0..100 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(100));
+            assert_eq!(stored(cx), "interrupted", "the release keeps the mark");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(row_status(cx), Some(Status::Interrupted));
     }
 
     send(&thread, "turn", cx);

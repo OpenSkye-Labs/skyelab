@@ -170,37 +170,24 @@ pub(super) async fn save(
     left
 }
 
-/// Whether `record` is the `Result` of a turn the user cut off (Interrupt).
-fn interrupted_end(record: &Record) -> bool {
-    matches!(record, Record::Agent(Event::Result { is_error: true, result, .. })
-        if result.as_deref().map(str::trim) == Some("interrupted"))
-}
-
-/// The status a thread released for sitting idle keeps (`was` is its status in the view): as done as it was, an
-/// interrupted turn still marked. The store says `idle` while the agent lives (a follow-up may still reach it).
-pub(super) fn released_status(was: &str) -> &'static str {
-    if was == "interrupted" {
-        "interrupted"
-    } else {
-        "idle"
-    }
-}
-
 impl ThreadView {
-    /// Keeps the view's status in step with how its turn ended (`record`, the `Result`): an interrupted turn marks
-    /// it until the next turn ends, and the agent's end stores the mark (Stop, the idle release, quit, close).
+    /// Marks the view's thread `interrupted` when `record`, a turn's `Result`, ends an interrupted turn, until a turn
+    /// the user sent ends (a background task's result answers none). The store keeps `idle` while the agent lives,
+    /// so a follow-up still reaches it; the agent's end stores the mark. A Stop already decided the status.
     pub(super) fn note_turn_end(&mut self, record: &Record) {
-        if let Some(t) = &mut self.thread {
-            if interrupted_end(record) {
-                t.status = "interrupted".into();
-            } else if t.status == "interrupted" {
-                t.status = "running".into();
-            }
+        let Record::Agent(event @ Event::Result { prompts, .. }) = record else {
+            return;
+        };
+        match &mut self.thread {
+            Some(_) if self.stop_requested => {}
+            Some(t) if skyelab_agent::interrupted(event) => t.status = "interrupted".into(),
+            Some(t) if t.status == "interrupted" && *prompts > 0 => t.status = "running".into(),
+            _ => {}
         }
     }
 
     /// Whether the last turn was interrupted and no turn has ended since.
-    pub(super) fn marked_interrupted(&self) -> bool {
+    pub(in crate::workspace) fn marked_interrupted(&self) -> bool {
         self.thread
             .as_ref()
             .is_some_and(|t| t.status == "interrupted")

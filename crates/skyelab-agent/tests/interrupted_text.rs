@@ -100,3 +100,26 @@ fn a_finished_turn_or_a_failure_or_a_stop_after_a_tool_leaves_text_unmarked() {
         assert!(!got.contains(&Item::Interrupted), "{got:?}");
     }
 }
+
+#[test]
+fn a_steer_sent_while_it_streamed_doesnt_hide_the_cut_text() {
+    let got = rows(&[
+        Record::Prompt("go".into()),
+        Record::Agent(Event::Delta {
+            kind: skyelab_agent::DeltaKind::Text,
+            text: "Half".into(),
+        }),
+        Record::Steer("and tests".into()),
+        text("Half"),
+        result(Some("interrupted")),
+    ]);
+    assert_eq!(
+        got,
+        vec![
+            Item::Prompt("go".into()),
+            Item::Text("Half".into()),
+            Item::Interrupted,
+            Item::Steer("and tests".into()),
+        ]
+    );
+}

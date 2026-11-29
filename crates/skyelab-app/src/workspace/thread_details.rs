@@ -256,14 +256,7 @@ impl ThreadView {
     /// reads Interrupted, as a stopped one does.
     pub(in crate::workspace) fn row_status(&self) -> crate::ui::Status {
         match self.live_status() {
-            crate::ui::Status::Idle
-                if self
-                    .thread
-                    .as_ref()
-                    .is_some_and(|t| t.status == "interrupted") =>
-            {
-                crate::ui::Status::Interrupted
-            }
+            crate::ui::Status::Idle if self.marked_interrupted() => crate::ui::Status::Interrupted,
             status => status,
         }
     }

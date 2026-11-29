@@ -252,10 +252,13 @@ impl ThreadView {
             return;
         };
         let (store, id) = (self.backend.store.clone(), thread.id);
+        let marked = thread.status == "interrupted";
         let status = if self.stop_requested {
-            super::teardown::ended_status(thread.status == "interrupted") // as Stop wrote it
+            super::teardown::ended_status(marked) // as Stop wrote it
+        } else if marked {
+            "interrupted"
         } else if self.release.releasing {
-            super::saves::released_status(&thread.status)
+            "idle" // ended for sitting idle: the thread is as done as it was
         } else {
             "exited"
         };
@@ -356,8 +359,8 @@ impl ThreadView {
             return;
         };
         let (store, id) = (self.backend.store.clone(), thread.id);
-        let cut = self.turn_running() || self.marked_interrupted();
-        let status = super::teardown::ended_status(cut);
+        let cut = self.turn_running();
+        let status = super::teardown::ended_status(cut || self.marked_interrupted());
         // Now, so the stream's `ended` (it may run first) keeps it.
         if let Some(t) = &mut self.thread {
             t.status = status.into();
