@@ -96,7 +96,7 @@ fn set_tokens_keeps_text_and_history_and_refuses_what_does_not_fit(cx: &mut Test
     assert_eq!(chips(&view, vcx), [(4, 9)]);
     assert_eq!(input.read_with(vcx, |i, _| i.cursor()), 14, "the caret stays");
 
-    // A selection from 6 to the end: a token on 4..9 would cut through it.
+    // A selection from 8 to 10: a token on 4..9 would cut through it.
     select(&view, vcx, 10..14);
     input.update(vcx, |i, cx| i.set_tokens(TextContent::new("see @a.rs nowx"), cx))
         .expect("no tokens always fits");

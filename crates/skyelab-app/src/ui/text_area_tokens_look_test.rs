@@ -129,6 +129,16 @@ fn layout(cx: &mut TestAppContext, engine: Engine, case: &Case, width: f32) -> L
             let under = o.width > gpui::px(0.5) && o.height > gpui::px(0.5);
             assert!(!under, "selection {b:?} under the chip {chip:?}");
         }
+        // The text on each side of the chip is filled.
+        let origin = input.read_with(vcx, |i, _| i.text_bounds().expect("drawn").origin);
+        let sides = [start.checked_sub(1), (end < t.len()).then_some(end)];
+        let in_chip = |at: usize| case.chips.iter().any(|&(a, b)| a <= at && at < b);
+        for at in sides.into_iter().flatten().filter(|&at| !in_chip(at)) {
+            let u = utf16(t, at);
+            let c = bounds_of(&view, vcx, u..u + 1).center();
+            let c = gpui::point(c.x + origin.x, c.y + origin.y);
+            assert!(boxes.iter().any(|b| b.contains(&c)), "byte {at} beside the chip is selected: {boxes:?}");
+        }
     }
     Layout {
         size: whole.size,

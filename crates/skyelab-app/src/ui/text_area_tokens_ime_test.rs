@@ -40,8 +40,8 @@ fn composing_after_a_chip(cx: &mut TestAppContext) {
     let near = |a: gpui::Pixels, b: gpui::Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
     assert!(near(space.left(), chip.right()), "the space starts where the chip ends");
     assert!(
-        near(marked.left(), chip.right() + space.size.width),
-        "marked {marked:?} after chip {chip:?} and the space"
+        (f32::from(marked.left()) - f32::from(space.right())).abs() < 0.01,
+        "marked {marked:?} right after the space {space:?}"
     );
 
     let at = |x: f32| point(chip.left() + chip.size.width * x, chip.center().y);

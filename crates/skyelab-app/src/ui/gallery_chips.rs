@@ -2,6 +2,7 @@
 //! composer. Read-only, an image paste and the program's edits can be tried on it, and it keeps its text and undo
 //! history when the gallery is closed and opened again (the composer's move to another window).
 
+use crate::ui::text_tokens::TokenError;
 use crate::ui::{ActiveTheme as _, h_flex, v_flex};
 use crate::ui::{
     Button, Icon, SkyeIcon, Switch, TextContent, TextField, TextInput, TextInputEvent, Token,
@@ -13,7 +14,9 @@ use gpui::{
 };
 use std::ops::Range;
 
-/// The sample's field, kept for the next gallery window.
+const MAX_CHIPS: usize = 64;
+
+/// The sample's field while no gallery window holds it: the next one to open takes it.
 struct Kept(Entity<TextInput>);
 impl Global for Kept {}
 
@@ -22,6 +25,7 @@ pub(super) struct Chips {
     pub read_only: bool,
     pub note: Option<SharedString>,
     _sub: Subscription,
+    _release: Subscription,
 }
 
 /// The `@word`s in `text` that a space or line break ends.
@@ -59,27 +63,36 @@ fn sync(input: &Entity<TextInput>, cx: &mut App) {
         .tokens()
         .iter()
         .map(|s| (s.range(), s.token().clone()));
-    let found = mentions(&text).into_iter().filter(|r| !inside(r)).map(|r| {
-        let word = &text[r.clone()];
-        (
-            r.clone(),
-            Token::new(word.to_owned()).with_label(word[1..].to_owned()),
-        )
-    });
+    // shortcut: a debug sample, so at most MAX_CHIPS new chips a change (each add clones the content); the
+    // composer's own sync (6c-2) is the one that must scale.
+    let found = mentions(&text)
+        .into_iter()
+        .filter(|r| !inside(r))
+        .take(MAX_CHIPS)
+        .map(|r| {
+            let word = &text[r.clone()];
+            (
+                r.clone(),
+                Token::new(word.to_owned()).with_label(word[1..].to_owned()),
+            )
+        });
     let mut next = TextContent::new(text.clone());
     for (range, token) in held.chain(found) {
         // A mention a held chip already covers is refused as overlapping: the held one stays.
         next = next.clone().with_token(range, token).unwrap_or(next);
     }
-    // Refused only mid-composition; the change after it tries again.
-    let _ = input.update(cx, |i, cx| i.set_tokens(next, cx));
+    match input.update(cx, |i, cx| i.set_tokens(next, cx)) {
+        // Mid-composition: the change after it tries again.
+        Ok(()) | Err(TokenError::CompositionActive) => {}
+        Err(e) => debug_assert!(false, "the field's own text and tokens were refused: {e:?}"),
+    }
 }
 
 impl Chips {
     pub fn new(window: &mut Window, cx: &mut Context<super::UiGallery>) -> Self {
-        let input = match cx.try_global::<Kept>() {
-            Some(kept) => {
-                let input = kept.0.clone();
+        let kept = cx.has_global::<Kept>().then(|| cx.remove_global::<Kept>());
+        let input = match kept {
+            Some(Kept(input)) => {
                 input.update(cx, |i, cx| i.rebind(window, cx));
                 input
             }
@@ -100,7 +113,6 @@ impl Chips {
                     });
                     i.set_content(content, window, cx);
                 });
-                cx.set_global(Kept(input.clone()));
                 input
             }
         };
@@ -109,11 +121,15 @@ impl Chips {
                 sync(input, cx);
             }
         });
+        let release = cx.on_release(|this: &mut super::UiGallery, cx: &mut App| {
+            cx.set_global(Kept(this.chips.input.clone()));
+        });
         Self {
             input,
             read_only: false,
             note: None,
             _sub: sub,
+            _release: release,
         }
     }
 }

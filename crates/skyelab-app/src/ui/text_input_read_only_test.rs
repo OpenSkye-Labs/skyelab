@@ -153,3 +153,24 @@ fn read_only_looks_like_editable(cx: &mut TestAppContext) {
     };
     assert_eq!(look(cx, true), look(cx, false));
 }
+
+#[gpui::test]
+fn a_read_only_field_takes_clicks_drags_and_the_programs_content(cx: &mut TestAppContext) {
+    let (view, vcx) = read_only(cx);
+    let input = ours(&view, vcx);
+    vcx.run_until_parked();
+    let origin = input.read_with(vcx, |i, _| i.text_bounds().expect("drawn").origin);
+    let at = |x: f32| point(origin.x + px(x), origin.y + px(8.));
+    vcx.simulate_click(at(1.), Modifiers::none());
+    assert_eq!(selection(&view, vcx), (0, 0), "a click puts the caret");
+    vcx.simulate_mouse_down(at(1.), MouseButton::Left, Modifiers::none());
+    vcx.simulate_mouse_move(at(200.), Some(MouseButton::Left), Modifiers::none());
+    vcx.simulate_mouse_up(at(200.), MouseButton::Left, Modifiers::none());
+    assert_eq!(selection(&view, vcx), (0, 5), "a drag selects");
+    let content = crate::ui::TextContent::new("@a b")
+        .with_token(0..2, crate::ui::Token::new("@a"))
+        .expect("valid");
+    input.update_in(vcx, |i, window, cx| i.set_content(content, window, cx));
+    assert_eq!(value(&view, vcx), "@a b");
+    assert_eq!(input.read_with(vcx, |i, _| i.tokens().len()), 1);
+}

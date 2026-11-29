@@ -1,7 +1,7 @@
 # Text input
 
 SkyeLab's own text editing (own UI kit, stage 6), and the gpui-component text field lessons the composer still
-depends on until 6c-2. Linked from [kit.md](kit.md) and [elements.md](elements.md).
+depends on until 6c-2.
 
 ## Ours (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
 
@@ -57,18 +57,21 @@ depends on until 6c-2. Linked from [kit.md](kit.md) and [elements.md](elements.m
   every frame; `set_value`, `set_content`, `replace` and `insert` (the program's edits) still apply, uncapped.
 - `TextField::on_paste(..)` sees each paste first, from the keys and the menu (which then offers Paste for any
   clipboard, an image too); returning `true` keeps it out. It isn't asked while read-only or disabled.
+  It runs as a `capture_action` on the field's element, before the input's own `Paste` listener: a `cx.listener`
+  runs inside the entity's update, so a hook called from there panics if it reads or edits the field (a hook that
+  puts the text in itself, `replace`, must be able to).
 - An input's focus hooks belong to the window it was made in: `TextInput::rebind(window, cx)` makes them again in
   another (after the old one closed, too), keeping the text, tokens, selection and undo history.
+- A custom element can draw child elements of its own (a text area's chips): measure each with
+  `layout_as_root(MaxContent, ..)` in `request_layout`, then lay it out again, `prepaint_at` its place in `prepaint`
+  (keep it in the prepaint state) and `paint` it in `paint` (`text_area_tokens.rs`). Its drawn bounds snap to device
+  pixels while text positions don't, so a test comparing the two allows half a pixel.
 
 ## gpui-component's text fields (the composer until 6c-2, the code editor until 6d)
 
 - `Textarea::on_paste` sees the `ClipboardItem` before the text goes in; returning `true` keeps it out (long pastes
   become attachments that way).
-- A custom element can draw child elements of its own (a text area's chips): measure each with
-  `layout_as_root(MaxContent, ..)` in `request_layout`, then lay it out again, `prepaint_at` its place in `prepaint`
-  (keep it in the prepaint state) and `paint` it in `paint` (`text_area_tokens.rs`). Its drawn bounds snap to device
-  pixels while text positions don't, so a test comparing the two allows half a pixel.
-- Our `ui::TextInput` has inline tokens of its own (kit.md); until 6c-2 the composer still uses gpui-base's:
+- Our `ui::TextInput` has inline tokens of its own (above); until 6c-2 the composer still uses gpui-base's:
 - Something inline in a text field that must act as one unit (the composer's mention chips) is a gpui-base inline token:
   `InputContent::with_token` over the text's own bytes, `set_tokens` / `set_value(content)`, drawn by
   `Textarea::token(..)`. The engine already steps the caret over it, expands edits to the whole token, keeps it in
