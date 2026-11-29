@@ -27,7 +27,7 @@ fi
 # "turn" ends a plain turn ($0.0125, 1200 in, 80 out) with Claude's running totals.
 # "question" asks an AskUserQuestion and "plan" an ExitPlanMode, each reported like "permit". "timeline" streams a
 # turn with every rich row (thinking, text deltas, todos, an edit, bash output, usage), then a usage limit, a proposed
-# plan and a question (left waiting). "stream" streams a long answer fast (fake-stream.sh, ~30 s). "subagent" runs two subagents (fake-subagent.sh), and "login" fails the turn
+# plan and a question (left waiting). "cut" streams half a reply until the interrupt. "stream" streams a long answer fast (fake-stream.sh, ~30 s). "subagent" runs two subagents (fake-subagent.sh), and "login" fails the turn
 # the way a signed-out Claude Code does. "context" ends a turn whose last call held 170k tokens of a 200k window
 # (85%: the meter warns and hints /compact). `auth login` prints which config dir it logs in to and exits 0. With a .fake-session-gone file in the folder, a --resume start fails the way
 # Claude Code does for a session it doesn't have; a fresh start then reports session fake-sess-new.
@@ -36,7 +36,8 @@ fi
 # A title call (`-p ... --no-session-persistence`) appends its config dir, args (one per line) and stdin to
 # .fake-title-call in its folder and answers "Fake title from <config dir name>"; a commit message prompt gets
 # "feat(fake): commit from <config dir name>" plus a body, a pull request prompt a title and a body that says
-# whether the prompt held a <template>.
+# whether the prompt held a <template>. With a fake-hook-context file in the account dir and no
+# --settings '{"disableAllHooks":true}', the answer gets a second line, as a hook's added instructions make it.
 case " $* " in
   *" --no-session-persistence "*)
     input=$(cat)
@@ -56,6 +57,12 @@ case " $* " in
           *) printf 'Fake PR body.\n' ;;
         esac ;;
       *) printf 'Fake title from %s\n' "$who" ;;
+    esac
+    # An account whose hooks add instructions (a SessionStart hook's context) makes the model add a line, unless the
+    # call turned the hooks off.
+    case " $* " in
+      *'"disableAllHooks":true'*) ;;
+      *) [ -f "$CLAUDE_CONFIG_DIR/fake-hook-context" ] && printf 'Skipped: nothing.\n' ;;
     esac
     exit 0 ;;
 esac
@@ -195,6 +202,13 @@ while IFS= read -r line; do
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
+    *'"content":"cut'*)
+      # Streams half a reply and waits for the interrupt, then ends as Claude Code does: the cut-off text as a
+      # complete message, then the aborted result (no partial block of its own).
+      printf '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"walks the tree recursively. Play"}},"parent_tool_use_id":null}\n'
+      IFS= read -r reply
+      printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"walks the tree recursively. Play"}]},"parent_tool_use_id":null}\n'
+      printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0}\n' ;;
     *'"content":"hang'*)
       # Runs until the next stdin line (Stop's interrupt), then ends the way Claude Code ends an aborted turn: an
       # error result with terminal_reason aborted_*. "hang fail" ends in a real API error instead.
@@ -213,17 +227,13 @@ while IFS= read -r line; do
     *'"content":"stream'*)
       sh "$(dirname "$0")/fake-stream.sh" ;;
     *'"content":"mermaid'*)
-      # A reply with a mermaid diagram, a broken one and a plain code block (the card next to a normal one).
-      printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here is the flow:\\n\\n```mermaid\\nflowchart LR\\n    A[User prompt] --> B{Bound account?}\\n    B -- yes --> C[Start agent]\\n    B -- no --> D[Ask the user]\\n    C --> E[(Thread store)]\\n```\\n\\nAnd one that does not parse:\\n\\n```mermaid\\nnot a diagram ->->\\n```\\n\\nA plain block:\\n\\n```rust\\nfn main() {}\\n```"}]},"parent_tool_use_id":null}\n'
-      printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
+      sh "$(dirname "$0")/fake-replies.sh" mermaid ;;
     *'"content":"read'*)
       sh "$(dirname "$0")/fake-replies.sh" read ;;
     *'"content":"links'*)
       sh "$(dirname "$0")/fake-replies.sh" links ;;
     *'"content":"table'*)
-      # A reply with a markdown table (the copy menu under it).
-      printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here are the accounts:\\n\\n| Account | Provider | Threads |\\n|---|---|---:|\\n| work | Claude | 12 |\\n| personal | Codex | 3 |\\n\\nThat is all."}]},"parent_tool_use_id":null}\n'
-      printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
+      sh "$(dirname "$0")/fake-replies.sh" table ;;
     *'"content":"subagent'*)
       sh "$(dirname "$0")/fake-subagent.sh" ;;
     *'"content":"context'*)

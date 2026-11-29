@@ -17,7 +17,7 @@ impl Workspace {
             .filter_map(|v| {
                 let v = v.read(cx);
                 let state = RowState {
-                    status: v.live_status(),
+                    status: v.row_status(),
                     ask: waiting_ask(v),
                     started_ms: v.turn_started_ms,
                 };
@@ -119,7 +119,7 @@ impl RowSig {
 pub(super) fn row_sig(v: &ThreadView) -> RowSig {
     RowSig {
         id: v.thread.as_ref().map(|t| t.id),
-        state: (v.live_status(), waiting_ask(v), v.turn_started_ms),
+        state: (v.row_status(), waiting_ask(v), v.turn_started_ms),
         pr_url: v.thread.as_ref().and_then(|t| t.pr_url.clone()),
     }
 }

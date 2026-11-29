@@ -37,6 +37,7 @@ mod code_pairs;
 mod code_syntax;
 mod command_row;
 mod components;
+mod context_menu;
 pub mod debug_renders;
 pub mod dialog;
 mod dialog_layer;
@@ -116,6 +117,7 @@ pub fn bind_keys(cx: &mut gpui::App) {
     text_input_keys::bind_keys(cx);
 }
 pub use code_editor::CodeEditor;
+pub use context_menu::{ContextMenu, ContextMenuExt};
 pub use kbd::{Kbd, keys};
 pub use menu::{PopupMenu, PopupMenuItem};
 pub use popover::{HoverCard, Popover};

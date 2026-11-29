@@ -9,7 +9,8 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   opened thread starts at its end.
 - Text and thinking stream in word by word as the agent writes. Thinking is a **Thought** row; click it to read it.
   Complete blocks are saved. Text a turn cut off (Stop, Interrupt, a crash) is saved as far as it got and marked
-  **(interrupted)**, so a reopened thread still shows it.
+  **(interrupted)**, also when the agent sent the cut-off text as a complete message, so a reopened thread still
+  shows it.
 - The agent's todo list (Claude's `TodoWrite`, Codex's plan) is one checklist per turn that updates in place.
 - Edits (`Edit`, `Write`, `MultiEdit`) show their diff inline, colored by the file's language: added and removed
   lines are tinted, and unchanged lines away from a change fold into **N unchanged lines** (click to show them). A long

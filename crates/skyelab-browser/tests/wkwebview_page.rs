@@ -67,7 +67,7 @@ mod real {
             std::process::exit(2);
         });
         gpui_platform::application().run(move |cx| {
-            gpui_component::init(cx);
+            skyelab_ui::bind_keys(cx);
             let options = WindowOptions {
                 // WebView2 paints nothing in a hidden window, and a visual reply's window is always shown.
                 show: cfg!(windows),

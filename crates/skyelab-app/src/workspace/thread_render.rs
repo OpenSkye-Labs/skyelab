@@ -59,6 +59,7 @@ impl ThreadView {
         let theme = cx.theme();
         let project = self.project_name.clone();
         let path = ui::short_path(&self.cwd, dirs::home_dir().as_deref());
+        let floor = breadcrumb_floor(&project, window);
         // The window's top row: breadcrumb and account, then the dock toggles. The thread's folder, branch, git and
         // lineage controls are in the thread details card.
         super::layout::page_header(window, cx)
@@ -68,8 +69,8 @@ impl ThreadView {
                     // Windows: the breadcrumb's empty space moves the window; its links occlude it (`thread_link`).
                     .map(ui::drag_area)
                     .flex_1()
-                    // On a very narrow center the breadcrumb keeps this much, then the account chip truncates.
-                    .min_w(px(48.))
+                    // On a narrow center the breadcrumb keeps the folder and 40 px of title, then the account chip truncates.
+                    .min_w(floor)
                     .overflow_hidden()
                     .gap_2()
                     .text_size(ui::BODY)
@@ -77,6 +78,7 @@ impl ThreadView {
                     .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
                     .child(
                         div()
+                            .debug_selector(|| "thread-header-project".into())
                             .min_w_0()
                             .truncate()
                             .text_color(theme.muted_foreground)
@@ -113,12 +115,13 @@ impl ThreadView {
                                     .child("/"),
                             )
                     }))
-                    // The title keeps some room when the center is narrow (a right panel open): a fork's source link gives way
-                    // first, then the folder.
+                    // T3's breadcrumb: the title shrinks far faster than the folder, so it truncates first, down to 40 px;
+                    // then a fork's source link gives way, then the folder.
                     .child(
                         div()
                             .debug_selector(|| "thread-header-title".into())
-                            .min_w_0()
+                            .flex_shrink(100.)
+                            .min_w(px(40.))
                             .truncate()
                             .child(self.title()),
                     )
@@ -188,6 +191,29 @@ impl ThreadView {
     }
 }
 
+/// The breadcrumb's floor on a narrow page (`docs/gpui/fitting.md`): the folder (up to 80 px, so the toggles fit a
+/// 360 px page), the "/" and gaps, and 40 px of title. With a zero basis and no floor, the account chip kept its width
+/// and the folder shrank to nothing.
+fn breadcrumb_floor(project: &str, window: &Window) -> gpui::Pixels {
+    let mut style = window.text_style();
+    style.font_weight = FontWeight::MEDIUM;
+    let size = ui::BODY.to_pixels(window.rem_size());
+    let width = |text: &str| {
+        window
+            .text_system()
+            .shape_line(
+                text.to_owned().into(),
+                size,
+                &[style.to_run(text.len())],
+                None,
+            )
+            .width
+            + px(1.)
+    };
+    let gap = px(8.); // gap_2
+    width(project).min(px(80.)) + gap + width("/") + gap + px(40.)
+}
+
 /// A warning banner over the composer (T3's composer banner): a tinted card with a title, why, and the next step.
 fn banner(
     title: &'static str,
@@ -255,6 +281,15 @@ impl Render for ThreadView {
         let strip = self.render_subagent_strip(cx);
         let quote = self.render_quote_button(cx);
         let message_menu = self.render_message_menu(cx);
+        // The details card's lane (T3's chat canvas): the rows move over for an inline card.
+        let card = !self.is_side_chat() && super::layout::docks(window, cx).details;
+        let (widths, wid) = (
+            self.details.page_width.clone(),
+            window.window_handle().window_id(),
+        );
+        let width = widths.borrow().get(&wid).copied().unwrap_or_default();
+        let lane = super::chat_lane::lane(width, card);
+        let measure = super::chat_lane::measure(widths, wid, card, cx.entity_id());
         let timeline = self.quote_listeners(div(), cx);
         let theme = cx.theme();
         // T3's working row: how long the turn has run, ticking (`tick_while_working`).
@@ -281,7 +316,8 @@ impl Render for ThreadView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .px_6()
+                .pl(super::chat_lane::PAD + lane.start)
+                .pr(super::chat_lane::PAD + lane.end)
                 .child(
                     ui::EmptyState::new(match &self.thread {
                         None => format!("New thread in {project}"),
@@ -297,6 +333,8 @@ impl Render for ThreadView {
             timeline
                 .flex_1()
                 .min_h_0()
+                .pl(lane.start)
+                .pr(lane.end)
                 .relative()
                 .flex()
                 .flex_col()
@@ -365,7 +403,8 @@ impl Render for ThreadView {
                 v_flex()
                     .w_full()
                     .items_center()
-                    .px_6()
+                    .pl(super::chat_lane::PAD + lane.start)
+                    .pr(super::chat_lane::PAD + lane.end)
                     .pb_4()
                     .children(cta)
                     .children(discard_confirm)
@@ -398,6 +437,7 @@ impl Render for ThreadView {
                     .child(composer),
             )
             .children(message_menu)
+            .child(measure)
     }
 }
 

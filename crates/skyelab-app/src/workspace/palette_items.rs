@@ -138,6 +138,7 @@ impl Workspace {
             }
             actions.push(entry);
         }
+        actions.extend(self.shown_thread_entries(&actions, window, cx));
         actions.sort_by(|a, b| a.label.cmp(&b.label));
 
         let mut out = actions;
@@ -214,6 +215,44 @@ impl Workspace {
             theme_entries(cx),
         ));
         out
+    }
+
+    /// Stop Agent and Restart Agent Session for the shown thread, as T3 lists the active thread's actions, when focus
+    /// is outside every thread view (a terminal, the sidebar). Inside one, `listed` already holds that thread's own.
+    fn shown_thread_entries(&self, listed: &[Entry], window: &Window, cx: &App) -> Vec<Entry> {
+        let in_a_thread = listed
+            .iter()
+            .any(|e| e.kind == Kind::Action("skyelab::Stop"));
+        let Some(view) = self.current_thread().filter(|_| !in_a_thread) else {
+            return Vec::new();
+        };
+        let focus = view.focus_handle(cx);
+        let stop = view.downgrade();
+        let restart = view.downgrade();
+        vec![
+            Entry::new(
+                palette::humanize("skyelab::Stop"),
+                Kind::Action("skyelab::Stop"),
+                Rc::new(move |window, cx| {
+                    let _ = stop.update(cx, |v, cx| v.stop(&super::thread::Stop, window, cx));
+                }),
+            )
+            .binding(Kbd::for_action_in(&super::thread::Stop, &focus, window)),
+            Entry::new(
+                palette::humanize("skyelab::RestartAgentSession"),
+                Kind::Action("skyelab::RestartAgentSession"),
+                Rc::new(move |window, cx| {
+                    let _ = restart.update(cx, |v, cx| {
+                        v.restart_session(&super::thread::RestartAgentSession, window, cx)
+                    });
+                }),
+            )
+            .binding(Kbd::for_action_in(
+                &super::thread::RestartAgentSession,
+                &focus,
+                window,
+            )),
+        ]
     }
 
     /// "New thread in: <project>" for each project: the "New thread in…" page.

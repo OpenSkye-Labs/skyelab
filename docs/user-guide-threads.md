@@ -7,8 +7,8 @@ short title (six words at most) from your first prompt and its first reply, and 
 
 - The call runs under **the account the thread is bound to**, like every agent process: the folder is resolved again,
   the env is cleared and only that account's `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`) is set. Claude runs
-  `claude -p` on Haiku with no tools, no MCP servers and no saved session; Codex runs an ephemeral read-only
-  `codex exec` at low effort. Nothing from other threads is sent.
+  `claude -p` on Haiku with no tools, no MCP servers, none of the account's hooks (its plugins' included) and no saved
+  session; Codex runs an ephemeral read-only `codex exec` at low effort. Nothing from other threads is sent.
 - A title you set yourself (**Rename**) is never replaced by a generated one.
 - **Right-click a thread → Regenerate title** names it again, replacing any title. If the folder is no longer bound to
   the thread's account, nothing runs and a notice says why.

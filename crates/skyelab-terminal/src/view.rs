@@ -7,7 +7,7 @@ use gpui::{
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     ScrollEvent, Task, Window, actions, canvas, div, font, point, prelude::*,
 };
-use gpui_component::{ActiveTheme as _, menu::ContextMenuExt as _};
+use skyelab_ui::{ActiveTheme as _, ContextMenuExt as _};
 
 use crate::{
     Event, Link, LinkKind, OptionKeys, Terminal, key_to_bytes,

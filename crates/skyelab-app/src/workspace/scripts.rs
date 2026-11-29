@@ -7,13 +7,13 @@ use super::thread::{ThreadView, ThreadViewEvent};
 use super::{SharedStore, Workspace};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
-use crate::ui::TextInput;
 use crate::ui::{Button, Checkbox, TextField};
+use crate::ui::{TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
 use anyhow::{Context as _, Result, bail};
 use gpui::{
     Action, AppContext as _, Context, Entity, FontWeight, SharedString, Task, WeakEntity, Window,
-    div, prelude::*, px,
+    div, prelude::*,
 };
 use skyelab_core::{Account, AccountsConfig};
 use skyelab_store::ProjectScript;
@@ -177,7 +177,8 @@ impl Workspace {
     }
 }
 
-/// The header's Run menu: the project's scripts, each with a run and a remove button, and a form to add one.
+/// The details card's Project scripts page: the project's scripts, each with a run and a remove button, and a form to
+/// add one. It takes the card's width; Enter in the command field adds.
 pub struct ScriptMenu {
     owner: WeakEntity<ThreadView>,
     store: SharedStore,
@@ -189,6 +190,7 @@ pub struct ScriptMenu {
     setup: bool,
     pub(super) error: Option<SharedString>,
     _task: Option<Task<()>>,
+    _enter: gpui::Subscription,
 }
 
 impl ScriptMenu {
@@ -201,6 +203,15 @@ impl ScriptMenu {
     ) -> Self {
         let name = cx.new(|cx| TextInput::new(window, cx).placeholder("Name (Dev server)"));
         let command = cx.new(|cx| TextInput::new(window, cx).placeholder("Command (npm run dev)"));
+        let _enter = cx.subscribe_in(
+            &command,
+            window,
+            |this, _, e: &TextInputEvent, window, cx| {
+                if matches!(e, TextInputEvent::PressEnter { .. }) {
+                    this.add(window, cx);
+                }
+            },
+        );
         let mut this = Self {
             owner,
             store,
@@ -212,6 +223,7 @@ impl ScriptMenu {
             setup: false,
             error: None,
             _task: None,
+            _enter,
         };
         this.reload(cx);
         this
@@ -368,9 +380,9 @@ impl Render for ScriptMenu {
         let setup = self.setup;
         v_flex()
             .id("script-menu")
-            .w(px(360.))
+            .w_full()
             .gap_1p5()
-            .child(caption("Project scripts"))
+            // The card's back row names the page.
             .when(self.scripts.is_empty(), |v| {
                 v.child(
                     div()
@@ -383,14 +395,18 @@ impl Render for ScriptMenu {
             .children(rows)
             .child(caption("Add a script"))
             .child(
-                TextField::new(&self.name)
-                    .small()
-                    .accessibility_label("Script name"),
+                div().debug_selector(|| "script-name".into()).child(
+                    TextField::new(&self.name)
+                        .small()
+                        .accessibility_label("Script name"),
+                ),
             )
             .child(
-                TextField::new(&self.command)
-                    .small()
-                    .accessibility_label("Script command"),
+                div().debug_selector(|| "script-command".into()).child(
+                    TextField::new(&self.command)
+                        .small()
+                        .accessibility_label("Script command"),
+                ),
             )
             .child(
                 h_flex()
@@ -407,11 +423,13 @@ impl Render for ScriptMenu {
                     )
                     .child(div().flex_1())
                     .child(
-                        Button::new("add-script")
-                            .small()
-                            .primary()
-                            .label("Add")
-                            .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
+                        div().debug_selector(|| "add-script".into()).child(
+                            Button::new("add-script")
+                                .small()
+                                .primary()
+                                .label("Add")
+                                .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
+                        ),
                     ),
             )
             .children(self.error.clone().map(|e| {

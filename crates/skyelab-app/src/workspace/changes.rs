@@ -174,13 +174,6 @@ impl ChangesView {
         }
     }
 
-    pub fn title(&self) -> SharedString {
-        match &self.pr {
-            Some(pr) => pr.title(),
-            None => format!("Changes · {}", self.title).into(),
-        }
-    }
-
     /// Re-reads status and diff off the UI thread. A newer refresh drops the older one.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.load(false, cx);

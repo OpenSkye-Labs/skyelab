@@ -73,15 +73,15 @@ fn a_new_thread_in_the_folder_takes_over_its_changes_tab_title(cx: &mut gpui::Te
     let (ws, thread, cx) = open_thread(&f, cx);
     let changes = ws.update_in(cx, |ws, window, cx| ws.open_changes(&thread, window, cx));
     cx.run_until_parked();
-    let before = changes.read_with(cx, |c, _| c.title());
-    assert_eq!(before, format!("Changes · {}", thread.read_with(cx, |t, _| t.title())));
+    let before = changes.read_with(cx, |c, _| c.tooltip());
+    assert_eq!(before, Some(thread.read_with(cx, |t, _| t.title())));
     cx.dispatch_action(NewThread);
     cx.run_until_parked();
     let shown = ws.read_with(cx, |ws, _| ws.current_thread()).expect("a new thread page");
     assert_ne!(shown, thread, "precondition: another thread shows");
     assert_eq!(
-        changes.read_with(cx, |c, _| c.title()).as_ref(),
-        "Changes · New thread",
+        changes.read_with(cx, |c, _| c.tooltip()).as_deref(),
+        Some("New thread"),
         "the tab names the thread shown, not the one before"
     );
 }

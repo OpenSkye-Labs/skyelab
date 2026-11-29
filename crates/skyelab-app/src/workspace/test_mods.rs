@@ -27,6 +27,8 @@ mod browser_agent_test;
 #[cfg(all(test, unix))]
 mod browser_controls_test;
 #[cfg(test)]
+mod browser_chrome_test;
+#[cfg(test)]
 mod browser_tests;
 #[cfg(test)]
 mod changes_model_test;
@@ -158,6 +160,8 @@ mod mermaid_href_test;
 mod mermaid_test;
 #[cfg(test)]
 mod multi_window_test;
+#[cfg(all(test, unix))] // the fake claude is a shell script
+mod chat_lane_windows_test;
 #[cfg(all(test, unix))]
 mod onboarding_test;
 #[cfg(test)]
@@ -231,6 +235,8 @@ mod stale_status_test;
 mod terminal_close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod terminal_context_test;
+#[cfg(all(test, unix))] // runs /bin/sh
+mod terminal_menu_test;
 #[cfg(test)]
 mod terminal_env_test;
 #[cfg(test)]
@@ -420,3 +426,11 @@ mod ask_detail_lines_test;
 mod approval_rows_test;
 #[cfg(test)]
 mod read_row_path_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod thread_control_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod stop_after_interrupt_test;
+#[cfg(all(test, unix))]
+mod status_follows_draft_test;
+#[cfg(all(test, unix))]
+mod add_project_bound_recent_test;

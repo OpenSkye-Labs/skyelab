@@ -257,11 +257,34 @@ impl Render for TerminalsEmpty {
     }
 }
 
-panel!(super::changes::ChangesView, "Changes", closable: true, title_bar: true, removed: |this, window, cx| {
-    if let Some(thread) = this.thread.clone() {
-        super::reopen::remember(window, super::reopen::Closed::Changes(thread), cx);
+impl BasePanel for super::changes::ChangesView {
+    fn panel_name(&self) -> &'static str {
+        "Changes"
     }
-}, |this| this.title());
+    fn on_removed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(thread) = self.thread.clone() {
+            super::reopen::remember(window, super::reopen::Closed::Changes(thread), cx);
+        }
+    }
+}
+
+/// `panel!` with a tooltip: the tab stays short ("Changes") and names the thread it follows on hover.
+impl Panel for super::changes::ChangesView {
+    fn tab_name(&self, _: &App) -> Option<SharedString> {
+        Some(super::changes::ChangesView::title(self))
+    }
+    fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = super::changes::ChangesView::title(self);
+        let tip = self.tooltip();
+        let inner = div()
+            .id("changes-tab-title")
+            .child(title.clone())
+            .when_some(tip, |d, tip| {
+                d.tooltip(move |window, cx| ui::Tooltip::new(tip.clone()).build(window, cx))
+            });
+        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), Some(title), inner)
+    }
+}
 
 /// The page is a native view: it stays on screen until told otherwise (see skyelab-browser's docs).
 pub struct BrowserPanel {

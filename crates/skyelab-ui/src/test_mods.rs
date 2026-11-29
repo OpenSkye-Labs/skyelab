@@ -5,6 +5,8 @@ mod button_test;
 #[cfg(test)]
 mod contrast_test;
 #[cfg(test)]
+mod context_menu_test;
+#[cfg(test)]
 mod dialog_close_test;
 #[cfg(test)]
 mod dialog_fade_click_test;
@@ -28,6 +30,8 @@ mod leftovers_parity_test;
 mod icon_layout_test;
 #[cfg(test)]
 mod keystroke_spelling_test;
+#[cfg(test)]
+mod browser_terminal_boundary_test;
 #[cfg(test)]
 mod kit_boundaries_test;
 #[cfg(test)]
@@ -126,6 +130,8 @@ mod text_input_undo_test;
 mod theme_font_test;
 #[cfg(test)]
 mod theme_load_test;
+#[cfg(test)]
+mod terminal_brights_parity_test;
 #[cfg(test)]
 mod theme_match_test;
 #[cfg(test)]

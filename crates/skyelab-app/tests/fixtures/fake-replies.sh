@@ -1,6 +1,6 @@
 #!/bin/sh
-# Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names)
-# and `read` (Read calls by absolute path). Runs in the thread's folder.
+# Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
+# `read` (Read calls by absolute path), `mermaid` and `table`. Runs in the thread's folder.
 case "$1" in
   links)
   # A reply naming files the way issue #32 saw them: in bold, plain, a type name, a folder, a missing file, a
@@ -16,5 +16,15 @@ case "$1" in
   done
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Read both files."}]},"parent_tool_use_id":null}\n'
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' 
+    ;;
+  mermaid)
+  # A reply with a mermaid diagram, a broken one and a plain code block (the card next to a normal one).
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here is the flow:\\n\\n```mermaid\\nflowchart LR\\n    A[User prompt] --> B{Bound account?}\\n    B -- yes --> C[Start agent]\\n    B -- no --> D[Ask the user]\\n    C --> E[(Thread store)]\\n```\\n\\nAnd one that does not parse:\\n\\n```mermaid\\nnot a diagram ->->\\n```\\n\\nA plain block:\\n\\n```rust\\nfn main() {}\\n```"}]},"parent_tool_use_id":null}\n'
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
+  table)
+  # A reply with a markdown table (the copy menu under it).
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here are the accounts:\\n\\n| Account | Provider | Threads |\\n|---|---|---:|\\n| work | Claude | 12 |\\n| personal | Codex | 3 |\\n\\nThat is all."}]},"parent_tool_use_id":null}\n'
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
 esac
