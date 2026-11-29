@@ -121,9 +121,11 @@ impl Draw<'_> {
         for (row_ix, row) in table.rows.iter().enumerate() {
             let mut cells = Vec::with_capacity(columns.len() * 2);
             for (ix, column) in columns.iter().enumerate() {
+                let mut leaf = None;
                 let content = row.get(ix).map(|cell| {
                     ordinal += 1;
                     let key = table.span.as_ref().map(|s| (s.start, ordinal));
+                    leaf = Some(super::select::leaf_key(key, cell));
                     self.paragraph(cell, key, window, cx)
                 });
                 let align = table.aligns.get(ix).copied().unwrap_or_default();
@@ -136,24 +138,32 @@ impl Draw<'_> {
                 if lead > 0. {
                     cells.push(slack(lead).into_any_element());
                 }
-                cells.push(
-                    div()
-                        // Scopes the ids in the cell (a paragraph's is its table's start).
-                        .id(("cell", ix))
-                        .flex_basis(px(0.))
-                        .flex_grow(CELL_GROW)
-                        .min_w(px(column.min))
-                        .max_w(px(column.max))
-                        .overflow_hidden()
-                        .when(align == Align::Center, |d| {
-                            d.flex().flex_col().items_center()
-                        })
-                        .when(align == Align::Right, |d| d.flex().flex_col().items_end())
-                        .px_3()
-                        .py(px(7.))
-                        .children(content)
-                        .into_any_element(),
-                );
+                let cell = div()
+                    // Scopes the ids in the cell (a paragraph's is its table's start).
+                    .id(("cell", ix))
+                    .flex_basis(px(0.))
+                    .flex_grow(CELL_GROW)
+                    .min_w(px(column.min))
+                    .max_w(px(column.max))
+                    .overflow_hidden()
+                    .when(align == Align::Center, |d| {
+                        d.flex().flex_col().items_center()
+                    })
+                    .when(align == Align::Right, |d| d.flex().flex_col().items_end())
+                    .px_3()
+                    .py(px(7.))
+                    .children(content)
+                    .into_any_element();
+                // The cell's box, padding and all, holds a selection that starts in it.
+                cells.push(match (self.frame, leaf) {
+                    (Some(frame), Some(leaf)) => super::select::Mark {
+                        frame: frame.clone(),
+                        what: super::select::Marked::Cell(leaf),
+                        child: cell,
+                    }
+                    .into_any_element(),
+                    _ => cell,
+                });
                 if trail > 0. || ix < last_col {
                     cells.push(
                         slack(trail)

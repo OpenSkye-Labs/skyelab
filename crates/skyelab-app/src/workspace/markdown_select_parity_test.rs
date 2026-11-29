@@ -33,14 +33,14 @@ impl Render for Page {
             St::Theirs(s) => markdown::TextView::new(s)
                 .selectable(true)
                 .markdown_block_parser(super::mermaid::parse)
-                .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render)
+                .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
                 .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
                 .table_actions(super::table_copy::actions)
                 .into_any_element(),
             St::Ours(s) => own::TextView::new(s)
                 .selectable(true)
                 .markdown_block_parser(super::mermaid::parse_own)
-                .markdown_block_renderer(super::mermaid::NODE, super::mermaid_block::render_own)
+                .markdown_block_renderer(super::mermaid::NODE, |n, _, _| card(n.as_text()))
                 .code_block_actions(|b, _, _| super::timeline_text::code_copy(b.code()))
                 .table_actions(super::table_copy::actions_own)
                 .into_any_element(),
@@ -61,6 +61,12 @@ impl Render for Page {
                 ),
         )
     }
+}
+
+/// A stand-in for the mermaid card on both engines: the real one draws on worker threads, so its height depends on
+/// timing (as in `markdown_draw_test`).
+fn card(text: &str) -> AnyElement {
+    div().p_2().border_1().child(text.to_owned()).into_any_element()
 }
 
 fn open<'a>(cx: &'a mut TestAppContext, src: &str, ours: bool) -> &'a mut VisualTestContext {
@@ -247,7 +253,10 @@ fn corpus() -> Vec<(String, String)> {
 
 /// The gestures on `src` drawn by ours, then by the engine at the same points (the two lay out alike, 7d-1c); the
 /// table gesture starts in the first table ours draws.
-fn run(cx: &mut TestAppContext, src: &str) -> (Vec<(String, String)>, Vec<(String, String)>) {
+/// Each gesture's name and what it left.
+type Results = Vec<(String, String)>;
+
+fn run(cx: &mut TestAppContext, src: &str) -> (Results, Results) {
     let vcx = open(cx, src, true);
     let table = vcx.debug_bounds("own-table");
     let has_table = src.lines().any(|l| l.trim_start().starts_with('|') && l.contains("---"))
@@ -270,14 +279,20 @@ fn our_selection_copies_and_paints_as_the_engine_s_over_the_corpus(cx: &mut Test
         );
         for ((gesture, t), (_, o)) in theirs.iter().zip(&ours) {
             if t != o {
-                misses.push(format!("{name} / {gesture}:\n engine {t}\n ours   {o}"));
+                // The first line (copied, selected, quads) that differs, and where.
+                let (tl, ol) = t.lines().zip(o.lines()).find(|(a, b)| a != b).unwrap_or(("", ""));
+                let at = tl.chars().zip(ol.chars()).take_while(|(a, b)| a == b).count();
+                let cut = |l: &str| l.chars().skip(at.saturating_sub(40)).take(160).collect::<String>();
+                misses.push(format!("{name} / {gesture}:\n engine …{}\n ours   …{}", cut(tl), cut(ol)));
             }
         }
     }
+    let names: Vec<&str> = misses.iter().filter_map(|m| m.lines().next()).collect();
     assert!(
         misses.is_empty(),
-        "{} gestures differ; first:\n{}",
+        "{} gestures differ: {}\nfirst:\n{}",
         misses.len(),
+        names.join(" | "),
         misses.iter().take(3).cloned().collect::<Vec<_>>().join("\n")
     );
 }

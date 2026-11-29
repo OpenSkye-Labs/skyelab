@@ -1,5 +1,5 @@
 use super::band;
-use super::state::Item;
+use super::state::{Item, Run};
 use crate::ui::ActiveTheme as _;
 use gpui::{
     App, BorderStyle, Bounds, Corners, Edges, Element, ElementId, GlobalElementId, Hitbox,
@@ -66,8 +66,14 @@ impl Element for SelectableText {
                 s.items.push(Item {
                     key: key.clone(),
                     layer: s.layer,
-                    text,
-                    layout,
+                    runs: vec![Run {
+                        text,
+                        layout,
+                        cell: None,
+                        group: 0,
+                        flow: false,
+                    }],
+                    copy: None,
                     bounds,
                     hitbox,
                 })
@@ -87,7 +93,7 @@ impl Element for SelectableText {
     ) {
         let range = id
             .zip(super::state_of(window, cx))
-            .and_then(|(key, state)| state.read(cx).range_of(key));
+            .and_then(|(key, state)| state.read(cx).range_of(key, 0));
         if let Some(range) = range {
             let color = cx.theme().selection;
             for quad in band::quads(self.styled.layout(), range) {

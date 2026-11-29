@@ -48,7 +48,8 @@ impl Element for Layer {
         cx: &mut App,
     ) {
         let active = self.active_layer;
-        self.state.update(cx, |s, _| s.frame_start(active));
+        let last = self.state.read(cx).texts(cx);
+        self.state.update(cx, |s, _| s.frame_start(active, last));
     }
     fn paint(
         &mut self,
@@ -120,16 +121,20 @@ fn listen(state: &Entity<State>, window: &mut Window) {
             state.update(cx, |s, _| s.selecting = false);
         } else if phase.bubble() && left && state.read(cx).selecting {
             state.update(cx, |s, _| s.extend_to(e.position));
+            super::scroll::follow(&state, e.position, window, cx);
             window.refresh();
         }
     });
     let up = state.downgrade();
-    window.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
+    window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
         if phase.bubble()
             && e.button == MouseButton::Left
             && let Some(state) = up.upgrade()
         {
-            state.update(cx, |s, _| s.selecting = false);
+            let was = state.read(cx).selecting;
+            if was && state.update(cx, |s, _| s.end()) {
+                window.refresh();
+            }
         }
     });
 }

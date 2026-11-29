@@ -24,6 +24,7 @@ pub(crate) struct Hooks {
     pub table_actions: Option<TableActionsFn>,
     pub on_link: Option<LinkFn>,
     pub motion: Motion,
+    pub selectable: bool,
 }
 
 #[derive(IntoElement)]
@@ -44,8 +45,9 @@ impl TextView {
         }
     }
 
-    /// shortcut: selection comes with 7d-2; until then our text isn't selectable.
-    pub fn selectable(self, _selectable: bool) -> Self {
+    /// Its text joins the window's selection (`ui::selection`).
+    pub fn selectable(mut self, selectable: bool) -> Self {
+        self.hooks.selectable = selectable;
         self
     }
 
@@ -119,6 +121,7 @@ impl RenderOnce for TextView {
             motion,
             mut hooks,
         } = self;
+        let hooks_selectable = hooks.selectable;
         state.update(cx, |s, cx| {
             hooks.motion = motion.unwrap_or(s.hooks.motion);
             s.set_motion(hooks.motion);
@@ -134,7 +137,10 @@ impl RenderOnce for TextView {
                 None
             }
         };
-        div()
+        let selectable = hooks_selectable;
+        let frame = state.read(cx).frame.clone();
+        let weak = state.downgrade();
+        let view = div()
             .id(("own-markdown", state.entity_id()))
             .debug_selector(|| "own-markdown".into())
             // A document whose text runs carry the rendered body, as the engine's, so a screen reader reads the text.
@@ -144,6 +150,18 @@ impl RenderOnce for TextView {
             })
             .relative()
             .text_color(foreground)
-            .child(state)
+            .child(state.clone());
+        if !selectable {
+            return view.into_any_element();
+        }
+        super::select::Register {
+            id: ("own-markdown-selection", state.entity_id()).into(),
+            frame,
+            copy: std::rc::Rc::new(move |metas, customs| {
+                super::copy::copy_fn(weak.clone(), metas, customs)
+            }),
+            child: view.into_any_element(),
+        }
+        .into_any_element()
     }
 }

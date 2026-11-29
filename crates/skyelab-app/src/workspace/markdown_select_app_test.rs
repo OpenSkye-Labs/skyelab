@@ -115,7 +115,7 @@ fn a_drag_from_one_reply_into_the_next_copies_as_the_engine(cx: &mut TestAppCont
         let clicked = copied(cx);
         assert_eq!(clicked.trim(), "The", "{side}: the first reply is where it was");
         cx.update(ui::selection::clear);
-        drag(cx, first.origin + point(px(4.), px(8.)), point(second.left() + px(60.), second.top() + px(10.)));
+        drag(cx, first.origin + point(px(4.), px(8.)), point(second.left() + px(240.), second.top() + px(10.)));
         (copied(cx), cx.update(ui::selection::selected_text))
     });
     assert!(
@@ -131,14 +131,26 @@ fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
     let texts: Vec<String> = (0..40)
         .map(|n| format!("Reply number {n} says marker-{n} in a few plain words."))
         .collect();
-    let (theirs, ours) = both(cx, |one, cx, _| {
-        show(one, cx, &texts);
+    // Ours alone: in a test window gpui-base drops its drag selection on any wheel event, so it can't show its own
+    // auto-scroll here; the live check compares it with main's.
+    let (one, cx) = view(cx, true);
+    let held = {
+        show(&one, cx, &texts);
         let r = reply(cx);
         let from = r.origin + point(px(4.), px(8.));
-        // The timeline opens at its end, so the drag starts in the last reply and leaves through the top edge.
-        let below = point(r.left() + px(40.), px(2.));
         cx.simulate_mouse_move(from, None, Modifiers::none());
         cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(from + point(px(30.), px(0.)), Some(MouseButton::Left), Modifiers::none());
+        cx.run_until_parked();
+        // Wheeled back a little mid-drag, so the top reply is cut off by the timeline's edge (an edge to scroll past).
+        cx.simulate_event(gpui::ScrollEvent {
+            position: r.center(),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(30.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        // The timeline opens at its end, so the drag leaves through the top edge.
+        let below = point(r.left() + px(40.), px(2.));
         for _ in 0..40 {
             cx.simulate_mouse_move(below, Some(MouseButton::Left), Modifiers::none());
             cx.executor().advance_clock(Duration::from_millis(50));
@@ -148,16 +160,16 @@ fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let text = copied(cx);
         // Where the selection starts and how far it reached: the first and last markers it holds, and that it holds
-        // every one between (replies scrolled off the top stay in it).
+        // every one between (replies scrolled out of view stay in it).
         let held: Vec<usize> = (0..40).filter(|n| text.contains(&format!("marker-{n} "))).collect();
         let whole = held.windows(2).all(|w| w[1] == w[0] + 1);
         (held.first().copied(), held.last().copied(), whole)
-    });
-    let (Some(reached), Some(start), true) = theirs else {
-        panic!("the engine's drag selected a run of replies: {theirs:?}");
     };
-    assert!(start > reached + 10, "the engine scrolled the timeline (from {start} up to {reached})");
-    assert_eq!(ours, theirs, "ours starts, reaches and keeps the same replies");
+    let (Some(reached), Some(start), true) = held else {
+        panic!("the drag selected one unbroken run of replies: {held:?}");
+    };
+    assert!(start > 30, "it starts in the reply pressed on, at the end: {held:?}");
+    assert_eq!(reached, 0, "held past the top, it scrolled to the first reply: {held:?}");
 }
 
 #[gpui::test]

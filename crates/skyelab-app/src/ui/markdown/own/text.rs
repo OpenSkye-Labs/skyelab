@@ -31,6 +31,9 @@ pub(super) struct Text {
     /// Where the text paints when not at its layout's origin (a flow piece at its exact place, not taffy's rounding).
     paint_origin: Option<Point<Pixels>>,
     styled: StyledText,
+    /// Where it joins the window's selection, and the run it got this frame.
+    pick: Option<super::select::Pick>,
+    run: Option<usize>,
 }
 
 impl Text {
@@ -43,6 +46,8 @@ impl Text {
             backgrounds: Vec::new(),
             on_link: None,
             paint_origin: None,
+            pick: None,
+            run: None,
         }
     }
 
@@ -61,17 +66,26 @@ impl Text {
         self
     }
 
+    pub fn pick(mut self, pick: Option<super::select::Pick>) -> Self {
+        self.pick = pick;
+        self
+    }
+
     pub fn backgrounds(mut self, backgrounds: Vec<(Range<usize>, Hsla)>) -> Self {
         self.backgrounds = backgrounds;
         self
     }
 
-    /// Paints each find mark behind the text of its range, row by row.
-    fn paint_backgrounds(&self, layout: &TextLayout, window: &mut Window) {
+    /// Paints each range's color behind its text, row by row (find marks, the selection).
+    fn paint_backgrounds(
+        layout: &TextLayout,
+        backgrounds: &[(Range<usize>, Hsla)],
+        window: &mut Window,
+    ) {
         let glyphs = glyph_boxes(layout);
         let origin = layout.bounds().origin;
         let line_height = layout.line_height();
-        for (range, color) in &self.backgrounds {
+        for (range, color) in backgrounds {
             for (row, left, right) in range_boxes(&glyphs, range.clone()) {
                 window.paint_quad(gpui::fill(
                     Bounds::from_corners(
@@ -159,6 +173,10 @@ impl Element for Text {
         let bounds = Bounds::new(self.paint_origin.unwrap_or(bounds.origin), bounds.size);
         self.styled
             .prepaint(id, inspector, bounds, &mut (), window, cx);
+        self.run = self
+            .pick
+            .as_ref()
+            .map(|p| p.push(self.text.clone(), self.styled.layout().clone()));
         window.insert_hitbox(bounds, HitboxBehavior::Normal)
     }
 
@@ -173,8 +191,17 @@ impl Element for Text {
         cx: &mut App,
     ) {
         let layout = self.styled.layout().clone();
+        let selected = self
+            .pick
+            .as_ref()
+            .zip(self.run)
+            .and_then(|(p, run)| p.range(run, window, cx));
+        if let Some(range) = selected {
+            let color = crate::ui::ActiveTheme::theme(cx).selection;
+            Self::paint_backgrounds(&layout, &[(range, color)], window);
+        }
         if !self.backgrounds.is_empty() {
-            self.paint_backgrounds(&layout, window);
+            Self::paint_backgrounds(&layout, &self.backgrounds, window);
         }
         let _ = layout.paint_background(window, cx);
         let _ = layout.paint_foreground(window, cx);
@@ -195,6 +222,10 @@ impl Element for Text {
             let Some(url) = link_at(&layout, &links, event.position) else {
                 return;
             };
+            // A drag that ends on a link selected text; only a click opens it.
+            if !crate::ui::selection::selected_text(window, cx).is_empty() {
+                return;
+            }
             cx.stop_propagation();
             let click = ClickEvent::Mouse(MouseClickEvent {
                 down: MouseDownEvent {

@@ -31,7 +31,12 @@ fn a_chip_before_wide_text_draws_selects_and_copies(cx: &mut TestAppContext) {
         let r = cx.debug_bounds("reply-text").expect("the reply is drawn");
         let (from, to) = (r.origin + point(px(2.), px(6.)), point(r.right() - px(2.), r.bottom() - px(4.)));
         cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
-        cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::none());
+        // Through the text: a drag that touches no glyph selects nothing.
+        for step in 1..=4 {
+            let at = from + (to - from) * (step as f32 / 4.);
+            cx.simulate_mouse_move(at, Some(MouseButton::Left), Modifiers::none());
+            cx.run_until_parked();
+        }
         cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
         cx.run_until_parked();
         cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(String::new())));

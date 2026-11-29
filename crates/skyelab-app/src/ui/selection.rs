@@ -6,6 +6,7 @@
 
 mod band;
 mod layer;
+mod scroll;
 mod state;
 mod text;
 
@@ -17,6 +18,7 @@ use gpui::{
     IntoElement, KeyBinding, ParentElement, Styled as _, WeakEntity, Window, WindowId, actions,
 };
 pub(crate) use state::State;
+pub use state::{CopyFn, Picked, Run};
 use std::collections::HashMap;
 
 actions!(selection, [Copy]);
@@ -64,6 +66,73 @@ pub(crate) fn focus_target(state: &Entity<State>, cx: &App) -> impl IntoElement 
         .track_focus(&state.read(cx).focus)
 }
 
+/// Joins text of many runs (a markdown reply) to the window's selection as one item, for this frame: call it from the
+/// element's prepaint, after its runs laid out. `copy` turns the runs' selected ranges into the copied text.
+pub fn register(
+    key: &gpui::GlobalElementId,
+    bounds: gpui::Bounds<gpui::Pixels>,
+    hitbox: gpui::Hitbox,
+    runs: Vec<Run>,
+    copy: CopyFn,
+    window: &Window,
+    cx: &mut App,
+) {
+    if let Some(state) = state_of(window, cx) {
+        state.update(cx, |s, _| {
+            s.push(key.clone(), bounds, hitbox, runs, Some(copy))
+        });
+    }
+}
+
+/// The selected range of the `run`th run `key` registered this frame.
+pub fn range_of_run(
+    key: &gpui::GlobalElementId,
+    run: usize,
+    window: &Window,
+    cx: &App,
+) -> Option<std::ops::Range<usize>> {
+    state_of(window, cx)?.read(cx).range_of(key, run)
+}
+
+/// The selection's two ends as the item `key` registered this frame reads them.
+pub fn band_of(
+    key: &gpui::GlobalElementId,
+    window: &Window,
+    cx: &App,
+) -> Option<(gpui::Point<gpui::Pixels>, gpui::Point<gpui::Pixels>)> {
+    state_of(window, cx)?.read(cx).band_of(key)
+}
+
+/// Whether a block drawn at `bounds` with no text of its own (a diagram) is selected whole by `band`, as gpui-base
+/// selects a custom block: the band crosses it, not only within it.
+pub fn covers_block(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    (start, end): (gpui::Point<gpui::Pixels>, gpui::Point<gpui::Pixels>),
+) -> bool {
+    let (a, b) = (bounds.contains(&start), bounds.contains(&end));
+    start != end
+        && !(a && b)
+        && (a
+            || b
+            || band::in_band(
+                bounds.origin,
+                bounds.size.width,
+                start,
+                end,
+                bounds.size.height,
+            ))
+}
+
+/// Whether `band` reaches the rows of a block drawn at `bounds`.
+pub fn reaches(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    (start, end): (gpui::Point<gpui::Pixels>, gpui::Point<gpui::Pixels>),
+) -> bool {
+    bounds.size.height > gpui::Pixels::ZERO
+        && bounds.bottom() > start.y.min(end.y)
+        && bounds.top() <= start.y.max(end.y)
+}
+
 /// Clears the window's selection, on either engine.
 pub fn clear(window: &mut Window, cx: &mut App) {
     if let Some(state) = state_of(window, cx)
@@ -82,7 +151,7 @@ pub fn has_selection(window: &mut Window, cx: &mut App) -> bool {
 
 /// The selected text, from whichever engine holds the selection.
 pub fn selected_text(window: &mut Window, cx: &mut App) -> String {
-    let ours = state_of(window, cx).map(|s| s.read(cx).selected_text());
+    let ours = state_of(window, cx).map(|s| s.read(cx).selected_text(cx));
     match ours.filter(|t| !t.is_empty()) {
         Some(text) => text,
         None => gpui_base::TextSelection::selected_text(window, cx),
@@ -91,7 +160,7 @@ pub fn selected_text(window: &mut Window, cx: &mut App) -> String {
 
 #[cfg(test)]
 pub fn ours_selected_text(window: &mut Window, cx: &mut App) -> String {
-    state_of(window, cx).map_or_else(String::new, |s| s.read(cx).selected_text())
+    state_of(window, cx).map_or_else(String::new, |s| s.read(cx).selected_text(cx))
 }
 
 /// Called from a control's mouse-down: this press starts no selection on either engine.

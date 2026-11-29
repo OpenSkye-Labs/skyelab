@@ -311,7 +311,18 @@ impl Draw<'_> {
         Text::new(text.into(), faded(runs, self.leaf_fades(key)))
             .links(links, self.hooks.on_link.clone())
             .backgrounds(marks)
+            .pick(self.pick(super::select::leaf_key(key, p), 0))
             .into_any_element()
+    }
+
+    /// Where leaf `key`'s text from `offset` joins the selection, when the view is selectable.
+    pub(super) fn pick(&self, key: Key, offset: usize) -> Option<super::select::Pick> {
+        Some(super::select::Pick {
+            frame: self.frame?.clone(),
+            leaf: key,
+            offset,
+            flow: false,
+        })
     }
 
     fn image_item(&self, image: &Image) -> ImageItem {
@@ -339,7 +350,8 @@ impl Draw<'_> {
             self.flow_items(p, key),
             self.hooks.on_link.clone(),
             self.style.chip_radius,
-        );
+        )
+        .pick(self.pick(super::select::leaf_key(key, p), 0));
         div()
             .debug_selector(|| "own-flow".into())
             .child(flow)
@@ -360,6 +372,7 @@ impl Draw<'_> {
                 }
                 let end = consumed + text.len();
                 items.push(Item::Text(TextItem {
+                    start: consumed,
                     text: std::mem::take(text).into(),
                     runs: faded(std::mem::take(runs), &slice(fades, consumed, end)),
                     links: std::mem::take(links),
@@ -410,7 +423,8 @@ impl Draw<'_> {
             })
             .collect();
         let text = Text::new(code.code.clone().into(), faded(runs, self.leaf_fades(key)))
-            .backgrounds(self.leaf_marks(key, code.code.len()));
+            .backgrounds(self.leaf_marks(key, code.code.len()))
+            .pick(self.pick(super::select::leaf_key(key, code), 0));
         // shortcut: the language label the engine shows when there are no actions; the app always has them.
         let block = div()
             .w_full()

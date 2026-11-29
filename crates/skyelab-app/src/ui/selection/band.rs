@@ -39,7 +39,7 @@ pub(super) fn range_in(
     range
 }
 
-fn in_band(
+pub(super) fn in_band(
     position: Point<Pixels>,
     width: Pixels,
     start: Point<Pixels>,
