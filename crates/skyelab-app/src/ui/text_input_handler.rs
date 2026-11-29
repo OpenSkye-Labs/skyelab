@@ -53,6 +53,9 @@ impl EntityInputHandler for TextInput {
         if !self.is_editable() || swallowed == Some(true) && matches!(text, "\n" | "\r" | "\r\n") {
             return;
         }
+        if range.is_none() && self.buffer.marked().is_none() && self.buffer.has_extras() {
+            return self.type_all(text, window, cx);
+        }
         let range = self.target(range);
         if self.buffer.marked().is_some() {
             let text = if self.is_multi_line() {

@@ -283,8 +283,6 @@ mod code_editor_cursors_copy_test;
 #[cfg(test)]
 mod code_editor_cursors_ime_test;
 #[cfg(test)]
-mod code_editor_cursors_interim_test;
-#[cfg(test)]
 mod code_editor_cursors_a11y_test;
 #[cfg(test)]
 mod text_input_cursors_off_test;
@@ -298,3 +296,21 @@ mod code_editor_cursors_crlf_test;
 mod code_editor_cursors_wrap_down_test;
 #[cfg(test)]
 mod code_editor_cursors_offview_home_test;
+#[cfg(test)]
+mod code_editor_cursors_type_test;
+#[cfg(test)]
+mod code_editor_cursors_delete_test;
+#[cfg(test)]
+mod code_editor_cursors_enter_test;
+#[cfg(test)]
+mod code_editor_cursors_indent_test;
+#[cfg(test)]
+mod code_editor_cursors_clip_test;
+#[cfg(test)]
+mod code_editor_cursors_undo_test;
+#[cfg(test)]
+mod code_editor_cursors_fold_test;
+#[cfg(test)]
+mod code_editor_cursors_edit_keys_test;
+#[cfg(test)]
+mod code_editor_cursors_noop_undo_test;
