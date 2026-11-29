@@ -135,6 +135,11 @@ const INDEX: &[(Section, &str, &str)] = &[
         "Share on your tailnet",
         "tailscale remote devices access",
     ),
+    (
+        Section::ConnectedApps,
+        "Use SkyeLab in another app",
+        "mcp claude code codex outside connect revoke",
+    ),
     (Section::About, "Version", "about update"),
 ];
 

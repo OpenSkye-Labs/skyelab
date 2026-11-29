@@ -41,6 +41,18 @@ pub enum Tool {
     Html(HtmlTool),
     /// The machines this agent may delegate to.
     ListMachines,
+    /// Outside apps only: the threads this client started.
+    ListThreads {
+        project_id: Option<i64>,
+    },
+    /// Outside apps only: end the thread's running turn.
+    InterruptThread {
+        thread_id: i64,
+    },
+    /// Outside apps only: stop the thread's agent.
+    StopThread {
+        thread_id: i64,
+    },
     /// One of the delegation tools above, sent to `machine` (a MagicDNS name from `list_machines`).
     Remote {
         machine: String,

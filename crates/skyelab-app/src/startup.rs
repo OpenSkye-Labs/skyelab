@@ -10,6 +10,8 @@ use skyelab_store::Store;
 
 /// `skyelab --mcp-proxy`: claude runs this as SkyeLab's MCP server (see skyelab_agent::mcp).
 pub(crate) const MCP_PROXY_FLAG: &str = "--mcp-proxy";
+/// `skyelab mcp --client <id>`: an app outside SkyeLab runs this as its MCP server (`skyelab_agent::mcp::bridge`).
+pub(crate) const MCP_BRIDGE_ARG: &str = "mcp";
 
 /// Debug builds only: `SKYELAB_VERIFY_TOPMOST=1` keeps windows above others so
 /// `/loop-verify-ui` can capture them without moving the user's windows.
@@ -112,10 +114,9 @@ pub(crate) fn orchestration(
 ) -> Option<flume::Receiver<workspace::orchestrate::OrchCall>> {
     let installed = (|| {
         // Local, not roaming: on Windows a roaming profile can live on a file share, and grant files hold tokens.
-        let runs = dirs::data_local_dir()
-            .context("no platform data dir")?
-            .join(APP_DIR)
-            .join("run");
+        let runs = skyelab_core::outside_clients::runs_root(
+            &skyelab_core::outside_clients::data_dir().context("no platform data dir")?,
+        );
         skyelab_agent::mcp::remove_stale_runs(&runs);
         let run = runs.join(std::process::id().to_string());
         let proxy = skyelab_agent::mcp::Proxy {

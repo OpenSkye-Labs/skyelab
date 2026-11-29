@@ -413,6 +413,7 @@ impl Workspace {
         self.project_accounts.clear();
         self.resolve_project_accounts(cx);
         super::orchestrate::set_config(cx, &self.config);
+        self.prune_outside_apps(cx);
         let config = self.config.clone();
         for view in &self.open_threads {
             view.update(cx, |t, cx| t.set_config(config.clone(), cx));

@@ -55,13 +55,25 @@ pub fn run_proxy(
     socket: &Path,
     token: &str,
     input: impl Read + Send + 'static,
-    mut output: impl Write,
+    output: impl Write,
 ) -> Result<()> {
     let stream = transport::connect(socket)
         .with_context(|| format!("connecting to SkyeLab at {}", socket.display()))?;
+    let mut first = stream.try_clone().context("cloning the connection")?;
+    writeln!(first, "{token}").context("sending the token")?;
+    pump(stream, GONE, input, output)
+}
+
+/// Copies `input` to `stream` and its lines to `output` until `input` ends and every request has its answer. Once
+/// `stream` closes, every request in flight or after it is answered here with `gone`.
+pub(super) fn pump(
+    stream: transport::Conn,
+    gone: &'static str,
+    input: impl Read + Send + 'static,
+    mut output: impl Write,
+) -> Result<()> {
     let mut upstream = stream.try_clone().context("cloning the connection")?;
     let closer = stream.try_clone().context("cloning the connection")?;
-    writeln!(upstream, "{token}").context("sending the token")?;
     let pending = Arc::new(Mutex::new(Pending::default()));
     let (tx, rx) = flume::unbounded();
 
@@ -144,10 +156,10 @@ pub fn run_proxy(
                     std::mem::take(&mut p.ids)
                 };
                 for (id, tool) in left.into_values() {
-                    write(&gone_answer(id, tool))?;
+                    write(&gone_answer(id, tool, gone))?;
                 }
             }
-            Msg::Unsent(id, tool) => write(&gone_answer(id, tool))?,
+            Msg::Unsent(id, tool) => write(&gone_answer(id, tool, gone))?,
             Msg::InputEnded => input_ended = true,
         }
         if input_ended && (closed || lock(&pending).ids.is_empty()) {
@@ -173,11 +185,11 @@ fn response_key(line: &[u8]) -> Option<String> {
 }
 
 /// A tool call gets a tool error the agent reads; any other request a JSON-RPC error.
-fn gone_answer(id: Value, tool: bool) -> Vec<u8> {
+fn gone_answer(id: Value, tool: bool, gone: &str) -> Vec<u8> {
     let answer = if tool {
-        json!({"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": GONE}], "isError": true}})
+        json!({"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": gone}], "isError": true}})
     } else {
-        json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": GONE}})
+        json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": gone}})
     };
     format!("{answer}\n").into_bytes()
 }

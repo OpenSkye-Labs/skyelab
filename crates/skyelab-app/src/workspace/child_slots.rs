@@ -55,11 +55,14 @@ pub(super) fn claim_for(store: &Store, key: &ParentKey, me: Option<i64>) -> Resu
                     .filter(|(id, status)| Some(*id) != me && is_busy(status))
                     .count()
             };
-            check_children(busy(
-                store.delegated_statuses(node, Some((origin, *parent)))?,
-            ))
-            .map_err(|why| anyhow!("the thread that delegated this one: {why}"))?;
-            check_origin(busy(store.delegated_statuses(node, None)?)).map_err(|why| anyhow!(why))
+            let mine = busy(store.delegated_statuses(node, Some((origin, *parent)))?);
+            let all = busy(store.delegated_statuses(node, None)?);
+            if node == super::outside_mcp::OUTSIDE_NODE {
+                return outside_caps(mine, all);
+            }
+            check_children(mine)
+                .map_err(|why| anyhow!("the thread that delegated this one: {why}"))?;
+            check_origin(all).map_err(|why| anyhow!(why))
         }
     }
 }
@@ -85,4 +88,24 @@ pub(super) fn busy(store: &Store, parent: i64, except: Option<i64>) -> Result<us
         .filter(|c| skyelab_core::delegation::is_remote_busy(&c.status))
         .count();
     Ok(local + remote)
+}
+
+/// What every outside cap refusal says, so the start's answer passes it on (`orchestrate_ui::row_result`).
+pub(super) const OUTSIDE_CAP: &str = "threads working";
+
+/// The caps for apps outside SkyeLab, in their words: busy threads per app, and across all of them.
+fn outside_caps(mine: usize, all: usize) -> Result<()> {
+    use skyelab_core::delegation::MAX_CHILDREN;
+    use skyelab_core::delegation_remote::MAX_PER_ORIGIN;
+    if mine >= MAX_CHILDREN {
+        return Err(anyhow!(
+            "this app already has {mine} {OUTSIDE_CAP} in SkyeLab (max {MAX_CHILDREN}); wait for one to finish"
+        ));
+    }
+    if all >= MAX_PER_ORIGIN {
+        return Err(anyhow!(
+            "apps outside SkyeLab already have {all} {OUTSIDE_CAP} (max {MAX_PER_ORIGIN}); wait for one to finish"
+        ));
+    }
+    Ok(())
 }
