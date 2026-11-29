@@ -72,7 +72,7 @@ depends on until it moves onto our code editor (6d-2).
 - A field's chip step lives in the kit: `TextInput::merge_tokens(found, cx)` keeps the held tokens and adds the found
   ones the selection isn't inside (the composer's mentions and the Gallery's sample both call it).
 
-## The code editor (`ui/code_editor.rs`, `code_element.rs`, `code_paint.rs`, `code_layout.rs`, `code_syntax.rs`, `code_keys.rs`, `code_pairs.rs`, `code_fold.rs`, `code_gutter.rs`, `code_cursors.rs`, `text_cursors.rs`)
+## The code editor (`ui/code_editor.rs`, `code_element.rs`, `code_paint.rs`, `code_layout.rs`, `code_syntax.rs`, `code_keys.rs`, `code_pairs.rs`, `code_fold.rs`, `code_gutter.rs`, `code_cursors.rs`, `code_edits.rs`, `text_cursors.rs`, `text_undo.rs`)
 
 - It matches gpui-component's code editor as the file preview built it (`code_editor_*_test.rs` draw both): 8 px above
   and below, 6 left, 10 right, at least three digits of line numbers, a 6 px gap and an 18 px fold lane, rows 1.5 times
@@ -112,12 +112,18 @@ depends on until it moves onto our code editor (6d-2).
   tests (`[profile.dev.package."*"]`), our crate at 0. Hot loops over a whole file go through `std` or `memchr`
   (optimized), not a byte loop of ours; compare in alternating runs, best of five.
 - Extra cursors (`code_cursors`, `text_cursors`): the buffer's own selection is the primary, `Buffer::extras` the
-  rest. Every single-selection change (`select`, `move_to`, an edit, undo, a new value) drops the extras, so text
+  rest. Every single-selection change (`select`, `move_to`, an edit at one range, a new value) drops the extras, so text
   fields, text areas and the composer never see them. A move or select runs once per selection through
   `TextInput::over_all`, each standing in as the primary with its own column (line-end affinity is the primary's
   alone), then `text_cursors::merge` joins overlapping and touching ones by gpui-base's rule (the primary swapped
-  back to the front, not rotated). Adding a cursor (keys, Alt-click) and Shift-click don't merge, as theirs. Until
-  edits run at every cursor, an edit drops the extras and acts at the primary.
+  back to the front, not rotated). Adding a cursor (keys, Alt-click) and Shift-click don't merge, as theirs.
+- Edits with extra cursors (`code_edits`) build one edit per selection against the text as it is and hand them to
+  `Buffer::replace_ranges`: applied from the last down, one change-log entry per part (folds, the line map and colors
+  follow each), one undo step. An undo step (`text_undo::Step`) is a list of parts stored at their places in the
+  text *after* the step, so undo runs them last to first and redo first to last with no offset fixing, and a
+  one-part step is exactly the old single-caret step. Each step keeps every selection before and after. Pairs,
+  skip-over, pair delete and the `{|}` split are single-cursor only, as gpui-component's; with carets only, Cut
+  does nothing (theirs' `is_copyable`). Each cursor inserts at most `MAX_CODE_INSERT / n` bytes.
 - gpui-component exposes only its primary selection. `code_editor_cursors.rs` compares both editors by one reading:
   the primary, the painted 1 px carets shorter than a row (our indent guides are 1 px quads too), Copy, and the text
   after a marker is typed at every cursor in a fresh replay; theirs leaves add-cursor and Shift-click states

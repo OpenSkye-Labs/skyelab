@@ -105,14 +105,6 @@ impl Buffer {
             .chain(self.extras.iter().map(Sel::range))
             .collect()
     }
-
-    /// Every selection as (anchor, head), the primary first.
-    #[cfg(test)]
-    pub(super) fn selections(&self) -> Vec<(usize, usize)> {
-        std::iter::once((self.anchor(), self.head()))
-            .chain(self.extras.iter().map(|s| (s.anchor, s.head)))
-            .collect()
-    }
 }
 
 #[cfg(test)]

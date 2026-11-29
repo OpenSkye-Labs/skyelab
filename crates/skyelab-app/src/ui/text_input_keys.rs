@@ -142,10 +142,13 @@ impl TextInput {
     fn delete(
         &mut self,
         intent: Intent,
-        reach: impl FnOnce(&Self, usize) -> Range<usize>,
+        reach: impl Fn(&Self, usize) -> Range<usize>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.buffer.has_extras() {
+            return self.delete_all(intent, reach, window, cx);
+        }
         let selected = self.buffer.range();
         if selected.is_empty() {
             let range = reach(self, self.buffer.head());
@@ -230,7 +233,7 @@ pub(super) fn on_actions(
     })
     .when(editable, |el| {
         el.on_action(cx.listener(|this, _: &Backspace, window, cx| {
-            if this.buffer.range() == (0..0) {
+            if this.buffer.range() == (0..0) && !this.buffer.has_extras() {
                 return cx.propagate();
             }
             if this.delete_pair(window, cx) {
@@ -276,6 +279,9 @@ pub(super) fn on_actions(
             this.delete(Intent::Atomic, reach, window, cx);
         }))
         .on_action(cx.listener(|this, _: &Cut, window, cx| {
+            if this.buffer.has_extras() {
+                return this.cut_all(window, cx);
+            }
             if let Some(text) = this.selected_text() {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
                 this.edit(this.buffer.range(), "", Intent::Atomic, window, cx);
@@ -288,6 +294,9 @@ pub(super) fn on_actions(
             if let Some(text) = item.text()
                 && !text.is_empty()
             {
+                if this.buffer.has_extras() {
+                    return this.paste_all(&text, window, cx);
+                }
                 this.edit(this.buffer.range(), &text, Intent::Atomic, window, cx);
             }
         }))

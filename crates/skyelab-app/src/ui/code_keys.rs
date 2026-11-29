@@ -37,7 +37,7 @@ pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
 
 impl TextInput {
     /// The bytes of the lines `range` touches: their starts.
-    fn line_starts(&self, range: Range<usize>) -> Vec<usize> {
+    pub(super) fn line_starts(&self, range: Range<usize>) -> Vec<usize> {
         let text = self.buffer.text();
         let mut starts = vec![self.line_start(range.start)];
         starts.extend(
@@ -53,7 +53,9 @@ impl TextInput {
         if !self.is_editable() {
             return cx.propagate();
         }
-        self.buffer.set_extras(Vec::new());
+        if self.buffer.has_extras() {
+            return self.indent_all(out, lines, window, cx);
+        }
         let range = self.buffer.range();
         let head = self.buffer.head();
         if !lines && range.is_empty() {
@@ -137,7 +139,7 @@ impl TextInput {
     /// The indent a new line after `at` takes, as gpui-base's `indent_of_next_line_at`: what follows the end of the
     /// caret's row when deeper (only a soft-wrapped row's rest can be; at a line break it is empty), else this row's,
     /// a level more after an opener, a level less before a closer the language dedents.
-    fn next_indent(&self, at: usize) -> String {
+    pub(super) fn next_indent(&self, at: usize) -> String {
         let rules = self.code_rules().expect("a code editor");
         let (start, end) = self.enter_row(at);
         let (mut indent, next) = (self.leading_space(start), self.leading_space(end));
@@ -164,6 +166,9 @@ impl TextInput {
     fn new_line(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.buffer.marked().is_some() {
             return self.end_composition(window, cx);
+        }
+        if self.buffer.has_extras() {
+            return self.enter_all(window, cx);
         }
         let range = self.buffer.range();
         let text = self.buffer.text();

@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-2, criterion 5: Cut and Paste with several cursors, as gpui-component's code editor: Cut
-//! takes every selection (texts in order joined by line breaks; carets only empty the clipboard), Paste gives each
+//! takes every selection (texts in order joined by line breaks; carets only cut nothing), Paste gives each
 //! cursor its own line when the clipboard has as many lines as there are cursors, else the whole text at each.
 
 use super::code_editor_cursor_steps::{Act, carets, click, keys, step};
@@ -91,7 +91,7 @@ fn copied_selections_with_line_breaks_paste_whole(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn cut_with_carets_only_empties_the_clipboard(cx: &mut TestAppContext) {
+fn cut_with_carets_only_leaves_the_clipboard(cx: &mut TestAppContext) {
     let s = spec("rs", TEXT);
     same(
         cx,
