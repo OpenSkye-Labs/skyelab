@@ -39,5 +39,26 @@ Part of [kit.md](kit.md).
 - `append` reparses only from the last top-level block's start, as the engine does. So a reference whose definition
   arrives in a later block stays literal text while streaming (a pinned quirk; a whole parse links it).
 - Left for 7d: drawing, selection, find marks, the stream fade and the background parse of texts over 4 KB (a task
-  on the view). For 7e: HTML blocks and inline HTML other than `<br>` and the `b/i/u/s/mark` pairs stay raw
-  (`Block::Html`, `Inline::html`), with no text, until their conversion lands.
+  on the view).
+
+## HTML in the model (7e) (`markdown/html.rs`, `html_space.rs`, `html_bounds.rs`)
+
+- HTML converts as gpui-base converts it, on html5ever (0.40) and its rcdom: an HTML block is `Block::Html { raw,
+  children, span }`, `children` the converted blocks (headings, paragraphs, lists, quotes, `pre` code with its
+  `language-x` class, tables, images). An element holding blocks is a nested `Html` with an empty `raw` and no span:
+  gpui-base nests a root there, and each adds a line to the rendered text. Inline, only an `<img>` converts (an
+  image run); other lone tags keep `Inline::html` and add no text, and the text between two inline tags stays
+  markdown text (an inline `<script>`'s too: it shows, nothing runs).
+- gpui-base cleans the HTML first: it writes it back with white space folded by block or inline context, comments
+  and the doctype dropped, attribute values trimmed and optional end tags left out, then parses that again. We do
+  the same round trip (`html_space::write`), because the reparse moves text an omitted `</p>` or `</li>` lets in.
+- Only `href`, `title`, `src`, `alt`, `width`, `height`, `style`, `color` and `class` are read; `script` and
+  `style` drop. A link keeps its decoded `href` for the click check (`opens_in_browser`, https only).
+- Bounds, all pinned in `markdown_html_test.rs`: html5ever's tree builder is quadratic in nesting, so a block with
+  more than 2,048 start tags or 32 open formatting elements (counted by one tokenizer pass) never reaches it, and
+  one nested deeper than 32 levels isn't converted; such a block shows its text as one paragraph (tags, scripts,
+  styles and comments dropped). Inline tag pairs nest at most 32 deep and pair in one pass. A debug build's walk
+  takes about 6 KB of stack a level: keep the caps if a parse moves to a smaller stack than GCD's 512 KB.
+- `markdown_html_parity_test.rs` compares the `html-*.md` corpus with gpui-base whole and streamed (1-byte chunks
+  cut every tag); 7c's parity tests skip those files by name. Converted HTML tables have no span, so the harness
+  tells them apart by content, and the corpus must not repeat one.
