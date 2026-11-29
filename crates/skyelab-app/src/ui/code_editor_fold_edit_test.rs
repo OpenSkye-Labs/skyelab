@@ -30,8 +30,7 @@ fn edits_move_or_open_folds(cx: &mut TestAppContext) {
             keys("backspace"),
             Step::Line(1),
             ty("z"),
-            // The header of the first, then inside the second, then its `}` line.
-            Step::Fold(3),
+            // The header of the first (still folded), then inside the second, then its `}` line.
             Step::Line(3),
             ty("y"),
             Step::Line(14),
@@ -43,11 +42,14 @@ fn edits_move_or_open_folds(cx: &mut TestAppContext) {
             Step::Reload,
             keys(cmd("z")),
             keys(cmd("shift-z")),
-            // A paste over a range ending inside the fold, its undo, then everything deleted and undone.
-            Step::Drag((12, 0), (14, 3)),
+            // A paste over a range from inside the closed fold (open at line 14) up into its header, its undo, then
+            // everything deleted and undone.
+            Step::Line(14),
+            keys("shift-up"),
             Step::Paste("pasted\n"),
             keys(cmd("z")),
             Step::Fold(3),
+            Step::Line(0),
             keys(cmd("a")),
             keys("backspace"),
             keys(cmd("z")),
