@@ -61,6 +61,14 @@ pub struct ReconfirmBinding {
     pub now: PathBuf,
 }
 
+/// Test a folder's Bind to…: binds the tested path (the one its result was computed for) to `account`.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct BindTested {
+    pub path: PathBuf,
+    pub account: String,
+}
+
 const CONTEXT: &str = "Settings";
 
 pub fn init(cx: &mut App) {
@@ -115,6 +123,8 @@ pub struct Settings {
     pub(super) _gh_check: Option<Task<()>>,
     /// Cached so render does no filesystem work (`resolve` canonicalizes).
     pub(super) test_result: Option<Option<Account>>,
+    /// The path `test_result` was computed for: Bind to… binds this one, never a later keystroke.
+    pub(super) test_path: Option<PathBuf>,
     /// Stale bindings' paths and where each resolves now (`None`: can't be resolved).
     pub(super) stale: Vec<(PathBuf, Option<PathBuf>)>,
     /// Account id chosen in the "Bind a folder to" menu; `None` until the user picks one, and again if it is removed.
@@ -307,6 +317,7 @@ impl Settings {
             _gh_check: None,
             test_result: None,
             binding_account,
+            test_path: None,
             section: Section::default(),
             remote: None,
             machines: None,
@@ -387,6 +398,7 @@ impl Settings {
         self.stale = stale_bindings(&self.config);
         let text = self.test_input.read(cx).value();
         let text = text.trim();
+        self.test_path = (!text.is_empty()).then(|| PathBuf::from(text));
         self.test_result =
             (!text.is_empty()).then(|| self.config.resolve(Path::new(text)).cloned());
     }
@@ -399,33 +411,6 @@ fn stale_bindings(config: &AccountsConfig) -> Vec<(PathBuf, Option<PathBuf>)> {
         .filter(|b| b.is_stale())
         .map(|b| (b.path.clone(), b.current_root()))
         .collect()
-}
-
-impl Settings {
-    /// The account menus' entries (label, id): `account_ids`, with an account whose sign-in check said "signed out"
-    /// marked, so nobody binds a folder to an account that can't run anything without seeing it.
-    pub(super) fn binding_choices(&self, cx: &App) -> Vec<(SharedString, SharedString)> {
-        let login = self.login.read(cx);
-        account_ids(&self.config)
-            .into_iter()
-            .map(|c| {
-                let out = self
-                    .config
-                    .accounts
-                    .iter()
-                    .find(|a| *a.id == *c.id)
-                    .is_some_and(|a| {
-                        crate::workspace::login_status::Status::signed_out(login.get(a))
-                    });
-                let label = if out {
-                    format!("{} · Not signed in", c.label).into()
-                } else {
-                    c.label
-                };
-                (label, c.id)
-            })
-            .collect()
-    }
 }
 
 fn account_ids(config: &AccountsConfig) -> Vec<AccountChoice> {
@@ -492,6 +477,8 @@ pub(crate) mod widgets;
 mod bind_no_default_test;
 #[cfg(test)]
 mod bind_signed_out_test;
+#[cfg(test)]
+mod bind_tested_test;
 #[cfg(test)]
 mod editor_blur_save_test;
 #[cfg(test)]

@@ -74,6 +74,16 @@ impl Settings {
         self.apply(|c| c.remove_binding(&a.path), window, cx);
     }
 
+    pub(super) fn bind_tested(
+        &mut self,
+        a: &BindTested,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (path, account) = (a.path.clone(), a.account.clone());
+        self.apply(|c| c.add_binding(Binding::new(path, account)), window, cx);
+    }
+
     pub(super) fn reconfirm_binding(
         &mut self,
         a: &ReconfirmBinding,
@@ -293,6 +303,33 @@ impl Settings {
         )
     }
 
+    /// Bind to…: the tested path, bound in place to the account picked here (#31).
+    fn render_bind_tested(&self, path: PathBuf, cx: &mut Context<Self>) -> impl IntoElement {
+        let choices = self.binding_choices(cx);
+        let view = cx.entity().downgrade();
+        Button::new("bind-tested")
+            .outline()
+            .xsmall()
+            .label("Bind to…")
+            .accessibility_label("Bind this folder to an account")
+            .tooltip(format!("Bind {} to an account", path.display()))
+            .disabled(choices.is_empty())
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
+                for (label, id) in choices.clone() {
+                    let (view, path) = (view.clone(), path.clone());
+                    menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                        let bind = BindTested {
+                            path: path.clone(),
+                            account: id.to_string(),
+                        };
+                        let _ = view.update(cx, |this, cx| this.bind_tested(&bind, window, cx));
+                    }));
+                }
+                menu
+            })
+    }
+
     fn render_test(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let result = match &self.test_result {
@@ -311,7 +348,12 @@ impl Settings {
                     .text_size(ui::META)
                     .text_color(theme.muted_foreground)
                     .child(ui::AccountBadge::unbound().chip())
-                    .child("Agents won't start here until you bind it"),
+                    .child("Agents won't start here until you bind it")
+                    .children(
+                        self.test_path
+                            .clone()
+                            .map(|path| self.render_bind_tested(path, cx)),
+                    ),
             ),
         };
         section(
@@ -328,5 +370,32 @@ impl Settings {
                 .into_any_element()],
             cx,
         )
+    }
+}
+
+impl Settings {
+    /// The account menus' entries (label, id): `account_ids`, with an account whose sign-in check said "signed out"
+    /// marked, so nobody binds a folder to an account that can't run anything without seeing it.
+    pub(super) fn binding_choices(&self, cx: &App) -> Vec<(SharedString, SharedString)> {
+        let login = self.login.read(cx);
+        account_ids(&self.config)
+            .into_iter()
+            .map(|c| {
+                let out = self
+                    .config
+                    .accounts
+                    .iter()
+                    .find(|a| *a.id == *c.id)
+                    .is_some_and(|a| {
+                        crate::workspace::login_status::Status::signed_out(login.get(a))
+                    });
+                let label = if out {
+                    format!("{} · Not signed in", c.label).into()
+                } else {
+                    c.label
+                };
+                (label, c.id)
+            })
+            .collect()
     }
 }
