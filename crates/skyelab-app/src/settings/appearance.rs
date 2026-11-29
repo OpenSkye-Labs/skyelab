@@ -179,10 +179,9 @@ impl Settings {
         let key = f.key;
         let id = SharedString::from(format!("theme-{key}"));
         let button =
-            gpui_base::Button::new(id.clone())
+            ui::Pressable::new(id.clone())
                 .debug_selector(move || format!("theme-{key}"))
                 .role(accesskit::Role::RadioButton)
-                .selected(on)
                 .aria_toggled(if on {
                     accesskit::Toggled::True
                 } else {
@@ -251,7 +250,7 @@ impl Settings {
                 )
                 .child(
                     v_flex()
-                        // gpui_base::Button sets a line height of 1 for one-line labels; the name and blurb wrap.
+                        // ui::Pressable sets a line height of 1 for one-line labels; the name and blurb wrap.
                         .line_height(gpui::phi())
                         .px_1()
                         .pb_0p5()
@@ -328,9 +327,8 @@ impl Settings {
                                 ),
                         };
                         let id = SharedString::from(format!("accent-{}", key.unwrap_or("theme")));
-                        let button = gpui_base::Button::new(id.clone())
+                        let button = ui::Pressable::new(id.clone())
                             .role(accesskit::Role::RadioButton)
-                            .selected(on)
                             .aria_toggled(if on {
                                 accesskit::Toggled::True
                             } else {
