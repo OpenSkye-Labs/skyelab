@@ -514,7 +514,7 @@ fn the_rename_check_sees_every_spelling() {
     let base = ["gpui", "_base"].concat();
     for line in [
         format!("use {base} as gb;"),
-        format!("pub use {base} as gb;"),
+        format!("pub(crate) use {base} as gb;"),
         format!("use {base}::{{self as gb, Spring}};"),
         format!("extern crate {base} as gb;"),
     ] {
