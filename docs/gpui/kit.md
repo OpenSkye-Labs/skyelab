@@ -110,6 +110,24 @@ patching around it.
 - Sizes follow gpui-component's, so the app looks the same: the toolbar buttons are 1.25 rem (the app's rem is under
   16 px, so a pixel size moves them), tabs 32 px. `dock_engine_parity_test` draws gpui-base's
   engine under gpui-component's skin beside ours at a 14 px rem; stage 8 retires it with those crates.
+- The tab bar (`tabs.rs`) is ours since stage 8f, built on `ui::TabList` (below). A plain wheel scrolls the strip
+  sideways through `wheel.rs`'s `SidewaysWheel`: an invisible sibling over the strip that takes only a wheel's
+  vertical lines, in the capture phase (a list above the bar would take them first), never under an occluding layer
+  (an open tab menu), and lets them go on at the strip's edge. Trackpads and horizontal wheels are the strip's own
+  scroll (`restrict_scroll_to_axis`). There is no edge fade, as on main. A shown tab scrolls into view instantly
+  (`scroll_to_item`). `dock_tabs_parity_test` draws main's bar (a frozen gpui-base copy) beside ours.
+
+## Tab list (`ui/tab_list.rs`)
+
+- `TabList::new(id, len, selected, window, cx)` per frame, then `root(div)` for the list and `tab(ix, label)` per
+  tab. It is the ARIA tabs keyboard with manual activation: one tab stop (the focused tab, else the
+  selected one, else the first), Left/Right wrap, Home/End, Enter/Space click (GPUI's keyboard click), and moving the
+  focus never selects. A press focuses the tab and stops there; a handled key stops at the list.
+- The stop is picked at render, not synced in prepaint as gpui-base did: `Window::focus` refreshes the window, so the
+  next frame sees the move. `id` keys the focus handles, so two lists need two ids (the dock uses the placement).
+- A tab's `flex items_center justify_center line_height(1)` come first, so styles set after `tab()` win.
+- A new row of tabs uses `TabList`. `ui::Tabs` (`choice.rs`, Settings) still makes every tab its own tab stop with
+  no arrow keys; moving it onto `TabList` is its own change.
 
 ## Diff viewer (`workspace/diff_viewer.rs`, `workspace/diff_viewer_select.rs`)
 
