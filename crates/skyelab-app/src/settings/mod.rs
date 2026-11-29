@@ -47,20 +47,6 @@ pub struct RemoveAccount {
     pub id: String,
 }
 
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct RemoveBinding {
-    pub path: PathBuf,
-}
-
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct ReconfirmBinding {
-    pub path: PathBuf,
-    /// The folder the row showed; core refuses if the path resolves elsewhere by the click.
-    pub now: PathBuf,
-}
-
 const CONTEXT: &str = "Settings";
 
 pub fn init(cx: &mut App) {
@@ -115,9 +101,15 @@ pub struct Settings {
     pub(super) _gh_check: Option<Task<()>>,
     /// Cached so render does no filesystem work (`resolve` canonicalizes).
     pub(super) test_result: Option<Option<Account>>,
+    /// The path `test_result` was computed for: Bind to… binds this one, never a later keystroke.
+    pub(super) test_path: Option<PathBuf>,
+    /// The folder `test_path` leads to; `None` (no Bind to…) unless it is an existing folder.
+    pub(super) test_real: Option<PathBuf>,
     /// Stale bindings' paths and where each resolves now (`None`: can't be resolved).
     pub(super) stale: Vec<(PathBuf, Option<PathBuf>)>,
-    /// Account id chosen in the "Bind a folder to" menu; defaults to the first configured account.
+    /// Notes on redundant and broad bindings (`skyelab_core::BindingNote`), refreshed on save and when the page opens.
+    pub(super) notes: Vec<(PathBuf, skyelab_core::BindingNote)>,
+    /// Account id chosen in the "Bind a folder to" menu; `None` until the user picks one, and again if it is removed.
     pub(super) binding_account: Option<SharedString>,
     pub section: Section,
     /// Settings → Chat's Codex, Cursor and Antigravity model fields, and why the last Chat or Diffs save failed.
@@ -200,8 +192,8 @@ impl Settings {
             i.set_value(antigravity_model.unwrap_or_default(), window, cx)
         });
         let page_host_input = input("cdn.example.com or *.example.com", window, cx);
-        let ids = account_ids(&config);
-        let binding_account = ids.first().map(|c| c.id.clone());
+        // Never pre-picked: binding decides which account a folder runs on, so the user picks it (#30).
+        let binding_account = None;
         let focus = cx.focus_handle();
         let login = crate::workspace::login_status::LoginStatus::shared(cx);
         let subs = vec![
@@ -307,6 +299,9 @@ impl Settings {
             _gh_check: None,
             test_result: None,
             binding_account,
+            test_path: None,
+            test_real: None,
+            notes: Vec::new(),
             section: Section::default(),
             remote: None,
             machines: None,
@@ -335,12 +330,9 @@ impl Settings {
         self.refresh_rules(cx);
         let ids = account_ids(&self.config);
         let known = |id: &SharedString| ids.iter().any(|c| &c.id == id);
-        self.binding_account = self
-            .binding_account
-            .take()
-            .filter(known)
-            .or_else(|| ids.first().map(|c| c.id.clone()));
+        self.binding_account = self.binding_account.take().filter(known);
         self.refresh_fs(cx);
+        self.refresh_notes();
         self.check_gh_logins(cx);
         cx.notify();
     }
@@ -388,9 +380,19 @@ impl Settings {
     /// Re-reads everything that depends on the filesystem, so a folder swapped while this
     /// screen is open shows up on the next edit or keystroke in the test field.
     fn refresh_fs(&mut self, cx: &App) {
-        self.stale = stale_bindings(&self.config);
+        let stale = stale_bindings(&self.config);
+        if stale != self.stale {
+            self.stale = stale;
+            self.refresh_notes(); // a binding that turned stale gets no note
+        }
         let text = self.test_input.read(cx).value();
         let text = text.trim();
+        self.test_path = (!text.is_empty()).then(|| PathBuf::from(text));
+        self.test_real = self
+            .test_path
+            .as_deref()
+            .filter(|p| p.is_absolute() && p.is_dir())
+            .and_then(|p| std::fs::canonicalize(p).ok());
         self.test_result =
             (!text.is_empty()).then(|| self.config.resolve(Path::new(text)).cloned());
     }
@@ -450,7 +452,13 @@ mod accounts;
 mod accounts_card;
 pub(crate) use accounts::provider_mark;
 mod appearance;
+mod binding_undo;
 mod bindings;
+#[cfg(test)]
+use bindings::BindTested;
+#[cfg(all(test, unix))]
+use bindings::ReconfirmBinding;
+pub use bindings::RemoveBinding;
 mod codex_models;
 mod connected_apps;
 pub(crate) use codex_models::KnownCodexModels;
@@ -467,6 +475,12 @@ mod visual_replies;
 pub(crate) mod widgets;
 
 #[cfg(test)]
+mod bind_no_default_test;
+#[cfg(test)]
+mod bind_signed_out_test;
+#[cfg(test)]
+mod bind_tested_test;
+#[cfg(test)]
 mod editor_blur_save_test;
 #[cfg(test)]
 mod outside_edit_test;
@@ -475,6 +489,8 @@ mod project_scope_test;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod unbind_undo_test;
+#[cfg(test)]
 mod visual_replies_test;
 
 #[cfg(all(test, unix))] // the fake gh is a shell script
@@ -482,6 +498,8 @@ mod github_test;
 
 #[cfg(test)]
 mod antigravity_test;
+#[cfg(test)]
+mod bind_missing_test;
 #[cfg(test)]
 #[path = "claude_login_test.rs"]
 mod claude_login_test;

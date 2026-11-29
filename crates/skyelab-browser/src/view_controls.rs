@@ -6,12 +6,8 @@ use gpui::{
     InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _, Subscription,
     Window, div, prelude::FluentBuilder as _, px,
 };
-use gpui_component::{
-    ActiveTheme as _, Disableable as _, IconName, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    h_flex,
-    input::{Input, InputEvent, InputState},
-    menu::DropdownMenu as _,
+use skyelab_ui::{
+    ActiveTheme as _, Button, SkyeIcon, TextField, TextInput, TextInputEvent, h_flex,
 };
 
 use super::BrowserView;
@@ -24,11 +20,18 @@ pub struct DuplicateTab(pub Option<String>);
 impl EventEmitter<DuplicateTab> for BrowserView {}
 
 pub(super) struct Find {
-    input: Entity<InputState>,
+    input: Entity<TextInput>,
     missed: bool,
-    /// The query last searched: a Change that leaves it as it was (Enter sends one) doesn't start over.
+    /// The query last searched: a Change that leaves it as it was doesn't start over.
     searched: String,
     _sub: Subscription,
+    _menu: Subscription,
+}
+
+impl Find {
+    pub(super) fn menu_open(&self, cx: &gpui::App) -> bool {
+        self.input.read(cx).menu_open()
+    }
 }
 
 impl BrowserView {
@@ -186,21 +189,23 @@ impl BrowserView {
         cx: &mut Context<Self>,
     ) {
         if self.find.is_none() {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Find in page"));
-            let sub = cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {
-                InputEvent::Change => {
+            let input = cx.new(|cx| TextInput::new(window, cx).placeholder("Find in page"));
+            let sub = cx.subscribe(&input, |this, _, e: &TextInputEvent, cx| match e {
+                TextInputEvent::Change => {
                     if this.find_query(cx) != this.find.as_ref().map(|f| f.searched.clone()) {
                         this.run_find(false, true, cx)
                     }
                 }
-                InputEvent::PressEnter { .. } => this.run_find(false, false, cx),
+                TextInputEvent::PressEnter { .. } => this.run_find(false, false, cx),
                 _ => {}
             });
+            let menu = cx.observe(&input, |this, _, cx| this.field_menu_changed(cx));
             self.find = Some(Find {
                 input,
                 missed: false,
                 searched: String::new(),
                 _sub: sub,
+                _menu: menu,
             });
         }
         if let Some(find) = &self.find {
@@ -227,6 +232,7 @@ impl BrowserView {
             {
                 let _ = engine.find("", false, false, Box::new(|_| {}), cx);
             }
+            self.field_menu_changed(cx);
             self.focus.focus(window, cx);
             cx.notify();
         }
@@ -245,9 +251,8 @@ impl BrowserView {
     /// Types `query` into the open find bar and searches for it.
     pub fn set_find_query(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(find) = &self.find else { return };
-        find.input.update(cx, |input, cx| {
-            input.set_value(query.to_owned(), window, cx)
-        });
+        find.input
+            .update(cx, |input, cx| input.set_value(query, window, cx));
         // set_value emits no Change.
         self.run_find(false, true, cx);
     }
@@ -292,7 +297,7 @@ impl BrowserView {
         self.zoom_label().map(|label| {
             Button::new("zoom")
                 .label(label)
-                .small()
+                .xsmall()
                 .ghost()
                 .tooltip("Reset zoom")
                 .on_click(cx.listener(|this, _, _, cx| this.set_zoom(1.0, cx)))
@@ -305,13 +310,11 @@ impl BrowserView {
         let focus: FocusHandle = self.focus.clone();
         let reopen = this.clone();
         Button::new("browser-menu")
-            .icon(IconName::Ellipsis)
+            .icon(SkyeIcon::Ellipsis)
             .accessibility_label("Browser menu")
-            // The menu opens on the press itself; a click handler is what makes the button advertise an accessibility
-            // press (GPUI's default press is a click at its center, which opens the menu as the mouse does).
-            .on_click(|_, _, _| {})
-            .small()
+            .xsmall()
             .ghost()
+            .square()
             .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |menu, _, cx| {
                 let url = this.upgrade().and_then(|b| b.read(cx).page_url(cx));
                 let no_page = url.is_none();
@@ -347,12 +350,13 @@ impl BrowserView {
     pub(super) fn render_find(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let find = self.find.as_ref()?;
         let theme = cx.theme();
-        let step = |id: &'static str, icon: IconName, name: &'static str, backwards: bool| {
+        let step = |id: &'static str, icon: SkyeIcon, name: &'static str, backwards: bool| {
             Button::new(id)
                 .icon(icon)
                 .accessibility_label(name)
                 .xsmall()
                 .ghost()
+                .square()
                 .disabled(find.missed)
                 .on_click(cx.listener(move |this, _, _, cx| this.run_find(backwards, false, cx)))
         };
@@ -365,31 +369,34 @@ impl BrowserView {
                 .border_b_1()
                 .border_color(theme.border)
                 .child(
-                    div()
-                        .w(px(260.))
-                        .child(Input::new(&find.input).small().aria_label("Find in page")),
+                    div().w(px(260.)).child(
+                        TextField::new(&find.input)
+                            .small()
+                            .accessibility_label("Find in page"),
+                    ),
                 )
                 .when(find.missed, |row| {
                     row.child(div().text_xs().text_color(theme.danger).child("No matches"))
                 })
                 .child(step(
                     "find-prev",
-                    IconName::ChevronUp,
+                    SkyeIcon::ChevronUp,
                     "Previous match",
                     true,
                 ))
                 .child(step(
                     "find-next",
-                    IconName::ChevronDown,
+                    SkyeIcon::ChevronDown,
                     "Next match",
                     false,
                 ))
                 .child(
                     Button::new("find-close")
-                        .icon(IconName::Close)
+                        .icon(SkyeIcon::Close)
                         .accessibility_label("Close find")
                         .xsmall()
                         .ghost()
+                        .square()
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.close_find(&BrowserCloseFind, window, cx)
                         })),

@@ -316,6 +316,7 @@ impl Render for Settings {
             .on_action(cx.listener(Self::remove_account))
             .on_action(cx.listener(Self::gh_log_in))
             .on_action(cx.listener(Self::remove_binding))
+            .on_action(cx.listener(Self::bind_tested))
             .on_action(cx.listener(Self::reconfirm_binding))
             .size_full()
             .flex()

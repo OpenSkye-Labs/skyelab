@@ -12,6 +12,15 @@ pub struct DropdownMenu {
     button: Button,
     anchor: Anchor,
     build: Build,
+    on_open_change: Option<super::popover::OnOpenChange>,
+}
+
+impl DropdownMenu {
+    /// Called with the new state each time the menu opens or closes (a pick, Escape, a press outside or on the button).
+    pub fn on_open_change(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.on_open_change = Some(Rc::new(f));
+        self
+    }
 }
 
 impl Button {
@@ -33,6 +42,7 @@ impl Button {
             button: self,
             anchor,
             build: Rc::new(build),
+            on_open_change: None,
         }
     }
 }
@@ -44,6 +54,7 @@ impl RenderOnce for DropdownMenu {
         let (button, build) = (self.button, self.build);
         Popover::new(id)
             .anchor(self.anchor)
+            .on_open_change_rc(self.on_open_change)
             .bare()
             .trigger(move |open| button.menu_open(open))
             .content_with_state(move |state, window, cx| {

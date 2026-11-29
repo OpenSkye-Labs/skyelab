@@ -25,7 +25,10 @@ CI: `taiki-e/install-action`, pinned by SHA), then `cargo test --workspace --doc
 - `fail-fast = false` is `--no-fail-fast`: one run lists every failing test, not just the first binary's.
 - A test still running at 3 min (three 60 s slow periods) is killed and named `TIMEOUT`; a test's own waits are 60 s
   (`test_wait::DEADLINE`), so it is hung. `SLOW` lines name each test past 60 s.
-- No retries. A test that must retry gets an override in `.config/nextest.toml` with the reason; none does yet.
+- No retries. A test that must retry gets an override in `.config/nextest.toml` with the reason.
+- A timing race (ours against a reference, best of N) runs alone: `threads-required = "num-test-threads"` in its
+  override. Its result otherwise depends on which tests the schedule puts beside it, so adding unrelated tests can
+  fail it (8i's CI did, with no change to the code it times). Never widen its bound for that.
 - Process isolation shows tests that passed only because an earlier test in the same process set some state up (a
   `OnceLock`, a global): `the_scratch_index_keeps_the_index_mtime` passed only after `missing_git_binary_is_typed`
   had cached "old git", until `git init` ran on live config. Run one test alone (`cargo nextest run <name>`) before

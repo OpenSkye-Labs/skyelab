@@ -28,7 +28,7 @@ fn open<'a>(
 ) -> (Entity<TerminalView>, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
+        skyelab_ui::bind_keys(cx);
         skyelab_terminal::init(cx);
     });
     let (term, rx) = Terminal::spawn(SpawnOptions {

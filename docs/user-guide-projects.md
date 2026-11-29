@@ -7,7 +7,7 @@ Part of the [user guide](user-guide.md).
 - **Type a path** (`~/code/app`, `/srv/x`): the folder's subfolders list as you type, each with its git branch when it
   is a repo. ↑/↓ move, **Tab** completes the highlighted folder into the field, **Enter** on a folder opens it, and
   **Enter** on the top row (**Add ~/code/app**) adds the folder you typed.
-- With nothing typed, **Recent** lists folders your accounts' agents worked in that aren't projects yet.
+- With nothing typed, **Recent** lists earlier projects, bound folders, then folders your accounts' agents worked in, that aren't projects yet.
 - **New project** takes a name (it goes next to your current project, else in `~/code`, else home) or a full path,
   then creates the folder and runs `git init`. A folder that already has files is refused.
 - **Clone from URL** takes a plain `https://` URL (no ssh, no login in the URL). The clone runs with the chosen

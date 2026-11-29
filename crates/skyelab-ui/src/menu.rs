@@ -215,6 +215,16 @@ impl PopupMenu {
         self.item(PopupMenuItem::new(label).action(action))
     }
 
+    /// [`Self::menu`], greyed out and skipped by the keys while `disabled`.
+    pub fn menu_with_disabled(
+        self,
+        label: impl Into<SharedString>,
+        action: Box<dyn Action>,
+        disabled: bool,
+    ) -> Self {
+        self.item(PopupMenuItem::new(label).action(action).disabled(disabled))
+    }
+
     pub fn menu_with_icon(
         self,
         label: impl Into<SharedString>,
