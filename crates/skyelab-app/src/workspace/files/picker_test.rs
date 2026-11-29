@@ -194,7 +194,7 @@ fn search_tab_opens_preview_at_line(cx: &mut gpui::TestAppContext) {
     wait_until(cx, "the file at line 3", |cx| {
         tab.read_with(cx, |t, cx| {
             let e = t.editor.read(cx);
-            e.value().contains("fn needle") && e.cursor_position().line == 2
+            e.value().contains("fn needle") && e.cursor_line() == 2
         })
     });
 }

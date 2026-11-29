@@ -40,10 +40,10 @@ fn parse(language: &str, text: &str) -> Spans {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut out = Spans::new();
     let mut start = 0;
-    for (line, spans) in lines
-        .iter()
-        .zip(super::syntax::highlight(language, lines.iter().copied()))
-    {
+    for (line, spans) in lines.iter().zip(super::syntax::highlight_editor(
+        language,
+        lines.iter().copied(),
+    )) {
         out.extend(
             spans
                 .into_iter()

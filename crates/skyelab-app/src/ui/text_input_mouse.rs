@@ -155,6 +155,9 @@ impl TextInput {
         let delta = event
             .delta
             .pixel_delta(code_rows.unwrap_or_else(|| window.line_height()));
+        if self.is_code() {
+            return self.code_wheel(event, delta, cx);
+        }
         if let Some(area) = &self.area {
             // A scroll that moves nothing here is the page's.
             if area.scroll.set_y(area.scroll.y() - delta.y) {

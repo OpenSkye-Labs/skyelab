@@ -102,7 +102,7 @@ fn reply_link_opens_the_preview_at_the_line(cx: &mut gpui::TestAppContext) {
     wait_until(cx, "notes.txt at line 4", |cx| {
         tab.read_with(cx, |t, cx| {
             let e = t.editor.read(cx);
-            e.value().starts_with("a\nb") && e.cursor_position().line == 3
+            e.value().starts_with("a\nb") && e.cursor_line() == 3
         })
     });
     assert_eq!(tab.read_with(cx, |t, _| t.root.clone()), f.project);

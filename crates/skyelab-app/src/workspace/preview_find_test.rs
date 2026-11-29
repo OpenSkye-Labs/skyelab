@@ -27,12 +27,12 @@ fn state(
     cx: &mut gpui::VisualTestContext,
 ) -> (bool, String, bool, usize) {
     p.read_with(cx, |p, cx| {
-        let s = p.editor.read(cx).search_session();
+        let e = p.editor.read(cx);
         (
             p.find.input.is_some(),
             p.find.count(&p.find.query),
-            s.is_active(),
-            s.matcher.current_match_index(),
+            !e.search_matches().is_empty(),
+            e.search_current().unwrap_or(0),
         )
     })
 }

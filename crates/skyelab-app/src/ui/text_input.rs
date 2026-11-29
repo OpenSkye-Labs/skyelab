@@ -259,7 +259,12 @@ impl TextInput {
     }
 
     pub fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.buffer.select(0, self.buffer.text().len());
+        let len = self.buffer.text().len();
+        // The code editor keeps a backward selection backward, as gpui-base's `set_selection` keeps its direction.
+        match self.is_code() && self.buffer.head() < self.buffer.anchor() {
+            true => self.buffer.select(len, 0),
+            false => self.buffer.select(0, len),
+        }
         self.moved(window, cx);
         // The view stays where it is, as in every text field.
         self.revealed = Some((self.buffer.anchor(), self.buffer.head()));

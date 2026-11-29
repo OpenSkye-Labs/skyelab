@@ -298,16 +298,14 @@ fn quit_lists_unsaved_edits(cx: &mut gpui::TestAppContext) {
 
 #[test]
 fn typing_in_a_big_file_is_cheap() {
-    use gpui_component::input::Rope;
     // 2 MB, the preview's cap: the unsaved check runs on every edit.
     let line = "fn main() { println!(\"hello world\"); } // 0123456789\n";
     let big: String = line.repeat(2 * 1024 * 1024 / line.len());
-    let saved = Rope::from_str(&big);
+    let saved = big.clone();
     let mut typed = saved.clone();
-    typed.insert_char(1000, 'x');
+    typed.insert(1000, 'x');
     let mut same_len = saved.clone();
-    same_len.remove(500..501);
-    same_len.insert_char(500, 'y');
+    same_len.replace_range(500..501, "y");
     let start = std::time::Instant::now();
     for _ in 0..100 {
         assert!(edit::differs(&typed, &saved));

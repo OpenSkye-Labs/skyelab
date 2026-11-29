@@ -35,8 +35,24 @@ fn syntax(language: &str) -> Option<&'static SyntaxReference> {
 }
 
 /// Spans for each of `lines`, parsed in order so a construct that spans lines (a block comment, a docstring) colors
-/// through. Empty spans for a language syntect doesn't know.
+/// through, named by the diff rows' table. Empty spans for a language syntect doesn't know.
 pub fn highlight<'a>(language: &str, lines: impl IntoIterator<Item = &'a str>) -> Vec<Spans> {
+    highlight_by(language, lines, name)
+}
+
+/// As [`highlight`], named by gpui-component's table (the markdown fences' one), as its code editor colored code.
+pub(crate) fn highlight_editor<'a>(
+    language: &str,
+    lines: impl IntoIterator<Item = &'a str>,
+) -> Vec<Spans> {
+    highlight_by(language, lines, fence::name)
+}
+
+fn highlight_by<'a>(
+    language: &str,
+    lines: impl IntoIterator<Item = &'a str>,
+    name: fn(Scope) -> Option<&'static str>,
+) -> Vec<Spans> {
     let Some(syntax) = syntax(language) else {
         return lines.into_iter().map(|_| Spans::new()).collect();
     };
@@ -125,6 +141,59 @@ fn name(scope: Scope) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// (language, line, the text to look at, its name in diff rows, its name in the code editor)
+    const CASES: [(&str, &str, &str, &str, &str); 4] = [
+        ("py", "import os", "import", "keyword", "preproc"),
+        ("html", "<div></div>", "div", "type", "tag"),
+        ("rs", "/// Doc.", "Doc", "comment", "comment.doc"),
+        ("js", "let r = /re+/g;", "re+", "string", "string.regex"),
+    ];
+
+    fn named(spans: &Spans, line: &str, text: &str) -> Option<&'static str> {
+        let at = line.find(text).expect("in the line");
+        spans.iter().find(|(r, _)| r.contains(&at)).map(|s| s.1)
+    }
+
+    /// Diff rows keep their table; the code editor names scopes as gpui-component's editor did; a markdown fence keeps
+    /// its own colors (the same names as the editor).
+    #[test]
+    fn diff_rows_and_fences_keep_their_colors_and_the_editor_takes_gpui_component_s() {
+        let theme = crate::ui::HighlightTheme::default(false);
+        for (lang, line, text, diff, editor) in CASES {
+            assert_eq!(
+                named(&highlight(lang, [line])[0], line, text),
+                Some(diff),
+                "{lang} diff row"
+            );
+            assert_eq!(
+                named(&highlight_editor(lang, [line])[0], line, text),
+                Some(editor),
+                "{lang} editor"
+            );
+            let at = line.find(text).expect("in the line");
+            let fence = highlight_code(lang, line, &theme);
+            let style = fence.iter().find(|(r, _)| r.contains(&at)).map(|s| s.1);
+            assert_eq!(
+                style,
+                Some(theme.style(editor).unwrap_or_default()),
+                "{lang} fence"
+            );
+        }
+        let impl_line = "impl Counter {}";
+        assert_eq!(
+            named(&highlight("rs", [impl_line])[0], impl_line, "Counter"),
+            Some("type")
+        );
+        assert_eq!(
+            named(
+                &highlight_editor("rs", [impl_line])[0],
+                impl_line,
+                "Counter"
+            ),
+            None
+        );
+    }
 
     #[test]
     fn python_lines_get_keyword_string_and_comment_names() {
