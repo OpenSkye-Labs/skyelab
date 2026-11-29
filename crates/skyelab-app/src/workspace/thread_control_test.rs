@@ -109,9 +109,23 @@ fn send(thread: &gpui::Entity<super::thread::ThreadView>, prompt: &str, cx: &mut
 }
 
 /// #35: a turn interrupted while its reply streamed marks the reply "(interrupted)" and its sidebar row says
-/// Interrupted, also as stored, until a follow-up ends normally.
+/// Interrupted until a follow-up ends normally. The agent still runs, so the store keeps `idle` (a follow-up still
+/// reaches it); the follow-up goes to that agent.
 #[gpui::test]
 fn an_interrupted_reply_is_marked_and_the_row_says_interrupted(cx: &mut TestAppContext) {
+    interrupted_turn(false, cx);
+}
+
+/// #35: the idle release (10 minutes) ends an interrupted thread's agent; the mark stays, now stored too, and a
+/// follow-up resumes the session and clears it.
+#[gpui::test]
+fn the_idle_release_keeps_the_interrupted_mark(cx: &mut TestAppContext) {
+    interrupted_turn(true, cx);
+}
+
+/// Interrupts a streaming reply, checks the mark, then (`release`) lets the idle release end the agent, then sends a
+/// follow-up that ends normally.
+fn interrupted_turn(release: bool, cx: &mut TestAppContext) {
     use super::thread::Interrupt;
     use super::thread_model::Item;
     use crate::ui::Status;
@@ -152,8 +166,8 @@ fn an_interrupted_reply_is_marked_and_the_row_says_interrupted(cx: &mut TestAppC
         cx.run_until_parked();
         f.store.lock().expect("lock").thread(id).expect("read").expect("row").status
     };
-    super::threads_test::wait_until(cx, "interrupted stored", |cx| stored(cx) == "interrupted");
-
+    super::threads_test::wait_until(cx, "the turn's end stored", |cx| stored(cx) == "idle");
+    if release {
     // The idle release (10 minutes after the turn) ends the agent; the mark stays, live and stored. Waits for the
     // process to exit and the session's end to be written, so an `idle` written there can't land after the check.
     let pid = super::threads_test::resume::env_reports(&f.store, id)
@@ -172,6 +186,7 @@ fn an_interrupted_reply_is_marked_and_the_row_says_interrupted(cx: &mut TestAppC
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     assert_eq!(row_status(cx), Some(Status::Interrupted));
+    }
 
     send(&thread, "turn", cx);
     // The resumed fake may replay its first turn before this one: wait for the last turn to end cleanly.
@@ -184,6 +199,7 @@ fn an_interrupted_reply_is_marked_and_the_row_says_interrupted(cx: &mut TestAppC
                 )
         })
     });
+    thread.read_with(cx, |t, _| assert_eq!(t.error, None, "the follow-up reached the agent"));
     assert_eq!(row_status(cx), Some(Status::Idle), "a follow-up clears the mark");
     super::threads_test::wait_until(cx, "idle stored", |cx| stored(cx) == "idle");
 }

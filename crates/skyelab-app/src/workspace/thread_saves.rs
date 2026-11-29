@@ -27,10 +27,9 @@ pub(super) type Turns = Arc<AtomicUsize>;
 #[derive(Default)]
 struct Inner {
     queue: VecDeque<Held>,
-    /// A session's last turn ended: write its status (`idle`, or `interrupted` for a turn the user cut off) if its
-    /// count is still zero by then (a follow-up may have started one). Kept apart from the rows, so a row the store
-    /// refuses never holds the thread busy and its child slot taken.
-    idle: Option<(Turns, &'static str)>,
+    /// A session's last turn ended: write `idle` if its count is still zero by then (a follow-up may have started one).
+    /// Kept apart from the rows, so a row the store refuses never holds the thread busy and its child slot taken.
+    idle: Option<Turns>,
     /// The session the view runs now: an idle from an older one never lands.
     current: Option<Turns>,
 }
@@ -53,7 +52,7 @@ impl Unsaved {
         store: &SharedStore,
         id: i64,
         record: Option<Record>,
-        idle: Option<(Turns, &'static str)>,
+        idle: Option<Turns>,
     ) -> (usize, Result<()>) {
         let mut inner = self.inner();
         if let Some(record) = record {
@@ -95,7 +94,7 @@ impl Unsaved {
 
 fn save_in_order(store: &SharedStore, id: i64, inner: &mut Inner) -> Result<()> {
     let mut store = lock(store)?;
-    if let Some((turns, status)) = &inner.idle {
+    if let Some(turns) = &inner.idle {
         // Only for the current session, with no turn started since, and only over "running": a Stop or an exit
         // written meanwhile stays.
         let current = inner
@@ -106,7 +105,7 @@ fn save_in_order(store: &SharedStore, id: i64, inner: &mut Inner) -> Result<()> 
             && turns.load(Ordering::SeqCst) == 0
             && store.thread(id)?.is_some_and(|t| t.status == "running")
         {
-            store.set_thread_status(id, status)?;
+            store.set_thread_status(id, "idle")?;
         }
         inner.idle = None;
     }
@@ -142,7 +141,7 @@ pub(super) async fn save(
                     Some(n.saturating_sub(answered))
                 })
                 .unwrap_or_default();
-            (before <= answered).then(|| (turns.clone(), turn_end_status(&record)))
+            (before <= answered).then(|| turns.clone())
         }
         _ => None,
     };
@@ -171,21 +170,14 @@ pub(super) async fn save(
     left
 }
 
-/// The status a thread keeps once `record`, a turn's `Result`, ends its last turn: `interrupted` when the user cut it
-/// off (Interrupt), else `idle`.
-pub(super) fn turn_end_status(record: &Record) -> &'static str {
-    match record {
-        Record::Agent(Event::Result {
-            is_error: true,
-            result,
-            ..
-        }) if result.as_deref().map(str::trim) == Some("interrupted") => "interrupted",
-        _ => "idle",
-    }
+/// Whether `record` is the `Result` of a turn the user cut off (Interrupt).
+fn interrupted_end(record: &Record) -> bool {
+    matches!(record, Record::Agent(Event::Result { is_error: true, result, .. })
+        if result.as_deref().map(str::trim) == Some("interrupted"))
 }
 
 /// The status a thread released for sitting idle keeps (`was` is its status in the view): as done as it was, an
-/// interrupted turn still marked.
+/// interrupted turn still marked. The store says `idle` while the agent lives (a follow-up may still reach it).
 pub(super) fn released_status(was: &str) -> &'static str {
     if was == "interrupted" {
         "interrupted"
@@ -196,15 +188,22 @@ pub(super) fn released_status(was: &str) -> &'static str {
 
 impl ThreadView {
     /// Keeps the view's status in step with how its turn ended (`record`, the `Result`): an interrupted turn marks
-    /// it until the next turn ends.
+    /// it until the next turn ends, and the agent's end stores the mark (Stop, the idle release, quit, close).
     pub(super) fn note_turn_end(&mut self, record: &Record) {
         if let Some(t) = &mut self.thread {
-            match turn_end_status(record) {
-                "interrupted" => t.status = "interrupted".into(),
-                _ if t.status == "interrupted" => t.status = "running".into(),
-                _ => {}
+            if interrupted_end(record) {
+                t.status = "interrupted".into();
+            } else if t.status == "interrupted" {
+                t.status = "running".into();
             }
         }
+    }
+
+    /// Whether the last turn was interrupted and no turn has ended since.
+    pub(super) fn marked_interrupted(&self) -> bool {
+        self.thread
+            .as_ref()
+            .is_some_and(|t| t.status == "interrupted")
     }
 
     /// Text still streaming when its turn ends without the final message (Stop, a crash, an interrupt) is stored as a

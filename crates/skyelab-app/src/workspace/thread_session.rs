@@ -356,7 +356,7 @@ impl ThreadView {
             return;
         };
         let (store, id) = (self.backend.store.clone(), thread.id);
-        let cut = self.turn_running();
+        let cut = self.turn_running() || self.marked_interrupted();
         let status = super::teardown::ended_status(cut);
         // Now, so the stream's `ended` (it may run first) keeps it.
         if let Some(t) = &mut self.thread {
