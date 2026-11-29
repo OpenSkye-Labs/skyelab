@@ -31,6 +31,8 @@ pub(super) fn write(themes: [Value; 2], dark: bool, cx: &mut App) {
         ThemeMode::Light
     };
     Theme::change(mode, None, cx);
+    #[cfg(test)]
+    cx.set_global(super::markdown::LastWriter::Bridge);
 }
 
 /// gpui-component's motion tokens set to Rex's values, so its own pieces (dock tab bars, resize handles) move like

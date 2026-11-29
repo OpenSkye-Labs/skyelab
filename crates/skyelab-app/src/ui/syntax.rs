@@ -6,6 +6,9 @@ use std::path::Path;
 use std::sync::LazyLock;
 use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet};
 
+mod fence;
+pub use fence::highlight_code;
+
 /// Loaded on the first highlight (tens of ms), then shared.
 static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_newlines);
 

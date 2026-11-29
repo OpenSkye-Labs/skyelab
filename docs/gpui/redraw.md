@@ -33,7 +33,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   launch (`folder_watch::init` in `main.rs`): hundreds of gpui tests open threads on temp repos, and a test opts in.
 - Custom markdown blocks (the mermaid card) go through `TextView::markdown_block_parser` / `markdown_block_renderer`;
   equal parser counts keep the parsed document across frames. Match the plain code block by reading the same tokens:
-  `theme.muted` background and `theme.semantic_tokens().radius.md`, not `theme.accent`.
+  `theme.muted` background and `theme.radius` (what `markdown::install` gives code blocks), not `theme.accent`.
 - `img(path)` caches the decoded image by path for the whole session: a file rewritten on disk keeps drawing its old
   pixels. For a file the user or agent may change (Preview, the image viewer), read the bytes off the main thread and
   pass an `Arc<gpui::Image>` (`Image::from_bytes` keys it by a hash of the bytes).
@@ -120,7 +120,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A `ListState` anchors on (row, offset in row), so rows above the first drawn one never move what is shown, but it
   keeps each row's height from when it was measured in the leading overdraw (600 px above the viewport) and maps a
   wheel delta to a row through those heights. A row that finishes laying out later keeps a stale, smaller height there:
-  gpui-component parses a `TextView` over 4 KB in the background (its first layout is nearly empty), and diagrams,
+  gpui-base parses a markdown `TextView` over 4 KB in the background (its first layout is nearly empty), and diagrams,
   images and HTML cards land late. The wheel step that crosses into such a row lands at its top, a jump of its whole
   height (5,500 px for a 9 KB reply in `timeline_scroll_jump_test`). The timelines call
   `timeline_list::settle_rows_above` as they build the `list`: it `remeasure_items` the 8 rows above the first drawn

@@ -106,7 +106,7 @@ reaches for these.
 ## Still gpui-component
 
 - **`Textarea`** in the composer (stage 6c) and **`EditorState`** in the file preview (6d).
-- **The dock and its tab bars**, and **`TextView`** (markdown).
+- **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
 - **The scrollbar and scroll bounce** inside `CommandList` (stage 8).
 - **The browser crate** (`skyelab-browser`) keeps gpui-component's buttons, `h_flex` and `Icon`, since it can't depend on the app's `ui`.
 

@@ -106,7 +106,11 @@ patching around it.
 - Keys live in the `SkyeDiff` context: arrows, Page Up / Down, Home, End, select all, copy. Copy gives code alone,
   tabs as tabs.
 - Syntax is parsed in the background, each MultiEdit edit on its own, lines over 1,000 bytes not at all.
-- Never import gpui-component's `diff`: `kit_boundaries_test` fails on it. Markdown is still theirs until stage 7b.
+- Never import gpui-component's `diff`: `kit_boundaries_test` fails on it.
+
+## Markdown skin
+
+See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, code fence colors.
 
 ## Small pieces (`ui/spinner.rs`, `ui/copy_button.rs`, `ui/status_bar.rs`, `ui/toast.rs`)
 

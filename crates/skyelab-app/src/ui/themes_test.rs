@@ -122,11 +122,7 @@ fn code_is_highlighted_for_the_shown_mode(cx: &mut TestAppContext) {
             };
             themes::set(s, cx).detach();
             // Dark code colors on a dark canvas: `fn main` drew in navy on black.
-            assert_eq!(
-                cx.theme().highlight_theme.appearance.is_dark(),
-                dark,
-                "{mode:?}"
-            );
+            assert_eq!(cx.theme().highlight_theme.dark, dark, "{mode:?}");
         });
     }
 }

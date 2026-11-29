@@ -67,6 +67,7 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                         input, popover, popover_foreground, ring, selection, caret, overlay, link, tab_bar,
                         tab_active, tab_foreground, tab_active_foreground,
                         sidebar, sidebar_foreground, sidebar_accent, sidebar_accent_foreground, sidebar_border,
+                        table_head, table_head_foreground, table_hover,
                         red, green, blue, yellow, magenta, cyan, chart_1, chart_2, chart_3, chart_4, chart_5,
                         font_size, mono_font_size, radius, radius_lg,
                     );
@@ -75,8 +76,23 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                         bad.push(format!("{what} is_dark: ours {}", ours.is_dark()));
                     }
                     let (oh, th) = (&ours.highlight_theme, &theirs.highlight_theme);
-                    if oh.name != th.name || oh.appearance != th.appearance {
+                    if oh.name != th.name || oh.dark != th.appearance.is_dark() {
                         bad.push(format!("{what} highlight: ours {}, theirs {}", oh.name, th.name));
+                    }
+                    for name in super::highlight_theme::NAMES {
+                        if oh.style(name) != th.style(name) {
+                            bad.push(format!("{what} highlight {name}: ours {:?}, theirs {:?}", oh.style(name), th.style(name)));
+                        }
+                    }
+                    // gpui-component's input (the file preview) still gets its default code and editor colors through
+                    // the bridge.
+                    let default = if dark {
+                        gpui_component::highlighter::HighlightTheme::default_dark()
+                    } else {
+                        gpui_component::highlighter::HighlightTheme::default_light()
+                    };
+                    if live.highlight_theme.style != default.style {
+                        bad.push(format!("{what}: gpui-component's live code colors aren't its defaults"));
                     }
                     assert_eq!(ours.is_dark(), dark, "{what}: the mode shown");
                     assert_eq!(live.is_dark(), dark, "{what}: gpui-component's mode");

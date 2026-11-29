@@ -6,9 +6,9 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
+use crate::ui::markdown::{MarkdownNode, MarkdownParseContext, markdown_ast::Node};
 use futures::future::{Either, select};
 use gpui::{App, Hsla, SharedString};
-use gpui_component::text::{MarkdownNode, MarkdownParseContext, markdown_ast::Node};
 use resvg::{tiny_skia, usvg};
 
 #[cfg(test)]

@@ -112,7 +112,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - Read `ClickEvent::click_count()` for a double-click; the × inside a dock tab calls `cx.stop_propagation()` so the
   tab's own click doesn't also run.
 
-- gpui-component's markdown `TextView` takes per-block action rows: `code_block_actions` (the code block's corner) and
+- The markdown `TextView` (`ui::markdown`) takes per-block action rows: `code_block_actions` (the code block's corner) and
   `table_actions` (a full-width row under each table, given a `TableData` with plain-text cells and the table's
   markdown; align it yourself with `h_flex().justify_end()`). Their ids are scoped per block, so a plain `"copy"`
   id is fine. Pass a fn that returns `AnyElement`: an `fn(..) -> impl IntoElement` fails the hook's higher-ranked
@@ -133,8 +133,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 
 ### Text selection
 
-- A selectable `TextView` joins the window's one text selection (`gpui_base::TextSelection`, not re-exported by
-  gpui-component: `gpui-base` is a direct dependency at the version gpui-component pins). It has no event for a
+- A selectable `TextView` joins the window's one text selection (`gpui_base::TextSelection`; `gpui-base` is a direct
+  dependency at the version gpui-component pins). It has no event for a
   pointer selection changing (`observe_touch_selection` is for long-press). To act on a selection (Quote), listen for
   the mouse-up on the container with `capture_any_mouse_up` and read `TextSelection::selected_text` in
   `cx.defer_in`: by then the text view has ended its drag, and a click on your button has already run.
