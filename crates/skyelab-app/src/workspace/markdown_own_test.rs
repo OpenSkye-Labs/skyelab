@@ -1,7 +1,7 @@
 //! Own UI kit, stage 7d-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md), criteria 7 and 8: with our
 //! markdown drawing switched on, replies keep what the timeline does with them (7b's cases: the code block's copy
-//! button, the table's copy menu, link clicks with the allowlist, find marks on the matched words, a streamed reply
-//! growing in place), and the switch is on only when a debug build asks for it.
+//! button, link clicks with the allowlist, find marks on the matched words, a streamed reply
+//! growing in place; the table menu is 7d-1c's), and the switch is on only when a debug build asks for it.
 
 use super::claude_folded_turns_test::{One, one_view};
 use super::thread_model::Item;
@@ -94,18 +94,6 @@ fn the_code_block_copy_button_copies_its_code(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_table_copy_menu_copies_tsv(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
-    show(&one, cx, vec![Item::Text("| a | b |\n|---|---|\n| 1 | 2 |\n".into())]);
-    assert!(ours_drawn(cx));
-    let button = node(cx, "Copy table").expect("a copy menu on the table");
-    click(cx, button.center());
-    let item = node(cx, "Copy as TSV").expect("the menu opened with its TSV item");
-    click(cx, item.center());
-    assert_eq!(clipboard(cx), "a\tb\n1\t2\n");
-}
-
-#[gpui::test]
 fn a_web_link_opens_in_the_browser(cx: &mut TestAppContext) {
     let (one, cx) = view(cx, true);
     show(&one, cx, vec![Item::Text("[open the docs](https://example.com/docs)".into())]);
@@ -155,7 +143,7 @@ fn find_tinted(cx: &mut VisualTestContext) -> usize {
 #[gpui::test]
 fn find_paints_a_mark_on_each_matched_word(cx: &mut TestAppContext) {
     let (one, cx) = view(cx, true);
-    show(&one, cx, vec![Item::Text("a needle, `needle` and\n\n- needle".into())]);
+    show(&one, cx, vec![Item::Text("a needle, **needle** and\n\n- needle".into())]);
     assert!(ours_drawn(cx));
     assert_eq!(find_tinted(cx), 0);
     one.view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));

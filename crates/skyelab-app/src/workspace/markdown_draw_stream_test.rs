@@ -58,7 +58,7 @@ fn stream(view: &Entity<Pair>, pieces: &[&str], group: usize, is_ours: bool, cx:
 
 #[gpui::test]
 fn the_corpus_streams_the_same_in_chunks(cx: &mut TestAppContext) {
-    let docs = super::markdown_model_test::corpus();
+    let docs = super::markdown_draw_test::docs();
     let (view, cx) = window(cx, "", false, 640.);
     for (name, src) in &docs {
         for size in [3, 16, 61] {
@@ -82,6 +82,7 @@ fn the_fake_stream_reply_streams_the_same(cx: &mut TestAppContext) {
         .expect("the recorded deltas");
     let pieces: Vec<&str> = deltas.split('\u{1e}').collect();
     assert_eq!(pieces.len(), 1500, "the recorded deltas");
+    assert!(super::markdown_draw_test::drawable(&deltas.replace('\u{1e}', "")), "7d-1a draws all of it");
     let (view, cx) = window(cx, "", true, 640.);
     let theirs = stream(&view, &pieces, 8, false, cx);
     let ours = stream(&view, &pieces, 8, true, cx);
@@ -165,7 +166,7 @@ fn element_state_survives_appends(cx: &mut TestAppContext) {
     }
 }
 
-/// The fade in a drawn view: right after an append the new inline code and link paint differently from their
+/// The fade in a drawn view: right after an append the new bold word and link paint differently from their
 /// settled look (they start transparent) on both engines; once the fade's 280 ms are over the frame equals the settled
 /// one. (Whether the view then stops asking for frames can't be read in a test window, where every draw renders the
 /// root: criterion 10's render counts check it live.)
@@ -174,7 +175,7 @@ fn a_live_append_fades_in_and_then_stops(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let (view, cx) = window(cx, "", false, 640.);
     let start = "Words first.\n\nThen ";
-    let end = "`code` and [a link](https://example.com).\n";
+    let end = "**bold** and [a link](https://example.com).\n";
     for is_ours in [false, true] {
         let who = if is_ours { "ours" } else { "the engine" };
         show(&view, &format!("{start}{end}"), is_ours, cx);
@@ -183,7 +184,7 @@ fn a_live_append_fades_in_and_then_stops(cx: &mut TestAppContext) {
         view.update(cx, |v, _| v.live = true);
         set_text(&view, &format!("{start}{end}"), cx);
         let fading = frame(cx);
-        assert_ne!(fading, settled, "{who}: the appended code and link start faded");
+        assert_ne!(fading, settled, "{who}: the appended link starts faded");
         std::thread::sleep(std::time::Duration::from_millis(400));
         let done = frame(cx);
         assert_eq!(done, settled, "{who}: after the fade the frame is the settled one");

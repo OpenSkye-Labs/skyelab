@@ -186,11 +186,45 @@ pub(super) fn rendered(view: &Entity<Pair>, cx: &mut VisualTestContext) -> Strin
     }
 }
 
-/// The corpus this stage draws: 7c's (HTML left out, 7e), which now holds `kitchen-sink.md` and `edge-image.md`.
-fn docs() -> Vec<(String, String)> {
-    let docs = super::markdown_model_test::corpus();
-    for name in ["kitchen-sink.md", "edge-image.md"] {
-        assert!(docs.iter().any(|(n, _)| n == name), "{name} is in the corpus");
+/// The corpus documents 7d-1a skips: they hold inline code or images (the inline flow, 7d-1b) or a table (7d-1c).
+/// Each later stage shrinks this list on purpose.
+const SKIPPED: &[&str] = &[
+    "agent-error.md",
+    "agent-plan.md",
+    "agent-review.md",
+    "edge-blocks.md",
+    "edge-html-in-marks.md",
+    "edge-image.md",
+    "edge-inline.md",
+    "fake-table.md",
+    "fake-timeline.md",
+    "kitchen-sink.md",
+];
+
+/// Whether 7d-1a draws all of `src`: no table, no inline code and no image anywhere, headings included.
+pub(super) fn drawable(src: &str) -> bool {
+    use skyelab_core::markdown::{Block, Document, Paragraph};
+    let plain = |p: &Paragraph| {
+        p.inlines
+            .iter()
+            .all(|i| i.image.is_none() && i.marks.iter().all(|(_, m)| !m.code))
+    };
+    Document::parse(src, None).walk().all(|b| match b {
+        Block::Table(_) => false,
+        Block::Paragraph(p) | Block::Heading { text: p, .. } => plain(p),
+        _ => true,
+    })
+}
+
+/// The corpus this stage draws: 7c's (HTML left out, 7e), less [`SKIPPED`], which must be exactly what it skips.
+pub(super) fn docs() -> Vec<(String, String)> {
+    let (docs, skipped): (Vec<_>, Vec<_>) = super::markdown_model_test::corpus()
+        .into_iter()
+        .partition(|(_, src)| drawable(src));
+    let skipped: Vec<&str> = skipped.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(skipped, SKIPPED, "the documents 7d-1a skips");
+    for name in ["plain-blocks.md", "plain-agent.md", "fake-mermaid.md"] {
+        assert!(docs.iter().any(|(n, _)| n == name), "{name} is drawn");
     }
     docs
 }
@@ -297,7 +331,7 @@ fn find_marks_paint_the_same(cx: &mut TestAppContext) {
 /// Setting the same marks again repaints nothing new, and clearing them gives back the plain frame.
 #[gpui::test]
 fn find_marks_settle_and_clear(cx: &mut TestAppContext) {
-    let src = std::fs::read_to_string(super::markdown_model_test::corpus_dir().join("kitchen-sink.md"))
+    let src = std::fs::read_to_string(super::markdown_model_test::corpus_dir().join("plain-blocks.md"))
         .expect("the corpus file");
     let (view, cx) = window(cx, "", false, 640.);
     show(&view, &src, true, cx);
