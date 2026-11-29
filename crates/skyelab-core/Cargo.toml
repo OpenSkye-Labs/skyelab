@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 psl.workspace = true
 markdown.workspace = true
+html5ever.workspace = true
+markup5ever_rcdom.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

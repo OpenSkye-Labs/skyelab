@@ -10,7 +10,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use skyelab_core::markdown::Document;
 
 /// `src` cut into pieces of about `size` bytes, each ending on a char boundary.
-fn chunks(src: &str, size: usize) -> Vec<&str> {
+pub(super) fn chunks(src: &str, size: usize) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
     while start < src.len() {
@@ -28,7 +28,7 @@ fn chunks(src: &str, size: usize) -> Vec<&str> {
 /// everything at the end. `group` pieces are pushed before the engine parses, so it coalesces them into one parse
 /// as it does when deltas arrive faster than it parses; ours appends them as one delta, as 7d will.
 /// Returns the final rendered text (both agree on it).
-fn stream(what: &str, pieces: &[&str], group: usize, view: &Entity<Engine>, cx: &mut VisualTestContext) -> String {
+pub(super) fn stream(what: &str, pieces: &[&str], group: usize, view: &Entity<Engine>, cx: &mut VisualTestContext) -> String {
     let Some((first, rest)) = pieces.split_first() else { return String::new() };
     show(view, first, cx);
     let mut doc = Document::parse(first, Some(&mermaid_hook));
