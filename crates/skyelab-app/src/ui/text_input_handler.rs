@@ -62,7 +62,7 @@ impl EntityInputHandler for TextInput {
             };
             self.buffer.commit(range, &text);
             self.end_composition(window, cx);
-        } else {
+        } else if !self.type_paired(&range, text, window, cx) {
             self.edit(range, text, Intent::Typing, window, cx);
         }
     }

@@ -29,6 +29,7 @@ mod code_element;
 mod code_keys;
 mod code_layout;
 mod code_paint;
+mod code_pairs;
 mod code_syntax;
 mod command_row;
 mod components;

@@ -222,6 +222,9 @@ pub(super) fn on_actions(
             if this.buffer.range() == (0..0) {
                 return cx.propagate();
             }
+            if this.delete_pair(window, cx) {
+                return;
+            }
             let reach = |t: &TextInput, at| t.buffer.prev_grapheme(at)..at;
             this.delete(Intent::Backspace, reach, window, cx);
         }))

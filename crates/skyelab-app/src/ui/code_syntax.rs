@@ -55,6 +55,10 @@ fn shift(spans: &mut Spans, c: &Change) {
 }
 
 impl Syntax {
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
     pub fn set_language(&mut self, language: &str) {
         *self = Self {
             language: language.to_owned(),
