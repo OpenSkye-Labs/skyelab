@@ -9,9 +9,9 @@ license.workspace = true
 alacritty_terminal.workspace = true
 anyhow.workspace = true
 skyelab-core.workspace = true
+skyelab-ui.workspace = true
 futures.workspace = true
 gpui.workspace = true
-gpui-component.workspace = true
 sysinfo.workspace = true
 
 [target.'cfg(unix)'.dependencies]
@@ -33,4 +33,3 @@ test-support = []
 skyelab-terminal = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
-gpui-component = { workspace = true, features = ["test-support"] }

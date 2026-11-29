@@ -9,7 +9,7 @@ use gpui::{
     App, Bounds, Entity, Font, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString,
     TextAlign, TextRun, UnderlineStyle, Window, fill, outline, point, px, size,
 };
-use gpui_component::theme::ThemeColor;
+use skyelab_ui::Theme;
 
 use crate::view::{Geometry, TerminalView};
 
@@ -274,8 +274,10 @@ pub(crate) struct Palette {
 }
 
 impl Palette {
-    pub(crate) fn new(t: &ThemeColor, ansi: Option<[Hsla; 16]>) -> Self {
+    pub(crate) fn new(t: &Theme, ansi: Option<[Hsla; 16]>) -> Self {
         let gray = |v: u8| rgb(Rgb { r: v, g: v, b: v });
+        // gpui-component's `red_light` and the rest, which no theme file sets.
+        let bright = |c: Hsla| t.background.blend(c.opacity(0.8));
         Self {
             ansi: ansi.unwrap_or([
                 gray(0x00),
@@ -287,12 +289,12 @@ impl Palette {
                 t.cyan,
                 gray(0xe5),
                 t.muted_foreground,
-                t.red_light,
-                t.green_light,
-                t.yellow_light,
-                t.blue_light,
-                t.magenta_light,
-                t.cyan_light,
+                bright(t.red),
+                bright(t.green),
+                bright(t.yellow),
+                bright(t.blue),
+                bright(t.magenta),
+                bright(t.cyan),
                 gray(0xff),
             ]),
             foreground: t.foreground,
@@ -353,6 +355,9 @@ fn rgb(c: Rgb) -> Hsla {
     .into()
 }
 
+#[cfg(test)]
+#[path = "palette_brights_test.rs"]
+mod palette_brights_test;
 #[cfg(test)]
 #[path = "palette_test.rs"]
 mod palette_test;
