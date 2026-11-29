@@ -44,13 +44,6 @@ fn clipboard(cx: &mut VisualTestContext) -> String {
     cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default()
 }
 
-fn node(cx: &mut VisualTestContext, label: &str) -> Option<gpui::Bounds<Pixels>> {
-    cx.update(|window, _| gpui_base::test_support::snapshots(window))
-        .into_iter()
-        .find(|s| s.label() == Some(label) && s.visible())
-        .map(|s| s.bounds())
-}
-
 fn reply_start(cx: &mut VisualTestContext) -> Point<Pixels> {
     let b = cx.debug_bounds("reply-text").expect("a reply drawn");
     b.origin + point(px(10.), px(8.))
@@ -58,7 +51,11 @@ fn reply_start(cx: &mut VisualTestContext) -> Point<Pixels> {
 
 /// Ours drew the reply (its element carries this selector, inside the reply; the engine's doesn't).
 fn ours_drawn(cx: &mut VisualTestContext) -> bool {
-    let (Some(own), Some(reply)) = (cx.debug_bounds("own-markdown"), cx.debug_bounds("reply-text")) else {
+    drawn_in(cx, "reply-text")
+}
+
+fn drawn_in(cx: &mut VisualTestContext, row: &'static str) -> bool {
+    let (Some(own), Some(reply)) = (cx.debug_bounds("own-markdown"), cx.debug_bounds(row)) else {
         return false;
     };
     reply.contains(&own.center())
@@ -161,7 +158,7 @@ fn a_streamed_reply_grows_in_place(cx: &mut TestAppContext) {
         text: text.into(),
     };
     show(&one, cx, vec![live("The first words")]);
-    assert!(ours_drawn(cx));
+    assert!(drawn_in(cx, "streaming-text"));
     let before = cx.debug_bounds("streaming-text").expect("streaming row");
     show(&one, cx, vec![live("The first words\n\nand a second paragraph streamed in after them")]);
     let after = cx.debug_bounds("streaming-text").expect("streaming row");

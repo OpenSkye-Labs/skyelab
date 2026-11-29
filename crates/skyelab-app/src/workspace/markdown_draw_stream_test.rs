@@ -181,13 +181,20 @@ fn a_live_append_fades_in_and_then_stops(cx: &mut TestAppContext) {
         show(&view, &format!("{start}{end}"), is_ours, cx);
         let settled = frame(cx);
         show(&view, start, is_ours, cx);
-        view.update(cx, |v, _| v.live = true);
+        view.update(cx, |v, cx| {
+            v.live = true;
+            cx.notify();
+        });
+        let _ = frame(cx);
         set_text(&view, &format!("{start}{end}"), cx);
         let fading = frame(cx);
         assert_ne!(fading, settled, "{who}: the appended link starts faded");
         std::thread::sleep(std::time::Duration::from_millis(400));
         let done = frame(cx);
         assert_eq!(done, settled, "{who}: after the fade the frame is the settled one");
-        view.update(cx, |v, _| v.live = false);
+        view.update(cx, |v, cx| {
+            v.live = false;
+            cx.notify();
+        });
     }
 }

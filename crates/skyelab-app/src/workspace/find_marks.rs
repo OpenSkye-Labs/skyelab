@@ -100,6 +100,41 @@ pub(super) fn mark_words<V: 'static>(
     last.update(cx, |l, _| *l = Some((rendered, want, warning)));
 }
 
+/// [`mark_words`] for our markdown drawing (`ui::markdown::own`).
+pub(super) fn mark_words_own<V: 'static>(
+    state: &gpui::Entity<crate::ui::markdown::own::TextViewState>,
+    find: Option<(&str, Option<usize>)>,
+    window: &mut gpui::Window,
+    cx: &mut Context<V>,
+) {
+    type Marked = Option<(
+        crate::ui::markdown::own::RenderedText,
+        Option<(String, Option<usize>)>,
+        Hsla,
+    )>;
+    let rendered = state.read(cx).rendered_text();
+    let want = find.map(|(q, active)| (q.to_owned(), active));
+    let warning = cx.theme().warning; // part of the key: a theme switch paints them again
+    let id = SharedString::from(format!("{}/find", state.entity_id()));
+    let last = window.use_keyed_state(id, cx, |_, _| Marked::None);
+    if last.read(cx).as_ref() == Some(&(rendered.clone(), want.clone(), warning)) {
+        return;
+    }
+    state.update(cx, |s, cx| match &want {
+        None => s.clear_range_highlights(cx),
+        Some((query, active)) => {
+            let tint = |n| -> Hsla { warning.opacity(if Some(n) == *active { 0.6 } else { 0.25 }) };
+            let marks = word_ranges(rendered.as_str(), query)
+                .into_iter()
+                .enumerate()
+                .map(|(n, r)| crate::ui::markdown::own::RangeHighlight::new(r, tint(n)));
+            // The ranges come from this same rendered text, so they are valid.
+            let _ = s.set_range_highlights(marks, cx);
+        }
+    });
+    last.update(cx, |l, _| *l = Some((rendered, want, warning)));
+}
+
 /// Where `query` occurs in `text`, case-insensitive, as byte ranges of `text` (non-overlapping). Find counts with it
 /// too, so the count and the marks agree.
 pub(super) fn word_ranges(text: &str, query: &str) -> Vec<Range<usize>> {

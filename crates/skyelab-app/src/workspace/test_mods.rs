@@ -372,3 +372,9 @@ mod markdown_skin_test;
 mod markdown_model_test;
 #[cfg(test)]
 mod markdown_model_stream_test;
+#[cfg(test)]
+mod markdown_draw_test;
+#[cfg(test)]
+mod markdown_draw_stream_test;
+#[cfg(test)]
+mod markdown_own_test;

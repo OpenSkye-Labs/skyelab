@@ -25,15 +25,21 @@ pub(super) struct Pair {
     pub live: bool,
 }
 
-/// The app's hooks on either engine: mermaid's parser and card, the code copy button, the table menu.
+/// A stand-in for the mermaid card, the same on both engines: the real one draws its diagram on worker threads, so
+/// its frames depend on timing (the card is app code either engine hands the block to).
+fn card(text: &str) -> AnyElement {
+    div().p_2().border_1().bg(gpui::blue().opacity(0.1)).child(text.to_owned()).into_any_element()
+}
+
+/// The app's hooks on either engine: mermaid's parser, a stand-in card, the code copy button, the table menu.
 macro_rules! draw {
-    ($m:path, $state:expr, $live:expr, $parse:path, $render:path, $table:path) => {{
+    ($m:path, $state:expr, $live:expr, $parse:path, $table:path) => {{
         use $m as m;
         m::TextView::new($state)
             .selectable(true)
             .motion(m::stream_fade($live))
             .markdown_block_parser($parse)
-            .markdown_block_renderer(super::mermaid::NODE, $render)
+            .markdown_block_renderer(super::mermaid::NODE, |node, _, _| card(node.as_text()))
             .code_block_actions(|block, _, _| super::timeline_text::code_copy(block.code()))
             .table_actions($table)
             .into_any_element()
@@ -50,7 +56,6 @@ impl Render for Pair {
                 s,
                 live,
                 super::mermaid::parse,
-                super::mermaid_block::render,
                 super::table_copy::actions
             ),
             St::Ours(s) => draw!(
@@ -58,12 +63,13 @@ impl Render for Pair {
                 s,
                 live,
                 super::mermaid::parse_own,
-                super::mermaid_block::render_own,
                 super::table_copy::actions_own
             ),
         };
+        // The text color the timeline gives replies (a container in another color reads as an inverted surface).
         div()
             .w(self.width)
+            .text_color(ui::ActiveTheme::theme(&**cx).foreground)
             .text_size(ui::BODY)
             .child(div().w_full().max_w(ui::CHAT_MAX_W).child(view))
     }
@@ -91,11 +97,13 @@ pub(super) fn frame(cx: &mut VisualTestContext) -> Frame {
             .iter()
             .map(|u| format!("{:?} {:?} {:?} {:?}", u.bounds, u.color, u.thickness, u.wavy))
             .collect();
-        let buttons = gpui_base::test_support::snapshots(window)
+        // Sorted: the registry lists them in its own order, which isn't drawing.
+        let mut buttons: Vec<String> = gpui_base::test_support::snapshots(window)
             .into_iter()
             .filter(|s| s.label() == Some("Copy code") && s.visible())
             .map(|s| format!("{:?}", s.bounds()))
             .collect();
+        buttons.sort();
         (quads, lines, buttons)
     })
 }
@@ -118,6 +126,8 @@ pub(super) fn window<'a>(
         gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         themes::set(settings(dark), cx).detach();
+        // As `themes::show` does after the bridge: the engine's look from our theme, whichever wrote last.
+        markdown::install(cx);
     });
     cx.run_until_parked();
     let st = St::Theirs(cx.new(|cx| markdown::TextViewState::markdown(src, cx)));
@@ -230,7 +240,6 @@ pub(super) fn docs() -> Vec<(String, String)> {
 }
 
 fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
-    assert!(!theirs.0.is_empty(), "{what}: the engine painted quads");
     if theirs.0 != ours.0 {
         let at = theirs.0.iter().zip(&ours.0).position(|(a, b)| a != b);
         panic!(
@@ -254,6 +263,7 @@ fn every_doc(
 ) {
     let docs = docs();
     let (view, cx) = window(cx, "", dark, width);
+    let mut painted = 0;
     for (name, src) in &docs {
         let what = format!("{name} ({}, {width} px)", if dark { "dark" } else { "light" });
         let mut frames = Vec::new();
@@ -268,7 +278,10 @@ fn every_doc(
         }
         assert_eq!(frames[0].1, frames[1].1, "{what}: rendered text");
         assert_same(&what, &frames[0].0, &frames[1].0);
+        painted += frames[0].0.0.len();
     }
+    // A text-only document paints no quad (glyphs aren't quads); the corpus as a whole must.
+    assert!(painted > 0, "the engine painted quads");
 }
 
 fn tint(n: usize) -> gpui::Hsla {
