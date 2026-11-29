@@ -120,3 +120,51 @@ emulators with `device_list`, `device_open`, `device_screenshot`, `device_tap`, 
 - **Other machines:** an agent may delegate to the user's linked tailnet machines (`list_machines`, a `machine`
   argument; protocol 1.8 `delegate`), with a link approved there and the same Claude login on both: [remote-delegation.md](remote-delegation.md).
 
+
+## Outside apps
+
+An agent outside SkyeLab on this machine (Claude Code in a terminal, Codex, another editor) drives threads through
+`skyelab mcp --client <id>` ([user guide](user-guide-outside-apps.md), [security](security-outside-apps.md)).
+Modelled on T3 Code's MCP for outside clients (one endpoint, per-client approval, revoke, "use in another app"), with
+these differences: no HTTP port, one account per client, only threads the client started, no approval links.
+
+- **Clients.** `skyelab_core::outside_clients`: Settings → Connected apps makes a client (`skyc_` + 16 hex id, name,
+  kind, one account, SHA-256 token hash, `approved = false`) in `settings.toml` `[outside] clients` (at most 32) and its
+  token (`skyc_` + 64 hex) in `<local data dir>/<APP_DIR>/outside/<id>.token` (dir 0700, file 0600, created
+  exclusively). The Connect dialog shows `claude mcp add -s user skyelab-<account> -- <binary> mcp --client <id>`,
+  `codex mcp add …` or a JSON entry: an id, never the token. A client's account is never edited; saving accounts
+  drops clients of accounts that are gone, and a client whose account is unknown is refused meanwhile.
+- **Transport.** The bridge (`skyelab_agent::mcp::bridge`) finds the running app by `<run dir>/endpoint` (written by
+  the server through an exclusive random temp file and a rename, removed on drop). It takes only a regular file of
+  ours, 0600, naming a socket in that run dir or a 0700 `skyelab-*` short dir of ours (unix), or a `skyelab-<pid>-`
+  pipe (Windows), of a live pid other than its own. Handshake on the same listener as grants (`mcp/outside_conn.rs`):
+  `outside <id> <nonce>` → `proof <HMAC-SHA256(token hash, nonce)>` or `unknown` → the token → `ok`, `waiting`,
+  `busy` or `unknown`. Live outside connections: 4 per client, 16 in all. When it can't connect (no `--client`, no
+  token file, no app, unknown or revoked), the bridge answers MCP itself: every call is a tool error naming the cause
+  and Settings → Connected apps. Once SkyeLab's end closes, `proxy::pump` answers with the revoked-or-quit text.
+- **Approval.** A waiting client's `initialize` (or first call) sends `OrchCall::OutsideHello`; the front window opens
+  the approval dialog (`workspace/outside_ui.rs`) naming it, what it reported (`clientInfo`, cut and cleaned), and the
+  account. Allow arms after 1 s and isn't focusable before. Closing the dialog leaves it waiting and it isn't asked
+  about again this run. Clients the user didn't make never raise a prompt.
+- **Calls.** `outside::list` / `outside::parse`: the six local thread tools without `machine`, plus `list_threads`,
+  `interrupt_thread` and `stop_thread`; `wait_thread` at most 45 s; browser, device, html, `list_machines` and
+  `machine` answer "not available to apps outside SkyeLab". Reads run on the connection thread (`outside_host.rs`);
+  start, send, interrupt and stop go to the UI thread (`OrchCall::Outside`, `outside_mcp.rs`). The client is checked
+  against the shared copy of `[outside] clients` (replaced by every save before it returns) before and after each
+  call, again on the UI thread, and once more by `claim_outside` under the store lock in the launch's row save, so a
+  revoke stops a start at any step.
+- **Threads.** A start resolves the project's folder with accounts.toml as saved now and refuses an unbound folder or
+  another account's; it launches through `ThreadView` with `required_account`, Ask mode (Plan if the project's
+  default), and its origin in `delegated_from` (`origin_node = "outside"`, `origin_store = <client id>`, parent 0,
+  depth 1, the client's name as parent title): the same row, retry (`request_id`) and cap machinery as remote
+  delegation, with 4 busy threads per client and 8 across clients. A client reaches a thread only when that origin is
+  its own and the thread is still under its account in a folder bound to it. Its header reads "Started by <name>
+  (outside app)". Sends are allowed only while the thread is in Ask or Plan (an allowlist): any looser mode the user picks takes it over. Threads started from outside,
+  and their descendants, get only the six local delegation tools (`Host::limited`, read from the store on every call,
+  so it holds after a resume).
+- **In-app agents never load the bridge.** An account MCP server whose command is a `skyelab` binary run with `mcp`
+  is left out of Claude's `--mcp-config` merge (user scope and plugins) and switched off for Codex with
+  `mcp_servers.<name>.enabled=false` on every launch, side chats (no grant) included; one named `skyelab` is instead
+  replaced by SkyeLab's own entry when the launch has a grant. A Codex name that isn't plain `[A-Za-z0-9_-]` refuses
+  the launch (Codex splits override keys on `.`). The Connect snippet quotes the binary path and keeps the server
+  name (`skyelab-<account>`) to `[A-Za-z0-9_-]`.

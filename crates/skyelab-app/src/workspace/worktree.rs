@@ -147,6 +147,7 @@ pub(super) fn save(
     worktree: Option<Created>,
     parent: Option<i64>,
     remote: Option<&skyelab_store::DelegatedOrigin>,
+    outside: Option<&super::outside_mcp::SharedClients>,
 ) -> Result<skyelab_store::Thread> {
     let path = worktree.as_ref().map(|w| w.path.clone());
     let saved = super::lock(store).and_then(|store| {
@@ -154,6 +155,7 @@ pub(super) fn save(
             super::child_slots::claim(&store, parent, None)?;
         }
         if let Some(o) = remote {
+            super::outside_mcp::claim_outside(outside, o)?;
             super::child_slots::claim_for(&store, &super::child_slots::remote_key(o), None)?;
         }
         // With its origin and request id before the agent spawns, so a retried start finds this row.

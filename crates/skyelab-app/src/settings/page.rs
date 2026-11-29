@@ -24,6 +24,7 @@ pub enum Section {
     Worktrees,
     Machines,
     Sharing,
+    ConnectedApps,
     About,
 }
 
@@ -52,13 +53,16 @@ pub(super) const GROUPS: [(Option<&str>, &[Section]); 5] = [
             Section::Worktrees,
         ],
     ),
-    (Some("Connections"), &[Section::Machines, Section::Sharing]),
+    (
+        Some("Connections"),
+        &[Section::Machines, Section::Sharing, Section::ConnectedApps],
+    ),
     (None, &[Section::About]),
 ];
 
 impl Section {
     #[cfg(test)]
-    pub const ALL: [Section; 14] = [
+    pub const ALL: [Section; 15] = [
         Section::General,
         Section::Appearance,
         Section::Chat,
@@ -72,6 +76,7 @@ impl Section {
         Section::Worktrees,
         Section::Machines,
         Section::Sharing,
+        Section::ConnectedApps,
         Section::About,
     ];
 
@@ -90,6 +95,7 @@ impl Section {
             Section::Worktrees => "Worktrees",
             Section::Machines => "Machines",
             Section::Sharing => "Sharing & access",
+            Section::ConnectedApps => "Connected apps",
             Section::About => "About",
         }
     }
@@ -109,6 +115,7 @@ impl Section {
             Section::Worktrees => "worktrees",
             Section::Machines => "machines",
             Section::Sharing => "sharing",
+            Section::ConnectedApps => "connected-apps",
             Section::About => "about",
         }
     }
@@ -128,6 +135,7 @@ impl Section {
             Section::Worktrees => SkyeIcon::FolderGit2,
             Section::Machines => SkyeIcon::Monitor,
             Section::Sharing => SkyeIcon::Globe,
+            Section::ConnectedApps => SkyeIcon::Plug,
             Section::About => SkyeIcon::Info,
         })
     }
@@ -241,6 +249,7 @@ impl Settings {
             Section::Projects => self.render_projects(cx),
             Section::SourceControl => self.render_github(cx),
             Section::Worktrees => self.render_worktrees(cx),
+            Section::ConnectedApps => self.render_connected_apps(cx),
             Section::About => self.render_about(cx),
         };
         let content = v_flex()

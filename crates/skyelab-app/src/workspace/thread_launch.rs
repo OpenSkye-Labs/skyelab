@@ -108,6 +108,9 @@ impl ThreadView {
         let pin = self.wt.pin.clone();
         let parent = self.parent.as_ref().map(|p| p.0);
         let remote_parent = self.remote_parent.clone().filter(|_| resume.is_none());
+        let outside_clients = cx
+            .try_global::<crate::workspace::outside_mcp::OutsideLive>()
+            .map(|l| l.clients.clone());
         let compare_group = self.compare_group.filter(|_| resume.is_none());
         // A side chat is a read-only helper: Plan mode and none of SkyeLab's tools, whatever its row or view says.
         let side = self.is_side_chat() || resume.as_ref().is_some_and(|t| t.side_of.is_some());
@@ -206,6 +209,7 @@ impl ThreadView {
                                 worktree,
                                 parent,
                                 remote_parent.as_ref(),
+                                outside_clients.as_ref(),
                             )?,
                         };
                         // A new row, or a resumed thread's slot: neither may stay busy if this launch fails.
