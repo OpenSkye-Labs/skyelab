@@ -37,6 +37,7 @@ test-group = "fs-watch"
 
 # Timing races against gpui-component's editor (best of 5, ours within 1.25x + 2 ms): three other test binaries
 # running beside them can still slow one side's every run, which failed the gate on a merged main that passed alone.
+# The wide-line (CJK) race shares the bound and the helper, and failed the same way in the full suite only.
 [[profile.default.overrides]]
-filter = "test(/code_editor_real_text_test::.*_no_slower_than_theirs/)"
+filter = "test(/code_editor_(real_text|cjk_speed)_test::.*_no_slower_than_theirs/)"
 retries = 2
