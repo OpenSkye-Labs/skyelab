@@ -288,3 +288,21 @@ fn git(dir: &std::path::Path, args: &[&str]) {
     let out = skyelab_core::process::output(cmd.args(args), None).expect("git");
     assert!(out.status.success(), "git {args:?}");
 }
+
+/// A read-only thread's prompt was never disabled (gpui-component's element overwrote `set_disabled` every frame), so
+/// it stays editable on ours; what keeps the thread read-only is the send path refusing.
+#[gpui::test]
+fn a_read_only_thread_takes_typing_but_sends_nothing(cx: &mut TestAppContext) {
+    let (_home, _dir, _config, view, cx) = view_with(cx, None);
+    view.update_in(cx, |t, window, cx| {
+        t.read_only = true;
+        t.focus_prompt(window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_input("hi");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let started = view.read_with(cx, |t, _| t.session.is_some() || t.thread.is_some());
+    assert!(!started, "READ_ONLY_SENT");
+    assert_eq!(prompt(&view, cx).0, "hi", "the typed text stays");
+}
