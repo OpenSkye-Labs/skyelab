@@ -67,6 +67,15 @@ impl TextInput {
         self.start_blink(cx);
         self.selecting = true;
         self.word = None;
+        let chip = (!event.modifiers.shift && event.click_count < 3)
+            .then(|| self.area.as_ref()?.lines.as_ref()?.token_at(event.position))
+            .flatten();
+        if let Some(chip) = chip {
+            // A press on a token selects it whole, as gpui-base's did.
+            self.buffer.select(chip.start, chip.end);
+            self.word = Some(chip);
+            return self.moved(window, cx);
+        }
         match event.click_count {
             3.. => {
                 let (start, end) = (self.line_start(at), self.line_end(at));
@@ -142,17 +151,20 @@ impl TextInput {
 
     fn open_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let focus = self.focus.clone();
-        let selected = self.has_selection();
-        let can_paste = cx
-            .read_from_clipboard()
-            .and_then(|c| c.text())
-            .is_some_and(|t| !t.is_empty());
+        let (selected, editable) = (self.has_selection(), self.is_editable());
+        let clipboard = cx.read_from_clipboard();
+        // A paste hook may take what isn't text (an image, files).
+        let can_paste = editable
+            && clipboard.is_some_and(|c| match &self.frame.paste_hook {
+                Some(_) => !c.entries().is_empty(),
+                None => c.text().is_some_and(|t| !t.is_empty()),
+            });
         let menu = PopupMenu::build(window, cx, move |menu, _, _| {
             let item = |label: &'static str, action: Box<dyn gpui::Action>, on: bool| {
                 PopupMenuItem::new(label).action(action).disabled(!on)
             };
             menu.action_context(focus)
-                .item(item("Cut", Box::new(Cut), selected))
+                .item(item("Cut", Box::new(Cut), selected && editable))
                 .item(item("Copy", Box::new(Copy), selected))
                 .item(item("Paste", Box::new(Paste), can_paste))
                 .separator()

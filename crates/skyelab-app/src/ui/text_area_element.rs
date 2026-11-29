@@ -1,13 +1,15 @@
 //! Draws a multi-line text input: each paragraph wrapped into rows (`text_wrap`), the selection row by row, the
 //! composition underline and the caret, scrolled so the caret shows. Its height follows the rows between the
-//! field's minimum and maximum. It never notifies from layout or paint.
+//! field's minimum and maximum. Inline tokens are elements its renderer draws, measured first and wrapped as one
+//! unit (`text_area_tokens`). It never notifies from layout or paint.
 
 use super::ActiveTheme as _;
-use super::text_area::{Lines, RIGHT_MARGIN, Row};
+use super::text_area::{Lines, Piece, RIGHT_MARGIN, Row};
+use super::text_area_tokens::{Chips, measure_chips, place_chips};
 use super::text_input::{DISABLED_TEXT, TextInput};
 use super::text_wrap::wrap;
 use gpui::{
-    App, AvailableSpace, Bounds, Element, ElementId, ElementInputHandler, Entity, Font,
+    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, ElementInputHandler, Entity, Font,
     GlobalElementId, Hsla, InspectorElementId, LayoutId, PathBuilder, Pixels, SharedString, Style,
     TextAlign, TextRun, UnderlineStyle, Window, fill, point, px, relative, size,
 };
@@ -15,33 +17,86 @@ use std::ops::Range;
 
 const CARET_WIDTH: Pixels = px(1.);
 
-/// The rows of `text` at `width`: each paragraph's wrapped ranges (bytes of `text`) and continuation indent.
+/// The text's color: the placeholder's while empty, faded while disabled (not while read-only).
+pub(super) fn text_color(input: &TextInput, text: Hsla, placeholder: Hsla) -> Hsla {
+    let color = if input.buffer.text().is_empty() {
+        placeholder
+    } else {
+        text
+    };
+    if input.is_disabled() {
+        color.opacity(DISABLED_TEXT)
+    } else {
+        color
+    }
+}
+
+fn shape(text: &str, font_size: Pixels, runs: &[TextRun], window: &mut Window) -> gpui::ShapedLine {
+    let s: SharedString = text.to_owned().into();
+    window.text_system().shape_line(s, font_size, runs, None)
+}
+
+fn plain(len: usize, font: &Font) -> TextRun {
+    TextRun {
+        len,
+        font: font.clone(),
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    }
+}
+
+/// The rows of `text` at `width`: each paragraph's wrapped ranges (bytes of `text`) and continuation indent. A chip
+/// takes its measured width (at most the row's) and is never split.
 fn rows_of(
     text: &str,
     width: Pixels,
     font: &Font,
     font_size: Pixels,
+    chips: &Chips,
     window: &mut Window,
 ) -> Vec<(Range<usize>, Pixels)> {
     let mut out = Vec::new();
     let mut start = 0;
     for para in text.split('\n') {
+        let local: Vec<(Range<usize>, Pixels)> = chips
+            .iter()
+            .filter(|(r, _)| r.start >= start && r.end <= start + para.len())
+            .map(|(r, w)| (r.start - start..r.end - start, (*w).min(width)))
+            .collect();
         let measure = |r: Range<usize>, window: &mut Window| {
-            let run = TextRun {
-                len: r.len(),
-                font: font.clone(),
-                color: Hsla::default(),
-                background_color: None,
-                underline: None,
-                strikethrough: None,
-            };
-            let s: SharedString = para[r].to_owned().into();
-            window
-                .text_system()
-                .shape_line(s, font_size, &[run], None)
-                .width()
+            let mut total = px(0.);
+            let mut at = r.start;
+            for (c, w) in local
+                .iter()
+                .filter(|(c, _)| c.start >= r.start && c.end <= r.end)
+            {
+                if at < c.start {
+                    total += shape(
+                        &para[at..c.start],
+                        font_size,
+                        &[plain(c.start - at, font)],
+                        window,
+                    )
+                    .width;
+                }
+                total += *w;
+                at = c.end;
+            }
+            if at < r.end {
+                total += shape(
+                    &para[at..r.end],
+                    font_size,
+                    &[plain(r.end - at, font)],
+                    window,
+                )
+                .width;
+            }
+            total
         };
-        let wrapped = wrap(para, width, |r| measure(r, window));
+        let atomic: Vec<Range<usize>> = local.iter().map(|(r, _)| r.clone()).collect();
+        let wrapped = wrap(para, width, &atomic, |r| measure(r, window));
         let indent = if wrapped.rows.len() > 1 && wrapped.indent > 0 {
             measure(0..wrapped.indent, window)
         } else {
@@ -67,8 +122,10 @@ impl TextAreaElement {
 }
 
 impl Element for TextAreaElement {
-    type RequestLayoutState = ();
-    type PrepaintState = ();
+    /// Each token's bytes and natural width.
+    type RequestLayoutState = Chips;
+    /// The tokens' elements, placed.
+    type PrepaintState = Vec<AnyElement>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -83,13 +140,15 @@ impl Element for TextAreaElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         window: &mut Window,
-        _: &mut App,
-    ) -> (LayoutId, ()) {
+        cx: &mut App,
+    ) -> (LayoutId, Chips) {
         let style = window.text_style();
         let (font, font_size) = (style.font(), style.font_size.to_pixels(window.rem_size()));
         let line_height = window.line_height();
         let scale = window.scale_factor();
+        let chips = measure_chips(&self.input, line_height, window, cx);
         let input = self.input.clone();
+        let measured = chips.clone();
         let mut layout = Style::default();
         layout.size.width = relative(1.).into();
         let id = window.request_measured_layout(layout, move |known, available, window, cx| {
@@ -107,13 +166,21 @@ impl Element for TextAreaElement {
                     .expect("a text area element draws a multi-line input");
                 (i.buffer.text().to_owned(), (a.min_rows, a.max_rows))
             };
-            let rows = rows_of(&text, wrap - RIGHT_MARGIN, &font, font_size, window).len();
+            let rows = rows_of(
+                &text,
+                wrap - RIGHT_MARGIN,
+                &font,
+                font_size,
+                &measured,
+                window,
+            )
+            .len();
             let rows = rows.clamp(area_rows.0, area_rows.1);
             // Whole device pixels, or the box snaps shorter than its rows at fractional scales.
             let height = ((line_height * rows as f32 * scale).ceil()) / scale;
             size(width.unwrap_or_default(), height)
         });
-        (id, ())
+        (id, chips)
     }
 
     fn prepaint(
@@ -121,24 +188,20 @@ impl Element for TextAreaElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
+        chips: &mut Chips,
         window: &mut Window,
         cx: &mut App,
-    ) {
+    ) -> Vec<AnyElement> {
         let muted = cx.theme().muted_foreground;
         let style = window.text_style();
         let (font, font_size) = (style.font(), style.font_size.to_pixels(window.rem_size()));
         let line_height = window.line_height();
+        let row_width = bounds.size.width - RIGHT_MARGIN;
         self.input.update(cx, |input, _| {
             let shows_caret = input.focus.is_focused(window) && !input.is_disabled();
             let text = input.buffer.text().to_owned();
             let empty = text.is_empty();
-            let color = if empty { muted } else { style.color };
-            let color = if input.is_disabled() {
-                color.opacity(DISABLED_TEXT)
-            } else {
-                color
-            };
+            let color = text_color(input, style.color, muted);
             let shown: String = if empty {
                 input.placeholder.to_string()
             } else {
@@ -155,46 +218,75 @@ impl Element for TextAreaElement {
                     })
                     .collect()
             } else {
-                rows_of(
-                    &shown,
-                    bounds.size.width - RIGHT_MARGIN,
-                    &font,
-                    font_size,
-                    window,
-                )
+                rows_of(&shown, row_width, &font, font_size, chips, window)
             };
             let marked = input.buffer.marked().unwrap_or(0..0);
+            let text_piece = |range: Range<usize>, x: Pixels, window: &mut Window| {
+                let piece = |from: usize, to: usize, underline: bool| TextRun {
+                    len: to.saturating_sub(from),
+                    font: font.clone(),
+                    color,
+                    background_color: None,
+                    underline: underline.then_some(UnderlineStyle {
+                        thickness: px(1.),
+                        color: Some(color),
+                        wavy: false,
+                    }),
+                    strikethrough: None,
+                };
+                let (m0, m1) = (
+                    marked.start.clamp(range.start, range.end),
+                    marked.end.clamp(range.start, range.end),
+                );
+                let runs: Vec<_> = [
+                    piece(range.start, m0, false),
+                    piece(m0, m1, true),
+                    piece(m1, range.end, false),
+                ]
+                .into_iter()
+                .filter(|r| r.len > 0)
+                .collect();
+                let line = shape(&shown[range.clone()], font_size, &runs, window);
+                let range = if empty { 0..0 } else { range };
+                Piece {
+                    range,
+                    x,
+                    width: line.width,
+                    line: Some(line),
+                }
+            };
             let rows = ranges
                 .into_iter()
                 .map(|(range, x)| {
-                    let piece = |from: usize, to: usize, underline: bool| TextRun {
-                        len: to.saturating_sub(from),
-                        font: font.clone(),
-                        color,
-                        background_color: None,
-                        underline: underline.then_some(UnderlineStyle {
-                            thickness: px(1.),
-                            color: Some(color),
-                            wavy: false,
-                        }),
-                        strikethrough: None,
-                    };
-                    let (m0, m1) = (
-                        marked.start.clamp(range.start, range.end),
-                        marked.end.clamp(range.start, range.end),
-                    );
-                    let runs: Vec<_> = [
-                        piece(range.start, m0, false),
-                        piece(m0, m1, true),
-                        piece(m1, range.end, false),
-                    ]
-                    .into_iter()
-                    .filter(|r| r.len > 0)
-                    .collect();
-                    let s: SharedString = shown[range.clone()].to_owned().into();
-                    let line = window.text_system().shape_line(s, font_size, &runs, None);
-                    let range = if empty { 0..0 } else { range };
-                    Row { range, x, line }
+                    let mut pieces = Vec::new();
+                    let (mut at, mut px_at) = (range.start, px(0.));
+                    let inside = chips
+                        .iter()
+                        .filter(|(c, _)| !empty && c.start >= range.start && c.end <= range.end);
+                    for (c, w) in inside.map(|(c, w)| (c.clone(), *w)) {
+                        if at < c.start {
+                            let p = text_piece(at..c.start, px_at, window);
+                            px_at += p.width;
+                            pieces.push(p);
+                        }
+                        let width = w.min(row_width);
+                        pieces.push(Piece {
+                            range: c.clone(),
+                            x: px_at,
+                            width,
+                            line: None,
+                        });
+                        px_at += width;
+                        at = c.end;
+                    }
+                    if at < range.end || pieces.is_empty() {
+                        pieces.push(text_piece(at..range.end, px_at, window));
+                    }
+                    Row {
+                        range: if empty { 0..0 } else { range },
+                        x,
+                        pieces,
+                    }
                 })
                 .collect();
             let area = input
@@ -240,6 +332,7 @@ impl Element for TextAreaElement {
             }
             area.lines = Some(lines);
         });
+        place_chips(&self.input, row_width, window, cx)
     }
 
     fn paint(
@@ -247,8 +340,8 @@ impl Element for TextAreaElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut (),
+        _: &mut Chips,
+        placed: &mut Vec<AnyElement>,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -291,14 +384,20 @@ impl Element for TextAreaElement {
         let shown: Vec<_> = (lines.rows.iter().enumerate())
             .skip(first)
             .take(lines.page() + 2)
-            .map(|(r, row)| {
+            .flat_map(|(r, row)| {
                 let top = bounds.top() - lines.scroll_y + line_height * r as f32;
-                (point(bounds.left() + row.x, top), row.line.clone())
+                row.pieces.iter().filter_map(move |p| {
+                    let line = p.line.clone()?;
+                    Some((point(bounds.left() + row.x + p.x, top), line))
+                })
             })
             .collect();
         let caret = lines.caret.filter(|_| active && input.blink.visible);
         for (origin, line) in shown {
             _ = line.paint(origin, line_height, TextAlign::Left, None, window, cx);
+        }
+        for chip in placed {
+            chip.paint(window, cx);
         }
         if let Some(mut caret) = caret {
             let scale = window.scale_factor();

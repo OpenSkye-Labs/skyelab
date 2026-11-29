@@ -2,6 +2,8 @@
 //! from (docs/design/components.md). Debug builds, or Developer mode on: palette → "Open UI Gallery" opens it in its
 //! own window.
 
+#[path = "gallery_chips.rs"]
+mod chips;
 #[path = "gallery_sections.rs"]
 mod sections;
 use super::A11yScrollArea as _;
@@ -59,6 +61,7 @@ pub struct UiGallery {
     port: Entity<TextInput>,
     invalid: Entity<TextInput>,
     locked: Entity<TextInput>,
+    chips: chips::Chips,
     /// The pointer is over the loading button: only then does its spinner turn, so an open gallery idles.
     spinning: bool,
     /// Counter bumped by "Replay row appear" so `appear_row` runs on demand (0 idle frames when untouched).
@@ -78,6 +81,7 @@ impl UiGallery {
             port: cx.new(|cx| TextInput::new(window, cx).default_value("5173")),
             invalid: cx.new(|cx| TextInput::new(window, cx).default_value("not a host")),
             locked: cx.new(|cx| TextInput::new(window, cx).placeholder("Disabled")),
+            chips: chips::Chips::new(window, cx),
             spinning: false,
             appear_seq: 0,
             appear_at: None,
@@ -361,6 +365,7 @@ impl Render for UiGallery {
                     .child(section("Switch and checkbox", toggles))
                     .child(section("Segmented control and tabs", choices))
                     .child(section("Text field", fields))
+                    .child(section("Text area with chips", self.chips_sample(cx)))
                     .child(section("Card, divider, empty state", surfaces))
                     .child(section("Motion", motion_box))
                     .child(section("Toasts", toasts(cx))),

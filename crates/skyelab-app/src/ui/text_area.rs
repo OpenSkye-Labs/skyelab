@@ -110,12 +110,55 @@ impl Area {
     }
 }
 
+/// Part of a row: shaped text, or an inline token's box (`line` is `None`).
+pub(super) struct Piece {
+    /// Bytes of the whole text.
+    pub range: Range<usize>,
+    /// From the row's start.
+    pub x: Pixels,
+    pub width: Pixels,
+    pub line: Option<ShapedLine>,
+}
+
+impl Piece {
+    fn x_of(&self, offset: usize) -> Pixels {
+        match &self.line {
+            Some(line) => self.x + line.x_for_index(offset - self.range.start),
+            None if offset <= self.range.start => self.x,
+            None => self.x + self.width,
+        }
+    }
+
+    fn offset_for_x(&self, x: Pixels) -> usize {
+        match &self.line {
+            Some(line) => self.range.start + line.closest_index_for_x(x - self.x),
+            None if x < self.x + self.width / 2. => self.range.start,
+            None => self.range.end,
+        }
+    }
+}
+
 pub(super) struct Row {
     /// Bytes of the whole text.
     pub range: Range<usize>,
     /// Continuation rows start after the paragraph's leading spaces.
     pub x: Pixels,
-    pub line: ShapedLine,
+    /// At least one; in order.
+    pub pieces: Vec<Piece>,
+}
+
+impl Row {
+    /// The piece `offset` is drawn in: the first that holds it.
+    fn piece_at(&self, offset: usize) -> &Piece {
+        self.pieces
+            .iter()
+            .find(|p| offset <= p.range.end)
+            .unwrap_or_else(|| self.pieces.last().expect("a row has a piece"))
+    }
+
+    pub fn width(&self) -> Pixels {
+        self.pieces.last().map_or(px(0.), |p| p.x + p.width)
+    }
 }
 
 pub(super) struct Lines {
@@ -155,11 +198,8 @@ impl Lines {
     /// The x of `offset` on row `r`, from the text's left edge.
     pub fn x_in(&self, r: usize, offset: usize) -> Pixels {
         let row = &self.rows[r];
-        let at = offset.clamp(row.range.start, row.range.end) - row.range.start;
-        row.x
-            + row
-                .line
-                .x_for_index(if self.text.is_empty() { 0 } else { at })
+        let at = offset.clamp(row.range.start, row.range.end);
+        row.x + row.piece_at(at).x_of(at)
     }
 
     /// The top left of the caret at `offset`, in the window.
@@ -175,27 +215,57 @@ impl Lines {
         Bounds::from_corners(a, point(right, a.y + self.line_height))
     }
 
-    /// Each row's part of `range`, as the selection is filled.
+    /// Each row's part of `range`, as the selection is filled. A token draws its own selected look, so the fill
+    /// stops at its edges.
     pub fn row_boxes(&self, range: &Range<usize>) -> Vec<Bounds<Pixels>> {
         let first = self.row_of(range.start, false);
         let last = self.row_of(range.end, true);
-        (first..=last)
-            .map(|r| {
-                let row = &self.rows[r];
-                let from = self.x_in(r, range.start.max(row.range.start));
-                let mut to = self.x_in(r, range.end.min(row.range.end));
-                // A selected line break shows a quarter row height past the row's text.
-                if range.end > row.range.end && !self.continues(r + 1) {
-                    to += self.line_height / 4.;
+        let mut out = Vec::new();
+        for r in first..=last {
+            let row = &self.rows[r];
+            let (from, to) = (
+                range.start.max(row.range.start),
+                range.end.min(row.range.end),
+            );
+            let mut spans: Vec<(Pixels, Pixels)> = Vec::new();
+            for p in &row.pieces {
+                let (a, b) = (from.max(p.range.start), to.min(p.range.end));
+                if p.line.is_some() && (a < b || (a == b && p.range.is_empty())) {
+                    spans.push((row.x + p.x_of(a), row.x + p.x_of(b)));
                 }
-                let left = self.bounds.left();
+            }
+            // A selected line break shows a quarter row height past the row's text.
+            if range.end > row.range.end && !self.continues(r + 1) {
+                let end = row.x + row.width();
+                match spans.last_mut() {
+                    Some(last) if last.1 == end => last.1 += self.line_height / 4.,
+                    _ => spans.push((end, end + self.line_height / 4.)),
+                }
+            }
+            let left = self.bounds.left();
+            out.extend(spans.into_iter().map(|(a, b)| {
                 Bounds::from_corners(
-                    point(left + from, self.top(r)),
-                    point(left + to, self.top(r) + self.line_height),
+                    point(left + a, self.top(r)),
+                    point(left + b, self.top(r) + self.line_height),
                 )
-            })
-            .filter(|b| b.size.width > px(0.))
-            .collect()
+            }));
+        }
+        out.retain(|b| b.size.width > px(0.));
+        out
+    }
+
+    /// The token drawn under a window point: its bytes.
+    pub fn token_at(&self, at: Point<Pixels>) -> Option<Range<usize>> {
+        let y = at.y - self.bounds.top() + self.scroll_y;
+        if y < px(0.) || self.text.is_empty() {
+            return None;
+        }
+        let row = self.rows.get((y / self.line_height).floor() as usize)?;
+        let x = at.x - self.bounds.left() - row.x;
+        row.pieces
+            .iter()
+            .find(|p| p.line.is_none() && p.x <= x && x < p.x + p.width)
+            .map(|p| p.range.clone())
     }
 
     /// The offset nearest a window point, and whether it is the end of a soft-wrapped row.
@@ -211,7 +281,13 @@ impl Lines {
     /// The offset nearest `x` (from the text's left edge) on row `r`.
     pub fn offset_in_row(&self, r: usize, x: Pixels) -> (usize, bool) {
         let row = &self.rows[r];
-        let at = row.range.start + row.line.closest_index_for_x(x - row.x);
+        let x = x - row.x;
+        let piece = row
+            .pieces
+            .iter()
+            .find(|p| x < p.x + p.width)
+            .unwrap_or_else(|| row.pieces.last().expect("a row has a piece"));
+        let at = piece.offset_for_x(x);
         let line_end = at == row.range.end && self.continues(r + 1);
         (at, line_end)
     }

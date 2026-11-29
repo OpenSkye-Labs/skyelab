@@ -36,7 +36,10 @@ pub(super) struct Frame {
     pub label: Option<SharedString>,
     pub accessibility_id: Option<SharedString>,
     pub disabled: bool,
+    pub read_only: bool,
     pub size: Size,
+    pub paste_hook: Option<super::text_input_tokens::PasteHook>,
+    pub token_renderer: Option<super::text_tokens::TokenRenderer>,
 }
 
 pub(super) struct Menu {
@@ -70,7 +73,8 @@ pub struct TextInput {
     pub(super) blur_held: bool,
     /// Set for a multi-line input ([`Self::auto_grow`]).
     pub(super) area: Option<Area>,
-    _focus: [Subscription; 2],
+    /// Made in the window the input is drawn in ([`Self::rebind`] makes them again in another).
+    pub(super) focus_hooks: [Subscription; 2],
 }
 
 impl EventEmitter<TextInputEvent> for TextInput {}
@@ -84,23 +88,7 @@ impl Focusable for TextInput {
 impl TextInput {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        let on_focus = cx.on_focus(&focus, window, |this, _, cx| {
-            this.start_blink(cx);
-            if !std::mem::take(&mut this.blur_held) {
-                cx.emit(TextInputEvent::Focus);
-            }
-        });
-        let on_blur = cx.on_blur(&focus, window, |this, window, cx| {
-            this.selecting = false;
-            this.end_composition(window, cx);
-            this.stop_blink(cx);
-            if this.menu.is_some() {
-                this.blur_held = true;
-            } else {
-                cx.emit(TextInputEvent::Blur);
-            }
-            cx.notify();
-        });
+        let hooks = Self::focus_hooks(&focus, window, cx);
         Self {
             buffer: Buffer::default(),
             focus,
@@ -117,8 +105,34 @@ impl TextInput {
             menu: None,
             blur_held: false,
             area: None,
-            _focus: [on_focus, on_blur],
+            focus_hooks: hooks,
         }
+    }
+
+    /// The focus and blur subscriptions, made in `window`.
+    pub(super) fn focus_hooks(
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 2] {
+        let on_focus = cx.on_focus(focus, window, |this, _, cx| {
+            this.start_blink(cx);
+            if !std::mem::take(&mut this.blur_held) {
+                cx.emit(TextInputEvent::Focus);
+            }
+        });
+        let on_blur = cx.on_blur(focus, window, |this, window, cx| {
+            this.selecting = false;
+            this.end_composition(window, cx);
+            this.stop_blink(cx);
+            if this.menu.is_some() {
+                this.blur_held = true;
+            } else {
+                cx.emit(TextInputEvent::Blur);
+            }
+            cx.notify();
+        });
+        [on_focus, on_blur]
     }
 
     /// Makes it a text area: line breaks, wrapping, between `min` and `max` rows tall, then scrolling.
@@ -222,6 +236,11 @@ impl TextInput {
         self.frame.disabled
     }
 
+    /// The user (or the platform, or an accessibility client) may change the text.
+    pub(super) fn is_editable(&self) -> bool {
+        !self.frame.disabled && !self.frame.read_only
+    }
+
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
     }
@@ -234,7 +253,6 @@ impl TextInput {
     }
 
     /// In bytes.
-    #[cfg(test)]
     pub fn selected_range(&self) -> Range<usize> {
         self.buffer.range()
     }
@@ -287,7 +305,7 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.is_disabled() {
+        if self.is_editable() {
             self.edit(
                 0..self.buffer.text().len(),
                 value,
@@ -335,6 +353,9 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.is_editable() {
+            return;
+        }
         let new = if self.is_multi_line() {
             fit_lines(new)
         } else {
@@ -379,18 +400,21 @@ impl TextInput {
                 d.a11y_synthetic_children(move |builder| runs.push(builder))
             })
             .when(!disabled, |d| {
-                let (focus, set) = (cx.entity(), cx.entity());
+                let focus = cx.entity();
                 d.on_a11y_action(AccessibleAction::Focus, move |_, window, cx| {
                     focus.update(cx, |this, cx| this.focus(window, cx));
                 })
-                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                .cursor_text()
+            })
+            .when(self.is_editable(), |d| {
+                let set = cx.entity();
+                d.on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
                     if let Some(accesskit::ActionData::Value(value)) = data {
                         set.update(cx, |this, cx| {
                             this.accessibility_set_value(value, window, cx);
                         });
                     }
                 })
-                .cursor_text()
             })
             .flex()
             .flex_1()
@@ -405,7 +429,18 @@ impl TextInput {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::mouse_down))
             .on_scroll(cx.listener(Self::wheel));
-        let el = text_input_keys::on_actions(el, !disabled, cx);
+        // The paste hook runs before the input's own Paste, outside its update, so it may edit the field.
+        let el = match self.frame.paste_hook.clone().filter(|_| self.is_editable()) {
+            Some(hook) => el.capture_action(move |_: &text_input_keys::Paste, window, cx| {
+                if let Some(item) = cx.read_from_clipboard()
+                    && hook(&item, window, cx)
+                {
+                    cx.stop_propagation();
+                }
+            }),
+            None => el,
+        };
+        let el = text_input_keys::on_actions(el, self.is_editable(), !disabled, cx);
         let el = match &self.area {
             Some(area) => super::text_area_keys::on_actions(el, cx)
                 .child(TextAreaElement::new(cx.entity()))

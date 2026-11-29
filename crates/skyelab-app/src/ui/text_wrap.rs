@@ -35,10 +35,12 @@ fn fitting_count(count: usize, mut fits: impl FnMut(usize) -> Option<bool>) -> O
     Some(low)
 }
 
-/// `text` (one paragraph, no line break) in rows at most `width` wide, `measure` giving a byte range's width.
+/// `text` (one paragraph, no line break) in rows at most `width` wide, `measure` giving a byte range's width. No row
+/// breaks inside an `atomic` range (an inline token).
 pub(super) fn wrap(
     text: &str,
     width: Pixels,
+    atomic: &[Range<usize>],
     mut measure: impl FnMut(Range<usize>) -> Pixels,
 ) -> Wrapped {
     let indent = text
@@ -54,9 +56,11 @@ pub(super) fn wrap(
         };
     }
     let indent_width = measure(0..indent);
+    let outside = |at: &usize| !atomic.iter().any(|a| a.start < *at && *at < a.end);
     let ends: Vec<usize> = text
         .grapheme_indices(true)
         .map(|(at, g)| at + g.len())
+        .filter(outside)
         .collect();
     let words: Vec<usize> = unicode_linebreak::linebreaks(text)
         .map(|(at, _)| at)
@@ -115,11 +119,9 @@ mod tests {
 
     /// Every character 10 px wide.
     fn rows(text: &str, width: f32) -> Vec<&str> {
-        let w = wrap(
-            text,
-            px(width),
-            |r| px(10. * text[r].chars().count() as f32),
-        );
+        let w = wrap(text, px(width), &[], |r| {
+            px(10. * text[r].chars().count() as f32)
+        });
         w.rows.iter().map(|r| &text[r.clone()]).collect()
     }
 
@@ -138,11 +140,23 @@ mod tests {
     #[test]
     fn continuation_rows_are_indented_by_the_leading_spaces() {
         let text = "  ab cd ef";
-        let w = wrap(text, px(60.), |r| px(10. * text[r].chars().count() as f32));
+        let w = wrap(text, px(60.), &[], |r| {
+            px(10. * text[r].chars().count() as f32)
+        });
         assert_eq!(w.indent, 2);
         let rows: Vec<_> = w.rows.iter().map(|r| &text[r.clone()]).collect();
         // The first row has the full 60 px, the rest 60 - 20.
         assert_eq!(rows, ["  ab ", "cd ", "ef"]);
+    }
+
+    #[test]
+    fn a_row_never_breaks_inside_a_token() {
+        let text = "ab @x/y/z cd";
+        let w = wrap(text, px(60.), std::slice::from_ref(&(3..9)), |r| {
+            px(10. * text[r].chars().count() as f32)
+        });
+        let rows: Vec<_> = w.rows.iter().map(|r| &text[r.clone()]).collect();
+        assert_eq!(rows, ["ab ", "@x/y/z", " cd"]);
     }
 
     #[test]
