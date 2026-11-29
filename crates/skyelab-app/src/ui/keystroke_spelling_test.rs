@@ -9,6 +9,15 @@ const EDIT_KEYS: &[&str] = &["cmd-a", "cmd-c", "cmd-v", "cmd-x", "cmd-z", "cmd-s
 /// Test modules built only on macOS (dictation).
 const MAC_ONLY: &[&str] = &["composer_voice_keys_test.rs"];
 
+/// One keystroke: a modifier combo, a named key or a single character (a message's words are none of these).
+fn is_key(k: &str) -> bool {
+    const NAMED: &[&str] = &[
+        "backspace", "delete", "enter", "escape", "tab", "space", "left", "right", "up", "down", "home", "end",
+        "pageup", "pagedown",
+    ];
+    k.contains('-') || NAMED.contains(&k) || k.chars().count() == 1
+}
+
 fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
     for entry in fs::read_dir(dir).expect("read src dir").flatten() {
         let path = entry.path();
@@ -25,12 +34,16 @@ fn scan(dir: &Path, root: &Path, hits: &mut Vec<String>) {
         let lines: Vec<&str> = src.lines().collect();
         for (n, line) in lines.iter().enumerate() {
             let near = lines[n.saturating_sub(4)..=n].join("\n");
-            if line.contains("KeyBinding::new") || line.contains("key(") || near.contains("macos") {
+            // A macOS branch picks the key; `not(target_os = "macos")` is the other OSes, where cmd- is wrong.
+            let mac_branch = near.contains("macos") && !near.contains("not(target_os");
+            if line.contains("KeyBinding::new") || line.contains("key(") || mac_branch {
                 continue;
             }
-            // Every quoted literal on the line, whole: a message that only mentions "cmd-c" is not a keystroke.
+            // Each key of every quoted literal (`"cmd-a backspace"`); a message only naming "cmd-c" has other words.
             for lit in line.split('"').skip(1).step_by(2) {
-                if EDIT_KEYS.contains(&lit) {
+                let keys: Vec<&str> = lit.split_whitespace().collect();
+                let keystrokes = keys.iter().all(|k| is_key(k));
+                if keystrokes && keys.iter().any(|k| EDIT_KEYS.contains(k)) {
                     let rel = path.strip_prefix(root).unwrap_or(&path).display();
                     hits.push(format!("{rel}:{}: \"{lit}\"", n + 1));
                 }
