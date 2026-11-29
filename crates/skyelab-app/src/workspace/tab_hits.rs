@@ -5,7 +5,6 @@ use gpui::{
     App, Bounds, Global, InteractiveElement as _, IntoElement, MouseButton, Pixels, Point, Window,
     WindowId, div, prelude::*, px,
 };
-use gpui_component::ElementExt as _;
 use std::collections::HashMap;
 
 /// Last painted title bounds and direct right-click hits, keyed by window and panel.
@@ -41,12 +40,12 @@ pub(in crate::workspace) fn tab_title(
             let wid = window.window_handle().window_id();
             cx.default_global::<TabHits>().direct = Some((wid, panel_id, e.position));
         })
-        .on_prepaint(move |bounds, window, cx| {
+        .child(crate::ui::on_prepaint(move |bounds, window, cx| {
             let wid = window.window_handle().window_id();
             cx.default_global::<TabHits>()
                 .bounds
                 .insert((wid, panel_id), bounds);
-        })
+        }))
 }
 
 /// Resolves which tab in `group` a right-click at `pos` landed on, if any.

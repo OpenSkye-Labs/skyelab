@@ -8,9 +8,9 @@ use super::sidebar_a11y::{plain_label, thread_label};
 use super::sidebar_snooze::hover_actions;
 use super::*;
 use crate::ui::SkyeIcon;
+use crate::ui::color::mix_oklab;
 use crate::workspace::dispatch;
 use gpui::AnyElement;
-use gpui_component::Colorize as _;
 use skyelab_core::snooze;
 
 pub(super) fn section_button(s: &SidebarSection) -> Option<Button> {
@@ -104,11 +104,11 @@ fn thread_row(
             Ask::Approval => (SkyeIcon::TriangleAlert, theme.warning),
             Ask::Input => (
                 SkyeIcon::MessageCircle,
-                theme.blue.mix_oklab(theme.magenta, 0.7),
+                mix_oklab(theme.blue, theme.magenta, 0.7),
             ),
             Ask::Plan => (
                 SkyeIcon::ClipboardList,
-                theme.magenta.mix_oklab(theme.blue, 0.6),
+                mix_oklab(theme.magenta, theme.blue, 0.6),
             ),
         };
         Some((Icon::new(icon), ask.label().into(), color))
