@@ -3,12 +3,12 @@
 
 use super::TextInput;
 use super::{CommandGroup, CommandItem, CommandList, CommandListState};
+use crate::test_support::reference::snapshots;
 use gpui::{
     AnyElement, AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Render, Styled as _, TestAppContext, VisualTestContext, Window,
     div, px,
 };
-use crate::test_support::reference::snapshots;
 use gpui_component::command as theirs;
 
 fn sel(name: String) -> &'static str {
@@ -287,6 +287,7 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
     // Every case on screen: a row drawn off the window reads as not visible.
     vcx.simulate_resize(gpui::size(px(800.), px(3000.)));
     vcx.run_until_parked();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, (name, case)) in CASES.iter().enumerate() {
         let a = vcx
             .debug_bounds(sel(format!("theirs-{n}")))
@@ -295,17 +296,25 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
             .debug_bounds(sel(format!("ours-{n}")))
             .expect("ours drawn");
         assert_eq!(a.size, b.size, "{name}: the whole list");
+        record.check(format!("{name} size"), format!("{:?}", a.size));
         for part in ["header", "footer", "empty"] {
             assert_eq!(
                 rel(vcx, "theirs", n, part),
                 rel(vcx, "ours", n, part),
                 "{name}: {part}"
             );
+            record.check(
+                format!("{name} {part}"),
+                format!("{:?}", rel(vcx, "theirs", n, part)),
+            );
         }
         for (_, rows) in case.groups {
             for (key, _) in *rows {
                 match (rel(vcx, "theirs", n, key), rel(vcx, "ours", n, key)) {
-                    (Some(t), Some(o)) => assert_eq!(t, o, "{name}: row {key}"),
+                    (Some(t), Some(o)) => {
+                        assert_eq!(t, o, "{name}: row {key}");
+                        record.check(format!("{name} row {key}"), format!("{t:?}"));
+                    }
                     // Only one list drew it: then it lies past the visible part, under the list's edge.
                     (Some(only), None) | (None, Some(only)) => {
                         assert!(
@@ -319,8 +328,10 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
         }
         let (theirs, ours) = (options(vcx, "theirs", n), options(vcx, "ours", n));
         assert_eq!(theirs, ours, "{name}: the rows' frames");
+        record.check(format!("{name} frames"), format!("{theirs:?}"));
         let (their_fields, our_fields) = (fields(vcx, "theirs", n), fields(vcx, "ours", n));
         assert_eq!(their_fields, our_fields, "{name}: the query field");
+        record.check(format!("{name} field"), format!("{their_fields:?}"));
         assert_eq!(
             our_fields.len(),
             usize::from(case.search),
@@ -331,6 +342,7 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
             "{name}: rows drawn"
         );
     }
+    record.finish();
 }
 
 #[test]
@@ -345,4 +357,14 @@ fn the_search_field_glyph_is_the_one_it_drew_before() {
         .expect("load")
         .expect("in gpui-kit-assets");
     assert_eq!(ours, before);
+    // FNV-1a: stable across Rust versions, unlike std's hasher.
+    let fnv = before.iter().fold(0xcbf29ce484222325_u64, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
+    });
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check(
+        "icons/search.svg",
+        format!("{} bytes, fnv1a {fnv:016x}", before.len()),
+    );
+    record.finish();
 }

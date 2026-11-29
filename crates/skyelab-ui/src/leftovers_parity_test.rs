@@ -64,13 +64,16 @@ fn stroke(key: &str, modifiers: Modifiers) -> Keystroke {
 /// On the platform this runs on, every label is what gpui-component's `Kbd::format` wrote, with Escape as "Esc".
 #[test]
 fn key_labels_match_gpui_component_on_this_platform() {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for key in KEYS {
         for modifiers in every_modifier_set() {
             let s = stroke(key, modifiers);
             let theirs = gpui_component::kbd::Kbd::format(&s).replace('⎋', "Esc");
             assert_eq!(Kbd::new(s.clone()).label().as_ref(), theirs, "{s:?}");
+            record.check(format!("{s:?}"), &theirs);
         }
     }
+    record.finish();
 }
 
 /// Both platforms' spellings, written out: the one this test doesn't run on has no reference to compare against.
@@ -134,6 +137,9 @@ fn mix_oklab_matches_gpui_component() {
         hsla(0.5, 0.2, 0.3, 0.),
     ];
     let mut compared = 0;
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    // Exact values: ours matches them to 1e-6, not bit for bit, so the check reads them back with that tolerance.
+    let exact = |c: Hsla| format!("{} {} {} {}", c.h, c.s, c.l, c.a);
     for &a in &colors {
         for &b in &colors {
             for factor in [-0.5, 0., 0.3, 0.55, 0.6, 0.7, 0.8, 1., 1.5] {
@@ -143,11 +149,13 @@ fn mix_oklab_matches_gpui_component() {
                     close(theirs, ours),
                     "{a:?} x {b:?} @ {factor}: {theirs:?} vs {ours:?}"
                 );
+                record.check(format!("{a:?} x {b:?} @ {factor}"), exact(theirs));
                 compared += 1;
             }
         }
     }
     assert_eq!(compared, 9 * 9 * 9);
+    record.finish();
 }
 
 /// The caret blinks every 500 ms and holds still after 5 s, as the gpui-component policy it replaced did, and the
@@ -160,6 +168,10 @@ fn caret_blink_policy_is_unchanged() {
     assert_eq!(bridged, before);
     assert_eq!(before.interval(), Some(CURSOR_BLINK.phase));
     assert_eq!(before.idle_timeout(), Some(CURSOR_BLINK.idle));
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("interval", format!("{:?}", before.interval()));
+    record.check("idle", format!("{:?}", before.idle_timeout()));
+    record.finish();
 }
 
 type Seen = Rc<Cell<Option<Bounds<Pixels>>>>;
@@ -187,9 +199,7 @@ impl Render for Probes {
             .flex()
             .flex_col()
             .p(px(5.))
-            .child(
-                parent("ours").child(super::on_prepaint(move |b, _, _| ours.set(Some(b)))),
-            )
+            .child(parent("ours").child(super::on_prepaint(move |b, _, _| ours.set(Some(b)))))
             .child(parent("theirs").on_prepaint(move |b, _, _| theirs.set(Some(b))))
     }
 }
@@ -210,6 +220,13 @@ fn on_prepaint_reports_the_parent_bounds(cx: &mut TestAppContext) {
         ours.origin - our_parent.origin,
         theirs.origin - their_parent.origin
     );
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("size", format!("{:?}", theirs.size));
+    record.check(
+        "offset",
+        format!("{:?}", theirs.origin - their_parent.origin),
+    );
+    record.finish();
     // 170 x 45 less the 2 px border on each side.
     assert_eq!(ours.size, gpui::size(px(166.), px(41.)));
     assert_eq!(ours.origin - our_parent.origin, gpui::point(px(2.), px(2.)));

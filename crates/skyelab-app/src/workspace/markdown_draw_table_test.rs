@@ -190,5 +190,6 @@ fn an_appended_cell_fades_in_and_settles(cx: &mut TestAppContext) {
         });
     }
     assert_same("the settled table", &settled_frames[0], &settled_frames[1]);
+    super::markdown_draw_test::freeze("the fading table's shapes", &shapes(&fading_frames[0]));
     assert_eq!(shapes(&fading_frames[0]), shapes(&fading_frames[1]), "the fading table's shapes");
 }

@@ -4,10 +4,10 @@
 
 use crate::ScrollbarMode;
 use gpui::{
-    Context, InteractiveElement as _, IntoElement, ListAlignment, ListState,
-    Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent,
-    Styled as _, TestAppContext, VisualTestContext, Window, div, list, point,
-    prelude::FluentBuilder as _, px, size,
+    Context, InteractiveElement as _, IntoElement, ListAlignment, ListState, Modifiers,
+    MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
+    TestAppContext, VisualTestContext, Window, div, list, point, prelude::FluentBuilder as _, px,
+    size,
 };
 use skyelab_core::{AppearanceSettings, ColorMode};
 use std::{cell::Cell, rc::Rc, time::Duration};
@@ -31,7 +31,10 @@ struct Host {
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let rows = list(self.list.clone(), |ix, _, _| {
-            div().h(px(ROW)).child(format!("row {ix}")).into_any_element()
+            div()
+                .h(px(ROW))
+                .child(format!("row {ix}"))
+                .into_any_element()
         })
         .size_full();
         let bar = match (self.reference, self.overlay) {
@@ -50,7 +53,9 @@ impl Render for Host {
             .id("host")
             .size_full()
             .relative()
-            .on_mouse_down(MouseButton::Left, move |_, _, _| reached.set(reached.get() + 1))
+            .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                reached.set(reached.get() + 1)
+            })
             .child(
                 div()
                     .absolute()
@@ -140,8 +145,9 @@ impl Rig<'_> {
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        let (covered, reached) =
-            self.host.read_with(self.vcx, |h, _| (h.covered.get(), h.reached.get()));
+        let (covered, reached) = self
+            .host
+            .read_with(self.vcx, |h, _| (h.covered.get(), h.reached.get()));
         let state = format!(
             "offset {:?} covered {covered} reached {reached}\n{quads}",
             self.list.scroll_px_offset_for_scrollbar()
@@ -195,7 +201,11 @@ impl Rig<'_> {
 fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
     cx.update(|cx| {
         cx.set_reduce_motion(w.reduce);
-        let mode = if w.dark { ColorMode::Dark } else { ColorMode::Light };
+        let mode = if w.dark {
+            ColorMode::Dark
+        } else {
+            ColorMode::Light
+        };
         let s = AppearanceSettings {
             mode,
             ..Default::default()
@@ -319,11 +329,17 @@ fn same(
     assert_eq!(theirs.len(), ours.len());
     let shown = theirs.iter().filter(|(_, s)| s.lines().count() > 1).count();
     if w.rows * ROW as usize > SIDE as usize {
-        assert!(shown > 0, "gpui-base's bar never drew: the walk proves nothing");
+        assert!(
+            shown > 0,
+            "gpui-base's bar never drew: the walk proves nothing"
+        );
     }
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for ((step, t), (_, o)) in theirs.iter().zip(&ours) {
         assert_eq!(o, t, "{step}: ours (left) differs from gpui-base's (right)");
+        record.check(step, t);
     }
+    record.finish();
 }
 
 #[gpui::test]

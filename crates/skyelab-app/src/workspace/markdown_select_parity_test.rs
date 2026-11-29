@@ -278,6 +278,7 @@ fn our_selection_copies_and_paints_as_the_engine_s_over_the_corpus(cx: &mut Test
             "{name}: the engine selected something (the gestures reach text)"
         );
         for ((gesture, t), (_, o)) in theirs.iter().zip(&ours) {
+            super::markdown_draw_test::freeze(format_args!("{name} / {gesture}"), t);
             if t != o {
                 // The first line (copied, selected, quads) that differs, and where.
                 let (tl, ol) = t.lines().zip(o.lines()).find(|(a, b)| a != b).unwrap_or(("", ""));

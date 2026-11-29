@@ -40,6 +40,11 @@ fn boxes(
 fn same(cx: &mut TestAppContext, text: &str, width: f32, line: Option<usize>, at: &[usize]) {
     let theirs = boxes(cx, Engine::Theirs, text, width, line, at);
     let ours = boxes(cx, Engine::Ours, text, width, line, at);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (t, offset) in theirs.iter().zip(at) {
+        record.check(format!("offset {offset}"), format!("{t:?}"));
+    }
+    record.finish();
     for ((o, t), offset) in ours.iter().zip(&theirs).zip(at) {
         match (o, t) {
             (Some(o), Some(t)) => assert!(
@@ -60,7 +65,10 @@ fn at(text: &str, needle: &str) -> usize {
 
 #[gpui::test]
 fn short_code_with_a_tab_and_a_wrapped_line_lands_where_theirs_did(cx: &mut TestAppContext) {
-    let wrapped = (0..30).map(|i| format!("word{i}")).collect::<Vec<_>>().join(" ");
+    let wrapped = (0..30)
+        .map(|i| format!("word{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
     let text = format!("fn main() {{\n\tlet tab = 1;\n    let w = \"{wrapped}\";\n}}\n");
     let points = [
         0,
@@ -79,14 +87,24 @@ fn short_code_with_a_tab_and_a_wrapped_line_lands_where_theirs_did(cx: &mut Test
 fn the_gutter_grows_with_the_line_count(cx: &mut TestAppContext) {
     for n in [9, 99, 1000] {
         let text = code_lines(n);
-        same(cx, &text, 480., None, &[0, at(&text, "f0"), at(&text, "text 1")]);
+        same(
+            cx,
+            &text,
+            480.,
+            None,
+            &[0, at(&text, "f0"), at(&text, "text 1")],
+        );
     }
 }
 
 #[gpui::test]
 fn opening_at_a_line_scrolls_where_theirs_did(cx: &mut TestAppContext) {
     let text = code_lines(2000);
-    let line = |n: usize| text.match_indices('\n').nth(n - 1).map_or(0, |(i, _)| i + 1);
+    let line = |n: usize| {
+        text.match_indices('\n')
+            .nth(n - 1)
+            .map_or(0, |(i, _)| i + 1)
+    };
     for target in [0, 10, 500, 1999] {
         let points = [line(target.max(1)), line(target.max(1)) + 4, text.len() - 1];
         same(cx, &text, 480., Some(target), &points);

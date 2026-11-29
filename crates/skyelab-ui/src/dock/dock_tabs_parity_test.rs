@@ -379,7 +379,11 @@ fn our_tab_bar_draws_and_scrolls_like_main_s(cx: &mut TestAppContext) {
         theirs[0].1, theirs[1].1,
         "main's bar moves on a plain wheel"
     );
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for ((what, t), (_, o)) in theirs.iter().zip(&ours) {
+        for (i, line) in t.iter().enumerate() {
+            record.check(format!("{what} {i}"), line);
+        }
         let diff: Vec<_> = t
             .iter()
             .zip(o)
@@ -394,6 +398,7 @@ fn our_tab_bar_draws_and_scrolls_like_main_s(cx: &mut TestAppContext) {
             diff.join("\n")
         );
     }
+    record.finish();
 }
 
 const KEYS: [&str; 12] = [
@@ -440,9 +445,12 @@ fn our_tab_bar_takes_keys_like_main_s(cx: &mut TestAppContext) {
         theirs[11].1, 6,
         "on main, Space showed the focused tab (R6)"
     );
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, key) in KEYS.iter().enumerate() {
         assert_eq!(ours[i], theirs[i], "after {key} (press {})", i + 1);
+        record.check(format!("{i} {key}"), format!("{:?}", theirs[i]));
     }
+    record.finish();
 }
 
 fn render_walk(reference: bool, cx: &mut TestAppContext) -> Vec<(String, Vec<u64>)> {
@@ -477,12 +485,15 @@ fn our_tab_bar_renders_no_panel_more_than_main_s(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
     let theirs = render_walk(true, cx);
     let ours = render_walk(false, cx);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for ((step, t), (_, o)) in theirs.iter().zip(&ours) {
         for (i, (t, o)) in t.iter().zip(o).enumerate() {
+            record.check(format!("{step} panel {i}"), t.to_string());
             assert!(
                 o <= t,
                 "{step}: panel {i} rendered {o} times under ours, {t} under main's"
             );
         }
     }
+    record.finish();
 }

@@ -220,13 +220,16 @@ pub(super) fn run(
 pub(super) fn same(cx: &mut TestAppContext, spec: Spec, steps: &[Step], watched: &[usize]) {
     let theirs = run(cx, spec.clone(), Engine::Theirs, steps, watched);
     let ours = run(cx, spec.clone(), Engine::Ours, steps, watched);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
         assert_eq!(
             o, t,
             "after step {i} ({:?}) of {:?} in {:?}",
             steps[i], spec.text, spec.language
         );
+        record.check(format!("{i} {:?}", steps[i]), format!("{t:?}"));
     }
+    record.finish();
 }
 
 /// A spec of `language` holding `text`.

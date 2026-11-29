@@ -56,6 +56,7 @@ pub(super) fn seen(cx: &mut TestAppContext, spec: &Spec, engine: Engine, steps: 
 /// Runs `steps` in both editors and fails at the first step after which the readings differ, or the selections
 /// where theirs are known.
 pub(super) fn same(cx: &mut TestAppContext, spec: &Spec, steps: &[Act]) {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for i in 0..steps.len() {
         let theirs = seen(cx, spec, Engine::Theirs, &steps[..=i]);
         let ours = seen(cx, spec, Engine::Ours, &steps[..=i]);
@@ -69,7 +70,16 @@ pub(super) fn same(cx: &mut TestAppContext, spec: &Spec, steps: &[Act]) {
         if let Some(t) = &theirs.cursors {
             assert_eq!(ours.cursors.as_ref(), Some(t), "{}", at());
         }
+        record.check(
+            format!("{i} {:?} reading", steps[i]),
+            format!("{:?}", theirs.reading),
+        );
+        record.check(
+            format!("{i} {:?} cursors", steps[i]),
+            format!("{:?}", theirs.cursors),
+        );
     }
+    record.finish();
 }
 
 /// The primary, then the rest by start (ties keep their order).
@@ -186,9 +196,11 @@ fn painted_heads(view: &Entity<Host>, vcx: &mut VisualTestContext, text: &str) -
                 .filter(|s| (s.1 - x).abs() <= 1.5);
             near.unwrap_or_else(|| {
                 let row: Vec<_> = stops.iter().filter(|s| s.2 <= y && y <= s.3).collect();
-                panic!("no offset under the caret at {x},{y} in {text:?}; stops on its row: {row:?}")
+                panic!(
+                    "no offset under the caret at {x},{y} in {text:?}; stops on its row: {row:?}"
+                )
             })
-                .0
+            .0
         })
         .collect();
     heads.sort_unstable();

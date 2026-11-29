@@ -2,9 +2,9 @@
 //! the executor's clock, so each side runs the same wheel script in its own window and every frame must match.
 
 use gpui::{
-    AnyElement, Context, IntoElement, ListAlignment,
-    ListState, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
-    TestAppContext, TouchPhase, VisualTestContext, Window, canvas, div, list, point, px, size,
+    AnyElement, Context, IntoElement, ListAlignment, ListState, ParentElement as _, Pixels, Point,
+    Render, ScrollDelta, ScrollEvent, Styled as _, TestAppContext, TouchPhase, VisualTestContext,
+    Window, canvas, div, list, point, px, size,
 };
 use std::{cell::Cell, rc::Rc, time::Duration};
 
@@ -30,15 +30,21 @@ fn rows(state: &ListState, top: &Rc<Cell<f32>>) -> AnyElement {
         .size_full()
         .relative()
         .child(
-            canvas(move |b, _, _| top.set(f32::from(b.origin.y)), |_, _, _, _| {})
-                .absolute()
-                .top_0()
-                .left_0()
-                .size(px(1.)),
+            canvas(
+                move |b, _, _| top.set(f32::from(b.origin.y)),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size(px(1.)),
         )
         .child(
             list(state.clone(), |ix, _, _| {
-                div().h(px(ROW)).child(format!("row {ix}")).into_any_element()
+                div()
+                    .h(px(ROW))
+                    .child(format!("row {ix}"))
+                    .into_any_element()
             })
             .size_full(),
         )
@@ -57,7 +63,10 @@ impl Host {
 
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let mut content = div().size_full().relative().child(rows(&self.outer, &self.tops[0]));
+        let mut content = div()
+            .size_full()
+            .relative()
+            .child(rows(&self.outer, &self.tops[0]));
         if let Some(inner) = &self.inner {
             content = content.child(
                 div()
@@ -151,7 +160,14 @@ fn shift(drawn: &Cell<f32>, top: Pixels) -> f32 {
 
 type Script = fn(&mut Rig);
 
-fn run(reference: bool, rows: usize, nested: bool, reduce: bool, script: Script, cx: &mut TestAppContext) -> Vec<String> {
+fn run(
+    reference: bool,
+    rows: usize,
+    nested: bool,
+    reduce: bool,
+    script: Script,
+    cx: &mut TestAppContext,
+) -> Vec<String> {
     cx.update(|cx| cx.set_reduce_motion(reduce));
     let outer = ListState::new(rows, ListAlignment::Top, px(1000.));
     let inner = nested.then(|| ListState::new(40, ListAlignment::Top, px(1000.)));
@@ -188,9 +204,15 @@ fn same(rows: usize, nested: bool, reduce: bool, script: Script, cx: &mut TestAp
     let theirs = run(true, rows, nested, reduce, script, cx);
     let ours = run(false, rows, nested, reduce, script, cx);
     assert_eq!(theirs.len(), ours.len());
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, (t, o)) in theirs.iter().zip(&ours).enumerate() {
-        assert_eq!(o, t, "frame {n}: ours (left) differs from gpui-base's (right)");
+        assert_eq!(
+            o, t,
+            "frame {n}: ours (left) differs from gpui-base's (right)"
+        );
+        record.check(n, t);
     }
+    record.finish();
 }
 
 fn pull_top(r: &mut Rig) {
@@ -251,7 +273,11 @@ fn lines_drop_a_stretch(r: &mut Rig) {
     pull_top(r);
     r.hold(48);
     for _ in 0..3 {
-        r.send(OUTER_AT, ScrollDelta::Lines(point(0., 1.)), TouchPhase::Moved);
+        r.send(
+            OUTER_AT,
+            ScrollDelta::Lines(point(0., 1.)),
+            TouchPhase::Moved,
+        );
     }
 }
 
@@ -268,13 +294,29 @@ fn touch_and_lift(r: &mut Rig) {
 
 fn nested_inner(r: &mut Rig) {
     for _ in 0..4 {
-        r.send(INNER_AT, ScrollDelta::Pixels(point(px(0.), px(-50.))), TouchPhase::Moved);
+        r.send(
+            INNER_AT,
+            ScrollDelta::Pixels(point(px(0.), px(-50.))),
+            TouchPhase::Moved,
+        );
     }
-    r.send(INNER_AT, ScrollDelta::Pixels(point(px(0.), px(0.))), TouchPhase::Started);
+    r.send(
+        INNER_AT,
+        ScrollDelta::Pixels(point(px(0.), px(0.))),
+        TouchPhase::Started,
+    );
     for _ in 0..5 {
-        r.send(INNER_AT, ScrollDelta::Pixels(point(px(0.), px(40.))), TouchPhase::Moved);
+        r.send(
+            INNER_AT,
+            ScrollDelta::Pixels(point(px(0.), px(40.))),
+            TouchPhase::Moved,
+        );
     }
-    r.send(INNER_AT, ScrollDelta::Pixels(point(px(0.), px(0.))), TouchPhase::Ended);
+    r.send(
+        INNER_AT,
+        ScrollDelta::Pixels(point(px(0.), px(0.))),
+        TouchPhase::Ended,
+    );
 }
 
 #[gpui::test]

@@ -284,6 +284,7 @@ fn rig(cx: &mut TestAppContext) -> (gpui::Entity<Rig>, &mut VisualTestContext) {
 fn ours_reads_every_fact_theirs_does(cx: &mut TestAppContext) {
     let (rig, vcx) = rig(cx);
     let focus = rig.read_with(vcx, |rig, _| rig.focus.clone());
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for focused in [false, true] {
         if focused {
             vcx.update(|window, cx| window.focus(&focus, cx));
@@ -295,9 +296,13 @@ fn ours_reads_every_fact_theirs_does(cx: &mut TestAppContext) {
             21,
             "every case is in gpui-base's snapshots: {reference:#?}"
         );
+        for (i, row) in reference.iter().enumerate() {
+            record.check(format!("focused {focused} {i}"), row);
+        }
         draw(vcx, &rig, Side::Ours);
         assert_eq!(ours(vcx), reference, "focused = {focused}");
     }
+    record.finish();
 }
 
 #[gpui::test]

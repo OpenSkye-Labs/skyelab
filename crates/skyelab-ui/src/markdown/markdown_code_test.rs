@@ -11,8 +11,14 @@ use gpui::HighlightStyle;
 use gpui_component::highlighter::HighlightTheme as TheirTheme;
 use std::ops::Range;
 
+/// Stage 8j-1: the running test's frozen record of what gpui-component produced (`crate::test_support::frozen`).
+fn record() -> crate::test_support::frozen::Record {
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+}
+
 #[test]
 fn our_default_code_colors_are_gpui_components() {
+    let mut record = record();
     for dark in [false, true] {
         let ours = HighlightTheme::default(dark);
         let theirs = if dark {
@@ -25,9 +31,14 @@ fn our_default_code_colors_are_gpui_components() {
             .iter()
             .chain(&["keyword.control", "string.quoted.double", "nothing"])
         {
+            record.check(
+                format!("{name}, dark {dark}"),
+                format!("{:?}", theirs.style(name)),
+            );
             assert_eq!(ours.style(name), theirs.style(name), "{name}, dark {dark}");
         }
     }
+    record.finish();
 }
 
 #[derive(serde::Deserialize)]
@@ -67,6 +78,7 @@ fn theirs(case: &Case, theme: &TheirTheme) -> Vec<(Range<usize>, HighlightStyle)
 fn code_blocks_get_gpui_components_colors_in_every_language() {
     let cases = cases();
     assert!(cases.len() >= 20, "the fixture covers the common languages");
+    let mut record = record();
     for dark in [false, true] {
         let ours = HighlightTheme::default(dark);
         let their = if dark {
@@ -75,14 +87,17 @@ fn code_blocks_get_gpui_components_colors_in_every_language() {
             TheirTheme::default_light()
         };
         for case in &cases {
+            let want = theirs(case, &their);
+            record.check(format!("{} (dark {dark})", case.lang), format!("{want:?}"));
             assert_eq!(
                 crate::syntax::highlight_code(&case.lang, &case.code, &ours),
-                theirs(case, &their),
+                want,
                 "{} (dark {dark})",
                 case.lang
             );
         }
     }
+    record.finish();
 }
 
 #[test]
@@ -110,8 +125,10 @@ fn highlight_objects_load_where_gpui_component_s_do() {
         json!({"syntax": {"keyword": {"color": "not a color"}}}),
         json!({"editor.background": "#ffffff"}),
     ];
+    let mut record = record();
     for case in &cases {
         let theirs = serde_json::from_value::<HighlightThemeStyle>(case.clone());
+        record.check(format!("{case}: loads"), theirs.is_ok().to_string());
         let ours = HighlightTheme::from_json("t", false, case);
         assert_eq!(
             ours.is_ok(),
@@ -122,8 +139,13 @@ fn highlight_objects_load_where_gpui_component_s_do() {
         if let (Ok(ours), Ok(theirs)) = (ours, theirs) {
             let theirs = theirs.syntax;
             for name in NAMES {
+                record.check(
+                    format!("{case}: {name}"),
+                    format!("{:?}", theirs.style(name)),
+                );
                 assert_eq!(ours.style(name), theirs.style(name), "{case}: {name}");
             }
         }
     }
+    record.finish();
 }

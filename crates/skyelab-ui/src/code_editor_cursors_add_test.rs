@@ -86,6 +86,8 @@ fn adding_below_the_view_scrolls_to_the_newest(cx: &mut TestAppContext) {
         .collect();
     let watched: Vec<usize> = (0..20).collect();
     let theirs = code_editor_steps::run(cx, s.clone(), Engine::Theirs, &steps, &watched);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
     let ours = code_editor_steps::run(cx, s.clone(), Engine::Ours, &steps, &watched);
     for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
         assert_eq!(o.2, t.2, "line tops after step {i} ({:?})", steps[i]);

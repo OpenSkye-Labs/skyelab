@@ -7,6 +7,8 @@ use gpui::{
     VisualTestContext, Window, accesskit, div, px,
 };
 
+#[path = "test_frozen.rs"]
+pub mod frozen;
 #[path = "test_support_reference.rs"]
 pub mod reference;
 #[path = "test_snapshot.rs"]

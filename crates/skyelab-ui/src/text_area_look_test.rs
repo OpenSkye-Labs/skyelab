@@ -82,6 +82,7 @@ fn layout(
 
 #[gpui::test]
 fn the_box_rows_and_caret_are_theirs(cx: &mut TestAppContext) {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for width in [200., 420.] {
         for small in [true, false] {
             for (i, text) in texts().iter().enumerate() {
@@ -96,10 +97,13 @@ fn the_box_rows_and_caret_are_theirs(cx: &mut TestAppContext) {
                     );
                     assert_eq!(ours_box.size, theirs_box.size, "box: {case}");
                     assert_eq!(ours, theirs, "places: {case}");
+                    record.check(format!("box: {case}"), format!("{:?}", theirs_box.size));
+                    record.check(format!("places: {case}"), format!("{theirs:?}"));
                 }
             }
         }
     }
+    record.finish();
 }
 
 #[gpui::test]

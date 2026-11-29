@@ -122,11 +122,13 @@ fn run(vcx: &mut VisualTestContext, steps: &[Step]) {
 #[gpui::test]
 fn every_row_selects_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
     let mut differ = Vec::new();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (name, steps) in ROWS {
         let build = page(theirs_at);
         let vcx = window(cx, move |_, _| build());
         run(vcx, steps);
         let reference = (theirs_selected(vcx), copy(vcx));
+        record.check(name, format!("{reference:?}"));
         assert!(
             ours_selected(vcx).is_empty(),
             "{name}: gpui-base's page selected nothing of ours"
@@ -145,6 +147,7 @@ fn every_row_selects_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
         "rows that differ:\n{}",
         differ.join("\n")
     );
+    record.finish();
 }
 
 #[gpui::test]

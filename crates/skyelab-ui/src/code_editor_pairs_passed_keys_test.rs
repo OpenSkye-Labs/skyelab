@@ -2,9 +2,9 @@
 //! reach the view around our code editor exactly when they reached it around gpui-component's, editable and
 //! read-only (a palette or dialog around an editor counts on Backspace at the start reaching it).
 
-use super::text_area_harness::{to_end, to_start};
 use super::code_editor_harness::{Engine, Spec, open, passed, watch};
 use super::code_editor_steps::{Step, run_step};
+use super::text_area_harness::{to_end, to_start};
 use gpui::TestAppContext;
 
 const KEYS: [&str; 4] = ["backspace", "delete", "alt-backspace", "alt-delete"];
@@ -38,16 +38,16 @@ fn reached(
 
 #[gpui::test]
 fn editable_editor_passes_the_same_keys(cx: &mut TestAppContext) {
-    assert_eq!(
-        reached(cx, Engine::Ours, false),
-        reached(cx, Engine::Theirs, false)
-    );
+    let theirs = reached(cx, Engine::Theirs, false);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
+    assert_eq!(reached(cx, Engine::Ours, false), theirs);
 }
 
 #[gpui::test]
 fn read_only_editor_passes_the_same_keys(cx: &mut TestAppContext) {
-    assert_eq!(
-        reached(cx, Engine::Ours, true),
-        reached(cx, Engine::Theirs, true)
-    );
+    let theirs = reached(cx, Engine::Theirs, true);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
+    assert_eq!(reached(cx, Engine::Ours, true), theirs);
 }

@@ -137,7 +137,10 @@ fn layout(cx: &mut TestAppContext, engine: Engine, case: &Case, width: f32) -> L
             let u = utf16(t, at);
             let c = bounds_of(&view, vcx, u..u + 1).center();
             let c = gpui::point(c.x + origin.x, c.y + origin.y);
-            assert!(boxes.iter().any(|b| b.contains(&c)), "byte {at} beside the chip is selected: {boxes:?}");
+            assert!(
+                boxes.iter().any(|b| b.contains(&c)),
+                "byte {at} beside the chip is selected: {boxes:?}"
+            );
         }
     }
     Layout {
@@ -151,6 +154,7 @@ fn layout(cx: &mut TestAppContext, engine: Engine, case: &Case, width: f32) -> L
 
 #[gpui::test]
 fn chips_are_placed_as_theirs(cx: &mut TestAppContext) {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for width in [200., 420.] {
         for case in cases() {
             let theirs = layout(cx, Engine::Theirs, &case, width);
@@ -160,12 +164,20 @@ fn chips_are_placed_as_theirs(cx: &mut TestAppContext) {
             );
             let ours = layout(cx, Engine::Ours, &case, width);
             assert_eq!(ours, theirs, "{width} px, {:?}", case.text);
+            record.check(
+                format!("{width} px, {:?}", case.text),
+                format!("{theirs:?}"),
+            );
         }
     }
+    record.finish();
 }
 
 #[gpui::test]
 fn a_field_without_chips_draws_no_chip(cx: &mut TestAppContext) {
     let (view, vcx) = open(cx, Spec::new(Engine::Ours, "plain text", &[]));
-    assert!(told(&view, vcx).is_empty(), "no renderer call without tokens");
+    assert!(
+        told(&view, vcx).is_empty(),
+        "no renderer call without tokens"
+    );
 }

@@ -66,6 +66,7 @@ fn the_corpus_streams_the_same_in_chunks(cx: &mut TestAppContext) {
             for group in [1, 5] {
                 let theirs = stream(&view, &pieces, group, false, cx);
                 let ours = stream(&view, &pieces, group, true, cx);
+                super::markdown_draw_test::freeze(format_args!("{name} by {size} x{group}: every parse"), &theirs);
                 assert_eq!(theirs.len(), ours.len());
                 for (i, (t, o)) in theirs.iter().zip(&ours).enumerate() {
                     assert_eq!(t.0, o.0, "{name} by {size} x{group}: rendered text after parse {i}");
@@ -85,6 +86,7 @@ fn the_fake_stream_reply_streams_the_same(cx: &mut TestAppContext) {
     let (view, cx) = window(cx, "", true, 640.);
     let theirs = stream(&view, &pieces, 8, false, cx);
     let ours = stream(&view, &pieces, 8, true, cx);
+    super::markdown_draw_test::freeze("every parse", &theirs);
     for (i, (t, o)) in theirs.iter().zip(&ours).enumerate() {
         assert_eq!(t.0, o.0, "rendered text after parse {i}");
         assert_eq!(t.1, o.1, "frame after parse {i}");

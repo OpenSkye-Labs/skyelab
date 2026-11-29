@@ -28,13 +28,20 @@ fn done(cx: TestAppContext) {
     cx.run_until_parked();
 }
 
-fn boxes(engine: Engine, text: &str, width: f32, at: &[Range<usize>]) -> Vec<Option<Bounds<Pixels>>> {
+fn boxes(
+    engine: Engine,
+    text: &str,
+    width: f32,
+    at: &[Range<usize>],
+) -> Vec<Option<Bounds<Pixels>>> {
     let mut cx = real_text();
     let mut spec = Spec::new(engine, text);
     spec.width = width;
     let out = {
         let (view, vcx) = open(&mut cx, spec);
-        at.iter().map(|r| bounds_of(&view, vcx, r.clone())).collect()
+        at.iter()
+            .map(|r| bounds_of(&view, vcx, r.clone()))
+            .collect()
     };
     done(cx);
     out
@@ -50,9 +57,16 @@ fn utf16(text: &str, needle: &str) -> Range<usize> {
 
 #[test]
 fn real_fonts_wrap_and_place_text_where_theirs_did() {
-    let ascii = (0..30).map(|i| format!("word{i}")).collect::<Vec<_>>().join(" ");
-    let wide = (0..12).map(|i| format!("café{i} 你好{i} 🙂{i}")).collect::<Vec<_>>().join(" ");
-    let text = format!("fn main() {{\n\tlet tab = 1;\n    let a = \"{ascii}\";\n    // {wide}\n}}\n");
+    let ascii = (0..30)
+        .map(|i| format!("word{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let wide = (0..12)
+        .map(|i| format!("café{i} 你好{i} 🙂{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let text =
+        format!("fn main() {{\n\tlet tab = 1;\n    let a = \"{ascii}\";\n    // {wide}\n}}\n");
     let at = [
         utf16(&text, "let tab"),
         utf16(&text, "tab ="),
@@ -63,6 +77,8 @@ fn real_fonts_wrap_and_place_text_where_theirs_did() {
         utf16(&text, "🙂11"),
     ];
     let theirs = boxes(Engine::Theirs, &text, 320., &at);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
     let ours = boxes(Engine::Ours, &text, 320., &at);
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
     for ((o, t), offset) in ours.iter().zip(&theirs).zip(&at) {
@@ -86,7 +102,10 @@ fn boxes_across_a_size_change(
     spec.width = 320.;
     let out = {
         let (view, vcx) = open(&mut cx, spec);
-        let mut out: Vec<_> = at.iter().map(|r| bounds_of(&view, vcx, r.clone())).collect();
+        let mut out: Vec<_> = at
+            .iter()
+            .map(|r| bounds_of(&view, vcx, r.clone()))
+            .collect();
         vcx.update(|window, cx| {
             let s = skyelab_core::AppearanceSettings {
                 code_font_size: 16,
@@ -105,10 +124,19 @@ fn boxes_across_a_size_change(
 
 #[test]
 fn a_code_font_size_change_rewraps_as_theirs() {
-    let ascii = (0..30).map(|i| format!("word{i}")).collect::<Vec<_>>().join(" ");
+    let ascii = (0..30)
+        .map(|i| format!("word{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
     let text = format!("fn main() {{\n    let a = \"{ascii}\";\n}}\n");
-    let at = [utf16(&text, "word5"), utf16(&text, "word17"), utf16(&text, "word29")];
+    let at = [
+        utf16(&text, "word5"),
+        utf16(&text, "word17"),
+        utf16(&text, "word29"),
+    ];
     let theirs = boxes_across_a_size_change(Engine::Theirs, &text, &at);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
     let ours = boxes_across_a_size_change(Engine::Ours, &text, &at);
     assert_ne!(theirs[..3], theirs[3..], "the size change moved their text");
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() <= 0.5;
@@ -154,8 +182,16 @@ fn timed(engine: Engine, text: &str) -> Run {
         vcx.simulate_keystrokes("x");
         vcx.run_until_parked();
         let typed = started.elapsed();
-        assert_eq!(caret_line(&view, vcx), 5000, "{engine:?} typed on line 5,000");
-        let line = value(&view, vcx).lines().nth(5000).unwrap_or_default().to_owned();
+        assert_eq!(
+            caret_line(&view, vcx),
+            5000,
+            "{engine:?} typed on line 5,000"
+        );
+        let line = value(&view, vcx)
+            .lines()
+            .nth(5000)
+            .unwrap_or_default()
+            .to_owned();
         ([opened, scrolled, typed], place, line)
     };
     done(cx);
@@ -182,7 +218,13 @@ pub(super) fn no_slower(text: &str) {
     let [theirs, ours] = runs;
     let (theirs, their_place, their_line) = best(theirs);
     let (ours, our_place, our_line) = best(ours);
-    assert!(their_line.starts_with('x'), "their keystroke landed: {their_line:?}");
+    // Times can't be frozen (wall clock); the place and the line can.
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{their_place:?} {their_line:?}"));
+    assert!(
+        their_line.starts_with('x'),
+        "their keystroke landed: {their_line:?}"
+    );
     assert_eq!(our_line, their_line, "the keystroke lands on the same line");
     let (o, t) = (
         our_place.expect("line 200 in view after our scroll"),

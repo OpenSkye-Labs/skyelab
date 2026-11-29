@@ -4,9 +4,9 @@
 //! text was still marked and lands past it, which we don't copy. Cut with nothing selected leaves the clipboard as it was,
 //! in both (a side-by-side run settled it: theirs writes nothing either).
 
-use super::text_area_harness::to_end;
 use super::code_editor_harness::{Engine, Field, Spec, cmd, open, ours, selection, value};
 use super::code_editor_steps::{keys, same, spec};
+use super::text_area_harness::to_end;
 use gpui::{ClipboardItem, EntityInputHandler as _, TestAppContext};
 
 const TEXT: &str = "fn main() {\n    let a = 1;\n}\n";
@@ -25,7 +25,11 @@ fn select_all_after_a_backward_selection_keeps_the_caret_at_the_start(cx: &mut T
 
 #[gpui::test]
 fn select_all_after_a_forward_selection_still_ends_at_the_end(cx: &mut TestAppContext) {
-    let steps = [keys("shift-right shift-right"), keys(cmd("a")), keys("shift-left")];
+    let steps = [
+        keys("shift-right shift-right"),
+        keys(cmd("a")),
+        keys("shift-left"),
+    ];
     same(cx, spec("rs", TEXT), &steps, &[]);
 }
 
@@ -47,7 +51,11 @@ fn down_after_commit(cx: &mut TestAppContext, engine: Engine) -> (usize, usize) 
         }),
     });
     vcx.run_until_parked();
-    assert_eq!(value(&view, vcx), "let 你a = 1;\nlet b = 2;\n", "{engine:?}");
+    assert_eq!(
+        value(&view, vcx),
+        "let 你a = 1;\nlet b = 2;\n",
+        "{engine:?}"
+    );
     vcx.simulate_keystrokes("down");
     vcx.run_until_parked();
     selection(&view, vcx)
@@ -75,7 +83,13 @@ fn their_caret_only_cut_beside_ours(cx: &mut TestAppContext) {
         let clip = vcx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
         seen.push((clip, value(&view, vcx)));
     }
-    assert_eq!(seen[1], (Some("kept".to_owned()), TEXT.to_owned()), "ours keeps the clipboard");
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{:?}", seen[0]));
+    assert_eq!(
+        seen[1],
+        (Some("kept".to_owned()), TEXT.to_owned()),
+        "ours keeps the clipboard"
+    );
     assert_eq!(seen[0], seen[1], "theirs does the same");
 }
 
@@ -105,5 +119,8 @@ fn the_editor_leaves_an_impl_s_name_plain(cx: &mut TestAppContext) {
         "impl's name unnamed: {:?}",
         names(1)
     );
-    assert!(names(0).iter().any(|(_, n)| *n == "type"), "the struct's name is a type");
+    assert!(
+        names(0).iter().any(|(_, n)| *n == "type"),
+        "the struct's name is a type"
+    );
 }

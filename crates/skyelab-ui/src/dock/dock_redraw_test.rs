@@ -73,8 +73,10 @@ fn our_engine_renders_no_panel_more_than_gpui_base_did(cx: &mut TestAppContext) 
     super::super::button_test::setup(cx);
     let theirs = run(true, cx);
     let ours = run(false, cx);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, step) in STEPS.iter().enumerate() {
         for (j, panel) in PANELS.iter().enumerate() {
+            record.check(format!("{i} {step:?} {panel}"), theirs[i][j].to_string());
             assert!(
                 ours[i][j] <= theirs[i][j],
                 "{step:?}: {panel} rendered {} times under ours, {} under gpui-base",
@@ -89,4 +91,5 @@ fn our_engine_renders_no_panel_more_than_gpui_base_did(cx: &mut TestAppContext) 
     assert_eq!(ours[1], [0, 0, 1, 0], "{:?}: only B", STEPS[1]);
     assert_eq!(ours[2], [0, 0, 1, 0], "{:?}: only B", STEPS[2]);
     assert_eq!(ours[9], [0, 0, 0, 1], "{:?}: only Bottom", STEPS[9]);
+    record.finish();
 }

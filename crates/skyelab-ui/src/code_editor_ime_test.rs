@@ -45,7 +45,11 @@ fn marked(view: &Entity<Host>, vcx: &mut VisualTestContext) -> Option<Range<usiz
 }
 
 /// (marked range, its box) mid-composition, then the value after the commit.
-type Seen = (Option<Range<usize>>, Option<gpui::Bounds<gpui::Pixels>>, String);
+type Seen = (
+    Option<Range<usize>>,
+    Option<gpui::Bounds<gpui::Pixels>>,
+    String,
+);
 
 fn run(cx: &mut TestAppContext, engine: Engine) -> Seen {
     let (view, vcx) = open(cx, Spec::new(engine, &code_lines(2000)));
@@ -63,6 +67,8 @@ fn run(cx: &mut TestAppContext, engine: Engine) -> Seen {
 #[gpui::test]
 fn composing_on_line_1500_is_theirs(cx: &mut TestAppContext) {
     let theirs = run(cx, Engine::Theirs);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
     let ours = run(cx, Engine::Ours);
     assert_eq!(ours.0, theirs.0, "marked range");
     assert_eq!(ours.2, theirs.2, "value after the commit");

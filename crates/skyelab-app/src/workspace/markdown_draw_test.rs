@@ -229,7 +229,34 @@ pub(super) fn docs() -> Vec<(String, String)> {
     docs
 }
 
+thread_local! {
+    static FROZEN: std::cell::RefCell<Option<crate::ui::test_support::frozen::Record>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Stage 8j-1 (.agent/plans/2026-11-30-own-ui-kit-window-root.md): records what the engine (theirs) produced, in the
+/// running test's frozen record, so ours stays held to it once the engine is gone. A long value is kept as its length
+/// and a hash of its `Debug` text (a corpus frame is megabytes). The record is checked when the test thread ends.
+pub(super) fn freeze(key: impl std::fmt::Display, theirs: &impl std::fmt::Debug) {
+    let text = format!("{theirs:?}");
+    let value = if text.len() <= 1500 {
+        text
+    } else {
+        // FNV-1a, 64 bits: stable across runs and machines, unlike std's hasher.
+        let hash = text
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+        format!("{} bytes, fnv1a {hash:016x}", text.len())
+    };
+    FROZEN.with(|r| {
+        r.borrow_mut()
+            .get_or_insert_with(|| crate::ui::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR")))
+            .check(key, value)
+    });
+}
+
 pub(super) fn assert_same(what: &str, theirs: &Frame, ours: &Frame) {
+    freeze(format_args!("{what}: frame"), theirs);
     if theirs.0 != ours.0 {
         let at = theirs.0.iter().zip(&ours.0).position(|(a, b)| a != b);
         panic!(
@@ -266,6 +293,7 @@ fn every_doc(
             }
             frames.push((frame(cx), text));
         }
+        freeze(format_args!("{what}: rendered text"), &frames[0].1);
         assert_eq!(frames[0].1, frames[1].1, "{what}: rendered text");
         assert_same(&what, &frames[0].0, &frames[1].0);
         painted += frames[0].0.0.len();

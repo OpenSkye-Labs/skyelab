@@ -357,6 +357,7 @@ fn our_engine_lays_out_like_gpui_base_s(cx: &mut TestAppContext) {
             &["content-Left", "content-A"],
         ),
     ];
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (name, spec, then, selectors) in cases {
         let mut measured = Vec::new();
         for reference in [true, false] {
@@ -371,6 +372,8 @@ fn our_engine_lays_out_like_gpui_base_s(cx: &mut TestAppContext) {
         for (i, s) in selectors.iter().enumerate() {
             assert!(measured[0][i].is_some(), "{name}: gpui-base draws {s}");
             assert_eq!(measured[1][i], measured[0][i], "{name}: {s}");
+            record.check(format!("{name} {s}"), format!("{:?}", measured[0][i]));
         }
     }
+    record.finish();
 }

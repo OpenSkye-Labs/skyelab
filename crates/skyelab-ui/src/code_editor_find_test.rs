@@ -103,6 +103,8 @@ fn matches_and_steps_are_theirs(cx: &mut TestAppContext) {
     ];
     for query in ["alpha", "ALPHA", "école", "let", "zzz"] {
         let theirs = run(cx, Engine::Theirs, query, &ops);
+        crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+            .check("theirs", format!("{theirs:?}"));
         let ours = run(cx, Engine::Ours, query, &ops);
         assert_eq!(ours, theirs, "query {query:?}");
     }

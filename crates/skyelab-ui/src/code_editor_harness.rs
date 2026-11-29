@@ -285,7 +285,8 @@ pub(super) fn bounds_of(
                     })
                     .map_or(text.len(), |(i, _)| i)
             };
-            s.read(cx).range_to_bounds(&(byte(range.start)..byte(range.end)))
+            s.read(cx)
+                .range_to_bounds(&(byte(range.start)..byte(range.end)))
         }
     })?;
     let r = |p: Pixels| px((f32::from(p) * 100.).round() / 100.);

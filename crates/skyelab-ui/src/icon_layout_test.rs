@@ -116,6 +116,7 @@ fn our_icon_takes_the_same_bounds_as_gpui_components(cx: &mut TestAppContext) {
     let (_view, cx) = cx.add_window_view(|_, _| Pairs);
     cx.run_until_parked();
     let names: Vec<_> = cases().into_iter().map(|(n, ..)| n).collect();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (t, size) in TEXT.into_iter().enumerate() {
         for (c, name) in names.iter().enumerate() {
             let a = cx
@@ -123,6 +124,7 @@ fn our_icon_takes_the_same_bounds_as_gpui_components(cx: &mut TestAppContext) {
                 .expect("theirs drawn");
             let b = cx.debug_bounds(selector("ours", t, c)).expect("ours drawn");
             assert_eq!(a.size, b.size, "{name} at {size} px text");
+            record.check(format!("{name} at {size}"), format!("{:?}", a.size));
         }
         let a = cx
             .debug_bounds(selector("theirs-squeezed", t, 0))
@@ -135,15 +137,21 @@ fn our_icon_takes_the_same_bounds_as_gpui_components(cx: &mut TestAppContext) {
             "an icon's neighbor in a crowded row at {size} px text"
         );
         assert_eq!(b.size.width, px(20. - size), "the icon doesn't shrink");
+        record.check(format!("squeezed at {size}"), format!("{:?}", a.size));
     }
+    record.finish();
 }
 
 #[test]
 fn h_flex_and_v_flex_match_gpui_components() {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     let (mut ours, mut theirs) = (h_flex(), gpui_component::h_flex());
     assert!(ours.style() == theirs.style(), "h_flex");
+    record.check("h_flex", format!("{:?}", theirs.style()));
     let (mut ours, mut theirs) = (v_flex(), gpui_component::v_flex());
     assert!(ours.style() == theirs.style(), "v_flex");
+    record.check("v_flex", format!("{:?}", theirs.style()));
+    record.finish();
 }
 
 #[test]

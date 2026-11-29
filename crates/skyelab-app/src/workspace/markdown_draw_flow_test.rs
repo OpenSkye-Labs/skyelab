@@ -82,6 +82,7 @@ pub(super) fn sweep_docs(cx: &mut TestAppContext, docs: Vec<(String, String)>, d
                 mark(&view, &every_char(&text), tint, cx);
                 frames.push((frame(cx), text));
             }
+            super::markdown_draw_test::freeze(format_args!("{what}: rendered text"), &frames[0].1);
             assert_eq!(frames[0].1, frames[1].1, "{what}: rendered text");
             assert_same(&what, &frames[0].0, &frames[1].0);
         }
@@ -186,6 +187,7 @@ fn an_appended_chip_fades_in_and_settles(cx: &mut TestAppContext) {
         });
     }
     assert_same("the settled chip", &settled_frames[0], &settled_frames[1]);
+    super::markdown_draw_test::freeze("the fading chip's shapes", &shapes(&fading_frames[0]));
     assert_eq!(
         shapes(&fading_frames[0]),
         shapes(&fading_frames[1]),
@@ -262,5 +264,6 @@ fn links_after_chips_hit_the_same(cx: &mut TestAppContext) {
     }
     let opened: usize = hits[0].iter().filter(|h| !h.is_empty()).count();
     assert!(opened > 10, "the engine opens links along the lines");
+    super::markdown_draw_test::freeze("links opened along the lines", &hits[0]);
     assert_eq!(hits[1], hits[0], "ours opens the same link at every point");
 }

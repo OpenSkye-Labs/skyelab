@@ -491,6 +491,7 @@ fn every_row_selects_paints_and_copies_what_gpui_base_does(cx: &mut TestAppConte
     for (name, long_diff, steps) in ROWS {
         let theirs = reading(cx, *long_diff, steps, false);
         let ours = reading(cx, *long_diff, steps, true);
+        super::markdown_draw_test::freeze(name, &theirs);
         if ours != theirs {
             differ.push(format!("{name}:\n  ours   {ours:?}\n  theirs {theirs:?}"));
         }
@@ -551,6 +552,8 @@ fn a_multi_click_drag_under_the_wheel_keeps_its_unit(cx: &mut TestAppContext) {
         assert!(ours.copied.starts_with(unit), "{clicks} clicks: ours copied {:?}", ours.copied);
         assert!(!theirs.copied.contains("line_3("), "control: gpui-base's anchor jumps: {:?}", theirs.copied);
         let end = |r: &Reading| r.copied.lines().last().map(|l| l.chars().take(12).collect::<String>());
+        super::markdown_draw_test::freeze(format_args!("{clicks} clicks: the end"), &end(&theirs));
+        super::markdown_draw_test::freeze(format_args!("{clicks} clicks: first and painted"), &(theirs.first, &theirs.painted));
         assert_eq!(end(&ours), end(&theirs), "{clicks} clicks: both ends meet the pointer");
         assert_eq!((ours.first, ours.painted), (theirs.first, theirs.painted));
     }

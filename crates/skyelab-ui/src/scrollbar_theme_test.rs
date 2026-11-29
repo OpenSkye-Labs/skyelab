@@ -31,6 +31,7 @@ fn our_scrollbar_colors_are_gpui_component_s(cx: &mut TestAppContext) {
         super::install_theme(cx).expect("every theme file loads");
     });
     let mut bad = Vec::new();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for f in &FAMILIES {
         for mode in [ColorMode::Light, ColorMode::Dark] {
             cx.update(|cx| {
@@ -42,16 +43,25 @@ fn our_scrollbar_colors_are_gpui_component_s(cx: &mut TestAppContext) {
                 for (what, o, t) in [
                     ("scrollbar", ours.scrollbar, t.scrollbar),
                     ("thumb", ours.scrollbar_thumb, t.scrollbar_thumb),
-                    ("thumb hover", ours.scrollbar_thumb_hover, t.scrollbar_thumb_hover),
+                    (
+                        "thumb hover",
+                        ours.scrollbar_thumb_hover,
+                        t.scrollbar_thumb_hover,
+                    ),
                 ] {
+                    record.check(format!("{} {mode:?} {what}", f.key), format!("{t:?}"));
                     if o != t {
-                        bad.push(format!("{} {mode:?} {what}: ours {o:?}, theirs {t:?}", f.key));
+                        bad.push(format!(
+                            "{} {mode:?} {what}: ours {o:?}, theirs {t:?}",
+                            f.key
+                        ));
                     }
                 }
             });
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    record.finish();
 }
 
 #[gpui::test]
@@ -60,8 +70,13 @@ fn a_theme_without_scrollbar_colors_falls_back_as_gpui_component_does(cx: &mut T
         gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
     });
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for dark in [false, true] {
-        let mode = if dark { ColorMode::Dark } else { ColorMode::Light };
+        let mode = if dark {
+            ColorMode::Dark
+        } else {
+            ColorMode::Light
+        };
         let s = settings("skyelab", mode);
         let mut file: serde_json::Value =
             serde_json::from_str(themes::family("skyelab").json).expect("the bundled file is JSON");
@@ -71,16 +86,32 @@ fn a_theme_without_scrollbar_colors_falls_back_as_gpui_component_does(cx: &mut T
         }
         let json = file.to_string();
         let ours = super::theme_load::resolve(&json, dark, &s).expect("our loader reads it");
-        let mut picked = super::theme_load::pick(&file, dark).expect("the mode").clone();
+        let mut picked = super::theme_load::pick(&file, dark)
+            .expect("the mode")
+            .clone();
         themes::adjust(&mut picked, &s, dark);
         cx.update(|cx| {
             let t = theirs(picked, cx);
-            assert_eq!(ours.scrollbar, t.scrollbar, "dark {dark}: track falls back to the background");
-            assert_eq!(ours.scrollbar_thumb, t.scrollbar_thumb, "dark {dark}: thumb falls back to the accent");
+            record.check(
+                format!("dark {dark}"),
+                format!(
+                    "{:?} {:?} {:?}",
+                    t.scrollbar, t.scrollbar_thumb, t.scrollbar_thumb_hover
+                ),
+            );
+            assert_eq!(
+                ours.scrollbar, t.scrollbar,
+                "dark {dark}: track falls back to the background"
+            );
+            assert_eq!(
+                ours.scrollbar_thumb, t.scrollbar_thumb,
+                "dark {dark}: thumb falls back to the accent"
+            );
             assert_eq!(
                 ours.scrollbar_thumb_hover, t.scrollbar_thumb_hover,
                 "dark {dark}: hovered thumb falls back to the thumb"
             );
         });
     }
+    record.finish();
 }

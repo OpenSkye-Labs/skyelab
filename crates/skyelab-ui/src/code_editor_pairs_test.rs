@@ -4,9 +4,9 @@
 //! bracket pair, and each of these undoes and redoes as theirs. The rules follow the language (none in plain text,
 //! JSON's own set). Theirs runs without tree-sitter, so strings and comments are not told apart.
 
-use super::text_area_harness::{redo, to_end};
 use super::code_editor_harness::cmd;
 use super::code_editor_steps::{Step, keys, same, spec};
+use super::text_area_harness::{redo, to_end};
 use gpui::TestAppContext;
 
 fn ty(t: &'static str) -> Step {

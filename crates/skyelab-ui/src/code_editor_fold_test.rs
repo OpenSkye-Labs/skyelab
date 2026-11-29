@@ -111,6 +111,8 @@ fn presses(cx: &mut TestAppContext, engine: Engine, language: &'static str) -> V
 fn chevron_presses_match(cx: &mut TestAppContext) {
     for language in ["rs", "txt", ""] {
         let theirs = presses(cx, Engine::Theirs, language);
+        crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+            .check("theirs", format!("{theirs:?}"));
         let ours = presses(cx, Engine::Ours, language);
         assert_eq!(
             theirs.len(),

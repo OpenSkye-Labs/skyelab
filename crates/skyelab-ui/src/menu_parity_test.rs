@@ -167,6 +167,7 @@ fn our_menus_take_the_same_size_as_gpui_components(cx: &mut TestAppContext) {
         )
     });
     vcx.run_until_parked();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, case) in CASES.iter().enumerate() {
         let a = vcx
             .debug_bounds(leak(format!("theirs-{i}")))
@@ -175,5 +176,7 @@ fn our_menus_take_the_same_size_as_gpui_components(cx: &mut TestAppContext) {
             .debug_bounds(leak(format!("ours-{i}")))
             .expect("ours drawn");
         assert_eq!(a.size, b.size, "{case}");
+        record.check(case, format!("{:?}", a.size));
     }
+    record.finish();
 }

@@ -103,6 +103,7 @@ fn our_field_lays_out_like_theirs(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     let mut bad = Vec::new();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, size, prefix) in cases() {
         let what = format!("{size:?} prefix {prefix}");
         let a = vcx
@@ -111,6 +112,7 @@ fn our_field_lays_out_like_theirs(cx: &mut TestAppContext) {
         let b = vcx
             .debug_bounds(sel(format!("ours-{n}")))
             .expect("ours drawn");
+        record.check(format!("{what} box"), format!("{:?}", a.size));
         if a.size != b.size {
             bad.push(format!(
                 "{what} box: theirs {:?}, ours {:?}",
@@ -135,12 +137,14 @@ fn our_field_lays_out_like_theirs(cx: &mut TestAppContext) {
         ] {
             let x = x.map(|x| rel(x, a.origin));
             let y = y.map(|y| rel(y, b.origin));
+            record.check(format!("{what} {part}"), format!("{x:?}"));
             if x != y {
                 bad.push(format!("{what} {part}: theirs {x:?}, ours {y:?}"));
             }
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    record.finish();
 }
 
 #[gpui::test]
@@ -238,6 +242,7 @@ fn the_other_shapes_lay_out_like_theirs(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     let mut bad = Vec::new();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, what) in SHAPES.into_iter().enumerate() {
         let a = vcx
             .debug_bounds(sel(format!("theirs-{n}")))
@@ -246,6 +251,7 @@ fn the_other_shapes_lay_out_like_theirs(cx: &mut TestAppContext) {
         let (t, o) = view.read_with(vcx, |s, _| (s.theirs[n].clone(), s.ours[n].clone()));
         let theirs = t.read_with(vcx, |s, _| s.text_bounds().map(|x| rel(x, a.origin)));
         let ours = o.read_with(vcx, |s, _| s.text_bounds().map(|x| rel(x, b.origin)));
+        record.check(what, format!("{:?} {theirs:?}", a.size));
         if (a.size, theirs) != (b.size, ours) {
             bad.push(format!(
                 "{what}: theirs {:?} {theirs:?}\n  ours {:?} {ours:?}",
@@ -254,4 +260,5 @@ fn the_other_shapes_lay_out_like_theirs(cx: &mut TestAppContext) {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+    record.finish();
 }

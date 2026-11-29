@@ -2,11 +2,11 @@
 //! from its own column, and cursors that meet merge, as in gpui-component's code editor; the moves to the text's
 //! ends, Select All, "open at line" and a Reload collapse to one.
 
-use super::text_area_harness::{to_end, to_start};
 use super::code_editor_cursor_steps::{Act, add_below, keys, step};
 use super::code_editor_cursors::same;
 use super::code_editor_harness::cmd;
 use super::code_editor_steps::{Step, spec};
+use super::text_area_harness::{to_end, to_start};
 use gpui::TestAppContext;
 
 const TEXT: &str =
@@ -176,9 +176,18 @@ fn pages_move_selections_from_their_heads(cx: &mut TestAppContext) {
     // A page lands inside the text: a selection moves from its head (forward and backward), not from a side.
     let mut s = spec("rs", &super::code_editor_harness::code_lines(40));
     s.height = 200.;
-    for sel in ["shift-right shift-right shift-right", "shift-left shift-left"] {
+    for sel in [
+        "shift-right shift-right shift-right",
+        "shift-left shift-left",
+    ] {
         let mut v = vec![step(Step::Line(12)), keys("right right right right")];
-        v.extend([add_below(), keys(sel), keys("pagedown"), keys(sel), keys("pageup")]);
+        v.extend([
+            add_below(),
+            keys(sel),
+            keys("pagedown"),
+            keys(sel),
+            keys("pageup"),
+        ]);
         same(cx, &s, &v);
     }
 }

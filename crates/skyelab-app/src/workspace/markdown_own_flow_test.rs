@@ -163,5 +163,6 @@ fn find_marks_across_chips_paint_as_the_engine_does(cx: &mut TestAppContext) {
         "the engine marks each match, the split one in two: {:?}",
         found[0]
     );
+    super::markdown_draw_test::freeze("find marks", &found[0]);
     assert_eq!(found[1], found[0], "ours paints the same marks");
 }

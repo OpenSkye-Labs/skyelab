@@ -102,7 +102,10 @@ fn run(cx: &mut TestAppContext, epsilon: f32, steps: &[Step]) {
     }
     let d = drawn.borrow();
     assert_eq!(d.ours.len(), d.theirs.len(), "both drew every frame");
+    // The fade's value is exact here; ours matches it to 1e-4, so the check reads it back with that tolerance.
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, (o, t)) in d.ours.iter().zip(&d.theirs).enumerate() {
+        record.check(format!("draw {n}"), format!("{:?} {}", t.0, t.1));
         assert_eq!(o.0, t.0, "spring, draw {n}: ours {} theirs {}", o.0, t.0);
         assert!(
             (o.1 - t.1).abs() <= 1e-4,
@@ -111,6 +114,7 @@ fn run(cx: &mut TestAppContext, epsilon: f32, steps: &[Step]) {
             t.1
         );
     }
+    record.finish();
 }
 
 /// The app's pixel springs (`SPRING_PX`: the switch thumb, a closing dock, the update pill): to rest, sent back
@@ -182,16 +186,27 @@ fn transition_matches_gpui_base(cx: &mut TestAppContext) {
 #[test]
 fn ease_out_quad_bezier_matches_gpui_base() {
     let theirs = theirs_easing();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for i in 0..=1000 {
         let t = i as f32 / 1000.;
         let (o, w) = (motion::ease_out_quad_bezier(t), theirs.sample(t));
         assert!((o - w).abs() <= 1e-5, "at {t}: ours {o} theirs {w}");
+        // Exact; ours matches it to 1e-5.
+        record.check(i, w.to_string());
     }
+    record.finish();
 }
 
 /// Our `Spring` prints as gpui-base's.
 #[test]
 fn spring_debug_matches_gpui_base() {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check(
+        "SPRING",
+        format!("{:?}", gpui_base::Spring::new(Duration::from_millis(153))),
+    );
+    record.check("SPRING_PX", format!("{:?}", theirs_spring(true, 0.5)));
+    record.finish();
     assert_eq!(
         format!("{:?}", motion::SPRING),
         format!("{:?}", gpui_base::Spring::new(Duration::from_millis(153)))

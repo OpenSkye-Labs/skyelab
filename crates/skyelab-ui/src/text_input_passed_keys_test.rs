@@ -103,6 +103,7 @@ fn passed(cx: &mut TestAppContext, ours: bool, text: &'static str, at: At) -> Ve
 #[gpui::test]
 fn the_keys_left_to_the_parent_are_theirs(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (text, at) in [
         ("", At::Start),
         ("abc", At::Start),
@@ -113,5 +114,10 @@ fn the_keys_left_to_the_parent_are_theirs(cx: &mut TestAppContext) {
         let ours = passed(cx, true, text, at);
         assert!(theirs.contains(&"escape"), "the probe sees passed keys");
         assert_eq!(ours, theirs, "text {text:?}, caret {at:?}");
+        record.check(
+            format!("text {text:?}, caret {at:?}"),
+            format!("{theirs:?}"),
+        );
     }
+    record.finish();
 }

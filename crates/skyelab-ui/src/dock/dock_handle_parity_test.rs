@@ -65,6 +65,7 @@ fn draw(cx: &mut TestAppContext, case: Case) -> (Bounds<Pixels>, Bounds<Pixels>)
 #[gpui::test]
 fn each_dock_edge_matches_gpui_base(cx: &mut TestAppContext) {
     // Left dock: trailing edge; right dock: leading; bottom dock: its top (leading, vertical).
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (axis, edge) in [
         (Axis::Horizontal, Edge::Trailing),
         (Axis::Horizontal, Edge::Leading),
@@ -87,7 +88,9 @@ fn each_dock_edge_matches_gpui_base(cx: &mut TestAppContext) {
             },
         );
         assert_eq!(ours, theirs, "{axis:?} {edge:?}: band and hairline bounds");
+        record.check(format!("{axis:?} {edge:?}"), format!("{theirs:?}"));
     }
+    record.finish();
 }
 
 #[test]

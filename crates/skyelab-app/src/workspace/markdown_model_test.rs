@@ -225,6 +225,7 @@ pub(super) fn corpus() -> Vec<(String, String)> {
 
 /// The first difference between two parses, named, so a failure says where to look.
 pub(super) fn assert_same(what: &str, src: &str, probes: &[Range<usize>], theirs: &Parse, ours: &Parse) {
+    super::markdown_draw_test::freeze(format_args!("{what}: parse"), theirs);
     assert_eq!(theirs.text, ours.text, "{what}: rendered text");
     for (i, r) in probes.iter().enumerate() {
         assert_eq!(theirs.map[i], ours.map[i], "{what}: source {r:?} ({:?})", src.get(r.clone()));
@@ -280,6 +281,8 @@ fn inline_marks_serialize_the_same_in_table_cells(cx: &mut TestAppContext) {
         let theirs = engine_parse(&view, &[], cx);
         assert_eq!(theirs.tables.len(), 1, "{cell}: one table drawn");
         let ours = ours(&Document::parse(&src, None), &[]);
+        super::markdown_draw_test::freeze(format_args!("cell {cell:?}: tables"), &theirs.tables);
+        super::markdown_draw_test::freeze(format_args!("cell {cell:?}: rendered text"), &theirs.text);
         assert_eq!(theirs.tables, ours.tables, "cell {cell:?}");
         assert_eq!(theirs.text, ours.text, "cell {cell:?}: rendered text");
     }

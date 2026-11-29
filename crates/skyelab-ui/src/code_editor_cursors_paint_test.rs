@@ -80,6 +80,8 @@ fn every_caret_is_painted_as_theirs_and_no_active_line(cx: &mut TestAppContext) 
     for acts in cases() {
         let o = painted(cx, Engine::Ours, &acts);
         let t = painted(cx, Engine::Theirs, &acts);
+        crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+            .check("theirs", format!("{t:?}"));
         assert_eq!(o.0, t.0, "carets after {acts:?}");
         assert_eq!(o.1, t.1, "row-wide fills after {acts:?}");
         assert!(o.1.is_empty(), "no active line after {acts:?}: {:?}", o.1);

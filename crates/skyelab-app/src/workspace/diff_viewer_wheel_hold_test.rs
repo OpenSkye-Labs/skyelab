@@ -85,6 +85,7 @@ fn copied_after_wheel_hold(cx: &mut TestAppContext, ours: bool) -> String {
 fn a_still_held_drag_follows_the_wheel_like_gpui_base(cx: &mut TestAppContext) {
     let theirs = copied_after_wheel_hold(cx, false);
     let ours = copied_after_wheel_hold(cx, true);
+    super::markdown_draw_test::freeze("lines copied", &theirs.lines().count());
     assert_eq!(
         ours.lines().count(),
         theirs.lines().count(),

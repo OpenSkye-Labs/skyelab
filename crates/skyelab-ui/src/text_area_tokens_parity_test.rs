@@ -121,7 +121,8 @@ fn run(
     let mut used = 0;
     let mut out = Vec::new();
     for step in steps {
-        let mut take = |vcx: &mut VisualTestContext, make: &dyn Fn(&mut VisualTestContext) -> Points| {
+        let mut take = |vcx: &mut VisualTestContext,
+                        make: &dyn Fn(&mut VisualTestContext) -> Points| {
             if engine == Engine::Theirs {
                 points.push(make(vcx));
             }
@@ -141,7 +142,9 @@ fn run(
                 clicks,
                 shift,
             } => {
-                let (at, _) = take(vcx, &|vcx| (chip_point(vcx, *chip, *frac), Point::default()));
+                let (at, _) = take(vcx, &|vcx| {
+                    (chip_point(vcx, *chip, *frac), Point::default())
+                });
                 press(vcx, at, *clicks, *shift);
             }
             Step::DragTo(chip) => {
@@ -219,7 +222,10 @@ fn keys_and_mouse_on_chips_match_gpui_base(cx: &mut TestAppContext) {
     let mut points = Vec::new();
     let theirs = run(cx, Engine::Theirs, &steps, &mut points);
     let ours = run(cx, Engine::Ours, &steps, &mut points);
-    for ((step, t), o) in steps.iter().zip(&theirs).zip(&ours) {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (i, ((step, t), o)) in steps.iter().zip(&theirs).zip(&ours).enumerate() {
         assert_eq!(o, t, "after {step:?}");
+        record.check(format!("{i} {step:?}"), format!("{t:?}"));
     }
+    record.finish();
 }

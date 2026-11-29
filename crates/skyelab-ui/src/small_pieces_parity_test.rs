@@ -48,6 +48,7 @@ fn same_bounds(
     super::button_test::setup(cx);
     let (_, cx) = cx.add_window_view(|_, _| Pairs(cases));
     cx.run_until_parked();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (n, (name, ..)) in cases().into_iter().enumerate() {
         let a = cx
             .debug_bounds(sel(format!("theirs-{n}")))
@@ -56,7 +57,9 @@ fn same_bounds(
             .debug_bounds(sel(format!("ours-{n}")))
             .expect("ours drawn");
         assert_eq!(a.size, b.size, "{name}");
+        record.check(format!("{n} {name}"), format!("{:?}", a.size));
     }
+    record.finish();
 }
 
 fn spinners() -> Vec<(&'static str, AnyElement, AnyElement)> {
@@ -98,6 +101,15 @@ fn our_spinner_glyph_is_the_one_it_drew_before() {
         .expect("load")
         .expect("in gpui-kit-assets");
     assert_eq!(ours, before);
+    // FNV-1a: stable across Rust versions, unlike std's hasher.
+    let fnv = |bytes: &[u8]| {
+        let h = bytes.iter().fold(0xcbf29ce484222325_u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
+        });
+        format!("{} bytes, fnv1a {h:016x}", bytes.len())
+    };
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    record.check("icons/loader.svg", fnv(&before));
     for (icon, theirs) in [
         (SkyeIcon::CopyButton, "icons/copy.svg"),
         (SkyeIcon::CopyButtonDone, "icons/check.svg"),
@@ -114,7 +126,9 @@ fn our_spinner_glyph_is_the_one_it_drew_before() {
             ours, before,
             "{icon:?}: the copy button's glyphs are the ones it drew before"
         );
+        record.check(theirs, fnv(&before));
     }
+    record.finish();
     assert_eq!(
         super::spinner::GLYPH,
         SkyeIcon::Loader,
@@ -376,6 +390,7 @@ fn our_status_bar_places_each_region_alike(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
     let (_, cx) = cx.add_window_view(|_, _| Pairs(bars));
     cx.run_until_parked();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (case, regions) in [
         (0, &["left", "center", "right"][..]),
         (1, &["left", "center"][..]),
@@ -397,8 +412,13 @@ fn our_status_bar_places_each_region_alike(cx: &mut TestAppContext) {
                 .debug_bounds(sel(format!("ours-{case}-{what}")))
                 .expect("drawn");
             assert_eq!(t.origin - t0, o.origin - o0, "layout {case}, {what}");
+            record.check(
+                format!("layout {case} {what}"),
+                format!("{:?}", t.origin - t0),
+            );
         }
     }
+    record.finish();
 }
 
 #[gpui::test]
@@ -408,6 +428,7 @@ fn our_status_bar_colors_come_from_the_same_keys(cx: &mut TestAppContext) {
         super::install_theme(cx).expect("every theme file loads");
     });
     let mut bad = Vec::new();
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for f in &FAMILIES {
         for mode in [ColorMode::Light, ColorMode::Dark] {
             cx.update(|cx| {
@@ -424,6 +445,13 @@ fn our_status_bar_colors_come_from_the_same_keys(cx: &mut TestAppContext) {
                         .expect("gpui-component reads the adjusted theme");
                 let mut theirs = gpui_component::Theme::global(cx).clone();
                 theirs.apply_config(&std::rc::Rc::new(config));
+                record.check(
+                    format!("{} {mode:?}", f.key),
+                    format!(
+                        "{:?} {:?}",
+                        *theirs.tokens.status_bar, theirs.status_bar_border
+                    ),
+                );
                 if ours.status_bar != *theirs.tokens.status_bar
                     || ours.status_bar_border != theirs.status_bar_border
                 {
@@ -433,4 +461,5 @@ fn our_status_bar_colors_come_from_the_same_keys(cx: &mut TestAppContext) {
         }
     }
     assert!(bad.is_empty(), "status bar colors differ: {bad:?}");
+    record.finish();
 }

@@ -22,6 +22,19 @@ macro_rules! same {
     };
 }
 
+/// `same!`, and each of theirs' values recorded for the freeze.
+macro_rules! same_recorded {
+    ($ours:expr, $theirs:expr, $what:expr, $bad:expr, $record:expr; $($field:ident),* $(,)?) => {
+        $(
+            $record.check(
+                format!("{} {}", $what, stringify!($field)),
+                format!("{:?}", $theirs.$field),
+            );
+        )*
+        same!($ours, $theirs, $what, $bad; $($field),*);
+    };
+}
+
 #[gpui::test]
 fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
     cx.update(|cx| {
@@ -33,6 +46,7 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
         .collect();
     let mut bad = Vec::new();
     let mut checked = 0;
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for f in &FAMILIES {
         for accent in &accents {
             for mode in [ColorMode::Light, ColorMode::Dark] {
@@ -59,7 +73,7 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                     same!(live, theirs, what, bad;
                         background, foreground, border, primary, danger_hover, sidebar_accent, tab_bar, selection, caret,
                     );
-                    same!(ours, theirs, what, bad;
+                    same_recorded!(ours, theirs, what, bad, record;
                         background, foreground, border, muted, muted_foreground, accent, accent_foreground,
                         primary, primary_foreground, primary_hover, primary_active,
                         secondary, secondary_foreground, secondary_hover, secondary_active,
@@ -72,15 +86,21 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                         red, green, blue, yellow, magenta, cyan, chart_1, chart_2, chart_3, chart_4, chart_5,
                         font_size, mono_font_size, radius, radius_lg,
                     );
-                    same!(ours, live, what, bad; font_family, mono_font_family);
+                    same_recorded!(ours, live, what, bad, record; font_family, mono_font_family);
+                    record.check(format!("{what} is_dark"), theirs.is_dark().to_string());
                     if ours.is_dark() != theirs.is_dark() {
                         bad.push(format!("{what} is_dark: ours {}", ours.is_dark()));
                     }
                     let (oh, th) = (&ours.highlight_theme, &theirs.highlight_theme);
+                    record.check(
+                        format!("{what} highlight"),
+                        format!("{} {}", th.name, th.appearance.is_dark()),
+                    );
                     if oh.name != th.name || oh.dark != th.appearance.is_dark() {
                         bad.push(format!("{what} highlight: ours {}, theirs {}", oh.name, th.name));
                     }
                     for name in super::highlight_theme::NAMES {
+                        record.check(format!("{what} highlight {name}"), format!("{:?}", th.style(name)));
                         if oh.style(name) != th.style(name) {
                             bad.push(format!("{what} highlight {name}: ours {:?}, theirs {:?}", oh.style(name), th.style(name)));
                         }
@@ -109,4 +129,5 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
         bad.len(),
         bad.join("\n")
     );
+    record.finish();
 }

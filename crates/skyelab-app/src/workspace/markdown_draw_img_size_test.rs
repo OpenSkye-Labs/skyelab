@@ -16,6 +16,7 @@ fn an_inline_img_with_a_size_takes_it(cx: &mut TestAppContext) {
         mark(&view, &every_char(&text), tint, cx);
         frames.push((frame(cx), text));
     }
+    super::markdown_draw_test::freeze("sized img: rendered text", &frames[0].1);
     assert_eq!(frames[0].1, frames[1].1, "sized img: rendered text");
     assert_same("sized img (light, 640 px)", &frames[0].0, &frames[1].0);
 }

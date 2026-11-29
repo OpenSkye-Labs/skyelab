@@ -32,10 +32,11 @@ fn passed_after(
 }
 
 fn both(cx: &mut TestAppContext, s: &Spec, acts: &[Act], pressed: &str) -> (usize, usize) {
-    (
-        passed_after(cx, s, Engine::Ours, acts, pressed),
-        passed_after(cx, s, Engine::Theirs, acts, pressed),
-    )
+    let ours = passed_after(cx, s, Engine::Ours, acts, pressed);
+    let theirs = passed_after(cx, s, Engine::Theirs, acts, pressed);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
+    (ours, theirs)
 }
 
 #[gpui::test]

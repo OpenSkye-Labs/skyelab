@@ -371,12 +371,14 @@ fn ours_behaves_as_gpui_base_s_headless_button(cx: &mut TestAppContext) {
     let mut keyboard_clicks = 0;
     assert_eq!(cases().len(), 156);
     let mut rows = 0;
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for case in cases() {
         let theirs = table(cx, true, case);
         let ours = table(cx, false, case);
         keyboard_clicks += theirs.iter().filter(|r| r.contains("(key)")).count();
-        for (a, b) in theirs.iter().zip(&ours) {
+        for (i, (a, b)) in theirs.iter().zip(&ours).enumerate() {
             assert_eq!(a, b, "{case:?}\ntheirs: {theirs:#?}");
+            record.check(format!("{case:?} {i}"), a);
         }
         assert_eq!(theirs.len(), ours.len(), "{case:?}");
         rows += theirs.len();
@@ -384,6 +386,7 @@ fn ours_behaves_as_gpui_base_s_headless_button(cx: &mut TestAppContext) {
     // The script must reach Enter/Space activation at all, or equal tables prove nothing about the keyboard.
     assert!(keyboard_clicks > 0, "no case fired a keyboard click");
     assert_eq!(rows, 156 * 23);
+    record.finish();
 }
 
 type Node = (Role, Option<String>, bool, bool, bool);
@@ -449,9 +452,12 @@ fn ours_writes_the_same_accessibility_node(cx: &mut TestAppContext) {
     redraw(cx);
     let nodes = nodes.borrow();
     assert_eq!(nodes.len(), 12);
-    for (theirs, ours) in nodes.iter() {
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (i, (theirs, ours)) in nodes.iter().enumerate() {
         assert_eq!(theirs, ours);
+        record.check(i, format!("{theirs:?}"));
     }
+    record.finish();
     // A disabled button is marked disabled and advertises no press; an enabled one with a click does.
     assert!(nodes.iter().any(|(t, _)| t.2 && !t.3));
     assert!(nodes.iter().any(|(t, _)| !t.2 && t.3));

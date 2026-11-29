@@ -74,6 +74,7 @@ fn scripts_inside_inline_html_drop_where_the_engine_shows_them(cx: &mut TestAppC
         let probes = probes(src);
         let theirs = engine_parse(&view, &probes, cx);
         let ours = Document::parse(src, None).rendered().as_str().to_owned();
+        super::markdown_draw_test::freeze(format_args!("{src:?}: rendered text"), &theirs.text);
         assert!(theirs.text.contains(gone), "the engine shows {gone:?}: {:?}", theirs.text);
         assert!(!ours.contains(gone), "ours drops {gone:?}: {ours:?}");
         assert_eq!(theirs.text.replacen(gone, "", 1), ours, "{src}: the rest is the same");

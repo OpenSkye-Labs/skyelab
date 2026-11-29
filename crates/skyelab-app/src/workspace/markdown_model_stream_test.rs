@@ -32,7 +32,8 @@ pub(super) fn stream(what: &str, pieces: &[&str], group: usize, view: &Entity<En
     let Some((first, rest)) = pieces.split_first() else { return String::new() };
     show(view, first, cx);
     let mut doc = Document::parse(first, Some(&mermaid_hook));
-    assert_eq!(engine_text(view, cx), doc.rendered().as_str(), "{what}: after chunk 0");
+    let mut texts = vec![engine_text(view, cx)];
+    assert_eq!(texts[0], doc.rendered().as_str(), "{what}: after chunk 0");
     for (i, batch) in rest.chunks(group).enumerate() {
         let state = view.read_with(cx, |v, _| v.state.clone());
         let (last, queued) = batch.split_last().expect("a non-empty batch");
@@ -41,8 +42,10 @@ pub(super) fn stream(what: &str, pieces: &[&str], group: usize, view: &Entity<En
         }
         push(view, last, cx);
         doc.append(&batch.concat(), Some(&mermaid_hook));
-        assert_eq!(engine_text(view, cx), doc.rendered().as_str(), "{what}: after batch {} ({batch:?})", i + 1);
+        texts.push(engine_text(view, cx));
+        assert_eq!(texts[i + 1], doc.rendered().as_str(), "{what}: after batch {} ({batch:?})", i + 1);
     }
+    super::markdown_draw_test::freeze(format_args!("{what}: the text after every batch"), &texts);
     let src = pieces.concat();
     assert_eq!(doc.source(), src, "{what}: the source");
     let streamed = engine_text(view, cx);

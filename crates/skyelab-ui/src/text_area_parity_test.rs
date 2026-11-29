@@ -115,9 +115,12 @@ fn same_as_theirs(cx: &mut TestAppContext, text: &str, steps: Vec<Step>) {
     let mut points = Vec::new();
     let theirs = run(cx, Engine::Theirs, text, &steps, &mut points);
     let ours = run(cx, Engine::Ours, text, &steps, &mut points);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, step) in steps.iter().enumerate() {
         assert_eq!(ours[i], theirs[i], "after step {i}: {step:?}");
+        record.check(format!("{i} {step:?}"), format!("{:?}", theirs[i]));
     }
+    record.finish();
 }
 
 #[gpui::test]

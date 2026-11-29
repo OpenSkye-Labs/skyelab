@@ -95,6 +95,7 @@ fn an_html_reply_draws_its_blocks(cx: &mut TestAppContext) {
     let ours = reply_height(&one, src, true, cx);
     let theirs = reply_height(&one, src, false, cx);
     assert!(ours > one_line, "ours draws the HTML ({ours:?} vs one line {one_line:?})");
+    super::markdown_draw_test::freeze("the HTML reply's height", &theirs);
     assert_eq!(ours, theirs, "as tall as the engine's");
 }
 

@@ -89,6 +89,7 @@ fn both<T: std::fmt::Debug + PartialEq>(
     };
     let (one, vcx) = view(cx, true);
     let ours = case(&one, vcx, "ours");
+    super::markdown_draw_test::freeze("the engine's outcome", &theirs);
     (theirs, ours)
 }
 

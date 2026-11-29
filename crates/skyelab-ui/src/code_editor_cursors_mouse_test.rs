@@ -102,6 +102,8 @@ fn clicks_collapse_and_shift_click_extends_the_primary(cx: &mut TestAppContext) 
     v.push(keys("escape"));
     let ours = seen(cx, &s, Engine::Ours, &v);
     let theirs = seen(cx, &s, Engine::Theirs, &v);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{theirs:?}"));
     let (mut o, t) = (ours.reading, theirs.reading);
     o.heads.clone_from(&t.heads);
     assert_eq!(o, t);
@@ -126,4 +128,3 @@ fn alt_click_and_drags_work_read_only(cx: &mut TestAppContext) {
         ],
     );
 }
-
