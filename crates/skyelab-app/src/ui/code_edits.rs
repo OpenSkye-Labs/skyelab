@@ -2,13 +2,12 @@
 //! `input/base/state.rs` `replace_text_in_ranges`, `delete_selections`, `paste`, `cut`, `editor/indent.rs`): each runs
 //! at every selection as one undo step. Pairs and the bracket split stay single-cursor, as theirs.
 
+use super::code_keys::TAB;
 use super::text_cursors::{Sel, merge};
 use super::text_edit::{Intent, MAX_CODE_INSERT, clip_to};
 use super::text_input::{TextInput, TextInputEvent};
 use gpui::{ClipboardItem, Context, Window};
 use std::ops::Range;
-
-const TAB: &str = "  ";
 
 /// What each of `n` cursors may insert: an equal share of the one edit's cap.
 pub(super) fn share(text: &str, n: usize) -> &str {
@@ -16,13 +15,13 @@ pub(super) fn share(text: &str, n: usize) -> &str {
 }
 
 impl TextInput {
-    /// Joins the selections that meet, as theirs does before typing over them.
     fn merged(&mut self) -> Vec<(usize, usize)> {
         self.buffer.set_selections(&self.buffer.selections(), false);
         self.buffer.selections()
     }
 
-    /// `edits` (one per selection, the primary's first) as one step; undo puts back `before`.
+    /// `edits` as one undo step (the first edit's caret the primary), each insert cut to its share of the cap; undo
+    /// puts back `before`.
     fn edit_all(
         &mut self,
         edits: Vec<(Range<usize>, String)>,
@@ -40,7 +39,6 @@ impl TextInput {
         self.edited(changed, window, cx);
     }
 
-    /// `text` over every selection.
     fn replace_all(
         &mut self,
         text: &str,

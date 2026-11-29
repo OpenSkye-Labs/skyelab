@@ -120,10 +120,11 @@ depends on until it moves onto our code editor (6d-2).
 - Edits with extra cursors (`code_edits`) build one edit per selection against the text as it is and hand them to
   `Buffer::replace_ranges`: applied from the last down, one change-log entry per part (folds, the line map and colors
   follow each), one undo step. An undo step (`text_undo::Step`) is a list of parts stored at their places in the
-  text *after* the step, so undo runs them last to first and redo first to last with no offset fixing, and a
-  one-part step is exactly the old single-caret step. Each step keeps every selection before and after. Pairs,
+  text *after* the step, so undo runs them last to first and redo first to last with no offset fixing. Each step
+  keeps every selection before and after; a cursor whose edit changed nothing ends a typing or delete run, as theirs. Pairs,
   skip-over, pair delete and the `{|}` split are single-cursor only, as gpui-component's; with carets only, Cut
-  does nothing (theirs' `is_copyable`). Each cursor inserts at most `MAX_CODE_INSERT / n` bytes.
+  does nothing (theirs' `is_copyable`). Each cursor inserts at most `MAX_CODE_INSERT / n` bytes (an indent is not
+  capped). Named limit: an edit with more parts than `MAX_CHANGES` drops the folds and rebuilds the line map.
 - gpui-component exposes only its primary selection. `code_editor_cursors.rs` compares both editors by one reading:
   the primary, the painted 1 px carets shorter than a row (our indent guides are 1 px quads too), Copy, and the text
   after a marker is typed at every cursor in a fresh replay; theirs leaves add-cursor and Shift-click states

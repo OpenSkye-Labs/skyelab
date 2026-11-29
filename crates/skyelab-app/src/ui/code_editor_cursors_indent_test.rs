@@ -33,7 +33,7 @@ fn tab_and_shift_tab_at_carets(cx: &mut TestAppContext) {
             ],
         ),
     );
-    // Two carets on one line: Tab twice, Shift-Tab outdents the line once.
+    // Two carets on one line: Shift-Tab outdents the line once, then Tab indents at each.
     same(
         cx,
         &s,

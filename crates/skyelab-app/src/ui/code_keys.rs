@@ -16,7 +16,7 @@ actions!(
 /// A code editor's element context; `CONTEXT` is the predicate its own keys bind in.
 pub(super) const KEY_CONTEXT: &str = "SkyeTextInput multi_line code";
 const CONTEXT: &str = "SkyeTextInput && code";
-const TAB: &str = "  ";
+pub(super) const TAB: &str = "  ";
 
 /// The keys on macOS (`mac`) or elsewhere; bound after the text area's, so they win in a code editor.
 pub(crate) fn bindings(mac: bool) -> Vec<KeyBinding> {
@@ -53,64 +53,7 @@ impl TextInput {
         if !self.is_editable() {
             return cx.propagate();
         }
-        if self.buffer.has_extras() {
-            return self.indent_all(out, lines, window, cx);
-        }
-        let range = self.buffer.range();
-        let head = self.buffer.head();
-        if !lines && range.is_empty() {
-            if !out {
-                return self.edit(head..head, TAB, Intent::Atomic, window, cx);
-            }
-            let start = self.line_start(head);
-            if self.buffer.text()[start..].starts_with(TAB) {
-                self.edit(start..start + TAB.len(), "", Intent::Atomic, window, cx);
-                let at = head.saturating_sub(TAB.len()).max(start);
-                self.buffer.select(at, at);
-            }
-            return self.moved(window, cx);
-        }
-        let starts = self.line_starts(range.clone());
-        let (from, to) = (starts[0], self.line_end(range.end));
-        let text = self.buffer.text();
-        let mut new = String::with_capacity(to - from + starts.len() * TAB.len());
-        // Each kept byte's new place: (old offset, shift so far) at each line start.
-        let mut shifts: Vec<(usize, isize)> = Vec::new();
-        let mut shift = 0isize;
-        for (i, &s) in starts.iter().enumerate() {
-            let end = starts.get(i + 1).copied().unwrap_or(to);
-            let line = &text[s..end];
-            shifts.push((s, shift));
-            match out {
-                false => {
-                    new.push_str(TAB);
-                    new.push_str(line);
-                    shift += TAB.len() as isize;
-                }
-                true if line.starts_with(TAB) => {
-                    new.push_str(&line[TAB.len()..]);
-                    shift -= TAB.len() as isize;
-                }
-                true => new.push_str(line),
-            }
-        }
-        let map = |o: usize| {
-            let i = shifts.partition_point(|(s, _)| *s <= o).saturating_sub(1);
-            let (s, before) = shifts[i];
-            let removed = if out && text[s..].starts_with(TAB) {
-                (o - s).min(TAB.len())
-            } else {
-                0
-            };
-            let added = if out { 0 } else { TAB.len() };
-            (o as isize + before + added as isize - removed as isize).max(0) as usize
-        };
-        let (anchor, head) = (map(self.buffer.anchor()), map(self.buffer.head()));
-        // Not through `edit`: an indent rewrites text that is there, so the insert cap must not cut it.
-        let changed = self.buffer.replace(from..to, &new, Intent::Atomic);
-        self.buffer.select(anchor, head);
-        self.buffer.set_step_after(anchor, head);
-        self.edited(changed, window, cx);
+        self.indent_all(out, lines, window, cx);
     }
 
     /// The row Enter reads at `at`, as gpui-base's `start_of_line_at` / `end_of_line_at`: the drawn row's ends, or the

@@ -99,6 +99,30 @@ impl Buffer {
         std::mem::take(&mut self.extras)
     }
 
+    /// Every selection as (anchor, head), the primary first.
+    pub(super) fn selections(&self) -> Vec<(usize, usize)> {
+        std::iter::once((self.anchor, self.head))
+            .chain(self.extras.iter().map(|s| (s.anchor, s.head)))
+            .collect()
+    }
+
+    /// Sets every selection (the primary first), joining those that meet unless `apart`.
+    pub(super) fn set_selections(&mut self, all: &[(usize, usize)], apart: bool) {
+        let mut sels: Vec<Sel> = (all.iter())
+            .map(|&(anchor, head)| Sel {
+                anchor,
+                head,
+                ..Sel::default()
+            })
+            .collect();
+        if !apart {
+            merge(&mut sels);
+        }
+        let primary = sels.remove(0);
+        (self.anchor, self.head) = (primary.anchor, primary.head);
+        self.extras = sels;
+    }
+
     /// Every selection's range, the primary's first.
     pub(super) fn ranges(&self) -> Vec<Range<usize>> {
         std::iter::once(self.range())

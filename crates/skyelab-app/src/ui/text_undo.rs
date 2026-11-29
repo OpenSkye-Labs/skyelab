@@ -1,7 +1,6 @@
 //! A buffer's undo history and its edits at several places at once. A step is one edit at one place or at every
-//! cursor; steps of one kind that continue each other join into one run. No GPUI types.
+//! cursor; steps of one kind that continue each other join into one run.
 
-use super::text_cursors::{Sel, merge};
 use super::text_edit::{Buffer, Intent};
 use super::text_tokens::{self, TokenSpan};
 use std::ops::Range;
@@ -30,7 +29,6 @@ pub(super) struct Step {
 }
 
 impl Step {
-    /// A composition that ended as what it replaced: nothing to undo.
     pub(super) fn is_cancelled_composition(&self) -> bool {
         self.intent == Intent::Compose
             && self.parts.len() == 1
@@ -40,7 +38,6 @@ impl Step {
 }
 
 impl Buffer {
-    /// The bytes of text the undo history holds.
     pub(super) fn undo_bytes(&self) -> usize {
         let step = |s: &Step| -> usize {
             s.parts
@@ -49,30 +46,6 @@ impl Buffer {
                 .sum()
         };
         self.undo.iter().chain(&self.redo).map(step).sum()
-    }
-
-    /// Every selection as (anchor, head), the primary first.
-    pub(super) fn selections(&self) -> Vec<(usize, usize)> {
-        std::iter::once((self.anchor, self.head))
-            .chain(self.extras.iter().map(|s| (s.anchor, s.head)))
-            .collect()
-    }
-
-    /// Sets every selection (the primary first), joining those that meet unless `apart`.
-    pub(super) fn set_selections(&mut self, all: &[(usize, usize)], apart: bool) {
-        let mut sels: Vec<Sel> = (all.iter())
-            .map(|&(anchor, head)| Sel {
-                anchor,
-                head,
-                ..Sel::default()
-            })
-            .collect();
-        if !apart {
-            merge(&mut sels);
-        }
-        let primary = sels.remove(0);
-        (self.anchor, self.head) = (primary.anchor, primary.head);
-        self.extras = sels;
     }
 
     /// Records an edit at one place (`range` of the text before it), joined to the last step when it continues it.
@@ -159,9 +132,9 @@ impl Buffer {
         }
     }
 
-    /// Replaces each of `edits` (apart from each other; the primary selection's first) as one undo step whose undo
-    /// puts back `before`. Each selection then is a caret after its new text, joined where they meet, unless `after`
-    /// gives the selections to leave (kept apart, as an indent leaves them). False when nothing changed.
+    /// Replaces each of `edits` (apart from each other) as one undo step whose undo puts back `before`. Unless `after`
+    /// gives the selections to leave (kept apart, as an indent leaves them), each edit leaves a caret after its new
+    /// text, the first edit's the primary, joined where they meet. False when nothing changed.
     pub(super) fn replace_ranges(
         &mut self,
         edits: &[(Range<usize>, String)],
@@ -179,8 +152,8 @@ impl Buffer {
         );
         let mut parts = Vec::new();
         let mut part_of = vec![None; edits.len()];
-        // shortcut: past the change log's 256 entries the folds drop and the line map rebuilds whole; log one change per
-        // step if a real file needs more cursors.
+        // shortcut: an edit of more parts than the change log's MAX_CHANGES drops the folds and rebuilds the line map;
+        // log one change per step if real files need it.
         for &i in order.iter().rev() {
             let (range, new) = (&edits[i].0, edits[i].1.as_str());
             if self.text[range.clone()] == *new {
@@ -270,7 +243,6 @@ impl Buffer {
                 _ => l.removed.push_str(&p.removed),
             }
         }
-        // Then every part's start moves by what the new parts before it added.
         let mut shift = 0isize;
         for (l, p) in last.parts.iter_mut().zip(parts) {
             l.start = (l.start as isize + shift) as usize;
