@@ -4,13 +4,14 @@
 //! fast. Its own keys are in `code_keys`.
 
 use super::ActiveTheme as _;
+use super::ScrollbarHandle as _;
 use super::code_layout::LineMap;
 use super::code_syntax::Syntax;
 use super::text_area::Area;
 use super::{Size, TextInput};
 use gpui::{
-    App, Context, Entity, Font, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
-    Styled as _, Window, div, relative,
+    App, Context, Entity, Font, IntoElement, ParentElement as _, Pixels, Point, RenderOnce,
+    ScrollDelta, ScrollEvent, SharedString, Styled as _, TouchPhase, Window, div, px, relative,
 };
 use std::ops::Range;
 
@@ -31,6 +32,8 @@ pub(super) struct Code {
     pub view_start: usize,
     /// A place to bring into view on the next frame (a find step).
     pub reveal: Option<usize>,
+    /// The stretch past an end of the text on a trackpad, and its return.
+    pub overscroll: super::overscroll::Overscroll,
     /// Where an Alt press started a column block: its offset and the columns past its line's end.
     pub column: Option<(usize, usize)>,
     /// The pointer the last frame chose.
@@ -172,6 +175,60 @@ impl TextInput {
     pub fn clear_search(&mut self, cx: &mut Context<Self>) {
         if let Some(code) = self.code.as_mut() {
             code.search = Search::default();
+            cx.notify();
+        }
+    }
+
+    /// The wheel over a code editor, as gpui-base's `on_scroll_wheel`: a trackpad past an end stretches the text
+    /// (drawn, the scroll stays held), a wheel only scrolls, and text with room to scroll keeps the event.
+    pub(super) fn code_wheel(
+        &mut self,
+        event: &ScrollEvent,
+        delta: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(area), Some(code)) = (self.area.as_ref(), self.code.as_mut()) else {
+            return;
+        };
+        let scroll = area.scroll.clone();
+        let (now, extent) = (
+            cx.background_executor().now(),
+            scroll.viewport_bounds().size.height,
+        );
+        let (before, overflows) = (scroll.y(), scroll.overflows());
+        let precise = matches!(event.delta, ScrollDelta::Pixels(_));
+        let mut changed = false;
+        if !precise || cx.reduce_motion() || !overflows {
+            changed = code.overscroll.offset() != 0.;
+            code.overscroll.reset();
+        }
+        if precise && !cx.reduce_motion() && delta.y.abs() >= delta.x.abs() && overflows {
+            changed |= code.overscroll.packet(
+                f32::from(delta.y),
+                event.touch_phase,
+                f32::from(extent),
+                now,
+                |dy| {
+                    let at = scroll.y();
+                    scroll.set_y(at - px(dy));
+                    f32::from(at - scroll.y())
+                },
+            );
+        } else {
+            code.overscroll.touch_phase(event.touch_phase, now);
+            if matches!(event.touch_phase, TouchPhase::Ended | TouchPhase::Cancelled)
+                && code.overscroll.offset() != 0.
+            {
+                code.overscroll
+                    .packet(0., event.touch_phase, f32::from(extent), now, |_| 0.);
+                changed = true;
+            }
+            scroll.set_y(before - delta.y);
+        }
+        if scroll.y() != before || overflows {
+            cx.stop_propagation();
+        }
+        if changed || scroll.y() != before {
             cx.notify();
         }
     }

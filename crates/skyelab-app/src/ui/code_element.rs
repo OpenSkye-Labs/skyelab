@@ -16,6 +16,8 @@ use gpui::{
 use std::ops::Range;
 
 pub(super) const PAD_TOP: Pixels = px(8.);
+/// The fewest rows of room below the last line.
+const BOTTOM_ROWS: f32 = 3.;
 const PAD_BOTTOM: Pixels = px(8.);
 const PAD_LEFT: Pixels = px(6.);
 const PAD_RIGHT: Pixels = px(10.);
@@ -151,6 +153,7 @@ impl Element for CodeElement {
             .fold(px(0.), Pixels::max);
         let stop = window.text_system().layout_width(font_id, font_size, ' ') * TAB_SIZE as f32;
         let theme = cx.theme().clone();
+        let (reduce_motion, now) = (cx.reduce_motion(), cx.background_executor().now());
         let mut painted = self.input.update(cx, |input, _| {
             let Some(mut code) = input.code.take() else {
                 return Painted::default();
@@ -190,8 +193,16 @@ impl Element for CodeElement {
             let total = code.map.total_rows();
             let area = input.area.as_mut().expect("a code editor is multi-line");
             let shown = text_box.size.height.max(line_height);
+            // Room below the last line, as gpui-base's code editor: half the box, at least three rows.
+            let room = (shown / 2.).max(line_height * BOTTOM_ROWS);
             area.scroll
-                .update(bounds, shown, line_height * total as f32);
+                .update(bounds, shown, line_height * total as f32 + room);
+            if reduce_motion || !area.scroll.overflows() {
+                code.overscroll.reset();
+            } else if code.overscroll.step(now) {
+                window.request_animation_frame();
+            }
+            let stretch = px(code.overscroll.offset());
             let head = input.buffer.head();
             let selection = (input.buffer.anchor(), head);
             let caret_row = {
@@ -259,7 +270,8 @@ impl Element for CodeElement {
                 total,
                 bounds: text_box,
                 line_height,
-                scroll_y,
+                // Stretched text is drawn (and hit) that far from where it scrolled to.
+                scroll_y: scroll_y - stretch,
                 caret: None,
             };
             if input.focus.is_focused(window) && !input.frame.disabled {
