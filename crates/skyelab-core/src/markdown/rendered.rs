@@ -56,7 +56,7 @@ impl Rendered {
     fn push_block(&mut self, block: &Block) {
         let start = self.text.len();
         match block {
-            Block::Quote { children, .. } => {
+            Block::Quote { children, .. } | Block::Html { children, .. } => {
                 for child in children {
                     self.push_block(child);
                 }
@@ -98,9 +98,7 @@ impl Rendered {
                 }
                 self.text.push_str(&custom.text);
             }
-            // shortcut: HTML blocks render no text until their conversion lands (stage 7e).
-            Block::Html { .. }
-            | Block::Definition { .. }
+            Block::Definition { .. }
             | Block::Break { .. }
             | Block::Rule { .. }
             | Block::Unknown => {}

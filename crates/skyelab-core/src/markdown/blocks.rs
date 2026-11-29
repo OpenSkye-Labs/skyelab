@@ -1,8 +1,8 @@
 //! The `markdown` crate's tree turned into [`Block`]s.
 
-use super::inline;
 use super::segments::code_segments;
 use super::{Align, Block, BlockParser, Code, Definition, Mark, Paragraph, Table};
+use super::{html, inline};
 use markdown::ParseOptions;
 use markdown::mdast::{self, Node};
 use markdown::unist::Position;
@@ -15,6 +15,8 @@ pub(super) struct Cx<'a> {
     pub offset: usize,
     pub definitions: BTreeMap<String, Definition>,
     pub parser: Option<&'a BlockParser>,
+    /// How many inline HTML tag pairs enclose the run being converted (each one recurses).
+    pub pairs: std::cell::Cell<usize>,
 }
 
 impl Cx<'_> {
@@ -60,6 +62,7 @@ pub(super) fn parse(src: &str, offset: usize, parser: Option<&BlockParser>) -> V
         offset,
         definitions,
         parser,
+        pairs: std::cell::Cell::new(0),
     };
     let Node::Root(root) = root else {
         return Vec::new();
@@ -164,7 +167,11 @@ fn block(node: Node, cx: &Cx) -> Block {
             text: inline::paragraph(&h.children, cx),
             span,
         },
-        Node::Html(h) => Block::Html { raw: h.value, span },
+        Node::Html(h) => Block::Html {
+            children: html::blocks(&h.value),
+            raw: h.value,
+            span,
+        },
         Node::ThematicBreak(_) => Block::Rule { span },
         Node::Table(t) => {
             let aligns: Vec<Align> = t.align.iter().map(|a| align(*a)).collect();

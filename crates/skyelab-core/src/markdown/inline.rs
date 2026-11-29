@@ -23,13 +23,13 @@ pub(super) fn paragraph_after(first: Inline, children: &[Node], cx: &Cx) -> Para
 }
 
 fn children_into(para: &mut Paragraph, children: &[Node], cx: &Cx) {
-    for group in groups(children) {
+    for group in groups(children, cx) {
         match group {
             Group::Node(node) => {
                 node_into(para, node, cx);
             }
             Group::Marked(mark, nodes) => {
-                marked_into(para, nodes, mark, cx);
+                marked_pair_into(para, nodes, mark, cx);
             }
         }
     }
@@ -41,15 +41,21 @@ enum Group<'a> {
     Marked(Mark, &'a [Node]),
 }
 
+/// Each pair of inline HTML tags nests a conversion; deeper pairs stay unpaired (their tags add no text), so agent
+/// HTML can't run the stack out.
+const MAX_PAIRS: usize = 32;
+
 /// Raw inline tags arrive as their own nodes (`<b>`, `x`, `</b>`): a formatting tag paired with its closing tag
 /// marks what lies between, as `**x**` would.
-fn groups(children: &[Node]) -> Vec<Group<'_>> {
+fn groups<'a>(children: &'a [Node], cx: &Cx) -> Vec<Group<'a>> {
+    let tags: Vec<_> = children.iter().map(html_tag).collect();
+    let close = closing_tags(&tags, cx.pairs.get() < MAX_PAIRS);
     let mut out = Vec::with_capacity(children.len());
     let mut i = 0;
     while i < children.len() {
-        if let Some((false, name, attrs)) = html_tag(&children[i])
-            && let Some(mark) = html_mark(&name, attrs)
-            && let Some(close) = closing_tag(children, i, &name)
+        if let Some((false, name, attrs)) = &tags[i]
+            && let Some(mark) = html_mark(name, attrs)
+            && let Some(close) = close[i]
         {
             out.push(Group::Marked(mark, &children[i + 1..close]));
             i = close + 1;
@@ -131,21 +137,26 @@ fn html_mark(name: &str, attrs: &str) -> Option<Mark> {
     Some(mark)
 }
 
-fn closing_tag(children: &[Node], open: usize, name: &str) -> Option<usize> {
-    let mut depth = 0usize;
-    for (i, child) in children.iter().enumerate().skip(open + 1) {
-        match html_tag(child) {
-            Some((false, tag, _)) if tag == name => depth += 1,
-            Some((true, tag, _)) if tag == name => {
-                if depth == 0 {
-                    return Some(i);
+/// The closing tag of each opening tag: the first of its name after it that no nearer opening tag of that name
+/// takes. One pass, a stack per name.
+fn closing_tags(tags: &[Option<(bool, String, &str)>], pair: bool) -> Vec<Option<usize>> {
+    let mut close = vec![None; tags.len()];
+    if !pair {
+        return close;
+    }
+    let mut open: std::collections::HashMap<&str, Vec<usize>> = std::collections::HashMap::new();
+    for (i, tag) in tags.iter().enumerate() {
+        match tag {
+            Some((false, name, _)) => open.entry(name.as_str()).or_default().push(i),
+            Some((true, name, _)) => {
+                if let Some(at) = open.get_mut(name.as_str()).and_then(Vec::pop) {
+                    close[at] = Some(i);
                 }
-                depth -= 1;
             }
-            _ => {}
+            None => {}
         }
     }
-    None
+    close
 }
 
 /// Whether raw inline HTML is a line break: `<br>`, `<br/>`, `<br class="x">`, `</br>`.
@@ -246,10 +257,20 @@ fn node_into(para: &mut Paragraph, node: &Node, cx: &Cx) {
             text: "\n".into(),
             ..Default::default()
         }),
-        Node::Html(h) => para.inlines.push(Inline {
-            html: Some(h.value.clone()),
-            ..Default::default()
-        }),
+        Node::Html(h) => {
+            para.inlines.push(Inline {
+                html: Some(h.value.clone()),
+                ..Default::default()
+            });
+            // A lone tag converts to nothing but an image's (`<image>` parses as `<img>`), so only those pay a parse.
+            let name = h.value.trim_start().trim_start_matches('<');
+            let name = &name[..name
+                .find(|c: char| !c.is_ascii_alphanumeric())
+                .unwrap_or(name.len())];
+            if name.eq_ignore_ascii_case("img") || name.eq_ignore_ascii_case("image") {
+                para.inlines.extend(super::html::inlines(&h.value));
+            }
+        }
         Node::FootnoteReference(f) => {
             let text = format!("[{}]", f.identifier);
             let len = text.len();
@@ -275,6 +296,7 @@ fn push_image(
             alt: Some(alt),
             link: None,
             span,
+            ..Default::default()
         }),
         ..Default::default()
     });
@@ -282,14 +304,14 @@ fn push_image(
 
 /// Converts `children` with `mark` over each text run they make, keeping their own marks inside it (`**_x_**` is
 /// bold and italic). An image splits the run; raw HTML inside it is dropped, as gpui-base's HTML conversion leaves
-/// a lone tag no text (shortcut: its raw HTML is lost inside marks, keep it when stage 7e converts HTML).
+/// a lone tag no text (shortcut: a lone tag's raw HTML is lost inside marks; keep it if 7d's selection needs it).
 fn marked_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &Cx) {
     let mut run = Inline::default();
-    for group in groups(children) {
+    for group in groups(children, cx) {
         let mut inner = Paragraph::default();
         match group {
             Group::Node(child) => node_into(&mut inner, child, cx),
-            Group::Marked(child_mark, nodes) => marked_into(&mut inner, nodes, child_mark, cx),
+            Group::Marked(child_mark, nodes) => marked_pair_into(&mut inner, nodes, child_mark, cx),
         }
         for node in inner.inlines {
             let at = run.text.len();
@@ -316,6 +338,12 @@ fn marked_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &Cx) {
         }
     }
     push_merged(para, run, &mark);
+}
+
+fn marked_pair_into(para: &mut Paragraph, children: &[Node], mark: Mark, cx: &Cx) {
+    cx.pairs.set(cx.pairs.get() + 1);
+    marked_into(para, children, mark, cx);
+    cx.pairs.set(cx.pairs.get() - 1);
 }
 
 /// Pushes `run` with `mark` over all of it, merged into its last mark when that one already covers it.
