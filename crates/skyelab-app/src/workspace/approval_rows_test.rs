@@ -49,6 +49,11 @@ fn a_timeout_shows_the_description_not_the_json() {
     // Anything else still shows the whole input: nothing the agent asks for is hidden.
     let odd = json!({"command": "make deploy", "timeout": 120000, "dangerouslyDisableSandbox": true});
     assert_eq!(detail(&ask(odd, None), PREVIEW_LINES), Detail::Json);
+    let none = json!({"command": "make deploy", "description": "Deploy", "timeout": 0});
+    assert_eq!(
+        detail(&ask(none, None), PREVIEW_LINES),
+        Detail::Note("Deploy · timeout 0 s".into())
+    );
     let bad = json!({"command": "make deploy", "timeout": "soon"});
     assert_eq!(detail(&ask(bad, None), PREVIEW_LINES), Detail::Json);
 }

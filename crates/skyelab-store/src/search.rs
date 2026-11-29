@@ -169,12 +169,7 @@ const SNIPPET_LEN: usize = 120;
 
 /// Where `needle` first appears in `hay` ignoring case, as a byte index.
 fn find_ci(hay: &str, needle: &str) -> Option<usize> {
-    let lower = |s: &str| s.chars().flat_map(char::to_lowercase).collect::<Vec<_>>();
-    let needle = lower(needle);
-    hay.char_indices().map(|(i, _)| i).find(|&i| {
-        let mut rest = hay[i..].chars().flat_map(char::to_lowercase);
-        needle.iter().all(|c| rest.next() == Some(*c))
-    })
+    find_all_ci(hay, needle).first().map(|r| r.start)
 }
 
 /// The snippet of `body` around a term: from its plain text, or from the text as written when the term sits only

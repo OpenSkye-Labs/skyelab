@@ -48,6 +48,8 @@ fn unknown_places_get_no_numbers() {
         (json!({"file_path": "/r/a.txt", "old_string": "nope", "new_string": "x"}), Some(once.as_str())),
         (json!({"file_path": "/r/a.txt", "old_string": "line 7", "new_string": "x", "replace_all": true}), Some(once.as_str())),
         (json!({"file_path": "/r/a.txt", "old_string": "line 7", "new_string": "x"}), None),
+        // Overlapping places count too: "x\nx" sits at lines 1 and 2 of "x\nx\nx".
+        (json!({"file_path": "/r/a.txt", "old_string": "x\nx", "new_string": "y"}), Some("x\nx\nx\n")),
     ] {
         let p = located(&edit(raw.clone()), PREVIEW_LINES, file).expect("a diff");
         assert!(

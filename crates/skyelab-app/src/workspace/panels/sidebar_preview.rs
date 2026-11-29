@@ -6,7 +6,7 @@ use super::*;
 pub(in crate::workspace) type Preview = (SharedString, Vec<std::ops::Range<usize>>);
 
 /// `text` muted in two lines at most, `words` (byte ranges) in the foreground's semibold, as T3's search excerpt.
-pub(super) fn preview(
+pub(in crate::workspace) fn preview(
     text: SharedString,
     words: Vec<std::ops::Range<usize>>,
     muted: gpui::Hsla,

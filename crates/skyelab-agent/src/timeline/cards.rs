@@ -156,10 +156,12 @@ pub fn line_diff(old: &str, new: &str) -> Vec<(Option<u32>, Option<u32>, LineKin
 
 /// The 1-based line of `file` where `old` starts, when it is there exactly once (an Edit's snippet before it runs).
 pub fn edit_start(file: &str, old: &str) -> Option<u32> {
-    if old.is_empty() || file.matches(old).nth(1).is_some() {
+    let at = file.find(old).filter(|_| !old.is_empty())?;
+    // A second place, overlapping the first or not, leaves the edit's line unknown.
+    let next = at + old.chars().next().map_or(1, char::len_utf8);
+    if file[next..].contains(old) {
         return None;
     }
-    let at = file.find(old)?;
     u32::try_from(file[..at].matches('\n').count() + 1).ok()
 }
 

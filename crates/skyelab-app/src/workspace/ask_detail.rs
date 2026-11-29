@@ -87,8 +87,8 @@ pub(super) fn detail(a: &ApprovalItem, limit: usize) -> Detail {
         .filter(|d| !d.is_empty())
         .map(clip);
     let how = [
-        timeout.flatten().map(|ms| match ms % 60_000 {
-            0 => format!("timeout {} min", ms / 60_000),
+        timeout.flatten().map(|ms| match ms {
+            1.. if ms % 60_000 == 0 => format!("timeout {} min", ms / 60_000),
             _ => format!("timeout {} s", ms.div_ceil(1000)),
         }),
         (background == Some(Some(true))).then(|| "runs in the background".to_owned()),
