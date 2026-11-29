@@ -81,6 +81,18 @@ fn line_deletes_run_at_every_caret(cx: &mut TestAppContext) {
 #[gpui::test]
 fn selections_delete_themselves_and_meeting_deletes_join(cx: &mut TestAppContext) {
     let s = spec("rs", TEXT);
+    // Two carets in one word: their word deletes overlap and join.
+    same(
+        cx,
+        &s,
+        &[
+            step(Step::Line(1)),
+            keys("right right right right right right"),
+            click("alt", 1, 7),
+            keys(word("backspace")),
+            keys("x"),
+        ],
+    );
     // A selection and a caret together.
     same(
         cx,

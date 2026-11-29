@@ -87,6 +87,19 @@ fn a_typing_run_is_one_step_and_puts_every_cursor_back(cx: &mut TestAppContext) 
 #[gpui::test]
 fn deletes_and_other_edits_undo_as_one_step(cx: &mut TestAppContext) {
     let s = spec("rs", TEXT);
+    // A delete over a selection stands alone: the Backspace after it is a step of its own.
+    same(
+        cx,
+        &s,
+        &[
+            step(Step::Line(1)),
+            keys("shift-right shift-right shift-right"),
+            super::code_editor_cursor_steps::click("alt", 2, 6),
+            keys("backspace"),
+            keys("backspace"),
+            undo(),
+        ],
+    );
     same(
         cx,
         &s,
