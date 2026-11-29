@@ -1,13 +1,10 @@
 //! Own UI kit, stage 7e (.agent/plans/2026-11-29-own-ui-kit-markdown-html.md), criteria 2, 3 and 5: HTML in a
 //! reply (blocks, inline tags, tables, entities, comments, unsafe and malformed HTML) converts in our model
-//! (`skyelab_core::markdown`) as the engine `ui::markdown` draws with today converts it, parsed whole and streamed,
-//! and every link it keeps meets the same click check as a markdown link.
+//! (`skyelab_core::markdown`) as the engine the timeline drew with converted it (frozen records since 8j-1), parsed
+//! whole and streamed, and every link it keeps meets the same click check as a markdown link.
 
 use super::markdown_model_stream_test::{chunks, stream};
-use super::markdown_model_test::{
-    assert_same, corpus_dir, engine, engine_parse, mermaid_hook, ours, probes, show,
-};
-use gpui::TestAppContext;
+use super::markdown_model_test::{assert_same, corpus_dir, mermaid_hook, ours, probes};
 use skyelab_core::markdown::{Block, Document, Paragraph};
 
 /// The HTML documents of the corpus (`html-*.md`), by name.
@@ -38,13 +35,10 @@ pub(super) fn html_corpus() -> Vec<(String, String)> {
     docs
 }
 
-#[gpui::test]
-fn html_parses_the_same_whole(cx: &mut TestAppContext) {
-    let (view, cx) = engine(cx, "");
+#[test]
+fn html_parses_the_same_whole() {
     for (name, src) in html_corpus() {
-        show(&view, &src, cx);
         let probes = probes(&src);
-        let theirs = engine_parse(&view, &probes, cx);
         let doc = Document::parse(&src, Some(&mermaid_hook));
         let ours = ours(&doc, &probes);
         // The engine's tables are told apart by span, or by content when they have none (converted HTML): two
@@ -55,56 +49,44 @@ fn html_parses_the_same_whole(cx: &mut TestAppContext) {
                 "{name}: a repeated HTML table {t:?}"
             );
         }
-        assert_same(&name, &src, &probes, &theirs, &ours);
+        assert_same(&name, &ours);
     }
+    super::markdown_draw_test::finish_frozen();
 }
 
-/// A pinned difference: inside inline HTML (`<b>`, `<svg>`, a table cell, a heading, `<pre>`), the engine shows a
-/// script's or style's source as text; ours drops it, as it does everywhere else. The rest of the text is the same.
-#[gpui::test]
-fn scripts_inside_inline_html_drop_where_the_engine_shows_them(cx: &mut TestAppContext) {
-    let (view, cx) = engine(cx, "");
-    for (src, gone) in [
-        ("<p>a <b>b<script>alert('b')</script></b> c</p>\n", "alert('b')"),
-        ("<div><svg><script>alert('svg')</script><text>svg text</text></svg></div>\n", "alert('svg')"),
-        ("<table><tr><td>t<style>td { color: red }</style></td></tr></table>\n", "td { color: red }"),
-        ("<h2>h<script>go()</script></h2>\n", "go()"),
+/// A pinned difference: inside inline HTML (`<b>`, `<svg>`, a table cell, a heading, `<pre>`), the engine showed a
+/// script's or style's source as text; ours drops it, as it does everywhere else. The rest of the text is the same:
+/// ours with the script's text put back where the engine showed it (after `before`) is the engine's frozen text.
+#[test]
+fn scripts_inside_inline_html_drop_where_the_engine_shows_them() {
+    for (src, gone, before) in [
+        ("<p>a <b>b<script>alert('b')</script></b> c</p>\n", "alert('b')", "a b"),
+        ("<div><svg><script>alert('svg')</script><text>svg text</text></svg></div>\n", "alert('svg')", ""),
+        ("<table><tr><td>t<style>td { color: red }</style></td></tr></table>\n", "td { color: red }", "t"),
+        ("<h2>h<script>go()</script></h2>\n", "go()", "h"),
     ] {
-        show(&view, src, cx);
-        let probes = probes(src);
-        let theirs = engine_parse(&view, &probes, cx);
         let ours = Document::parse(src, None).rendered().as_str().to_owned();
-        assert!(theirs.text.contains(gone), "the engine shows {gone:?}: {:?}", theirs.text);
         assert!(!ours.contains(gone), "ours drops {gone:?}: {ours:?}");
-        assert_eq!(theirs.text.replacen(gone, "", 1), ours, "{src}: the rest is the same");
+        assert!(ours.starts_with(before), "{src}: {ours:?}");
+        let engines = format!("{before}{gone}{}", &ours[before.len()..]);
+        super::markdown_draw_test::freeze(format_args!("{src:?}: rendered text"), &engines);
     }
+    super::markdown_draw_test::finish_frozen();
 }
 
-#[gpui::test]
-fn html_streams_the_same_in_chunks(cx: &mut TestAppContext) {
-    let (view, cx) = engine(cx, "");
+#[test]
+fn html_streams_the_same_in_chunks() {
     for (name, src) in html_corpus() {
         let mut sizes = vec![3, 16, 61];
         if src.len() <= 1024 {
             sizes.insert(0, 1);
         }
         for size in sizes {
-            stream(
-                &format!("{name} in {size}-byte chunks"),
-                &chunks(&src, size),
-                1,
-                &view,
-                cx,
-            );
+            stream(&format!("{name} in {size}-byte chunks"), &chunks(&src, size), 1);
         }
-        stream(
-            &format!("{name} in 16-byte chunks, 5 per parse"),
-            &chunks(&src, 16),
-            5,
-            &view,
-            cx,
-        );
+        stream(&format!("{name} in 16-byte chunks, 5 per parse"), &chunks(&src, 16), 5);
     }
+    super::markdown_draw_test::finish_frozen();
 }
 
 /// Every link URL in `blocks`, from text marks and images, inside HTML blocks too.

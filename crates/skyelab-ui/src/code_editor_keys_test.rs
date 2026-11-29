@@ -4,8 +4,8 @@
 //! wrap, pages, the text's ends, undo and redo, pasted line breaks, CRLF text kept as it is, and the mouse.
 //! Brackets are never typed: auto-closing pairs are left out of 6d-1 (the plan's question 2).
 
-use super::text_area_harness::{redo, to_end, to_start};
 use super::code_editor_harness::{Engine, Spec, bounds_of, cmd, open, selection, value};
+use super::text_area_harness::{redo, to_end, to_start};
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     Point, TestAppContext, VisualTestContext, point, px,
@@ -96,11 +96,12 @@ fn run(
 }
 
 fn same(cx: &mut TestAppContext, text: &str, width: f32, steps: &[Step]) {
-    let theirs = run(cx, Engine::Theirs, text, width, steps);
     let ours = run(cx, Engine::Ours, text, width, steps);
-    for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
-        assert_eq!(o, t, "after step {i} ({:?}) of {text:?}", steps[i]);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (i, o) in ours.iter().enumerate() {
+        record.check(format!("{i} {:?}", steps[i]), format!("{o:?}"));
     }
+    record.finish();
 }
 
 const CODE: &str = "fn main() {\n    let total = 1;\n    let name = \"alpha beta\";\n}\n";
@@ -142,8 +143,14 @@ fn typing_enter_and_indent_keys_match(cx: &mut TestAppContext) {
 #[gpui::test]
 fn rows_pages_and_ends_match(cx: &mut TestAppContext) {
     let long = "x".repeat(30);
-    let words = (0..40).map(|i| format!("w{i}")).collect::<Vec<_>>().join(" ");
-    let text = format!("{long}\n{words}\n{}\nend", super::code_editor_harness::code_lines(60));
+    let words = (0..40)
+        .map(|i| format!("w{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let text = format!(
+        "{long}\n{words}\n{}\nend",
+        super::code_editor_harness::code_lines(60)
+    );
     same(
         cx,
         &text,

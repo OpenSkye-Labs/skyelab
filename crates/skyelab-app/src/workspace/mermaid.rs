@@ -76,21 +76,6 @@ pub(super) fn parse(node: &Node, cx: &MarkdownParseContext<'_>) -> Option<Markdo
     Some(MarkdownNode::new(NODE, block).text(text).markdown(raw))
 }
 
-/// [`parse`] for gpui-base's engine, which the tests compare ours with.
-#[cfg(test)]
-pub(super) fn parse_engine(
-    node: &Node,
-    cx: &crate::ui::markdown::engine::MarkdownParseContext<'_>,
-) -> Option<crate::ui::markdown::engine::MarkdownNode> {
-    let block = block(node, cx.node_source(node).unwrap_or_default())?;
-    let raw = cx.node_source(node).unwrap_or_default().to_owned();
-    Some(
-        crate::ui::markdown::engine::MarkdownNode::new(NODE, block.clone())
-            .text(block.source)
-            .markdown(raw),
-    )
-}
-
 /// The [`Block`] for `node`, whose markdown source is `raw`, when it is a mermaid fence.
 pub(super) fn block(node: &Node, raw: &str) -> Option<Block> {
     let Node::Code(code) = node else { return None };

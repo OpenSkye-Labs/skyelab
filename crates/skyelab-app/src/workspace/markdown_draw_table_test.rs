@@ -92,8 +92,8 @@ fn a_hovered_row_paints_the_same(cx: &mut TestAppContext) {
     let (view, cx) = window(cx, "", false, 640.);
     set_width(&view, 640., cx);
     let mut frames = Vec::new();
-    for ours in [false, true] {
-        show(&view, &src, ours, cx);
+    {
+        show(&view, &src, cx);
         let words = ["never share hover", "Second", "rows of two tables", "a much longer left cell", "listed", "quoted"];
         let points: Vec<_> = words.iter().map(|w| word_at(&view, w, cx).center()).collect();
         let away = hover(point(px(1500.), px(1.)), cx);
@@ -115,9 +115,10 @@ fn a_hovered_row_paints_the_same(cx: &mut TestAppContext) {
         assert_eq!(seen[0], seen[2], "one row, wherever on it");
         frames.push(seen);
     }
-    for (theirs, ours) in frames[0].iter().zip(&frames[1]) {
-        assert_same("a hovered table", theirs, ours);
+    for ours in &frames[0] {
+        assert_same("a hovered table", ours);
     }
+    super::markdown_draw_test::finish_frozen();
 }
 
 /// The inline code chips of `frame`, the first quad at each place (the engine paints more than one there), in order:
@@ -162,13 +163,13 @@ fn an_appended_cell_fades_in_and_settles(cx: &mut TestAppContext) {
     let start = "| Kind | Example |\n|---|---|\n| one | `first` |\n";
     let end = "| two | `code` |\n";
     let (mut settled_frames, mut fading_frames) = (Vec::new(), Vec::new());
-    for is_ours in [false, true] {
-        let who = if is_ours { "ours" } else { "the engine" };
-        show(&view, &format!("{start}{end}"), is_ours, cx);
+    {
+        let who = "ours";
+        show(&view, &format!("{start}{end}"), cx);
         let settled = frame(cx);
         let settled_chips: Vec<String> = chips(&settled).into_iter().cloned().collect();
         assert_eq!(settled_chips.len(), 2, "{who}: two chips");
-        show(&view, start, is_ours, cx);
+        show(&view, start, cx);
         view.update(cx, |v, cx| {
             v.live = true;
             cx.notify();
@@ -189,6 +190,7 @@ fn an_appended_cell_fades_in_and_settles(cx: &mut TestAppContext) {
             cx.notify();
         });
     }
-    assert_same("the settled table", &settled_frames[0], &settled_frames[1]);
-    assert_eq!(shapes(&fading_frames[0]), shapes(&fading_frames[1]), "the fading table's shapes");
+    assert_same("the settled table", &settled_frames[0]);
+    super::markdown_draw_test::freeze("the fading table's shapes", &shapes(&fading_frames[0]));
+    super::markdown_draw_test::finish_frozen();
 }

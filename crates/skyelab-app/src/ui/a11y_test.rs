@@ -11,7 +11,7 @@ use super::{
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
 use crate::ui::TextInput;
-use crate::ui::test_support::reference::snapshots;
+use crate::ui::test_support::snapshots;
 use crate::ui::v_flex;
 use gpui::{
     AppContext as _, Context, Element as _, Entity, IntoElement, ParentElement as _, Render,
@@ -364,10 +364,7 @@ fn row_empty_state_dialog_title_and_toast_a11y_nodes(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn gallery_and_all_settings_sections_have_named_controls(cx: &mut TestAppContext) {
-    fn assert_all_controls_named(
-        snaps: Vec<crate::ui::test_support::reference::ElementSnapshot>,
-        ctx: &str,
-    ) {
+    fn assert_all_controls_named(snaps: Vec<crate::ui::test_support::ElementSnapshot>, ctx: &str) {
         assert!(!snaps.is_empty(), "{ctx}: expected rendered UI controls");
         // A field whose editor wasn't painted this frame (scrolled or clipped out) has no role and no native node yet.
         for snap in snaps.into_iter().filter(|s| s.role().is_some()) {

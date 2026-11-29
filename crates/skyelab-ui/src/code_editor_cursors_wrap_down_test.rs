@@ -7,7 +7,14 @@ use gpui::TestAppContext;
 
 #[gpui::test]
 fn down_from_a_selection_ending_at_a_wrapped_rows_end(cx: &mut TestAppContext) {
-    let mut s = spec("rs", "let first_line_is_long = alpha + beta + gamma + delta;\nnext\n");
+    let mut s = spec(
+        "rs",
+        "let first_line_is_long = alpha + beta + gamma + delta;\nnext\n",
+    );
     s.width = 180.;
-    same(cx, &s, &[step(Step::Line(0)), keys("shift-end"), keys("down")]);
+    same(
+        cx,
+        &s,
+        &[step(Step::Line(0)), keys("shift-end"), keys("down")],
+    );
 }

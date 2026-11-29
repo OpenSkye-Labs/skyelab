@@ -12,6 +12,6 @@ fn a_hung_chip_start_keeps_lines_on_char_boundaries(cx: &mut TestAppContext) {
             v.width = gpui::px(w as f32);
             cx.notify();
         });
-        show(&view, src, true, cx);
+        show(&view, src, cx);
     }
 }

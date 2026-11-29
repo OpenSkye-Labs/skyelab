@@ -1,13 +1,13 @@
-//! Own UI kit, stage 8e, criterion 2: our scrollbar beside gpui-base's, the same list under each, at the app's rem.
-//! Each side runs the same walk in its own window (one pointer each); after every step the motion settles and the
-//! painted quads and the list offset must be the same. Theirs fades on wall time, so a settle sleeps for real too.
+//! Own UI kit, stage 8e, criterion 2: our scrollbar on a list at the app's rem runs a walk; after every step the
+//! motion settles and the painted quads and the list offset must be what gpui-base's produced on the same walk
+//! (frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::ScrollbarMode;
 use gpui::{
-    Context, InteractiveElement as _, IntoElement, ListAlignment, ListState,
-    Modifiers, MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent,
-    Styled as _, TestAppContext, VisualTestContext, Window, div, list, point,
-    prelude::FluentBuilder as _, px, size,
+    Context, InteractiveElement as _, IntoElement, ListAlignment, ListState, Modifiers,
+    MouseButton, ParentElement as _, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled as _,
+    TestAppContext, VisualTestContext, Window, div, list, point, prelude::FluentBuilder as _, px,
+    size,
 };
 use skyelab_core::{AppearanceSettings, ColorMode};
 use std::{cell::Cell, rc::Rc, time::Duration};
@@ -19,7 +19,6 @@ const ROW: f32 = 24.;
 const SETTLE: Duration = Duration::from_millis(360);
 
 struct Host {
-    reference: bool,
     list: ListState,
     overlay: bool,
     cover: bool,
@@ -31,18 +30,18 @@ struct Host {
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let rows = list(self.list.clone(), |ix, _, _| {
-            div().h(px(ROW)).child(format!("row {ix}")).into_any_element()
+            div()
+                .h(px(ROW))
+                .child(format!("row {ix}"))
+                .into_any_element()
         })
         .size_full();
-        let bar = match (self.reference, self.overlay) {
-            (true, false) => gpui_base::Scrollbar::vertical(&self.list).into_any_element(),
-            (true, true) => gpui_base::Scrollbar::vertical(&self.list)
+        let bar = if self.overlay {
+            crate::Scrollbar::vertical(&self.list)
                 .viewport_from_layout()
-                .into_any_element(),
-            (false, false) => crate::Scrollbar::vertical(&self.list).into_any_element(),
-            (false, true) => crate::Scrollbar::vertical(&self.list)
-                .viewport_from_layout()
-                .into_any_element(),
+                .into_any_element()
+        } else {
+            crate::Scrollbar::vertical(&self.list).into_any_element()
         };
         let covered = self.covered.clone();
         let reached = self.reached.clone();
@@ -50,7 +49,9 @@ impl Render for Host {
             .id("host")
             .size_full()
             .relative()
-            .on_mouse_down(MouseButton::Left, move |_, _, _| reached.set(reached.get() + 1))
+            .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                reached.set(reached.get() + 1)
+            })
             .child(
                 div()
                     .absolute()
@@ -109,7 +110,6 @@ struct Rig<'a> {
 
 impl Rig<'_> {
     fn settle(&mut self) {
-        std::thread::sleep(SETTLE);
         self.vcx.executor().advance_clock(SETTLE);
         for _ in 0..8 {
             let n = self.vcx.update(|window, cx| window.simulate_next_frame(cx));
@@ -140,8 +140,9 @@ impl Rig<'_> {
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        let (covered, reached) =
-            self.host.read_with(self.vcx, |h, _| (h.covered.get(), h.reached.get()));
+        let (covered, reached) = self
+            .host
+            .read_with(self.vcx, |h, _| (h.covered.get(), h.reached.get()));
         let state = format!(
             "offset {:?} covered {covered} reached {reached}\n{quads}",
             self.list.scroll_px_offset_for_scrollbar()
@@ -192,23 +193,19 @@ impl Rig<'_> {
     }
 }
 
-fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
+fn open<'a>(w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
     cx.update(|cx| {
         cx.set_reduce_motion(w.reduce);
-        let mode = if w.dark { ColorMode::Dark } else { ColorMode::Light };
+        let mode = if w.dark {
+            ColorMode::Dark
+        } else {
+            ColorMode::Light
+        };
         let s = AppearanceSettings {
             mode,
             ..Default::default()
         };
         crate::themes::set(s, cx).detach();
-        gpui_component::Theme::set_scrollbar_mode(
-            match w.mode {
-                ScrollbarMode::Scrolling => gpui_component::scroll::ScrollbarMode::Scrolling,
-                ScrollbarMode::Hover => gpui_component::scroll::ScrollbarMode::Hover,
-                ScrollbarMode::Always => gpui_component::scroll::ScrollbarMode::Always,
-            },
-            cx,
-        );
         crate::set_scrollbar_mode(w.mode, cx);
     });
     let list = ListState::new(w.rows, ListAlignment::Top, px(1000.));
@@ -217,7 +214,6 @@ fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
         move |window, cx| {
             window.set_rem_size(crate::ActiveTheme::theme(&**cx).font_size);
             Host {
-                reference,
                 list,
                 overlay: w.overlay,
                 cover: false,
@@ -238,8 +234,8 @@ fn open<'a>(reference: bool, w: Walk, cx: &'a mut TestAppContext) -> Rig<'a> {
 }
 
 /// The main walk: wheel, hover, drag, track clicks.
-fn main_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, String)> {
-    let mut r = open(reference, w, cx);
+fn main_walk(w: Walk, cx: &mut TestAppContext) -> Vec<(String, String)> {
+    let mut r = open(w, cx);
     r.record("a first draw");
     // In Scrolling mode a hidden bar ignores the pointer; in Hover mode this reveals it.
     r.mv(r.at(PANE.y + px(SIDE - 6.)), false);
@@ -282,8 +278,8 @@ fn main_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, 
 }
 
 /// The minimum thumb, content that fits, a covered bar, Reduce Motion.
-fn edge_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, String)> {
-    let mut r = open(reference, w, cx);
+fn edge_walk(w: Walk, cx: &mut TestAppContext) -> Vec<(String, String)> {
+    let mut r = open(w, cx);
     r.wheel(ScrollDelta::Lines(point(0., -3.)));
     r.record("3 lines down");
     if r.rows * ROW as usize > SIDE as usize {
@@ -309,21 +305,21 @@ fn edge_walk(reference: bool, w: Walk, cx: &mut TestAppContext) -> Vec<(String, 
 }
 
 fn same(
-    walk: fn(bool, Walk, &mut TestAppContext) -> Vec<(String, String)>,
+    walk: fn(Walk, &mut TestAppContext) -> Vec<(String, String)>,
     w: Walk,
     cx: &mut TestAppContext,
 ) {
     crate::button_test::setup(cx);
-    let theirs = walk(true, w, cx);
-    let ours = walk(false, w, cx);
-    assert_eq!(theirs.len(), ours.len());
-    let shown = theirs.iter().filter(|(_, s)| s.lines().count() > 1).count();
+    let ours = walk(w, cx);
+    let shown = ours.iter().filter(|(_, s)| s.lines().count() > 1).count();
     if w.rows * ROW as usize > SIDE as usize {
-        assert!(shown > 0, "gpui-base's bar never drew: the walk proves nothing");
+        assert!(shown > 0, "the bar never drew: the walk proves nothing");
     }
-    for ((step, t), (_, o)) in theirs.iter().zip(&ours) {
-        assert_eq!(o, t, "{step}: ours (left) differs from gpui-base's (right)");
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (step, o) in &ours {
+        record.check(step, o);
     }
+    record.finish();
 }
 
 #[gpui::test]

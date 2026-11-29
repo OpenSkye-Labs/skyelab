@@ -8,8 +8,6 @@ pub use own::{
 
 use std::time::Duration;
 
-#[cfg(any(test, feature = "test-support"))]
-pub mod engine;
 pub mod own;
 
 #[cfg(test)]

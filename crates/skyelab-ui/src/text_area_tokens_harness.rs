@@ -1,7 +1,7 @@
 //! Own UI kit, stage 6c-1 (.agent/plans/2026-11-29-own-ui-kit-composer-6c1.md): the window the token tests type
-//! into. One multi-line field with inline tokens (the composer's mention chips), ours (`ui::TextField` over a
-//! `ui::TextInput`) or gpui-component's (`Textarea` over `TextareaState`), drawn at the app's 14 px rem at the
-//! window's top left with the same chip renderer. A parent around it counts the keys that reach it.
+//! into. One multi-line field with inline tokens (the composer's mention chips, `ui::TextField` over a
+//! `ui::TextInput`), drawn at the app's 14 px rem at the window's top left. A parent around it counts the keys that
+//! reach it.
 
 use super::text_area_harness::Passed;
 use crate::{
@@ -12,8 +12,6 @@ use gpui::{
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
     Subscription, TestAppContext, VisualTestContext, Window, div, prelude::FluentBuilder as _, px,
 };
-use gpui_component::Sizable as _;
-use gpui_component::input::{InlineToken, InlineTokenContext, InputContent, Textarea, TextareaState};
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
@@ -24,7 +22,6 @@ use std::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Engine {
     Ours,
-    Theirs,
 }
 
 /// What the renderer was told about one chip on the last frame, keyed by its start.
@@ -66,7 +63,7 @@ impl Spec {
     }
 }
 
-/// The chip both engines draw, as `composer_mentions::chip` does: an icon-sized square and the label, one line
+/// The chip the field draws, as `composer_mentions::chip` does: an icon-sized square and the label, one line
 /// high, never wider than the row. Its debug selector is `chip-<start>`.
 fn chip(start: usize, label: &str, selected: bool, line_height: Pixels, max: Pixels) -> AnyElement {
     h_flex()
@@ -87,7 +84,6 @@ fn label(text: &str) -> String {
 
 pub(super) enum Field {
     Ours(Entity<TextInput>),
-    Theirs(Entity<TextareaState>),
 }
 
 pub(super) struct Area {
@@ -124,7 +120,13 @@ impl Render for Area {
                                 available_width: t.available_width(),
                             },
                         );
-                        chip(r.start, t.token().label(), t.is_selected(), t.line_height(), t.available_width())
+                        chip(
+                            r.start,
+                            t.token().label(),
+                            t.is_selected(),
+                            t.line_height(),
+                            t.available_width(),
+                        )
                     })
                     .when_some(hook, |f, hook| {
                         f.on_paste(move |item: &ClipboardItem, _: &mut Window, _: &mut App| {
@@ -134,24 +136,6 @@ impl Render for Area {
                     })
                     .into_any_element()
             }
-            Field::Theirs(state) => Textarea::new(state)
-                .small()
-                .aria_label("Area")
-                .readonly(self.spec.read_only)
-                .token(move |t: &InlineTokenContext, _: &mut Window, _: &mut App| {
-                    let r = t.range();
-                    told.borrow_mut().insert(
-                        r.start,
-                        Told {
-                            end: r.end,
-                            selected: t.is_selected(),
-                            line_height: t.line_height(),
-                            available_width: t.available_width(),
-                        },
-                    );
-                    chip(r.start, t.token().label(), t.is_selected(), t.line_height(), t.available_width())
-                })
-                .into_any_element(),
         };
         div()
             .id("area-parent")
@@ -169,19 +153,14 @@ impl Render for Area {
 
 /// `text` with chips on `chips` as our content.
 pub(super) fn our_content(text: &str, chips: &[Chip]) -> TextContent {
-    chips.iter().map(|&(a, b)| a..b).fold(TextContent::new(text), |c, r| {
-        let t = &text[r.clone()];
-        c.with_token(r.clone(), Token::new(t).with_label(label(t)))
-            .expect("a valid chip")
-    })
-}
-
-fn their_content(text: &str, chips: &[Chip]) -> InputContent {
-    chips.iter().map(|&(a, b)| a..b).fold(InputContent::new(text.to_owned()), |c, r| {
-        let t = &text[r.clone()];
-        c.with_token(r.clone(), InlineToken::new(t.to_owned(), t.to_owned()).with_label(label(t)))
-            .expect("a valid chip")
-    })
+    chips
+        .iter()
+        .map(|&(a, b)| a..b)
+        .fold(TextContent::new(text), |c, r| {
+            let t = &text[r.clone()];
+            c.with_token(r.clone(), Token::new(t).with_label(label(t)))
+                .expect("a valid chip")
+        })
 }
 
 impl Area {
@@ -198,13 +177,6 @@ impl Area {
                     log.borrow_mut().push(e.clone());
                 });
                 (Field::Ours(input), Some(sub))
-            }
-            Engine::Theirs => {
-                let state = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 6));
-                state.update(cx, |s, cx| {
-                    s.set_value(their_content(&spec.text, &spec.chips), window, cx)
-                });
-                (Field::Theirs(state), None)
             }
         };
         Self {
@@ -234,7 +206,6 @@ pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Area>, &mut V
     vcx.run_until_parked();
     let focus = view.read_with(vcx, |a, cx| match &a.field {
         Field::Ours(i) => i.focus_handle(cx),
-        Field::Theirs(s) => s.focus_handle(cx),
     });
     vcx.update(|window, cx| window.focus(&focus, cx));
     vcx.run_until_parked();
@@ -245,14 +216,12 @@ pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Area>, &mut V
 pub(super) fn ours(view: &Entity<Area>, vcx: &mut VisualTestContext) -> Entity<TextInput> {
     view.read_with(vcx, |a, _| match &a.field {
         Field::Ours(i) => i.clone(),
-        Field::Theirs(_) => panic!("our field"),
     })
 }
 
 pub(super) fn value(view: &Entity<Area>, vcx: &mut VisualTestContext) -> String {
     view.read_with(vcx, |a, cx| match &a.field {
         Field::Ours(i) => i.read(cx).value().to_string(),
-        Field::Theirs(s) => s.read(cx).value().to_string(),
     })
 }
 
@@ -260,8 +229,12 @@ pub(super) fn value(view: &Entity<Area>, vcx: &mut VisualTestContext) -> String 
 pub(super) fn chips(view: &Entity<Area>, vcx: &mut VisualTestContext) -> Vec<Chip> {
     let pair = |r: Range<usize>| (r.start, r.end);
     view.read_with(vcx, |a, cx| match &a.field {
-        Field::Ours(i) => i.read(cx).tokens().iter().map(|s| pair(s.range())).collect(),
-        Field::Theirs(s) => s.read(cx).tokens().iter().map(|s| pair(s.range())).collect(),
+        Field::Ours(i) => i
+            .read(cx)
+            .tokens()
+            .iter()
+            .map(|s| pair(s.range()))
+            .collect(),
     })
 }
 
@@ -277,27 +250,16 @@ pub(super) fn selection(view: &Entity<Area>, vcx: &mut VisualTestContext) -> (us
                 (r.start, r.end)
             }
         }
-        Field::Theirs(s) => {
-            let s = s.read(cx);
-            let r = s.selected_range();
-            if s.is_selection_reversed() {
-                (r.end, r.start)
-            } else {
-                (r.start, r.end)
-            }
-        }
     })
 }
 
-/// Puts the caret (or a selection) at bytes `range` the way each engine's program would.
+/// Puts the caret (or a selection) at bytes `range` the way a program would.
 pub(super) fn select(view: &Entity<Area>, vcx: &mut VisualTestContext, range: Range<usize>) {
     let field = view.read_with(vcx, |a, _| match &a.field {
         Field::Ours(i) => Field::Ours(i.clone()),
-        Field::Theirs(s) => Field::Theirs(s.clone()),
     });
     vcx.update(|_, cx| match field {
         Field::Ours(i) => i.update(cx, |i, cx| i.set_selected_range(range, cx)),
-        Field::Theirs(s) => s.update(cx, |s, cx| s.set_selected_range(range, cx)),
     });
     vcx.run_until_parked();
 }
@@ -321,8 +283,8 @@ pub(super) fn pasted(view: &Entity<Area>, vcx: &mut VisualTestContext) -> Vec<Cl
     view.read_with(vcx, |a, _| a.pasted.borrow_mut().drain(..).collect())
 }
 
-/// Where the UTF-16 `range` is drawn relative to the text's origin, as the platform's input method asks either
-/// engine (theirs answers from the element origin it is given, ours in the window), to 1/100 px.
+/// Where the UTF-16 `range` is drawn relative to the text's origin, as the platform's input method asks for it
+/// (in window coordinates, moved back by the text's origin), to 1/100 px.
 pub(super) fn bounds_of(
     view: &Entity<Area>,
     vcx: &mut VisualTestContext,
@@ -331,7 +293,6 @@ pub(super) fn bounds_of(
     use gpui::EntityInputHandler as _;
     let field = view.read_with(vcx, |a, _| match &a.field {
         Field::Ours(i) => Field::Ours(i.clone()),
-        Field::Theirs(s) => Field::Theirs(s.clone()),
     });
     vcx.run_until_parked();
     let none = gpui::Bounds::default();
@@ -344,11 +305,13 @@ pub(super) fn bounds_of(
                 b.size,
             ))
         }),
-        Field::Theirs(s) => s.update(cx, |s, cx| s.bounds_for_range(range.clone(), none, window, cx)),
     });
     let r = |p: Pixels| px((f32::from(p) * 100.).round() / 100.);
     let b = b.unwrap_or_else(|| panic!("{range:?} was drawn"));
-    gpui::Bounds::new(gpui::point(r(b.left()), r(b.top())), gpui::size(r(b.size.width), r(b.size.height)))
+    gpui::Bounds::new(
+        gpui::point(r(b.left()), r(b.top())),
+        gpui::size(r(b.size.width), r(b.size.height)),
+    )
 }
 
 /// The field's box in the window.

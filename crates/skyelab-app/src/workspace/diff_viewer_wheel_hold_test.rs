@@ -1,4 +1,5 @@
-//! A drag held still while the wheel scrolls the viewer ends where the pointer now is, as gpui-base's does.
+//! A drag held still while the wheel scrolls the viewer ends where the pointer now is, as gpui-base's did (its line
+//! count is a frozen record since 8j-1).
 
 use super::changes_model::LineKind;
 use super::diff_view::Line;
@@ -20,7 +21,7 @@ fn lines() -> Vec<Line> {
         .collect()
 }
 
-fn copied_after_wheel_hold(cx: &mut TestAppContext, ours: bool) -> String {
+fn copied_after_wheel_hold(cx: &mut TestAppContext) -> String {
     cx.update(|cx| {
         gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
@@ -28,10 +29,7 @@ fn copied_after_wheel_hold(cx: &mut TestAppContext, ours: bool) -> String {
         super::diff_viewer::bind_keys(cx);
     });
     let v = cx.update(|cx| {
-        cx.new(|cx| match ours {
-            true => DiffViewer::new("/r/src/big.rs", lines(), Vec::new(), cx),
-            false => DiffViewer::reference_engine("/r/src/big.rs", lines(), Vec::new(), cx),
-        })
+        cx.new(|cx| DiffViewer::new("/r/src/big.rs", lines(), Vec::new(), cx))
     });
     let content = v.clone();
     let (_, vcx) =
@@ -83,11 +81,7 @@ fn copied_after_wheel_hold(cx: &mut TestAppContext, ours: bool) -> String {
 
 #[gpui::test]
 fn a_still_held_drag_follows_the_wheel_like_gpui_base(cx: &mut TestAppContext) {
-    let theirs = copied_after_wheel_hold(cx, false);
-    let ours = copied_after_wheel_hold(cx, true);
-    assert_eq!(
-        ours.lines().count(),
-        theirs.lines().count(),
-        "wheel under a held drag: ours copied {ours:?}, gpui-base {theirs:?}"
-    );
+    let ours = copied_after_wheel_hold(cx);
+    super::markdown_draw_test::freeze("lines copied", &ours.lines().count());
+    super::markdown_draw_test::finish_frozen();
 }

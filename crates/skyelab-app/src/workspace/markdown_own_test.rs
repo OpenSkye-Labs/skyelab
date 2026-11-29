@@ -15,11 +15,10 @@ const M: &str = "cmd";
 #[cfg(not(target_os = "macos"))]
 const M: &str = "ctrl";
 
-/// A thread view drawing replies with ours (`on`) or the engine.
-fn view(cx: &mut TestAppContext, on: bool) -> (One, &mut VisualTestContext) {
+/// A thread view drawing replies.
+fn view(cx: &mut TestAppContext) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
-    cx.update(|_, cx| crate::ui::markdown::engine::draw_timeline(cx, !on));
     (one, cx)
 }
 
@@ -62,7 +61,7 @@ fn drawn_in(cx: &mut VisualTestContext, row: &'static str) -> bool {
 
 #[gpui::test]
 fn the_code_block_copy_button_copies_its_code(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, vec![Item::Text("Run:\n\n```rust\nfn main() {}\n```\n".into())]);
     assert!(ours_drawn(cx));
     let b = cx.debug_bounds("code-copy").expect("a copy button on the block");
@@ -72,7 +71,7 @@ fn the_code_block_copy_button_copies_its_code(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_web_link_opens_in_the_browser(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, vec![Item::Text("[open the docs](https://example.com/docs)".into())]);
     assert!(ours_drawn(cx));
     let at = reply_start(cx);
@@ -82,7 +81,7 @@ fn a_web_link_opens_in_the_browser(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_script_link_opens_nothing(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, vec![Item::Text("[open the docs](javascript:alert(1))".into())]);
     assert!(ours_drawn(cx));
     let at = reply_start(cx);
@@ -93,7 +92,7 @@ fn a_script_link_opens_nothing(cx: &mut TestAppContext) {
 /// A click on plain words, outside any link, opens nothing either.
 #[gpui::test]
 fn a_click_beside_a_link_opens_nothing(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(
         &one,
         cx,
@@ -119,7 +118,7 @@ fn find_tinted(cx: &mut VisualTestContext) -> usize {
 
 #[gpui::test]
 fn find_paints_a_mark_on_each_matched_word(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, vec![Item::Text("a needle, **needle** and\n\n- needle".into())]);
     assert!(ours_drawn(cx));
     assert_eq!(find_tinted(cx), 0);
@@ -132,7 +131,7 @@ fn find_paints_a_mark_on_each_matched_word(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_streamed_reply_grows_in_place(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     let live = |text: &str| Item::Live {
         kind: DeltaKind::Text,
         text: text.into(),
@@ -150,7 +149,7 @@ fn a_streamed_reply_grows_in_place(cx: &mut TestAppContext) {
 /// does: 7b's harness opened it there).
 #[gpui::test]
 fn a_reference_link_opens_its_definition(cx: &mut TestAppContext) {
-    let (one, cx) = view(cx, true);
+    let (one, cx) = view(cx);
     show(&one, cx, vec![Item::Text("[the docs][r] first\n\n[r]: https://example.com/r\n".into())]);
     assert!(ours_drawn(cx));
     let at = reply_start(cx);

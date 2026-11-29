@@ -53,7 +53,7 @@ pub(super) fn line_top(
     let text = value(view, vcx);
     let at = line_start(&text, line);
     let u16 = |b: usize| text[..b].encode_utf16().count();
-    // Theirs answers only for the lines it laid out (those in view); ours also for the rows built around them.
+    // Only the rows in view count: the frozen reference answered only for the lines it laid out.
     let shown = box_bounds(vcx);
     bounds_of(view, vcx, u16(at)..u16(at) + 1)
         .filter(|b| b.bottom() > shown.top() && b.top() < shown.bottom())
@@ -153,10 +153,6 @@ pub(super) fn run_step(view: &Entity<Host>, vcx: &mut VisualTestContext, step: &
                     i.set_value(&text, window, cx);
                     i.set_cursor_line(0, window, cx);
                 }),
-                Field::Theirs(s) => s.update(cx, |s, cx| {
-                    s.set_value(text.clone(), window, cx);
-                    s.set_cursor_position(gpui_component::input::Position::new(0, 0), window, cx);
-                }),
             });
         }
         Step::Wait(ms) => vcx.executor().advance_clock(Duration::from_millis(*ms)),
@@ -181,9 +177,6 @@ pub(super) fn run_step(view: &Entity<Host>, vcx: &mut VisualTestContext, step: &
             vcx.update(|window, cx| match field {
                 Field::Ours(i) => i.update(cx, |i, cx| {
                     i.replace_and_mark_text_in_range(None, t, None, window, cx)
-                }),
-                Field::Theirs(s) => s.update(cx, |s, cx| {
-                    s.replace_and_mark_text_in_range(None, t, None, window, cx)
                 }),
             });
         }
@@ -216,17 +209,14 @@ pub(super) fn run(
     out
 }
 
-/// Runs `steps` in both editors and fails at the first step whose outcome differs.
+/// Runs `steps` in our editor and fails at the first step whose outcome differs from the frozen reference's.
 pub(super) fn same(cx: &mut TestAppContext, spec: Spec, steps: &[Step], watched: &[usize]) {
-    let theirs = run(cx, spec.clone(), Engine::Theirs, steps, watched);
-    let ours = run(cx, spec.clone(), Engine::Ours, steps, watched);
-    for (i, (o, t)) in ours.iter().zip(&theirs).enumerate() {
-        assert_eq!(
-            o, t,
-            "after step {i} ({:?}) of {:?} in {:?}",
-            steps[i], spec.text, spec.language
-        );
+    let ours = run(cx, spec, Engine::Ours, steps, watched);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
+    for (i, o) in ours.iter().enumerate() {
+        record.check(format!("{i} {:?}", steps[i]), format!("{o:?}"));
     }
+    record.finish();
 }
 
 /// A spec of `language` holding `text`.

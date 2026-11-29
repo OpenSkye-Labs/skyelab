@@ -13,6 +13,10 @@ mod dialog_fade_click_test;
 #[cfg(test)]
 mod dialog_focus_test;
 #[cfg(test)]
+mod window_root_keys_test;
+#[cfg(test)]
+mod window_border_test;
+#[cfg(test)]
 mod dialog_look_test;
 #[cfg(test)]
 mod dialog_selection_test;
@@ -130,8 +134,6 @@ mod text_input_undo_test;
 mod theme_font_test;
 #[cfg(test)]
 mod theme_load_test;
-#[cfg(test)]
-mod terminal_brights_parity_test;
 #[cfg(test)]
 mod theme_match_test;
 #[cfg(test)]

@@ -82,10 +82,6 @@ pub(super) struct Run {
 /// Where the last frame drew each row's code.
 #[derive(Default)]
 pub(super) struct Geometry {
-    #[cfg(test)]
-    origin: Point<Pixels>,
-    #[cfg(test)]
-    scroll: Point<Pixels>,
     pub(super) runs: Vec<Run>,
     /// The selection item the rows registered as last frame.
     pub(super) item: Option<GlobalElementId>,
@@ -93,9 +89,6 @@ pub(super) struct Geometry {
     /// How far a Page Up (or a big upward wheel turn) still has to go: it moves at most [`UP_STEP`] a frame, over rows
     /// the list has measured, or it would jump over wrapped rows it only knew by their one-row hint.
     pub(super) pending_up: Pixels,
-    /// Where the current drag's end was last over our text, for a drag that ends outside the viewer (the reference).
-    #[cfg(test)]
-    pub(super) last_cursor: Option<u64>,
     #[cfg(test)]
     pub(super) colored: std::collections::BTreeMap<usize, usize>,
 }
@@ -123,12 +116,6 @@ impl Geometry {
             None => 0,
         };
         Some(key(run.line, byte.min(run.text.len())))
-    }
-
-    /// The key for `point`, relative to the content, as gpui-base's selection asks.
-    #[cfg(test)]
-    pub(super) fn key_at(&self, point: Point<Pixels>) -> Option<u64> {
-        self.key_at_window(point + self.origin + self.scroll)
     }
 }
 
@@ -202,8 +189,6 @@ pub(super) struct Layer {
     pub(super) list: ListState,
     pub(super) row_height: Pixels,
     pub(super) keyed: selection::Keyed,
-    #[cfg(test)]
-    pub(super) reference: Option<std::rc::Rc<super::diff_viewer_reference::Reference>>,
     pub(super) geometry: Rc<RefCell<Geometry>>,
     pub(super) view: EntityId,
     pub(super) hitbox: Option<Hitbox>,
@@ -267,14 +252,6 @@ impl Element for Layer {
                 cx.notify(view);
             });
         }
-        #[cfg(test)]
-        if let Some(reference) = &self.reference {
-            let scroll = self.list.scroll_px_offset_for_scrollbar();
-            let mut geometry = self.geometry.borrow_mut();
-            (geometry.origin, geometry.scroll) = (bounds.origin, scroll);
-            drop(geometry);
-            return reference.register(hitbox, bounds, scroll, window, cx);
-        }
         let Some(id) = id else { return };
         let runs = self
             .geometry
@@ -303,10 +280,6 @@ impl Element for Layer {
         window: &mut Window,
         cx: &mut App,
     ) {
-        #[cfg(test)]
-        if let Some(reference) = &self.reference {
-            reference.update_runs(cx);
-        }
         let (geometry, view, hitbox) = (self.geometry.clone(), self.view, self.hitbox.take());
         window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
             let up = event.delta.pixel_delta(px(ROW_H)).y;

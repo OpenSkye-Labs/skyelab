@@ -1,5 +1,5 @@
-//! Stage 5b acceptance: our dock engine redraws no more than gpui-base's did. The same steps run on gpui-base's engine
-//! under gpui-component's skin and on ours, and each fixture panel counts its renders (`debug_renders`). Panels are
+//! Stage 5b acceptance: our dock engine redraws no more than gpui-base's engine under gpui-component's skin did on the
+//! same steps (their counts frozen in stage 8j-1). Each fixture panel counts its renders (`debug_renders`). Panels are
 //! drawn as cached views, so a step that doesn't change a panel or its bounds must not render it again.
 
 use super::dock_engine_parity_test::{Side, Spec, draw};
@@ -39,8 +39,8 @@ fn counts() -> Vec<u64> {
 }
 
 /// Each step's renders per panel, in `PANELS` order.
-fn run(reference: bool, cx: &mut TestAppContext) -> Vec<Vec<u64>> {
-    let mut d = draw(reference, SPEC, cx);
+fn run(cx: &mut TestAppContext) -> Vec<Vec<u64>> {
+    let mut d = draw(SPEC, cx);
     d.vcx.run_until_parked();
     counts();
     let mut out = Vec::new();
@@ -71,16 +71,12 @@ fn run(reference: bool, cx: &mut TestAppContext) -> Vec<Vec<u64>> {
 #[gpui::test]
 fn our_engine_renders_no_panel_more_than_gpui_base_did(cx: &mut TestAppContext) {
     super::super::button_test::setup(cx);
-    let theirs = run(true, cx);
-    let ours = run(false, cx);
+    let ours = run(cx);
+    // At most what gpui-base's engine rendered on the same steps (frozen in stage 8j-1, `tests/frozen/`).
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, step) in STEPS.iter().enumerate() {
         for (j, panel) in PANELS.iter().enumerate() {
-            assert!(
-                ours[i][j] <= theirs[i][j],
-                "{step:?}: {panel} rendered {} times under ours, {} under gpui-base",
-                ours[i][j],
-                theirs[i][j]
-            );
+            record.check_at_most(format!("{i} {step:?} {panel}"), ours[i][j]);
         }
     }
     // A notify of a right-dock panel and a tab select there leave every other panel's cache alone. (A clicked tab
@@ -89,4 +85,5 @@ fn our_engine_renders_no_panel_more_than_gpui_base_did(cx: &mut TestAppContext) 
     assert_eq!(ours[1], [0, 0, 1, 0], "{:?}: only B", STEPS[1]);
     assert_eq!(ours[2], [0, 0, 1, 0], "{:?}: only B", STEPS[2]);
     assert_eq!(ours[9], [0, 0, 0, 1], "{:?}: only Bottom", STEPS[9]);
+    record.finish();
 }

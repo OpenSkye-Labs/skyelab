@@ -16,7 +16,10 @@ fn only_the_rows_in_view_are_built(cx: &mut TestAppContext) {
     assert!(built(vcx).len() <= 16 * 3 + 2, "{:?}", built(vcx));
     go_to_line(&view, vcx, 7000);
     let lines = built(vcx);
-    assert!(lines.contains(&7000) && lines.len() <= 16 * 3 + 2, "{lines:?}");
+    assert!(
+        lines.contains(&7000) && lines.len() <= 16 * 3 + 2,
+        "{lines:?}"
+    );
 }
 
 #[gpui::test]

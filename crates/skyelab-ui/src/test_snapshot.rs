@@ -137,6 +137,22 @@ pub fn snapshots(window: &Window) -> Vec<ElementSnapshot> {
     })
 }
 
+/// The one drawn element below `scope` whose id is `id`. Panics when more than one matches.
+pub fn find(window: &Window, scope: &[ElementId], id: &ElementId) -> Option<ElementSnapshot> {
+    let mut found: Vec<_> = snapshots(window)
+        .into_iter()
+        .filter(|s| {
+            s.path.len() > scope.len() && s.path.starts_with(scope) && s.path.last() == Some(id)
+        })
+        .collect();
+    assert!(
+        found.len() <= 1,
+        "ambiguous ElementId {id:?}: {:?}",
+        found.iter().map(|s| &s.path).collect::<Vec<_>>()
+    );
+    found.pop()
+}
+
 /// An element registered for [`snapshots`]; it forwards everything to the element it wraps.
 pub struct Observed<E> {
     inner: E,

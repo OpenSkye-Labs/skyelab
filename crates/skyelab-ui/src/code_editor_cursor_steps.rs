@@ -171,9 +171,6 @@ pub(super) fn run_act(view: &Entity<Host>, vcx: &mut VisualTestContext, act: &Ac
                 Field::Ours(i) => i.update(cx, |i, cx| {
                     i.replace_text_in_range(Some(range.clone()), text, window, cx)
                 }),
-                Field::Theirs(s) => s.update(cx, |s, cx| {
-                    s.replace_text_in_range(Some(range.clone()), text, window, cx)
-                }),
             });
         }
         Act::Compose(mark, commit) => {
@@ -182,17 +179,11 @@ pub(super) fn run_act(view: &Entity<Host>, vcx: &mut VisualTestContext, act: &Ac
                 Field::Ours(i) => i.update(cx, |i, cx| {
                     i.replace_and_mark_text_in_range(None, mark, None, window, cx)
                 }),
-                Field::Theirs(s) => s.update(cx, |s, cx| {
-                    s.replace_and_mark_text_in_range(None, mark, None, window, cx)
-                }),
             });
             vcx.run_until_parked();
             vcx.update(|window, cx| match &field {
                 Field::Ours(i) => i.update(cx, |i, cx| {
                     i.replace_text_in_range(None, commit, window, cx)
-                }),
-                Field::Theirs(s) => s.update(cx, |s, cx| {
-                    s.replace_text_in_range(None, commit, window, cx)
                 }),
             });
         }

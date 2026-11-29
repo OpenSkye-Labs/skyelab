@@ -1,7 +1,6 @@
 //! Own UI kit, stage 6b (.agent/plans/2026-11-29-own-ui-kit-text-areas-6b.md): the window the text area acceptance
-//! tests type into. One multi-line field, ours (`ui::TextField` over a `ui::TextInput` with `auto_grow`) or today's
-//! (gpui-component's `Textarea`), drawn at the app's 14 px rem at the window's top left, so the same window point
-//! means the same place in both. A parent around it counts the keys and wheel turns that reach it.
+//! tests type into. One multi-line field (`ui::TextField` over a `ui::TextInput` with `auto_grow`), drawn at the app's
+//! 14 px rem at the window's top left. A parent around it counts the keys and wheel turns that reach it.
 
 use crate::{self as ui, Size, TextField, TextInput, TextInputEvent};
 use gpui::{
@@ -9,8 +8,6 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Pixels, Render,
     Styled as _, Subscription, TestAppContext, VisualTestContext, Window, div, point, px,
 };
-use gpui_component::Sizable as _;
-use gpui_component::input::{Textarea, TextareaState};
 use std::{
     cell::{Cell, RefCell},
     ops::Range,
@@ -23,7 +20,6 @@ gpui::actions!(text_area_harness, [Passed]);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Engine {
     Ours,
-    Theirs,
 }
 
 #[derive(Clone, Debug)]
@@ -58,7 +54,6 @@ impl Spec {
 
 pub(super) enum Field {
     Ours(Entity<TextInput>),
-    Theirs(Entity<TextareaState>),
 }
 
 pub(super) struct Area {
@@ -85,16 +80,6 @@ impl Render for Area {
                     f.small().into_any_element()
                 } else {
                     f.with_size(Size::Md).into_any_element()
-                }
-            }
-            Field::Theirs(state) => {
-                let t = Textarea::new(state)
-                    .aria_label(self.spec.label)
-                    .disabled(self.spec.disabled);
-                if self.spec.small {
-                    t.small().into_any_element()
-                } else {
-                    t.into_any_element()
                 }
             }
         };
@@ -131,16 +116,6 @@ impl Area {
                     log.borrow_mut().push(e.clone());
                 });
                 (Field::Ours(input), Some(sub))
-            }
-            Engine::Theirs => {
-                let state = cx.new(|cx| {
-                    TextareaState::new(window, cx)
-                        .auto_grow(min, max)
-                        .submit_on_enter(spec.submit)
-                        .placeholder(spec.placeholder)
-                });
-                state.update(cx, |s, cx| s.set_value(spec.text.clone(), window, cx));
-                (Field::Theirs(state), None)
             }
         };
         Self {
@@ -185,7 +160,6 @@ pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Area>, &mut V
     vcx.run_until_parked();
     let focus = view.read_with(vcx, |a, cx| match &a.field {
         Field::Ours(i) => i.focus_handle(cx),
-        Field::Theirs(s) => s.focus_handle(cx),
     });
     vcx.update(|window, cx| window.focus(&focus, cx));
     vcx.run_until_parked();
@@ -196,14 +170,12 @@ pub(super) fn open(cx: &mut TestAppContext, spec: Spec) -> (Entity<Area>, &mut V
 pub(super) fn ours(view: &Entity<Area>, vcx: &mut VisualTestContext) -> Entity<TextInput> {
     view.read_with(vcx, |a, _| match &a.field {
         Field::Ours(i) => i.clone(),
-        Field::Theirs(_) => panic!("our field"),
     })
 }
 
 pub(super) fn value(view: &Entity<Area>, vcx: &mut VisualTestContext) -> String {
     view.read_with(vcx, |a, cx| match &a.field {
         Field::Ours(i) => i.read(cx).value().to_string(),
-        Field::Theirs(s) => s.read(cx).value().to_string(),
     })
 }
 
@@ -214,15 +186,6 @@ pub(super) fn selection(view: &Entity<Area>, vcx: &mut VisualTestContext) -> (us
             let i = i.read(cx);
             let r = i.selected_range();
             if i.cursor() == r.start {
-                (r.end, r.start)
-            } else {
-                (r.start, r.end)
-            }
-        }
-        Field::Theirs(s) => {
-            let s = s.read(cx);
-            let r = s.selected_range();
-            if s.is_selection_reversed() {
                 (r.end, r.start)
             } else {
                 (r.start, r.end)
@@ -245,8 +208,8 @@ pub(super) fn box_bounds(vcx: &mut VisualTestContext) -> Bounds<Pixels> {
     vcx.debug_bounds("area-field").expect("the field is drawn")
 }
 
-/// Where the UTF-16 `range` is drawn, relative to the text's origin, as the platform's input method asks either
-/// engine: theirs answers from the element bounds it is given (here the origin), ours in window coordinates.
+/// Where the UTF-16 `range` is drawn, relative to the text's origin, as the platform's input method asks for it (in
+/// window coordinates, moved back by the text's origin).
 pub(super) fn bounds_of(
     view: &Entity<Area>,
     vcx: &mut VisualTestContext,
@@ -254,7 +217,6 @@ pub(super) fn bounds_of(
 ) -> Bounds<Pixels> {
     let field = view.read_with(vcx, |a, _| match &a.field {
         Field::Ours(i) => Field::Ours(i.clone()),
-        Field::Theirs(s) => Field::Theirs(s.clone()),
     });
     vcx.run_until_parked();
     let none = Bounds::default();
@@ -267,9 +229,6 @@ pub(super) fn bounds_of(
                 b.size,
             ))
         }),
-        Field::Theirs(s) => s.update(cx, |s, cx| {
-            s.bounds_for_range(range.clone(), none, window, cx)
-        }),
     });
     // To 1/100 px: ours is measured in the window and moved back by the text's origin.
     let r = |p: Pixels| px((f32::from(p) * 100.).round() / 100.);
@@ -281,7 +240,7 @@ pub(super) fn bounds_of(
 }
 
 /// The window point `at` (relative to the text's origin) of a field drawn by `view`: the box plus its border and
-/// padding (1 px, then 8 by 2 small or 10 by 8 default, gpui-component's textarea insets).
+/// padding (1 px, then 8 by 2 small or 10 by 8 default).
 pub(super) fn window_point(
     view: &Entity<Area>,
     vcx: &mut VisualTestContext,
@@ -318,7 +277,7 @@ pub(super) fn word(k: &str) -> String {
 }
 
 /// To the text's start or end: `cmd-up`/`cmd-down` on macOS, `ctrl-home`/`ctrl-end` elsewhere.
-/// Redo: gpui-base binds only cmd-shift-z on macOS and only ctrl-y elsewhere (ours takes ctrl-shift-z there too).
+/// Redo as the tests spell it: cmd-shift-z on macOS, ctrl-y elsewhere (ours takes ctrl-shift-z there too).
 pub(super) fn redo() -> &'static str {
     if cfg!(target_os = "macos") {
         "cmd-shift-z"

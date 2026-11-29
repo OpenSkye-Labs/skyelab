@@ -3,7 +3,7 @@
 //! the preview steps forward and back with wrap-around, matches that follow edits made while the search is open (a
 //! letter typed before the first match, one deleted inside a match), and nothing once cleared.
 
-use super::code_editor_harness::{Engine, Spec, cmd, open, ours, selection, theirs};
+use super::code_editor_harness::{Engine, Spec, cmd, open, ours, selection};
 use super::text_area_harness::to_start;
 use gpui::{TestAppContext, VisualTestContext};
 use std::ops::Range;
@@ -30,12 +30,6 @@ fn look(
         Engine::Ours => ours(view, vcx).read_with(vcx, |i, _| {
             (i.search_matches().to_vec(), i.search_current())
         }),
-        Engine::Theirs => theirs(view, vcx).read_with(vcx, |s, _| {
-            let m = &s.search_session().matcher;
-            let ranges = m.matched_ranges().to_vec();
-            let current = (!ranges.is_empty()).then(|| m.current_match_index());
-            (ranges, current)
-        }),
     }
 }
 
@@ -45,12 +39,6 @@ fn run(cx: &mut TestAppContext, engine: Engine, query: &str, ops: &[Op]) -> Seen
     // As the preview asks: the query, then back and forth so the match it started at is current and shown.
     match engine {
         Engine::Ours => ours(&view, vcx).update(vcx, |i, cx| i.set_search(query, cx)),
-        Engine::Theirs => theirs(&view, vcx).update(vcx, |s, cx| {
-            s.set_search_query(query, true, cx);
-            if s.previous_search_match(cx).is_some() {
-                s.next_search_match(cx);
-            }
-        }),
     }
     vcx.run_until_parked();
     let (m, c) = look(&view, vcx, engine);
@@ -70,12 +58,6 @@ fn run(cx: &mut TestAppContext, engine: Engine, query: &str, ops: &[Op]) -> Seen
         };
         match engine {
             Engine::Ours => ours(&view, vcx).update(vcx, |i, cx| i.search_step(forward, cx)),
-            Engine::Theirs => theirs(&view, vcx).update(vcx, |s, cx| {
-                match forward {
-                    true => s.next_search_match(cx),
-                    false => s.previous_search_match(cx),
-                };
-            }),
         }
         vcx.run_until_parked();
         let (m, c) = look(&view, vcx, engine);
@@ -102,9 +84,9 @@ fn matches_and_steps_are_theirs(cx: &mut TestAppContext) {
         Step(false),
     ];
     for query in ["alpha", "ALPHA", "école", "let", "zzz"] {
-        let theirs = run(cx, Engine::Theirs, query, &ops);
         let ours = run(cx, Engine::Ours, query, &ops);
-        assert_eq!(ours, theirs, "query {query:?}");
+        crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+            .check("theirs", format!("{ours:?}"));
     }
 }
 

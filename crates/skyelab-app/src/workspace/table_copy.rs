@@ -51,22 +51,6 @@ use crate::ui::h_flex;
 use gpui::{App, ClipboardItem, IntoElement, ParentElement as _, Styled as _, Window};
 use std::sync::Mutex;
 
-/// [`actions`] for gpui-base's engine, which the tests compare ours with; its table data has the same fields.
-#[cfg(test)]
-pub(super) fn actions_engine(
-    t: &crate::ui::markdown::engine::TableData,
-    window: &mut Window,
-    cx: &mut App,
-) -> gpui::AnyElement {
-    let data = TableData {
-        headers: t.headers.clone(),
-        rows: t.rows.clone(),
-        markdown: t.markdown.clone(),
-        span: t.span.clone(),
-    };
-    actions(&data, window, cx)
-}
-
 /// The table's actions row: one copy button, right-aligned, whose menu picks the format.
 pub(super) fn actions(t: &TableData, _: &mut Window, _: &mut App) -> gpui::AnyElement {
     let t = t.clone();

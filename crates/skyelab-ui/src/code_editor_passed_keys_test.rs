@@ -37,14 +37,14 @@ fn reached(cx: &mut TestAppContext, engine: Engine, read_only: bool) -> Vec<(Str
 
 #[gpui::test]
 fn editable_editor_passes_the_same_keys(cx: &mut TestAppContext) {
-    let theirs = reached(cx, Engine::Theirs, false);
     let ours = reached(cx, Engine::Ours, false);
-    assert_eq!(ours, theirs);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{ours:?}"));
 }
 
 #[gpui::test]
 fn read_only_editor_passes_the_same_keys(cx: &mut TestAppContext) {
-    let theirs = reached(cx, Engine::Theirs, true);
     let ours = reached(cx, Engine::Ours, true);
-    assert_eq!(ours, theirs);
+    crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"))
+        .check("theirs", format!("{ours:?}"));
 }

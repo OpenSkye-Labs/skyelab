@@ -1,12 +1,11 @@
 //! Own UI kit, stage 6a: the keys a field leaves to what is around it (a picker's arrows, a dialog's Enter, the
-//! palette's Backspace, the window's copy) are the ones gpui-component's field left.
+//! palette's Backspace, the window's copy) are the ones the reference field left (frozen in `tests/frozen/`, stage 8j).
 
 use super::{TextField, TextInput};
 use gpui::{
     AnyElement, AppContext as _, Context, Focusable as _, InteractiveElement as _, IntoElement,
     KeyBinding, ParentElement as _, Render, Styled as _, TestAppContext, Window, div, px,
 };
-use gpui_component::input::{Input, InputState};
 use std::{cell::Cell, rc::Rc};
 
 gpui::actions!(text_input_passed_keys_test, [Passed]);
@@ -50,7 +49,7 @@ fn keys() -> Vec<String> {
 }
 
 /// Which of `keys()` reach the parent's binding, pressed in a field holding `text` with the caret `at`.
-fn passed(cx: &mut TestAppContext, ours: bool, text: &'static str, at: At) -> Vec<&'static str> {
+fn passed(cx: &mut TestAppContext, text: &'static str, at: At) -> Vec<&'static str> {
     let mut out = Vec::new();
     for key in keys() {
         let key: &'static str = Box::leak(key.into_boxed_str());
@@ -59,21 +58,10 @@ fn passed(cx: &mut TestAppContext, ours: bool, text: &'static str, at: At) -> Ve
         let binding = KeyBinding::new(key, Passed, Some("KeyParent"));
         cx.update(|cx| cx.bind_keys([binding]));
         let (_, vcx) = cx.add_window_view(move |window, cx| {
-            let (field, focus): (Box<dyn Fn() -> AnyElement>, _) = if ours {
-                let state = cx.new(|cx| TextInput::new(window, cx).default_value(text));
-                let focus = state.focus_handle(cx);
-                (
-                    Box::new(move || TextField::new(&state).into_any_element()),
-                    focus,
-                )
-            } else {
-                let state = cx.new(|cx| InputState::new(window, cx).default_value(text));
-                let focus = state.focus_handle(cx);
-                (
-                    Box::new(move || Input::new(&state).into_any_element()),
-                    focus,
-                )
-            };
+            let state = cx.new(|cx| TextInput::new(window, cx).default_value(text));
+            let focus = state.focus_handle(cx);
+            let field: Box<dyn Fn() -> AnyElement> =
+                Box::new(move || TextField::new(&state).into_any_element());
             window.focus(&focus, cx);
             Page {
                 field,
@@ -103,15 +91,16 @@ fn passed(cx: &mut TestAppContext, ours: bool, text: &'static str, at: At) -> Ve
 #[gpui::test]
 fn the_keys_left_to_the_parent_are_theirs(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
+    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (text, at) in [
         ("", At::Start),
         ("abc", At::Start),
         ("abc", At::End),
         ("abc", At::All),
     ] {
-        let theirs = passed(cx, false, text, at);
-        let ours = passed(cx, true, text, at);
-        assert!(theirs.contains(&"escape"), "the probe sees passed keys");
-        assert_eq!(ours, theirs, "text {text:?}, caret {at:?}");
+        let ours = passed(cx, text, at);
+        assert!(ours.contains(&"escape"), "the probe sees passed keys");
+        record.check(format!("text {text:?}, caret {at:?}"), format!("{ours:?}"));
     }
+    record.finish();
 }

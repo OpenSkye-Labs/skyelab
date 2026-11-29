@@ -145,5 +145,8 @@ fn a_paste_at_several_cursors_inserts_at_most_the_cap_in_all(cx: &mut TestAppCon
     vcx.run_until_parked();
     let added = value(&view, vcx).len() - 6;
     assert!(added <= MAX_CODE_INSERT, "{added} bytes added");
-    assert!(added + 3 > MAX_CODE_INSERT, "each cursor got its share: {added} bytes added");
+    assert!(
+        added + 3 > MAX_CODE_INSERT,
+        "each cursor got its share: {added} bytes added"
+    );
 }
