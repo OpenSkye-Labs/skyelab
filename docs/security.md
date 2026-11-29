@@ -169,6 +169,9 @@
   certificate against the exact MagicDNS name it dialled, and the desktop app also asks its own Tailscale who it
   dialled: only your own untagged devices, and the same Tailscale node it saw for that name before. The phone
   remembers the node too, but only from what the machine says about itself (it has no Tailscale CLI to ask).
+- **Apps outside SkyeLab.** `skyelab mcp --client <id>` lets an outside app's agent on this machine start and drive
+  threads for the one account the user connected it for, after the user allowed it, over SkyeLab's private socket or
+  user-only pipe (never a port). Checks and known limits: [security-outside-apps.md](security-outside-apps.md).
 
 The full rules are in [docs/remote.md](remote.md) and [docs/decisions.md](decisions.md).
 

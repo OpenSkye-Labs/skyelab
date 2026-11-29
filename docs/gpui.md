@@ -161,6 +161,14 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
     (`gpui-base input/base/state.rs`), not `cmd(…)` by analogy: off macOS gpui-base redoes on `ctrl-y` only (ours
     also on `ctrl-shift-z`), and goes to the text's ends on `ctrl-home`/`ctrl-end` (`cmd-up` became `ctrl-up`,
     bound by neither, so the test compared two no-ops). Use the harness's `redo()`, `to_start()`, `to_end()`.
+- A test thread that blocks on an answer the app's UI thread must give (a socket client waiting for a reply that
+  goes through `OrchCall`) deadlocks: the test thread is the UI thread. Poll with a short read timeout and
+  `cx.run_until_parked()` between tries (`outside_harness.rs` `call_in`), and block only from a spawned thread.
+- For the same reason a blocking gate inside a `background_spawn` task deadlocks the test; to land something between
+  two steps, run it from a `#[cfg(test)]` hook at that spot (`outside_mcp::BEFORE_SAVE`).
+- `ui::open_dialog` needs a window built with `ui::window_root` (it panics in debug otherwise): a test whose flow
+  opens a dialog builds its window as real ones are (`cx.add_window` + `CachedWorkspace` + `window_root`), and focuses
+  the workspace so `dispatch_action` reaches it.
 - Visual or behavior check of the real app: `/loop-verify-ui`.
 
 ## Platform notes
