@@ -4,24 +4,21 @@ Part of [docs/gpui.md](../gpui.md).
 
 - App code reads and changes the window's one text selection through `ui::selection` (`clear`, `selected_text`,
   `suppress`, `.keep_selection(id)`), never gpui-base's names (`kit_boundaries_test`, row `8g selection`). Plain
-  selectable text is `ui::selection::SelectableText`. Agent replies (markdown) register with `ui::selection` since
-  7d-2 (`selection::register`, one item of many runs with a copy function; kit-markdown.md). Until 8g-2 these still
-  use gpui-base's selection, so the facade acts on both: `diff_viewer.rs`, `diff_viewer_select.rs`, the facade's own
-  gpui-base calls in `ui/selection.rs`, and the test fixtures `dialog_test.rs`, `selection_rig.rs`,
-  `diff_viewer_drag_out_test.rs`, `selection_parity_test.rs`, `selection_their_suppress_test.rs`. With a reply on
-  screen, a drag from the diff viewer's blank space selects timeline text (known limit until 8g-2). There is no
-  event for a pointer selection changing. To
+  selectable text is `ui::selection::SelectableText`. Agent replies (markdown) register as one item of many runs with
+  a copy function (`selection::register`, 7d-2; kit-markdown.md), and the diff viewer's virtualized rows as one keyed
+  item (`selection::register_keyed`, 8g-2; lists.md). Since 8g-2 production has one selection engine: nothing
+  registers with gpui-base's, which gpui-component's `Root` still draws (until 8j) and which then selects nothing.
+  Only test references name it (`diff_viewer_reference.rs`, `selection_rig.rs`, the markdown engine's parity tests).
+  There is no event for a pointer selection changing. To
   act on a selection (Quote), listen for the mouse-up on the container with `capture_any_mouse_up` and read
   `selection::selected_text` in `cx.defer_in`: by then the drag has ended, and a click on your button has already run.
 - A button that acts on the selection gets `.keep_selection(id)` (`KeepSelection`), or pressing it clears the
   selection first. A control's mouse-down calls `selection::suppress` so its press starts no selection (`ui::Button`
   and `ui::TextInput` do). Float it with `deferred(anchored().position(window_point))`: the mouse event's position is
   already in window coordinates. `simulate_mouse_down/move/up` over a `TextView` makes a real selection in tests.
-- Two window-wide mouse engines side by side (ours and gpui-base's selection): GPUI runs capture listeners in paint
-  order and bubble listeners in reverse, and gpui-component's `Root` paints its `TextSelectionLayer` before our
-  `WindowRoot`, so our bubble listener runs before theirs. gpui-base starts a selection from any press, snapping to
-  its nearest text: a press ours takes must call `GlobalState::suppress_text_selection` (and clear theirs) in our
-  bubble listener, or a drag from our text across theirs selects in both (`selection_cross_drag_test`).
+- A press on our text, or anywhere while ours holds text this frame, starts ours. A parity test that draws
+  gpui-base's text (the reference) draws it in a window of its own, and reads and clears it with gpui-base's own
+  calls: the facade no longer reaches it, so a test reading the reference through `ui::selection` passes vacuously.
 - Cmd-C reaches a selection's copy only along the focused element's dispatch path, and with nothing focused keys
   reach only the window's outermost node. `WindowRoot` puts its `SkyeSelection` key context on its root div (an
   ancestor of every focused node) and tracks the selection's focus on a zero-size child; a press that starts ours

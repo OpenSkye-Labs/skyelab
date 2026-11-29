@@ -2,13 +2,14 @@
 
 Part of [docs/gpui.md](../gpui.md).
 
-- **Selecting text across virtualized rows** (gpui-base's engine until 8g-2 moves the diff viewer onto
-  `ui::selection`): one `gpui_base::TextSelectionHandle` for the whole list, registered each
-  frame by an element around it (`diff_viewer_select.rs`). Resolve points to content keys (line, byte) and copy from
-  the keys (`copy_with`), so the selection outlives rows that scroll away. `update_runs` paints nothing: draw the
-  selected ranges as highlights yourself, and test them with `window.painted_quads()`. Copy is dispatched from the
-  focus, so `focus_with` must focus the view; and the window root's copy **trims** the text, so code (a first
-  line's indent) needs its own copy action in the view's key context.
+- **Selecting text across virtualized rows** (`ui::selection`, 8g-2): the whole list is one keyed item, registered
+  each frame by an element around it (`diff_viewer_select.rs`, `selection::register_keyed`) with the rows drawn now
+  as its runs. Its `Keyed::resolve` turns a window point into a content key (line, byte) from those rows, and each
+  end keeps the key it resolved to when it was set, so the selection outlives rows that scroll away; `Keyed::copy`
+  reads from the keys over every row. The item paints nothing: draw `selection::keys_of` as highlights yourself, and
+  test them with `window.painted_quads()`. A press in the list takes the focus through its own `track_focus`, so its
+  Copy runs; the window root's copy **trims** the text, so code (a first line's indent) needs its own copy action in
+  the view's key context.
 - **`list` forgets every row height at a new width**, hints from `with_uniform_item_height` too, its first layout
   included; the wheel and the scrollbar then stop at the last row measured. Give the hint again after the list's
   prepaint whenever its width changed, and test with one big wheel event, also after `simulate_resize`.
