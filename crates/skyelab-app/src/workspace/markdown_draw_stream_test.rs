@@ -82,7 +82,6 @@ fn the_fake_stream_reply_streams_the_same(cx: &mut TestAppContext) {
         .expect("the recorded deltas");
     let pieces: Vec<&str> = deltas.split('\u{1e}').collect();
     assert_eq!(pieces.len(), 1500, "the recorded deltas");
-    assert!(super::markdown_draw_test::drawable(&deltas.replace('\u{1e}', "")), "7d-1a draws all of it");
     let (view, cx) = window(cx, "", true, 640.);
     let theirs = stream(&view, &pieces, 8, false, cx);
     let ours = stream(&view, &pieces, 8, true, cx);

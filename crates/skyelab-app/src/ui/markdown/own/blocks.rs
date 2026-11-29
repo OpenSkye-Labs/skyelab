@@ -14,10 +14,13 @@ use std::ops::Range;
 
 pub(super) use super::paragraph::HighlightCache;
 
-/// A leaf of the rendered text: a paragraph's, heading's or code block's text, keyed by its block's source start,
-/// and where it starts in the rendered text.
+/// A leaf's key, as the engine keys it: its block's source start and 0, or a table's start and its cell's ordinal + 1.
+pub(super) type Key = (usize, usize);
+
+/// A leaf of the rendered text: a paragraph's, heading's, code block's or table cell's text, by [`Key`], and where
+/// it starts in the rendered text.
 pub(super) struct Leaf {
-    pub key: usize,
+    pub key: Key,
     pub start: usize,
     pub text: String,
 }
@@ -27,7 +30,7 @@ pub(super) struct Leaf {
 pub(super) fn leaves(blocks: &[Block]) -> Vec<Leaf> {
     fn walk(block: &Block, at: &mut usize, out: &mut Vec<Leaf>) {
         let start = *at;
-        let leaf = |key: Option<usize>, text: String, at: &mut usize, out: &mut Vec<Leaf>| {
+        let leaf = |key: Option<Key>, text: String, at: &mut usize, out: &mut Vec<Leaf>| {
             if let Some(key) = key {
                 out.push(Leaf {
                     key,
@@ -38,22 +41,28 @@ pub(super) fn leaves(blocks: &[Block]) -> Vec<Leaf> {
             *at += text.len();
         };
         match block {
-            Block::Quote { children, .. } => children.iter().for_each(|c| walk(c, at, out)),
+            Block::Quote { children, .. } | Block::Html { children, .. } => {
+                children.iter().for_each(|c| walk(c, at, out))
+            }
             Block::List {
                 items: children, ..
             }
             | Block::Item { children, .. } => {
                 return children.iter().for_each(|c| walk(c, at, out));
             }
-            Block::Paragraph(p) => leaf(p.span.as_ref().map(|s| s.start), p.text(), at, out),
-            Block::Heading { text, span, .. } => {
-                leaf(span.as_ref().map(|s| s.start), text.text(), at, out)
-            }
-            Block::Code(c) => leaf(c.span.as_ref().map(|s| s.start), c.code.clone(), at, out),
+            Block::Paragraph(p) => leaf(block_key(&p.span), p.text(), at, out),
+            Block::Heading { text, span, .. } => leaf(block_key(span), text.text(), at, out),
+            Block::Code(c) => leaf(block_key(&c.span), c.code.clone(), at, out),
             Block::Table(t) => {
+                let mut ordinal = 0;
                 for row in t.rows.iter().filter(|r| !r.is_empty()) {
-                    let cells: Vec<String> = row.iter().map(|c| c.text()).collect();
-                    *at += cells.join(" ").len() + 1;
+                    for (i, cell) in row.iter().enumerate() {
+                        *at += usize::from(i > 0);
+                        ordinal += 1;
+                        let key = t.span.as_ref().map(|s| (s.start, ordinal));
+                        leaf(key, cell.text(), at, out);
+                    }
+                    *at += 1;
                 }
             }
             Block::Custom(c) => *at += c.text.len(),
@@ -68,6 +77,11 @@ pub(super) fn leaves(blocks: &[Block]) -> Vec<Leaf> {
         walk(block, &mut at, &mut out);
     }
     out
+}
+
+/// The key of a block's own leaf.
+pub(super) fn block_key(span: &Option<Range<usize>>) -> Option<Key> {
+    span.as_ref().map(|s| (s.start, 0))
 }
 
 /// The kind of the visible block before one, as far as the gaps of headings and rules care.
@@ -129,11 +143,13 @@ pub(super) struct Draw<'a> {
     pub body: Pixels,
     pub rem: Pixels,
     /// Each leaf's start in the rendered text, by its key.
-    pub leaves: &'a HashMap<usize, usize>,
+    pub leaves: &'a HashMap<Key, usize>,
     pub marks: &'a [(Range<usize>, Hsla)],
-    pub fades: &'a HashMap<usize, Vec<(Range<usize>, f32)>>,
+    pub fades: &'a HashMap<Key, Vec<(Range<usize>, f32)>>,
     pub highlights: &'a std::cell::RefCell<HighlightCache>,
     pub images: &'a std::cell::RefCell<super::image::ImageCache>,
+    /// How many leaves without a span (HTML children) this frame has drawn: their element ids.
+    pub spanless: std::cell::Cell<usize>,
 }
 
 /// `block` with `gap` below it; a block with none is returned as it is.
@@ -195,10 +211,7 @@ impl Draw<'_> {
     ) -> AnyElement {
         let mb = self.gap(&opts);
         match block {
-            Block::Paragraph(p) => gapped(
-                self.paragraph(p, p.span.as_ref().map(|s| s.start), window, cx),
-                mb,
-            ),
+            Block::Paragraph(p) => gapped(self.paragraph(p, block_key(&p.span), window, cx), mb),
             Block::Heading { level, text, span } => {
                 let (_, line_height, section_gap) = heading_metrics(*level);
                 let size = self.heading_size(*level);
@@ -226,7 +239,7 @@ impl Draw<'_> {
                     .line_height(relative(line_height))
                     .font_weight(FontWeight::SEMIBOLD)
                     .when(*level >= 6, |d| d.text_color(self.style.muted))
-                    .child(self.paragraph(text, span.as_ref().map(|s| s.start), window, cx))
+                    .child(self.paragraph(text, block_key(span), window, cx))
                     .into_any_element()
             }
             Block::Quote { children, .. } => {
@@ -277,7 +290,7 @@ impl Draw<'_> {
                 };
                 div().pb(mb).child(inner).into_any_element()
             }
-            Block::Table(table) => self.table_plainly(table, mb, window, cx),
+            Block::Table(table) => self.table(table, &opts, window, cx),
             Block::Rule { .. } => {
                 let space = self.rule_space();
                 let top = if opts.is_first || opts.depth > 0 {
@@ -296,53 +309,28 @@ impl Draw<'_> {
                     .child(div().bg(self.style.border).h(px(1.)))
                     .into_any_element()
             }
+            // As the engine's nested root: each child stands where the container stands until it shows a block of
+            // its own.
+            Block::Html { children, .. } => div()
+                .children(children.iter().enumerate().map(|(ix, child)| {
+                    let (is_first, prev) = match flow(children, ix) {
+                        (true, _) => (opts.is_first, opts.prev),
+                        (false, prev) => (false, prev),
+                    };
+                    let opts = Opts {
+                        ix,
+                        is_first,
+                        prev,
+                        is_last: opts.is_last && ix + 1 == children.len(),
+                        ..opts
+                    };
+                    self.block(child, opts, window, cx)
+                }))
+                .into_any_element(),
             Block::Item { .. }
             | Block::Break { .. }
             | Block::Definition { .. }
-            | Block::Html { .. }
             | Block::Unknown => div().into_any_element(),
         }
-    }
-
-    /// shortcut: a table draws as its rows of cell text, with the table actions, until 7d-1c draws it as the engine.
-    fn table_plainly(
-        &self,
-        table: &skyelab_core::markdown::Table,
-        mb: Rems,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
-        let rows: Vec<AnyElement> = table
-            .rows
-            .iter()
-            .map(|row| {
-                let cells: Vec<AnyElement> = row
-                    .iter()
-                    .map(|cell| {
-                        div()
-                            .flex_1()
-                            .child(self.paragraph(cell, None, window, cx))
-                            .into_any_element()
-                    })
-                    .collect();
-                div()
-                    .flex()
-                    .flex_row()
-                    .gap_3()
-                    .children(cells)
-                    .into_any_element()
-            })
-            .collect();
-        let actions = self
-            .hooks
-            .table_actions
-            .as_ref()
-            .map(|f| f(&table.data(), window, cx));
-        div()
-            .pb(mb)
-            .w_full()
-            .children(rows)
-            .children(actions)
-            .into_any_element()
     }
 }

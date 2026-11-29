@@ -57,16 +57,14 @@ Part of [kit.md](kit.md).
   `SKYELAB_VERIFY_MARKDOWN=own` (`own::set_on` in tests); it names nothing from gpui-base or gpui-component.
 - 7d-1a draws paragraphs and inline marks, headings, lists and task boxes, quotes, rules, code blocks (our
   highlighter, cached per block content), custom blocks, find marks and the fade; 7d-1b adds the inline flow (below).
-  Tables draw as plain rows until 7d-1c; selection and copy wait for 7d-2. The model converts HTML since 7e (below),
-  but the drawing draws nothing for a `Block::Html` yet (its `children` wait for 7d-1c), so the `html-*.md` files
-  stay out of its corpus; 7d-2 makes ours the only engine.
+  7d-1c-1 adds tables and HTML blocks (below); selection and copy wait for 7d-2, which makes ours the only engine.
 - The state is an entity that renders itself (only its own notifies redraw it), counted as `MarkdownOwn` in
   `SKYELAB_DEBUG_RENDERS`. Appends parse in the background from the last top-level block; a replace of 4 KB or less
   parses at once. A parse takes the text there when it starts, so appends queued meanwhile are parsed together.
 - Parity tests (`workspace/markdown_draw_test.rs`, `markdown_draw_stream_test.rs`) draw the engine and ours in one
   window and compare quads, underlines and copy buttons; a one-character find mark on every character reads where
-  each glyph lands (a test window exposes no glyphs). The corpus is 7c's, less the documents 7d-1a can't draw yet,
-  named in `SKIPPED` (after 7d-1b: the five with a table); a later stage shrinks that list.
+  each glyph lands (a test window exposes no glyphs). The corpus is all of it, 7c's and the `html-*.md` files, since
+  7d-1c-1; a quad's string carries its content mask (clipping counts), and the buttons are "Copy code" and "Copy table".
 - A test window sets no text color, so text around a text view is GPUI's default black. With
   `inherit_text_color`, the engine takes that for an inverted surface in a dark theme and recolors code backgrounds
   and links: a harness drawing markdown sets the theme's foreground, as the timeline does.
@@ -130,3 +128,28 @@ Part of [kit.md](kit.md).
 - `markdown_html_parity_test.rs` compares the `html-*.md` corpus with gpui-base whole and streamed (files up to 1 KB
   in 1-byte chunks, so every tag is cut at every byte); 7c's parity tests skip those files by name. Converted HTML tables have no span, so the harness
   tells them apart by content, and the corpus must not repeat one.
+
+## Markdown tables and HTML blocks (7d-1c-1) (`own/table.rs`, `own/blocks.rs`)
+
+- A table draws as gpui-base's non-scrolling table (our skin sets no `overflow_x`): text at 14/15 of the body; each
+  column at least 48 px, else its widest cell line (each line trimmed and shaped in its runs, inline code at 0.875
+  with 4 px insets each side; a cell holding an image measured by the inline flow, unwrapped) plus 24 px padding and
+  a 1 px divider for all but the last; its floor `min(width, 4 rem)`; both less the divider and rounded up to device
+  pixels. Each row is a flex row of cells (grow 1e6, min and max from the floor and width, `px_3`, `py 7px`, content
+  centered or end-aligned for those alignments) and slack (grow by the column's share, placed by its alignment,
+  carrying the divider), so narrow columns fit and the widest share the rest. The frame is on `popover` (the
+  engine's `surface`) with the border and the theme radius; the header row on `table_head`/`table_head_foreground`,
+  rounded inside the frame's 1 px border; body rows hover in `table_hover`; the actions hook sits below with `mt_1`.
+- Cell leaves are keyed `(table start, ordinal + 1)` (`blocks::Key`, as the engine's `TextLeafKey`), so find marks
+  and the fade reach cells and a streamed row fades alone. Every other leaf is `(block start, 0)`.
+- An HTML block draws its `children` as the engine's nested root: each child takes the container's place in the
+  flow until it shows a block of its own. HTML children have no source span, so neither engine paints find marks or
+  fades in them (find counts matches it doesn't show: fix after 7d-2); their paragraphs' element ids are their
+  address in the parse. A table without a span takes its place among its siblings as its id, as the engine's does,
+  so two in two HTML blocks share ids on both engines (a pinned quirk until 7d-2).
+- Shortcut: columns are measured every frame (the engine caches them on the parsed table); 7d-1c-2's perf run decides
+  one cross-frame cache for this and the flow's layouts. Selection inside cells (the engine's `TableCellElement`) is
+  7d-2's.
+- Tests: `markdown_draw_table_test` (every table document at twelve widths, hover, a streamed cell's fade),
+  `markdown_own_table_test` (the copy menu, an HTML reply's height, a table in a reply the engine can't draw);
+  `tables.md` holds the table and HTML-flow inputs the mutations asked for.
