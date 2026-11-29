@@ -412,3 +412,5 @@ mod diff_viewer_one_engine_test;
 mod diff_viewer_suppress_test;
 #[cfg(test)]
 mod diff_viewer_wheel_hold_test;
+#[cfg(all(test, unix))]
+mod status_follows_draft_test;

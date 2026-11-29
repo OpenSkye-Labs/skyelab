@@ -41,6 +41,11 @@ impl AccountBadge {
         }
     }
 
+    /// The account's label; `None` for the unbound badge.
+    pub fn label(&self) -> Option<&SharedString> {
+        self.account.as_ref().map(|(_, label)| label)
+    }
+
     pub fn provider(mut self, provider: Provider) -> Self {
         self.provider = Some(provider);
         self
