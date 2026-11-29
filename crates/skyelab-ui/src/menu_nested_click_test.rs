@@ -70,3 +70,26 @@ fn a_click_on_the_root_keeps_a_nested_submenu_chain_open(cx: &mut TestAppContext
         "a click on the root's open submenu row keeps the menu open"
     );
 }
+
+/// #65: a click in the third level runs the middle menu's click-outside check, which must not read that menu again
+/// while it is being updated (a panic, so an abort in release).
+#[gpui::test]
+fn a_click_on_a_third_level_item_runs_it(cx: &mut TestAppContext) {
+    ui::button_test::setup(cx);
+    let content = cx.update(|cx| cx.new(|_| Nested));
+    let (_, vcx) =
+        cx.add_window_view(move |window, cx| ui::window_root(content.clone().into(), window, cx));
+    vcx.run_until_parked();
+    let at = center(vcx, "Pick");
+    vcx.simulate_mouse_move(at, None, Modifiers::none());
+    vcx.simulate_click(at, Modifiers::none());
+    vcx.run_until_parked();
+    vcx.simulate_keystrokes("up right right");
+    vcx.run_until_parked();
+    assert_eq!(menus(vcx), 3, "both submenus open");
+    let xi = center(vcx, "Xi");
+    vcx.simulate_mouse_move(xi, None, Modifiers::none());
+    vcx.simulate_click(xi, Modifiers::none());
+    vcx.run_until_parked();
+    assert_eq!(menus(vcx), 0, "the item ran and the chain closed");
+}
