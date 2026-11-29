@@ -15,7 +15,7 @@ fn undo() -> Act {
 }
 
 fn redo() -> Act {
-    keys(cmd("shift-z"))
+    keys(super::text_area_harness::redo())
 }
 
 fn with(mut v: Vec<Act>, more: &[Act]) -> Vec<Act> {

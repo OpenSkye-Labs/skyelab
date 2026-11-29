@@ -2,6 +2,7 @@
 //! moves it, an edit on its lines (the header, inside it through "open at line", its `}` line) opens it, a Reload of
 //! the same text keeps it, and in a text over 64 KiB the folds after the background parse lands match theirs.
 
+use super::text_area_harness::redo;
 use super::code_editor_fold_test::BLOCKS;
 use super::code_editor_harness::{cmd, code_lines};
 use super::code_editor_steps::{Step, keys, same, spec};
@@ -41,7 +42,7 @@ fn edits_move_or_open_folds(cx: &mut TestAppContext) {
             Step::Fold(13),
             Step::Reload,
             keys(cmd("z")),
-            keys(cmd("shift-z")),
+            keys(redo()),
             // A paste over a range from inside the closed fold (open at line 14) up into its header, its undo, then
             // everything deleted and undone.
             Step::Line(14),

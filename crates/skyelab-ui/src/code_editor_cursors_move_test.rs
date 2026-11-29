@@ -2,6 +2,7 @@
 //! from its own column, and cursors that meet merge, as in gpui-component's code editor; the moves to the text's
 //! ends, Select All, "open at line" and a Reload collapse to one.
 
+use super::text_area_harness::{to_end, to_start};
 use super::code_editor_cursor_steps::{Act, add_below, keys, step};
 use super::code_editor_cursors::same;
 use super::code_editor_harness::cmd;
@@ -101,8 +102,8 @@ fn selects_run_over_every_cursor_and_merge(cx: &mut TestAppContext) {
     // Each selection grows down into the next one's line: they meet and merge, the primary first.
     same(cx, &s, &with(3, &["shift-down", "shift-down", "left"]));
     // Selecting to the text's ends extends every selection, so all merge into one.
-    same(cx, &s, &with(3, &[&cmd("shift-down")]));
-    same(cx, &s, &with(3, &[&cmd("shift-up")]));
+    same(cx, &s, &with(3, &[&format!("shift-{}", to_end())]));
+    same(cx, &s, &with(3, &[&format!("shift-{}", to_start())]));
 }
 
 #[gpui::test]
@@ -119,18 +120,9 @@ fn cursors_that_meet_merge(cx: &mut TestAppContext) {
 #[gpui::test]
 fn some_moves_collapse_to_one(cx: &mut TestAppContext) {
     let s = spec("rs", TEXT);
-    let cmd_up = if cfg!(target_os = "macos") {
-        cmd("up")
-    } else {
-        "ctrl-home".into()
-    };
-    let cmd_down = if cfg!(target_os = "macos") {
-        cmd("down")
-    } else {
-        "ctrl-end".into()
-    };
-    same(cx, &s, &with(3, &[&cmd_up]));
-    same(cx, &s, &with(3, &[&cmd_down]));
+    let (cmd_up, cmd_down) = (to_start(), to_end());
+    same(cx, &s, &with(3, &[cmd_up]));
+    same(cx, &s, &with(3, &[cmd_down]));
     same(cx, &s, &with(3, &[&cmd("a"), "left"]));
     let mut v = three(3);
     v.extend([step(Step::Line(4)), keys("down")]);

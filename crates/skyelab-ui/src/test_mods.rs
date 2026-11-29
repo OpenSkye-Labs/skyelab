@@ -27,6 +27,8 @@ mod leftovers_parity_test;
 #[cfg(test)]
 mod icon_layout_test;
 #[cfg(test)]
+mod keystroke_spelling_test;
+#[cfg(test)]
 mod kit_boundaries_test;
 #[cfg(test)]
 mod kit_boundary_test;

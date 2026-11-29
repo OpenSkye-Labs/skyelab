@@ -4,6 +4,7 @@
 //! letter typed before the first match, one deleted inside a match), and nothing once cleared.
 
 use super::code_editor_harness::{Engine, Spec, cmd, open, ours, selection, theirs};
+use super::text_area_harness::to_start;
 use gpui::{TestAppContext, VisualTestContext};
 use std::ops::Range;
 
@@ -57,7 +58,8 @@ fn run(cx: &mut TestAppContext, engine: Engine, query: &str, ops: &[Op]) -> Seen
     for &op in ops {
         let forward = match op {
             Op::Keys(k) => {
-                let k = k.replace("mod-", &cmd(""));
+                // `mod-up` is the text's start: cmd-up on macOS, ctrl-home elsewhere (ctrl-up is bound by neither).
+                let k = k.replace("mod-up", to_start()).replace("mod-", &cmd(""));
                 vcx.simulate_keystrokes(&k);
                 vcx.run_until_parked();
                 let (m, c) = look(&view, vcx, engine);

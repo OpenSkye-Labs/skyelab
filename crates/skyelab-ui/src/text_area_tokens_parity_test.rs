@@ -3,6 +3,7 @@
 //! and the chips' ranges after every step must be equal. Mouse steps use the window points theirs drew its chips
 //! at, so a chip ours places elsewhere fails too.
 
+use super::text_area_harness::redo;
 use super::text_area_harness::{cmd, to_start, word};
 use super::text_area_tokens_harness::{
     Area, Chip, Engine, Spec, chips, open, select, selection, value,
@@ -184,7 +185,7 @@ fn keys_and_mouse_on_chips_match_gpui_base(cx: &mut TestAppContext) {
         keys("z"),
         keys(format!("{} x", cmd("a"))),
         repeat(&cmd("z"), 3),
-        repeat(&cmd("shift-z"), 2),
+        repeat(redo(), 2),
         repeat(&cmd("z"), 2),
         Step::Select(3..8),
         Step::Paste("q"),

@@ -185,13 +185,27 @@ impl LineMap {
         let wraps: Vec<Wrap> = (starts.iter())
             .map(|&s| wrap_line(line_at(text, s), width, measure))
             .collect();
-        let shift = |s: usize| s + span.n_hi - span.o_hi;
-        let after: Vec<usize> = self.starts[b + 1..].iter().map(|&s| shift(s)).collect();
-        self.starts.truncate(a);
-        self.starts.extend(starts);
-        self.starts.extend(after);
+        // In place: a keystroke in a 1 MiB file must not copy every line's start or recount every row.
+        for s in &mut self.starts[b + 1..] {
+            *s = *s - span.o_hi + span.n_hi;
+        }
+        let same_lines = starts.len() == b + 1 - a;
+        self.starts.splice(a..=b, starts);
         self.wraps.splice(a..=b, wraps);
-        self.count_from(a);
+        if !same_lines {
+            return self.count_from(a);
+        }
+        // The same lines, so the folds still cover the same ones: only these lines' rows changed.
+        let old = self.before[b + 1] - self.before[a];
+        let new: usize = (a..=b)
+            .filter(|&n| !self.is_hidden(n))
+            .map(|n| self.wraps[n].count())
+            .sum();
+        if new != old {
+            for r in &mut self.before[b + 1..] {
+                *r = *r - old + new;
+            }
+        }
     }
 
     fn count_from(&mut self, line: usize) {
@@ -229,9 +243,20 @@ impl LineMap {
 
     /// The lines `buffer`'s text has, before a sync: the gutter's width depends on it, and the wrap on that.
     pub fn lines_of(&self, buffer: &Buffer) -> usize {
-        match self.version == Some(buffer.version()) {
-            true => self.lines(),
-            false => memchr::memchr_iter(b'\n', buffer.text().as_bytes()).count() + 1,
+        let count = |t: &str| memchr::memchr_iter(b'\n', t.as_bytes()).count();
+        let Some(v) = self.version else {
+            return count(buffer.text()) + 1;
+        };
+        match buffer.changes_since(v) {
+            Some(changes) => match merged(&changes) {
+                // The lines the edit took out, and the breaks it put in: no count of the whole text per keystroke.
+                Some(span) => {
+                    self.lines() - (self.line_of(span.o_hi) - self.line_of(span.o_lo))
+                        + count(&buffer.text()[span.n_lo..span.n_hi])
+                }
+                None => self.lines(),
+            },
+            None => count(buffer.text()) + 1,
         }
     }
 
@@ -309,6 +334,10 @@ mod tests {
             .collect()
     }
 
+    fn row_lines(map: &LineMap) -> Vec<(usize, usize)> {
+        (0..map.total_rows()).map(|r| map.line_of_row(r)).collect()
+    }
+
     #[test]
     fn edits_rewrap_only_what_they_touch_and_match_a_rebuild() {
         let mut b = Buffer::default();
@@ -331,11 +360,13 @@ mod tests {
         for (range, new) in edits {
             let end = range.end.min(b.text().len());
             b.replace(range.start.min(end)..end, new, Intent::Atomic);
+            let predicted = map.lines_of(&b);
             map.sync(&b, px(9.), false, &mut Fixed);
             let mut fresh = LineMap::default();
             fresh.sync(&b, px(9.), true, &mut Fixed);
             assert_eq!(rows(&map), rows(&fresh), "after {new:?} in {:?}", b.text());
-            assert_eq!(map.total_rows(), fresh.total_rows());
+            assert_eq!(predicted, fresh.lines(), "lines before the sync");
+            assert_eq!(row_lines(&map), row_lines(&fresh), "rows before each line");
         }
         assert!(b.undo() && b.undo());
         map.sync(&b, px(9.), false, &mut Fixed);
@@ -366,7 +397,7 @@ mod tests {
         map.sync(&b, px(6.), false, &mut Fixed);
         assert_eq!(map.total_rows(), 6);
         let fold: Range<usize> = 1..3;
-        map.set_hidden(vec![fold]);
+        map.set_hidden(vec![fold.clone()]);
         assert_eq!(map.total_rows(), 3);
         assert_eq!(map.line_of_row(0), (0, 0));
         assert_eq!(
@@ -384,5 +415,19 @@ mod tests {
             4,
             "an edit below keeps the fold's rows out"
         );
+        // Lines that wrap more or less, after the fold and inside it, keep the same lines: compare with a fresh map.
+        for (at, new) in [(19, " dddd dddd"), (6, " bb bb"), (0, "a a a a a ")] {
+            b.replace(at..at, new, crate::ui::text_edit::Intent::Atomic);
+            map.sync(&b, px(6.), false, &mut Fixed);
+            let mut fresh = LineMap::default();
+            fresh.sync(&b, px(6.), true, &mut Fixed);
+            fresh.set_hidden(vec![fold.clone()]);
+            assert_eq!(
+                row_lines(&map),
+                row_lines(&fresh),
+                "after {new:?} in {:?}",
+                b.text()
+            );
+        }
     }
 }

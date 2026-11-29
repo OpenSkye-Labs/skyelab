@@ -76,6 +76,9 @@ it and attach the files plus `SHA256SUMS` (the in-app updater refuses anything i
 
 **Windows**
 
+- A path pasted into hand-made TOML text (a fixture's `@PROJECT@`) needs its `\` doubled inside a basic string:
+  `C:\Users` is a bad escape and the file fails to load (`dock_restore_test.rs`). Code that writes TOML through
+  serde escapes it already.
 - `/w` or `/home/me/x` is not absolute (no drive). Code that checks `is_absolute()` (session import, account config
   dirs, bindings) rejects it, so tests build paths from a temp dir, or `C:\w` under `cfg(windows)`.
 - `canonicalize` returns `\\?\C:\…`, git prints `C:/…`. Canonicalize both sides before comparing.

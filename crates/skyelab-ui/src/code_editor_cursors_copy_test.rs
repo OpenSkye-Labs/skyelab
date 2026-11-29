@@ -26,6 +26,15 @@ fn copy(cx: &mut TestAppContext, engine: Engine, acts: &[Act]) -> (Option<String
     (text, passed(&view, vcx))
 }
 
+/// A word selected to the right: gpui-base binds alt-shift-right on macOS and Linux, ctrl-shift-right elsewhere.
+fn word_select() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "ctrl-shift-right"
+    } else {
+        "alt-shift-right"
+    }
+}
+
 #[gpui::test]
 fn copy_joins_every_selection_in_text_order(cx: &mut TestAppContext) {
     let cases: Vec<Vec<Act>> = vec![
@@ -40,7 +49,7 @@ fn copy_joins_every_selection_in_text_order(cx: &mut TestAppContext) {
         vec![
             step(Step::Line(0)),
             add_below(),
-            keys("shift-alt-right"),
+            keys(word_select()),
             add_below(),
         ],
         // Selections over line breaks.

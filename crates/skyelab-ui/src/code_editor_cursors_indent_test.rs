@@ -2,6 +2,7 @@
 //! code editor: carets alone indent at each caret and outdent each line once; any selection, or the block keys, make
 //! it whole lines over every selection's lines; nothing is merged after.
 
+use super::text_area_harness::redo;
 use super::code_editor_cursor_steps::{Act, carets, click, keys, step};
 use super::code_editor_cursors::same;
 use super::code_editor_harness::cmd;
@@ -58,7 +59,7 @@ fn tab_and_shift_tab_at_carets(cx: &mut TestAppContext) {
 fn indent_leaves_touching_selections_apart(cx: &mut TestAppContext) {
     let s = spec("rs", TEXT);
     let undo = || keys(cmd("z"));
-    let redo = || keys(cmd("shift-z"));
+    let redo = || keys(redo());
     // A caret on a selection's end: the block indent maps both and leaves them touching; undo and redo merge.
     same(
         cx,

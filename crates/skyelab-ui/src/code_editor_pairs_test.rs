@@ -4,6 +4,7 @@
 //! bracket pair, and each of these undoes and redoes as theirs. The rules follow the language (none in plain text,
 //! JSON's own set). Theirs runs without tree-sitter, so strings and comments are not told apart.
 
+use super::text_area_harness::{redo, to_end};
 use super::code_editor_harness::cmd;
 use super::code_editor_steps::{Step, keys, same, spec};
 use gpui::TestAppContext;
@@ -19,11 +20,11 @@ fn openers(cx: &mut TestAppContext, language: &'static str, text: &str) {
             cx,
             spec(language, text),
             &[
-                keys(cmd("down")),
+                keys(to_end()),
                 ty(open),
                 ty("x"),
                 keys(cmd("z")),
-                keys(cmd("shift-z")),
+                keys(redo()),
                 keys("backspace"),
                 keys("backspace"),
             ],
@@ -110,7 +111,7 @@ fn a_selection_is_replaced_and_enter_splits_a_pair(cx: &mut TestAppContext) {
             keys("enter"),
             keys(cmd("z")),
             keys(cmd("z")),
-            keys(cmd("shift-z")),
+            keys(redo()),
         ],
         &[],
     );
@@ -149,7 +150,7 @@ fn the_rules_follow_the_language(cx: &mut TestAppContext) {
                 keys("enter"),
                 keys("down down end left"),
                 keys("enter"),
-                keys(cmd("down")),
+                keys(to_end()),
                 keys("left enter"),
             ],
             &[],

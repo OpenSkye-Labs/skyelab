@@ -4,6 +4,7 @@
 //! wrap, pages, the text's ends, undo and redo, pasted line breaks, CRLF text kept as it is, and the mouse.
 //! Brackets are never typed: auto-closing pairs are left out of 6d-1 (the plan's question 2).
 
+use super::text_area_harness::{redo, to_end, to_start};
 use super::code_editor_harness::{Engine, Spec, bounds_of, cmd, open, selection, value};
 use gpui::{
     ClipboardItem, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
@@ -115,7 +116,7 @@ fn typing_enter_and_indent_keys_match(cx: &mut TestAppContext) {
             // Enter after an opening brace: whatever indent theirs adds there.
             keys("end enter q"),
             keys(cmd("z")),
-            keys(cmd("down")),
+            keys(to_end()),
             keys(up(3)),
             keys("end"),
             // Enter keeps the line's four spaces.
@@ -133,7 +134,7 @@ fn typing_enter_and_indent_keys_match(cx: &mut TestAppContext) {
             keys("backspace backspace"),
             keys(cmd("z")),
             keys(cmd("z")),
-            keys(format!("{} {}", cmd("shift-z"), cmd("shift-z"))),
+            keys(format!("{} {}", redo(), redo())),
         ],
     );
 }
@@ -157,8 +158,8 @@ fn rows_pages_and_ends_match(cx: &mut TestAppContext) {
             keys("pagedown"),
             keys("pagedown"),
             keys("shift-pageup"),
-            keys(cmd("down")),
-            keys(cmd("shift-up")),
+            keys(to_end()),
+            keys(format!("shift-{}", to_start())),
             keys("right"),
         ],
     );

@@ -318,6 +318,15 @@ pub(super) fn word(k: &str) -> String {
 }
 
 /// To the text's start or end: `cmd-up`/`cmd-down` on macOS, `ctrl-home`/`ctrl-end` elsewhere.
+/// Redo: gpui-base binds only cmd-shift-z on macOS and only ctrl-y elsewhere (ours takes ctrl-shift-z there too).
+pub(super) fn redo() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "cmd-shift-z"
+    } else {
+        "ctrl-y"
+    }
+}
+
 pub(super) fn to_start() -> &'static str {
     if cfg!(target_os = "macos") {
         "cmd-up"
