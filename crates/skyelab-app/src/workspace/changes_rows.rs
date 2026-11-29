@@ -304,12 +304,7 @@ impl ChangesView {
                                 .accessibility_label(format!("Stage {}", label))
                                 .on_click(cx.listener({
                                     let path = path.clone();
-                                    move |this, _, _, cx| {
-                                        if !this.selected.remove(&path) {
-                                            this.selected.insert(path.clone());
-                                        }
-                                        cx.notify();
-                                    }
+                                    move |this, _, _, cx| this.toggle_tick(path.clone(), cx)
                                 }))
                         });
                         row.role(gpui::accesskit::Role::Button)

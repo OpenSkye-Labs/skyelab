@@ -4,6 +4,7 @@
 use super::changes::ChangesView;
 use super::changes_generate::Gen;
 use super::changes_hooks::{hook_env, hooks_note};
+use super::changes_ticks::{commit_label, tracked, untracked_note};
 use super::thread::GitAction;
 use super::worktree::push_account;
 use super::{SharedStore, lock};
@@ -175,21 +176,24 @@ impl ChangesView {
         let (nothing, tree) = self
             .changes
             .as_ref()
-            .map(|c| {
-                (
-                    c.uncommitted == 0 && self.selected.is_empty(),
-                    c.tree.clone(),
-                )
-            })
+            .map(|c| (self.selected.is_empty() && tracked(c) == 0, c.tree.clone()))
             .unwrap_or((true, None));
-        let paths = self.picked_paths();
+        let paths = self.picked_paths().filter(|_| !nothing);
+        // Nothing ticked with untracked files around: an explicit list of the tracked ones, which git can't use to
+        // conclude a merge (`commit` refuses it).
+        let tracked_only =
+            self.selected.is_empty() && paths.as_ref().is_some_and(|p| !p.is_empty());
         self.run(
             false,
             window,
             cx,
             move |t, _| {
-                if nothing {
-                    bail!("nothing to commit");
+                let paths = paths.context("nothing to commit: tick the files to commit")?;
+                if tracked_only && let Some(op) = skyelab_git::operation_in_progress(&t.dir)? {
+                    bail!(
+                        "a {op} is in progress, and Commit leaves untracked files out, which can't conclude it: \
+                         move or ignore the untracked files (or commit in a terminal), then commit"
+                    );
                 }
                 let tree = tree.context(
                     "the files were changing while the Changes tab loaded; refresh it, then commit",
@@ -211,6 +215,7 @@ impl ChangesView {
             move |this, note, window, cx| {
                 this.publish_note = Some(note.into());
                 this.selected.clear();
+                this.auto_ticks = true;
                 this.commit_message
                     .update(cx, |s, cx| s.set_value("", window, cx));
                 if push {
@@ -221,18 +226,42 @@ impl ChangesView {
     }
 
     /// The ticked files' paths. A ticked rename takes its old path along, so the deletion lands in the same commit.
-    /// Nothing ticked is everything, which `commit` only does while the tree is exactly the one shown.
-    pub(super) fn picked_paths(&self) -> Vec<PathBuf> {
-        let files = self
-            .changes
-            .as_ref()
-            .map(|c| c.files.as_slice())
-            .unwrap_or_default();
-        files
-            .iter()
-            .filter(|f| self.selected.contains(&f.path))
-            .flat_map(|f| std::iter::once(f.path.clone()).chain(f.old_path.clone()))
-            .collect()
+    /// Nothing ticked is the tracked changes: every change (empty paths, which `commit` only does while the tree is
+    /// exactly the one shown) when nothing is untracked, else each tracked path, so no untracked file goes in unticked.
+    /// `None` when only untracked files changed: empty paths would mean every file.
+    pub(super) fn picked_paths(&self) -> Option<Vec<PathBuf>> {
+        let c = self.changes.as_ref()?;
+        if self.selected.is_empty() {
+            return match (tracked(c), c.untracked.is_empty()) {
+                (_, true) => Some(Vec::new()),
+                (0, false) => None,
+                (_, false) => Some(c.pending.difference(&c.untracked).cloned().collect()),
+            };
+        }
+        Some(
+            c.files
+                .iter()
+                .filter(|f| self.selected.contains(&f.path))
+                .flat_map(|f| std::iter::once(f.path.clone()).chain(f.old_path.clone()))
+                .collect(),
+        )
+    }
+
+    /// A tick the user changed: the ticks stop following the thread's files until the next commit.
+    pub(super) fn toggle_tick(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.auto_ticks = false;
+        if !self.selected.remove(&path) {
+            self.selected.insert(path);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn commit_button_label(&self) -> String {
+        match &self.changes {
+            None if self.error.is_none() => "Loading…".to_string(),
+            None => commit_label(0, 0, 0),
+            Some(c) => commit_label(self.selected.len(), tracked(c), c.untracked.len()),
+        }
     }
 
     pub(super) fn push(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -307,14 +336,12 @@ impl ChangesView {
     }
 
     pub(super) fn render_publish(&self, cx: &mut Context<Self>) -> AnyElement {
-        let total = self.changes.as_ref().map_or(0, |c| c.uncommitted);
         let loading = self.changes.is_none() && self.error.is_none();
-        let commit_label = if loading {
-            "Loading…".to_string()
-        } else {
-            commit_label(self.selected.len(), total)
-        };
-        let nothing = loading || (total == 0 && self.selected.is_empty());
+        let commit_label = self.commit_button_label();
+        let tracked_left = self.changes.as_ref().map_or(0, tracked);
+        let nothing = loading || (tracked_left == 0 && self.selected.is_empty());
+        let untracked = self.changes.as_ref().map_or(0, |c| c.untracked.len());
+        let note = untracked_note(self.selected.len(), untracked);
         let button = |id: &'static str, label: String| {
             Button::new(id)
                 .small()
@@ -371,6 +398,13 @@ impl ChangesView {
                             .on_click(cx.listener(|this, _, window, cx| this.push(window, cx))),
                     ),
             )
+            .children(note.map(|n| {
+                div()
+                    .id("commit-untracked-note")
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(n)
+            }))
             .map(|v| match pr_url {
                 Some(url) => v.child(
                     h_flex()
@@ -443,21 +477,5 @@ impl ChangesView {
                     .child(n)
             }))
             .into_any_element()
-    }
-}
-
-/// What the Commit button will commit: the ticked files, or every listed one.
-pub(super) fn commit_label(selected: usize, total: usize) -> String {
-    let files = |n: usize| {
-        if n == 1 {
-            "1 file".to_string()
-        } else {
-            format!("{n} files")
-        }
-    };
-    match selected {
-        0 if total == 0 => "Nothing to commit".to_string(),
-        0 => format!("Commit all {}", files(total)),
-        n => format!("Commit {}", files(n)),
     }
 }

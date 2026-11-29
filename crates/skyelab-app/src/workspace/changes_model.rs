@@ -3,6 +3,7 @@
 
 use anyhow::{Context as _, Result};
 use skyelab_git::{Against, ChangeKind, Line};
+use std::collections::BTreeSet;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
@@ -53,6 +54,14 @@ pub struct Changes {
     pub uncommitted: usize,
     /// The thread's checkpoints when the tab loaded, by turn.
     pub checkpoints: Vec<skyelab_git::Checkpoint>,
+    /// Working tree only: every path under the folder with a change to commit (a rename's old path too), and the
+    /// untracked ones among them.
+    pub pending: BTreeSet<PathBuf>,
+    pub untracked: BTreeSet<PathBuf>,
+    /// Working tree only: what changed since the thread's first checkpoint (`None` when that can't be read), and
+    /// which of those are new since.
+    pub thread_paths: Option<BTreeSet<PathBuf>>,
+    pub thread_added: BTreeSet<PathBuf>,
 }
 
 /// What the Changes tab compares: the working tree (against `HEAD` or the worktree base), or a thread's
@@ -88,7 +97,18 @@ pub fn load_scope(
             .with_context(|| format!("there is no checkpoint for turn {turn} any more"))
     };
     let mut changes = match scope {
-        Scope::Working => load_with(dir, base, ignore_ws)?,
+        Scope::Working => {
+            let mut c = load_with(dir, base, ignore_ws)?;
+            if let (Ok(from), Some(now)) = (tree_of(0), &c.tree)
+                && let Ok(changes) = skyelab_git::tree_changes(dir, &from, now)
+            {
+                c.thread_added = (changes.iter().filter(|(_, added)| *added))
+                    .map(|(p, _)| p.clone())
+                    .collect();
+                c.thread_paths = Some(changes.into_iter().map(|(p, _)| p).collect());
+            }
+            c
+        }
         Scope::SinceStart => {
             let now = skyelab_git::snapshot_tree(dir)?;
             let from = tree_of(0)?;
@@ -170,14 +190,22 @@ fn load_with(dir: &Path, base: Option<&str>, ignore_ws: bool) -> Result<Changes>
     let mut entries = diff_entries(diffs, &mut lines_left);
     let mut budget = MAX_UNTRACKED_TOTAL;
     let status = skyelab_git::status(dir)?;
-    // What Commit all would commit: every change under the project folder (a folder inside a bigger repo commits
-    // only itself), even one the base diff doesn't list (a committed file deleted again).
-    let folder = dir.strip_prefix(&root).unwrap_or(Path::new(""));
-    let uncommitted = status
-        .changed_paths()
-        .iter()
-        .filter(|p| p.starts_with(folder))
-        .count();
+    // What Commit can take: every change under the project folder (a folder inside a bigger repo commits only
+    // itself), even one the base diff doesn't list (a committed file deleted again). git's root is a real path.
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_owned());
+    let folder = (real(dir).strip_prefix(real(&root)).map(Path::to_owned)).unwrap_or_default();
+    let inside = |p: &&Path| p.starts_with(&folder);
+    let uncommitted = status.changed_paths().into_iter().filter(inside).count();
+    let renamed = status.staged.iter().chain(&status.unstaged);
+    let pending: BTreeSet<PathBuf> = (status.changed_paths().into_iter())
+        .chain(renamed.filter_map(|f| f.orig_path.as_deref()))
+        .filter(inside)
+        .map(Path::to_owned)
+        .collect();
+    let untracked = (status.untracked.iter().map(PathBuf::as_path))
+        .filter(inside)
+        .map(Path::to_owned)
+        .collect();
     for rel in status.untracked.clone() {
         let max_lines = skyelab_git::MAX_FILE_LINES.min(lines_left);
         let (binary, rows) = untracked_rows(&root.join(&rel), &mut budget, max_lines);
@@ -192,7 +220,7 @@ fn load_with(dir: &Path, base: Option<&str>, ignore_ws: bool) -> Result<Changes>
 
     let after = skyelab_git::snapshot_tree(&root).ok();
     let mut changes = assemble(entries, tree.filter(|t| after.as_ref() == Some(t)));
-    changes.uncommitted = uncommitted;
+    (changes.uncommitted, changes.pending, changes.untracked) = (uncommitted, pending, untracked);
     Ok(changes)
 }
 

@@ -168,3 +168,11 @@ still draw theirs depend on (until 8j).
   on every render, so `state.set_disabled(..)` / `set_readonly(..)` is undone by the next frame (the composer's
   `set_disabled` calls did nothing for that reason; read-only threads kept an editable prompt). Drive both from the
   element.
+- A text input's text changes need a `Window` (`set_value`, `reload_value` tell the platform's accessibility and input
+  method), and callbacks such as `folder_watch::watch` get only a `Context`. Keep the view's `AnyWindowHandle` from
+  the last call that had a window and run the change through `cx.update_window(handle, ..)` (the file preview's
+  follow-the-disk reload does). Check the "no unsaved edits" condition again inside that update: the read that
+  preceded it ran off the UI thread, and a key typed meanwhile turns a reload into a conflict.
+- `set_value` sends the caret to the end and the view to the top. To swap in a file's new text without moving the
+  reader (the file changed on disk), use `TextInput::reload_value`: it keeps the caret's line and column, held to the
+  new text, and the scroll.
