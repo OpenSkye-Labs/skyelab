@@ -206,7 +206,28 @@ impl TextInput {
         };
         let after: Vec<(usize, usize)> = before.iter().map(|&(a, h)| (map(a), map(h))).collect();
         let new = if out { "" } else { TAB };
-        let edits = ranges.into_iter().map(|r| (r, new.to_owned())).collect();
-        self.edit_all(edits, before, Some(after), Intent::Atomic, window, cx);
+        let edits: Vec<_> = ranges.into_iter().map(|r| (r, new.to_owned())).collect();
+        // Not through `edit_all`: an indent rewrites text that is there, so the insert cap must not cut it.
+        let changed = (self.buffer).replace_ranges(&edits, before, Some(after), Intent::Atomic);
+        self.edited(changed, window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_CODE_INSERT, share};
+
+    #[test]
+    fn each_cursor_inserts_its_share_of_the_cap() {
+        let big = "é".repeat(MAX_CODE_INSERT);
+        for n in [1, 2, 3, 300] {
+            let one = share(&big, n);
+            assert!(one.len() * n <= MAX_CODE_INSERT, "{n} cursors");
+            assert!(
+                one.len() + 2 > MAX_CODE_INSERT / n,
+                "{n} cursors get their whole share"
+            );
+        }
+        assert_eq!(share("short", 300), "short");
     }
 }

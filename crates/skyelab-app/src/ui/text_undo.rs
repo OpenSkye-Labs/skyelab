@@ -131,6 +131,7 @@ impl Buffer {
             };
             self.push_step(vec![part], vec![before], vec![after], intent);
         }
+        self.trim();
         self.joinable = intent != Intent::Atomic && clean;
     }
 
@@ -150,6 +151,9 @@ impl Buffer {
             after,
             intent,
         });
+    }
+
+    fn trim(&mut self) {
         while self.undo.len() > 1 && self.undo_bytes() > MAX_UNDO_BYTES {
             self.undo.remove(0);
         }
@@ -221,6 +225,7 @@ impl Buffer {
         if !(self.joinable && clean && whole && self.join(&parts, &after, intent)) {
             self.push_step(parts, before, after, intent);
         }
+        self.trim();
         self.joinable = intent != Intent::Atomic && clean;
         true
     }
@@ -318,8 +323,7 @@ impl Buffer {
 
 #[cfg(test)]
 mod tests {
-    use super::super::code_edits::share;
-    use super::super::text_edit::{Buffer, Intent, MAX_CODE_INSERT};
+    use super::super::text_edit::{Buffer, Intent};
 
     /// "aaa\nbbb\nccc" with carets at the given offsets, the first the primary.
     fn at(carets: &[usize]) -> Buffer {
@@ -392,19 +396,5 @@ mod tests {
         edit(&mut b, &[(1..1, "y"), (6..6, "y")], Intent::Typing);
         assert!(b.undo());
         assert_eq!(b.text(), "axaa\nbxbb\nccc");
-    }
-
-    #[test]
-    fn each_cursor_inserts_its_share_of_the_cap() {
-        let big = "é".repeat(MAX_CODE_INSERT);
-        for n in [1, 2, 3, 300] {
-            let one = share(&big, n);
-            assert!(one.len() * n <= MAX_CODE_INSERT, "{n} cursors");
-            assert!(
-                one.len() + 2 > MAX_CODE_INSERT / n,
-                "{n} cursors get their whole share"
-            );
-        }
-        assert_eq!(share("short", 300), "short");
     }
 }

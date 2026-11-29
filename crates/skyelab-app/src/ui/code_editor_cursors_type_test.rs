@@ -126,3 +126,24 @@ fn an_edit_at_more_cursors_than_the_change_log_lays_out_right(cx: &mut TestAppCo
     let watched: Vec<usize> = (0..16).collect();
     code_editor_steps::same(cx, s, &steps, &watched);
 }
+
+#[gpui::test]
+fn a_paste_at_several_cursors_inserts_at_most_the_cap_in_all(cx: &mut TestAppContext) {
+    use super::code_editor_cursor_steps::run_act;
+    use super::code_editor_harness::{Engine, cmd, open, value};
+    use super::text_edit::MAX_CODE_INSERT;
+    let mut s = spec("rs", "a\nb\nc\n");
+    s.engine = Engine::Ours;
+    let (view, vcx) = open(cx, s);
+    for a in carets(0, 0, 2) {
+        run_act(&view, vcx, &a);
+    }
+    let line = "let a = 1;\n";
+    let big = line.repeat(MAX_CODE_INSERT / line.len() + 10);
+    vcx.write_to_clipboard(gpui::ClipboardItem::new_string(big));
+    vcx.simulate_keystrokes(&cmd("v"));
+    vcx.run_until_parked();
+    let added = value(&view, vcx).len() - 6;
+    assert!(added <= MAX_CODE_INSERT, "{added} bytes added");
+    assert!(added + 3 > MAX_CODE_INSERT, "each cursor got its share: {added} bytes added");
+}
