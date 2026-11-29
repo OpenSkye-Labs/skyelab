@@ -77,6 +77,7 @@ struct InTimeline(bool);
 
 impl gpui::Global for InTimeline {}
 
+#[cfg(unix)] // its callers, the timeline tests, run on unix only
 pub fn draw_timeline(cx: &mut App, on: bool) {
     cx.set_global(InTimeline(on));
 }

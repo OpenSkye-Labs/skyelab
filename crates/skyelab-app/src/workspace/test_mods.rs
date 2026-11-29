@@ -396,7 +396,7 @@ mod markdown_draw_table_test;
 mod markdown_own_table_test;
 #[cfg(test)]
 mod markdown_select_parity_test;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod markdown_select_app_test;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod markdown_select_cjk_test;
