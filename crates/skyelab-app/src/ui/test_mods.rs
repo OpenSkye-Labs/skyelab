@@ -53,9 +53,9 @@ mod motion_test;
 #[cfg(test)]
 mod popover_follow_test;
 #[cfg(test)]
-mod pressable_parity_test;
-#[cfg(test)]
 mod popover_test;
+#[cfg(test)]
+mod pressable_parity_test;
 #[cfg(test)]
 mod terminal_colors_test;
 #[cfg(test)]

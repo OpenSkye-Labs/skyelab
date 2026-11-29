@@ -142,8 +142,8 @@ macro_rules! side {
 
 impl Render for Rig {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The app's rem, as gpui-component's Root sets it (lesson 121).
-        window.set_rem_size(px(14.));
+        // The app's rem (14 px), as its window root sets it from the theme (lesson 121).
+        window.set_rem_size(super::theme::Theme::global(cx).font_size);
         let parent = self.log.clone();
         let row = div()
             .id("row")
@@ -208,9 +208,11 @@ fn row(step: &str, cx: &mut VisualTestContext, view: &gpui::Entity<Rig>) -> Stri
         .into_iter()
         .filter(|id| snap(cx, id).and_then(|s| s.focused()) == Some(true))
         .collect();
+    // The focused handle as the focus map holds it: a disabled button that keeps focus must not stay a tab stop.
+    let tab_stop = cx.update(|window, cx| window.focused(cx).map(|f| f.tab_stop));
     let s = snap(cx, "subject").expect("the subject is observed");
     format!(
-        "{step}: log {log:?}, focus {focus:?}, color {}, role {:?}, label {:?}, disabled {:?}, bounds {:?}, child {child:?}",
+        "{step}: log {log:?}, focus {focus:?}, color {}, role {:?}, label {:?}, disabled {:?}, bounds {:?}, child {child:?}, focused tab stop {tab_stop:?}",
         name(color),
         s.role(),
         s.label(),

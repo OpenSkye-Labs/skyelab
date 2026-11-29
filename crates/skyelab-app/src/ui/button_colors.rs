@@ -20,7 +20,7 @@ pub enum Variant {
     Warning,
 }
 
-/// One variant's colors over theme fields. Geometry comes from [`Size`]; this is where a variant's colors change.
+/// One variant's colors over theme fields. Geometry comes from [`crate::ui::Size`]; this is where a variant's colors change.
 pub(crate) struct Colors {
     pub bg: Hsla,
     pub hover: Hsla,
