@@ -1,5 +1,6 @@
 //! How the main window draws: the dock and the status bar, with every workspace action wired.
 
+use super::chat_lane::{CARD_GAP, CARD_W};
 use super::*;
 
 impl Render for Workspace {
@@ -69,6 +70,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::toggle_delegation_target))
             .on_action(cx.listener(Self::deny_delegation))
             .on_action(cx.listener(Self::revoke_delegation))
+            .on_action(cx.listener(Self::allow_outside_app))
+            .on_action(cx.listener(Self::revoke_outside_action))
+            .on_action(cx.listener(Self::connect_outside_action))
+            .on_action(cx.listener(Self::use_in_another_app))
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::go_back))
             .on_action(cx.listener(Self::go_forward))
@@ -122,11 +127,6 @@ impl Render for Workspace {
     }
 }
 
-/// The floating card's width (T3's details card).
-const CARD_W: f32 = 320.;
-/// Its gap from the page header's toggles and the chat area's right edge.
-const CARD_GAP: f32 = 12.;
-
 impl Workspace {
     /// How much of the window an open dock takes (its width, or height for the bottom one); 0 when closed.
     pub(super) fn dock_width(&self, p: DockPlacement, cx: &App) -> gpui::Pixels {
@@ -137,14 +137,14 @@ impl Workspace {
             .unwrap_or_default()
     }
 
-    /// T3's popover mode: the card would cover the chat column, so a click outside it closes it. Beside the column
-    /// it stays open while you work.
+    /// T3's popover mode: the chat can't keep 640 px beside the card, so it floats over the chat and a click outside
+    /// closes it. Beside the chat (which moves over for it, `chat_lane`) it stays open while you work.
     pub(super) fn card_covers_chat(&self, window: &Window, cx: &App) -> bool {
         let center = window.viewport_size().width
             - crate::ui::RAIL_W
             - self.dock_width(DockPlacement::Left, cx)
             - self.dock_width(DockPlacement::Right, cx);
-        (center - crate::ui::CHAT_MAX_W) / 2. < px(CARD_W + CARD_GAP)
+        !super::chat_lane::fits(center)
     }
 
     /// The card asks to close on a press outside it: only in popover mode, and not on the page header, whose toggle
@@ -172,9 +172,9 @@ impl Workspace {
             div()
                 .absolute()
                 .top(crate::ui::HEADER_H + px(4.))
-                .bottom(px(CARD_GAP))
-                .right(right + px(CARD_GAP))
-                .w(px(CARD_W))
+                .bottom(CARD_GAP)
+                .right(right + CARD_GAP)
+                .w(CARD_W)
                 .child(crate::ui::cached_view(
                     self.details.clone().into(),
                     gpui::StyleRefinement::default().size_full(),

@@ -57,6 +57,12 @@ impl ThreadView {
                 }))
                 .children(self.render_link_pr(on, cx))
                 .into_any_element(),
+            Page::Mcp => page
+                .child(self.back_row("MCP servers", on, cx, |v, cx| {
+                    v.details_page(Page::Main, cx)
+                }))
+                .children(self.render_mcp_page(on, cx))
+                .into_any_element(),
             Page::Previous => page
                 .child(self.back_row("Previous agents", on, cx, |v, cx| {
                     v.details_page(Page::Main, cx)
@@ -77,7 +83,7 @@ impl ThreadView {
                     Some((None, self.render_actions(on, cx))),
                     titled(lineage),
                     titled(self.render_side_chats(on, cx)),
-                    titled(self.render_mcp(on, cx)),
+                    self.render_mcp(on, cx).map(|body| (None, body)),
                     self.render_context_row(cx).map(|row| (None, row)),
                     Some((None, usage)),
                     self.render_pr(on, cx)
@@ -152,65 +158,113 @@ impl ThreadView {
         Some(("Side chats".into(), body))
     }
 
-    /// "MCP servers": each server of the latest agent process and its state ("Stopped" once it ended), the failure as a
-    /// tooltip, and Sign in on one that needs it. None until an agent reported some.
-    fn render_mcp(&self, on: &On, cx: &App) -> Option<(SharedString, AnyElement)> {
+    /// "MCP servers" folded into one row (its counts, or that the agent stopped) that opens [`Page::Mcp`], then a row
+    /// for each server that needs you (sign-in, a failure). None until an agent reported some.
+    fn render_mcp(&self, on: &On, cx: &App) -> Option<AnyElement> {
         if self.details.mcp.is_empty() {
             return None;
         }
         let theme = cx.theme();
-        // Its last report outlives the agent: once the process is gone, nothing is starting or connected.
-        let ended = self.session.is_none() && !self.starting;
-        let rows = self.details.mcp.iter().enumerate().map(|(i, s)| {
-            let failed = matches!(s.status.as_str(), "failed" | "needs-auth" | "cancelled");
-            let state = super::mcp_state(s, ended);
-            let color = if failed {
-                theme.danger
-            } else {
-                theme.muted_foreground
-            };
-            tinted_row(
-                ("details-mcp", i),
-                SkyeIcon::Plug,
-                color,
-                s.name.clone(),
-                theme,
-            )
-            .role(gpui::accesskit::Role::Status)
-            .aria_label(format!("{}: {state}", s.name))
-            .cursor_default()
+        let ended = self.mcp_ended();
+        let (counts, label) = super::mcp_summary(&self.details.mcp, ended);
+        let summary = row("details-mcp-summary", SkyeIcon::Plug, "MCP servers", theme)
+            .aria_label(label.clone())
+            .debug_selector(move || label.clone())
             .child(
                 div()
                     .flex_shrink_0()
                     .text_size(ui::META)
                     .text_color(theme.muted_foreground)
-                    .child(state.to_owned()),
+                    .child(counts),
             )
-            .when(s.status == "needs-auth", |r| {
-                let server = s.name.clone();
-                r.child(
-                    Button::new(("details-mcp-sign-in", i))
-                        .ghost()
-                        .xsmall()
-                        .label("Sign in")
-                        .tooltip("Sign in to this server in a terminal, under the thread's account")
-                        .on_click(on.click(move |_, _, cx| {
-                            cx.emit(super::super::thread::ThreadViewEvent::McpSignIn(
-                                server.clone(),
-                            ))
-                        })),
-                )
-            })
-            .when_some(s.error.clone(), |r, error| {
-                r.tooltip(move |window, cx| {
-                    crate::ui::Tooltip::new(error.clone()).build(window, cx)
-                })
-            })
-        });
-        Some((
-            "MCP servers".into(),
-            v_flex().children(rows).into_any_element(),
-        ))
+            .child(chevron(SkyeIcon::ChevronRight, theme))
+            .on_click(on.click(|this, _, cx| this.details_page(Page::Mcp, cx)));
+        let attention = self
+            .details
+            .mcp
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| super::mcp_needs_you(s))
+            .map(|(i, s)| self.mcp_row(i, s, ended, on, cx));
+        Some(
+            v_flex()
+                .child(summary)
+                .children(attention)
+                .into_any_element(),
+        )
+    }
+
+    /// Every MCP server of the latest agent process and its state ("Stopped" once it ended).
+    fn render_mcp_page(&self, on: &On, cx: &App) -> Vec<AnyElement> {
+        let ended = self.mcp_ended();
+        self.details
+            .mcp
+            .iter()
+            .enumerate()
+            .map(|(i, s)| self.mcp_row(i, s, ended, on, cx))
+            .collect()
+    }
+
+    /// The last report outlives the agent: once the process is gone, nothing is starting or connected.
+    pub(super) fn mcp_ended(&self) -> bool {
+        self.session.is_none() && !self.starting
+    }
+
+    /// One server: its state, the failure as a tooltip, and Sign in on one that needs it.
+    fn mcp_row(
+        &self,
+        i: usize,
+        s: &skyelab_agent::McpServer,
+        ended: bool,
+        on: &On,
+        cx: &App,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let failed = matches!(s.status.as_str(), "failed" | "needs-auth" | "cancelled");
+        let state = super::mcp_state(s, ended);
+        let color = if failed {
+            theme.danger
+        } else {
+            theme.muted_foreground
+        };
+        let label = format!("{}: {state}", s.name);
+        tinted_row(
+            ("details-mcp", i),
+            SkyeIcon::Plug,
+            color,
+            s.name.clone(),
+            theme,
+        )
+        .role(gpui::accesskit::Role::Status)
+        .aria_label(label.clone())
+        .debug_selector(move || label.clone())
+        .cursor_default()
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(ui::META)
+                .text_color(theme.muted_foreground)
+                .child(state.to_owned()),
+        )
+        .when(s.status == "needs-auth", |r| {
+            let server = s.name.clone();
+            r.child(
+                Button::new(("details-mcp-sign-in", i))
+                    .ghost()
+                    .xsmall()
+                    .label("Sign in")
+                    .tooltip("Sign in to this server in a terminal, under the thread's account")
+                    .on_click(on.click(move |_, _, cx| {
+                        cx.emit(super::super::thread::ThreadViewEvent::McpSignIn(
+                            server.clone(),
+                        ))
+                    })),
+            )
+        })
+        .when_some(s.error.clone(), |r, error| {
+            r.tooltip(move |window, cx| crate::ui::Tooltip::new(error.clone()).build(window, cx))
+        })
+        .into_any_element()
     }
 
     fn render_actions(&self, on: &On, cx: &App) -> AnyElement {
@@ -321,6 +375,7 @@ impl ThreadView {
     ) -> AnyElement {
         let theme = cx.theme();
         row("details-back", SkyeIcon::ChevronLeft, title, theme)
+            .debug_selector(|| "details-back".into())
             .on_click(on.click(move |this, _, cx| back(this, cx)))
             .into_any_element()
     }

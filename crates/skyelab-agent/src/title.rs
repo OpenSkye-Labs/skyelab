@@ -95,7 +95,7 @@ pub fn generate_title(
 }
 
 /// One cheap answer from `account`'s agent for `prompt`, in `dir`, which must still resolve to `account`. Claude:
-/// `claude -p` on its smallest model with no tools, no MCP and no saved session. Codex: an ephemeral read-only
+/// `claude -p` on its smallest model with no tools, no MCP, no hooks and no saved session. Codex: an ephemeral read-only
 /// `codex exec` with no MCP servers or hooks (its shell can still read files). The env is the agent allowlist plus
 /// the account's own, as for every agent. Killed past [`DEADLINE`]; at most [`MAX_OUTPUT`] of the answer is read.
 /// `what` names the call in errors ("title", "commit message").
@@ -134,6 +134,9 @@ pub fn one_shot(
                 "",
                 "--setting-sources",
                 "user",
+                // The account's hooks (its plugins' too) add instructions that make the answer more than a title.
+                "--settings",
+                r#"{"disableAllHooks":true}"#,
                 "--strict-mcp-config",
                 "--disable-slash-commands",
                 "--no-session-persistence",

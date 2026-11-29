@@ -14,7 +14,7 @@ fn mode_icon(mode: skyelab_agent::Mode) -> SkyeIcon {
 }
 
 /// What each permission mode is called in the composer, and what it allows.
-pub(super) fn mode_label(mode: skyelab_agent::Mode) -> (&'static str, &'static str) {
+pub(in crate::workspace) fn mode_label(mode: skyelab_agent::Mode) -> (&'static str, &'static str) {
     use skyelab_agent::Mode;
     match mode {
         Mode::Default => (

@@ -18,6 +18,10 @@ impl ThreadView {
     /// The header's label for a thread another machine's agent started, `None` for any other thread.
     pub(super) fn delegated_label(&self) -> Option<SharedString> {
         let o = self.remote_parent.as_ref()?;
+        if o.origin_node == super::outside_mcp::OUTSIDE_NODE {
+            let name = skyelab_core::delegation_remote::clean_title(&o.parent_title);
+            return Some(format!("Started by {name} (outside app)").into());
+        }
         Some(delegated_by(&o.parent_title, &o.origin_machine))
     }
 }

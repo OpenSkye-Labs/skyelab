@@ -71,6 +71,8 @@ pub struct AppSettings {
     pub dictation_server_locales: Vec<String>,
     /// Delegation across machines: links allowed in, machines delegated to.
     pub delegation: crate::delegation_settings::DelegationSettings,
+    /// Apps outside SkyeLab the user connected (Settings → Connected apps).
+    pub outside: crate::outside_clients::OutsideSettings,
 }
 
 impl Default for AppSettings {
@@ -99,6 +101,7 @@ impl Default for AppSettings {
             visual_replies: VisualReplySettings::default(),
             dictation_server_locales: Vec::new(),
             delegation: Default::default(),
+            outside: Default::default(),
         }
     }
 }

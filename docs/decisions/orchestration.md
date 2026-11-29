@@ -38,3 +38,12 @@ the bottom.
   machine's own CLI. The serving machine's folder binding picks the account; Codex and Cursor are refused (no org in
   their status). A link alone would miss a rebind on either side; a login alone would skip the user's consent, and one
   email can hold a personal and a team plan (the org id tells them apart). See [remote-delegation.md](../remote-delegation.md).
+- **Outside apps reach SkyeLab over the same private socket, never a port (2026-11-30).** T3 serves outside agents
+  Streamable HTTP with OAuth on its main port; a port on this machine is reachable by every local user and by browser
+  pages (DNS rebinding), and OAuth's approval link can be phished. `skyelab mcp` is a stdio bridge onto the existing
+  0700 socket / user-only pipe. Clients are made in the app for one account (no self-registration, so nothing can
+  raise an approval prompt the user didn't cause), approved on first connection, and hold their token in SkyeLab's
+  private data dir rather than in the other app's config (which ends up in shell history and synced dotfiles). The
+  server proves it holds the token hash before the bridge sends the token, so a squatter on a freed socket or pipe
+  name gets nothing; this replaces an owner-SID check on Windows that would have needed new unsafe code. Same-user
+  processes stay out of reach of any of this; see [security.md](../security-outside-apps.md).

@@ -204,6 +204,7 @@ writes the title and description from the branch's commits and its diff against 
 `main` or `master`), filling the repo's PR template (`.github/pull_request_template.md` and the usual other
 places) when it has one. Both send only files inside the thread's folder, never ignored files, and at most 60 KB of
 diff (the rest is cut, with a note). The thread's title and last prompt go along as context. The agent gets no
-tools and keeps no session, and if the folder is now bound to another account it refuses. The text only fills the
+tools and keeps no session, and none of the account's hooks run (so a hook of yours that checks prompts doesn't see
+these), and if the folder is now bound to another account it refuses. The text only fills the
 fields: nothing is committed or opened until you click. If you edit the field while it writes, your edit stays.
 Turn the sparkles off in **Settings → Diffs & pull requests → Generate commit messages and PRs**.

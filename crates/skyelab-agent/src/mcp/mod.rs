@@ -6,9 +6,12 @@
 //! message per line) for tools: `initialize`, `ping`, `tools/list` and `tools/call`. Every tool input is validated
 //! here; the [`Host`] (the app) decides the rest.
 
+pub mod bridge;
 mod browser;
 mod device;
 mod html;
+pub mod outside;
+mod outside_conn;
 mod proxy;
 mod server;
 mod tools;
@@ -40,9 +43,55 @@ pub struct Caller {
     pub account_id: String,
 }
 
+/// Where an outside client stands, as the app's settings say now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutsideState {
+    /// The user approved it.
+    Allowed,
+    /// The user made it and hasn't approved it yet.
+    Waiting,
+    /// No such client (never made, denied or revoked), or its account is gone.
+    Gone,
+}
+
 /// Answers tool calls. `Err` is shown to the agent as a tool error.
 pub trait Host: Send + Sync {
     fn call(&self, caller: &Caller, tool: Tool) -> Result<Value, String>;
+
+    /// Whether `caller`'s thread is one an outside app started (or a descendant of one): it gets only the local
+    /// delegation tools.
+    fn limited(&self, caller: &Caller) -> bool {
+        let _ = caller;
+        false
+    }
+
+    /// The token hash of outside client `id`, if the user made it and it is still there.
+    fn outside_hash(&self, id: &str) -> Option<String> {
+        let _ = id;
+        None
+    }
+
+    fn outside_state(&self, id: &str) -> OutsideState {
+        let _ = id;
+        OutsideState::Gone
+    }
+
+    /// A waiting client said hello (`client_info` is what the app reported about itself, untrusted): the app may
+    /// ask the user now.
+    fn outside_hello(&self, id: &str, client_info: &Value) {
+        let _ = (id, client_info);
+    }
+
+    /// A tool call from outside client `id`, already allowed and parsed by [`outside::parse`].
+    fn call_outside(
+        &self,
+        id: &str,
+        tool: Tool,
+        granted: &dyn Fn() -> bool,
+    ) -> Result<Value, String> {
+        let _ = (id, tool, granted);
+        Err("SkyeLab doesn't serve apps outside it here".into())
+    }
 
     /// [`Host::call`], with `granted` saying whether the caller's grant still stands, so a long call (a wait) can
     /// stop once the agent is gone.

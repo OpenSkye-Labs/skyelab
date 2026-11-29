@@ -71,6 +71,20 @@ mod delegation_test;
 #[cfg(test)]
 mod delegation_tests;
 #[cfg(all(test, unix))]
+mod outside_harness;
+#[cfg(all(test, unix))]
+mod outside_mcp_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_revoke_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_reach_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_refuse_test;
+#[cfg(all(test, unix))]
+mod outside_mcp_secret_test;
+#[cfg(all(test, unix))]
+mod outside_child_tools_test;
+#[cfg(all(test, unix))]
 mod delegation_window_close_test;
 #[cfg(test)]
 mod device_agent_test;
@@ -160,6 +174,8 @@ mod mermaid_href_test;
 mod mermaid_test;
 #[cfg(test)]
 mod multi_window_test;
+#[cfg(all(test, unix))] // the fake claude is a shell script
+mod chat_lane_windows_test;
 #[cfg(all(test, unix))]
 mod onboarding_test;
 #[cfg(test)]
@@ -416,6 +432,10 @@ mod diff_viewer_one_engine_test;
 mod diff_viewer_suppress_test;
 #[cfg(test)]
 mod diff_viewer_wheel_hold_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod thread_control_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod stop_after_interrupt_test;
 #[cfg(all(test, unix))]
 mod status_follows_draft_test;
 #[cfg(all(test, unix))]

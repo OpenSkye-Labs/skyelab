@@ -9,15 +9,57 @@ use std::path::{Path, PathBuf};
 
 /// The `config` override for SkyeLab's tools, from a `claude --mcp-config` grant file, sent over stdin (no token on a
 /// command line). A dotted key sets one entry; a whole `mcp_servers` table would drop the account's own servers.
-pub(crate) fn mcp_servers(grant: &Path) -> Result<Value> {
-    let text =
-        std::fs::read_to_string(grant).with_context(|| format!("reading {}", grant.display()))?;
-    let v: Value = serde_json::from_str(&text).context("parsing the MCP grant")?;
-    let s = &v["mcpServers"]["skyelab"];
-    anyhow::ensure!(s["command"].is_string(), "the MCP grant names no command");
-    Ok(
-        json!({ "mcp_servers.skyelab": { "command": s["command"], "args": s["args"], "env": s["env"] } }),
-    )
+pub(crate) fn mcp_servers(grant: Option<&Path>, codex_home: &Path) -> Result<Option<Value>> {
+    let mut config = serde_json::Map::new();
+    if let Some(grant) = grant {
+        let text = std::fs::read_to_string(grant)
+            .with_context(|| format!("reading {}", grant.display()))?;
+        let v: Value = serde_json::from_str(&text).context("parsing the MCP grant")?;
+        let s = &v["mcpServers"]["skyelab"];
+        anyhow::ensure!(s["command"].is_string(), "the MCP grant names no command");
+        config.insert(
+            "mcp_servers.skyelab".into(),
+            json!({ "command": s["command"], "args": s["args"], "env": s["env"] }),
+        );
+    }
+    // Every launch, grant or not (a side chat has none): Codex would load these itself.
+    for name in bridge_entries(codex_home)? {
+        if grant.is_some() && name == "skyelab" {
+            continue; // replaced by SkyeLab's own entry above
+        }
+        // Codex splits an override key on every `.`, so only a plain name can be switched off.
+        anyhow::ensure!(
+            name.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'),
+            "the account's Codex config has an MCP server '{name}' that runs `skyelab mcp` (SkyeLab's entry for apps \
+             outside it); SkyeLab can't switch it off under that name, so nothing was started. Remove it from that \
+             config.toml, or rename it"
+        );
+        config.insert(format!("mcp_servers.{name}.enabled"), json!(false));
+    }
+    Ok((!config.is_empty()).then_some(Value::Object(config)))
+}
+
+/// Names of the MCP servers in `<codex_home>/config.toml` that run SkyeLab's outside bridge.
+fn bridge_entries(codex_home: &Path) -> Result<Vec<String>> {
+    let path = codex_home.join("config.toml");
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let doc: toml::Table =
+        toml::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+    let Some(servers) = doc.get("mcp_servers").and_then(toml::Value::as_table) else {
+        return Ok(Vec::new());
+    };
+    Ok(servers
+        .iter()
+        .filter(|(_, server)| {
+            serde_json::to_value(server).is_ok_and(|v| crate::mcp_user::runs_skyelab_bridge(&v))
+        })
+        .map(|(name, _)| name.clone())
+        .collect())
 }
 
 /// Codex's `approvalPolicy` and `sandbox` for a mode. Plan is also a read-only sandbox (its `plan` collaboration mode

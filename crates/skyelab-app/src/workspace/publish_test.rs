@@ -202,8 +202,8 @@ fn the_changes_tab_takes_the_threads_generated_title(cx: &mut TestAppContext) {
     let id = thread.read_with(cx, |t, _| t.thread.as_ref().map(|t| t.id).expect("row"));
     thread.update(cx, |t, cx| t.retitled(id, "Fix the parser".into(), cx));
     cx.run_until_parked();
-    let title = changes.read_with(cx, |c, _| c.title());
-    assert_eq!(title.as_ref(), "Changes · Fix the parser");
+    let title = changes.read_with(cx, |c, _| c.tooltip());
+    assert_eq!(title.as_deref(), Some("Fix the parser"), "the tab's tooltip names the thread");
 }
 
 #[gpui::test]

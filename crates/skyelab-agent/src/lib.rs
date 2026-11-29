@@ -48,8 +48,8 @@ mod permission;
 pub use attach::{Attachment, Kind as AttachmentKind, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS};
 pub use claude::{PLAN_TOOL, QUESTION_TOOL};
 pub use event::{
-    Block, DeltaKind, Event, McpServer, TODO_TOOL, Todo, TodoStatus, Usage, session_gone, todos,
-    turn_cost,
+    Block, DeltaKind, Event, McpServer, TODO_TOOL, Todo, TodoStatus, Usage, interrupted,
+    session_gone, todos, turn_cost,
 };
 pub use models::{
     CLAUDE_EFFORTS, CLAUDE_MODELS, ModelInfo, account_default_model, list_antigravity_models,
@@ -204,7 +204,7 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
         }
         Provider::Codex => {
             cmd.args(codex::args(dir)?);
-            let mcp = mcp_config.map(codex::mcp_servers).transpose()?;
+            let mcp = codex::mcp_servers(mcp_config, &account.config_dir)?;
             let (mut state, opening) = codex::Codex::new(
                 dir,
                 resume,

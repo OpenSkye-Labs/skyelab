@@ -61,7 +61,7 @@ project folder). Scripts are kept in SkyeLab's own database, never in the repo, 
 
 ## Reading the diff
 
-The Changes tab lists the changed files as a folder tree on the left: click a folder to fold it, a file to jump to it
+The Changes tab (hover its title for the thread it follows) lists the changed files as a folder tree on the left: click a folder to fold it, a file to jump to it
 in the diff. A folder that only holds one folder is shown as one row (`crates/app/src`). The buttons in its header
 switch between a **unified** diff and a **split** one (old on the left, new on the right), turn **line wrapping** on
 or off (on until you turn it off), and **hide whitespace changes** (`git diff -w`: a file whose only change is whitespace shows as such). SkyeLab
