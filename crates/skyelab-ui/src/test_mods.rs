@@ -29,6 +29,8 @@ mod icon_layout_test;
 #[cfg(test)]
 mod keystroke_spelling_test;
 #[cfg(test)]
+mod browser_terminal_boundary_test;
+#[cfg(test)]
 mod kit_boundaries_test;
 #[cfg(test)]
 mod kit_boundary_test;
@@ -126,6 +128,8 @@ mod text_input_undo_test;
 mod theme_font_test;
 #[cfg(test)]
 mod theme_load_test;
+#[cfg(test)]
+mod terminal_brights_parity_test;
 #[cfg(test)]
 mod theme_match_test;
 #[cfg(test)]
