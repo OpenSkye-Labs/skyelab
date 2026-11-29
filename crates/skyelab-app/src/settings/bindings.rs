@@ -65,15 +65,6 @@ impl Settings {
         }));
     }
 
-    pub(super) fn remove_binding(
-        &mut self,
-        a: &RemoveBinding,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.apply(|c| c.remove_binding(&a.path), window, cx);
-    }
-
     pub(super) fn bind_tested(
         &mut self,
         a: &BindTested,
@@ -138,6 +129,17 @@ impl Settings {
                         }))
                 });
                 let theme = cx.theme();
+                let notes: Vec<_> = self
+                    .notes
+                    .iter()
+                    .filter(|(p, _)| *p == b.path)
+                    .map(|(_, n)| {
+                        div()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child(super::binding_undo::note_text(n))
+                    })
+                    .collect();
                 let details = stale.map(|_| {
                     v_flex()
                         .items_start()
@@ -193,6 +195,7 @@ impl Settings {
                                     }),
                             )
                             .child(path_line(format!("path-{id}"), &b.path, cx))
+                            .children(notes)
                             .children(details),
                     )
                     .child(

@@ -16,6 +16,34 @@ fn account(id: &str, dir: &Path) -> Account {
     }
 }
 
+/// Settings plus the window's toast stack, as the workspace draws them.
+struct Host(Entity<Settings>);
+
+impl gpui::Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(self.0.clone())
+            .children(crate::ui::toast::layer(window, cx))
+    }
+}
+
+fn open(
+    path: PathBuf,
+    config: AccountsConfig,
+    cx: &mut TestAppContext,
+) -> (Entity<Settings>, &mut VisualTestContext) {
+    let mut view = None;
+    let window = cx.add_window(|window, cx| {
+        let v = cx.new(|cx| Settings::new(Some(path), config, None, window, cx));
+        view = Some(v.clone());
+        Host(v)
+    });
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    cx.run_until_parked();
+    (view.expect("settings built"), cx)
+}
+
 /// Clicks the center of the visible control named `name`.
 fn press(name: &str, cx: &mut VisualTestContext) {
     let snaps = cx.update(|window, _| snapshots(window));
@@ -55,15 +83,7 @@ fn remove_binding_offers_undo_that_restores_the_same_binding(cx: &mut TestAppCon
     config.save(&path).expect("save");
     let before = config.bindings.clone();
 
-    let mut view = None;
-    let window = cx.add_window(|window, cx| {
-        let v = cx.new(|cx| Settings::new(Some(path.clone()), config, None, window, cx));
-        view = Some(v.clone());
-        crate::ui::window_root(v.into(), window, cx)
-    });
-    let view = view.expect("settings built");
-    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
-    cx.run_until_parked();
+    let (view, cx) = open(path.clone(), config, cx);
 
     view.update_in(cx, |v, window, cx| {
         v.remove_binding(&RemoveBinding { path: api.clone() }, window, cx)
@@ -73,13 +93,18 @@ fn remove_binding_offers_undo_that_restores_the_same_binding(cx: &mut TestAppCon
     assert_eq!(saved.bindings, before[1..], "removed at once, on disk");
     let shown = cx.update(|window, cx| crate::ui::toast::shown(window, cx));
     assert!(
-        shown.iter().any(|m| m.as_ref() == "Removed binding for api"),
+        shown
+            .iter()
+            .any(|m| m.as_ref() == "Removed binding for api"),
         "{shown:?}"
     );
 
     press("Undo", cx);
     let saved = AccountsConfig::load(&path).expect("load");
-    assert_eq!(saved.bindings, before, "the same binding, back in its place");
+    assert_eq!(
+        saved.bindings, before,
+        "the same binding, back in its place"
+    );
     view.read_with(cx, |v, _| assert_eq!(v.config.bindings, before));
 }
 
@@ -114,15 +139,7 @@ fn undo_keeps_a_stale_binding_stale_and_refuses_a_removed_account(cx: &mut TestA
     let before = config.bindings.clone();
     assert!(before[1].is_stale(), "precondition");
 
-    let mut view = None;
-    let window = cx.add_window(|window, cx| {
-        let v = cx.new(|cx| Settings::new(Some(path.clone()), config, None, window, cx));
-        view = Some(v.clone());
-        crate::ui::window_root(v.into(), window, cx)
-    });
-    let view = view.expect("settings built");
-    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
-    cx.run_until_parked();
+    let (view, cx) = open(path.clone(), config, cx);
 
     view.update_in(cx, |v, window, cx| {
         v.remove_binding(&RemoveBinding { path: b.clone() }, window, cx)
@@ -135,13 +152,26 @@ fn undo_keeps_a_stale_binding_stale_and_refuses_a_removed_account(cx: &mut TestA
 
     // Remove `c`, then its account (outside the page), then Undo: refused, the file stays as it was.
     view.update_in(cx, |v, window, cx| {
-        v.remove_binding(&RemoveBinding { path: root.join("c") }, window, cx)
+        v.remove_binding(
+            &RemoveBinding {
+                path: root.join("c"),
+            },
+            window,
+            cx,
+        )
     });
     cx.run_until_parked();
     let mut edited = AccountsConfig::load(&path).expect("load");
     edited.remove_account("spare").expect("remove account");
     edited.save(&path).expect("save");
     press("Undo", cx);
-    assert_eq!(AccountsConfig::load(&path).expect("load"), edited, "nothing saved");
-    assert!(view.read_with(cx, |v, _| v.error.is_some()), "the refusal shows");
+    assert_eq!(
+        AccountsConfig::load(&path).expect("load"),
+        edited,
+        "nothing saved"
+    );
+    assert!(
+        view.read_with(cx, |v, _| v.error.is_some()),
+        "the refusal shows"
+    );
 }

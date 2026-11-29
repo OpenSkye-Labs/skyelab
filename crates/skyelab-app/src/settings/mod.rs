@@ -127,6 +127,8 @@ pub struct Settings {
     pub(super) test_path: Option<PathBuf>,
     /// Stale bindings' paths and where each resolves now (`None`: can't be resolved).
     pub(super) stale: Vec<(PathBuf, Option<PathBuf>)>,
+    /// Notes on redundant and broad bindings (`skyelab_core::BindingNote`), cached like `stale`.
+    pub(super) notes: Vec<(PathBuf, skyelab_core::BindingNote)>,
     /// Account id chosen in the "Bind a folder to" menu; `None` until the user picks one, and again if it is removed.
     pub(super) binding_account: Option<SharedString>,
     pub section: Section,
@@ -318,6 +320,7 @@ impl Settings {
             test_result: None,
             binding_account,
             test_path: None,
+            notes: Vec::new(),
             section: Section::default(),
             remote: None,
             machines: None,
@@ -394,8 +397,12 @@ impl Settings {
 
     /// Re-reads everything that depends on the filesystem, so a folder swapped while this
     /// screen is open shows up on the next edit or keystroke in the test field.
-    fn refresh_fs(&mut self, cx: &App) {
+    pub(crate) fn refresh_fs(&mut self, cx: &App) {
         self.stale = stale_bindings(&self.config);
+        let projects: Vec<PathBuf> = self.projects.iter().map(|(_, p)| p.clone()).collect();
+        self.notes = self
+            .config
+            .binding_notes(&projects, dirs::home_dir().as_deref());
         let text = self.test_input.read(cx).value();
         let text = text.trim();
         self.test_path = (!text.is_empty()).then(|| PathBuf::from(text));
@@ -458,6 +465,7 @@ mod accounts;
 mod accounts_card;
 pub(crate) use accounts::provider_mark;
 mod appearance;
+mod binding_undo;
 mod bindings;
 mod codex_models;
 pub(crate) use codex_models::KnownCodexModels;
@@ -487,6 +495,8 @@ mod outside_edit_test;
 mod project_scope_test;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unbind_undo_test;
 #[cfg(test)]
 mod visual_replies_test;
 
