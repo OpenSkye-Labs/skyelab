@@ -321,7 +321,8 @@ pub(crate) fn checked_within(
         }
     } else {
         Error::Git {
-            args: what.into(),
+            // `Error::Git` names git itself.
+            args: what.strip_prefix("git ").unwrap_or(what).into(),
             stderr,
         }
     })
@@ -367,8 +368,17 @@ pub(crate) fn invalid(why: impl Into<String>) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use super::candidates;
+    use super::{candidates, checked};
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_failed_git_command_names_git_once() {
+        let mut cmd = std::process::Command::new("git");
+        cmd.args(["no-such-subcommand-here"]);
+        let err = checked(cmd, "git commit", None).expect_err("an unknown subcommand fails");
+        let text = err.to_string();
+        assert!(text.starts_with("`git commit` failed"), "{text}");
+    }
 
     #[test]
     fn gh_candidates_follow_pathext_on_windows_only() {

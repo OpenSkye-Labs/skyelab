@@ -16,10 +16,18 @@ fn checkpoints(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::
         .map_or(0, |c| c.len())
 }
 
-/// The fixture's repo, with the fake agent's own files (its title call's log) ignored: they land whenever its title
+/// The fixture's repo with its own git identity, and the fake agent's own files (its title call's log) ignored: they land whenever its title
 /// call ends, and a tree that changes after the Changes tab read it makes Commit refuse.
 fn repo() -> Fixture {
     let f = fixture();
+    // The repo's own identity: CI runners have no global one, and Commit runs git as the user does.
+    for (k, v) in [
+        ("user.name", "t"),
+        ("user.email", "t@example.com"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(&f.project, &["config", k, v]);
+    }
     std::fs::write(f.project.join(".gitignore"), ".fake-*\n").expect("w");
     git(&f.project, &["add", ".gitignore"]);
     git(&f.project, &["commit", "-q", "-m", "ignore the fake's files"]);
