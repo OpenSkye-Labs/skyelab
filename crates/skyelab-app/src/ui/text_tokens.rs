@@ -126,10 +126,12 @@ impl TextContent {
         Ok(self)
     }
 
+    #[cfg(test)]
     pub fn text(&self) -> &SharedString {
         &self.text
     }
 
+    #[cfg(test)]
     pub fn tokens(&self) -> &[TokenSpan] {
         &self.tokens
     }

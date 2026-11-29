@@ -298,7 +298,6 @@ impl ThreadView {
                         this.thread = Some(thread.clone());
                         if !is_new {
                             this.read_only = false;
-                            this.prompt.update(cx, |p, cx| p.set_disabled(false, cx));
                         }
                         match session.map(|s| s.take()) {
                             Ok(Some(session)) => {

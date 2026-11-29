@@ -323,8 +323,6 @@ impl ThreadView {
         self.read_only = self.thread.as_ref().is_none_or(|t| {
             t.agent_session_id.is_none() && t.forked_from.is_none() && t.side_of.is_none()
         });
-        let disabled = self.read_only;
-        self.prompt.update(cx, |p, cx| p.set_disabled(disabled, cx));
         cx.notify();
     }
 

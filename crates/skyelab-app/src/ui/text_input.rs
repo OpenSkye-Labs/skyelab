@@ -258,7 +258,6 @@ impl TextInput {
     }
 
     /// The moving end of the selection, in bytes.
-    #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.buffer.head()
     }

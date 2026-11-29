@@ -3,6 +3,7 @@
 
 use super::{SendPrompt, ThreadView};
 use crate::ui::ActiveTheme as _;
+use crate::ui::{TextInput, TextInputEvent};
 use crate::workspace::thread_extras::prefs;
 use gpui::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Context, Entity, InteractiveElement as _,
@@ -10,19 +11,15 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px,
 };
-use gpui_component::input::{InputEvent, TextareaState};
 
 pub(in crate::workspace) const PLACEHOLDER: &str =
     "Ask anything. @ files, $ skills, / commands, # threads";
 
 /// The composer's text field, made in `window`: its focus and caret-blink hooks live in that window.
-pub(super) fn new_prompt(
-    window: &mut Window,
-    cx: &mut Context<ThreadView>,
-) -> Entity<TextareaState> {
+pub(super) fn new_prompt(window: &mut Window, cx: &mut Context<ThreadView>) -> Entity<TextInput> {
     cx.new(|cx| {
         let enter_sends = prefs::get(cx).send_shortcut.enter_sends("");
-        TextareaState::new(window, cx)
+        TextInput::new(window, cx)
             .auto_grow(2, 10)
             .placeholder(PLACEHOLDER)
             .submit_on_enter(enter_sends)
@@ -32,7 +29,7 @@ pub(super) fn new_prompt(
 /// Settings → Chat's send shortcut on `prompt` for its text now: with submit-on-enter the field leaves a plain Enter
 /// to us (no new line); Shift-Enter still adds one. Called on every change and focus, so a setting changed elsewhere
 /// applies by the next keystroke.
-fn follow_send_shortcut(prompt: &Entity<TextareaState>, cx: &mut App) {
+fn follow_send_shortcut(prompt: &Entity<TextInput>, cx: &mut App) {
     let shortcut = prefs::get(cx).send_shortcut;
     prompt.update(cx, |p, cx| {
         let sends = shortcut.enter_sends(&p.value());
@@ -42,9 +39,9 @@ fn follow_send_shortcut(prompt: &Entity<TextareaState>, cx: &mut App) {
 
 /// Whether `e` sends the prompt: Cmd/Ctrl-Enter always, a plain Enter when the send shortcut lets it. The field has
 /// already added the new line for an Enter that doesn't send, so its text then says "multiline".
-fn enter_sends(e: &InputEvent, prompt: &Entity<TextareaState>, cx: &App) -> bool {
+fn enter_sends(e: &TextInputEvent, prompt: &Entity<TextInput>, cx: &App) -> bool {
     match e {
-        InputEvent::PressEnter { secondary, shift } => {
+        TextInputEvent::PressEnter { secondary, shift } => {
             sends(*secondary, *shift, &prompt.read(cx).value(), cx)
         }
         _ => false,
@@ -59,26 +56,30 @@ pub(in crate::workspace) fn sends(secondary: bool, shift: bool, text: &str, cx: 
 
 /// Send on Enter per the send shortcut, and draft handling on every change; runs in `window`.
 pub(super) fn prompt_subscription(
-    prompt: &Entity<TextareaState>,
+    prompt: &Entity<TextInput>,
     window: &mut Window,
     cx: &mut Context<ThreadView>,
 ) -> Subscription {
     cx.subscribe_in(
         prompt,
         window,
-        |this, prompt, e: &InputEvent, window, cx| match e {
-            InputEvent::PressEnter { .. } => {
+        |this, prompt, e: &TextInputEvent, window, cx| match e {
+            // While dictating only Cmd/Ctrl-Enter sends: a stray Enter must not send half-heard words.
+            TextInputEvent::PressEnter {
+                secondary: false, ..
+            } if this.composer.dictation.active() => {}
+            TextInputEvent::PressEnter { .. } => {
                 if enter_sends(e, prompt, cx) {
                     this.send_prompt(&SendPrompt, window, cx);
                 }
             }
-            InputEvent::Change => {
+            TextInputEvent::Change => {
                 follow_send_shortcut(prompt, cx);
                 this.prompt_changed(cx);
                 this.restore_draft(window, cx);
             }
-            InputEvent::Focus => follow_send_shortcut(prompt, cx),
-            InputEvent::Blur => {}
+            TextInputEvent::Focus => follow_send_shortcut(prompt, cx),
+            TextInputEvent::Blur => {}
         },
     )
 }
@@ -246,7 +247,7 @@ impl ThreadView {
 
     /// Makes `window` this view's owner: called when a window shows it, and when its owner window closes. Window-bound
     /// hooks (the prompt's subscription, its focus and blink) die with the window that made them, so they are made
-    /// again here, keeping the typed text.
+    /// again here, keeping the typed text, its chips and its undo history.
     pub(in crate::workspace) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.window == window.window_handle() {
             return;
@@ -255,14 +256,7 @@ impl ThreadView {
         self.remote_window = super::super::env_mode::shows_remote(cx, self.window);
         self.composer.dock_placeholder = None; // the new prompt starts with the default one
         self.lists.add(self.window);
-        // `content`: the chips move with the text.
-        let (text, disabled) = (self.prompt.read(cx).content(), self.read_only);
-        let prompt = new_prompt(window, cx);
-        prompt.update(cx, |p, cx| {
-            p.set_value(text, window, cx);
-            p.set_disabled(disabled, cx);
-        });
-        self.prompt = prompt;
+        self.prompt.update(cx, |p, cx| p.rebind(window, cx));
         // The prompt's subscription is always the first.
         self._subs[0] = prompt_subscription(&self.prompt, window, cx);
         // The find bar, branch search and Run menu hold inputs of the old window too: close or make them again.

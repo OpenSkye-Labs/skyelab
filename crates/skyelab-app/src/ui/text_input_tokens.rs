@@ -3,7 +3,7 @@
 
 use super::TextInput;
 use super::text_edit::{Intent, line_breaks};
-use super::text_tokens::{TextContent, TokenError, TokenSpan};
+use super::text_tokens::{TextContent, Token, TokenError, TokenSpan};
 use gpui::{App, ClipboardItem, Context, Window};
 use std::{ops::Range, rc::Rc};
 
@@ -15,6 +15,7 @@ impl TextInput {
         self.buffer.spans()
     }
 
+    #[cfg(test)]
     pub fn content(&self) -> TextContent {
         TextContent::from_parts(self.value(), self.buffer.spans().to_vec())
     }
@@ -62,6 +63,44 @@ impl TextInput {
         self.buffer.set_spans(spans);
         cx.notify();
         Ok(())
+    }
+
+    /// Keeps the tokens held and adds each `found` one, except one the selection sits inside, one whose text isn't
+    /// the text at its range, and one over a held or earlier one. Nothing changes during an input method's
+    /// composition: the next call after it catches up.
+    pub fn merge_tokens(
+        &mut self,
+        found: impl IntoIterator<Item = (Range<usize>, Token)>,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.value();
+        let sel = self.buffer.range();
+        let inside = |r: &Range<usize>| {
+            [sel.start, sel.end]
+                .iter()
+                .any(|&at| r.start < at && at < r.end)
+        };
+        let mut spans = self.buffer.spans().to_vec();
+        let held = spans.len();
+        for (range, token) in found.into_iter().filter(|(r, _)| !inside(r)) {
+            let Ok(one) = TextContent::new(text.clone()).with_token(range, token) else {
+                continue;
+            };
+            let Some(span) = one.into_parts().1.pop() else {
+                continue;
+            };
+            let at = spans.partition_point(|s| s.range().end <= span.range().start);
+            if spans
+                .get(at)
+                .is_none_or(|s| s.range().start >= span.range().end)
+            {
+                spans.insert(at, span);
+            }
+        }
+        if spans.len() > held {
+            // Refused only mid-composition: the selection can't split a token added above.
+            let _ = self.set_tokens(TextContent::from_parts(text, spans), cx);
+        }
     }
 
     /// Selects `range` (bytes), grown to whole tokens.

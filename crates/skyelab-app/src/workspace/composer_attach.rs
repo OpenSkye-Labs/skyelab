@@ -78,6 +78,26 @@ impl ThreadView {
 
     /// A paste: images and copied files become attachments, and so does long text (T3's fold), with an offer to
     /// paste it as text after all. Other text goes into the prompt as usual (`false`).
+    /// The prompt's paste: attached when it can be; a long text that can't goes in whole here, since the field cuts
+    /// a paste at its cap. `true`: the field inserts nothing.
+    pub(in crate::workspace) fn paste(
+        &mut self,
+        item: &ClipboardItem,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.attach_clipboard(item, cx) {
+            return true;
+        }
+        match item.text() {
+            Some(text) if skyelab_core::prompt::is_long_paste(&text) => {
+                self.prompt.update(cx, |p, cx| p.replace(text, window, cx));
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub(in crate::workspace) fn attach_clipboard(
         &mut self,
         item: &ClipboardItem,

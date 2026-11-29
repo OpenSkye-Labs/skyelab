@@ -122,11 +122,33 @@ const ROWS: &[Row] = &[
         crates: &["gpui_component", "gpui_base"],
         names: &["Textarea", "TextareaState"],
         allowed: &[
-            // The composer stays theirs until 6c.
-            "composer.rs",
-            "composer_mentions.rs",
-            "thread.rs",
-            "thread_window.rs",
+            // Draw theirs beside ours on purpose.
+            "text_area_harness.rs",
+            "text_area_parity_test.rs",
+            "text_area_passed_keys_test.rs",
+            "text_area_look_test.rs",
+            "text_area_tokens_harness.rs",
+            "text_area_tokens_parity_test.rs",
+            "text_area_tokens_look_test.rs",
+            "text_area_tokens_passed_keys_test.rs",
+        ],
+    },
+    Row {
+        stage: "6c composer",
+        crates: &["gpui_component", "gpui_base"],
+        names: &[
+            "Textarea",
+            "TextareaState",
+            "InputEvent",
+            "InlineToken",
+            "InlineTokenContext",
+            "InputContent",
+            "Enter",
+            "Undo",
+        ],
+        allowed: &[
+            // The code editor (file preview) stays theirs until 6d.
+            "preview_edit.rs",
             // Draw theirs beside ours on purpose.
             "text_area_harness.rs",
             "text_area_parity_test.rs",

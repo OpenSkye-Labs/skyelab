@@ -35,12 +35,10 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     if skyelab_speech_sys::SUPPORTED {
         cx.bind_keys([
             KeyBinding::new(MIC_KEY, ToggleDictation, Some(thread::CONTEXT)),
-            KeyBinding::new("escape", CancelDictation, Some("ComposerDictation > Input")),
-            // A read-only text field drops ⌘↩ instead of reporting it, so Send is bound here while dictating.
             KeyBinding::new(
-                "cmd-enter",
-                thread::SendPrompt,
-                Some("ComposerDictation > Input"),
+                "escape",
+                CancelDictation,
+                Some("ComposerDictation > SkyeTextInput"),
             ),
         ]);
     }

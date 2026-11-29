@@ -2,7 +2,6 @@
 //! composer. Read-only, an image paste and the program's edits can be tried on it, and it keeps its text and undo
 //! history when the gallery is closed and opened again (the composer's move to another window).
 
-use crate::ui::text_tokens::TokenError;
 use crate::ui::{ActiveTheme as _, h_flex, v_flex};
 use crate::ui::{
     Button, Icon, SkyeIcon, Switch, TextContent, TextField, TextInput, TextInputEvent, Token,
@@ -13,8 +12,6 @@ use gpui::{
     ParentElement as _, SharedString, Styled as _, Subscription, Window, div, prelude::*, px,
 };
 use std::ops::Range;
-
-const MAX_CHIPS: usize = 64;
 
 /// The sample's field while no gallery window holds it: the next one to open takes it.
 struct Kept(Entity<TextInput>);
@@ -47,45 +44,16 @@ fn mentions(text: &str) -> Vec<Range<usize>> {
     out
 }
 
-/// Keeps the field's chips and adds one for each finished mention the selection isn't inside.
+/// Keeps the field's chips and adds one for each finished mention.
 fn sync(input: &Entity<TextInput>, cx: &mut App) {
-    let (content, selection) = {
-        let i = input.read(cx);
-        (i.content(), i.selected_range())
-    };
-    let text = content.text().clone();
-    let inside = |r: &Range<usize>| {
-        [selection.start, selection.end]
-            .iter()
-            .any(|&at| r.start < at && at < r.end)
-    };
-    let held = content
-        .tokens()
-        .iter()
-        .map(|s| (s.range(), s.token().clone()));
-    // shortcut: a debug sample, so at most MAX_CHIPS new chips a change (each add clones the content); the
-    // composer's own sync (6c-2) is the one that must scale.
-    let found = mentions(&text)
-        .into_iter()
-        .filter(|r| !inside(r))
-        .take(MAX_CHIPS)
-        .map(|r| {
-            let word = &text[r.clone()];
-            (
-                r.clone(),
-                Token::new(word.to_owned()).with_label(word[1..].to_owned()),
-            )
-        });
-    let mut next = TextContent::new(text.clone());
-    for (range, token) in held.chain(found) {
-        // A mention a held chip already covers is refused as overlapping: the held one stays.
-        next = next.clone().with_token(range, token).unwrap_or(next);
-    }
-    match input.update(cx, |i, cx| i.set_tokens(next, cx)) {
-        // Mid-composition: the change after it tries again.
-        Ok(()) | Err(TokenError::CompositionActive) => {}
-        Err(e) => debug_assert!(false, "the field's own text and tokens were refused: {e:?}"),
-    }
+    let text = input.read(cx).value();
+    let found = mentions(&text).into_iter().map(|r| {
+        let word = &text[r.clone()];
+        let token = Token::new(word.to_owned()).with_label(word[1..].to_owned());
+        (r, token)
+    });
+    let found: Vec<_> = found.collect();
+    input.update(cx, |i, cx| i.merge_tokens(found, cx));
 }
 
 impl Chips {
