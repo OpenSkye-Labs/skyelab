@@ -50,7 +50,7 @@ pub(super) fn markdown<V: ItemsView>(
         cx.entity().downgrade(),
         root.map(std::path::Path::to_path_buf),
     );
-    if markdown::own::is_on(cx) {
+    if markdown::own::is_on(cx) || !engine_can_draw(&id, &text, window, cx) {
         use markdown::own;
         let state =
             window.use_keyed_state(SharedString::from(format!("{id}/own-text")), cx, |_, cx| {
@@ -127,6 +127,33 @@ fn link_handler<V: ItemsView>(
             });
         }
     }
+}
+
+/// Whether the engine can draw `text` (`markdown::engine_can_draw`); the element keeps the parse, and a streamed
+/// reply's deltas append to it.
+fn engine_can_draw<V: 'static>(
+    id: &gpui::ElementId,
+    text: &str,
+    window: &mut gpui::Window,
+    cx: &mut Context<V>,
+) -> bool {
+    use skyelab_core::markdown::Document;
+    // Every offset in ASCII text is a char boundary, so it needs no parse.
+    if text.is_ascii() {
+        return true;
+    }
+    let key = SharedString::from(format!("{id}/engine-check"));
+    let state = window.use_keyed_state(key, cx, |_, _| (Document::default(), true));
+    state.update(cx, |(doc, safe), _| {
+        if doc.source() != text {
+            match text.strip_prefix(doc.source()) {
+                Some(delta) if !doc.source().is_empty() => doc.append(delta, None),
+                _ => *doc = Document::parse(text, None),
+            }
+            *safe = markdown::engine_can_draw(doc);
+        }
+        *safe
+    })
 }
 
 /// A markdown block's last linkified text, kept by its element.

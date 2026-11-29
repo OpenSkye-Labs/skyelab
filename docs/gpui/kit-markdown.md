@@ -17,6 +17,14 @@ Part of [kit.md](kit.md).
 - Code fences: `ui::syntax::highlight_code` parses the whole block (a block comment colors through) and names scopes
   with the fence table, which matches gpui-component's colors (`markdown_code_test`, a fixture from its own code).
   Diff rows keep the shorter table in `syntax.rs` until their colors change on purpose.
+- The engine (gpui-base 0.11) panics ("is not a char boundary", `inline_flow.rs` `hanging_len`) when a line breaks
+  right before an inline code chip that starts with up to two closing marks and a space, a space, or a mark and a tab
+  (`` `; ls` ``, `` ` x` ``) and non-ASCII text follows in that paragraph: the hang ends inside the chip's measured
+  piece and shifts the next line's offsets by its length. `markdown::engine_can_draw` finds such a document (every
+  paragraph, heading, table cell and HTML block `<code>`), and `timeline_text::markdown` draws it with ours instead
+  (no selection until 7d-2; a table in it draws plainly until 7d-1c). Never `catch_unwind` around a draw. The
+  sweep that found the set: every closing mark, CJK/kana/hangul/emoji/Cyrillic/accents, soft-broken lines; ASCII-only
+  text never panics (every offset is a char boundary), so it skips the parse. `markdown_engine_guard_test` (both).
 - `ui::HighlightTheme` reads a theme's `highlight.syntax` names; with none, `ui/code_colors.json` (NOTICE.md). The
   bridge passes the same JSON to gpui-component's input (the file preview).
 

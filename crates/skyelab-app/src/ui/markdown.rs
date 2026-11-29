@@ -21,6 +21,8 @@ pub mod own;
 #[cfg(test)]
 mod markdown_code_test;
 #[cfg(test)]
+mod markdown_engine_guard_test;
+#[cfg(test)]
 mod markdown_install_test;
 #[cfg(test)]
 mod markdown_parity_test;
@@ -92,6 +94,71 @@ pub fn install(cx: &mut App) {
         .install(cx);
     #[cfg(test)]
     cx.set_global(LastWriter::Skin);
+}
+
+/// Whether the engine can draw `doc` without panicking. gpui-base 0.11's inline flow hangs closing marks and spaces
+/// past a line break (`hanging_len`); when that hang ends inside an inline code chip, the next line's offsets shift
+/// by the hang and land inside a character of the non-ASCII text after it ("is not a char boundary"). A document
+/// where some hang could end inside a chip, with non-ASCII text after it in its paragraph, is drawn by ours
+/// (`own`), whose wrapper moves that break. Checked over every paragraph, heading and table cell.
+pub fn engine_can_draw(doc: &skyelab_core::markdown::Document) -> bool {
+    use skyelab_core::markdown::Block;
+    doc.walk().all(|block| match block {
+        Block::Paragraph(p) | Block::Heading { text: p, .. } => paragraph_safe(p),
+        Block::Table(t) => t.rows.iter().flatten().all(paragraph_safe),
+        _ => true,
+    })
+}
+
+fn paragraph_safe(p: &skyelab_core::markdown::Paragraph) -> bool {
+    let mut text = String::new();
+    let mut starts = Vec::new();
+    for inline in &p.inlines {
+        let code = inline.marks.iter().filter(|(r, m)| m.code && !r.is_empty());
+        starts.extend(code.map(|(r, _)| text.len() + r.start..text.len() + r.end));
+        text.push_str(&inline.text);
+    }
+    starts.sort_unstable_by_key(|r| r.start);
+    let mut runs: Vec<std::ops::Range<usize>> = Vec::new();
+    for r in &starts {
+        match runs.last_mut() {
+            Some(last) if last.end >= r.start => last.end = last.end.max(r.end),
+            _ => runs.push(r.clone()),
+        }
+    }
+    // The shifted offsets land inside a character only in non-ASCII text after the hang.
+    let Some(last_wide) = text.rfind(|c: char| !c.is_ascii()) else {
+        return true;
+    };
+    let inside = |at: usize| runs.iter().any(|r| r.start < at && at < r.end);
+    text.char_indices().all(|(at, _)| {
+        let hang = hanging_len(&text[at..]);
+        // A break lands in plain text or at a chip's start, never inside one (a chip too wide for the line splits
+        // on its words, and a hang ends on those).
+        let breaks_here = || !inside(at) || starts.iter().any(|r| r.start == at);
+        hang == 0 || last_wide < at || !breaks_here() || !inside(at + hang)
+    })
+}
+
+/// gpui-base's `hanging_len` (inline_flow.rs) on the text after a break: up to two closing marks, then the spaces
+/// after them, unless a mark is followed by something else.
+fn hanging_len(rest: &str) -> usize {
+    let marks: usize = rest
+        .chars()
+        .take(2)
+        .take_while(|c| {
+            matches!(
+                c,
+                '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '\u{201D}' | '\u{2019}'
+            )
+        })
+        .map(char::len_utf8)
+        .sum();
+    let after = &rest[marks..];
+    if after.starts_with(|c: char| !c.is_whitespace()) {
+        return 0;
+    }
+    marks + after.len() - after.trim_start_matches(' ').len()
 }
 
 /// Who last installed the markdown defaults, for `markdown_install_test`.
