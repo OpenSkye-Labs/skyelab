@@ -42,9 +42,9 @@ fn prompt(
     })
 }
 
-/// About 120 KiB of lines: past the field's 64 KiB paste cap and the composer's long-paste line count.
+/// About 94 KiB of lines (under the prompt limit): past the field's 64 KiB paste cap and the composer's long-paste line count.
 fn big() -> String {
-    (0..6000)
+    (0..4000)
         .map(|i| format!("line {i:05} of the paste\n"))
         .collect()
 }
@@ -182,7 +182,7 @@ fn a_long_paste_is_never_cut(cx: &mut TestAppContext) {
     let thread = project_thread(&f, &ws, cx);
     thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     let big = big();
-    assert!(big.len() > 100 * 1024);
+    assert!(big.len() > 90 * 1024 && big.len() < skyelab_core::prompt::MAX_PROMPT_CHARS);
 
     // With room, it is attached; Paste as text puts all of it back.
     cx.write_to_clipboard(ClipboardItem::new_string(big.clone()));
@@ -346,5 +346,30 @@ fn a_docked_hint_does_not_stick_after_the_prompt_moves(cx: &mut TestAppContext) 
         shown.as_ref(),
         super::thread::PLACEHOLDER,
         "STALE_DOCK_HINT"
+    );
+}
+
+#[gpui::test]
+fn a_paste_no_prompt_could_send_goes_nowhere(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    thread.update_in(cx, |t, window, cx| {
+        let file = skyelab_agent::Attachment::new("f.txt", b"x".to_vec()).expect("file");
+        t.composer.attachments = vec![file; skyelab_agent::MAX_ATTACHMENTS];
+        t.focus_prompt(window, cx);
+    });
+    let huge = "y".repeat(skyelab_core::prompt::MAX_PROMPT_CHARS + 10);
+    cx.write_to_clipboard(ClipboardItem::new_string(huge));
+    cx.simulate_keystrokes(PASTE);
+    cx.run_until_parked();
+    assert_eq!(prompt(&thread, cx).0, "", "HUGE_PASTE_INSERTED");
+    let notice = thread.read_with(cx, |t, _| t.composer.notice.clone());
+    assert!(
+        notice
+            .as_deref()
+            .is_some_and(|n| n.starts_with("Prompt is 10 characters over")),
+        "{notice:?}"
     );
 }
