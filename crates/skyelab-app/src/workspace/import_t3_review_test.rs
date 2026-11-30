@@ -171,3 +171,34 @@ fn a_parent_and_its_child_on_different_accounts_both_come_in(cx: &mut TestAppCon
     assert_eq!(after.resolve(&parent).map(|a| a.id.as_str()), Some("acme"));
     assert_eq!(after.resolve(&child).map(|a| a.id.as_str()), Some("other"));
 }
+
+#[test]
+fn an_imported_name_and_title_show_their_hidden_characters() {
+    let rlo = '\u{202E}';
+    let acme_tmp = tempfile::tempdir().expect("tmp");
+    let acme = acme_tmp.path().canonicalize().expect("real");
+    let t = t3(&acme);
+    let alpha = t.folder("alpha");
+    let (name, title) = (format!("al{rlo}pha"), format!("Fix {rlo}it"));
+    fx::project(&t.db, "p-a", &name, &alpha, "[]");
+    fx::thread(&t.db, "a1", "p-a", &title, ("claude-acme", "claudeAgent"), None, false);
+    let snap = skyelab_agent::import::t3::read(&t.paths.state, &t.paths.scratch).expect("read");
+    let s = store();
+    write(
+        &s,
+        &snap,
+        &bound(&acme, &[&alpha]),
+        &t.home,
+        &[choice("p-a", &alpha)],
+        &AtomicBool::new(false),
+        &|_, _| {},
+    )
+    .expect("writes");
+    let s = s.lock().expect("lock");
+    let p = s.list_projects().expect("projects").remove(0);
+    let thread = s.list_threads(p.id).expect("threads").remove(0);
+    let reveal = |x: &str| skyelab_core::hidden_text::reveal(x).into_owned();
+    assert_eq!(p.name, reveal(&name));
+    assert_eq!(thread.title, reveal(&title));
+    assert!(!p.name.contains(rlo) && !thread.title.contains(rlo));
+}

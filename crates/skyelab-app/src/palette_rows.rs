@@ -8,7 +8,7 @@ use crate::ui::{CommandRow, Kbd, SkyeIcon};
 use crate::ui::{Icon, h_flex};
 use gpui::{
     App, InteractiveElement as _, Keystroke, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, WeakEntity, div, prelude::*,
+    StatefulInteractiveElement as _, Styled as _, WeakEntity, div, prelude::*, px,
 };
 
 /// The icon a row shows when its entry names none: by kind, and for actions by a word in their name.
@@ -111,26 +111,24 @@ fn cap(key: &str, label: &'static str) -> Kbd {
         key_char: None,
     })
     .with_label(label)
+    .strong()
 }
 
 /// T3's footer: ↑ ↓ Navigate, (Tab Complete), Enter Select, (Backspace Back), Esc Close (Back on a page).
 pub(crate) fn footer(paged: bool, completes: bool, cx: &App) -> gpui::Div {
     let theme = cx.theme();
-    let hint = |caps: Vec<Kbd>, text: &'static str| {
-        h_flex()
-            .gap_1()
-            .children(caps)
-            .child(div().ml_0p5().child(text))
-    };
+    // T3's CommandFooter: `px-4 py-2.5 gap-x-3 text-sm`, each hint a KbdGroup (`gap-1`). Written in px: the
+    // rem helpers are 12.5% small at our 14 px rem.
+    let hint = |caps: Vec<Kbd>, text: &'static str| h_flex().gap(px(4.)).children(caps).child(text);
     h_flex()
         .w_full()
-        .gap_3()
-        .px_4()
-        .py_2p5()
+        .gap(px(12.))
+        .px(px(16.))
+        .py(px(10.))
         .border_t_1()
         .border_color(theme.foreground.opacity(0.07))
         .bg(theme.foreground.opacity(0.025))
-        .text_size(crate::ui::META)
+        .text_size(crate::ui::BODY)
         .font_weight(gpui::FontWeight::MEDIUM)
         .text_color(theme.muted_foreground)
         .child(hint(vec![cap("up", "↑"), cap("down", "↓")], "Navigate"))
@@ -159,10 +157,10 @@ pub(super) fn back_row(
         .role(gpui::accesskit::Role::Button)
         .aria_label(title.clone())
         .debug_selector(|| "palette-back".into())
-        .mx_2()
-        .mt_2()
-        .px_2()
-        .py_1()
+        .mx(px(8.))
+        .mt(px(8.))
+        .h(BACK_ROW_H - px(8.))
+        .px(px(8.))
         .gap_1p5()
         .rounded(crate::ui::RADIUS_MD)
         .text_size(crate::ui::META)
@@ -178,29 +176,40 @@ pub(super) fn back_row(
         })
 }
 
-/// The palette's search field at T3's large size: a 16 px icon and body-size text in a 48 px row over the list.
-pub(super) fn search_field(field: &gpui::Entity<crate::ui::TextInput>, cx: &App) -> gpui::Div {
-    let theme = cx.theme();
+/// A page's Back row, with its 8 px margin above.
+pub(super) const BACK_ROW_H: gpui::Pixels = px(32.);
+/// T3's search row: `px-2 py-1.5` around a 34 px input.
+pub(super) const FIELD_H: gpui::Pixels = px(46.);
+/// The footer: 10 + a 20 px key cap + 10, and its 1 px top border.
+pub(super) const FOOTER_H: gpui::Pixels = px(41.);
+
+/// The palette's (and the file picker's) search field at T3's large size: a 34 px input in a 46 px row, no line under
+/// it. The icon sits at x 19 and the text at x 40, in line with the rows' titles (8 list + 8 row + 16 icon + 8 gap).
+pub(crate) fn search_field(
+    field: &gpui::Entity<crate::ui::TextInput>,
+    label: &'static str,
+    loading: bool,
+    cx: &App,
+) -> gpui::Div {
+    let muted = cx.theme().muted_foreground;
     h_flex()
         .debug_selector(|| "palette-search".into())
-        .h(gpui::px(48.))
-        .px_4()
-        .gap_2p5()
-        .border_b_1()
-        .border_color(theme.foreground.opacity(0.07))
-        .child(
-            Icon::new(SkyeIcon::Search)
-                .size_4()
-                .text_color(theme.muted_foreground),
-        )
+        .h(FIELD_H)
+        .pl(px(8. + 11.))
+        .pr(px(16.))
+        .gap(px(5.))
+        .child(Icon::new(SkyeIcon::Search).size_4().text_color(muted))
         .child(
             div().flex_1().min_w_0().child(
                 crate::ui::TextField::new(field)
                     .bare_large()
-                    .accessibility_label("Search commands")
+                    .accessibility_label(label)
                     .accessibility_id("palette-search"),
             ),
         )
+        .when(loading, |row| {
+            row.child(crate::ui::Spinner::new().size(gpui::rems(1.)).color(muted))
+        })
 }
 
 #[cfg(test)]

@@ -361,12 +361,14 @@ fn a_streamed_reply_split_into_rows_keeps_its_height(cx: &mut TestAppContext) {
 }
 
 /// A glide costs at most one render per frame it moves (the timeline, and the thread view above it: GPUI dirties every
-/// ancestor of a view that asks for a frame), and once at rest nothing renders.
+/// ancestor of a view that asks for a frame), and once at rest nothing renders. The row is a tall prompt: a reply
+/// would also fade in (600 ms of its own redraws, `whole_reply_fade_test`).
 #[cfg(unix)]
 #[gpui::test]
 fn a_glide_renders_once_per_frame_and_not_at_rest(cx: &mut TestAppContext) {
     let (_f, view, cx) = running_thread(cx);
-    view.update(cx, |v, cx| v.push(&tall(0), cx));
+    let prompt: String = (0..12).map(|l| format!("Prompt paragraph {l}.\n\n")).collect();
+    view.update(cx, |v, cx| v.push(&Record::Prompt(prompt), cx));
     cx.run_until_parked();
     crate::debug_renders::take_test_count("Timeline");
     crate::debug_renders::take_test_count("ThreadView");

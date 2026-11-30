@@ -13,7 +13,8 @@ pub(crate) fn thread_from_row(r: &Row) -> rusqlite::Result<Thread> {
     Ok(Thread {
         id: r.get(0)?,
         project_id: r.get(1)?,
-        title: r.get(2)?,
+        // Hidden bidi and zero-width characters as tokens wherever the title is drawn (#129).
+        title: skyelab_core::hidden_text::reveal(&r.get::<_, String>(2)?).into_owned(),
         cwd: PathBuf::from(r.get::<_, String>(3)?),
         account_id: r.get(4)?,
         agent_session_id: r.get(5)?,

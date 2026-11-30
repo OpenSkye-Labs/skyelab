@@ -21,6 +21,7 @@ mod pr_url;
 pub use pr_url::github_pr_url;
 pub mod env;
 pub mod files;
+pub mod hidden_text;
 pub mod instance;
 pub mod keymap;
 pub mod onboarding;

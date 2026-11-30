@@ -219,8 +219,11 @@ fn read_projects(
                 *skipped += 1;
                 continue;
             };
-            // A command is run as written, so one too long or past the limit is left out, never cut.
-            if command.len() > MAX_TEXT || kept.len() >= MAX_SCRIPTS {
+            // A command is run as written, so one too long or past the limit is left out, never cut; one with a hidden
+            // bidi or zero-width character could read as another command, so it is left out too (#129).
+            let hidden = skyelab_core::hidden_text::has_hidden(name)
+                || skyelab_core::hidden_text::has_hidden(command);
+            if hidden || command.len() > MAX_TEXT || kept.len() >= MAX_SCRIPTS {
                 *skipped += 1;
                 continue;
             }

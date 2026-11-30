@@ -87,6 +87,7 @@ pub(super) fn render_thinking<V: ItemsView>(
     live: bool,
     cx: &mut Context<V>,
 ) -> AnyElement {
+    let text = &*skyelab_core::hidden_text::reveal(text);
     let open = this.is_expanded(id);
     let theme = cx.theme();
     let color = if live {
@@ -153,7 +154,7 @@ pub(super) fn render_todo(todos: &[Todo], cx: &Context<impl ItemsView>) -> AnyEl
                     .when(t.status == TodoStatus::InProgress, |d| {
                         d.font_weight(FontWeight::MEDIUM)
                     })
-                    .child(t.content.clone()),
+                    .child(skyelab_core::hidden_text::reveal(&t.content).into_owned()),
             )
     });
     v_flex()
@@ -210,6 +211,7 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
     let name = std::path::Path::new(&path)
         .file_name()
         .map_or(path.clone(), |n| n.to_string_lossy().into_owned());
+    let name = skyelab_core::hidden_text::reveal(&name).into_owned();
     let open_path = path.clone();
     let asked = super::shell_card::ask_status(this.items(), tool)
         .or_else(|| queued.then(|| "queued".to_owned()))
@@ -341,8 +343,10 @@ pub(super) fn copy(
 
 /// A reply's copy button. Every reply has one: its first words tell them apart.
 pub(super) fn copy_reply(id: impl Into<gpui::ElementId>, text: &str) -> crate::ui::CopyButton {
-    let first = super::timeline_text::first_words(text);
-    copy(id, text.to_owned()).accessibility_label(format!("Copy reply: {first}"))
+    // What is copied is what is drawn: hidden bidi and zero-width characters as tokens (#129).
+    let text = skyelab_core::hidden_text::reveal_markdown(text).into_owned();
+    let first = super::timeline_text::first_words(&text);
+    copy(id, text).accessibility_label(format!("Copy reply: {first}"))
 }
 
 /// The agent's stderr, collapsed to one line until opened.
@@ -352,6 +356,7 @@ pub(super) fn render_output<V: ItemsView>(
     text: &str,
     cx: &mut Context<V>,
 ) -> AnyElement {
+    let text = &*skyelab_core::hidden_text::reveal(text);
     let theme = cx.theme();
     let open = this.is_expanded(id);
     let first = text
@@ -457,9 +462,10 @@ pub(super) fn tool_summary(
 ) -> String {
     // A file the call reads or changes: relative to the folder, as shell rows and edit cards show it.
     if let Some(path) = tool_path(tool) {
-        return ui::folder_path(&path, root, home);
+        return skyelab_core::hidden_text::reveal(&ui::folder_path(&path, root, home)).into_owned();
     }
-    tool.input
+    let first: String = tool
+        .input
         .lines()
         .filter_map(|l| l.split_once(':').map(|(_, v)| v.trim()))
         // A nested list or object (`"questions": [`) says nothing; its first plain value does.
@@ -469,5 +475,6 @@ pub(super) fn tool_summary(
         .trim_matches('"')
         .chars()
         .take(80)
-        .collect()
+        .collect();
+    skyelab_core::hidden_text::reveal(&first).into_owned()
 }

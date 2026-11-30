@@ -317,7 +317,7 @@ impl Store {
         Ok(Thread {
             id: self.conn.last_insert_rowid(),
             project_id: new.project_id,
-            title: new.title.to_owned(),
+            title: skyelab_core::hidden_text::reveal(new.title).into_owned(), // as `thread_from_row` reads it
             cwd: new.cwd.to_owned(),
             account_id: new.account_id.to_owned(),
             agent_session_id: None,

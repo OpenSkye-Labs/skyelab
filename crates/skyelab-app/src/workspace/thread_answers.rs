@@ -36,6 +36,7 @@ impl ThreadView {
         } else {
             self.answer_session(cx)?
         };
+        let decision = crate::workspace::ask_approval::narrowed(&self.items, id, decision);
         self.error = None; // a refusal left about this ask (no rule can cover it) is settled with it
         let id = id.to_owned();
         self.in_background(cx, move || {
@@ -337,6 +338,11 @@ impl ItemsView for ThreadView {
     fn find_words(&self, ix: usize) -> Option<(&str, Option<usize>)> {
         self.timeline.find.words(ix)
     }
+    fn first_draw_of_new(&self, ix: usize) -> bool {
+        self.appeared
+            .is_some_and(|(at, when)| ix >= at && when.elapsed() < ARRIVED)
+            && self.timeline.drawn.borrow_mut().insert(self.items.key(ix))
+    }
     fn tool_live(&self, id: &str) -> bool {
         // Only the running turn's calls can still finish: one in an earlier turn, or with no turn running, was cut off.
         self.turn_running()
@@ -427,5 +433,29 @@ impl ThreadView {
             .find(|a| &a.id == id)
             .map_or("Unknown account", |a| a.label.as_str());
         Some(format!("{label} · {id}").into())
+    }
+}
+
+/// How long rows a live record added count as new: their first draw comes a frame later, and a row first drawn long
+/// after (scrolled to) is no longer new.
+const ARRIVED: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The rows that just arrived once `record` added rows from `old` on. A turn's result (its divider) keeps the rows
+/// that arrived just before it new: a whole reply and its result often land in one frame.
+pub(super) fn arrived_from(
+    last: Option<(usize, std::time::Instant)>,
+    old: usize,
+    record: &super::Record,
+) -> (usize, std::time::Instant) {
+    match last {
+        Some((at, when))
+            if matches!(
+                record,
+                super::Record::Agent(skyelab_agent::Event::Result { .. })
+            ) && when.elapsed() < ARRIVED =>
+        {
+            (at.min(old), when)
+        }
+        _ => (old, std::time::Instant::now()),
     }
 }

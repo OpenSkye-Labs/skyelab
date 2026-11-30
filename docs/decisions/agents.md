@@ -154,16 +154,20 @@ Each entry is dated; newest at the bottom.
   `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Claude reports a connector the account never connected as `needs-auth` with
   source `claudeai`; SkyeLab maps it to `not-connected` ("Not connected", muted, no Sign in: `claude mcp login` can't
   connect it; T3 skips those in its sign-in handling too). (2026-11-26)
-- **Importing from T3 Code.** SkyeLab reads T3 Code's `statev2.sqlite` (in `$T3CODE_HOME/userdata`, else
-  `~/.t3/userdata`) and its `settings.json` provider instances (driver and `homePath` only; never env values or
-  tokens). It never writes T3's files: while T3 runs (`-wal` and `-shm` exist) the live database is opened
-  read-only (`SQLITE_OPEN_READ_ONLY`; never `immutable`, which would miss the WAL); once T3 has quit, a `mode=ro` open would leave new `-wal`
-  and `-shm` files in T3's folder (seen on SQLite 3.54.1), so the database and a crash's `-wal` are copied into a
-  private dir (0700, files 0600) under SkyeLab's data dir, read, and deleted; a crashed import's copy is swept at the
-  next start. Tables and columns are probed; an unknown shape is refused. A folder's suggested account is the one whose
-  real config dir and provider match the T3 instance that ran most of its threads; a tie or no match suggests nothing,
-  and nothing is bound until the user confirms. A thread continues here only when it ran under the folder's final
-  account and its session file is in that account's dir; every other thread is stored with `history_only` (the
-  account it ran under), and every path that would continue it (send, resume, remote send, fork, handoff, side chat)
-  refuses. Attachments are not imported. (2026-11-30)
-
+- **Hidden-character hook on every Claude launch (#129).** Claude Code runs read-only commands (`echo`, `ls`) and
+  calls a session rule covers without a `can_use_tool` ask, so SkyeLab never saw a command disguised with a bidi or
+  zero-width character. Every Claude launch now carries, in the same per-launch `--settings` JSON as
+  `deniedMcpServers` (never the account's own settings files), a PreToolUse hook (matcher `*`) running SkyeLab's own
+  executable by its canonical absolute path, single-quoted for the shell: `'<exe>' --pre-tool-hook`. It reads only
+  stdin (capped at 64 MiB), writes no file, logs nothing, and answers `ask` for any input or tool name holding a
+  `skyelab_core::hidden_text::hidden` character (what `reveal` draws as a token; emoji joiners and variation selectors
+  are not) or anything it can't parse (no `tool_input` included), never `allow`; otherwise it prints nothing. On
+  Windows the path loses its `\\?\` prefix and takes `/`, unquoted when it has only plain characters, so PowerShell can
+  run it too; not yet run on Windows. It is on every launch, Full access included, and keeps quiet when the hook input's `permission_mode` is
+  `bypassPermissions`: leaving out the hook in Full access would have left a running agent switched to Ask without it
+  (new threads start in Full access), and stopping the agent on that switch was too costly. A path that can't be one
+  shell word (a control character) refuses the launch. About 17 ms a tool call with a release build (median of 50, of
+  which about 9 ms is the shell itself; 23 ms in a debug build). A thread allow from any client (the phone, another
+  machine) for such an input is narrowed to allow once in the app, and Claude's answer adds no session rule. Not covered: an account
+  with `disableAllHooks`, and Codex and Cursor, whose own safe-command lists have no hook. Title, commit and PR helper
+  calls pass `disableAllHooks` as before and don't run tools. (2026-11-30)

@@ -39,8 +39,8 @@ A thread's own choice always wins. They live in three Settings sections:
   ([visual replies](user-guide-timeline.md)).
 - **Diffs & pull requests → Generate commit messages and PRs**: on by default. Shows the Changes tab's sparkle buttons
   ([how they work](user-guide-accounts.md)).
-- **Chat → Default permissions**: Full access (the default), Ask, Plan or Accept edits. Pick Ask to have new threads
-  ask before anything their rules don't allow.
+- **Chat → Default permissions**: Ask (the default), Full access, Plan or Accept edits. Pick Full access to have new
+  threads run any command or edit without asking.
 - **Worktrees → New threads start in a worktree**: turns on **New worktree** under a new thread's composer.
 - **Diffs & pull requests → Fetch remote**: Off, or every 1, 5 (the default), 15 or 30 minutes. While a thread is shown, its folder fetches
   its branch's upstream in the background under the thread's account's own GitHub login (the same rules as Push:
@@ -90,10 +90,14 @@ thread in the same project whose header says **Continued from** and links to the
 **Lineage** links to it too. The original is not changed.
 
 A folder is bound to one account, so the new thread runs under the account the folder is bound to, and only when that
-account is of the other provider. If the folder is still bound to the original's account (or to nothing), SkyeLab asks
-which of your Codex (or Claude) accounts to bind it to, right in that dialog, and continues once you pick one; it never
-picks one for you (with no such account yet, it points you at Settings → Accounts). Once it is bound, the original's
-threads in that folder can't send any more, and their notice offers the handoff.
+account is of the other provider. If the folder is still bound to the original's account (or to nothing), a dialog
+says so: it names the folder, the account it is bound to now and each of your Codex (or Claude) accounts. Its main
+button is **Keep <account>** (**Cancel** for an unbound folder), and Enter or Esc never changes the binding. Rebinding
+is a plain button per account, **Rebind <folder> to <account>** (**Bind …** for an unbound folder), that you click on
+purpose. New threads in the folder then run under that account; the threads already there keep theirs and can't send
+until it is bound back; their notice offers the handoff. The button saves the binding the same way Settings → Folder
+bindings does, then continues. SkyeLab never picks one for you (with no such account yet, it points you at
+Settings → Accounts).
 
 A session can't move between providers, so the new thread's first message starts with a portable transcript of the
 original: your messages and the agent's answers kept whole, each command as the command, whether it failed and its

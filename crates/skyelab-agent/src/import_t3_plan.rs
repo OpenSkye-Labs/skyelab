@@ -146,7 +146,10 @@ pub fn plan(
                     let who = match (ran, &t.instance) {
                         (Some(a), _) => a.label.clone(),
                         _ if t.legacy => "an earlier T3 Code version".to_owned(),
-                        (None, Some(i)) => format!("T3 instance {i}"),
+                        // An id from T3's settings.json: its hidden characters show as tokens (#129).
+                        (None, Some(i)) => {
+                            format!("T3 instance {}", skyelab_core::hidden_text::reveal(i))
+                        }
                         (None, None) => "an unknown T3 account".to_owned(),
                     };
                     let (Some(target), Some(ran)) =

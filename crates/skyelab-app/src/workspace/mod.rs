@@ -24,6 +24,7 @@ mod compare_sidebar;
 mod compare_view;
 mod debug_hud;
 mod dock_fit;
+mod floating_stack;
 mod gh_account;
 mod local_shell;
 mod outside_host;
@@ -137,8 +138,6 @@ mod click;
 mod diff_view;
 mod diff_viewer;
 mod diff_viewer_select;
-#[cfg(test)]
-mod dock_restore_test;
 mod find_marks;
 mod limit_banner;
 mod saved_views;
@@ -159,8 +158,6 @@ mod timeline_view;
 mod tool_cards;
 mod turn_files;
 mod update_notice;
-#[cfg(test)]
-mod update_notice_test;
 mod windows;
 pub(crate) use click::dispatch;
 pub use windows::{

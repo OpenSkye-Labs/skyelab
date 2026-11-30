@@ -172,7 +172,10 @@ fn an_unreadable_config_or_no_grant_stays_strict() {
     claude_json(&f, "{not json");
     let (servers, env) = launch(&f, true);
     assert_eq!(env["strict"], true, "{env}");
-    assert!(settings_arg(&env).is_none(), "{env}");
+    assert!(
+        settings_arg(&env).is_some_and(|s| s.get("deniedMcpServers").is_none()),
+        "only the hidden-character hook: {env}"
+    );
     assert!(find(&servers, "claude.ai Slack").is_none(), "{servers:?}");
 
     let f = fixture();

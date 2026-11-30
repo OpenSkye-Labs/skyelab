@@ -41,6 +41,9 @@ mod fork_worktree_test;
 #[path = "handoff_chain_test.rs"]
 mod handoff_chain_test;
 #[cfg(all(test, unix))]
+#[path = "handoff_rebind_explicit_test.rs"]
+mod handoff_rebind_explicit_test;
+#[cfg(all(test, unix))]
 #[path = "handoff_remote_test.rs"]
 mod handoff_remote_test;
 #[cfg(all(test, unix))] // the fake codex is a shell script
@@ -55,6 +58,9 @@ mod prompt_history_test;
 #[cfg(all(test, unix))]
 #[path = "thread_defaults_test.rs"]
 mod thread_defaults_test;
+#[cfg(test)]
+#[path = "thread_prefs_mode_test.rs"]
+mod thread_prefs_mode_test;
 #[cfg(all(test, unix))]
 #[path = "thread_title_off_test.rs"]
 mod thread_title_off_test;

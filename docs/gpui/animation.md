@@ -66,6 +66,7 @@ things that switch, get selected or go away change at once.
 | Toast | fade in, no slide | 150 ms | ease-out quad | `ui::toast` (our own layer); it fades out the same way (#101) |
 | New list row | fade + ~0.97 scale | 80–100 ms | — | `motion::appear_row` (new thread in the sidebar, new timeline rows) |
 | Menus, popovers | native (system) | — | — | already instant: `ui::PopupMenu`, `ui::Button::dropdown_menu`, the context menu, `Popover` and `HoverCard` have no motion. Floating overlays (`settings_modal`, `details_card`, `env_menu`) fade in over `FADE` / `FADE_FAST` with a `t³` shadow ramp (`motion::overlay_shadow`) and dismiss at once. |
+| Streamed reply | each new markdown block (leaf) fades in once; text added while it fades joins it, text added after shows at once (T3's `.chat-markdown[data-streaming] > *`) | 600 ms | CSS ease-out | `ui::markdown::own::fade`; a reply that arrives whole (#117) or a live reply's first block starts its view empty so it fades too (`timeline_text::markdown`); a fade running when the reply settles finishes; only a new row's first draw fades (`Timeline::drawn`): a row scrolled out of the overdraw loses its element state, and drawn again it shows at once; a turn's result keeps the reply that landed in the same frame new (`answers::arrived_from`) |
 | Chat follows its end while a turn runs | spring per frame on the list's top | ~250 ms to rest | `SPRING_PX` | `timeline_follow.rs` (a far end jumps to a viewport short first); a jump under `reduce_motion` |
 | Expanded row, Scroll to end | the same glide to a set top / the end | ~250 ms | `SPRING_PX` | `timeline_list::after_layout`, T3's disclosure reveal |
 | Approval / question card above the composer | fade in + 4 px rise, once per ask | 100 ms | ease-out quad | `motion::appear_row` in `ask_dock.rs`, keyed by the ask |
@@ -125,3 +126,13 @@ things that switch, get selected or go away change at once.
 - **Building an element that calls `ui::motion::transition` outside a draw panics** (it reads element state). Keep the
   plain style part in its own fn (`ui/dock/handle.rs` `band`) so a unit test can read `style().mouse_cursor` without a
   window.
+- **Time a fade on the executor's clock** (`cx.background_executor().now()`), never `Instant::now()`: the app's
+  executor reads the wall clock, a `#[gpui::test]` reads the test clock, so `advance_clock` drives the fade and a
+  test needs no sleep (the stream fade used the wall clock, and its draw tests slept 400 ms).
+- **A timer-driven fade redraws its view, not a frame request**: `simulate_next_frame` counts frame callbacks, and
+  a `TextViewState` fade ticks on a 33 ms timer that notifies, so a test counts renders
+  (`debug_renders::take_test_count("MarkdownOwn")`) instead. The notify dirties every ancestor view (thread view,
+  timeline) too, so a test that pins another motion's render budget pushes a row that doesn't fade.
+- **Work started before a state's first draw must survive the config that draw brings**: the markdown block parser
+  arrives on the first draw and re-parses the same text; that `replace` cleared the fades the text had just started.
+  A re-parse of the same source keeps them (lesson: a state that gets config on its first draw redoes its work).

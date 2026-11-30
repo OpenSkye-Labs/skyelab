@@ -21,11 +21,6 @@ impl ChangesView {
     }
 }
 
-/// How many tracked changes "nothing ticked" commits.
-pub(super) fn tracked(c: &Changes) -> usize {
-    c.uncommitted.saturating_sub(c.untracked.len())
-}
-
 /// The files ticked by default: the listed ones the thread changed that have something to commit, an untracked one
 /// only when the thread made it. With no checkpoint, the tracked changes; with one that couldn't be read, none.
 pub(super) fn default_ticks(c: &Changes) -> HashSet<PathBuf> {
@@ -43,28 +38,12 @@ pub(super) fn default_ticks(c: &Changes) -> HashSet<PathBuf> {
         .collect()
 }
 
-/// What the Commit button will commit: the ticked files, or with none ticked the `tracked` changes (untracked files
-/// go in only ticked).
-pub(super) fn commit_label(selected: usize, tracked: usize, untracked: usize) -> String {
-    let files = |n: usize, what: &str| {
-        let s = if n == 1 { "" } else { "s" };
-        format!("{n} {what}file{s}")
-    };
-    match selected {
-        0 if tracked > 0 => format!("Commit {}", files(tracked, "changed ")),
-        0 if untracked > 0 => "Tick files to commit".to_string(),
-        0 => "Nothing to commit".to_string(),
-        n => format!("Commit {}", files(n, "")),
-    }
-}
-
-/// With nothing ticked, the untracked files the commit leaves out.
-pub(super) fn untracked_note(selected: usize, untracked: usize) -> Option<String> {
-    match (selected, untracked) {
-        (0, 1) => Some("1 untracked file not included: tick it to add it".into()),
-        (0, n) if n > 1 => Some(format!(
-            "{n} untracked files not included: tick them to add them"
-        )),
-        _ => None,
+/// What the Commit button will commit: exactly the ticked files. `listed` counts the files with something to commit.
+pub(super) fn commit_label(selected: usize, listed: usize) -> String {
+    match (selected, listed) {
+        (0, 0) => "Nothing to commit".to_string(),
+        (0, _) => "Tick files to commit".to_string(),
+        (1, _) => "Commit 1 file".to_string(),
+        (n, _) => format!("Commit {n} files"),
     }
 }

@@ -423,3 +423,44 @@ fn a_v2_shell_read_from_v1_carries_no_session() {
     );
     assert_eq!(t.messages.len(), 1);
 }
+
+#[test]
+fn hidden_characters_never_reach_a_script_or_a_label() {
+    let rlo = '\u{202E}';
+    let r = rig(serde_json::json!({}));
+    let scripts = serde_json::json!([
+        { "name": "Setup", "command": format!("echo ok {rlo}hs.liam"), "runOnWorktreeCreate": true },
+        { "name": format!("Te{rlo}st"), "command": "make test" },
+        { "name": "Run", "command": "make" },
+    ]);
+    fx::project(
+        &r.db,
+        "p2",
+        "beta",
+        &r.home.join("beta"),
+        &scripts.to_string(),
+    );
+    let odd = format!("claude{rlo}x");
+    fx::thread(&r.db, "t", "p", "t", (&odd, "claudeAgent"), None, false);
+    let snap = r.read().expect("read");
+    let beta = snap.projects.iter().find(|p| p.id == "p2").expect("beta");
+    assert_eq!(
+        beta.scripts
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Run"],
+        "a script holding a hidden character is left out"
+    );
+    assert_eq!(snap.skipped_rows, 2);
+    let plan = r.plan(Vec::new());
+    let alpha = plan.iter().find(|p| p.root == r.alpha).expect("alpha");
+    let ThreadPlan::ReadOnly { ran_under } = &alpha.threads[0] else {
+        panic!("read-only");
+    };
+    assert!(!ran_under.contains(rlo), "{ran_under:?}");
+    assert_eq!(
+        ran_under,
+        &format!("T3 instance {}", skyelab_core::hidden_text::reveal(&odd))
+    );
+}

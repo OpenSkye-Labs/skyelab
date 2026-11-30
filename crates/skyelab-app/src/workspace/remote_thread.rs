@@ -114,7 +114,12 @@ impl RemoteThreadView {
             }),
         ];
         let (thread_id, title) = match thread {
-            Some((id, title)) => (Some(id), title.into()),
+            Some((id, title)) => (
+                Some(id),
+                skyelab_core::hidden_text::reveal(&title)
+                    .into_owned()
+                    .into(),
+            ),
             None => (None, "New remote thread".into()),
         };
         let account = thread_id.and_then(|id| {
@@ -249,7 +254,7 @@ impl RemoteThreadView {
             None => {
                 self.starting = true;
                 let pending = self.client.start_thread(self.project_id, text.clone());
-                let title: String = text
+                let title: String = skyelab_core::hidden_text::reveal(&text)
                     .lines()
                     .next()
                     .unwrap_or_default()

@@ -1,5 +1,5 @@
 //! The shown thread's details, as the floating thread details card (T3's `ThreadDetailsPanel`): this machine and the
-//! thread's folder, branch and git actions, scripts, the agents it delegated, every account's usage, its pull request
+//! thread's folder, branch and git actions, scripts, the agents it delegated, its own account's usage, its pull request
 //! and editor. Everything acts on the thread's own folder under its bound account, so the header stays a breadcrumb.
 //!
 //! Pickers (branch, scripts, editors, finished agents) open as pages inside the card.
@@ -93,6 +93,8 @@ pub struct Details {
     _gh: Option<Task<()>>,
     /// The thread page's width last frame, for the chat's lane beside this card (`chat_lane.rs`).
     pub(in crate::workspace) page_width: super::chat_lane::Widths,
+    /// The floating stack's height in each window (`floating_stack`).
+    pub(in crate::workspace) stack_heights: super::floating_stack::Heights,
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]

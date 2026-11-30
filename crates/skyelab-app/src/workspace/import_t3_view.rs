@@ -15,6 +15,7 @@ use gpui::{
 };
 use skyelab_agent::import::t3::{self, ProjectPlan, Snapshot};
 use skyelab_core::AccountsConfig;
+use skyelab_core::hidden_text::reveal;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -248,14 +249,16 @@ impl T3Import {
         let (project, plan) = (&self.snap.projects[ix], &self.plans[ix]);
         let (exists, checked) = (self.exists[ix], self.checked[ix]);
         let home = dirs::home_dir();
+        // T3's title and folder, hidden bidi and zero-width characters shown as tokens (#129).
+        let folder = reveal(&ui::short_path(&project.root, home.as_deref())).into_owned();
         let name: SharedString = if project.title.trim().is_empty() {
-            ui::short_path(&project.root, home.as_deref()).into()
+            folder.clone().into()
         } else {
-            project.title.clone().into()
+            reveal(&project.title).into_owned().into()
         };
         let archived = project.threads.iter().filter(|t| t.archived).count();
         let mut meta = vec![
-            ui::short_path(&project.root, home.as_deref()),
+            folder,
             match project.threads.len() {
                 1 => "1 thread".to_owned(),
                 n => format!("{n} threads"),

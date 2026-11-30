@@ -92,6 +92,7 @@ pub(in crate::workspace) fn write(
         } else {
             project.title.clone()
         };
+        let name = skyelab_core::hidden_text::reveal(&name).into_owned(); // T3's title, drawn as a project name (#129)
         let stored = lock(store)?.import_t3_project(&name, &project.root, &scripts)?;
         out.projects += 1;
         let pairs: Vec<_> = project.threads.iter().zip(&plan.threads).collect();
@@ -193,6 +194,7 @@ pub(in crate::workspace) fn summary(o: &Outcome, refused: &[(PathBuf, String)]) 
             || dir.display().to_string(),
             |n| n.to_string_lossy().into_owned(),
         );
+        let name = skyelab_core::hidden_text::reveal(&name);
         text += &format!(" {name} was left out: {why}.");
     }
     text

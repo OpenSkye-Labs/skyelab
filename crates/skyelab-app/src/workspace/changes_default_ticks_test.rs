@@ -1,5 +1,6 @@
 //! Acceptance (#52): Commit starts from the files this thread changed, never from the folder's other changes
-//! (an untracked scratch file or an edit made before the thread started), and the button says what it commits.
+//! (an untracked scratch file or an edit made before the thread started), and the button says what it commits:
+//! the ticked files, nothing else.
 
 use super::changes_model_test::git;
 use super::thread_checkpoints::key;
@@ -18,7 +19,7 @@ fn checkpoints(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::
 
 /// The fixture's repo with its own git identity, and the fake agent's own files (its title call's log) ignored: they land whenever its title
 /// call ends, and a tree that changes after the Changes tab read it makes Commit refuse.
-fn repo() -> Fixture {
+pub(super) fn repo() -> Fixture {
     let f = fixture();
     // The repo's own identity: CI runners have no global one, and Commit runs git as the user does.
     for (k, v) in [
@@ -35,14 +36,14 @@ fn repo() -> Fixture {
 }
 
 /// Ends the held turn with an interrupt. The default ticks read checkpoint 0 only, taken before the first turn.
-fn stop(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::VisualTestContext) {
+pub(super) fn stop(thread: &gpui::Entity<super::thread::ThreadView>, cx: &mut gpui::VisualTestContext) {
     thread.update_in(cx, |t, window, cx| t.interrupt(&super::thread::Interrupt, window, cx));
     wait_until(cx, "the turn ended", |cx| !thread.read_with(cx, |t, _| t.working()));
     assert!(checkpoints(thread, cx) > 0, "checkpoint 0 exists");
 }
 
 /// Commits what is ticked and waits for it; a refusal fails the test with its reason.
-fn commit(changes: &gpui::Entity<super::changes::ChangesView>, message: &'static str, cx: &mut gpui::VisualTestContext) {
+pub(super) fn commit(changes: &gpui::Entity<super::changes::ChangesView>, message: &'static str, cx: &mut gpui::VisualTestContext) {
     changes.update_in(cx, |c, window, cx| {
         (c.publish_note, c.publish_error) = (None, None);
         c.commit_message
@@ -107,7 +108,7 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
         "the user's edit from before the thread stays uncommitted"
     );
 
-    // The thread's files are in; nothing is ticked now. Commit takes the tracked edit and leaves scratch.txt out.
+    // The thread's files are in; nothing is ticked now, so Commit asks for ticks instead of sweeping in the rest.
     changes.update(cx, |c, cx| c.refresh(cx));
     wait_until(cx, "the rest listed", |cx| {
         changes.read_with(cx, |c, _| c.changes.as_ref().is_some_and(|c| c.files.len() == 2))
@@ -115,15 +116,17 @@ fn commit_defaults_to_the_thread_s_files(cx: &mut TestAppContext) {
     assert!(changes.read_with(cx, |c, _| c.selected.is_empty()));
     assert_eq!(
         changes.read_with(cx, |c, _| c.commit_button_label()),
-        "Commit 1 changed file"
+        "Tick files to commit"
     );
+    // The user's tracked edit goes in once ticked; scratch.txt, unticked, stays out.
+    changes.update(cx, |c, cx| c.toggle_tick(PathBuf::from("README.md"), cx));
     commit(&changes, "user work", cx);
     let status = skyelab_git::status(&f.project).expect("status");
     assert!(status.unstaged.is_empty() && status.staged.is_empty(), "the tracked edit went in");
     assert_eq!(
         status.untracked,
         [PathBuf::from("scratch.txt")],
-        "UNTRACKED_SWEPT: nothing ticked committed an untracked file"
+        "UNTRACKED_SWEPT: an unticked untracked file went in"
     );
 }
 
@@ -151,13 +154,13 @@ fn a_tick_the_user_changed_survives_a_reload(cx: &mut TestAppContext) {
     let want: HashSet<PathBuf> = ["made.txt", "scratch.txt"].map(PathBuf::from).into();
     assert_eq!(ticked, want, "a reload overwrote the user's ticks");
 
-    // Nothing ticked takes the tracked changes only: the untracked files stay out until ticked.
+    // Nothing ticked commits nothing.
     changes.update(cx, |c, cx| {
         c.toggle_tick(PathBuf::from("scratch.txt"), cx);
         c.toggle_tick(PathBuf::from("made.txt"), cx)
     });
     let label = changes.read_with(cx, |c, _| c.commit_button_label());
-    assert_eq!(label, "Tick files to commit", "UNTRACKED_SWEPT: only untracked files, nothing ticked");
+    assert_eq!(label, "Tick files to commit", "nothing ticked");
 
     // After a commit the defaults come back: the thread's next file is ticked, and only it.
     changes.update(cx, |c, cx| c.toggle_tick(PathBuf::from("made.txt"), cx));

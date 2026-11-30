@@ -90,13 +90,15 @@ pub fn text_of(item: &Item) -> String {
             t.result.as_deref().unwrap_or_default()
         )
     };
+    // As drawn: hidden bidi and zero-width characters as tokens, so the count and the marks agree.
+    use skyelab_core::hidden_text::{reveal, reveal_markdown};
     match item {
         Item::Text(t)
         | Item::Live {
             kind: DeltaKind::Text,
             text: t,
-        } => markdown_plain(t),
-        Item::Prompt(t) | Item::Steer(t) => t.clone(),
+        } => markdown_plain(&reveal_markdown(t)),
+        Item::Prompt(t) | Item::Steer(t) => reveal(t).into_owned(),
         Item::Live { text, .. } | Item::Thinking { text, .. } | Item::Output { text, .. } => {
             text.clone()
         }
