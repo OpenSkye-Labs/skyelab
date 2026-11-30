@@ -248,6 +248,9 @@ fn a_cut_folder_says_so(cx: &mut TestAppContext) {
         matches!(last.kind, super::tree_model::RowKind::More(n) if n == super::tree::MAX_ENTRIES),
         "{last:?}"
     );
+    // Left on a top-level row has no folder to go to: the note row (path "") is never selected.
+    cx.simulate_keystrokes("down left");
+    assert_eq!(selected(&o, cx).as_deref(), Some("f00000.txt"));
 }
 
 #[gpui::test]

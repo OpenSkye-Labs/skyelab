@@ -151,8 +151,10 @@ impl Workspace {
         let Some(tab) = self.files.tree.as_ref().and_then(|t| t.upgrade()) else {
             return;
         };
-        if let Some(root) = self.files_root(cx) {
-            tab.update(cx, |t, cx| t.set_root(root, cx));
+        match self.files_root(cx) {
+            Some(root) => tab.update(cx, |t, cx| t.set_root(root, cx)),
+            None if self.is_remote() => tab.update(cx, |t, cx| t.unavailable(cx)),
+            None => {}
         }
     }
 

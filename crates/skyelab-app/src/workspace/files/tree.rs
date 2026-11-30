@@ -101,7 +101,7 @@ impl FileTreePanel {
 
     /// Shows another folder: everything starts closed there.
     pub fn set_root(&mut self, root: PathBuf, cx: &mut Context<Self>) {
-        if root == self.root && self._watch.is_some() {
+        if root == self.root && self.generation > 0 {
             return;
         }
         self.generation += 1;
@@ -116,6 +116,20 @@ impl FileTreePanel {
         self._watch = crate::workspace::folder_watch::watch(&self.root, cx, Self::refresh);
         self.read_shown(cx);
         self.read_status(cx);
+        cx.notify();
+    }
+
+    /// The window shows another machine: none of this folder's files are shown (they aren't that machine's).
+    pub fn unavailable(&mut self, cx: &mut Context<Self>) {
+        self.generation += 1;
+        self.root = PathBuf::new();
+        (self.tree, self.marks) = (Tree::default(), Marks::default());
+        self.rows.clear();
+        self.selected = None;
+        self.reading.clear();
+        self.again.clear();
+        (self._watch, self._status) = (None, None);
+        self.error = Some("Files aren't available for another machine.".into());
         cx.notify();
     }
 
@@ -159,15 +173,23 @@ impl FileTreePanel {
                 this.reading.remove(&dir);
                 match listing {
                     Ok(listing) => {
+                        let same = this.tree.loaded.get(&dir) == Some(&listing);
                         this.tree.loaded.insert(dir.clone(), listing);
                         if dir.is_empty() {
                             this.error = None;
+                        }
+                        // Nothing changed here (a refresh of an untouched folder): no rebuild, no redraw.
+                        if same && !this.again.contains(&dir) {
+                            return;
                         }
                     }
                     // Gone (or no longer a real folder): it closes; the root says why.
                     Err(e) => {
                         this.tree.loaded.remove(&dir);
-                        this.tree.open.remove(&dir);
+                        let inner = format!("{dir}/");
+                        this.tree
+                            .open
+                            .retain(|o| o != &dir && !o.starts_with(&inner));
                         if dir.is_empty() {
                             this.error = Some(format!("{e:#}").into());
                         }
@@ -296,7 +318,11 @@ impl FileTreePanel {
             return;
         }
         let parent = tree_model::parent(&path);
-        if let Some(p) = self.rows.iter().position(|r| r.path == parent) {
+        if let Some(p) = self
+            .rows
+            .iter()
+            .position(|r| r.path == parent && !matches!(r.kind, RowKind::More(_)))
+        {
             self.select(p, cx);
         }
     }

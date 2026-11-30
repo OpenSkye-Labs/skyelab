@@ -254,3 +254,30 @@ fn opening_a_link_row_that_leaves_the_folder_is_refused(cx: &mut gpui::TestAppCo
         assert!(!p.editor.read(cx).value().contains("TOKEN"));
     });
 }
+
+#[gpui::test]
+fn an_open_tree_empties_when_the_window_shows_another_machine(cx: &mut gpui::TestAppContext) {
+    use super::super::env_harness::*;
+    let remote = remote_side(FakeTailnet::default());
+    let (ws, _, cx) = local_workspace(std::sync::Arc::default(), None, remote.options(), cx);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let project = dir.path().canonicalize().expect("canon");
+    std::fs::write(project.join("local.rs"), "\n").expect("write");
+    ws.update(cx, |ws, cx| ws.add_project(project.clone(), cx));
+    wait_until(cx, "project stored", |cx| {
+        ws.read_with(cx, |ws, _| ws.project.is_some())
+    });
+    cx.dispatch_action(super::OpenFileTree);
+    let tree = ws
+        .read_with(cx, |ws, _| ws.files.tree.as_ref().and_then(|t| t.upgrade()))
+        .expect("the tree on the local project");
+    wait_until(cx, "the local file listed", |cx| {
+        tree.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "local.rs"))
+    });
+    connect(&ws, &remote, cx);
+    wait_until(cx, "the local files gone", |cx| {
+        tree.read_with(cx, |t, _| {
+            t.rows.is_empty() && t.root.as_os_str().is_empty()
+        })
+    });
+}
