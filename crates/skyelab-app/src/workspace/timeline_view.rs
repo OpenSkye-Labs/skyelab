@@ -107,7 +107,7 @@ impl Render for TimelineView {
             .child(gpui::canvas(
                 move |_, window, _| {
                     super::timeline_list::after_layout(&timeline, pads, window);
-                    super::timeline_list::trace_scroll(&timeline.list);
+                    super::timeline_list::trace_scroll(&timeline.list, running);
                 },
                 |_, _, _, _| {},
             ))

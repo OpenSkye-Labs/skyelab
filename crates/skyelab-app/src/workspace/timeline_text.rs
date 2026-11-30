@@ -18,7 +18,7 @@ pub(crate) use skyelab_agent::timeline::cards::{count, divider_text, limited_tex
 pub(super) fn markdown<V: ItemsView>(
     id: impl Into<gpui::ElementId>,
     (what, text): (&str, &str),
-    live: bool,
+    (live, joined): (bool, (bool, bool)),
     root: Option<&std::path::Path>,
     find: Option<(&str, Option<usize>)>,
     window: &mut gpui::Window,
@@ -74,6 +74,7 @@ pub(super) fn markdown<V: ItemsView>(
     );
     TextView::new(&state)
         .selectable(true)
+        .joined(joined.0, joined.1)
         .motion(markdown::stream_fade(live))
         // A closed ```mermaid fence draws as a diagram (see `mermaid`).
         .markdown_block_parser(super::mermaid::parse)
@@ -223,7 +224,7 @@ pub(super) fn streaming_row<V: ItemsView>(
                 .child(markdown(
                     ("md", key),
                     ("Reply", text),
-                    true,
+                    (true, (before, after)),
                     root,
                     this.find_words(ix),
                     window,

@@ -169,10 +169,11 @@ impl Draw<'_> {
         let children: Vec<AnyElement> = (0..blocks.len())
             .map(|ix| {
                 let (is_first, prev) = flow(blocks, ix);
+                let (above, below) = self.hooks.joined;
                 let opts = Opts {
                     ix,
-                    is_last: ix + 1 == blocks.len(),
-                    is_first,
+                    is_last: ix + 1 == blocks.len() && !below,
+                    is_first: is_first && !above,
                     prev,
                     ..Opts::default()
                 };

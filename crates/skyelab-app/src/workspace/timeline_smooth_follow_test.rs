@@ -305,3 +305,57 @@ fn scroll_to_end_under_reduce_motion_jumps(cx: &mut TestAppContext) {
     assert!(below_end(&view, rest, cx).abs() <= 1., "not at the end in the first frame");
     assert_eq!(frame(cx), 0, "a jump asks for no frames");
 }
+
+/// A reply streamed past 2 KB is split into rows of whole blocks as it grows (`timeline::split_live`); the parts
+/// take exactly the room the one row took, so a split moves nothing on screen (it took 34 px off each time: the cut
+/// part lost its last gap and the next one the gap above its heading).
+#[cfg(unix)]
+#[gpui::test]
+fn a_streamed_reply_split_into_rows_keeps_its_height(cx: &mut TestAppContext) {
+    let (_f, view, cx) = running_thread(cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let total = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| {
+            let l = v.own_list();
+            (l.item_count(), f32::from(l.max_offset_for_scrollbar().y))
+        })
+    };
+    let first = total(cx).0;
+    let mut last = total(cx);
+    let mut splits = 0;
+    // The fake agent's `stream` reply (fake-stream.sh): headings, list items and code blocks.
+    for i in 0..450 {
+        let text = if i % 100 == 0 {
+            format!("\n\n## Part {}\n\n", i / 100)
+        } else if i % 50 == 0 {
+            "\n\n```rust\nfn tail(c: &mut Cursor) -> Field {\n    c.rest()\n}\n```\n\n".to_string()
+        } else if i % 10 == 0 {
+            format!("\n- step {i} keeps the tail")
+        } else {
+            format!(" word{i}")
+        };
+        view.update(cx, |v, cx| {
+            v.push(
+                &Record::Agent(skyelab_agent::Event::Delta {
+                    kind: skyelab_agent::DeltaKind::Text,
+                    text: text.clone(),
+                }),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        frame(cx);
+        let now = total(cx);
+        if now.0 != last.0 && last.0 > first {
+            splits += 1;
+            assert!(
+                (now.1 - last.1).abs() <= 1.,
+                "a split at delta {i} moved the end from {} to {}",
+                last.1,
+                now.1
+            );
+        }
+        last = now;
+    }
+    assert!(splits >= 2, "the reply split {splits} times");
+}

@@ -37,15 +37,17 @@ pub(in crate::workspace) fn settle_rows_above(list: &ListState) {
     }
 }
 
-/// Where `list` drew this frame (its top and its end, in pixels; its row count; whether it follows its end), as a
-/// `scroll` event in a `SKYELAB_TRACE` trace: `scripts/perf.sh` reads the per-frame moves from it. Never row text.
-pub(in crate::workspace) fn trace_scroll(list: &ListState) {
+/// Where `list` drew this frame (its top and its end, in pixels; its row count; whether GPUI follows its end; whether
+/// a turn runs), as a `scroll` event in a `SKYELAB_TRACE` trace: `scripts/perf.sh` reads the per-frame moves from
+/// it. Never row text.
+pub(in crate::workspace) fn trace_scroll(list: &ListState, turn: bool) {
     tracing::info!(
         target: "skyelab::scroll",
         top = f32::from(-list.scroll_px_offset_for_scrollbar().y),
         end = f32::from(list.max_offset_for_scrollbar().y),
         rows = list.item_count(),
         following = list.is_following_tail(),
+        turn,
         "scroll"
     );
 }
