@@ -26,3 +26,6 @@ Part of [docs/gpui.md](../gpui.md).
   own text and copy from it in your own copy action.
 - In tests, `Hitbox::is_hovered` follows the last mouse move, not a simulated scroll event's position: check a
   wheel handler's position against the hitbox bounds.
+- `UniformListScrollHandle::scroll_to_item` only records the request: the list applies it when it next draws. A
+  test (or code reading the offset right after) must get the list drawn first (`cx.notify()` on its view, then
+  `run_until_parked`), or the offset is still the old one (`files/tree_view_test.rs`).

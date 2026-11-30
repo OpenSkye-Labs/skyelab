@@ -6,11 +6,20 @@ Each of these works on the shown thread's folder (its worktree, if it has one), 
 thread is open. Nothing outside that folder is listed, searched or shown: paths are checked after resolving symlinks,
 and the search never follows a symlink. They aren't available while the window shows another machine.
 
+- **Files**: the right panel's **Open a surface** → Files (<kbd>F</kbd>), or **Files** in the palette. A tab with
+  the folder as a tree: folders first, then files, each sorted by name. Click a folder (or <kbd>→</kbd> /
+  <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it in the Preview tab. <kbd>↑</kbd> /
+  <kbd>↓</kbd> move, and typing the start of a name jumps to it. The `.git` folder and files git ignores aren't
+  listed; dotfiles are. Files git sees as changed are marked **M** (modified), **A** (added), **U** (untracked) or a
+  red **!** (a merge conflict), and a dot marks a folder holding changes. A folder is read only when you open it, and
+  lists at most 5,000 entries. The tree updates by itself when files change on disk, keeping what is open and where
+  you scrolled, and follows the thread you show. A symlink shows as a link: it never opens as a folder, and opening
+  one previews its target only when that is inside the folder.
 - **Go to File** (<kbd>⌘P</kbd>): type a few letters of a file's name or path. It lists the files git tracks plus new
   files that aren't ignored (a folder that isn't a git repo lists its files, skipping ignored ones), at most 200 rows.
   <kbd>↩</kbd> opens the file in the Preview tab; <kbd>⌘↩</kbd> opens it in your editor. In a terminal on Linux and
   Windows, <kbd>Ctrl+P</kbd> stays the shell's; use the palette there.
-- **Search in Files** (<kbd>⇧⌘F</kbd>): a **Search** tab in the right panel. Type to search file contents as plain text
+- **Search in Files** (<kbd>⇧⌘F</kbd>, or **Search** (<kbd>/</kbd>) in Open a surface): a **Search** tab in the right panel. Type to search file contents as plain text
   (case-insensitive unless you type a capital). Matches are grouped by file with their line numbers, up to 500 lines
   ("500+" when there are more). Dotfiles are searched (not the `.git` folder); binary files, ignored files and files over 2 MB are skipped. Click a match to open the
   file at that line.
