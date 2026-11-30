@@ -129,7 +129,7 @@ fn the_card_lists_children_by_status_and_the_reported_usage(cx: &mut TestAppCont
         Some("Write a commit message, then commit.")
     );
 
-    // Stopped mid-turn, the child moves to Previous agents as interrupted.
+    // Stopped mid-turn, the child reads Interrupted under Subagents.
     let child_id = parent.read_with(cx, |p, _| p.children[0].id);
     let child = ws
         .read_with(cx, |ws, cx| ws.open_view(child_id, cx))

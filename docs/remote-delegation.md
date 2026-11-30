@@ -73,7 +73,7 @@ connection and sharing again after the login read, so a Revoke, rebind or Discon
 
 ## UI
 
-B's child header: "Delegated by <parent title> on <A>". A's parent lists remote children in Lineage with "on <B>",
+B's child header: "Delegated by <parent title> on <A>". A's parent lists remote children under Subagents with "on <B>",
 opened through the linked machine. B's child shows the same label on A's remote thread page
 (`ThreadRow.delegated_from`).
 

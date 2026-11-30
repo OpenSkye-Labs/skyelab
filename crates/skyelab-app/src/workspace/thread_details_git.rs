@@ -9,6 +9,7 @@ use super::{On, Page, is_running};
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{self, TextField};
 use crate::ui::{TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
@@ -144,50 +145,33 @@ impl ThreadView {
         )
     }
 
-    /// The running children, then a row to the finished ones; titled with how many run.
+    /// Where this thread came from: its fork or hand-off source.
     pub(super) fn render_lineage(&self, on: &On, cx: &App) -> Option<(SharedString, AnyElement)> {
-        let source = self.composer.extras.forked_from.clone();
-        if self.children.is_empty() && self.details.remote.is_empty() && source.is_none() {
+        let (id, label) = self.composer.extras.forked_from.clone()?;
+        let row = row("details-source", SkyeIcon::GitBranch, label, cx.theme()).on_click(on.click(
+            move |this, window, cx| {
+                this.details_home(cx);
+                crate::workspace::dispatch(Box::new(OpenThread { id }), window, cx);
+            },
+        ));
+        Some(("Lineage".into(), row.into_any_element()))
+    }
+
+    /// The threads this one spawned, here and on other machines: running ones first, titled with how many run.
+    pub(super) fn render_subagents(&self, on: &On, cx: &App) -> Option<(SharedString, AnyElement)> {
+        if self.children.is_empty() && self.details.remote.is_empty() {
             return None;
         }
-        let theme = cx.theme();
-        // Where this thread came from: its fork or handoff source.
-        let source = source.map(|(id, label)| {
-            row("details-source", SkyeIcon::GitBranch, label, theme).on_click(on.click(
-                move |this, window, cx| {
-                    this.details_home(cx);
-                    crate::workspace::dispatch(Box::new(OpenThread { id }), window, cx);
-                },
-            ))
-        });
-        let running: Vec<&ChildLink> = self
-            .children
-            .iter()
-            .filter(|c| is_running(c.status))
-            .collect();
-        let previous = self.children.len() - running.len();
-        let title = match running.len() {
-            0 => "Lineage".into(),
-            n => format!("Lineage · {n} running").into(),
-        };
+        let (running, ended): (Vec<&ChildLink>, Vec<&ChildLink>) =
+            self.children.iter().partition(|c| is_running(c.status));
         let body = v_flex()
-            .children(source)
             .children(running.into_iter().map(|c| self.agent_row(c, on, cx)))
             .children(self.remote_rows(on, cx))
-            .when(previous > 0, |v| {
-                v.child(
-                    row("details-previous", SkyeIcon::Bot, "Previous agents", theme)
-                        .child(
-                            div()
-                                .text_size(ui::META)
-                                .text_color(theme.muted_foreground)
-                                .child(previous.to_string()),
-                        )
-                        .child(chevron(SkyeIcon::ChevronRight, theme))
-                        .on_click(on.click(|this, _, cx| this.details_page(Page::Previous, cx))),
-                )
-            });
-        Some((title, body.into_any_element()))
+            .children(ended.into_iter().map(|c| self.agent_row(c, on, cx)));
+        Some((
+            super::subagents_title(&self.children).into(),
+            body.into_any_element(),
+        ))
     }
 
     /// The Commit & push menu, and who it pushes as (read from the account's `gh` now, off the UI thread).
@@ -408,6 +392,7 @@ impl ThreadView {
         let id = c.id;
         h_flex()
             .id(SharedString::from(format!("details-agent-{id}")))
+            .test_support()
             .role(gpui::accesskit::Role::Button)
             .aria_label(format!("{}, {trailing}", c.title))
             // The row truncates the title; T3 shows the whole one on hover.

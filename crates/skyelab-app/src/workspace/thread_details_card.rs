@@ -1,7 +1,7 @@
 //! The details card's look: its sections and pages, and the Environment, Actions and Editor rows.
 
 use super::super::thread::ThreadView;
-use super::{On, OpenInEditorWith, Page, editor_name, is_running};
+use super::{On, OpenInEditorWith, Page, editor_name};
 use crate::ui;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -64,25 +64,15 @@ impl ThreadView {
                 }))
                 .children(self.render_mcp_page(on, cx))
                 .into_any_element(),
-            Page::Previous => page
-                .child(self.back_row("Previous agents", on, cx, |v, cx| {
-                    v.details_page(Page::Main, cx)
-                }))
-                .children(
-                    self.children
-                        .iter()
-                        .filter(|c| !is_running(c.status))
-                        .map(|c| self.agent_row(c, on, cx)),
-                )
-                .into_any_element(),
             Page::Main => {
                 let lineage = self.render_lineage(on, cx);
-                // T3's card names only its lists (Lineage); the rows say what they are.
+                // T3's card names only its lists (Lineage, Subagents); the rows say what they are.
                 let titled = |s: Option<(SharedString, AnyElement)>| s.map(|(t, b)| (Some(t), b));
                 let sections = [
                     Some((None, self.render_environment(on, cx))),
                     Some((None, self.render_actions(on, cx))),
                     titled(lineage),
+                    titled(self.render_subagents(on, cx)),
                     titled(self.render_side_chats(on, cx)),
                     self.render_mcp(on, cx).map(|body| (None, body)),
                     self.render_context_row(cx).map(|row| (None, row)),

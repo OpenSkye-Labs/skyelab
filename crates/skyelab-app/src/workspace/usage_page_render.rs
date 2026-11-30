@@ -15,7 +15,7 @@ use skyelab_store::usage::{Range, Spend};
 
 const CHART_H: f32 = 140.;
 
-fn usd(v: f64) -> String {
+pub(super) fn usd(v: f64) -> String {
     if v > 0.0 && v < 0.01 {
         "<$0.01".into()
     } else {
