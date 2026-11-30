@@ -187,17 +187,16 @@ impl DetailsPanel {
         }
     }
 
+    /// A child of the shown thread runs and its Lineage row shows a moving time (not what it waits on you for).
     fn child_running(&self, cx: &App) -> bool {
         self.thread
             .as_ref()
             .and_then(|t| t.upgrade())
             .is_some_and(|t| {
-                t.read(cx).children.iter().any(|c| {
-                    matches!(
-                        c.status,
-                        crate::ui::Status::Starting | crate::ui::Status::Running
-                    )
-                })
+                t.read(cx)
+                    .children
+                    .iter()
+                    .any(|c| super::thread_details::is_running(c.status) && c.ask.is_none())
             })
     }
 

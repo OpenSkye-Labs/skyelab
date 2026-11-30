@@ -184,7 +184,7 @@ pub(in crate::workspace) fn mcp_needs_you(s: &skyelab_agent::McpServer) -> bool 
 }
 
 /// A running (or starting) child is listed under Lineage; the rest are previous agents.
-fn is_running(status: Status) -> bool {
+pub(in crate::workspace) fn is_running(status: Status) -> bool {
     matches!(status, Status::Starting | Status::Running)
 }
 

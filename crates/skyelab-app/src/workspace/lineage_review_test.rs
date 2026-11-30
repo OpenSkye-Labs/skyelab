@@ -70,3 +70,20 @@ fn a_reopened_parent_shows_its_waiting_childs_ask(cx: &mut TestAppContext) {
         })
     });
 }
+
+/// Codex reports a tool's result as the MCP result object: the start row links its child from the text inside it.
+#[test]
+fn a_codex_start_result_links_its_child() {
+    let start = serde_json::json!({"project_id": 2, "prompt": "x"});
+    let tool = super::thread_model::ToolItem {
+        id: "t".into(),
+        name: "mcp__skyelab__start_thread".into(),
+        input: start.to_string(),
+        raw: start,
+        result: Some(r#"{"content":[{"type":"text","text":"{\"thread_id\":7}"}]}"#.into()),
+        is_error: false,
+    };
+    let row = super::skyelab_tools::row(&tool, true, |id| (id == 7).then(|| "child".into()))
+        .expect("ours");
+    assert_eq!(row.child, Some((7, "child".into())));
+}

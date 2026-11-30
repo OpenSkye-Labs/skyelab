@@ -52,7 +52,12 @@ while IFS= read -r line; do
   case $line in *'"content":"hold"'*) continue ;; esac # stays mid-turn
   case $line in *'"content":"permit"'*)
     printf '%s\n' '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make deploy","description":"Deploy the site"},"tool_use_id":"toolu_p"}}'
-    IFS= read -r reply
+    # Only the answer ends the wait (a mode change or a usage poll can come first).
+    answered=
+    while IFS= read -r reply; do
+      case $reply in *'"request_id":"perm-1"'*) answered=1; break ;; esac
+    done
+    [ -n "$answered" ] || exit 0
     done_turn "deployed"
     continue ;;
   esac

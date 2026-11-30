@@ -48,11 +48,7 @@ pub(super) fn row(
     // Another machine's thread ids are that machine's, never one of ours.
     let local = tool.raw.get("machine").is_none();
     let id = match name {
-        "start_thread" if !tool.is_error => tool
-            .result
-            .as_deref()
-            .and_then(|r| serde_json::from_str::<serde_json::Value>(r).ok())
-            .and_then(|r| r["thread_id"].as_i64()),
+        "start_thread" if !tool.is_error => tool.result.as_deref().and_then(started_id),
         "start_thread" => None,
         _ => tool.raw["thread_id"].as_i64(),
     };
@@ -70,6 +66,16 @@ pub(super) fn row(
         child,
         input,
     })
+}
+
+/// The `thread_id` a `start_thread` answered with: Claude's result is its text, Codex's the MCP result object
+/// (`content[0].text` holds that text).
+fn started_id(result: &str) -> Option<i64> {
+    let v: serde_json::Value = serde_json::from_str(result).ok()?;
+    match v["thread_id"].as_i64() {
+        Some(id) => Some(id),
+        None => started_id(v["content"][0]["text"].as_str()?),
+    }
 }
 
 /// The child a delegation row acted on, as a link that opens it.

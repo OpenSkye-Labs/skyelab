@@ -61,15 +61,14 @@ impl crate::workspace::thread::ThreadView {
     /// tabs refresh once it is taken.
     pub(in crate::workspace) fn checkpoint_turn_end(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(t) = &self.thread else { return };
-        let (cwd, key) = (t.cwd.clone(), crate::workspace::thread_checkpoints::key(t));
+        let (cwd, key) = (t.cwd.clone(), key(t));
         let prev = self.send_chain.take();
         let work = cx.background_executor().clone();
         self.send_chain = Some(cx.spawn(async move |this, cx| {
             if let Some(prev) = prev {
                 prev.await;
             }
-            work.spawn(async move { crate::workspace::thread_checkpoints::after_turn(&cwd, &key) })
-                .await;
+            work.spawn(async move { after_turn(&cwd, &key) }).await;
             let _ = this.update(cx, |this, cx| {
                 this.load_turn_files(cx);
                 cx.emit(crate::workspace::thread::ThreadViewEvent::FilesChanged)
