@@ -90,6 +90,8 @@ impl FileTreePanel {
                     open,
                 )
                 .test_support()
+                // macOS: AXShowMenu opens the row menu (skyelab_ax_sys::patch_nodes).
+                .accessibility_id(format!("{}file-tree:{}", ui::MENU_ID_PREFIX, row.path))
                 .aria_selected(selected)
                 .w_full()
                 .h(ROW)

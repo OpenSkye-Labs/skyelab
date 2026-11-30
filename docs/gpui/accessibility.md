@@ -34,11 +34,7 @@ These primitives automatically attach `.id(...)`, semantic AccessKit `.role(...)
   (`markdown/own/link_nodes.rs`). GPUI builds these only while a client is attached, so a test can't see them: check
   them live with agent-desktop.
 
-- **The focused element goes through the window (macOS).** AppKit answers an app's `AXFocusedUIElement` from its key
-  window, and NSWindow names itself, never GPUI's focused node, so `agent-desktop --headed type` timed out on every
-  field and the terminal ("did not become focused", #125). `skyelab_ax_sys` gives GPUI's window classes an
-  `accessibilityFocusedUIElement` that asks the content view (AccessKit's adapter) first, as it does for hit tests.
-  Check it with an AX client while the app is frontmost: an inactive app has no focused element at all.
+- **Modals, focus, disclosure and row menus:** see [accessibility-modal.md](accessibility-modal.md) (#125).
 
 ## 4. `Checkbox::decorative()` inside clickable rows
 

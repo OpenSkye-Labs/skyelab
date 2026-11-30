@@ -8,6 +8,9 @@
 
 use raw_window_handle::HasWindowHandle;
 
+mod nodes;
+pub use nodes::{FOLDER_COLLAPSED, FOLDER_EXPANDED, MENU_ID_PREFIX, disclosed, patch_nodes};
+
 /// Makes `window`'s GPUI window class forward Accessibility hit tests and the focused-element query to the window's
 /// content view.
 ///

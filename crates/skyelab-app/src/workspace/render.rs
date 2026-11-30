@@ -8,8 +8,9 @@ impl Render for Workspace {
         let _render = crate::debug_renders::count("Workspace");
         // Debug mode's frame timing: from here to the probe's paint (docs/debugging.md).
         let frame_start = skyelab_core::debug::enabled().then(std::time::Instant::now);
+        let under_dialog = crate::ui::has_active_dialog(window, cx);
         let ring = self.render_ring(window, cx);
-        let settings = self.settings_modal(window, cx);
+        let settings = self.settings_modal(under_dialog, window, cx);
         let theme = cx.theme();
         v_flex()
             .id("workspace")
@@ -103,7 +104,10 @@ impl Render for Workspace {
                     .min_h_0()
                     .w_full()
                     .child(self.render_rail(cx))
-                    .child(
+                    // Under Settings (all but the rail): drawn, but out of the accessibility tree (#125).
+                    .child(crate::ui::a11y_hidden(
+                        "behind-settings",
+                        self.settings_open,
                         div()
                             .flex_1()
                             .min_w_0()
@@ -116,9 +120,13 @@ impl Render for Workspace {
                             .children(ring)
                             // Windows: minimize, maximize and close over the top row's end (no separate title strip).
                             .child(crate::ui::WindowControls),
-                    ),
+                    )),
             )
-            .child(self.render_status(cx))
+            .child(crate::ui::a11y_hidden(
+                "status-behind-settings",
+                self.settings_open,
+                self.render_status(cx),
+            ))
             .children(self.env_menu(window, cx))
             .children(self.render_tab_menu(cx))
             .children(settings)

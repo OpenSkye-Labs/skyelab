@@ -40,6 +40,10 @@ impl Render for WindowRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         window.set_rem_size(theme.font_size);
+        // AccessKit registers its node class when a client first reads the tree: patch it then (#125).
+        if window.is_a11y_active() {
+            skyelab_ax_sys::patch_nodes();
+        }
         let selection = self.selection.clone();
         let surface = div()
             .id("root")
@@ -64,7 +68,12 @@ impl Render for WindowRoot {
                         active_layer: self.dialogs.read(cx).is_open().into(),
                     })
                     .child(selection::focus_target(&self.selection, cx))
-                    .child(self.content.clone())
+                    // Behind an open dialog: drawn, but out of the accessibility tree (#125).
+                    .child(super::a11y_hidden(
+                        "window-content",
+                        self.dialogs.read(cx).is_open(),
+                        self.content.clone(),
+                    ))
                     .child(self.dialogs.clone()),
             )
             .into_any_element();

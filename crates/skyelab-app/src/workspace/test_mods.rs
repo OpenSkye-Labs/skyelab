@@ -262,6 +262,8 @@ mod scripts_palette_test;
 #[cfg(test)]
 mod settings_modal_test;
 #[cfg(test)]
+mod behind_modal_a11y_test;
+#[cfg(test)]
 mod sidebar_tests;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod single_view_merge_test;

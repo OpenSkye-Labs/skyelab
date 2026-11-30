@@ -30,6 +30,8 @@ pub struct ElementSnapshot {
     pub(crate) label: Option<SharedString>,
     pub(crate) description: Option<SharedString>,
     pub(crate) placeholder: Option<SharedString>,
+    pub(crate) accessibility_id: Option<SharedString>,
+    pub(crate) hidden: bool,
 }
 
 impl ElementSnapshot {
@@ -77,6 +79,14 @@ impl ElementSnapshot {
     /// `Some(true)` when the node is disabled, else `None`.
     pub fn disabled(&self) -> Option<bool> {
         self.disabled
+    }
+    /// Its stable automation id (`accessibility_id`, macOS's AXIdentifier).
+    pub fn accessibility_id(&self) -> Option<&str> {
+        self.accessibility_id.as_deref()
+    }
+    /// Whether it sits inside a hidden [`crate::a11y_hidden`], so assistive tech can't reach it (behind a modal).
+    pub fn hidden(&self) -> bool {
+        self.hidden
     }
     pub fn label(&self) -> Option<&str> {
         self.label.as_deref()
@@ -231,6 +241,8 @@ impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element fo
             label: own(node.label()),
             description: own(node.description()),
             placeholder: own(node.placeholder()),
+            accessibility_id: own(node.author_id()),
+            hidden: crate::a11y_hidden::inside_hidden(),
         };
         let registration =
             window.with_element_state(global_id, |state: Option<Rc<Registration>>, window| {
