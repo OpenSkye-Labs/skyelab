@@ -167,6 +167,7 @@ pub(crate) fn claude_args(
     deny_mcp: Option<&[String]>,
     resume: Option<&str>,
     mode: Mode,
+    hooks: Option<&serde_json::Value>,
 ) {
     cmd.args([
         "-p",
@@ -193,16 +194,26 @@ pub(crate) fn claude_args(
             "--allow-dangerously-skip-permissions",
         ],
     })
-    .args(match deny_mcp {
-        None => vec!["--strict-mcp-config".to_owned()],
-        Some([]) => Vec::new(),
-        Some(names) => {
+    .args(deny_mcp.is_none().then_some("--strict-mcp-config"))
+    // One per-launch `--settings`: Claude merges it over the account's own settings files, which stay untouched.
+    .args({
+        let mut settings = serde_json::Map::new();
+        if let Some(names) = deny_mcp.filter(|n| !n.is_empty()) {
             let denied: Vec<_> = names.iter().map(|n| json!({ "serverName": n })).collect();
-            vec![
-                "--settings".to_owned(),
-                json!({ "deniedMcpServers": denied }).to_string(),
-            ]
+            settings.insert("deniedMcpServers".into(), json!(denied));
         }
+        if let Some(hooks) = hooks {
+            settings.insert("hooks".into(), hooks.clone());
+        }
+        (!settings.is_empty())
+            .then(|| {
+                [
+                    "--settings".to_owned(),
+                    serde_json::Value::Object(settings).to_string(),
+                ]
+            })
+            .into_iter()
+            .flatten()
     })
     // Only our own server's tools are pre-allowed; they enforce their own rules. Every other server's tools ask.
     .args(mcp_config.into_iter().flat_map(|path| {

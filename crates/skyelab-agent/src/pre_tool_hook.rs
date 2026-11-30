@@ -1,0 +1,107 @@
+//! Claude Code's PreToolUse hook that SkyeLab adds to every Claude launch (#129); it keeps quiet in Full access. Claude runs
+//! read-only commands (`echo`, `ls`, …) and calls an earlier "Allow for this thread" covers without asking, so a
+//! command disguised with a hidden bidi or zero-width character would never reach an approval card. This hook makes
+//! Claude ask for any call whose input holds one.
+//!
+//! The hook is SkyeLab's own executable run as `<exe> --pre-tool-hook`. It reads only stdin, writes only stdout,
+//! touches no file or network and logs nothing. It never answers "allow": it stays silent (Claude decides as usual)
+//! or says "ask", and anything it can't read answers "ask".
+
+use serde_json::{Value, json};
+use std::io::{Read, Write};
+use std::path::Path;
+
+/// The argument that runs the hook instead of the app.
+pub const PRE_TOOL_HOOK_FLAG: &str = "--pre-tool-hook";
+
+/// The most stdin the hook reads; a larger input asks (a `Write` of a huge file is still read in full below this).
+const MAX_INPUT: u64 = 64 * 1024 * 1024;
+
+/// The hook's answer to Claude's PreToolUse `input`: `Some(json)` to make Claude ask, `None` for no opinion.
+pub fn answer(input: &[u8]) -> Option<String> {
+    let ask = |why: &str| {
+        Some(
+            json!({
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "ask",
+                    "permissionDecisionReason": why,
+                }
+            })
+            .to_string(),
+        )
+    };
+    let Ok(v) = serde_json::from_slice::<Value>(input) else {
+        return ask("SkyeLab couldn't read this tool call, so it asks.");
+    };
+    if !v.is_object() {
+        return ask("SkyeLab couldn't read this tool call, so it asks.");
+    }
+    // Full access: nothing asks, by the user's choice. Any other or missing mode is checked.
+    if v["permission_mode"] == "bypassPermissions" {
+        return None;
+    }
+    let hidden = skyelab_core::hidden_text::json_has_invisible(&v["tool_input"])
+        || v["tool_name"]
+            .as_str()
+            .is_some_and(|t| t.chars().any(skyelab_core::hidden_text::invisible));
+    if hidden {
+        return ask(
+            "The input holds hidden characters (bidi or zero-width) that can make it read as something else.",
+        );
+    }
+    None
+}
+
+/// Runs the hook on this process's stdin and stdout; the exit code. Any read error answers "ask".
+pub fn main() -> i32 {
+    let mut input = Vec::new();
+    let read = std::io::stdin()
+        .lock()
+        .take(MAX_INPUT + 1)
+        .read_to_end(&mut input);
+    let reply = match read {
+        Ok(n) if n as u64 <= MAX_INPUT => answer(&input),
+        _ => answer(b""), // too big or unreadable: unparseable, so it asks
+    };
+    if let Some(reply) = reply {
+        let mut out = std::io::stdout().lock();
+        if out
+            .write_all(reply.as_bytes())
+            .and_then(|()| out.flush())
+            .is_err()
+        {
+            // Claude reads a non-zero, non-2 exit as a hook error and goes on; 2 blocks the call, the safer side.
+            return 2;
+        }
+    }
+    0
+}
+
+/// The `hooks` setting that runs `exe --pre-tool-hook` before every tool call. `None` when `exe` can't be written as
+/// one shell word safely (a control character in the path).
+pub fn settings(exe: &Path) -> Option<Value> {
+    let exe = exe.to_str()?;
+    if exe.chars().any(char::is_control) {
+        return None;
+    }
+    // Claude runs a hook command through a shell (bash, also on Windows): one single-quoted word.
+    let quoted = format!("'{}'", exe.replace('\'', r"'\''"));
+    Some(json!({
+        "PreToolUse": [{
+            "matcher": "*",
+            "hooks": [{ "type": "command", "command": format!("{quoted} {PRE_TOOL_HOOK_FLAG}") }],
+        }]
+    }))
+}
+
+/// SkyeLab's own executable, canonicalized: what the hook runs.
+pub(crate) fn own_exe() -> anyhow::Result<std::path::PathBuf> {
+    use anyhow::Context as _;
+    let exe = std::env::current_exe().context("finding SkyeLab's own executable for the hook")?;
+    std::fs::canonicalize(&exe).context("resolving SkyeLab's own executable for the hook")
+}
+
+#[cfg(test)]
+#[path = "pre_tool_hook_test.rs"]
+mod tests;
