@@ -68,6 +68,8 @@ mod changes_default_ticks_test;
 mod changes_ticks_follow_thread_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_no_ticks_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod composer_new_thread_pickers_test;
 #[cfg(test)]
 mod commit_label_untracked_test;
 #[cfg(all(test, unix))]

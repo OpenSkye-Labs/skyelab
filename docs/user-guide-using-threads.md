@@ -88,9 +88,10 @@ to a default account: no pick, no thread. Remove the project or its binding like
   Messages from another device or another agent are sent at once, as before.
 - **When the composer is narrow** (the right panel open), the permission chip shows only its icon and the model chip
   only the model.
-- **The strip under the composer** shows this machine's name, the account, **Local checkout** or **Worktree** (click
-  it before the first send to run in a new worktree), how many files changed (click it to open Changes, refreshed
-  after each turn) and the current branch (cut at its start when there's no room, so the end of the name shows;
+- **The strip under the composer** shows this machine's name, the account, **Local checkout** or **Worktree** (before
+  the first send it opens a menu: **Local checkout** runs in the project folder, **New worktree** in a new git worktree
+  on its own branch), how many files changed (click it to open Changes, refreshed after each turn) and the current
+  branch (before the first send, click it to switch or create a branch in the thread details card's branch list) (cut at its start when there's no room, so the end of the name shows;
   hover it for the whole name). Where it's too narrow for one line (a side chat in the tools panel), the git
   state moves to a second line.
 
@@ -122,7 +123,7 @@ scripts, delegated agents, pull request and editor, and every account's usage. D
 
 ### Permissions, questions and plans
 
-The composer's permission chip (**Full access ⌄** on a new thread, the default) picks what the agent may do without
+The composer's permission chip (**Ask ⌄** on a new thread, the default) picks what the agent may do without
 asking (switching to **Full access** from another mode confirms first; Settings → Chat → Default permissions sets
 what new threads start in). Approvals and the agent's questions dock on top of the composer; plans show as cards in the thread. Each mode, and how answering works:
 [user-guide-permissions.md](user-guide-permissions.md).

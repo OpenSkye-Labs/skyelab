@@ -1,14 +1,16 @@
 //! Under and above the composer card: the queue of waiting messages and the footer strip.
 
 use super::thread::ThreadView;
-use super::thread_worktree::{OpenChanges, ToggleWorktree};
+use super::thread_worktree::OpenChanges;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
-use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, Context, SharedString, actions, div, prelude::*, px};
+
+actions!(skyelab, [PickBranch]);
 
 /// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector).
 pub(in crate::workspace) fn machine_chip(
@@ -119,6 +121,7 @@ impl ThreadView {
 
     /// The strip under the card: where it runs (machine, account, checkout) on the left, the git state on the right.
     pub(in crate::workspace) fn render_footer(&self, cx: &mut Context<Self>) -> AnyElement {
+        let checkout_menu = self.thread.is_none().then(|| self.render_checkout_menu(cx));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
@@ -159,31 +162,14 @@ impl ThreadView {
                 .child(div().min_w_0().truncate().child(label))
         };
         let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
-        let checkout: AnyElement = match (&self.thread, worktree) {
-            (_, Some(_)) => {
+        let checkout: AnyElement = match (worktree, checkout_menu) {
+            (Some(_), _) => {
                 item("Checkout", SkyeIcon::FolderGit2, "Worktree".into()).into_any_element()
             }
-            (Some(_), None) => {
-                item("Checkout", SkyeIcon::Folder, "Local checkout".into()).into_any_element()
-            }
-            // Before the first send: a toggle between this checkout and a new worktree.
+            // Before the first send: a menu of this checkout and a new worktree, each saying what it does (#126).
+            (None, Some(menu)) => menu,
             (None, None) => {
-                let (icon, label) = if self.wt.use_worktree {
-                    (SkyeIcon::FolderGit2, "New worktree")
-                } else {
-                    (SkyeIcon::Folder, "Local checkout")
-                };
-                Button::new("checkout-mode")
-                    .ghost()
-                    .xsmall()
-                    .icon(Icon::new(icon))
-                    .label(label)
-                    .tooltip("Run here, or in a git worktree on a new skyelab/… branch")
-                    .disabled(self.read_only)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_worktree(&ToggleWorktree, window, cx)
-                    }))
-                    .into_any_element()
+                item("Checkout", SkyeIcon::Folder, "Local checkout".into()).into_any_element()
             }
         };
         h_flex()
@@ -271,30 +257,144 @@ impl ThreadView {
                                 this.open_changes(&OpenChanges, window, cx)
                             }))
                     }))
-                    .children(footer.branch.clone().map(|b| {
-                        let tip = b.clone();
-                        h_flex()
-                            .id("footer-branch")
-                            .tooltip(move |window, cx| {
-                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
-                            })
-                            .test_support()
-                            .role(gpui::accesskit::Role::Label)
-                            .aria_label(format!("Branch: {b}"))
-                            .min_w_0()
-                            .gap_1p5()
-                            .child(Icon::new(SkyeIcon::GitBranch).size_3())
-                            .child(
-                                crate::workspace::shown_text::label(
-                                    format!("footer-branch-{view}"),
-                                    b,
-                                )
-                                .min_w_0()
-                                // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
-                                .text_ellipsis_start(),
-                            )
-                    })),
+                    .children(
+                        footer
+                            .branch
+                            .clone()
+                            .filter(|_| self.thread.is_none())
+                            .map(|b| {
+                                // Before the first send the branch is picked here (#126): the details card's branch picker.
+                                Button::new("footer-branch-pick")
+                                    .ghost()
+                                    .xsmall()
+                                    .icon(Icon::new(SkyeIcon::GitBranch))
+                                    .label(b.clone())
+                                    .dropdown_caret(true)
+                                    .accessibility_label(format!("Branch: {b}"))
+                                    .tooltip("Switch or create a branch")
+                                    .disabled(self.read_only)
+                                    .on_click(|_, window, cx| {
+                                        crate::workspace::dispatch(Box::new(PickBranch), window, cx)
+                                    })
+                                    .into_any_element()
+                            }),
+                    )
+                    .children(
+                        footer
+                            .branch
+                            .clone()
+                            .filter(|_| self.thread.is_some())
+                            .map(|b| {
+                                let tip = b.clone();
+                                h_flex()
+                                    .id("footer-branch")
+                                    .tooltip(move |window, cx| {
+                                        crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                                    })
+                                    .test_support()
+                                    .role(gpui::accesskit::Role::Label)
+                                    .aria_label(format!("Branch: {b}"))
+                                    .min_w_0()
+                                    .gap_1p5()
+                                    .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                                    .child(
+                                        crate::workspace::shown_text::label(
+                                            format!("footer-branch-{view}"),
+                                            b,
+                                        )
+                                        .min_w_0()
+                                        // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
+                                        .text_ellipsis_start(),
+                                    )
+                            }),
+                    ),
             )
             .into_any_element()
+    }
+}
+
+impl ThreadView {
+    /// A new thread's checkout: where its agent will run, picked from a menu with one line on each choice.
+    fn render_checkout_menu(&self, cx: &mut Context<Self>) -> AnyElement {
+        const CHOICES: [(bool, SkyeIcon, &str, &str); 2] = [
+            (
+                false,
+                SkyeIcon::Folder,
+                "Local checkout",
+                "Runs in this folder, on the branch checked out now",
+            ),
+            (
+                true,
+                SkyeIcon::FolderGit2,
+                "New worktree",
+                "Runs in its own git worktree on a new skyelab/… branch; this folder stays as it is",
+            ),
+        ];
+        let current = self.wt.use_worktree;
+        let (_, icon, label, _) = CHOICES[usize::from(current)];
+        let view = cx.entity().downgrade();
+        Button::new("checkout-mode")
+            .ghost()
+            .xsmall()
+            .icon(Icon::new(icon))
+            .label(label)
+            .dropdown_caret(true)
+            .accessibility_label(format!("Checkout: {label}"))
+            .tooltip("Where this thread runs: here, or in a new git worktree")
+            .disabled(self.read_only)
+            .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = menu.checks_right().label("Run in");
+                for (worktree, icon, label, tip) in CHOICES {
+                    let view = view.clone();
+                    let item = ui::PopupMenuItem::element(label, move |_, cx: &mut gpui::App| {
+                        let theme = cx.theme();
+                        v_flex()
+                            .w(px(300.))
+                            .py_0p5()
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .child(Icon::new(icon).size_3p5())
+                                    .child(label),
+                            )
+                            .child(
+                                div()
+                                    .pl(px(22.))
+                                    .text_size(ui::META)
+                                    .text_color(theme.muted_foreground)
+                                    .child(tip),
+                            )
+                    })
+                    .checked(worktree == current)
+                    .on_click(move |_, _, cx| {
+                        let _ = view.update(cx, |this, cx| {
+                            if this.thread.is_none() && !this.starting {
+                                this.wt.use_worktree = worktree;
+                                cx.notify();
+                            }
+                        });
+                    });
+                    menu = menu.item(item);
+                }
+                menu
+            })
+            .into_any_element()
+    }
+}
+
+impl crate::workspace::Workspace {
+    /// The composer footer's branch (#126): the details card, open on the shown thread's branch picker.
+    pub(in crate::workspace) fn pick_branch(
+        &mut self,
+        _: &PickBranch,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(view) = self.current_thread() else {
+            return;
+        };
+        self.set_details_open(true, cx);
+        let picker = view.read(cx).branch_picker.clone();
+        picker.update(cx, |p, cx| p.open_focused(window, cx));
     }
 }
