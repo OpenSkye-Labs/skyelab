@@ -3,9 +3,12 @@
 [Back to threads](user-guide-using-threads.md)
 
 - **Search.** The field at the top of the sidebar filters the listed threads by title and by what was
-  said in them (your prompts and the agent's answers, not tool output). Every word must match, in any order;
-  `"words in quotes"` must be written together. A row found by a message shows the matched line as plain text
-  (a table's cells as `a, b`), with your words in bold.
+  said in them (your prompts and the agent's answers, not tool output). Every word must match, in any order. A
+  word under four letters must start a word (`out` finds `out` and `outdated`, not `about` or `stdout`); longer
+  words also match inside one (`date` finds `update`), and `"words in quotes"` must be written together, exactly
+  as typed. Threads holding the words written together (in a message or the title) list first, then the others,
+  newest first in each. A row found by a message shows the matched line as plain text (a table's cells as `a, b`),
+  starting at the match, with your words in bold.
 - Generated titles, drafts, prompt history (<kbd>↑</kbd>), Settings → Chat and **Fork from here**:
   [user-guide-threads.md](user-guide-threads.md).
 - **Right-click a thread** to **Rename**, **Pin** (pinned threads list first, with a star), **Archive** or **Delete**
