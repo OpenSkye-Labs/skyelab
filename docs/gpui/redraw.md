@@ -153,13 +153,15 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   returns the workspace as `AnyView::cached` (`windows.rs`, `CachedWorkspace`): the workspace renders only on its own
   notify or a window refresh. Check with `SKYELAB_DEBUG_RENDERS=1`: typing in the palette prints `Palette` and no
   `Workspace`.
-- To know whether a capped scroll box cuts its content off (the approval diff's "N more lines not shown"), track it
-  with a `ScrollHandle` kept in `window.use_keyed_state` (no view field, works in a list row and in the dock alike)
-  and read `bounds_for_item` / `bounds()` in render: that is the last layout's answer, empty on the first draw. Ask
-  for one `window.request_animation_frame()` only while the handle has no children yet (never for an empty box, or it
-  asks forever), so the card says it the frame after it appears. Make each logical row one child (a divider inside
-  its row), or the child count is not the row count, and skip zero-height children. In a `#[gpui::test]` that frame
-  is drawn only by `window.simulate_next_frame(cx)`; `run_until_parked` alone leaves the first draw's answer.
+- To know whether a capped scroll box cuts its content off (the approval diff's "N more lines not shown"), measure in
+  `Div::on_children_prepainted` (it hands over the children's laid-out bounds) and keep the count in a
+  `window.use_keyed_state` cell. When the count changed, `window.on_next_frame(|w, _| w.refresh())` draws once more
+  with it. That covers the first layout and every later one (a resize, a font change), and a settled card draws no
+  extra frames. Reading a `ScrollHandle` in render instead sees only the last frame, and asking for a frame only while
+  it has no children misses a resize, so the card would hide rows without saying so. Skip zero-height children (the
+  kit's scroll recorder), and make each logical row one child (a divider inside its row). Key the state by what the
+  box shows, not just an id that can repeat. It is a `Div` method, so call it before `.id(..)`. In a
+  `#[gpui::test]`, that extra frame is drawn only by `window.simulate_next_frame(cx)`.
 - Tool rows of the timeline don't reach `ui::test_support::snapshots` (no `.test_support()`), so "no accessibility
   name contains X" passes vacuously for them: assert a hidden row by its laid-out height,
   `own_list().bounds_for_item(ix)`.

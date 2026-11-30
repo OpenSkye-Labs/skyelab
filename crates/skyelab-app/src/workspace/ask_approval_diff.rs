@@ -5,7 +5,7 @@ use super::super::ask_detail::{PREVIEW_LINES, Preview, file_text, located, whole
 use super::super::diff_view;
 use super::super::diff_viewer::DiffViewer;
 use super::super::thread_items::ItemsView;
-use super::super::thread_model::{ApprovalItem, Item};
+use super::super::thread_model::ApprovalItem;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
@@ -13,27 +13,24 @@ use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{h_flex, v_flex};
 use gpui::{
-    AnyElement, App, Context, Focusable as _, IntoElement, ScrollHandle, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, App, Bounds, Context, Focusable as _, IntoElement, Pixels, SharedString, Window,
+    div, prelude::*, px,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// How tall the diff gets before it scrolls (T3's `max-h-40`), so the answers stay in view.
 const DETAIL_MAX_H: f32 = 160.;
 
-/// How many of the diff box's rows end below its bottom edge, counted from its first row (so scrolling doesn't
-/// change it): what the box cuts off. 0 before it is laid out.
-fn rows_below(h: &ScrollHandle) -> usize {
-    let Some(first) = h.bounds_for_item(0) else {
+/// How many of the diff box's laid-out rows end below its bottom edge, counted from its top row (so scrolling
+/// doesn't change it). A zero-height child (the scroll area's recorder) is no row.
+fn rows_below(rows: &[Bounds<Pixels>]) -> usize {
+    let rows = || rows.iter().filter(|b| b.size.height > px(0.));
+    let Some(top) = rows().map(|b| b.top()).reduce(|a, b| a.min(b)) else {
         return 0;
     };
-    let edge = first.top() + h.bounds().size.height + px(0.5);
-    (0..h.children_count())
-        // The scroll area's own zero-height child is no row.
-        .filter(|&ix| {
-            h.bounds_for_item(ix)
-                .is_some_and(|b| b.size.height > px(0.) && b.bottom() > edge)
-        })
-        .count()
+    let edge = top + px(DETAIL_MAX_H + 0.5);
+    rows().filter(|b| b.bottom() > edge).count()
 }
 
 /// What the card says above its answers when it holds only a part of the change (empty when it holds all of it).
@@ -55,8 +52,6 @@ pub(super) fn approval_diff<V: ItemsView>(
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    // The box's rows as last laid out: overflow is known only after layout, so the first draw asks for one more
-    // frame (below).
     // Keyed by the ask's input too: an id can come round again (a provider counting its requests), and a new ask must
     // never show or measure an older one's lines.
     let ask = format!("{}:{:x}", a.id, {
@@ -65,15 +60,17 @@ pub(super) fn approval_diff<V: ItemsView>(
         a.input.hash(&mut h);
         h.finish()
     });
-    let scroll = window
+    // How many rows the box cut off at its last layout; every layout measures again and redraws when that changed
+    // (the first one, a resize, a wider font), so the card never says less than it hides.
+    let cut = window
         .use_keyed_state(
-            SharedString::from(format!("approval-diff-scroll-{ask}")),
+            SharedString::from(format!("approval-diff-cut-{ask}")),
             cx,
-            |_, _| ScrollHandle::new(),
+            |_, _| Rc::new(Cell::new(None::<usize>)),
         )
         .read(cx)
         .clone();
-    let below = rows_below(&scroll);
+    let below = cut.get().unwrap_or(0);
     let theme = cx.theme();
     let mono = theme.mono_font_family.clone();
     let size = if a.tool == "Write" {
@@ -108,10 +105,6 @@ pub(super) fn approval_diff<V: ItemsView>(
         let file = file_text(&a.summary, root);
         located(a, PREVIEW_LINES, file.as_deref()).map_or(p.lines, |l| l.lines)
     });
-    // Until its rows are laid out (once; an empty diff has none to wait for).
-    if scroll.children_count() == 0 && !d.lines.is_empty() {
-        window.request_animation_frame();
-    }
     // One child per diff row (its divider inside it), so the box's children count its rows.
     let rows = (0..d.lines.len()).map(|ix| {
         v_flex()
@@ -131,9 +124,15 @@ pub(super) fn approval_diff<V: ItemsView>(
         .overflow_hidden()
         .child(
             v_flex()
+                .on_children_prepainted(move |rows, window, _| {
+                    let n = rows_below(&rows);
+                    if cut.get() != Some(n) {
+                        cut.set(Some(n));
+                        window.on_next_frame(|window, _| window.refresh());
+                    }
+                })
                 .id(SharedString::from(format!("approval-diff-{}", a.id)))
                 .debug_selector(|| "approval-diff".into())
-                .track_scroll(&scroll)
                 .max_h(px(DETAIL_MAX_H))
                 .overflow_y_scroll()
                 .a11y_scroll_area()
@@ -159,7 +158,6 @@ pub(super) fn approval_diff<V: ItemsView>(
                     )),
             )
         });
-    let id = a.id.clone();
     let hidden = below + p.more;
     // Said plainly whenever the card holds only a part, in words a screen reader reads too: the rest is one click
     // away, never an allow on lines the card gives no sign of.
@@ -184,19 +182,16 @@ pub(super) fn approval_diff<V: ItemsView>(
                     .ghost()
                     .xsmall()
                     .label("View all")
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let a = this.items().iter().find_map(|i| match i {
-                            Item::Approval(a) if a.id == id => Some(a),
-                            _ => None,
-                        });
-                        let root = this.files_root();
-                        if let Some((path, change)) = a.and_then(|a| {
-                            let file = file_text(&a.summary, root);
-                            Some((a.summary.clone(), whole(a, file.as_deref())?))
-                        }) {
-                            view_all(path, change, window, cx);
-                        }
-                    })),
+                    // This card's own ask, never one looked up by id: an id can come round again.
+                    .on_click({
+                        let a = a.clone();
+                        cx.listener(move |this, _, window, cx| {
+                            let file = file_text(&a.summary, this.files_root());
+                            if let Some(change) = whole(&a, file.as_deref()) {
+                                view_all(a.summary.clone(), change, window, cx);
+                            }
+                        })
+                    }),
             )
     });
     v_flex()
