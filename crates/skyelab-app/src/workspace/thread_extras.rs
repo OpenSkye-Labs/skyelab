@@ -55,6 +55,9 @@ mod prompt_history_test;
 #[cfg(all(test, unix))]
 #[path = "thread_defaults_test.rs"]
 mod thread_defaults_test;
+#[cfg(test)]
+#[path = "thread_prefs_mode_test.rs"]
+mod thread_prefs_mode_test;
 #[cfg(all(test, unix))]
 #[path = "thread_title_off_test.rs"]
 mod thread_title_off_test;

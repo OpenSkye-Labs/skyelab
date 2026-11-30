@@ -39,8 +39,8 @@ A thread's own choice always wins. They live in three Settings sections:
   ([visual replies](user-guide-timeline.md)).
 - **Diffs & pull requests → Generate commit messages and PRs**: on by default. Shows the Changes tab's sparkle buttons
   ([how they work](user-guide-accounts.md)).
-- **Chat → Default permissions**: Full access (the default), Ask, Plan or Accept edits. Pick Ask to have new threads
-  ask before anything their rules don't allow.
+- **Chat → Default permissions**: Ask (the default), Full access, Plan or Accept edits. Pick Full access to have new
+  threads run any command or edit without asking.
 - **Worktrees → New threads start in a worktree**: turns on **New worktree** under a new thread's composer.
 - **Diffs & pull requests → Fetch remote**: Off, or every 1, 5 (the default), 15 or 30 minutes. While a thread is shown, its folder fetches
   its branch's upstream in the background under the thread's account's own GitHub login (the same rules as Push:
