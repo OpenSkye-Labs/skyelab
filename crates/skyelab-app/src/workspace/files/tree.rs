@@ -397,7 +397,7 @@ impl FileTreePanel {
     }
 
     /// The filter's query.
-    #[cfg(test)]
+    #[cfg(all(test, unix))] // read only by tree_reveal_test, which runs the fake agent
     pub fn filter_query(&self) -> &str {
         &self.filter.query
     }
