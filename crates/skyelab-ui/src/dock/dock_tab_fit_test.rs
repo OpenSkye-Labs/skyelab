@@ -107,9 +107,10 @@ fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppCo
     vcx.run_until_parked();
     let natural = tab_widths(vcx);
 
-    // Narrower than the tools panel's 288 px (#83): the issue's 1200×800 window at the app's larger rem.
+    // Narrower than the tools panel's 288 px (#83), as the issue's 1200×800 window is at the app's larger rem: too
+    // narrow for the full titles, wide enough for their floors.
     area.update_in(vcx, |area, window, cx| {
-        area.set_dock_size(DockPlacement::Right, px(240.), window, cx)
+        area.set_dock_size(DockPlacement::Right, px(260.), window, cx)
     });
     vcx.run_until_parked();
     let menu = vcx

@@ -19,6 +19,9 @@ use std::{cell::Cell, rc::Rc};
 const TAB_H: Pixels = px(32.);
 const TAB_INNER_H: Pixels = px(30.);
 const TAB_PAD_X: Pixels = px(12.);
+/// How much of a title a tab keeps when the strip is short of room (about five letters and the ellipsis, #104); a
+/// title narrower than this keeps its whole width.
+const TAB_TITLE_FLOOR: Pixels = px(40.);
 
 /// The toolbar's ghost button at the old kit's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
 /// so the tab bar keeps its look: smaller than our smallest `Size`, and not a tab stop.
@@ -187,11 +190,14 @@ impl Tabs {
                 .child(toolbar)
         });
         let theme = cx.theme();
+        // Room after the tabs, which gives way before any tab shrinks (#104).
         let empty = div()
             .id("tab-bar-empty-space")
             .h_full()
             .flex_grow(1.)
-            .min_w_16();
+            .flex_basis(rems(4.))
+            .flex_shrink(100.)
+            .min_w_0();
         list.root(div().id("tab-bar"))
             .group("tab-bar")
             .relative()
@@ -225,9 +231,7 @@ impl Tabs {
                             .restrict_scroll_to_axis()
                             .track_scroll(&self.scroll)
                             .children(tabs)
-                            .when(suffix.is_some(), |d| {
-                                d.child(div().flex_shrink_0().child(empty))
-                            }),
+                            .when(suffix.is_some(), |d| d.child(empty)),
                     )
                     .child(SidewaysWheel::new(&self.scroll)),
             )
@@ -250,6 +254,16 @@ impl Tabs {
             .tab_name(cx)
             .unwrap_or_else(|| panel.panel_name(cx).into());
         let title = panel.title(window, cx);
+        // The title's own width, from a second copy laid out alone in the tab's text style: a tab shrinks to keep
+        // this or the floor, whichever is narrower.
+        let natural = div()
+            .text_sm()
+            .line_height(relative(1.25))
+            .whitespace_nowrap()
+            .child(panel.title(window, cx))
+            .into_any_element()
+            .layout_as_root(gpui::AvailableSpace::min_size(), window, cx)
+            .width;
         let theme = cx.theme();
         // The first tab meets the bar's start edge, so it drops that border.
         let start_border = if ix == 0 { px(0.) } else { px(1.) };
@@ -273,7 +287,8 @@ impl Tabs {
             .flex_wrap()
             .gap_1()
             .items_center()
-            .flex_shrink_0()
+            // Tabs shrink before the strip scrolls one out of sight, never below their floor (#104).
+            .min_w(natural.min(TAB_TITLE_FLOOR) + TAB_PAD_X * 2. + start_border + px(1.))
             .h(TAB_H)
             .overflow_hidden()
             .text_sm()
@@ -296,10 +311,11 @@ impl Tabs {
                     .flex_1()
                     .h(TAB_INNER_H)
                     .line_height(relative(1.25))
+                    .min_w_0()
                     .whitespace_nowrap()
+                    .text_ellipsis()
                     .justify_center()
                     .overflow_hidden()
-                    .flex_shrink_0()
                     .px(TAB_PAD_X)
                     .child(title),
             )
