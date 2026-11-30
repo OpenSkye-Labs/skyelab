@@ -161,12 +161,11 @@ config_dir = "/tmp/w"
             id: "side".into(),
             label: "Side".into(),
             provider: crate::Provider::Codex,
-            config_dir: "/tmp/s".into(),
+            config_dir: std::env::temp_dir().join("s"),
             ..before.accounts[0].clone()
         })
         .expect("add");
-    crate::onboarding::bind_project(&mut after, std::path::Path::new("/tmp"), "work")
-        .expect("bind");
+    crate::onboarding::bind_project(&mut after, &std::env::temp_dir(), "work").expect("bind");
     assert_eq!(
         account_changes(&before, &after),
         [
