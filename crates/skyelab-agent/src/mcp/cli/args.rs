@@ -11,7 +11,8 @@ pub struct Cli {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    Help,
+    /// `--help`, `-h` or `help`, with the command words given (`thread start`), empty for the top level.
+    Help(Vec<String>),
     ProjectList,
     ThreadList {
         project: Option<i64>,
@@ -73,23 +74,71 @@ pub(super) const SWITCHES: [&str; 5] = ["--json", "-h", "--help", "--worktree", 
 /// The longest `--timeout`: 30 days.
 const MAX_TIMEOUT_S: u64 = 30 * 24 * 3600;
 
-pub const USAGE: &str = "\
-Usage: skyelab [--account <id>] [--json] <command>
+const HEAD: &str = "Usage: skyelab [--account <id>] [--json] <command>";
 
-  project list                         Projects this connection's account may use
-  thread list [--project <id>]         Threads this connection started, newest first
-  thread start [--project <id|path>] [--worktree] [--request-id <s>] <prompt|->
-                                       Start a thread (in the current folder's project by default)
-  thread send <thread> <text|->        Send a follow-up
-  thread show <thread> [--since <seq>] [--follow [--timeout <s>]]
-                                       Print the thread's text; --follow until its turn ends
-  thread wait <thread> [--timeout <s>] Wait until its turn ends
-  thread interrupt <thread>            End its running turn
-  thread stop <thread>                 Stop its agent
+/// Each command: its words, its arguments and what it does.
+const COMMANDS: [(&str, &str, &str); 8] = [
+    (
+        "project list",
+        "",
+        "Projects this connection's account may use",
+    ),
+    (
+        "thread list",
+        "[--project <id>]",
+        "Threads this connection started, newest first",
+    ),
+    (
+        "thread start",
+        "[--project <id|path>] [--worktree] [--request-id <s>] <prompt|->",
+        "Start a thread (in the current folder's project by default)",
+    ),
+    ("thread send", "<thread> <text|->", "Send a follow-up"),
+    (
+        "thread show",
+        "<thread> [--since <seq>] [--follow [--timeout <s>]]",
+        "Print the thread's text; --follow until its turn ends",
+    ),
+    (
+        "thread wait",
+        "<thread> [--timeout <s>]",
+        "Wait until its turn ends",
+    ),
+    ("thread interrupt", "<thread>", "End its running turn"),
+    ("thread stop", "<thread>", "Stop its agent"),
+];
 
-`-` reads the text from stdin. --json prints the tool's JSON answer.
+const FOOT: &str = "\
+`-` reads the text from stdin. --json prints the tool's JSON answer. `skyelab <command> --help` shows one command.
 Exit codes: 0 ok, 1 failed (or the turn ended in an error), 2 usage, 3 waiting for approval in SkyeLab, 4 not connected or revoked,
 5 SkyeLab isn't running, 6 refused by SkyeLab (account rules), 7 timed out.";
+
+/// The usage for the command `words` name (`thread`, `thread start`, a prompt after it is ignored), or all of it for
+/// none. Words that name no command are a usage error.
+pub fn help(words: &[String]) -> Result<String, String> {
+    let given: Vec<&str> = words.iter().map(String::as_str).collect();
+    let named = |name: &str| {
+        let name: Vec<&str> = name.split(' ').collect();
+        // `thread start hello` names `thread start`; `thread` names every thread command.
+        given.starts_with(&name) || name.starts_with(&given)
+    };
+    let picked: Vec<_> = COMMANDS.iter().filter(|(name, ..)| named(name)).collect();
+    if picked.is_empty() {
+        return Err(format!("unknown command '{}'", given.join(" ")));
+    }
+    let mut text = format!("{HEAD}\n\n");
+    for (name, args, what) in picked {
+        let line = format!("{name} {args}");
+        if line.len() > 37 {
+            text.push_str(&format!("  {line}\n  {:37}{what}\n", ""));
+        } else {
+            text.push_str(&format!("  {line:37}{what}\n"));
+        }
+    }
+    text.push('\n');
+    text.push_str(FOOT);
+    Ok(text)
+}
 
 /// Parses the arguments after the program name.
 pub fn parse(args: &[String]) -> Result<Cli, String> {
@@ -116,11 +165,18 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
             a => words.push(a),
         }
     }
+    if let Some(("help", rest)) = words.split_first().map(|(w, rest)| (*w, rest)) {
+        help = true;
+        words = rest.to_vec();
+    }
     if help {
+        let words: Vec<String> = words.into_iter().map(str::to_owned).collect();
+        // Checked here, so `skyelab help fly` is a usage error like `skyelab fly`.
+        self::help(&words)?;
         return Ok(Cli {
             account,
             json,
-            command: Command::Help,
+            command: Command::Help(words),
         });
     }
     let command = command(&words, &flags)?;
