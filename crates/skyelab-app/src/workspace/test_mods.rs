@@ -399,6 +399,8 @@ mod approval_view_all_test;
 mod approval_full_diff_test;
 #[cfg(all(test, unix))]
 mod plan_waits_test;
+#[cfg(all(test, unix))]
+mod lineage_relaunch_done_test;
 #[cfg(test)]
 mod diff_viewer_test;
 #[cfg(test)]

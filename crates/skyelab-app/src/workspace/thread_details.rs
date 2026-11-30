@@ -204,13 +204,35 @@ pub(in crate::workspace) fn lineage_trailing(c: &ChildLink, now_ms: i64) -> Stri
     }
 }
 
+/// What a child's Lineage row reads as: a child whose agent ended with no turn cut off (`stopped`, as quitting stores
+/// a finished one) after it reported a session finished its work, so it reads Done (Idle). A launch dropped before its
+/// session keeps Stopped; a cut-off turn is stored `interrupted` and never gets here.
+pub(in crate::workspace) fn child_status(status: Status, had_session: bool) -> Status {
+    match status {
+        Status::Stopped if had_session => Status::Idle,
+        s => s,
+    }
+}
+
+/// [`child_status`] of a stored child row, as a parent loads its links.
+pub(in crate::workspace) fn link_status(t: &skyelab_store::Thread) -> Status {
+    child_status(Status::parse(&t.status), t.agent_session_id.is_some())
+}
+
 /// Copies `child`'s status, ask and title into `parent`'s link to it, redrawing the parent only when one changed.
 fn copy_link(child: &Entity<ThreadView>, parent: &Entity<ThreadView>, cx: &mut gpui::App) {
     let c = child.read(cx);
     let Some((id, title)) = c.thread.as_ref().map(|t| (t.id, t.title.clone())) else {
         return;
     };
-    let (status, ask) = (c.row_status(), super::thread_rows::waiting_ask(c));
+    let had_session = c
+        .thread
+        .as_ref()
+        .is_some_and(|t| t.agent_session_id.is_some());
+    let (status, ask) = (
+        child_status(c.row_status(), had_session),
+        super::thread_rows::waiting_ask(c),
+    );
     parent.update(cx, |p, cx| {
         if let Some(link) = p.children.iter_mut().find(|l| l.id == id)
             && (link.status, link.ask, link.title.as_ref()) != (status, ask, title.as_str())

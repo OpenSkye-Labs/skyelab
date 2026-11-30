@@ -233,7 +233,7 @@ impl ThreadView {
                         .into_iter()
                         .map(|t| ChildLink {
                             id: t.id,
-                            status: crate::ui::Status::parse(&t.status),
+                            status: super::thread_details::link_status(&t),
                             started_ms: t.created_at,
                             title: t.title.into(),
                             ask: None,
