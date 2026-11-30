@@ -115,9 +115,12 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   last part at `relative(0.8)` of an `h_flex` only as wide as that part, so a lone folder (`scripts`) was cut to 80%
   of itself (`sc…s`). The pair spans the row (`flex_1().min_w_0()`), and a lone name only truncates.
 - **Where every pixel of a meta line is spoken for, show the part that differs, not a cut of the whole** (#104): the
-  sidebar row's account (~70 px) keeps its room, so `feature/alpha-one` shows `alpha-one`; a prefix with a floor
-  starved the end, and one without left a sliver of `…`. The project gives way first (`flex_shrink(100.)`, 40 px
-  floor), and the hover card and accessible name keep the whole branch.
+  sidebar row's account keeps its room (#69), so `feature/alpha-one` shows `alpha-one`, cut at its start; the hover
+  card and accessible name keep the whole branch.
+- **Names on one crowded line split it evenly, each capped at its own width** (#104, T3's `sidebarRowLayout`): a zero
+  basis, `flex_grow(100.)` (a spacer's 1 gets only the leftovers) and `max_w(<measured width>)`, since GPUI has no
+  `max-content` cap. Shrink weights can't do this: `flex_shrink(100.)` with a 40 px floor cut the project to `alph…`
+  on every row while the branch kept the rest.
 - **Tabs shrink to a floor before a strip scrolls one out of sight** (#104): a tab's floor is the narrower of its own
   title and 40 px of it, plus its padding and borders (a floor wider than the tab widens it). The title's own width
   comes from a second copy laid out alone (`layout_as_root` at `AvailableSpace::min_size()`) inside the tab's text

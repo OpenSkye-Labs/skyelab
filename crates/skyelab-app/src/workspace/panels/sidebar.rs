@@ -281,7 +281,7 @@ panel!(Sidebar, "Sidebar", closable: false, title_bar: false, |_this| "Sidebar")
 
 impl Sidebar {
     /// List line `ix`, spaced as the sections were: 16 px between blocks, 4 under a header, 2 between rows.
-    fn render_entry(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn render_entry(&self, ix: usize, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let now = (self.clock.now)();
         let (top, el) = match self.entries[ix] {
@@ -299,7 +299,7 @@ impl Sidebar {
                     self.fold_head(&shelf.title, shelf.items.len(), open, cx),
                 )
             }
-            Entry::ShelfRow(k, i) => (2., self.row(&self.shelves[k].items[i], false, now, theme)),
+            Entry::ShelfRow(k, i) => (2., self.row(&self.shelves[k].items[i], false, now, window, theme)),
             Entry::ShelfMore(k) => {
                 let more = (self.shelves[k].items.len() - self.shelf_shown(&self.shelves[k]))
                     .min(SETTLED_PAGE);
@@ -324,7 +324,7 @@ impl Sidebar {
                 (4., empty.into_any_element())
             }
             Entry::Row(s, i) => {
-                let row = self.row(&self.sections[s].items[i], false, now, theme);
+                let row = self.row(&self.sections[s].items[i], false, now, window, theme);
                 (if i == 0 { 4. } else { 2. }, row)
             }
             Entry::ArchivedHead => {
@@ -332,7 +332,7 @@ impl Sidebar {
                 (if ix == 0 { 0. } else { 16. }, head)
             }
             Entry::Archived(i) => match &self.archived {
-                Some(a) => (2., self.row(&a.items[i], true, now, theme)),
+                Some(a) => (2., self.row(&a.items[i], true, now, window, theme)),
                 None => (0., div().into_any_element()),
             },
             Entry::End => (12., div().into_any_element()),
@@ -345,6 +345,7 @@ impl Sidebar {
         item: &SidebarItem,
         indent: bool,
         now: i64,
+        window: &Window,
         theme: &crate::ui::Theme,
     ) -> AnyElement {
         let row = sidebar_row(
@@ -357,6 +358,7 @@ impl Sidebar {
             },
             &self.snooze,
             now,
+            window,
             theme,
         );
         let since = self
@@ -461,7 +463,7 @@ impl Render for Sidebar {
                     .child(
                         list(
                             self.list.clone(),
-                            cx.processor(|this, ix, _, cx| this.render_entry(ix, cx)),
+                            cx.processor(|this, ix, window, cx| this.render_entry(ix, window, cx)),
                         )
                         .size_full(),
                     ),
