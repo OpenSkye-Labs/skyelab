@@ -253,6 +253,12 @@ impl ItemsView for ThreadView {
     fn is_expanded(&self, tool_id: &str) -> bool {
         ThreadView::is_expanded(self, tool_id)
     }
+    fn child_title(&self, id: i64) -> Option<gpui::SharedString> {
+        self.children
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| c.title.clone())
+    }
     fn toggle_tool(&mut self, tool_id: &str, cx: &mut Context<Self>) {
         ThreadView::toggle_tool(self, tool_id, cx)
     }

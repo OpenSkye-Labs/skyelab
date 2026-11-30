@@ -17,7 +17,7 @@ use gpui::{
 #[path = "thread_mode_picker.rs"]
 pub(super) mod mode_picker;
 #[path = "subagent_strip.rs"]
-mod subagent_strip;
+pub(super) mod subagent_strip;
 
 /// Agent text is untrusted (a repo can steer it), so its links only open web pages, never
 /// `file://` paths or app URL schemes.

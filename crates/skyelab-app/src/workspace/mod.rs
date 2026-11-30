@@ -119,6 +119,7 @@ mod project_rules_page;
 pub use project_rules_page::ProjectRulesPage;
 mod pr_watch;
 mod shell_card;
+mod skyelab_tools;
 mod smooth_scroll;
 mod surfaces;
 pub(crate) mod thread_checkpoints;

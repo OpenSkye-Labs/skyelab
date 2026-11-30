@@ -1,0 +1,100 @@
+//! SkyeLab's own delegation tools as the timeline says them: T3 words its own tools as actions ("Started a T3
+//! thread"), not as `mcp__…` names, and links the child a call acted on.
+
+use super::thread_model::ToolItem;
+use crate::ui;
+use gpui::{SharedString, div, prelude::*};
+
+/// Each tool's words: the verb, its -ing and past forms, and what it acts on.
+const TOOLS: [(&str, [&str; 4]); 7] = [
+    ("list_projects", ["List", "Listing", "Listed", "projects"]),
+    ("list_machines", ["List", "Listing", "Listed", "machines"]),
+    ("start_thread", ["Start", "Starting", "Started", "a thread"]),
+    (
+        "thread_status",
+        ["Check", "Checking", "Checked", "a thread"],
+    ),
+    ("read_thread", ["Read", "Reading", "Read", "a thread"]),
+    ("send_message", ["Send", "Sending", "Sent", "to a thread"]),
+    ("wait_thread", ["Wait", "Waiting", "Waited", "for a thread"]),
+];
+
+/// What a delegation tool's row shows instead of its name and JSON.
+#[derive(Debug, PartialEq)]
+pub(super) struct Row {
+    /// The action, by the call's state: "Starting a thread", "Started a thread", "Failed to start a thread".
+    pub label: String,
+    /// The child it acted on, when that is one of this thread's own children: its id and title.
+    pub child: Option<(i64, SharedString)>,
+    /// The prompt or message it sent, as text.
+    pub input: Option<String>,
+}
+
+/// `Some` for SkyeLab's delegation tools only. `live`: the call can still answer (its agent runs); `title_of` names
+/// this thread's children and nothing else, so an id the agent reported links only a thread this one started.
+pub(super) fn row(
+    tool: &ToolItem,
+    live: bool,
+    title_of: impl Fn(i64) -> Option<SharedString>,
+) -> Option<Row> {
+    let name = tool.name.strip_prefix("mcp__skyelab__")?;
+    let [base, ing, past, object] = TOOLS.iter().find(|(n, _)| *n == name)?.1;
+    let label = match (&tool.result, tool.is_error) {
+        (_, true) => format!("Failed to {} {object}", base.to_lowercase()),
+        (Some(_), false) => format!("{past} {object}"),
+        (None, false) if live => format!("{ing} {object}"),
+        (None, false) => format!("Stopped {} {object}", ing.to_lowercase()),
+    };
+    // Another machine's thread ids are that machine's, never one of ours.
+    let local = tool.raw.get("machine").is_none();
+    let id = match name {
+        "start_thread" if !tool.is_error => tool.result.as_deref().and_then(started_id),
+        "start_thread" => None,
+        _ => tool.raw["thread_id"].as_i64(),
+    };
+    let child = id
+        .filter(|_| local)
+        .and_then(|id| Some((id, title_of(id)?)));
+    let input = match name {
+        "start_thread" => tool.raw["prompt"].as_str(),
+        "send_message" => tool.raw["text"].as_str(),
+        _ => None,
+    }
+    .map(str::to_owned);
+    Some(Row {
+        label,
+        child,
+        input,
+    })
+}
+
+/// The `thread_id` a `start_thread` answered with: Claude's result is its text, Codex's the MCP result object
+/// (`content[0].text` holds that text).
+fn started_id(result: &str) -> Option<i64> {
+    let v: serde_json::Value = serde_json::from_str(result).ok()?;
+    match v["thread_id"].as_i64() {
+        Some(id) => Some(id),
+        None => started_id(v["content"][0]["text"].as_str()?),
+    }
+}
+
+/// The child a delegation row acted on, as a link that opens it.
+pub(super) fn child_link(child: i64, title: SharedString, theme: &ui::Theme) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("tool-child-link-{child}")))
+        .debug_selector(move || format!("tool-child-link-{child}"))
+        .role(gpui::accesskit::Role::Link)
+        .aria_label(format!("Open thread {title}"))
+        .min_w_0()
+        .truncate()
+        .text_size(ui::META)
+        .text_color(theme.foreground)
+        .underline()
+        .cursor_pointer()
+        .child(title)
+        .on_click(move |_, window, cx| {
+            // The row's own click folds it; this one only opens the child.
+            cx.stop_propagation();
+            crate::workspace::dispatch(Box::new(super::OpenThread { id: child }), window, cx)
+        })
+}

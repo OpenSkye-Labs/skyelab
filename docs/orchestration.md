@@ -113,7 +113,12 @@ emulators with `device_list`, `device_open`, `device_screenshot`, `device_tap`, 
   Snapshots render one at a time per app, cached in memory by tool call and theme. Not yet: T3's console messages,
   link opening and zoom.
 - **UI.** A child's header says "Delegated by <parent>"; a parent lists its delegated threads. The store records
-  `parent_thread_id` (schema 3).
+  `parent_thread_id` (schema 3). A child is titled when its agent's init arrives (the usual title call, its own
+  account, hooks off), and `sync_lineage` copies its title, status and pending ask to the parent's `ChildLink`. The
+  parent's "Waiting on" strip says "Subagent needs approval" while one waits on the user, with Open; the parent's
+  sidebar row takes an open descendant's ask (`live_rows`), but only the child sends the "Approval needed" notice.
+  The delegation tools' timeline rows are T3-style phrases (`skyelab_tools.rs`); a row links its child only when
+  the reported `thread_id` is one of this thread's own children and the call names no `machine`.
 - **Codex** sessions get the same tools and grant; see [codex.md](codex.md).
 - **Windows:** the same tools over the named pipe, compile-checked only (`scripts/check-windows.sh`), not yet run on
   Windows. Screenshots there answer "not supported yet".

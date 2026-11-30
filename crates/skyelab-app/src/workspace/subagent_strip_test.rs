@@ -10,6 +10,7 @@ fn child(id: i64, title: &str, status: Status) -> ChildLink {
         title: title.to_owned().into(),
         status,
         started_ms: 0,
+        ask: None,
     }
 }
 

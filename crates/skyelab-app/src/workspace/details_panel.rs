@@ -147,7 +147,8 @@ pub struct DetailsPanel {
     /// (`ThreadView::attach`), so they are watched again when they change.
     pickers: Option<(gpui::EntityId, gpui::EntityId)>,
     _picker_subs: Vec<Subscription>,
-    /// "3m" ages and resets move with the clock, not with the thread: one redraw a minute.
+    /// "3m" ages and resets move with the clock, not with the thread: one redraw a minute, or each second while a
+    /// child of the shown thread runs (its Lineage row's elapsed time).
     _tick: gpui::Task<()>,
 }
 
@@ -165,16 +166,38 @@ impl DetailsPanel {
             pickers: None,
             _picker_subs: Vec::new(),
             _tick: cx.spawn(async move |this, cx| {
+                let mut secs = 0u32;
                 loop {
                     cx.background_executor()
-                        .timer(std::time::Duration::from_secs(60))
+                        .timer(std::time::Duration::from_secs(1))
                         .await;
-                    if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    secs += 1;
+                    let ticked = this.update(cx, |p, cx| {
+                        // A running child's elapsed seconds move every second; everything else once a minute.
+                        if secs >= 60 || p.child_running(cx) {
+                            secs = 0;
+                            cx.notify();
+                        }
+                    });
+                    if ticked.is_err() {
                         break;
                     }
                 }
             }),
         }
+    }
+
+    /// A child of the shown thread runs and its Lineage row shows a moving time (not what it waits on you for).
+    fn child_running(&self, cx: &App) -> bool {
+        self.thread
+            .as_ref()
+            .and_then(|t| t.upgrade())
+            .is_some_and(|t| {
+                t.read(cx)
+                    .children
+                    .iter()
+                    .any(|c| super::thread_details::is_running(c.status) && c.ask.is_none())
+            })
     }
 
     fn watch_pickers(&mut self, view: &gpui::Entity<ThreadView>, cx: &mut Context<Self>) {
