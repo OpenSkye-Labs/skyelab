@@ -21,6 +21,19 @@ These primitives automatically attach `.id(...)`, semantic AccessKit `.role(...)
 - **Dropdown and popover triggers:** a `ui::Button` with `.dropdown_menu(...)` (no `.on_click`) exposes `aria_expanded(open)` and registers `Action::Click` to dispatch `popover::Toggle` to its keyed `FocusHandle`, which bubbles to the `Popover` root. Custom dropdown triggers (composer or git pickers) must likewise expose `.aria_expanded(open)` and handle click actions cleanly.
 - **Dispatch only to the handle the element actually tracks.** `FocusHandle::dispatch_action` silently does nothing for a handle that isn't in the last frame's dispatch tree, and a wrapper's later `track_focus` replaces an earlier one: `ui::focus_scroll::track_button` tracks its own handle on every `ui::Button` unless given one with `.focus(..)`, which once left the dropdown's AXPress sending `Toggle` nowhere while mouse and keyboard still worked. Pass the handle down instead of making a second one, and test the press through the same closure (`dropdown_keys_test`'s `A11yPress`).
 
+- **Disabled is a look, not only a state:** a disabled `ui::Button` draws `button::disabled_colors` (muted fill on
+  filled variants, a muted ink held at 3:1, no hover) and its node is marked disabled; never fade a control to dim it
+  (gpui/elements.md, #57).
+- **A press with no `on_a11y_action` is a fake mouse click.** GPUI answers an AXPress on a node that registered no
+  Click listener with a mouse down and up at the node's centre. That works for a control on top, but a small control
+  inside another pressable one (a terminal tab's ✕ inside its dock tab) loses the click to its parent. Such a control
+  handles `Action::Click` itself, calling what its `on_click` does (`terminal_tab.rs`, #36).
+- **Text drawn by hand (no element per link) adds its links as synthetic nodes.** The markdown `Text` element gets an
+  id and `Role::Paragraph` only when it has links, pushes one `Role::Link` per link in `a11y_synthetic_children`
+  (named by its text, at its glyphs' bounds) and registers each node's Click with `window.on_a11y_action` in paint
+  (`markdown/own/link_nodes.rs`). GPUI builds these only while a client is attached, so a test can't see them: check
+  them live with agent-desktop.
+
 ## 4. `Checkbox::decorative()` inside clickable rows
 
 When an entire row owns `.on_click(...)` (for example selectable list rows in import dialogs or file pickers) and displays a checkbox only as its visual indicator, call `.decorative()` on `ui::Checkbox`:
@@ -34,8 +47,14 @@ When an entire row owns `.on_click(...)` (for example selectable list rows in im
 - **Landmarks:** wrap major regions with semantic roles and concise `aria_label`s (`Navigation` for primary rails and settings nav, `Complementary` for sidebars, `Main` for workspace center, `Region` for panels like the composer, `Search` for find bars, `Toolbar` for the status bar (never `Status` on a region holding controls: `Status` is a live region, so a screen reader re-reads all of it on every change), and `List` for structured collections like `"Threads"`).
 - **Headings, status, and alerts:** mark page/section/dialog headings with `Role::Heading` (`page_title`, `section_title`, `SectionHeader`, a `ui::Dialog`'s title), empty states and non-clickable summary rows with `Role::Status`, and blocking error banners/toasts with `Role::Alert`.
 - **States:** expose `.aria_selected(selected)` on tabs and selectable rows (`Role::Tab`, `Role::MenuItem`, `ui::row_surface`), `.aria_expanded(open)` on collapsibles and dropdown triggers, and `.toggled(...)` on toggle controls.
-- **Names an agent can act on:** never name a control `Close`, `Minimize` or `Full Screen`; the window's traffic lights already use those names in the same tree, so `agent-desktop` can hit the wrong one (the toast's ✕ is `Dismiss notification`). A control whose visible text is its value (a dropdown showing `Every 5 minutes`, the composer's `Ask`, the footer's `No changes`) gets `.accessibility_label("What: {value}")` (`Permissions: Ask`, `Open Changes (No changes)`); the audit asks it of every dropdown trigger with a label. In Settings, `settings::widgets::setting` makes each row a `Role::Group` named by its title instead. A button repeated per item (a reply's copy and fork, a sidebar row's snooze) names its item: `Copy reply: <first words>`, `Fork from turn 3`, `Snooze: <thread title>`.
+- **Names an agent can act on:** never name a control `Close`, `Minimize` or `Full Screen`; the window's traffic lights already use those names in the same tree, so `agent-desktop` can hit the wrong one (the toast's ✕ is `Dismiss notification`). A control whose visible text is its value (a dropdown showing `Every 5 minutes`, the composer's `Ask`, the footer's `No changes`) gets `.accessibility_label("What: {value}")` (`Permissions: Ask`, `Open Changes (No changes)`); the audit asks it of every dropdown trigger with a label. In Settings, `settings::widgets::setting` makes each row a `Role::Group` named by its title instead. A button repeated per item (a reply's copy and fork, a sidebar row's snooze) names its item: `Copy reply: <first words>`, `Fork from turn 3`, `Snooze: <thread title>`. Settings rows do the same (`Remove binding: <folder>`, `Copy path: <path>`, `Edit <account>`), and two
+  segmented controls that share an item ("System") name theirs apart with `SegmentedControl::accessibility_prefix`
+  (`Color mode: System`, `Motion: System`); `settings::a11y_names_test` holds every Settings page to it.
 - **Groups of the same placeholder:** an id derived from text (`empty-state:{title}`, `heading:{text}`) collides when siblings show the same text (every project group's `Loading…`), and GPUI's debug build panics on the duplicate a11y node id while an accessibility client is attached. Give each repeated group its own `.id(..)` (`gh-group-{id}`), so its children's ids are scoped to it. Tests never see this (GPUI's test window has accessibility off): only a live agent-desktop pass does.
+- **Roles macOS reads as static text:** AccessKit's macOS adapter maps `ListBoxOption` to AXStaticText (and `ListItem`,
+  `Paragraph` and `Document` to an unnamed AXGroup), so a pickable row with one of those roles reads as text and
+  clients that skip unnamed groups show nothing. A row you pick is a `Role::Button` with `aria_selected`
+  (`CommandList` rows, `ui::row`), and a text body that must be read gets a name (#36).
 - **Builder names:** SkyeLab's components (`ui::Button`, `Switch`, `TextField`, `SegmentedControl`…) take `accessibility_*` (`accessibility_label`, `_id`, `_description`, `_expanded`, `_selected`); raw GPUI elements (`div()`, `h_flex()`) take GPUI's own `aria_*`. `aria_toggled` takes `bool.into()`.
 - **Inputs:** every `ui::TextField` (the composer's prompt too) must call `.accessibility_label(...)` (and `.accessibility_id(...)` when helpful) so the control has a clear name independent of ephemeral placeholder text.
 

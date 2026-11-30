@@ -129,6 +129,7 @@ pub(super) fn path_line(id: String, path: &Path, cx: &App) -> gpui::Div {
                 .xsmall()
                 .icon(SkyeIcon::Copy)
                 .tooltip("Copy path")
+                .accessibility_label(format!("Copy path: {text}"))
                 .on_click(move |_, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
                 }),

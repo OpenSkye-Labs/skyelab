@@ -7,7 +7,7 @@ use gpui::{
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     ScrollEvent, Task, Window, actions, canvas, div, font, point, prelude::*,
 };
-use skyelab_ui::{ActiveTheme as _, ContextMenuExt as _};
+use skyelab_ui::{ActiveTheme as _, ContextMenuExt as _, TestSupportExt as _};
 
 use crate::{
     Event, Link, LinkKind, OptionKeys, Terminal, key_to_bytes,
@@ -401,7 +401,7 @@ impl Focusable for TerminalView {
 }
 
 impl Render for TerminalView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let ansi = cx.try_global::<crate::AnsiColors>().map(|a| {
             if theme.mode.is_dark() {
@@ -417,8 +417,15 @@ impl Render for TerminalView {
         };
         let view = cx.entity();
         let (focus, selected) = (self.focus.clone(), self.terminal.selection_text().is_some());
+        // One grid walk a frame, so only while a client reads it (and in tests, which have no client).
+        let screen = (window.is_a11y_active() || cfg!(feature = "test-support"))
+            .then(|| self.terminal.text());
         div()
             .id("terminal")
+            .test_support()
+            .role(gpui::Role::Terminal)
+            .aria_label("Terminal")
+            .when_some(screen, |d, text| d.aria_value(text))
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::paste))

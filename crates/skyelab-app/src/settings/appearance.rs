@@ -45,6 +45,7 @@ impl Settings {
                 cx,
             )
             .accessibility_label("Appearance mode")
+            .accessibility_prefix("Color mode")
             .accessibility_id("appearance-mode");
         let density = self
             .segmented(
@@ -69,7 +70,8 @@ impl Settings {
                 |s, m| s.motion = m,
                 cx,
             )
-            .accessibility_label("Motion");
+            .accessibility_label("Motion")
+            .accessibility_prefix("Motion");
         let display = [
             setting(true, "Mode", "Light, dark, or follow the system.", mode, cx),
             setting(

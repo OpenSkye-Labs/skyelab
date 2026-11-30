@@ -31,5 +31,6 @@ test-support = []
 
 [dev-dependencies]
 skyelab-terminal = { workspace = true, features = ["test-support"] }
+skyelab-ui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
