@@ -116,13 +116,15 @@ fn push_uses_a_github_login_added_to_the_file_meanwhile(cx: &mut TestAppContext)
     assert!(!e.contains("no GitHub login"), "{e}");
 }
 
-/// The terminal env loads in the background: a folder switch meanwhile drops the terminal asked for before it.
+/// The terminal env loads in the background: with no thread shown, a folder switch meanwhile drops the terminal asked
+/// for before it.
 #[gpui::test]
 fn a_terminal_for_a_folder_left_meanwhile_does_not_open(cx: &mut TestAppContext) {
     let f = fixture();
     let (ws, _thread, cx) = open_thread(&f, cx);
     let other = f.project.parent().expect("parent").to_path_buf();
     ws.update_in(cx, |ws, window, cx| {
+        ws.page = center::Page::Welcome; // a shown thread decides its own terminal's folder
         ws.new_terminal(&NewTerminal, window, cx);
         ws.folder = other; // before the options come back
     });

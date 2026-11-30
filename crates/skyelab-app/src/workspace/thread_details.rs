@@ -57,6 +57,8 @@ pub struct ChildLink {
     pub status: crate::ui::Status,
     /// When it was created, for how long it has run.
     pub started_ms: i64,
+    /// What it waits on the user for, while its view is open here.
+    pub ask: Option<super::panels::Ask>,
 }
 
 #[derive(Default)]
@@ -182,8 +184,41 @@ pub(in crate::workspace) fn mcp_needs_you(s: &skyelab_agent::McpServer) -> bool 
 }
 
 /// A running (or starting) child is listed under Lineage; the rest are previous agents.
-fn is_running(status: Status) -> bool {
+pub(in crate::workspace) fn is_running(status: Status) -> bool {
     matches!(status, Status::Starting | Status::Running)
+}
+
+/// What a Lineage row says after the child's title, as T3's: a running child's elapsed time (`12s`, `3m`), what it
+/// waits on the user for, else how it ended (`Done` once its turn finished, as the sidebar says).
+pub(in crate::workspace) fn lineage_trailing(c: &ChildLink, now_ms: i64) -> String {
+    if let Some(ask) = c.ask.filter(|_| is_running(c.status)) {
+        return ask.label().to_owned();
+    }
+    if is_running(c.status) {
+        return crate::ui::elapsed_compact(now_ms - c.started_ms);
+    }
+    match c.status.badge() {
+        Some((_, word)) => word.to_owned(),
+        None if c.status == Status::Idle => "Done".to_owned(),
+        None => "Stopped".to_owned(),
+    }
+}
+
+/// Copies `child`'s status, ask and title into `parent`'s link to it, redrawing the parent only when one changed.
+fn copy_link(child: &Entity<ThreadView>, parent: &Entity<ThreadView>, cx: &mut gpui::App) {
+    let c = child.read(cx);
+    let Some((id, title)) = c.thread.as_ref().map(|t| (t.id, t.title.clone())) else {
+        return;
+    };
+    let (status, ask) = (c.row_status(), super::thread_rows::waiting_ask(c));
+    parent.update(cx, |p, cx| {
+        if let Some(link) = p.children.iter_mut().find(|l| l.id == id)
+            && (link.status, link.ask, link.title.as_ref()) != (status, ask, title.as_str())
+        {
+            (link.status, link.ask, link.title) = (status, ask, title.into());
+            cx.notify();
+        }
+    });
 }
 
 /// What the user calls an editor binary.
@@ -421,23 +456,20 @@ impl Workspace {
         self.details.update(cx, |d, _| d._load = Some(load));
     }
 
-    /// A thread view changed: its parent's Lineage shows its new status.
-    pub(super) fn sync_lineage(&mut self, child: &Entity<ThreadView>, cx: &mut Context<Self>) {
-        let c = child.read(cx);
-        let Some((id, Some(parent))) = c.thread.as_ref().map(|t| (t.id, t.parent_thread_id)) else {
-            return;
-        };
-        let status = c.live_status();
-        let Some(parent) = self.open_view(parent, cx) else {
-            return;
-        };
-        parent.update(cx, |p, cx| {
-            if let Some(link) = p.children.iter_mut().find(|l| l.id == id)
-                && link.status != status
-            {
-                link.status = status;
-                cx.notify();
+    /// A thread view changed: its parent's Lineage shows its new status (the sidebar's word), title and what it
+    /// waits on the user for; and its own Lineage takes the same from its children open here, which a view that
+    /// just loaded its links doesn't know (a child waiting on an answer changes no more).
+    pub(super) fn sync_lineage(&mut self, view: &Entity<ThreadView>, cx: &mut Context<Self>) {
+        let v = view.read(cx);
+        let kids: Vec<i64> = v.children.iter().map(|c| c.id).collect();
+        let parent = v.thread.as_ref().and_then(|t| t.parent_thread_id);
+        for kid in kids {
+            if let Some(kid) = self.open_view(kid, cx) {
+                copy_link(&kid, view, cx);
             }
-        });
+        }
+        if let Some(parent) = parent.and_then(|p| self.open_view(p, cx)) {
+            copy_link(view, &parent, cx);
+        }
     }
 }

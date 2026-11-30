@@ -336,6 +336,7 @@ impl Workspace {
             title: child.title.clone().into(),
             status: crate::ui::Status::parse(&child.status),
             started_ms: child.created_at,
+            ask: None,
         };
         parent.update(cx, |p, cx| {
             if !p.children.iter().any(|c| c.id == link.id) {

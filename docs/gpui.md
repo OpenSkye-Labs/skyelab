@@ -42,6 +42,8 @@ gpui-component moves to the official `gpui` crate; then we move with it.
   "already being updated". Run the callback before or after the update, draw that part as a `RenderOnce`, or let
   each entity change only itself (the child menu closes itself, then tells its parent). Test the callback that
   touches the owner; it came up in the menus, the dock and the text input (stages 3, 5b, 6c-1).
+  Walks over a parent/child chain count too: a handler on a middle menu that walked up to the root and back down
+  read itself (#65, a click in a third-level menu); walk down from `self`, and up through the parents only.
 - An entity lives while anything holds a strong `Entity` to it (another view, a test, a task), so dropping your own
   handle doesn't run its `Drop`. A resource that must end when the user leaves it (a remote machine's forwarded ports
   and their listeners) is released explicitly at that point (`switch_environment` calls `drop_forwards`), not only
@@ -174,6 +176,10 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
 - `ui::open_dialog` needs a window built with `ui::window_root` (it panics in debug otherwise): a test whose flow
   opens a dialog builds its window as real ones are (`cx.add_window` + `CachedWorkspace` + `window_root`), and focuses
   the workspace so `dispatch_action` reaches it.
+- A finished turn folds its tool rows under "Worked for …": a test that finds or clicks a tool row's
+  `debug_selector` waits for the turn to end, then opens the fold (`toggle_tool(&timeline_fold::fold_key(items,
+  done))`), or `debug_bounds` finds nothing (`skyelab_tool_link_test.rs`). A link inside a clickable row calls
+  `cx.stop_propagation()` in its `on_click`, or the row's own click (fold or expand) runs too.
 - Visual or behavior check of the real app: `/loop-verify-ui`.
 
 ## Platform notes

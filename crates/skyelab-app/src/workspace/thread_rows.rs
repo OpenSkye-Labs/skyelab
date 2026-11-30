@@ -11,8 +11,12 @@ use std::path::PathBuf;
 
 impl Workspace {
     /// Each open view's session state, by thread id: an open view knows it now, the stored row only as of its last load.
+    /// A delegated child waiting on the user shows on its open ancestors too (T3 flags a subagent's approval up its
+    /// chain), an approval over a question or plan.
     pub(super) fn live_rows(&self, cx: &gpui::App) -> HashMap<i64, RowState> {
-        self.open_threads
+        let mut parents = HashMap::new();
+        let mut rows: HashMap<i64, RowState> = self
+            .open_threads
             .iter()
             .filter_map(|v| {
                 let v = v.read(cx);
@@ -21,9 +25,35 @@ impl Workspace {
                     ask: waiting_ask(v),
                     started_ms: v.turn_started_ms,
                 };
-                Some((v.thread.as_ref()?.id, state))
+                let t = v.thread.as_ref()?;
+                if let Some(p) = t.parent_thread_id {
+                    parents.insert(t.id, p);
+                }
+                Some((t.id, state))
             })
-            .collect()
+            .collect();
+        // A thread's own ask wins; among its descendants', an approval does.
+        let own: HashMap<i64, Ask> = rows
+            .iter()
+            .filter_map(|(id, r)| Some((*id, r.ask?)))
+            .collect();
+        for (&from, &ask) in &own {
+            let mut id = from;
+            // The hop cap also stops a cycle in a damaged store.
+            for _ in 0..=skyelab_core::delegation::MAX_DEPTH {
+                let Some(&parent) = parents.get(&id) else {
+                    break;
+                };
+                let Some(row) = rows.get_mut(&parent) else {
+                    break;
+                };
+                if !own.contains_key(&parent) && row.ask != Some(Ask::Approval) {
+                    row.ask = Some(ask);
+                }
+                id = parent;
+            }
+        }
+        rows
     }
 
     /// Resolves each project's account in the background (it touches the disk), then redraws the sidebar. A newer
