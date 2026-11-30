@@ -12,12 +12,12 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use skyelab_core::{Account, AccountsConfig, Binding, Provider};
 use std::path::Path;
 
-fn fake_codex() -> std::path::PathBuf {
+pub(super) fn fake_codex() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../skyelab-agent/tests/fixtures/fake-codex.sh")
 }
 
 /// The fixture's config with a Codex account "oai" added and the project bound to `account` (`None`: unbound).
-fn bind(f: &Fixture, account: Option<&str>) -> AccountsConfig {
+pub(super) fn bind(f: &Fixture, account: Option<&str>) -> AccountsConfig {
     let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
     if !config.accounts.iter().any(|a| a.id == "oai") {
         config
@@ -42,7 +42,12 @@ fn bind(f: &Fixture, account: Option<&str>) -> AccountsConfig {
 }
 
 /// Saves the binding and tells the workspace, as Settings does.
-fn rebind(f: &Fixture, ws: &Entity<Workspace>, account: Option<&str>, cx: &mut VisualTestContext) {
+pub(super) fn rebind(
+    f: &Fixture,
+    ws: &Entity<Workspace>,
+    account: Option<&str>,
+    cx: &mut VisualTestContext,
+) {
     let config = bind(f, account);
     let file = f.accounts_path.clone();
     cx.update(|_, cx| cx.set_global(AccountsFile(file)));
@@ -53,7 +58,7 @@ fn rebind(f: &Fixture, ws: &Entity<Workspace>, account: Option<&str>, cx: &mut V
     cx.run_until_parked();
 }
 
-fn thread_count(f: &Fixture, project_id: i64) -> usize {
+pub(super) fn thread_count(f: &Fixture, project_id: i64) -> usize {
     f.store
         .lock()
         .expect("lock")
