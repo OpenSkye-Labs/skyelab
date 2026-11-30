@@ -6,7 +6,8 @@
 //! the press. An enabled one's click still bubbles: a row that is itself clickable takes the handler, and the control
 //! inside it is only its picture (docs/gpui/elements.md).
 
-use super::{DISABLED_OPACITY, META, RADIUS_SM, SkyeIcon};
+use super::control_colors::{ToggleKind, toggle_colors};
+use super::{META, RADIUS_SM, SkyeIcon};
 use crate::ActiveTheme as _;
 use crate::Icon;
 use gpui::{
@@ -54,8 +55,14 @@ impl Toggle {
     ) -> gpui::AnyElement {
         let checked = self.checked;
         let interactive = !self.disabled;
-        let theme = cx.theme();
-        let ring = theme.ring;
+        let kind = if role == accesskit::Role::Switch {
+            ToggleKind::Switch
+        } else {
+            ToggleKind::Checkbox
+        };
+        // Disabled is its own grey colors, never a fade (GPUI fades each painted piece alone).
+        let ink = toggle_colors(kind, checked, self.disabled, cx.theme()).label;
+        let ring = cx.theme().ring;
         if self.decorative {
             return crate::h_flex()
                 .flex_shrink_0()
@@ -65,13 +72,12 @@ impl Toggle {
                 .rounded(RADIUS_SM)
                 .border_1()
                 .border_color(gpui::transparent_black())
-                .when(self.disabled, |d| d.opacity(DISABLED_OPACITY))
                 .child(control)
                 .when_some(self.label, |d, l| {
                     d.child(
                         div()
                             .text_size(if self.small { META } else { super::BODY })
-                            .text_color(theme.foreground)
+                            .text_color(ink)
                             .child(l),
                     )
                 })
@@ -103,13 +109,12 @@ impl Toggle {
                     .on_any_mouse_down(|_, window, _| window.prevent_default())
             })
             .focus_visible(move |s| s.border_color(ring))
-            .when(self.disabled, |d| d.opacity(DISABLED_OPACITY))
             .child(control)
             .when_some(self.label, |d, l| {
                 d.child(
                     div()
                         .text_size(if self.small { META } else { super::BODY })
-                        .text_color(theme.foreground)
+                        .text_color(ink)
                         .child(l),
                 )
             })
@@ -183,7 +188,7 @@ impl RenderOnce for Switch {
             window,
             cx,
         );
-        let theme = cx.theme();
+        let c = toggle_colors(ToggleKind::Switch, on, self.0.disabled, cx.theme());
         let track = div()
             .flex()
             .items_center()
@@ -192,17 +197,13 @@ impl RenderOnce for Switch {
             .h(thumb + pad * 2.)
             .p(pad)
             .rounded_full()
-            .bg(if on { theme.primary } else { theme.input })
+            .bg(c.fill)
             .child(
                 div()
                     .ml(offset)
                     .size(thumb)
                     .rounded_full()
-                    .bg(if on {
-                        theme.primary_foreground
-                    } else {
-                        theme.background
-                    })
+                    .bg(c.mark)
                     .shadow_xs(),
             );
         self.0.render(accesskit::Role::Switch, track, cx)
@@ -223,9 +224,9 @@ impl Checkbox {
 
 impl RenderOnce for Checkbox {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
         let size = if self.0.small { px(14.) } else { px(16.) };
         let on = self.0.checked;
+        let c = toggle_colors(ToggleKind::Checkbox, on, self.0.disabled, cx.theme());
         let bx = div()
             .flex()
             .items_center()
@@ -234,14 +235,14 @@ impl RenderOnce for Checkbox {
             .size(size)
             .rounded(RADIUS_SM)
             .border_1()
-            .border_color(if on { theme.primary } else { theme.input })
-            .bg(if on { theme.primary } else { theme.background })
+            .border_color(c.border)
+            .bg(c.fill)
             .font_weight(FontWeight::BOLD)
             .when(on, |d| {
                 d.child(
                     Icon::new(SkyeIcon::Check)
                         .size(size - px(4.))
-                        .text_color(theme.primary_foreground),
+                        .text_color(c.mark),
                 )
             });
         self.0.render(accesskit::Role::CheckBox, bx, cx)

@@ -2,13 +2,13 @@
 //! hairline turning `ring` while focused, canvas fill (input at 32% in dark themes). The editing is [`TextInput`].
 //! A field that sits inside a chrome of its own (the palette, a search strip) is [`TextField::bare`].
 
-use super::text_input::DISABLED_TEXT;
-use super::{DISABLED_OPACITY, Icon, Size, SkyeIcon, TextInput};
+use super::control_colors::field_colors;
+use super::{Icon, Size, SkyeIcon, TextInput};
 use crate::ActiveTheme as _;
 use crate::h_flex;
 use gpui::{
-    AnyElement, App, Div, Entity, Focusable as _, IntoElement, ParentElement as _, Pixels,
-    RenderOnce, Role, SharedString, Styled as _, Window, div, prelude::*, px, rems,
+    AnyElement, App, Entity, Focusable as _, IntoElement, ParentElement as _, Pixels, RenderOnce,
+    Role, SharedString, Styled as _, Window, div, prelude::*, px, rems,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -160,6 +160,7 @@ impl RenderOnce for TextField {
             state.frame.label = label;
             state.frame.accessibility_id = id;
             state.frame.disabled = disabled;
+            state.frame.framed = self.chrome == Chrome::Field;
             state.frame.read_only = self.read_only;
             state.frame.size = self.size;
             state.frame.paste_hook = self.paste_hook;
@@ -172,14 +173,15 @@ impl RenderOnce for TextField {
                 .into_any_element();
         }
         let theme = cx.theme();
-        let dim = |el: Div| el.when(disabled, |d| d.opacity(DISABLED_TEXT));
+        // Disabled is its own colors, never a fade: GPUI fades each painted piece alone.
+        let c = field_colors(self.chrome == Chrome::Field, disabled, theme);
         let has_suffix = clear || self.suffix.is_some();
         let state = self.state.clone();
         let line = h_flex()
             .id(("text-field", state.entity_id()))
             .size_full()
             .line_height(rems(1.25))
-            .text_color(theme.foreground)
+            .text_color(c.text)
             .map(|line| match self.chrome {
                 Chrome::Field => line.gap(px(6.)).text_size(self.size.text()),
                 Chrome::Bare => line.gap_1().h_6().px(px(8.)).py(px(2.)).text_sm(),
@@ -189,10 +191,10 @@ impl RenderOnce for TextField {
             .when(disabled, |line| {
                 line.capture_any_mouse_down(|_, _, cx| cx.stop_propagation())
             })
-            .children(self.prefix.map(|p| dim(div()).child(p)))
+            .children(self.prefix.map(|p| div().child(p)))
             .child(self.state.clone())
             .when(has_suffix, |line| {
-                let suffix = dim(h_flex()).id("suffix").gap(px(6.)).cursor_default();
+                let suffix = h_flex().id("suffix").gap(px(6.)).cursor_default();
                 line.pr(px(10.)).child(
                     suffix
                         .when(clear, |s| s.child(clear_button(state, cx)))
@@ -208,7 +210,7 @@ impl RenderOnce for TextField {
         } else if focused {
             theme.ring
         } else {
-            theme.input
+            c.border
         };
         let field = h_flex()
             .w_full()
@@ -218,13 +220,8 @@ impl RenderOnce for TextField {
             .rounded(size.radius())
             .border_1()
             .border_color(border)
-            .bg(if theme.is_dark() {
-                theme.input.opacity(0.32)
-            } else {
-                theme.background
-            })
+            .bg(c.bg)
             .text_size(size.text())
-            .when(disabled, |d| d.opacity(DISABLED_OPACITY))
             .child(line);
         crate::focus_scroll::track_focused(focused, field).into_any_element()
     }
@@ -269,8 +266,9 @@ fn area_frame(
     const HALO: Pixels = px(3.);
     let theme = cx.theme();
     let clear = gpui::transparent_black();
+    let off = field_colors(true, true, theme);
     let bg = match () {
-        _ if disabled => super::color::mix_oklab(theme.input, clear, 0.8).opacity(0.5),
+        _ if disabled => off.bg,
         _ if theme.is_dark() => super::color::mix_oklab(theme.input, clear, 0.3),
         _ => theme.background,
     };
@@ -283,10 +281,11 @@ fn area_frame(
         .text_size(rems(0.875))
         .text_color(theme.foreground)
         .when(framed, |d| {
-            d.bg(bg)
-                .rounded(radius)
-                .border_1()
-                .border_color(if focused { theme.ring } else { theme.input })
+            d.bg(bg).rounded(radius).border_1().border_color(match () {
+                _ if focused => theme.ring,
+                _ if disabled => off.border,
+                _ => theme.input,
+            })
         })
         .when(disabled, |d| {
             d.capture_any_mouse_down(|_, _, cx| cx.stop_propagation())

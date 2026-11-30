@@ -32,6 +32,13 @@ pub fn mix_oklab(color: Hsla, other: Hsla, factor: f32) -> Hsla {
     rgb.into()
 }
 
+/// How colorful `c` is (Oklch chroma of its opaque color): about 0 for greys, 0.1 and more for an accent.
+#[cfg(test)]
+pub(crate) fn chroma(c: Hsla) -> f32 {
+    let (_, a, b) = to_oklab(c.to_rgb());
+    a.hypot(b)
+}
+
 fn to_linear(c: f32) -> f32 {
     if c <= 0.04045 {
         c / 12.92

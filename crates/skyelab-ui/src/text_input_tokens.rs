@@ -165,6 +165,7 @@ impl TextInput {
     pub fn drawn_color(&self, cx: &App) -> gpui::Hsla {
         use super::ActiveTheme as _;
         let theme = cx.theme();
-        super::text_area_element::text_color(self, theme.foreground, theme.muted_foreground)
+        let off = super::control_colors::field_colors(self.frame.framed, true, theme);
+        super::text_area_element::text_color(self, theme.foreground, theme.muted_foreground, &off)
     }
 }

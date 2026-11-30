@@ -75,6 +75,7 @@ mod text_input_blink;
 mod text_undo;
 pub use text_input_blink::CursorBlink;
 pub mod color;
+mod control_colors;
 mod text_input_element;
 mod text_input_handler;
 pub mod text_input_keys;
@@ -279,10 +280,6 @@ impl Size {
         }
     }
 }
-
-/// A disabled switch, checkbox or field's opacity (T3: 64%). A disabled `Button` has its own colors instead
-/// (`button::disabled_colors`): GPUI fades each primitive alone, so a faded filled button kept its label contrast.
-pub const DISABLED_OPACITY: f32 = 0.64;
 
 /// Geometry (§3, §4): sidebar and list rows, a view header, the chat column's width, the settings page's width.
 pub const ROW_H: Pixels = px(32.);
