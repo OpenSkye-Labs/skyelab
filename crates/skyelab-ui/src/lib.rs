@@ -280,7 +280,8 @@ impl Size {
     }
 }
 
-/// A disabled control's opacity (T3: 64%). Disabled controls keep their colors and fade, so every variant dims alike.
+/// A disabled switch, checkbox or field's opacity (T3: 64%). A disabled `Button` has its own colors instead
+/// (`button::disabled_colors`): GPUI fades each primitive alone, so a faded filled button kept its label contrast.
 pub const DISABLED_OPACITY: f32 = 0.64;
 
 /// Geometry (§3, §4): sidebar and list rows, a view header, the chat column's width, the settings page's width.

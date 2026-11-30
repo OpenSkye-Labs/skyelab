@@ -185,3 +185,7 @@ See [selection.md](selection.md).
   `img(path)`.** `img` with an embedded path loads through the app's `AssetSource` and keeps the file's own fills. Provider
   logos go through `ui::provider_logo` for that reason (docs/design/third-party-marks.md). Never `img()` an SVG from
   outside the app's own assets (usvg follows `<image href>`).
+- **`.opacity(..)` fades each primitive it paints on its own; it is not CSS group opacity.** A label over a faded fill
+  blends into that faded fill too, so a faded filled button keeps about the contrast it had (a disabled Primary measured
+  1.00× its enabled label contrast) and still reads as live. Dim a control by its colors, checked against contrast
+  (`ui::button::disabled_colors`, `disabled_look_test`), not by fading it (#57).

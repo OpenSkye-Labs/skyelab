@@ -30,6 +30,54 @@ pub struct Colors {
     pub border: Hsla,
 }
 
+/// A disabled button's colors: no hover or press change and no fade. Filled variants grey out to the muted fill, and
+/// the label and icon take the faintest ink still 3:1 on any fill a disabled button draws (`disabled_look_test`).
+pub fn disabled_colors(variant: Variant, theme: &Theme) -> Colors {
+    let clear = gpui::transparent_black();
+    let outline = colors(Variant::Outline, false, theme).bg;
+    let (bg, border) = match variant {
+        Variant::Ghost => (clear, clear),
+        Variant::Outline => (outline, theme.border),
+        _ => (theme.muted, clear),
+    };
+    let ink = disabled_ink(theme, bg);
+    Colors {
+        bg,
+        hover: bg,
+        active: bg,
+        fg: ink,
+        icon: ink,
+        border,
+    }
+}
+
+/// The muted ink eased toward the background as far as it stays readable on `fill` over each surface.
+fn disabled_ink(theme: &Theme, fill: Hsla) -> Hsla {
+    const READABLE: f32 = 3.01;
+    let under = [theme.background, theme.popover, theme.sidebar].map(|s| over(fill, s));
+    let mut ink = theme.muted_foreground;
+    for step in 1..=40 {
+        let next = crate::color::mix_oklab(theme.muted_foreground, theme.background, 1. - step as f32 * 0.0125);
+        if under.iter().any(|&b| crate::themes::ratio(over(next, b), b) < READABLE) {
+            break;
+        }
+        ink = next;
+    }
+    ink
+}
+
+fn over(fg: Hsla, bg: Hsla) -> Hsla {
+    let (f, b) = (gpui::Rgba::from(fg), gpui::Rgba::from(bg));
+    let a = f.a;
+    gpui::Rgba {
+        r: f.r * a + b.r * (1. - a),
+        g: f.g * a + b.g * (1. - a),
+        b: f.b * a + b.b * (1. - a),
+        a: 1.,
+    }
+    .into()
+}
+
 pub fn colors(variant: Variant, selected: bool, theme: &Theme) -> Colors {
     let clear = gpui::transparent_black();
     let c = match variant {
