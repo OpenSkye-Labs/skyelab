@@ -128,8 +128,12 @@ pub fn matches(items: &[Item], query: &str) -> Vec<usize> {
         .enumerate()
         // shortcut: parses every reply's markdown on each count (a keystroke, a step); cache the rendered text per row
         // if find lags on long threads.
-        // An ask drawn by its call's row has no row of its own to land on.
-        .filter(|(_, i)| !matches!(i, Item::Approval(a) if super::shell_card::folded(items, a)))
+        // An ask drawn by its call's row has no row of its own to land on, nor has a plan call its card draws.
+        .filter(|(_, i)| match i {
+            Item::Approval(a) => !super::shell_card::folded(items, a),
+            Item::Tool(t) => !super::shell_card::plan_call(items, t),
+            _ => true,
+        })
         .flat_map(|(ix, i)| std::iter::repeat_n(ix, word_ranges(&text_of(i), query).len()))
         .collect()
 }
