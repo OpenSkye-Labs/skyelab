@@ -383,6 +383,8 @@ fn two_part(
             crate::workspace::shown_text::label(head_key, head)
                 .min_w(px(16.))
                 .flex_shrink(100.)
+                // A cut text comes out a little narrower than its box: the slack goes before it, not into the name.
+                .text_right()
                 .text_ellipsis_middle()
         }))
         .child(
