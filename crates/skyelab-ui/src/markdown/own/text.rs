@@ -34,6 +34,13 @@ pub(super) struct Text {
     /// Where it joins the window's selection, and the run it got this frame.
     pick: Option<super::select::Pick>,
     run: Option<usize>,
+    link_id: Option<ElementId>,
+}
+
+pub(super) struct Prepainted {
+    hitbox: Hitbox,
+    scale: f32,
+    link_nodes: Vec<(gpui::accesskit::NodeId, SharedString)>,
 }
 
 impl Text {
@@ -48,6 +55,7 @@ impl Text {
             paint_origin: None,
             pick: None,
             run: None,
+            link_id: None,
         }
     }
 
@@ -58,6 +66,12 @@ impl Text {
     ) -> Self {
         self.links = Rc::new(links);
         self.on_link = on_link;
+        self
+    }
+
+    /// Gives its links accessibility nodes under `id`, unique among the text's siblings.
+    pub fn link_id(mut self, id: impl Into<ElementId>) -> Self {
+        self.link_id = Some(id.into());
         self
     }
 
@@ -138,10 +152,28 @@ fn link_at(
 
 impl Element for Text {
     type RequestLayoutState = ();
-    type PrepaintState = Hitbox;
+    type PrepaintState = Prepainted;
 
     fn id(&self) -> Option<ElementId> {
-        None
+        self.link_id.clone().filter(|_| !self.links.is_empty())
+    }
+
+    fn a11y_role(&self) -> Option<gpui::accesskit::Role> {
+        self.id().map(|_| gpui::accesskit::Role::Paragraph)
+    }
+
+    fn a11y_synthetic_children(
+        &mut self,
+        prepaint: &mut Prepainted,
+        builder: &mut gpui::A11ySubtreeBuilder,
+    ) {
+        prepaint.link_nodes = super::link_nodes::push(
+            builder,
+            self.styled.layout(),
+            &self.text,
+            &self.links,
+            prepaint.scale,
+        );
     }
 
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
@@ -169,7 +201,7 @@ impl Element for Text {
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) -> Hitbox {
+    ) -> Prepainted {
         let bounds = Bounds::new(self.paint_origin.unwrap_or(bounds.origin), bounds.size);
         self.styled
             .prepaint(id, inspector, bounds, &mut (), window, cx);
@@ -177,7 +209,11 @@ impl Element for Text {
             .pick
             .as_ref()
             .map(|p| p.push(self.text.clone(), self.styled.layout().clone()));
-        window.insert_hitbox(bounds, HitboxBehavior::Normal)
+        Prepainted {
+            hitbox: window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            scale: window.scale_factor(),
+            link_nodes: Vec::new(),
+        }
     }
 
     fn paint(
@@ -186,10 +222,12 @@ impl Element for Text {
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
         _: &mut (),
-        hitbox: &mut Hitbox,
+        prepainted: &mut Prepainted,
         window: &mut Window,
         cx: &mut App,
     ) {
+        super::link_nodes::listen(window, &prepainted.link_nodes, self.on_link.as_ref());
+        let hitbox = &prepainted.hitbox;
         let layout = self.styled.layout().clone();
         let selected = self
             .pick
@@ -251,7 +289,7 @@ impl Element for Text {
 }
 
 /// Where one glyph paints: the text it draws, its row and horizontal extent from the text's origin.
-struct GlyphBox {
+pub(super) struct GlyphBox {
     text: Range<usize>,
     row: usize,
     left: Pixels,
@@ -259,7 +297,7 @@ struct GlyphBox {
 }
 
 /// Every glyph of `layout`, sorted by the text it draws; a glyph reaches to the next one on its row, or the row's end.
-fn glyph_boxes(layout: &TextLayout) -> Vec<GlyphBox> {
+pub(super) fn glyph_boxes(layout: &TextLayout) -> Vec<GlyphBox> {
     let mut boxes = Vec::new();
     let (mut row, mut line_start) = (0, 0);
     for line in layout.line_layouts() {
@@ -324,7 +362,10 @@ fn glyph_boxes(layout: &TextLayout) -> Vec<GlyphBox> {
 }
 
 /// The boxes behind `range`: every glyph drawing some of it, joined where they touch on a row.
-fn range_boxes(glyphs: &[GlyphBox], range: Range<usize>) -> Vec<(usize, Pixels, Pixels)> {
+pub(super) fn range_boxes(
+    glyphs: &[GlyphBox],
+    range: Range<usize>,
+) -> Vec<(usize, Pixels, Pixels)> {
     let first = glyphs.partition_point(|g| g.text.end <= range.start);
     let mut hits: Vec<_> = glyphs[first..]
         .iter()

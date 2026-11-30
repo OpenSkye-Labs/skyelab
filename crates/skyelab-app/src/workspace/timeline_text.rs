@@ -13,10 +13,11 @@ pub(crate) use skyelab_agent::timeline::cards::{count, divider_text, limited_tex
 /// Agent markdown: selectable, a copy button on each code block, web links open in the browser and file links in
 /// the Preview tab (agent text is untrusted, so nothing else opens). Paths in `root` become links, file links outside
 /// it plain text (see `files::linkify`). `live` fades streamed words in. `find` (the find bar's query, and which of
-/// this text's matches is the current one) marks the matched words.
+/// this text's matches is the current one) marks the matched words. `what` ("Reply", "Plan") and its first words name
+/// it for a screen reader.
 pub(super) fn markdown<V: ItemsView>(
     id: impl Into<gpui::ElementId>,
-    text: &str,
+    (what, text): (&str, &str),
     live: bool,
     root: Option<&std::path::Path>,
     find: Option<(&str, Option<usize>)>,
@@ -67,6 +68,10 @@ pub(super) fn markdown<V: ItemsView>(
     });
     state.update(cx, |s, cx| s.set_text(&text, cx));
     super::find_marks::mark_words(&state, find, window, cx);
+    let name = format!(
+        "{what}: {}",
+        first_words(state.read(cx).rendered_text().as_str())
+    );
     TextView::new(&state)
         .selectable(true)
         .motion(markdown::stream_fade(live))
@@ -76,7 +81,15 @@ pub(super) fn markdown<V: ItemsView>(
         .code_block_actions(|block, _, _| code_copy(block.code()))
         .table_actions(super::table_copy::actions)
         .on_link_click(on_link)
+        .accessibility_label(name)
         .into_any_element()
+}
+
+pub(super) fn first_words(text: &str) -> String {
+    text.split_whitespace()
+        .take(8)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A code block's copy button, keyed by the code so each block keeps its own "copied" state.
@@ -209,7 +222,7 @@ pub(super) fn streaming_row<V: ItemsView>(
                 .text_size(crate::ui::BODY)
                 .child(markdown(
                     ("md", key),
-                    text,
+                    ("Reply", text),
                     true,
                     root,
                     this.find_words(ix),

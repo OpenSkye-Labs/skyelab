@@ -6,6 +6,7 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 
@@ -143,8 +144,15 @@ impl ThreadView {
                 .flex()
                 .child(el)
         };
-        let item = |icon: SkyeIcon, label: SharedString| {
+        let item = |what: &'static str, icon: SkyeIcon, label: SharedString| {
             h_flex()
+                .id(SharedString::from(format!(
+                    "footer-{}",
+                    what.to_lowercase()
+                )))
+                .test_support()
+                .role(gpui::accesskit::Role::Label)
+                .aria_label(format!("{what}: {label}"))
                 .min_w_0()
                 .gap_1p5()
                 .child(Icon::new(icon).size_3())
@@ -152,8 +160,12 @@ impl ThreadView {
         };
         let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
         let checkout: AnyElement = match (&self.thread, worktree) {
-            (_, Some(_)) => item(SkyeIcon::FolderGit2, "Worktree".into()).into_any_element(),
-            (Some(_), None) => item(SkyeIcon::Folder, "Local checkout".into()).into_any_element(),
+            (_, Some(_)) => {
+                item("Checkout", SkyeIcon::FolderGit2, "Worktree".into()).into_any_element()
+            }
+            (Some(_), None) => {
+                item("Checkout", SkyeIcon::Folder, "Local checkout".into()).into_any_element()
+            }
             // Before the first send: a toggle between this checkout and a new worktree.
             (None, None) => {
                 let (icon, label) = if self.wt.use_worktree {
@@ -205,14 +217,17 @@ impl ThreadView {
                     .children(footer.machine.as_ref().map(|_| divider(0)))
                     // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
                     .child(
-                        tag(
-                            1,
+                        tag(1, {
+                            let badge = self.account_badge();
                             div()
                                 .id("provider-badge")
                                 .debug_selector(move || format!("footer-account-{view}"))
-                                .child(self.account_badge())
-                                .into_any_element(),
-                        )
+                                .test_support()
+                                .role(gpui::accesskit::Role::Label)
+                                .aria_label(format!("Account: {}", badge.name()))
+                                .child(badge)
+                                .into_any_element()
+                        })
                         .flex_shrink_0(),
                     )
                     .child(divider(1))
@@ -260,6 +275,12 @@ impl ThreadView {
                         let tip = b.clone();
                         h_flex()
                             .id("footer-branch")
+                            .tooltip(move |window, cx| {
+                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
+                            .test_support()
+                            .role(gpui::accesskit::Role::Label)
+                            .aria_label(format!("Branch: {b}"))
                             .min_w_0()
                             .gap_1p5()
                             .child(Icon::new(SkyeIcon::GitBranch).size_3())
@@ -272,9 +293,6 @@ impl ThreadView {
                                 // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
                                 .text_ellipsis_start(),
                             )
-                            .tooltip(move |window, cx| {
-                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
-                            })
                     })),
             )
             .into_any_element()

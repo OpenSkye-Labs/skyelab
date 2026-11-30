@@ -5,6 +5,7 @@ use super::terminal_panel::{Pane, TabEvent, TerminalPanel};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::TextField;
 use crate::ui::dock::{BasePanel, Panel};
 use crate::ui::{Icon, PopupMenu, PopupMenuItem, h_flex};
@@ -144,8 +145,9 @@ impl TerminalPanel {
             .child(
                 div()
                     .id("close-terminal-tab")
+                    .test_support()
                     .role(gpui::accesskit::Role::Button)
-                    .aria_label("Close terminal tab")
+                    .aria_label(format!("Close terminal: {}", self.tab_label()))
                     .debug_selector(|| "close-terminal-tab".into())
                     .p_0p5()
                     .rounded(ui::RADIUS)
@@ -155,7 +157,15 @@ impl TerminalPanel {
                     .on_click(cx.listener(|_, _, _, cx| {
                         cx.stop_propagation();
                         cx.emit(TabEvent::Close);
-                    })),
+                    }))
+                    // GPUI's fallback for a press is a mouse click at the node's centre, which the dock tab around
+                    // this button takes; close directly instead.
+                    .on_a11y_action(gpui::accesskit::Action::Click, {
+                        let view = cx.entity().downgrade();
+                        move |_, _, cx| {
+                            let _ = view.update(cx, |_, cx| cx.emit(TabEvent::Close));
+                        }
+                    }),
             )
     }
 }

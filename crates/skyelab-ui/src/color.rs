@@ -2,6 +2,19 @@
 
 use gpui::{Hsla, Rgba};
 
+/// `fg` painted over an opaque `bg`, as the screen shows it.
+pub(crate) fn over(fg: Hsla, bg: Hsla) -> Hsla {
+    let (f, b) = (Rgba::from(fg), Rgba::from(bg));
+    let a = f.a;
+    Rgba {
+        r: f.r * a + b.r * (1. - a),
+        g: f.g * a + b.g * (1. - a),
+        b: f.b * a + b.b * (1. - a),
+        a: 1.,
+    }
+    .into()
+}
+
 /// `self` mixed toward `other` in Oklab with premultiplied alpha, as CSS `color-mix(in oklab, ..)`: `factor` 1 is
 /// `color`, 0 is `other`.
 pub fn mix_oklab(color: Hsla, other: Hsla, factor: f32) -> Hsla {
