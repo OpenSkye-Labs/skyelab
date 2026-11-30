@@ -550,3 +550,12 @@ mod sidebar_search_rank_test;
 
 #[cfg(all(test, unix))]
 mod whole_reply_fade_test;
+
+#[cfg(all(test, unix))]
+mod floating_composer_test;
+
+#[cfg(test)]
+mod dock_restore_test;
+
+#[cfg(test)]
+mod update_notice_test;

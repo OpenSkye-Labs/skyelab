@@ -93,6 +93,8 @@ pub struct Details {
     _gh: Option<Task<()>>,
     /// The thread page's width last frame, for the chat's lane beside this card (`chat_lane.rs`).
     pub(in crate::workspace) page_width: super::chat_lane::Widths,
+    /// The floating stack's height in each window (`floating_stack`).
+    pub(in crate::workspace) stack_heights: super::floating_stack::Heights,
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]

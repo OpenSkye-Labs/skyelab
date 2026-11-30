@@ -239,7 +239,8 @@ fn a_fold_above_the_view_leaves_the_rows_in_view_still(cx: &mut TestAppContext) 
     rows_in_view_stay(&view, reply_ix, before, cx);
 }
 
-/// A tool row at the bottom of the view, the reader just off the end; returns (row, the viewport's bottom).
+/// A tool row at the bottom of the view, the reader just off the end; returns (row, the bottom of what shows: the
+/// floating composer covers the viewport below it).
 fn tool_row_at_the_bottom(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> (usize, f32) {
     let ix = view.read_with(cx, |v, _| v.own_list().item_count());
     push_all(view, tool("toolu_open", 40), cx);
@@ -249,8 +250,8 @@ fn tool_row_at_the_bottom(view: &Entity<ThreadView>, cx: &mut VisualTestContext)
     });
     cx.run_until_parked();
     settle(cx);
-    let bottom = view.read_with(cx, |v, _| f32::from(v.own_list().viewport_bounds().bottom()));
-    (ix, bottom)
+    let stack = cx.debug_bounds("composer-stack").expect("the composer floats");
+    (ix, f32::from(stack.top()))
 }
 
 fn bottom_of(view: &Entity<ThreadView>, ix: usize, cx: &mut VisualTestContext) -> f32 {

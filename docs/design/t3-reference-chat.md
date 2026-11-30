@@ -56,6 +56,16 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
 
 ## 4. Composer
 
+- Floating (T3 at `b825054e88`: `ChatView.tsx:3833-3841`, `ComposerSurface.tsx:15-41`, `index.css:119-152`): the composer
+  stack is `absolute inset-x-0 bottom-0` over the timeline, whose footer spacer is the stack's measured height plus
+  12-16 px; the card is glass: `backdrop-blur` 12 px light / 16 px dark, surface at 80%, saturation 1.14 / 1.08; no
+  gradient above it; Scroll to end 4 px above the stack; a 1.5 rem fade at the timeline's top. SkyeLab
+  (`workspace/floating_stack.rs`): the same float and measured inset, but GPUI (gpui-pre 0.3.14) has no backdrop
+  filter (no primitive samples what is drawn; `WindowBackgroundAppearance::Blurred` blurs only the desktop), so a
+  28 px fade dissolves the text into the page just above the stack, the page is solid behind it, and the card is
+  raised with `motion::overlay_shadow` in both themes. A blur, if GPUI gains one, replaces `floating_stack::surface`.
+- Streaming (`ChatMarkdown.tsx:2206-2259`, `index.css:2302-2317`): no word reveal; each new top-level block fades in
+  over 600 ms, ease-out; text growing in a shown block doesn't fade.
 - Shell: max width 736, radius 16 (`rounded-2xl`), surface `card` (light white, dark `surface-raised` ≈ `#111`), a 1 px
   outline black 8% (light) / white 5% (dark), shadow `0 1px 2px` black 5% in light only (`c/chat/ComposerSurface.tsx:14-41`).
 - Body `px-4 pt-4 pb-2` (`c/chat/ChatComposer.tsx:3834-3835`). Editor: at least 2 lines, max 208 tall, 14 px,

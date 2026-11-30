@@ -46,3 +46,13 @@ Part of [docs/gpui.md](../gpui.md).
   list does, and `scroll_to` the offset that keeps it there (`timeline_list::keep_reader`).
 - **One big wheel turn stops at the end GPUI last measured**: a row added below the overdraw has no height yet, so
   the clamp falls short of it. A test that scrolls "to the end" turns the wheel in steps until the list follows.
+- **A list under a floating overlay** (`floating_stack.rs`, the composer): the overlay is `absolute().bottom_0()` over
+  the list's area and a `canvas` in it stores its height per `WindowId` and notifies the thread view on a change
+  (one frame late). The list's bottom padding is that height plus the fade above it, and every reader of the list's
+  padding (`glide`, `away_since`, `after_layout`'s `pads`) gets the same sum, or the end it glides to sits under the
+  overlay. Only the overlay's control column `occlude()`s; the fade and the page beside the column carry no hitbox,
+  so the wheel and clicks there reach the rows (GPUI has no pointer-events-none: a plain `div` with a background and
+  no listener is the pass-through).
+- **A measure that redraws on the next frame** (`window.on_next_frame(.. notify)`, `ask_approval_cut`) is never seen
+  by a test that reads right after `run_until_parked`: simulate a frame first, or the test passes on a stale measure
+  (the short-edit approval test did, until a fade's redraws ran that frame for it).

@@ -106,10 +106,10 @@ pub(in crate::workspace) fn glide(
 }
 
 /// After the list laid out: asks for the next frame while a glide still has a way to go, and turns a row that just
-/// opened into a glide that brings it into view.
+/// opened into a glide that brings it into view: above `cover`, what floats over the list's bottom (the composer).
 pub(in crate::workspace) fn after_layout(
     timeline: &super::thread::Timeline,
-    pads: f32,
+    (pads, cover): (f32, f32),
     window: &mut gpui::Window,
 ) {
     let list = &timeline.list;
@@ -120,7 +120,7 @@ pub(in crate::workspace) fn after_layout(
         let view = list.viewport_bounds();
         let d = reveal_delta(
             (f32::from(row.top()), f32::from(row.bottom())),
-            (f32::from(view.top()), f32::from(view.bottom())),
+            (f32::from(view.top()), f32::from(view.bottom()) - cover),
         );
         if d > 0.5 {
             m.glide.start(Target::Top(tops(list, pads).0 + d));
