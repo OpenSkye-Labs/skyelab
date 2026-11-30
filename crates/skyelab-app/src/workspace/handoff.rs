@@ -328,7 +328,10 @@ fn ask_bind(
         };
         dialog
             .w(gpui::px(460.))
-            .title(format!("Continue in {to}: this folder is bound elsewhere"))
+            .title(match &bound {
+                Some(_) => format!("Continue in {to}: this folder is bound to another account"),
+                None => format!("Continue in {to}: this folder isn't bound"),
+            })
             .child(
                 crate::ui::v_flex()
                     .gap_2()
