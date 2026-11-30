@@ -429,6 +429,7 @@ impl Workspace {
         self.surfaces
             .update(cx, |s, cx| s.set_thread(view.clone(), cx));
         self.details.update(cx, |d, cx| d.set_thread(view, cx));
+        self.files_follow_thread(cx);
         self.refresh_usage(cx);
         self.poll_prs(true, cx);
         self.fetch_shown(cx);

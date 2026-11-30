@@ -17,7 +17,15 @@ fn names(root: &Path, rel: &str) -> Vec<(String, EntryKind)> {
 fn folder() -> (tempfile::TempDir, std::path::PathBuf) {
     let tmp = tempfile::tempdir().expect("tempdir");
     let root = tmp.path().canonicalize().expect("canon").join("app");
-    for dir in [".git", "src", "build", "sub/build", "Zeta", "alpha", "node_modules"] {
+    for dir in [
+        ".git",
+        "src",
+        "build",
+        "sub/build",
+        "Zeta",
+        "alpha",
+        "node_modules",
+    ] {
         fs::create_dir_all(root.join(dir)).expect("mkdir");
     }
     for (file, text) in [
@@ -28,7 +36,10 @@ fn folder() -> (tempfile::TempDir, std::path::PathBuf) {
         ("debug.log", "x"),
         ("src/main.rs", "fn main() {}\n"),
         ("src/deep.rs", "\n"),
-        ("sub/build/out.txt", "kept: the anchored rule is the root's only\n"),
+        (
+            "sub/build/out.txt",
+            "kept: the anchored rule is the root's only\n",
+        ),
         ("sub/.gitignore", "secret.txt\n"),
         ("sub/secret.txt", "x"),
         ("sub/plain.txt", "x"),
@@ -96,7 +107,12 @@ fn symlinks_are_links_and_never_listed_through() {
             "{link} is a link in {got:?}"
         );
     }
-    for rel in ["out-dir", "in-dir", "../outside", outside.to_str().expect("utf-8")] {
+    for rel in [
+        "out-dir",
+        "in-dir",
+        "../outside",
+        outside.to_str().expect("utf-8"),
+    ] {
         assert!(list_dir(&root, rel, 100).is_err(), "{rel} is refused");
     }
 }
@@ -106,7 +122,10 @@ fn a_path_outside_the_root_is_refused() {
     let (_tmp, root) = folder();
     assert!(list_dir(&root, "..", 100).is_err());
     assert!(list_dir(&root, "src/../..", 100).is_err());
-    assert!(list_dir(&root, "src/main.rs", 100).is_err(), "a file isn't a folder");
+    assert!(
+        list_dir(&root, "src/main.rs", 100).is_err(),
+        "a file isn't a folder"
+    );
     assert!(list_dir(&root, "missing", 100).is_err());
 }
 

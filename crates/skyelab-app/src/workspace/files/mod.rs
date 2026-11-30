@@ -17,25 +17,40 @@ mod preview;
 #[cfg(test)]
 mod remote_test;
 mod search;
+mod tree;
+mod tree_model;
+#[cfg(test)]
+mod tree_model_test;
+#[cfg(test)]
+mod tree_view_test;
+#[cfg(all(test, unix))] // the workspace rig runs the fake agent, a shell script
+mod tree_ws_test;
 
 pub(super) use links::{lexically_inside, link_line, linkify, plain_file};
-pub(super) use picker::bind_keys;
+
+pub(super) fn bind_keys(cx: &mut gpui::App) {
+    picker::bind_keys(cx);
+    tree::bind_keys(cx);
+}
 pub(super) use preview::PREVIEW_CONTEXT;
 
 use super::Workspace;
-use gpui::{AppContext as _, Context, Subscription, WeakEntity, Window, actions};
+use gpui::{AppContext as _, Context, Focusable as _, Subscription, WeakEntity, Window, actions};
 use preview::OpenInEditor;
 pub(super) use preview::PreviewPanel;
 use search::{PreviewAt, SearchPanel};
 use std::path::PathBuf;
 use std::rc::Rc;
+use tree::{FileTreePanel, OpenFile};
 
-actions!(skyelab, [OpenFilePicker, SearchFiles]);
+actions!(skyelab, [OpenFilePicker, SearchFiles, OpenFileTree]);
 
-/// The window's one Search tab and one Preview tab, while open.
+/// The window's one Search tab, Files tab and Preview tab, while open.
 #[derive(Default)]
 pub(super) struct FileTabs {
     search: Option<WeakEntity<SearchPanel>>,
+    pub(super) tree: Option<WeakEntity<FileTreePanel>>,
+    _tree: Option<Subscription>,
     pub(super) preview: Option<WeakEntity<PreviewPanel>>,
     _search: Option<Subscription>,
     _preview: Option<Subscription>,
@@ -108,6 +123,39 @@ impl Workspace {
         tab.update(cx, |t, cx| t.focus_input(window, cx));
     }
 
+    fn open_file_tree(&mut self, _: &OpenFileTree, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(root) = self.files_root(cx) else {
+            return;
+        };
+        match self.files.tree.as_ref().and_then(|t| t.upgrade()) {
+            Some(tab) => {
+                tab.update(cx, |t, cx| t.set_root(root, cx));
+                self.show_right_panel(tab.entity_id().into(), window, cx);
+                tab.update(cx, |t, cx| window.focus(&t.focus_handle(cx), cx));
+            }
+            None => {
+                let tab = cx.new(|cx| FileTreePanel::new(root, window, cx));
+                let sub = cx.subscribe_in(&tab, window, |ws, _, e: &OpenFile, window, cx| {
+                    ws.open_preview(e.root.clone(), e.path.clone(), None, window, cx)
+                });
+                self.files._tree = Some(sub);
+                self.add_right_panel(tab.clone(), window, cx);
+                self.files.tree = Some(tab.downgrade());
+                tab.update(cx, |t, cx| window.focus(&t.focus_handle(cx), cx));
+            }
+        }
+    }
+
+    /// The open Files tab follows the thread on screen (its folder, or its worktree).
+    pub(super) fn files_follow_thread(&mut self, cx: &mut Context<Self>) {
+        let Some(tab) = self.files.tree.as_ref().and_then(|t| t.upgrade()) else {
+            return;
+        };
+        if let Some(root) = self.files_root(cx) {
+            tab.update(cx, |t, cx| t.set_root(root, cx));
+        }
+    }
+
     /// Shows `path` (relative to `root`, or absolute) in the Preview tab at `line`; the read refuses anything
     /// outside `root`.
     pub(super) fn open_preview(
@@ -161,5 +209,6 @@ impl Workspace {
         use gpui::InteractiveElement as _;
         el.on_action(cx.listener(Self::open_file_picker))
             .on_action(cx.listener(Self::search_files))
+            .on_action(cx.listener(Self::open_file_tree))
     }
 }

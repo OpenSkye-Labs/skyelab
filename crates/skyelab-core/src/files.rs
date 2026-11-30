@@ -91,7 +91,10 @@ pub fn list_dir(root: &Path, rel: &str, cap: usize) -> Result<Listing> {
     let root = root.canonicalize().context("Can't read this folder.")?;
     let dir = inside(&root, Path::new(rel)).context("Not a folder in this thread's folder.")?;
     // `inside` resolves links: the real path must be the asked one, or a link was on the way.
-    let asked = rel.split('/').filter(|c| !c.is_empty()).fold(root.clone(), |p, c| p.join(c));
+    let asked = rel
+        .split('/')
+        .filter(|c| !c.is_empty())
+        .fold(root.clone(), |p, c| p.join(c));
     if dir != asked {
         bail!("Not a folder in this thread's folder.");
     }

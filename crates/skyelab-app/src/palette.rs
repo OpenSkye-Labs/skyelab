@@ -400,6 +400,7 @@ const HUMAN_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("skyelab::OpenInEditor", "Open in Editor"),
     ("skyelab::OpenFilePicker", "Go to File"),
     ("skyelab::SearchFiles", "Search in Files"),
+    ("skyelab::OpenFileTree", "Files"),
     ("skyelab::JumpToThread1", "Jump to Thread 1"),
     ("skyelab::JumpToThread2", "Jump to Thread 2"),
     ("skyelab::JumpToThread3", "Jump to Thread 3"),

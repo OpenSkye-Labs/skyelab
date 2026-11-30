@@ -79,14 +79,23 @@ fn only_open_folders_are_read() {
             false,
         ),
     );
-    assert!(tree.to_read().is_empty(), "nothing else until a folder opens");
+    assert!(
+        tree.to_read().is_empty(),
+        "nothing else until a folder opens"
+    );
     tree.open.insert("src".into());
     assert_eq!(tree.to_read(), vec!["src".to_string()]);
     tree.loaded.insert(
         "src".into(),
-        listing(&[("lib", EntryKind::Dir), ("main.rs", EntryKind::File)], false),
+        listing(
+            &[("lib", EntryKind::Dir), ("main.rs", EntryKind::File)],
+            false,
+        ),
     );
-    assert!(tree.to_read().is_empty(), "src/lib stays unread while closed");
+    assert!(
+        tree.to_read().is_empty(),
+        "src/lib stays unread while closed"
+    );
     // A folder open under a closed one is not read either: it isn't on screen.
     tree.open.insert("docs/inner".into());
     assert!(tree.to_read().is_empty());
@@ -106,10 +115,8 @@ fn rows_nest_open_folders_and_note_a_cut_listing() {
             false,
         ),
     );
-    tree.loaded.insert(
-        "src".into(),
-        listing(&[("main.rs", EntryKind::File)], true),
-    );
+    tree.loaded
+        .insert("src".into(), listing(&[("main.rs", EntryKind::File)], true));
     let closed: Vec<_> = tree.rows().iter().map(|r| r.path.clone()).collect();
     assert_eq!(closed, ["src", "README.md", "link"]);
 

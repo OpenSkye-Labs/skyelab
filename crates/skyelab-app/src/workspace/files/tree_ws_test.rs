@@ -22,7 +22,9 @@ fn pick_surface(name: &str, cx: &mut VisualTestContext) {
         .find(|s| {
             s.label() == Some(name)
                 && s.visible()
-                && s.path().iter().any(|id| id.to_string().contains("surfaces"))
+                && s.path()
+                    .iter()
+                    .any(|id| id.to_string().contains("surfaces"))
         })
         .unwrap_or_else(|| {
             let names: Vec<_> = snaps.iter().filter_map(|s| s.label()).collect();
@@ -38,7 +40,9 @@ fn draft_in(ws: &Entity<Workspace>, dir: &Path, cx: &mut VisualTestContext) {
         ws.read_with(cx, |ws, _| ws.projects.iter().any(|p| p.path == dir))
     });
     let id = ws
-        .read_with(cx, |ws, _| ws.projects.iter().find(|p| p.path == dir).map(|p| p.id))
+        .read_with(cx, |ws, _| {
+            ws.projects.iter().find(|p| p.path == dir).map(|p| p.id)
+        })
         .expect("project");
     cx.dispatch_action(NewThreadIn { id });
     cx.run_until_parked();
@@ -116,7 +120,9 @@ fn the_tree_shows_a_worktree_threads_worktree(cx: &mut gpui::TestAppContext) {
         })
     });
     let wt = thread
-        .read_with(cx, |t, _| t.thread.as_ref().and_then(|r| r.worktree_path.clone()))
+        .read_with(cx, |t, _| {
+            t.thread.as_ref().and_then(|r| r.worktree_path.clone())
+        })
         .expect("worktree");
     cx.dispatch_action(super::OpenFileTree);
     wait_until(cx, "the tree on the worktree", |cx| {
@@ -130,7 +136,10 @@ fn a_remote_workspace_opens_no_tree(cx: &mut gpui::TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let (ws, _, cx) = local_workspace(std::sync::Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
-    assert!(ws.read_with(cx, |ws, _| ws.is_remote()), "showing the other machine");
+    assert!(
+        ws.read_with(cx, |ws, _| ws.is_remote()),
+        "showing the other machine"
+    );
     cx.dispatch_action(super::OpenFileTree);
     cx.run_until_parked();
     ws.read_with(cx, |ws, _| assert!(ws.files.tree.is_none()));
@@ -150,7 +159,7 @@ fn surface_key(action: &dyn gpui::Action, cx: &mut VisualTestContext) -> Vec<Str
             .map(|b| {
                 b.keystrokes()
                     .iter()
-                    .map(|k| k.unparse())
+                    .map(|k| k.key().to_owned())
                     .collect::<Vec<_>>()
                     .join(" ")
             })
@@ -167,9 +176,9 @@ fn search_keeps_its_own_row_shortcut_and_palette_entry(cx: &mut gpui::TestAppCon
     cx.run_until_parked();
 
     pick_surface("Search", cx);
-    let search = rig
-        .ws
-        .read_with(cx, |ws, _| ws.files.search.as_ref().and_then(|s| s.upgrade()));
+    let search = rig.ws.read_with(cx, |ws, _| {
+        ws.files.search.as_ref().and_then(|s| s.upgrade())
+    });
     assert!(search.is_some(), "the Search row opens the Search tab");
     assert!(
         rig.ws
@@ -182,10 +191,12 @@ fn search_keeps_its_own_row_shortcut_and_palette_entry(cx: &mut gpui::TestAppCon
     // Close it, then the shortcut opens it again, and never the tree.
     let search = search.expect("search");
     rig.ws.update_in(cx, |ws, window, cx| {
-        ws.dock.update(cx, |d, cx| d.remove_panel(search, window, cx))
+        ws.dock
+            .update(cx, |d, cx| d.remove_panel(search, window, cx))
     });
     cx.run_until_parked();
-    rig.ws.update_in(cx, |ws, window, cx| window.focus(&ws.focus.clone(), cx));
+    rig.ws
+        .update_in(cx, |ws, window, cx| window.focus(&ws.focus.clone(), cx));
     cx.simulate_keystrokes(super::super::keys::SEARCH_FILES_KEY);
     cx.run_until_parked();
     rig.ws.read_with(cx, |ws, _| {
@@ -210,7 +221,8 @@ fn opening_a_link_row_that_leaves_the_folder_is_refused(cx: &mut gpui::TestAppCo
     let outside = f.project.parent().expect("parent").join("outside");
     std::fs::create_dir_all(&outside).expect("mkdir");
     std::fs::write(outside.join("secret.txt"), "TOKEN=outside\n").expect("write");
-    std::os::unix::fs::symlink(outside.join("secret.txt"), f.project.join("out-file")).expect("link");
+    std::os::unix::fs::symlink(outside.join("secret.txt"), f.project.join("out-file"))
+        .expect("link");
     std::os::unix::fs::symlink(&outside, f.project.join("out-dir")).expect("link");
     let (ws, _thread, cx) = open_thread(&f, cx);
     cx.dispatch_action(super::OpenFileTree);
@@ -224,9 +236,15 @@ fn opening_a_link_row_that_leaves_the_folder_is_refused(cx: &mut gpui::TestAppCo
         tree.update(cx, |t, cx| t.activate(link, cx));
         cx.run_until_parked();
     }
-    assert_eq!(tree.read_with(cx, |t, _| t.reads.clone()), [""], "nothing read through a link");
+    assert_eq!(
+        tree.read_with(cx, |t, _| t.reads.clone()),
+        [""],
+        "nothing read through a link"
+    );
     let preview = ws
-        .read_with(cx, |ws, _| ws.files.preview.as_ref().and_then(|p| p.upgrade()))
+        .read_with(cx, |ws, _| {
+            ws.files.preview.as_ref().and_then(|p| p.upgrade())
+        })
         .expect("the preview opened");
     wait_until(cx, "the refusal", |cx| {
         preview.read_with(cx, |p, _| p.note().is_some())
