@@ -58,7 +58,8 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
   `accessibility_label`, `accessibility_id`. `on_click` gets the clicked index. Every item must have a label or `tooltip`,
   which is forwarded as its button's accessible name. Use a segmented control to pick one setting from a few (merge method,
   appearance) and tabs to switch between sections of a page. Wrap a segmented control in an `h_flex` inside a
-  `v_flex`, or it stretches.
+  `v_flex`, or it stretches. `.wrap()` (segmented only) lets segments with long names (accounts) go on to the next
+  line instead of running past a dialog's edge.
 - **`TextField`** (`ui/text_field.rs`): a single-line field with our chrome around our `TextInput`
   (`small`, `xsmall`, `prefix`, `suffix`, `cleanable`, `disabled`, `invalid`, `accessibility_label`, `accessibility_id`).
   Inside a chrome of its own (the settings search, find-in-thread) it is `.bare()`, in the palette `.bare_large()`.

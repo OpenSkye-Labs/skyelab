@@ -108,8 +108,10 @@ impl Workspace {
     /// The modal: the dimmed backdrop over the whole window, and Settings centered on it, up to 1180 × 900 with 40 px
     /// of window around it, radius 16 (T3's is up to 1280 × 960). Drawn inside the workspace's tree, not as an old-kit `Dialog`, so
     /// actions a section dispatches (Sharing's Allow, a scheduled task's thread link) still reach the workspace.
+    /// `under_dialog`: a dialog is open over it.
     pub(super) fn settings_modal(
         &self,
+        under_dialog: bool,
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
@@ -157,7 +159,12 @@ impl Workspace {
                             .border_color(border)
                             .overflow_hidden()
                             .occlude()
-                            .child(settings)
+                            // Under any dialog: out of the accessibility tree (#125).
+                            .child(crate::ui::a11y_hidden(
+                                "settings-under-dialog",
+                                under_dialog,
+                                settings,
+                            ))
                             .with_animation(
                                 "settings-modal-in",
                                 gpui::Animation::new(crate::ui::motion::FADE)

@@ -3,9 +3,11 @@
 //! config; a waiting app has Allow and Deny, an allowed one Revoke.
 
 use super::{Settings, widgets};
-use crate::ui::{self, ActiveTheme as _, Button};
-use crate::workspace::outside_mcp::{OutsideLive, lock_clients};
-use crate::workspace::outside_ui::{AllowOutsideApp, OutsideError, RevokeOutsideApp, open_connect};
+use crate::ui::{self, ActiveTheme as _, Button, TestSupportExt as _};
+use crate::workspace::outside_mcp::{OutsideLive, OutsidePrompt, lock_clients};
+use crate::workspace::outside_ui::{
+    AllowOutsideApp, OutsideError, RevokeOutsideApp, account_label, open_connect,
+};
 use gpui::{Action, AnyElement, Context, SharedString, div, prelude::*};
 
 fn act(id: String, label: &'static str, action: Box<dyn Action>) -> Button {
@@ -44,24 +46,31 @@ impl Settings {
                     .into_any_element(),
             );
         }
+        let seen = cx
+            .try_global::<OutsidePrompt>()
+            .map(|p| p.seen.clone())
+            .unwrap_or_default();
         for c in &clients {
-            let (badge, color) = if c.approved {
-                ("Allowed", theme.success)
+            let account = account_label(&c.account, &self.config.accounts);
+            let added = format!("Added {}", ui::ago(ui::now_ms(), c.created_ms));
+            // Never "connected" before the app's first call (#124).
+            let (badge, color, status) = if c.approved {
+                ("Allowed", theme.success, added)
+            } else if seen.contains(&c.id) {
+                ("Waiting", theme.warning, "Asked to connect".to_owned())
             } else {
-                ("Waiting", theme.warning)
+                ("Not connected yet", theme.muted_foreground, added)
             };
             let row = widgets::row(false, cx)
                 .id(SharedString::from(format!("outside-app-{}", c.id)))
+                .test_support()
                 .role(gpui::accesskit::Role::Group)
-                .aria_label(format!("{} for {}", c.name, c.account))
+                .aria_label(format!("{} for {account}", c.name))
+                .aria_description(format!("{badge} · {status}"))
                 .gap_3()
                 .child(widgets::label(
-                    &format!("{} · {}", c.name, c.account),
-                    &format!(
-                        "Connected {} · {}",
-                        ui::ago(ui::now_ms(), c.created_ms),
-                        c.id
-                    ),
+                    &format!("{} · {account}", c.name),
+                    &format!("{status} · {}", c.id),
                     cx,
                 ))
                 .child(ui::Pill::new(badge).color(color))

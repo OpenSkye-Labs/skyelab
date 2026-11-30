@@ -34,6 +34,8 @@ These primitives automatically attach `.id(...)`, semantic AccessKit `.role(...)
   (`markdown/own/link_nodes.rs`). GPUI builds these only while a client is attached, so a test can't see them: check
   them live with agent-desktop.
 
+- **Modals, focus, disclosure and row menus:** see [accessibility-modal.md](accessibility-modal.md) (#125).
+
 ## 4. `Checkbox::decorative()` inside clickable rows
 
 When an entire row owns `.on_click(...)` (for example selectable list rows in import dialogs or file pickers) and displays a checkbox only as its visual indicator, call `.decorative()` on `ui::Checkbox`:

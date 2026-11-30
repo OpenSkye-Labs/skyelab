@@ -37,6 +37,8 @@ impl Global for OutsideLive {}
 pub(crate) struct OutsidePrompt {
     pub asking: Option<Asking>,
     pub dismissed: HashSet<String>,
+    /// Waiting clients that have called this run (Settings → Connected apps says "Not connected yet" until then).
+    pub seen: HashSet<String>,
 }
 
 #[derive(Clone)]
@@ -266,6 +268,7 @@ impl Workspace {
             return;
         };
         let prompt = cx.default_global::<OutsidePrompt>();
+        prompt.seen.insert(id.to_owned());
         if prompt.dismissed.contains(id) || prompt.asking.is_some() {
             return;
         }

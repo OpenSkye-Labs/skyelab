@@ -57,6 +57,15 @@ fn files_tree_rows_are_tree_items_with_level_and_state(cx: &mut TestAppContext) 
         "FILE_STATE"
     );
     assert_eq!(main.description(), Some("file, level 2"));
+
+    // #125: every row carries the id macOS's AXShowMenu needs (skyelab_ax_sys::patch_nodes), files and folders.
+    for (row, path) in [(&src, "src"), (&docs, "docs"), (&main, "src/main.rs")] {
+        assert_eq!(
+            row.accessibility_id(),
+            Some(format!("{}file-tree:{path}", crate::ui::MENU_ID_PREFIX).as_str()),
+            "MENU_ID"
+        );
+    }
 }
 
 #[gpui::test]

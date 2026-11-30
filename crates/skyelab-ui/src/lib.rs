@@ -5,6 +5,7 @@
 //! theme.
 
 mod a11y_disabled;
+mod a11y_hidden;
 mod a11y_scroll;
 pub use a11y_scroll::A11yScrollArea;
 
@@ -123,6 +124,7 @@ pub fn bind_keys(cx: &mut gpui::App) {
     popover::bind_keys(cx);
     text_input_keys::bind_keys(cx);
 }
+pub use a11y_hidden::{A11yHidden, a11y_hidden};
 pub use code_editor::CodeEditor;
 pub use context_menu::{ContextMenu, ContextMenuExt};
 pub use kbd::{Kbd, keys};
@@ -132,6 +134,8 @@ pub use scroll_bounce::ScrollBounce;
 pub use scrollbar::{Scrollbar, ScrollbarHandle};
 #[cfg(test)]
 use scrollbar_motion::{ScrollbarMode, set_scrollbar_mode};
+/// An element whose accessibility id starts with this opens its right-click menu on macOS's AXShowMenu.
+pub use skyelab_ax_sys::MENU_ID_PREFIX;
 pub use surface::{Card, Divider};
 pub use tab_list::TabList;
 pub use text_field::TextField;

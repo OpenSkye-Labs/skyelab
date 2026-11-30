@@ -396,7 +396,12 @@ fn layer(
                 div()
                     .w(viewport.width)
                     .h(viewport.height)
-                    .child(super::selection::DialogTexts { child: layer }),
+                    // A dialog under another (or fading out) is out of the accessibility tree.
+                    .child(super::a11y_hidden(
+                        ("dialog-hidden", at.key),
+                        !at.top,
+                        super::selection::DialogTexts { child: layer },
+                    )),
             ),
     )
     .with_priority(PRIORITY)

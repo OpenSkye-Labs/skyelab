@@ -80,10 +80,23 @@ mod macos {
             fn hit(&self, _point: NSPoint) -> *mut AnyObject {
                 answer()
             }
+
+            // GPUI's focused node, or nil while the view reports none.
+            #[unsafe(method(accessibilityFocusedUIElement))]
+            fn focused(&self) -> *mut AnyObject {
+                if VIEW_HAS_FOCUS.get() { answer() } else { std::ptr::null_mut() }
+            }
         }
     );
 
     thread_local!(static ANSWER: Retained<NSObject> = NSObject::new());
+    thread_local!(static VIEW_HAS_FOCUS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) });
+
+    /// The window's focused element, as AppKit asks it for the app's `AXFocusedUIElement`.
+    fn focus_of(window: &NSWindow) -> *mut AnyObject {
+        // SAFETY: `accessibilityFocusedUIElement` on a window, on the main thread; the answer is +0.
+        unsafe { msg_send![window, accessibilityFocusedUIElement] }
+    }
 
     fn answer() -> *mut AnyObject {
         ANSWER.with(|a| Retained::as_ptr(a) as *mut AnyObject)
@@ -193,6 +206,11 @@ mod macos {
         .expect("the thread ran");
         assert!(!off_main, "off the main thread nothing is patched");
         assert_ne!(asked(&gpui), answer(), "not patched yet");
+        assert_ne!(
+            focus_of(&gpui),
+            answer(),
+            "AppKit's window doesn't ask its view (#125)"
+        );
 
         // GPUI's window class: patched once, and the window answers with its content view's answer.
         assert!(
@@ -200,6 +218,23 @@ mod macos {
             "GPUIWindow gets the method"
         );
         assert_eq!(asked(&gpui), answer(), "the content view answers");
+        assert_eq!(
+            focus_of(&gpui),
+            answer(),
+            "the content view names the focused element"
+        );
+        VIEW_HAS_FOCUS.set(false);
+        assert_ne!(
+            focus_of(&gpui),
+            answer(),
+            "no focus in the view: AppKit's answer"
+        );
+        VIEW_HAS_FOCUS.set(true);
+        assert_ne!(
+            focus_of(&plain),
+            answer(),
+            "NSWindow keeps AppKit's focus answer"
+        );
         assert!(
             !skyelab_ax_sys::forward_hit_tests(&gpui_handle),
             "a second call adds nothing"
@@ -247,6 +282,11 @@ mod macos {
         // Without a content view the forwarder answers nil.
         gpui.setContentView(None);
         assert!(asked(&gpui).is_null(), "no content view, no answer");
+        assert_ne!(
+            focus_of(&gpui),
+            answer(),
+            "no content view: AppKit's focus answer"
+        );
 
         drop((plain, panel, second, gpanel));
         println!("hit_test: passed");
