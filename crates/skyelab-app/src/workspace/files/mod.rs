@@ -34,6 +34,8 @@ mod tree_filter_test;
 #[cfg(test)]
 mod tree_header_a11y_test;
 #[cfg(test)]
+mod tree_menu_place_test;
+#[cfg(test)]
 mod tree_menu_test;
 mod tree_model;
 #[cfg(test)]

@@ -150,16 +150,10 @@ impl FileTreePanel {
     ) {
         let Some(ix) = self.selected_ix() else { return };
         let path = self.rows[ix].path.clone();
-        let at = self
-            .scroll
-            .0
-            .borrow()
-            .base_handle
-            .bounds_for_item(ix)
-            .map_or_else(
-                || self.scroll.0.borrow().base_handle.bounds().origin,
-                |b| b.origin + gpui::point(px(24.), ROW),
-            );
+        // Under the row: the list's top, its scroll and the row's place (rows are all ROW high, after 4 px padding).
+        let list = self.scroll.0.borrow().base_handle.clone();
+        let top = list.bounds().origin + gpui::point(px(24.), list.offset().y + px(4.));
+        let at = top + gpui::point(px(0.), ROW * (ix + 1) as f32);
         self.open_row_menu(&path, at, window, cx);
     }
 
