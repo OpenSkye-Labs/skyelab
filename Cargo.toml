@@ -95,6 +95,9 @@ gpui-webview = "0.11.0"
 wry = { package = "lb-wry", version = "0.53.3" }
 # The WKWebView snapshot (skyelab-webkit-sys); same majors as lb-wry, so one copy in the tree.
 # The WebKit inspector's private `detach` (skyelab-webkit-sys), same objc2 as objc2-web-kit.
+sys-locale = "0.3.2"
+# A window handle's AppKit view, for skyelab-ax-sys; the version GPUI already pulls in.
+raw-window-handle = "0.6.2"
 objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-app-kit", "block2", "WKWebView", "WKSnapshotConfiguration"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSError", "NSString"] }
@@ -141,6 +144,7 @@ skyelab-core = { path = "crates/skyelab-core" }
 skyelab-browser = { path = "crates/skyelab-browser" }
 skyelab-webkit-sys = { path = "crates/skyelab-webkit-sys" }
 skyelab-speech-sys = { path = "crates/skyelab-speech-sys" }
+skyelab-ax-sys = { path = "crates/skyelab-ax-sys" }
 skyelab-pipe-sys = { path = "crates/skyelab-pipe-sys" }
 skyelab-net-sys = { path = "crates/skyelab-net-sys" }
 skyelab-webview2-sys = { path = "crates/skyelab-webview2-sys" }
