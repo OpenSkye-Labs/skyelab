@@ -106,3 +106,27 @@ fn every_settings_section_key_is_on_the_allowlist() {
         );
     }
 }
+
+#[test]
+fn commit_and_push_count_both_when_it_works_and_the_commit_when_it_fails() {
+    use skyelab_core::analytics::GitAction::{Commit, Push};
+    let dir = begin(Some(true), Some(Sink::Log));
+    analytics::track_git(&[Commit, Push], None);
+    analytics::track_git(
+        &[Commit, Push],
+        Some(&anyhow::anyhow!("remote: Permission denied (403)")),
+    );
+    let got: Vec<_> = lines(&dir)
+        .into_iter()
+        .skip(1)
+        .map(|l| (l["event"].clone(), l["properties"]["failure"].clone()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("git_commit".into(), serde_json::Value::Null),
+            ("git_push".into(), serde_json::Value::Null),
+            ("git_commit".into(), "auth".into()),
+        ]
+    );
+}

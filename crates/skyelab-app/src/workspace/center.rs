@@ -138,6 +138,12 @@ impl Workspace {
     pub(super) fn show(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings(window, cx); // going to a page (a thread link in Settings) leaves the modal
         if page != self.page {
+            if let Page::Github(kind) = &page {
+                crate::analytics::open_page(match kind {
+                    super::gh_pages::Kind::Prs => skyelab_core::analytics::Page::PullRequests,
+                    super::gh_pages::Kind::Issues => skyelab_core::analytics::Page::Issues,
+                });
+            }
             self.back.push(std::mem::replace(&mut self.page, page));
             self.forward.clear();
         }

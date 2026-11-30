@@ -107,6 +107,42 @@ pub(crate) fn track(event: Event) {
     }
 }
 
+/// Tracks the user opening `page`.
+pub(crate) fn open_page(page: skyelab_core::analytics::Page) {
+    track(Event::PageOpened(page));
+}
+
+/// Tracks a git or GitHub action's result; a run of several (Commit & push) that failed counts against the first.
+pub(crate) fn track_git(actions: &[core::GitAction], error: Option<&anyhow::Error>) {
+    let failure = error.map(|e| core::git_failure(&format!("{e:#}")));
+    let counted = if failure.is_some() {
+        &actions[..actions.len().min(1)]
+    } else {
+        actions
+    };
+    for action in counted {
+        track(Event::Git {
+            action: *action,
+            failure,
+        });
+    }
+}
+
+/// Runs a one-shot generation and tracks its kind, whether it worked and how long it took (never its text).
+pub(crate) fn timed<T, E>(
+    kind: core::Generation,
+    run: impl FnOnce() -> Result<T, E>,
+) -> Result<T, E> {
+    let start = std::time::Instant::now();
+    let result = run();
+    track(Event::Generated {
+        kind,
+        ok: result.is_ok(),
+        duration_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
+    });
+    result
+}
+
 /// The accounts added and folders bound by a saved edit of accounts.toml.
 pub(crate) fn track_accounts(
     before: &skyelab_core::AccountsConfig,

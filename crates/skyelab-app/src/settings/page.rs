@@ -162,6 +162,7 @@ impl Settings {
     /// Shows `section` (a nav click, a deep link, or the modal opening).
     pub fn show(&mut self, section: Section, _: &mut Window, cx: &mut Context<Self>) {
         if self.section != section {
+            crate::analytics::open_page(skyelab_core::analytics::Page::Settings(section.key()));
             self.section = section;
             self.body_scroll.reset();
             self.error = self.locked.clone();

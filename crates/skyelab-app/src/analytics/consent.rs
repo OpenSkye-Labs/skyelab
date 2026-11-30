@@ -43,10 +43,8 @@ pub(crate) fn install(settings: Option<PathBuf>, cx: &mut App) {
         answer,
         asked: false,
     });
-    cx.on_app_quit(|cx| {
-        cx.background_spawn(async { super::flush(super::QUIT_LIMIT) })
-    })
-    .detach();
+    cx.on_app_quit(|cx| cx.background_spawn(async { super::flush(super::QUIT_LIMIT) }))
+        .detach();
 }
 
 /// Whether the user said yes.
