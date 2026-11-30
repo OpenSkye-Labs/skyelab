@@ -3,7 +3,7 @@
 //! sends the token (read from SkyeLab's private data dir, never from the command line), then pipes MCP lines both
 //! ways. Whatever stops it from connecting, it answers MCP itself with the reason, so the app shows why.
 
-use super::outside_conn::GONE as REVOKED;
+use super::outside::GONE as REVOKED;
 use super::proxy::pump;
 use super::server::{ENDPOINT, MAX_LINE, PROTOCOL_VERSIONS};
 use super::{outside, transport};
@@ -52,70 +52,93 @@ pub fn run(
     input: impl Read + Send + 'static,
     output: impl Write,
 ) -> Result<()> {
-    match connect(runs, data, client) {
-        Ok((stream, None)) => pump(stream, CLOSED, input, output),
-        Ok((stream, Some(why))) => {
-            drop(stream);
-            serve_alone(why, input, output)
-        }
+    let id = client
+        .filter(|id| clients::valid_id(id))
+        .ok_or_else(|| format!("This MCP server has no valid --client. {FIX}"));
+    match id.and_then(|id| connect(runs, data, id).map_err(|r| r.message())) {
+        Ok(stream) => pump(stream, CLOSED, input, output),
         Err(why) => serve_alone(why, input, output),
     }
 }
 
-/// A live connection, with a reason when it can't serve calls (refused at the handshake).
-type Connected = (transport::Conn, Option<String>);
+/// Why a connection to SkyeLab couldn't serve calls.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// The client's token file is gone or isn't one.
+    NoToken,
+    NotRunning,
+    /// SkyeLab doesn't know the client (revoked, denied).
+    Gone,
+    /// The client has too many connections open.
+    Busy,
+    /// Something at SkyeLab's address couldn't prove it is SkyeLab.
+    Impostor,
+    /// No system randomness for the nonce.
+    Nonce(String),
+}
 
-fn connect(runs: &Path, data: &Path, client: Option<&str>) -> Result<Connected, String> {
-    let id = client
-        .filter(|id| clients::valid_id(id))
-        .ok_or_else(|| format!("This MCP server has no valid --client. {FIX}"))?;
+impl Refusal {
+    pub(crate) fn message(&self) -> String {
+        match self {
+            Refusal::NoToken => format!(
+                "SkyeLab has no token for this app (its token file is gone: revoked, or made on another machine). {FIX}"
+            ),
+            Refusal::NotRunning => NOT_RUNNING.into(),
+            Refusal::Gone => REVOKED.into(),
+            Refusal::Busy => "This app has too many connections to SkyeLab open; close one.".into(),
+            Refusal::Impostor => {
+                "A process at SkyeLab's address couldn't prove it is SkyeLab; nothing was sent to it.".into()
+            }
+            Refusal::Nonce(e) => e.clone(),
+        }
+    }
+}
+
+/// Connects client `id` (a valid id) to the SkyeLab running under `runs`, its token read under `data`: a connection
+/// that answered `ok` or `waiting`.
+pub(crate) fn connect(runs: &Path, data: &Path, id: &str) -> Result<transport::Conn, Refusal> {
     let token_file = clients::token_path(data, id);
-    let token = clients::read_token(&token_file).map_err(|_| {
-        format!("SkyeLab has no token for this app (its token file is gone: revoked, or made on another machine). {FIX}")
-    })?;
+    let token = clients::read_token(&token_file).map_err(|_| Refusal::NoToken)?;
     let owner = Owner::of(&token_file);
     let mut last = None;
     for socket in candidates(runs, &owner) {
         match handshake(&socket, id, &token) {
-            Ok(done) => return Ok(done),
-            Err(e) => last = Some(e),
+            Ok(stream) => return Ok(stream),
+            // Past the proof this was our SkyeLab: its answer stands.
+            Err((why, true)) => return Err(why),
+            Err((why, false)) => last = Some(why),
         }
     }
-    Err(last.unwrap_or_else(|| NOT_RUNNING.into()))
+    Err(last.unwrap_or(Refusal::NotRunning))
 }
 
-/// Proof, then the token, then the status line.
-fn handshake(socket: &Path, id: &str, token: &str) -> Result<Connected, String> {
-    let fail = |_: std::io::Error| NOT_RUNNING.to_owned();
+/// Proof, then the token, then the status line. An error says whether the server had proved it is ours.
+fn handshake(socket: &Path, id: &str, token: &str) -> Result<transport::Conn, (Refusal, bool)> {
+    let fail = |_: std::io::Error| (Refusal::NotRunning, false);
     let stream = transport::connect(socket).map_err(fail)?;
     let _ = stream.set_read_timeout(Some(REPLY_TIMEOUT));
     let mut writer = stream.try_clone().map_err(fail)?;
     let mut reader = BufReader::new(stream.try_clone().map_err(fail)?);
-    let nonce = clients::nonce().map_err(|e| format!("{e:#}"))?;
+    let nonce = clients::nonce().map_err(|e| (Refusal::Nonce(format!("{e:#}")), true))?;
     writeln!(writer, "outside {id} {nonce}").map_err(fail)?;
-    let line = reply(&mut reader).ok_or_else(|| NOT_RUNNING.to_owned())?;
+    let line = reply(&mut reader).ok_or((Refusal::NotRunning, false))?;
     if line == "unknown" {
         // Not authenticated yet: another candidate may be our SkyeLab.
-        return Err(REVOKED.into());
+        return Err((Refusal::Gone, false));
     }
     let proof = line.strip_prefix("proof ").unwrap_or_default();
     // A server that can't prove it keeps our hash is not our SkyeLab: it never sees the token.
     if !clients::same(proof, &clients::proof(&clients::hash(token), &nonce)) {
-        return Err(
-            "A process at SkyeLab's address couldn't prove it is SkyeLab; nothing was sent to it."
-                .into(),
-        );
+        return Err((Refusal::Impostor, false));
     }
-    writeln!(writer, "{token}").map_err(fail)?;
-    let status = reply(&mut reader).ok_or_else(|| NOT_RUNNING.to_owned())?;
+    let done = |why| (why, true);
+    writeln!(writer, "{token}").map_err(|_| done(Refusal::NotRunning))?;
+    let status = reply(&mut reader).ok_or(done(Refusal::NotRunning))?;
     let _ = stream.set_read_timeout(None);
     match status.as_str() {
-        "ok" | "waiting" => Ok((stream, None)),
-        "busy" => Ok((
-            stream,
-            Some("This app has too many connections to SkyeLab open; close one.".into()),
-        )),
-        _ => Ok((stream, Some(REVOKED.into()))),
+        "ok" | "waiting" => Ok(stream),
+        "busy" => Err(done(Refusal::Busy)),
+        _ => Err(done(Refusal::Gone)),
     }
 }
 
