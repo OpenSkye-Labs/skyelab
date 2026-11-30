@@ -299,7 +299,10 @@ impl Sidebar {
                     self.fold_head(&shelf.title, shelf.items.len(), open, cx),
                 )
             }
-            Entry::ShelfRow(k, i) => (2., self.row(&self.shelves[k].items[i], false, now, window, theme)),
+            Entry::ShelfRow(k, i) => (
+                2.,
+                self.row(&self.shelves[k].items[i], false, now, window, theme),
+            ),
             Entry::ShelfMore(k) => {
                 let more = (self.shelves[k].items.len() - self.shelf_shown(&self.shelves[k]))
                     .min(SETTLED_PAGE);

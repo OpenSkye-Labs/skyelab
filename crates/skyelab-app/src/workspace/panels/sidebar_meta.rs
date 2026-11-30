@@ -9,7 +9,12 @@ pub(super) fn meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
     let size = ui::META.to_pixels(window.rem_size());
     window
         .text_system()
-        .shape_line(text.to_owned().into(), size, &[style.to_run(text.len())], None)
+        .shape_line(
+            text.to_owned().into(),
+            size,
+            &[style.to_run(text.len())],
+            None,
+        )
         .width
         + gpui::px(1.)
 }
@@ -24,4 +29,3 @@ pub(super) fn shares_line(el: gpui::Div, width: gpui::Pixels) -> gpui::Div {
         .min_w_0()
         .max_w(width)
 }
-

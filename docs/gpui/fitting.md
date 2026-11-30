@@ -124,7 +124,8 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 - **Tabs shrink to a floor before a strip scrolls one out of sight** (#104): a tab's floor is the narrower of its own
   title and 40 px of it, plus its padding and borders (a floor wider than the tab widens it). The title's own width
   comes from a second copy laid out alone (`layout_as_root` at `AvailableSpace::min_size()`) inside the tab's text
-  style; outside it, the measure was a pixel off. Empty space after the tabs gives way first (`flex_shrink(100.)`).
+  style; outside it, the measure was a pixel off. Above the floor, tabs split a crowded strip evenly, each capped at
+  that width (the meta line's rule below): with shrink weights a long terminal title cut "Changes" to "Chan…".
 - **A text that is itself a flex item never ellipsizes**: its automatic minimum is its min-content width, which GPUI
   measures uncut, so a shrinking box only clips it ("Chang"). Put it in a box that can shrink
   (`div().min_w_0().overflow_hidden()`), and test the drawn text, not the box (a tab's box shrank while its title
