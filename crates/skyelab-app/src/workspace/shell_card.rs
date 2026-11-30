@@ -250,3 +250,21 @@ pub(super) fn call_status(items: &[Item], tool: &ToolItem, live: bool) -> String
         None => "interrupted".into(),
     }
 }
+
+/// Whether `tool` is an ExitPlanMode call whose plan asks in its turn after it: the plan card is its row, so the call
+/// draws none (no raw name or escaped plan, no "running" while it waits, no error once the turn is stopped).
+pub(super) fn plan_call(items: &[Item], tool: &ToolItem) -> bool {
+    if tool.name != skyelab_agent::PLAN_TOOL {
+        return false;
+    }
+    let Some(at) = items
+        .iter()
+        .position(|i| matches!(i, Item::Tool(t) if t.id == tool.id))
+    else {
+        return false;
+    };
+    items[at + 1..]
+        .iter()
+        .take_while(|i| !matches!(i, Item::Prompt(_)))
+        .any(|i| matches!(i, Item::Approval(a) if a.tool == skyelab_agent::PLAN_TOOL))
+}

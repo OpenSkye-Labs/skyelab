@@ -302,7 +302,7 @@ impl Render for ThreadView {
                     .filter(|_| (self.starting || self.turn_running()) && self.is_live())
                     .or_else(|| {
                         self.turn_started_ms
-                            .filter(|_| self.turn_running())
+                            .filter(|_| self.turn_running() && !self.asks_user())
                             .map(|at| format!("Working for {}", ui::elapsed(ui::now_ms() - at)))
                     }),
                 None,

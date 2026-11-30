@@ -275,6 +275,9 @@ fn render_row<V: ItemsView>(
             tight(tool_cards::render_thinking(this, id, text, false, cx))
         }
         Item::Todo(todos) => column(tool_cards::render_todo(todos, cx)),
+        Item::Tool(tool) if super::shell_card::plan_call(this.items(), tool) => {
+            div().into_any_element()
+        }
         Item::Tool(tool) if tool_cards::is_shell(&tool.name) => {
             tight(super::shell_card::render_bash(this, tool, cx))
         }

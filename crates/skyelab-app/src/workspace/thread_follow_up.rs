@@ -146,6 +146,7 @@ impl ThreadView {
                     // The turn ended before this got there, so it started a new one (a steer too): time that one.
                     if idle {
                         this.turn_started_ms = Some(crate::ui::now_ms());
+                        this.asked_ms = None;
                         this.tick_while_working(cx);
                     }
                     this.saved(left, cx)

@@ -7,7 +7,6 @@ use super::thread_items::ItemsView;
 use super::thread_model::ApprovalItem;
 use super::tool_cards::slot;
 use crate::ui;
-use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -362,26 +361,81 @@ pub(super) fn render_plan<V: ItemsView>(
                         .size_4()
                         .text_color(theme.muted_foreground),
                 )
-                .child("Proposed plan"),
+                .child("Proposed plan")
+                // Like the other asks: it waits on the user, nothing runs.
+                .when(answerable, |d| {
+                    d.child(
+                        div()
+                            .debug_selector(|| "plan-waiting".into())
+                            .font_weight(FontWeight::NORMAL)
+                            .text_size(ui::META)
+                            .text_color(ui::ink(theme, theme.warning))
+                            .child("Waiting for approval"),
+                    )
+                }),
         )
-        .child(
-            div()
-                .id(SharedString::from(format!("plan-{}", a.id)))
-                .max_h(px(416.))
-                .overflow_y_scroll()
-                .a11y_scroll_area()
-                .text_size(ui::BODY)
-                .child(super::timeline_text::markdown(
-                    SharedString::from(format!("plan-md-{}", a.id)),
-                    ("Plan", &plan),
-                    false,
-                    this.files_root(),
-                    None,
-                    window,
-                    cx,
-                )),
-        )
+        .child(plan_body(this, a, &plan, window, cx))
         .children(actions)
+        .into_any_element()
+}
+
+/// The plan as markdown. A long one (T3's rule: over 20 lines or 900 characters) shows a capped preview with a fade
+/// and Expand plan; open, it shows whole with Collapse plan. A short one always shows whole.
+fn plan_body<V: ItemsView>(
+    this: &V,
+    a: &ApprovalItem,
+    plan: &str,
+    window: &mut Window,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    let long = plan.len() > 900 || plan.lines().count() > 20;
+    let key = format!("plan-expand:{}", a.id);
+    let cut = long && !this.is_expanded(&key);
+    let md = super::timeline_text::markdown(
+        SharedString::from(format!("plan-md-{}", a.id)),
+        ("Plan", plan),
+        false,
+        this.files_root(),
+        None,
+        window,
+        cx,
+    );
+    let theme = cx.theme();
+    let body = div()
+        .id(SharedString::from(format!("plan-{}", a.id)))
+        .relative()
+        .text_size(ui::BODY)
+        .when(cut, |d| d.max_h(px(416.)).overflow_hidden())
+        .child(md)
+        .when(cut, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(96.))
+                    .bg(gpui::linear_gradient(
+                        180.,
+                        gpui::linear_color_stop(theme.popover.opacity(0.), 0.),
+                        gpui::linear_color_stop(theme.popover.opacity(0.95), 1.),
+                    )),
+            )
+        });
+    let toggle = long.then(|| {
+        h_flex().justify_center().child(
+            Button::new(SharedString::from(format!("plan-expand-{}", a.id)))
+                .debug_selector(|| "plan-expand".into())
+                .xsmall()
+                .outline()
+                .label(if cut { "Expand plan" } else { "Collapse plan" })
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&key, cx))),
+        )
+    });
+    v_flex()
+        .gap_2()
+        .child(body)
+        .children(toggle)
         .into_any_element()
 }
 

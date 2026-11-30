@@ -130,6 +130,29 @@ pub(super) fn waiting_ask(v: &ThreadView) -> Option<Ask> {
     })
 }
 
+impl ThreadView {
+    /// The agent waits on the user's answer, so nothing runs: no "Working for" line.
+    pub(super) fn asks_user(&self) -> bool {
+        waiting_ask(self).is_some()
+    }
+
+    /// Leaves a wait on the user out of the turn's "Working for": while an ask waits the time stands, and once it is
+    /// answered the turn's start moves forward by the wait.
+    pub(super) fn pause_while_asked(&mut self) {
+        let now = crate::ui::now_ms();
+        match (self.asks_user(), self.asked_ms) {
+            (true, None) => self.asked_ms = Some(now),
+            (false, Some(at)) => {
+                self.asked_ms = None;
+                if let Some(start) = &mut self.turn_started_ms {
+                    *start += now - at;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// What a sidebar row shows of an open view. The sidebar is rebuilt when this changes, not on every notify (a streamed
 /// delta or a keystroke notifies the view too).
 #[derive(Clone, PartialEq)]
