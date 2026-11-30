@@ -87,6 +87,13 @@ fn summary_text<V: ItemsView>(this: &V, a: &ApprovalItem) -> String {
     }
 }
 
+/// What a pending card draws in mono for a plain command (one [`detail`] shows without its JSON): the whole command
+/// as sent, lines kept, so nothing past the one-line summary's clip goes unseen. `None` for anything else.
+pub(super) fn command_title(a: &ApprovalItem) -> Option<String> {
+    matches!(detail(a, 0), Detail::Note(_) | Detail::Nothing)
+        .then(|| a.raw["command"].as_str().map(str::to_owned))?
+}
+
 /// A permission request, T3's pending-approval row: what the tool wants to do in mono, then the answers. Once
 /// decided it shrinks to one line saying what was decided.
 pub(super) fn render_approval<V: ItemsView>(
@@ -274,9 +281,10 @@ pub(super) fn render_approval<V: ItemsView>(
         )
         .child(
             div()
+                .debug_selector(|| "approval-command".into())
                 .font_family(theme.mono_font_family.clone())
                 .text_size(ui::BODY)
-                .child(shown_summary),
+                .child(command_title(a).unwrap_or(shown_summary)),
         )
         .children(shown)
         .child(actions)

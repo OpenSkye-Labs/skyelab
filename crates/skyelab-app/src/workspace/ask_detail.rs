@@ -73,8 +73,12 @@ pub(super) fn detail(a: &ApprovalItem, limit: usize) -> Detail {
             k.as_str(),
             "command" | "description" | "timeout" | "run_in_background"
         )
-    }) && fields.get("command").and_then(|c| c.as_str()) == Some(a.summary.as_str())
-        && !hides(&a.summary, false)
+        // The summary is the command clipped to one line (`skyelab_agent::summary`), so the card draws the whole
+        // command ([`super::ask_approval::command_title`]); newlines and tabs show as lines and space there.
+    }) && fields
+        .get("command")
+        .and_then(Value::as_str)
+        .is_some_and(|c| a.summary == skyelab_agent::summary(&a.raw) && !hides(c, true))
         && timeout.is_none_or(|t| t.is_some())
         && background.is_none_or(|b| b.is_some());
     if !plain {
