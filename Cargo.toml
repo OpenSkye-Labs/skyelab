@@ -120,7 +120,7 @@ webview2-com = "0.38.2"
 windows = "0.61.3"
 # Linux browser screenshots: the exact webkit2gtk (and its cairo-rs) lb-wry pins, so the snapshot's types match.
 webkit2gtk = "=2.0.1"
-cairo-rs = { version = "0.18.5", features = ["png"] }
+cairo-rs = { version = "0.22.11", features = ["png"] }
 # Project file walk and content search (ripgrep's crates, no external binary).
 ignore = "0.4.35"
 # Live folder watching (Changes, change counts, the branch chip): FSEvents / inotify / ReadDirectoryChangesW.
