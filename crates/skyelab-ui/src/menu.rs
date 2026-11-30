@@ -487,12 +487,18 @@ impl PopupMenu {
         up.is_some_and(|p| p.read(cx).chain_has_focus(window, cx))
     }
 
-    /// Whether `at` falls on this menu, an open submenu, or a parent menu.
+    /// Whether `at` falls on this menu, an open submenu, or a parent menu. Runs while this menu is being updated, so
+    /// it never reads this menu's own entity: down from here, then only the parents' own bounds on the way up (#65).
     pub(super) fn chain_contains(&self, at: gpui::Point<Pixels>, cx: &App) -> bool {
-        match self.parent.as_ref().and_then(|p| p.upgrade()) {
-            Some(parent) => parent.read(cx).chain_contains(at, cx),
-            None => self.contains_down(at, cx),
-        }
+        self.contains_down(at, cx) || self.parents_contain(at, cx)
+    }
+
+    fn parents_contain(&self, at: gpui::Point<Pixels>, cx: &App) -> bool {
+        let up = self.parent.as_ref().and_then(|p| p.upgrade());
+        up.is_some_and(|p| {
+            let p = p.read(cx);
+            p.bounds.contains(&at) || p.parents_contain(at, cx)
+        })
     }
 
     fn contains_down(&self, at: gpui::Point<Pixels>, cx: &App) -> bool {

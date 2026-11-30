@@ -330,10 +330,10 @@ impl Workspace {
     /// Opens the shown thread's folder (its worktree, if it has one), else the project's, in the user's editor
     /// (`pick`, saved to settings first, else the configured one).
     fn open_editor(&mut self, pick: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_remote() {
+        if self.is_remote() || self.shows_remote_thread() {
             return; // the folder is on another machine
         }
-        let dir = match self.current_thread() {
+        let dir = match self.launch_thread(cx) {
             Some(v) => v.read(cx).cwd.clone(),
             None => match &self.project {
                 Some(p) => p.path.clone(),

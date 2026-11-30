@@ -42,6 +42,8 @@ gpui-component moves to the official `gpui` crate; then we move with it.
   "already being updated". Run the callback before or after the update, draw that part as a `RenderOnce`, or let
   each entity change only itself (the child menu closes itself, then tells its parent). Test the callback that
   touches the owner; it came up in the menus, the dock and the text input (stages 3, 5b, 6c-1).
+  Walks over a parent/child chain count too: a handler on a middle menu that walked up to the root and back down
+  read itself (#65, a click in a third-level menu); walk down from `self`, and up through the parents only.
 - An entity lives while anything holds a strong `Entity` to it (another view, a test, a task), so dropping your own
   handle doesn't run its `Drop`. A resource that must end when the user leaves it (a remote machine's forwarded ports
   and their listeners) is released explicitly at that point (`switch_environment` calls `drop_forwards`), not only

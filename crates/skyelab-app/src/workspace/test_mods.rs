@@ -459,6 +459,8 @@ mod stop_after_interrupt_test;
 #[cfg(all(test, unix))]
 mod status_follows_draft_test;
 #[cfg(all(test, unix))]
+mod terminal_follows_thread_test;
+#[cfg(all(test, unix))]
 mod add_project_bound_recent_test;
 #[cfg(test)]
 mod sidebar_preview_test;

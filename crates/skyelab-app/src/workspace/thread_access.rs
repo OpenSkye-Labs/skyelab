@@ -28,6 +28,14 @@ impl ThreadView {
         cx.notify();
     }
 
+    /// The account a launch for this thread runs under: the thread's own, or a draft's folder's when it was opened.
+    pub(in crate::workspace) fn launch_account(&self) -> Option<String> {
+        match &self.thread {
+            Some(t) => Some(t.account_id.clone()),
+            None => self.folder_account.as_ref().map(|a| a.id.clone()),
+        }
+    }
+
     /// A PR was opened from this thread (already stored on its row).
     pub fn set_pr_url(&mut self, url: Option<String>, cx: &mut Context<Self>) {
         if let Some(t) = self.thread.as_mut() {
