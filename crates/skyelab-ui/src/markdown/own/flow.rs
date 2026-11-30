@@ -201,6 +201,10 @@ impl Element for Flow {
                     style.white_space = WhiteSpace::Nowrap;
                     let at = bounds.origin + *origin + point(side, Pixels::ZERO);
                     let mut element = Text::new(text.clone(), runs.clone())
+                        .link_id(SharedString::from(format!(
+                            "own-links-{item}-{}",
+                            range.start
+                        )))
                         .links(
                             slice(&t.links, range.start, range.end),
                             self.on_link.clone(),

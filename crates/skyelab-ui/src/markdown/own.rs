@@ -10,6 +10,7 @@ pub mod fade;
 mod flow;
 mod flow_layout;
 mod image;
+mod link_nodes;
 mod list;
 mod paragraph;
 mod select;

@@ -309,6 +309,7 @@ impl Draw<'_> {
         }
         let marks = self.leaf_marks(key, text.len());
         Text::new(text.into(), faded(runs, self.leaf_fades(key)))
+            .link_id(self.leaf_id("own-links", "own-links-html", key))
             .links(links, self.hooks.on_link.clone())
             .backgrounds(marks)
             .pick(self.pick(super::select::leaf_key(key, p), 0))
