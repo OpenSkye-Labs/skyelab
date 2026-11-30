@@ -85,3 +85,10 @@ fn names_that_share_a_start_stay_distinguishable(cx: &mut TestAppContext) {
     assert_eq!(last, "folder", "LAST_FOLDER_CUT: {head:?} {last:?}");
     assert!(head.starts_with("src"), "FIRST_FOLDER_CUT: {head:?}");
 }
+
+/// Row keys and tooltips use git's `/` on every OS: a folder's path is built with `join`, `\` on Windows.
+#[test]
+fn a_folder_path_reads_with_slashes() {
+    let built = std::path::Path::new("src").join("deep").join("folder");
+    assert_eq!(super::changes_tree::slash_path(&built), "src/deep/folder");
+}

@@ -8,7 +8,7 @@ use crate::ui::Checkbox;
 use crate::ui::SkyeIcon;
 use crate::ui::{Icon, h_flex};
 use crate::workspace::changes_model::{LineKind, Row};
-use crate::workspace::changes_tree::{SplitRow, TreeRow};
+use crate::workspace::changes_tree::{SplitRow, TreeRow, slash_path};
 use gpui::{AnyElement, App, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
 use skyelab_git::ChangeKind;
 use std::ops::Range;
@@ -270,7 +270,7 @@ impl ChangesView {
                         path, label, open, ..
                     } => {
                         let path = path.clone();
-                        let tip = SharedString::from(path.display().to_string());
+                        let tip = SharedString::from(slash_path(&path));
                         row.role(gpui::accesskit::Role::Button)
                             .aria_label(label.clone())
                             .aria_expanded(*open)
@@ -311,7 +311,7 @@ impl ChangesView {
                                     move |this, _, _, cx| this.toggle_tick(path.clone(), cx)
                                 }))
                         });
-                        let tip = SharedString::from(f.path.display().to_string());
+                        let tip = SharedString::from(slash_path(&f.path));
                         row.role(gpui::accesskit::Role::Button)
                             .aria_label(label.clone())
                             .aria_selected(active)
@@ -343,9 +343,9 @@ fn folder_label(path: &std::path::Path, label: &str) -> impl IntoElement {
         None => (None, label),
     };
     two_part(
-        format!("dir-head:{}", path.display()),
+        format!("dir-head:{}", slash_path(path)),
         head,
-        format!("dir:{}", path.display()),
+        format!("dir:{}", slash_path(path)),
         last,
     )
 }
@@ -361,9 +361,9 @@ fn file_label(path: &std::path::Path, label: &str) -> impl IntoElement {
         None => (None, label),
     };
     two_part(
-        format!("file-stem:{}", path.display()),
+        format!("file-stem:{}", slash_path(path)),
         head,
-        format!("file:{}", path.display()),
+        format!("file:{}", slash_path(path)),
         tail,
     )
 }
