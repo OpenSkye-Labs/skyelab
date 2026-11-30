@@ -17,11 +17,9 @@ impl Workspace {
         self.notices.push(text.clone().into());
         let ws = cx.entity().downgrade();
         let undo = std::rc::Rc::new(undo);
-        let note = Toast::new(text)
-            .action("Undo", move |window, cx| {
-                let _ = ws.update(cx, |ws, cx| undo(ws, window, cx));
-            })
-            .autohide(true);
+        let note = Toast::new(text).action("Undo", move |window, cx| {
+            let _ = ws.update(cx, |ws, cx| undo(ws, window, cx));
+        });
         crate::ui::toast::push(window, note, cx);
     }
 

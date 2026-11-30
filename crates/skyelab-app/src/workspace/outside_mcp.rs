@@ -158,14 +158,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Result<String, String> {
         let live = self.outside_live(cx)?;
-        if !self
-            .saved_config(cx)
-            .accounts
-            .iter()
-            .any(|a| a.id == account)
-        {
-            return Err(format!("there is no account '{account}'"));
-        }
+        clients::check_account(&self.saved_config(cx), kind, account)?;
         let now = crate::ui::now_ms();
         let client =
             clients::make(&live.data, name, kind, account, now).map_err(|e| format!("{e:#}"))?;

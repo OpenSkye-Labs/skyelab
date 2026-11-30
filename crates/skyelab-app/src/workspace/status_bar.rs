@@ -115,9 +115,11 @@ impl Workspace {
                     )
                     .right(
                         h_flex()
+                            .flex_shrink_0()
                             .gap_2()
                             .children(self.render_remote_status(cx))
-                            .when(!remote, |el| el.child(account)),
+                            // The account never gives way (#69): the path on the left truncates first.
+                            .when(!remote, |el| el.child(div().flex_shrink_0().child(account))),
                     ),
             )
     }

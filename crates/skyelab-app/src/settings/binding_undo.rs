@@ -42,15 +42,29 @@ impl Settings {
         };
         let name = folder_name(&binding.path);
         let view = cx.entity().downgrade();
-        let toast = ui::toast::Toast::new(format!("Removed binding for {name}")).action(
-            "Undo",
-            move |window, cx| {
+        // The toast stays only while Undo would still work (#67), judged as Undo judges it and against the file as it
+        // is now: the workspace (Add project, a handoff) binds folders without telling this page.
+        let live = {
+            let (view, binding) = (view.clone(), binding.clone());
+            move |cx: &gpui::App| {
+                view.upgrade().is_some_and(|v| {
+                    let v = v.read(cx);
+                    let now = match &v.path {
+                        Some(path) => AccountsConfig::load(path).ok(),
+                        None => Some(v.config.clone()),
+                    };
+                    now.is_some_and(|mut c| c.restore_binding(at, binding.clone()).is_ok())
+                })
+            }
+        };
+        let toast = ui::toast::Toast::new(format!("Removed binding for {name}"))
+            .action("Undo", move |window, cx| {
                 let binding = binding.clone();
                 let _ = view.update(cx, |this, cx| {
                     this.apply(|c| c.restore_binding(at, binding), window, cx);
                 });
-            },
-        );
+            })
+            .live_while(live);
         ui::toast::push(window, toast, cx);
     }
 }

@@ -55,7 +55,8 @@ bound account.
   with neither, only the tokens show. From 80% the row turns amber (red from 90%) and says to send `/compact`, which
   makes the agent summarize the conversation and free the window. The row appears once the agent has reported a
   reading. The composer footer shows the same reading as **42% context** on its right, with **· /compact** from 80%.
-- **Usage:** every account in `accounts.toml`: its name and provider, and a small bar per window it reported
+- **Usage:** every account in `accounts.toml`, the thread's own first with **This thread** under it: its whole name
+  (a long one wraps, never cut) and its provider unless the name already says it, and a small bar per window it reported
   (**5h**, **Weekly**) with the percentage used and how old that window's own reading is (**3m**). A window whose reset
   time has passed is dimmed and reads **reset**: its old percentage no longer holds. When the newest reading says the
   account is refused, the line reads **Limited · resets in 2h 14m** in the warning color until the reset; a refusal

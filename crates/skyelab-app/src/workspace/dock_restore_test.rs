@@ -32,7 +32,8 @@ fn a_layout_saved_by_main_restores_the_same_docks(cx: &mut TestAppContext) {
         .expect("one window");
 
     let (ws, cx) = open_workspace(&f, cx);
-    cx.simulate_resize(size(px(1400.), px(900.)));
+    // 40 px wider than main's window: at 1400 the 608 px thread page (#69) takes 32 px of the 520 px dock back.
+    cx.simulate_resize(size(px(1440.), px(900.)));
     cx.run_until_parked();
     ws.update_in(cx, |ws, window, cx| {
         ws.restore_layout(Some(path.clone()), Some(&layout), window, cx)
@@ -78,7 +79,8 @@ fn a_layout_saved_by_main_restores_the_same_docks(cx: &mut TestAppContext) {
         .debug_bounds("drawer-collapsed")
         .expect("the drawer's strip");
     assert_eq!(strip.origin, point(px(304.), px(839.)));
-    assert_eq!(strip.size, size(px(576.), px(30.)));
+    // Main's 576 px at 1400, plus the 40 px this window is wider.
+    assert_eq!(strip.size, size(px(616.), px(30.)));
 
     cx.dispatch_action(super::ToggleBottomPanel);
     cx.run_until_parked();

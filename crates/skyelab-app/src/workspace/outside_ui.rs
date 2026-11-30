@@ -188,19 +188,48 @@ fn close_prompt(id: &str, cx: &mut App) {
     prompt.dismissed.insert(id.to_owned());
 }
 
-/// The Connect dialog: pick the app and its one account, then copy the config it shows.
+/// The Connect dialog: pick the app and its one account, then copy the config it shows. Each row has a label, the
+/// account row lists only the accounts the chosen app runs on, and a signed-out one says so (#72).
 pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
     cx.set_global(JustConnected(None));
-    // No account is picked for the user: the one an app may use is their choice.
-    let picked = std::rc::Rc::new(std::cell::Cell::new((0usize, None::<usize>)));
+    // No account is picked for the user: the one an app may use is their choice. Kept by id, so a list filtered by
+    // another app can't move the pick onto a different account.
+    let picked = std::rc::Rc::new(std::cell::RefCell::new((0usize, None::<String>)));
     ui::open_dialog(window, cx, move |dialog, _, cx| {
-        let accounts = configured_accounts(cx);
+        let all = configured_accounts(cx);
+        let (kind_ix, account) = picked.borrow().clone();
+        let kind = Kind::ALL[kind_ix];
+        let login = crate::workspace::login_status::LoginStatus::shared(cx);
+        let login = login.read(cx);
+        let accounts: Vec<(String, String)> = all
+            .iter()
+            .filter(|a| kind.accepts(a.provider))
+            .map(|a| {
+                let signed_out = crate::workspace::login_status::Status::signed_out(login.get(a));
+                let label = if signed_out {
+                    format!("{} · Not signed in", a.label)
+                } else {
+                    a.label.clone()
+                };
+                (a.id.clone(), label)
+            })
+            .collect();
+        let account_ix = account
+            .as_ref()
+            .and_then(|id| accounts.iter().position(|(a, _)| a == id));
         let muted = cx.theme().muted_foreground;
-        let (kind_ix, account_ix) = picked.get();
         let made = cx.try_global::<JustConnected>().and_then(|j| j.0.clone());
+        let field = |id: &'static str, text: &'static str| {
+            div()
+                .debug_selector(move || id.into())
+                .text_size(ui::META)
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(muted)
+                .child(text)
+        };
         let body = match &made {
             Some((id, kind)) => snippet_body(id, *kind, cx),
-            None if accounts.is_empty() => ui::v_flex()
+            None if all.is_empty() => ui::v_flex()
                 .child(
                     div()
                         .text_color(muted)
@@ -209,37 +238,57 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                 .into_any_element(),
             None => {
                 let (set_kind, set_account) = (picked.clone(), picked.clone());
+                let account_row = if accounts.is_empty() {
+                    div()
+                        .text_color(muted)
+                        .child(format!(
+                            "No account runs {}. Add one in Settings → Accounts.",
+                            kind.label()
+                        ))
+                        .into_any_element()
+                } else {
+                    let ids: Vec<String> = accounts.iter().map(|(id, _)| id.clone()).collect();
+                    SegmentedControl::new("outside-account")
+                        .accessibility_label("Account")
+                        .items(accounts.iter().map(|(_, label)| label.clone()))
+                        .selected(account_ix)
+                        .on_click(move |ix, window, _| {
+                            set_account.borrow_mut().1 = ids.get(*ix).cloned();
+                            window.refresh();
+                        })
+                        .into_any_element()
+                };
                 ui::v_flex()
                     .gap_3()
                     .child("Which app, and the one account it may use. It reaches only projects bound to that account.")
                     .child(
-                        SegmentedControl::new("outside-kind")
-                            .accessibility_label("App")
-                            .items(Kind::ALL.iter().map(|k| k.label()))
-                            .selected(Some(kind_ix))
-                            .on_click(move |ix, window, _| {
-                                set_kind.set((*ix, set_kind.get().1));
-                                window.refresh();
-                            }),
+                        ui::v_flex()
+                            .gap_1p5()
+                            .child(field("outside-kind-label", "App"))
+                            .child(
+                                SegmentedControl::new("outside-kind")
+                                    .accessibility_label("App")
+                                    .items(Kind::ALL.iter().map(|k| k.label()))
+                                    .selected(Some(kind_ix))
+                                    .on_click(move |ix, window, _| {
+                                        // Another app runs on other accounts: the pick starts over.
+                                        *set_kind.borrow_mut() = (*ix, None);
+                                        window.refresh();
+                                    }),
+                            ),
                     )
                     .child(
-                        SegmentedControl::new("outside-account")
-                            .accessibility_label("Account")
-                            .items(accounts.iter().map(|(_, label)| label.clone()))
-                            .selected(account_ix)
-                            .on_click(move |ix, window, _| {
-                                set_account.set((set_account.get().0, Some(*ix)));
-                                window.refresh();
-                            }),
+                        ui::v_flex()
+                            .gap_1p5()
+                            .child(field("outside-account-label", "Account"))
+                            .child(account_row),
                     )
                     .into_any_element()
             }
         };
-        let chosen = account_ix
-            .and_then(|ix| accounts.get(ix))
-            .map(|(id, _)| id.clone());
+        let chosen = account_ix.map(|ix| accounts[ix].0.clone());
         let footer = match &made {
-            None if !accounts.is_empty() => ui::dialog_footer()
+            None if !all.is_empty() => ui::dialog_footer()
                 .child(ui::dialog_cancel("outside-connect-cancel"))
                 .child(
                     Button::new("outside-connect-create")
@@ -248,7 +297,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                         .label("Connect")
                         .disabled(chosen.is_none())
                         .on_click(dispatch(Box::new(ConnectOutsideApp {
-                            kind: Kind::ALL[kind_ix],
+                            kind,
                             account: chosen.unwrap_or_default(),
                         }))),
                 ),
@@ -268,15 +317,10 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
     });
 }
 
-fn configured_accounts(cx: &App) -> Vec<(String, String)> {
+fn configured_accounts(cx: &App) -> Vec<skyelab_core::Account> {
     cx.try_global::<crate::workspace::AccountsFile>()
         .and_then(|f| skyelab_core::AccountsConfig::load(&f.0).ok())
-        .map(|c| {
-            c.accounts
-                .iter()
-                .map(|a| (a.id.clone(), a.label.clone()))
-                .collect()
-        })
+        .map(|c| c.accounts)
         .unwrap_or_default()
 }
 

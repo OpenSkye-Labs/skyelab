@@ -3,7 +3,7 @@
 //! `settings.toml` keeps a client's SHA-256 token hash; the token itself is a private file in SkyeLab's data dir
 //! that only the bridge reads, so it never lands in another app's config, a command line or shell history.
 
-use crate::{Account, AccountsConfig};
+use crate::{Account, AccountsConfig, Provider};
 use anyhow::{Context as _, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -34,6 +34,16 @@ impl Kind {
             Kind::ClaudeCode => "Claude Code",
             Kind::Codex => "Codex",
             Kind::Other => "Other",
+        }
+    }
+
+    /// Whether a client for this app may use an account of `provider`: Claude Code and Codex drive their own
+    /// provider's accounts (#72); another app may use any.
+    pub fn accepts(self, provider: Provider) -> bool {
+        match self {
+            Kind::ClaudeCode => provider == Provider::Claude,
+            Kind::Codex => provider == Provider::Codex,
+            Kind::Other => true,
         }
     }
 }
@@ -234,6 +244,26 @@ pub fn remove_token(data: &Path, id: &str) {
     if valid_id(id) {
         let _ = std::fs::remove_file(token_path(data, id));
     }
+}
+
+/// The account a new client for `kind` would use: one that exists and whose provider `kind` accepts.
+pub fn check_account<'a>(
+    config: &'a AccountsConfig,
+    kind: Kind,
+    account: &str,
+) -> Result<&'a Account, String> {
+    let Some(a) = config.accounts.iter().find(|a| a.id == account) else {
+        return Err(format!("there is no account '{account}'"));
+    };
+    if !kind.accepts(a.provider) {
+        return Err(format!(
+            "{} can't use {}: it is a {} account",
+            kind.label(),
+            a.label,
+            a.provider.label()
+        ));
+    }
+    Ok(a)
 }
 
 /// The account a thread an outside client of `account` starts in `dir` runs under: the folder's own binding, and

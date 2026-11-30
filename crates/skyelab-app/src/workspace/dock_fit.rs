@@ -7,8 +7,9 @@ use super::Workspace;
 use crate::ui::dock::DockPlacement;
 use gpui::{Context, Pixels, Window, px};
 
-/// The thread page's narrowest: the composer's chips and the header still fit.
-pub(super) const MIN_CENTER: Pixels = px(360.);
+/// The thread page's narrowest: its composer card (the page less the lane's 24 px padding each side) keeps the full
+/// control row (`composer::COMPACT_BELOW`, 560), and the header keeps the account chip whole (#69). T3 keeps 640.
+pub(super) const MIN_CENTER: Pixels = px(608.);
 /// The right panel's narrowest after fitting; below that the page gets less than `MIN_CENTER`.
 const MIN_RIGHT: Pixels = px(280.);
 
