@@ -10,8 +10,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   window (`thread_window::Lists`): splices and resets reach every list, `render` draws `window`'s, and a scroll the
   view starts (send, find, a failure) moves only its owner's. Add a window's list where the window starts showing
   it and drop it in `on_window_closed`.
-- Never draw one entity's geometry-reporting element in two windows: gpui-component's input notifies whenever its
-  drawn size changes, and a canvas that notifies on a width change does the same, so two windows of different sizes
+- Never draw one entity's geometry-reporting element in two windows: an element that notifies whenever its
+  drawn size changes (a canvas that notifies on a width change, a text input measuring itself) makes two windows of different sizes
   redraw each other forever (a test hangs in `flush_effects`; the app burns a core). The owner window draws the live
   input; another draws the draft as text and takes the prompt over on click (`render_borrowed_prompt`).
 - Work that answers an outside caller (a delegated start's reply) never lives in one window's view: a

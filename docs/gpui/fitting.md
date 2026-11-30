@@ -12,8 +12,8 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 - **Whether a label fits** is `window.text_system().shape_line(text, size, &[window.text_style().to_run(len)],
   None).width` (+1 px for rounding), checked in render against the measured room; truncation alone turned
   "Downloading… 42%" into "Downlo…". Keep a short form to fall back to (`update_notice::fit`).
-- **A gpui-component `Popover` trigger can be our own `RenderOnce`** that implements `Selectable` (the popover passes
-  its open state through `selected`). A smaller clickable inside it (the pill's Retry) needs
+- **A `ui::Popover` trigger is a closure of the open state** (`.trigger(|open| ..)`), so it can be any element, our
+  own `RenderOnce` included. A smaller clickable inside it (the pill's Retry) needs
   `on_mouse_down(Left, |_, _, cx| cx.stop_propagation())`, or the press also toggles the popover.
 - **`theme.muted` can equal the sidebar's background** in light themes (the pill vanished at rest). For a control
   surface on the sidebar, wash the sidebar's own ink over it (`sidebar_foreground.opacity(0.06)`, 0.1 hovered): it

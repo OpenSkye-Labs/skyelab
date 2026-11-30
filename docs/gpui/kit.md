@@ -1,9 +1,9 @@
 # GPUI rules: SkyeLab's own UI kit
 
 Part of [docs/gpui.md](../gpui.md). SkyeLab draws every control from its own kit in `crates/skyelab-ui/src/`, which
-we design and improve ourselves. gpui-component and gpui-base are on their way out, stage by stage
-(`.agent/plans/2026-11-27-own-ui-kit.md`): when one of their pieces falls short, replace it with ours rather than
-patching around it.
+we design and improve ourselves. It replaced gpui-component, gpui-base and gpui-kit-assets stage by stage, and
+stage 8k removed them; `scripts/check-kit-crates.sh` (CI and the local gate) keeps them out of the desktop tree
+(gpui-base comes in only through gpui-webview, for the browser pane). A missing piece is built here, in the kit.
 
 ## The kit is its own crate
 
@@ -32,24 +32,22 @@ patching around it.
 - **Keyboard:** each keyboard behavior is an `actions!` action bound in the component's own key context
   (`KeyBinding::load` for `secondary-` keys), handled with `.on_action(..)`; focus goes through `FocusHandle`s
   (`track_focus`, `Focusable`) and `focus_handle.dispatch_action`. Name the context after the component
-  (`SkyeDialog`), not after a gpui-base one, which binds its own keys.
+  (`SkyeDialog`).
 - **Overlays** draw through `deferred(..).with_priority(..)` and `anchored(..)`: SkyeLab's own overlays 1–2, dialogs 50,
   popups and toasts 100. Nothing positions an overlay by hand from window coordinates it guessed.
 - **Accessibility** is part of the component: role, name, state, a Click action (accessibility.md). Register what tests
   read with `ui::TestSupportExt::test_support()` (before `track_focus`) and `ui::test_support::snapshots(window)`. An
   entry lives in the element's element state: it leaves once the element is no longer drawn and stays while a cached
   view is reused, so nothing clears it per frame (a per-frame registry would lose a reused view's entries). In a
-  normal build `.test_support()` returns the element itself. Tests whose window still draws a gpui-base or
-  gpui-component widget (parity tests, the a11y audits) read `ui::test_support::reference::snapshots`, ours plus
-  theirs, until 8j.
+  normal build `.test_support()` returns the element itself.
 - **Tests** are `#[gpui::test]` with `TestAppContext` / `VisualTestContext`. Behavior is tested through the keystroke or
   the action, never by calling the handler. A behavior a test guards is shown to fail once by breaking it (a mutation
   probe) before the test counts.
 - **Frozen records** (stage 8j): the old parity tests compare our kit with recorded reference output;
   [kit-frozen.md](kit-frozen.md).
 - **References:** GPUI's own source and examples (Apache-2.0) for how; Zed's `ui`, `workspace` and `editor` crates are
-  patterns to learn from, not to copy (GPL-3.0); T3 Code for the look (CLAUDE.md). gpui-component's source may be read
-  for behavior details; nothing is pasted from it, except the client window frame (`ui::window_border`, ported in 8j
+  patterns to learn from, not to copy (GPL-3.0); T3 Code for the look (CLAUDE.md). gpui-component's source (0.11) may be read
+  for how a piece behaved before it was ours; nothing is pasted from it, except the client window frame (`ui::window_border`, ported in 8j
   from its `window_border.rs`, Apache-2.0, credited in NOTICE.md).
 
 ## Theme (`ui/theme.rs`, `ui/theme_load.rs`, `ui/themes.rs`)
@@ -65,7 +63,7 @@ patching around it.
 ## Layout and icons (`ui/layout.rs`, `ui/icon.rs`, `ui/icons.rs`)
 
 - Rows and columns are `crate::ui::h_flex()` (centers children on the cross axis) and `ui::v_flex()` (stretches
-  them). Never import gpui-component's or gpui-base's: `kit_boundaries_test` fails on it.
+  them).
 - Icons are `ui::Icon::new(SkyeIcon::…)`: the text size and text color around it unless `.size_*()` / `.text_color()`
   say otherwise, and it never shrinks in a crowded row. Size steps: `size_3` (12 px, was `xsmall()`), `size_3p5`
   (14 px, was `small()`), `size_4`. A new glyph is an SVG in `icons/ui/` plus a line in `icons.rs`.
@@ -83,7 +81,7 @@ patching around it.
   them), and the a11y node is marked disabled. A disabled button that holds focus keeps tracking it until focus
   moves, or Tab and Shift-Tab would have nowhere to start from.
 - Its own centering and line height of 1 go first and the caller's style last, so a column card or a start-aligned
-  switch overrides them. `pressable_parity_test` checks all of this against gpui-base's headless `Button`.
+  switch overrides them. `pressable_parity_test` checks all of this against frozen records of gpui-base's headless `Button`.
 
 ## Menus and popovers (`ui/menu.rs`, `ui/menu_render.rs`, `ui/dropdown.rs`, `ui/popover.rs`)
 
@@ -109,7 +107,6 @@ patching around it.
   toggles it, a press outside or Escape closes it. `ui::HoverCard` opens after its open delay on hover and stays
   while the pointer is on the trigger or the card.
 - GPUI has no `aria_disabled`: wrap the element last with `a11y_disabled(el, disabled)` (`ui/a11y_disabled.rs`).
-- Never import gpui-component's or gpui-base's menu, popover or hover card: `kit_boundaries_test` fails on it.
 
 ## Dock (`ui/dock/`)
 
@@ -135,7 +132,6 @@ See [kit-dock.md](kit-dock.md).
 - Keys live in the `SkyeDiff` context: arrows, Page Up / Down, Home, End, select all, copy. Copy gives code alone,
   tabs as tabs.
 - Syntax is parsed in the background, each MultiEdit edit on its own, lines over 1,000 bytes not at all.
-- Never import gpui-component's `diff`: `kit_boundaries_test` fails on it.
 
 ## Motion (`ui/motion.rs`, `ui/motion_spring.rs`)
 
@@ -171,8 +167,6 @@ See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, co
 - OS notifications: GPUI keeps one response handler for the whole app, the last one registered. `ui::init` registers
   ours (`toast::init_system`), and `lib.rs` calls `ui::init`; a test reads `lib.rs` for it. Our tags start `skyelab/notification/`; a click on any other tag runs nothing, and only the newest 100 are
   remembered.
-- Never import gpui-component's or gpui-base's spinner, clipboard, status bar or notification: `kit_boundaries_test`
-  fails on it.
 
 ## Command list (`ui/command_list.rs`)
 
@@ -204,7 +198,7 @@ In [kit-selection.md](kit-selection.md).
 
 - Open one with `ui::open_dialog(window, cx, |dialog, window, cx| dialog.title(..).w(..).child(..).footer(..))`; the
   closure runs every frame while it is open. Close the top one with `ui::close_dialog`; `ui::has_active_dialog` says
-  whether one is up. Clippy refuses gpui-component's `Dialog` and its `WindowExt` dialog calls.
+  whether one is up.
 - The window's `DialogLayer` owns the backdrop (a click closes the top dialog), Esc, the focus trap (Tab / Shift-Tab step
   the window's tab stops until focus is back inside), focus moved in on open and given back on close, clearing a text
   selection behind it, and the fade (`motion::FADE` in, `FADE_OUT` out; `DialogEntrance::None` for none).

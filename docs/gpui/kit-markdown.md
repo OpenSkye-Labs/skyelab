@@ -5,21 +5,18 @@ Part of [kit.md](kit.md).
 ## Markdown skin (`ui/markdown.rs`, `ui/highlight_theme.rs`, `ui/syntax/fence.rs`)
 
 - Import markdown names (`TextView`, `TextViewState`, `RangeHighlight`, `TableData`, `MarkdownNode`, ...) from
-  `ui::markdown` only: since 7d-2 they are ours (`ui::markdown::own`), the only drawing. gpui-base's engine is
-  `#[cfg(test)] ui::markdown::engine` (`engine.rs`), the reference the parity tests compare ours with until stage 8
-  removes gpui-base (8k deletes it and the tests' engine halves). `kit_boundaries_test` (rows `7b markdown skin`,
-  `7d-2 markdown engine`) fails on gpui-base's markdown names anywhere but `engine.rs`. A test that draws the engine
-  calls `engine::install` after setting the theme; one that wants it in the timeline calls `engine::draw_timeline`.
+  `ui::markdown` only: since 7d-2 they are ours (`ui::markdown::own`), the only drawing. The parity tests that compared ours with
+  gpui-base's engine read frozen records of it since 8j-1 ([kit-frozen.md](kit-frozen.md)); 8k removed the crate.
 - A reply fades in with `.motion(markdown::stream_fade(live))` (280 ms per word, 10 ms stagger, ease-out).
 - Code fences: `ui::syntax::highlight_code` parses the whole block (a block comment colors through) and names scopes
-  with the fence table, which matches gpui-component's colors (`markdown_code_test`, a fixture from its own code).
+  with the fence table, which matches gpui-component's colors (`markdown_code_test`, a fixture from its 0.11 code).
   Diff rows keep the shorter table in `syntax.rs` until their colors change on purpose.
-- The engine (gpui-base 0.11) panics ("is not a char boundary", `inline_flow.rs` `hanging_len`) when a line breaks
+- The engine ours replaced (gpui-base 0.11) panicked ("is not a char boundary", `inline_flow.rs` `hanging_len`) when a line breaks
   right before an inline code chip that starts with up to two closing marks and a space, a space, or a mark and a tab
   (`` `; ls` ``, `` ` x` ``) and non-ASCII text follows in that paragraph: the hang ends inside the chip's measured
   piece and shifts the next line's offsets by its length. Until 7d-2 the timeline drew such a reply with ours; since
   then ours draws every reply, and `markdown_select_cjk_test` / `markdown_own_table_test` draw, select and copy those
-  inputs. A test that draws the engine must not hand it one. Never `catch_unwind` around a draw.
+  inputs. Never `catch_unwind` around a draw.
 - `ui::HighlightTheme` reads a theme's `highlight.syntax` names; with none, `ui/code_colors.json` (NOTICE.md).
 
 ## Markdown model (7c) (`skyelab-core/src/markdown.rs`, `markdown/`)
@@ -28,9 +25,9 @@ Part of [kit.md](kit.md).
   source map (`rendered()`, `range_for_source`), table data (`Table::data`) and custom blocks (a `BlockParser`, as
   mermaid's). It runs the `markdown` crate under `catch_unwind` (it panics on some input; a panic shows the text as one
   plain paragraph). No GPUI: it is tested without a window.
-- Nothing draws from it yet. It matches gpui-base's parse exactly, its quirks included, so 7d can swap model and
+- It matches gpui-base's parse exactly, its quirks included, so 7d could swap model and
   drawing together without moving a pixel: `workspace/markdown_model_test.rs` and `markdown_model_stream_test.rs`
-  compare it with the engine's public outputs (rendered text, the source map of every byte, code blocks, table data,
+  compare it with frozen records of the engine's public outputs (rendered text, the source map of every byte, code blocks, table data,
   custom blocks) over `tests/fixtures/markdown/`, whole, chunk by chunk and with several chunks per parse. A new
   corpus file joins both tests by being there; put an input the model gets wrong there first.
 - A `TextViewState` that was never drawn parses without its view's extensions (mermaid's block parser), and its
@@ -47,7 +44,7 @@ Part of [kit.md](kit.md).
 
 - `ui::markdown::own` draws our model with our elements, under the engine's names (`TextView`, `TextViewState`,
   `RangeHighlight`, `RenderedText`, `CodeBlock`, `MarkdownNode`, `MarkdownParseContext`, `TableData`,
-  `stream_fade`), re-exported by `ui::markdown` since 7d-2; it names nothing from gpui-base or gpui-component.
+  `stream_fade`), re-exported by `ui::markdown` since 7d-2; it names nothing from another kit.
 - 7d-1a draws paragraphs and inline marks, headings, lists and task boxes, quotes, rules, code blocks (our
   highlighter, cached per block content), custom blocks, find marks and the fade; 7d-1b adds the inline flow (below).
   7d-1c-1 adds tables and HTML blocks (below); 7d-2 adds selection and copy and makes ours the only drawing.
@@ -98,17 +95,17 @@ Part of [kit.md](kit.md).
 
 ## HTML in the model (7e) (`markdown/html.rs`, `html_space.rs`, `html_bounds.rs`)
 
-- HTML converts as gpui-base converts it, on html5ever (0.40) and its rcdom: an HTML block is `Block::Html { raw,
+- HTML converts as gpui-base converted it, on html5ever (0.40) and its rcdom: an HTML block is `Block::Html { raw,
   children, span }`, `children` the converted blocks (headings, paragraphs, lists, quotes, `pre` code with its
   `language-x` class, tables, images). An element holding blocks is a nested `Html` with an empty `raw` and no span:
-  gpui-base nests a root there, and each adds a line to the rendered text. Inline, only an `<img>` converts (an
+  gpui-base nested a root there, and each adds a line to the rendered text. Inline, only an `<img>` converts (an
   image run); other lone tags keep `Inline::html` and add no text, and the text between two inline tags stays
   markdown text (an inline `<script>`'s too: it shows, nothing runs).
-- gpui-base cleans the HTML first: it writes it back with white space folded by block or inline context, comments
+- gpui-base cleaned the HTML first: it wrote it back with white space folded by block or inline context, comments
   and the doctype dropped, attribute values trimmed and optional end tags left out, then parses that again. We do
   the same round trip (`html_space::write`), because the reparse moves text an omitted `</p>` or `</li>` lets in.
 - Only `href`, `title`, `src`, `alt`, `width`, `height`, `style`, `color` and `class` are read; `script` and
-  `style` drop anywhere in an HTML block. gpui-base drops them only as blocks and shows their source inside inline
+  `style` drop anywhere in an HTML block. gpui-base dropped them only as blocks and showed their source inside inline
   HTML (`<b>`, a cell, a heading): a pinned difference (`scripts_inside_inline_html_drop_where_the_engine_shows_them`).
   A link keeps its decoded `href` for the click check (`opens_in_browser`: http and https only).
 - Bounds, pinned in `markdown_html_test.rs` and `html_bounds.rs`'s own test: html5ever's tree builder is quadratic in nesting, so a block with
@@ -118,7 +115,7 @@ Part of [kit.md](kit.md).
   styles and comments dropped). Inline tag pairs nest at most 32 deep and pair in one pass. A debug build's walk
   takes about 6 KB of stack a level (measured: 40 nested `<div>` overflowed 256 KB): keep the caps if a parse moves
   to a smaller stack than the 512 KB macOS gives secondary threads.
-- `markdown_html_parity_test.rs` compares the `html-*.md` corpus with gpui-base whole and streamed (files up to 1 KB
+- `markdown_html_parity_test.rs` compares the `html-*.md` corpus with frozen records of gpui-base whole and streamed (files up to 1 KB
   in 1-byte chunks, so every tag is cut at every byte); 7c's parity tests skip those files by name. Converted HTML tables have no span, so the harness
   tells them apart by content, and the corpus must not repeat one.
 

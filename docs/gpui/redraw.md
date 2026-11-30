@@ -23,7 +23,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   capped in time runs on its own thread, raced against a `background_executor().timer`, so a runaway never holds a
   pool thread. The timeout only stops the wait, not the thread: gate those threads with a small semaphore and skip
   the work when the receiver is already gone, or a reply full of diagrams starts one CPU-bound thread each
-  (`mermaid::Gate`). Never do that work in a markdown block parser: gpui-component parses small texts on the UI thread.
+  (`mermaid::Gate`). Never do that work in a markdown block parser: small texts parse on the UI thread.
 - A poll that lands every few seconds (PR status) notifies its views only when what it read differs from what they
   show; most polls find nothing new, and each notify rebuilds the sidebar. The same holds for a folder watch firing
   (`folder_watch.rs`): the footer, the details stat and the Changes tab compare the reload with what they show
@@ -62,8 +62,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   with no cached view above it that a frequent notifier also sits under. Zed works the same way: its panes aren't
   cached views, so an editor's caret blink re-renders the pane but not the cached views beside it.
 - Our dock skin draws every dock panel cached (`render_active_panel` in `ui/dock/tabs.rs`, as gpui-component's did). The center's
-  thread page has a frequent notifier, the composer: gpui-base's text area is a view of its own (`InputBaseState`
-  is `Render`) and notifies on each caret blink phase. With `Center` cached, each blink missed the cache and
+  thread page has a frequent notifier, the composer: a text area is a view of its own (`ui::TextInput`) and
+  notifies on each caret blink phase. With `Center` cached, each blink missed the cache and
   rebuilt every visible timeline row, and a cached timeline view under it didn't help (measured on branch
   `t3/split-thread-timeline-view-attempt`). The fix: `center_skin::CenterSkin` wraps the skin through
   `DockArea::with_renderer` and draws the center panel and side chat panels (thread pages too) uncached
@@ -94,7 +94,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   child entity would render on every frame of its parent anyway. Keep its per-frame work to a tag scan of the rows
   and one div per mark, notify only when its hover changes, and derive text (previews) only for the hovered mark.
 - A progress bar fed by frequent updates (the update download) is two plain divs (`w(relative(fraction))`), not
-  gpui-component's `Progress`: that one runs a `transition` animation on every value change, so a stream of updates
+  an animated progress widget: one that runs a `transition` animation on every value change, so a stream of updates
   keeps the window animating. Also send the UI one update per percent, not per read.
 
 - A debug overlay that is an entity re-renders the whole window on each of its ticks (ancestor dirtying), so it is
@@ -120,7 +120,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A `ListState` anchors on (row, offset in row), so rows above the first drawn one never move what is shown, but it
   keeps each row's height from when it was measured in the leading overdraw (600 px above the viewport) and maps a
   wheel delta to a row through those heights. A row that finishes laying out later keeps a stale, smaller height there:
-  gpui-base parses a markdown `TextView` over 4 KB in the background (its first layout is nearly empty), and diagrams,
+  `ui::markdown` parses a reply over 4 KB in the background (its first layout is nearly empty), and diagrams,
   images and HTML cards land late. The wheel step that crosses into such a row lands at its top, a jump of its whole
   height (5,500 px for a 9 KB reply in `timeline_scroll_jump_test`). The timelines call
   `timeline_list::settle_rows_above` as they build the `list`: it `remeasure_items` the 8 rows above the first drawn

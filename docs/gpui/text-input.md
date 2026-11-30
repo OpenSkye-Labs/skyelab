@@ -1,16 +1,14 @@
 # Text input
 
-SkyeLab's own text editing (own UI kit, stage 6), and the gpui-component text field lessons the parity tests that
-still draw theirs depend on (until 8j).
+SkyeLab's own text editing (own UI kit, stage 6). It replaced gpui-component's inputs; "theirs" below means
+gpui-component / gpui-base 0.11, which the frozen records of the old parity tests still hold ([kit-frozen.md](kit-frozen.md)).
 
 ## Ours (`ui/text_input*.rs`, `ui/text_edit.rs`, `ui/text_field.rs`)
 
 - A one-line field is a `ui::TextInput` entity (`TextInput::new(window, cx).placeholder(..)`) drawn by
-  `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
-  or `Input`: `kit_boundaries_test` fails on it. A text area is the same entity with `.auto_grow(min, max)`
+  `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). A text area is the same entity with `.auto_grow(min, max)`
   (`ui/text_area*.rs`); the composer's prompt is one too (`.bare()`, inline tokens); a code editor is the same entity
-  with `.code_editor()`, drawn by `ui::CodeEditor` (below); the file preview draws one (6d-2c). No file names the
-  old kit's `input` module any more (`kit_boundaries_test`).
+  with `.code_editor()`, drawn by `ui::CodeEditor` (below); the file preview draws one (6d-2c).
 - A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
   continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
   own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),
@@ -29,8 +27,7 @@ still draw theirs depend on (until 8j).
   tabs dropped) or `fit_lines` in a text area (both kept, `\r` as `\n`), 64 KiB at most. `bounds_for_range` answers from the last frame even right after an edit: the input method asks
   before the next frame, and `None` puts its window at the screen's corner.
 - Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
-  both sets are tested on any host). A binding that should reach a field names that context; `Input` is
-  gpui-component's text areas. A test that presses editing keys calls `ui::bind_keys`.
+  both sets are tested on any host). A binding that should reach a field names that context. A test that presses editing keys calls `ui::bind_keys`.
 - Enter emits `PressEnter` and propagates; Escape only ends a composition and propagates; Backspace and Left at the
   start, Right at the end and Copy with nothing selected propagate (the window's text selection copies then).
 - A surface that closes on `on_mouse_down_out` and can hold a field skips presses for which `ui::on_field_menu`
@@ -44,13 +41,13 @@ still draw theirs depend on (until 8j).
   pressed `track_focus` element after the handler and would take it back.
 - The input is a view of its own and never notifies from layout or paint; a blink notifies only it.
 - A drag listens on the window (`window.on_mouse_event` in paint), so it goes on outside the field.
-- A selection is filled as a path: a quad antialiases fractional edges differently from gpui-component's text areas.
+- A selection is filled as a path: a quad antialiases fractional edges differently from the gpui-component text areas ours were matched to.
 - Inline tokens (the composer's chips, `ui/text_tokens.rs`, `text_area_tokens.rs`): a `Token` covers bytes of the
   text equal to its own text, so the value stays plain text. Build them with `TextContent::with_token` and install
   them with `set_content` (no history) or `set_tokens` (text, selection and undo kept; refused mid-composition, through
   the selection, on other text, or in a single-line field). `set_value` drops them. A selection grows to whole
   tokens; an edit that cuts into one takes it whole; each undo step keeps the tokens its edit took and puts them back.
-  `TextField::token(..)` draws each one inside gpui-base's box (one line high, the row's width at most); it is
+  `TextField::token(..)` draws each one inside the box gpui-base drew (one line high, the row's width at most); it is
   measured in `request_layout`, wraps as one unit, and the text selection stops at its edges. A press on one selects
   it. A field without tokens calls no renderer.
 - `TextField::read_only(true)` refuses the user's, the platform's and accessibility edits (no `SetValue`), keeps the
@@ -75,10 +72,11 @@ still draw theirs depend on (until 8j).
 
 ## The code editor (`ui/code_editor.rs`, `code_element.rs`, `code_paint.rs`, `code_layout.rs`, `code_syntax.rs`, `code_keys.rs`, `code_pairs.rs`, `code_fold.rs`, `code_gutter.rs`, `code_cursors.rs`, `code_edits.rs`, `text_cursors.rs`, `text_undo.rs`)
 
-- It matches gpui-component's code editor as the file preview built it (`code_editor_*_test.rs` draw both): 8 px above
+- It matches gpui-component's code editor as the file preview built it (`code_editor_*_test.rs`, now against frozen
+  records): 8 px above
   and below, 6 left, 10 right, at least three digits of line numbers, a 6 px gap and an 18 px fold lane, rows 1.5 times
   the mono size, tabs to the next 2-column stop counted from each row's start. Keep it like for like: before changing
-  a behavior, read theirs (gpui-base `input/`); several odd ones are kept on purpose (Down after End goes to the next
+  a behavior, read theirs (gpui-base 0.11's `input/` source); several odd ones are kept on purpose (Down after End goes to the next
   row's start; a row off the view is reached by column, not x; a read-only editor lets Enter through).
 - It builds only the rows in view and a page above and below. Anything that needs a row outside them (the input
   method's box, a click, a key) asks `Lines::holds` first; Up, Down and Page keys always land inside the page around
@@ -96,8 +94,8 @@ still draw theirs depend on (until 8j).
 - Select All keeps a backward selection backward (the caret at the start), as gpui-base's `set_selection`; text
   fields and areas select forward. Kept different on purpose: after an input method commit theirs' Down takes the
   column from the layout while text was still marked (two columns past after `let 你`); ours from the caret.
-- Its paint matches the file preview's gpui-component editor pixel for pixel (6d-2c, `alleo-native-window diff
-  --tolerance 0` of main against the swap): the gutter is filled with gpui-component's `input_background()` (the
+- Its paint matched the file preview's gpui-component editor pixel for pixel (6d-2c, `alleo-native-window diff
+  --tolerance 0` of main against the swap): the gutter is filled as gpui-component's `input_background()` was (the
   input color at 30% in dark themes, the background in light ones); indent guides are one `PathBuilder::stroke(px(1.))`
   path; guides, matches and selections are clipped to the text right of the gutter (a path's antialiased edge would
   bleed a device pixel into it); only rows in view are painted (built rows above would show in the top padding); a
@@ -106,9 +104,9 @@ still draw theirs depend on (until 8j).
   highlight names by gpui-component's syntect table (`ui::syntax::highlight_editor`, the markdown fences' table, so an
   `impl`'s name stays plain); diff rows keep their own shorter table (`ui::syntax::highlight`), on purpose. A hover inside a
   custom element asks a `Hitbox` (`is_hovered`), never `window.mouse_position()` against its own boxes: a key press
-  hides hover until the pointer moves, and an overlay blocks it, as gpui-component's buttons behave.
+  hides hover until the pointer moves, and an overlay blocks it, as gpui-component's buttons behaved.
 - No caret line fill, on purpose (6d-2c): `editor.active_line.background` is not read. The file preview never drew
-  one on main, because gpui-component's parsed theme drops the highlight's `editor.*` colors. A fill could come back
+  one on main, because gpui-component's parsed theme dropped the highlight's `editor.*` colors. A fill could come back
   later as a deliberate, visible change.
 - The file preview focuses the editor when it opens a file at a line and after Discard, as gpui-component's
   `set_cursor_position` did; Discard puts the caret back at its line and character column (held to the line's end).
@@ -117,8 +115,8 @@ still draw theirs depend on (until 8j).
 - Language rules (`code_pairs`): plain text (`text`, `plain`, `plaintext`) has no brackets or pairs, JSON pairs
   `{} [] ""` and splits only `{}` `[]`, Python also opens a level after `:` and drops one before a closer, every other
   name gets `() [] {} "" ''`. An opener pairs only before whitespace, the end or `;:.,=}])>`; a quote not after a word
-  character or `\`. gpui-component runs here without tree-sitter, so strings and comments are never told apart (pairs
-  are typed inside them too); keep it that way unless the app turns tree-sitter on.
+  character or `\`. As gpui-component did here without tree-sitter, strings and comments are never told apart (pairs
+  are typed inside them too); keep it that way unless the app adds a real parser.
 - Folds (`code_fold`, `code_gutter`): brace blocks two or more lines apart, made with the colors (only for a language
   syntect knows); kept in bytes so edits move them like the colors, and an edit on a fold's lines drops it. Hidden
   lines take no rows in the line map (`LineMap::set_hidden`); Left, Right, Backspace and Delete step out of a fold
@@ -136,7 +134,7 @@ still draw theirs depend on (until 8j).
   (the harness's `bounds_of`) takes UTF-16 offsets: convert a byte offset first, or a non-ASCII text reads the wrong
   place. GPUI caches shaped lines, so shaping the same text twice costs nothing: a slowdown probe must change what is
   shaped or how often lines are measured.
-- **Timing against gpui-component in tests is unfair by default:** dependencies build at `opt-level = 2` in dev and
+- **Timing in tests is unfair to our code by default:** dependencies build at `opt-level = 2` in dev and
   tests (`[profile.dev.package."*"]`), our crate at 0. Hot loops over a whole file go through `std` or `memchr`
   (optimized), not a byte loop of ours; compare in alternating runs, best of five.
 - Extra cursors (`code_cursors`, `text_cursors`): the buffer's own selection is the primary, `Buffer::extras` the
@@ -150,23 +148,16 @@ still draw theirs depend on (until 8j).
   follow each), one undo step. An undo step (`text_undo::Step`) is a list of parts stored at their places in the
   text *after* the step, so undo runs them last to first and redo first to last with no offset fixing. Each step
   keeps every selection before and after; a cursor whose edit changed nothing ends a typing or delete run, as theirs. Pairs,
-  skip-over, pair delete and the `{|}` split are single-cursor only, as gpui-component's; with carets only, Cut
+  skip-over, pair delete and the `{|}` split are single-cursor only, as gpui-component's were; with carets only, Cut
   does nothing (theirs' `is_copyable`). Each cursor inserts at most `MAX_CODE_INSERT / n` bytes (an indent is not
   capped). Named limit: an edit with more parts than `MAX_CHANGES` drops the folds and rebuilds the line map.
-- gpui-component exposes only its primary selection. `code_editor_cursors.rs` compares both editors by one reading:
+- gpui-component exposed only its primary selection, so `code_editor_cursors.rs` recorded both editors by one reading:
   the primary, the painted 1 px carets shorter than a row (our indent guides are 1 px quads too), Copy, and the text
-  after a marker is typed at every cursor in a fresh replay; theirs leaves add-cursor and Shift-click states
-  unmerged, so the sets are compared only where the reading pins one down. Their per-character boxes are 1 px wide
-  and a wrapped row's last one runs onto the next row: take an advance from the step between neighbours.
-- gpui-component answers the input method's `bounds_for_range` from the box it is handed, without the padding it
-  draws inside; to compare where text is drawn, read theirs with `range_to_bounds`.
+  after a marker is typed at every cursor in a fresh replay; theirs left add-cursor and Shift-click states
+  unmerged, so the sets were compared only where the reading pins one down.
 
-## gpui-component's text fields (the parity tests, until 8j)
+## Changing a field's text from outside
 
-- gpui-component's `Textarea` / `Input` element writes its own `disabled` and `readonly` builder values into the state
-  on every render, so `state.set_disabled(..)` / `set_readonly(..)` is undone by the next frame (the composer's
-  `set_disabled` calls did nothing for that reason; read-only threads kept an editable prompt). Drive both from the
-  element.
 - A text input's text changes need a `Window` (`set_value`, `reload_value` tell the platform's accessibility and input
   method), and callbacks such as `folder_watch::watch` get only a `Context`. Keep the view's `AnyWindowHandle` from
   the last call that had a window and run the change through `cx.update_window(handle, ..)` (the file preview's
