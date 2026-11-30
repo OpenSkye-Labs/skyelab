@@ -57,8 +57,15 @@ fn disabled_ink(theme: &Theme, fill: Hsla) -> Hsla {
     let under = [theme.background, theme.popover, theme.sidebar].map(|s| over(fill, s));
     let mut ink = theme.muted_foreground;
     for step in 1..=40 {
-        let next = crate::color::mix_oklab(theme.muted_foreground, theme.background, 1. - step as f32 * 0.0125);
-        if under.iter().any(|&b| crate::themes::ratio(over(next, b), b) < READABLE) {
+        let next = crate::color::mix_oklab(
+            theme.muted_foreground,
+            theme.background,
+            1. - step as f32 * 0.0125,
+        );
+        if under
+            .iter()
+            .any(|&b| crate::themes::ratio(over(next, b), b) < READABLE)
+        {
             break;
         }
         ink = next;

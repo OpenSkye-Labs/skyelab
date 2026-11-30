@@ -19,9 +19,9 @@ gpui::actions!(skye_button_test, [A11yPress]);
 
 #[path = "button_colors.rs"]
 mod variant_colors;
-pub use variant_colors::Variant;
 #[cfg(test)]
 pub use variant_colors::Colors;
+pub use variant_colors::Variant;
 pub use variant_colors::{colors, disabled_colors};
 
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;

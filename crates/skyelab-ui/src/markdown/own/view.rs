@@ -4,6 +4,7 @@
 use super::fade::Motion;
 use super::text::LinkFn;
 use super::{CodeBlock, MarkdownNode, MarkdownParseContext, TableData, TextViewState};
+use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, App, ClickEvent, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -33,6 +34,7 @@ pub struct TextView {
     parser: Option<Arc<BlockParser>>,
     motion: Option<Motion>,
     hooks: Hooks,
+    aria_label: Option<SharedString>,
 }
 
 impl TextView {
@@ -42,7 +44,14 @@ impl TextView {
             parser: None,
             motion: None,
             hooks: Hooks::default(),
+            aria_label: None,
         }
+    }
+
+    /// Names the text for a screen reader ("Reply: <first words>"): many clients skip an unnamed document (#36).
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
+        self
     }
 
     /// Its text joins the window's selection (`ui::selection`).
@@ -120,6 +129,7 @@ impl RenderOnce for TextView {
             parser,
             motion,
             mut hooks,
+            aria_label,
         } = self;
         let hooks_selectable = hooks.selectable;
         state.update(cx, |s, cx| {
@@ -144,7 +154,9 @@ impl RenderOnce for TextView {
             .id(("own-markdown", state.entity_id()))
             .debug_selector(|| "own-markdown".into())
             // A document whose text runs carry the rendered body, as the engine's, so a screen reader reads the text.
+            .test_support()
             .role(Role::Document)
+            .when_some(aria_label, |d, l| d.aria_label(l))
             .when_some(runs, |d, runs| {
                 d.a11y_synthetic_children(move |builder| runs.push(builder))
             })

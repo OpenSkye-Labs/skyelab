@@ -54,6 +54,14 @@ impl AccountBadge {
         self
     }
 
+    /// What the badge says: the account's name, or "No account".
+    pub fn name(&self) -> SharedString {
+        self.account.as_ref().map_or_else(
+            || SharedString::from("No account"),
+            |(_, label)| label.clone(),
+        )
+    }
+
     /// A tinted 20 px chip instead of inline text.
     pub fn chip(mut self) -> Self {
         self.chip = true;

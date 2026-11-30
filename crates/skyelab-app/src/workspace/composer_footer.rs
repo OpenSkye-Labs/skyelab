@@ -6,6 +6,7 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 
@@ -125,8 +126,16 @@ impl ThreadView {
         };
         let footer = &self.composer.footer;
         let divider = || div().w(px(1.)).h(px(14.)).bg(theme.border);
-        let item = |icon: SkyeIcon, label: SharedString| {
+        // A chip that only shows a fact is a named label, so a screen reader reads it (#36).
+        let item = |what: &'static str, icon: SkyeIcon, label: SharedString| {
             h_flex()
+                .id(SharedString::from(format!(
+                    "footer-{}",
+                    what.to_lowercase()
+                )))
+                .test_support()
+                .role(gpui::accesskit::Role::Label)
+                .aria_label(format!("{what}: {label}"))
                 .min_w_0()
                 .gap_1p5()
                 .child(Icon::new(icon).size_3())
@@ -134,8 +143,12 @@ impl ThreadView {
         };
         let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
         let checkout: AnyElement = match (&self.thread, worktree) {
-            (_, Some(_)) => item(SkyeIcon::FolderGit2, "Worktree".into()).into_any_element(),
-            (Some(_), None) => item(SkyeIcon::Folder, "Local checkout".into()).into_any_element(),
+            (_, Some(_)) => {
+                item("Checkout", SkyeIcon::FolderGit2, "Worktree".into()).into_any_element()
+            }
+            (Some(_), None) => {
+                item("Checkout", SkyeIcon::Folder, "Local checkout".into()).into_any_element()
+            }
             // Before the first send: a toggle between this checkout and a new worktree.
             (None, None) => {
                 let (icon, label) = if self.wt.use_worktree {
@@ -177,7 +190,15 @@ impl ThreadView {
                     .map(|m| machine_chip(m, SkyeIcon::Monitor, theme.accent)),
             )
             .children(footer.machine.as_ref().map(|_| divider()))
-            .child(div().id("provider-badge").child(self.account_badge()))
+            .child({
+                let badge = self.account_badge();
+                div()
+                    .id("provider-badge")
+                    .test_support()
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(format!("Account: {}", badge.name()))
+                    .child(badge)
+            })
             .child(divider())
             .child(checkout)
             .child(div().flex_1())
@@ -213,7 +234,12 @@ impl ThreadView {
                         this.open_changes(&OpenChanges, window, cx)
                     }))
             }))
-            .children(footer.branch.clone().map(|b| item(SkyeIcon::GitBranch, b)))
+            .children(
+                footer
+                    .branch
+                    .clone()
+                    .map(|b| item("Branch", SkyeIcon::GitBranch, b)),
+            )
             .into_any_element()
     }
 }

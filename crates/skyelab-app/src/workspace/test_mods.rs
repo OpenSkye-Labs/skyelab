@@ -497,3 +497,6 @@ mod pending_call_rows_test;
 mod undelivered_prompt_test;
 #[cfg(all(test, unix))]
 mod approval_command_cap_test;
+
+#[cfg(all(test, unix))]
+mod a11y_gaps_thread_test;

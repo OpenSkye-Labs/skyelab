@@ -12,6 +12,7 @@ use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
     AnyElement, App, Context, Focusable as _, FontWeight, IntoElement, SharedString, Window, div,
@@ -230,7 +231,17 @@ pub(super) fn render_approval<V: ItemsView>(
             )
             .into_any_element()
     };
-    let shown = match detail(a, PREVIEW_LINES) {
+    let d = detail(a, PREVIEW_LINES);
+    // Said with the answers, so a screen reader user hears what they approve (#36): "Edit src/main.rs, +2 −1".
+    let change = match &d {
+        Detail::Diff(p) if a.tool == "Write" => format!(", {} lines", p.added),
+        Detail::Diff(p) => format!(", +{} −{}", p.added, p.removed),
+        _ => String::new(),
+    };
+    let line = command_title(a).unwrap_or(shown_summary);
+    let said: String = line.chars().take(200).collect();
+    let name = format!("{}: {said}{change}", a.tool);
+    let shown = match d {
         Detail::Diff(p) => Some(approval_diff(a, p, this.files_root(), cx)),
         Detail::Json => Some(json_box(a, cx)),
         Detail::Note(note) => Some(
@@ -284,12 +295,15 @@ pub(super) fn render_approval<V: ItemsView>(
             div()
                 .id(SharedString::from(format!("approval-command-{}", a.id)))
                 .debug_selector(|| "approval-command".into())
+                .test_support()
+                .role(gpui::accesskit::Role::Label)
+                .aria_label(name)
                 .max_h(px(DETAIL_MAX_H))
                 .overflow_y_scroll()
                 .a11y_scroll_area()
                 .font_family(theme.mono_font_family.clone())
                 .text_size(ui::BODY)
-                .child(command_title(a).unwrap_or(shown_summary)),
+                .child(line),
         )
         .children(shown)
         .child(actions)
