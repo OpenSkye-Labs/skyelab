@@ -27,7 +27,7 @@ use crate::ui::TextInput;
 use crate::ui::{h_flex, v_flex};
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, FontWeight, ListAlignment, ListOffset, ListState,
-    MouseButton, SharedString, Task, Window, actions, div, list, prelude::*, px, uniform_list,
+    MouseButton, SharedString, Task, Window, actions, div, list, prelude::*, px,
 };
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -348,21 +348,7 @@ impl Focusable for ChangesView {
 impl Render for ChangesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("ChangesView");
-        let files = uniform_list(
-            "changed-files",
-            self.tree.len(),
-            cx.processor(|this, range, _, cx| this.render_files(range, cx)),
-        )
-        // T3's 40% share; the floor keeps a name's extension whole and leaves a narrow panel's diff 128 px.
-        .w(gpui::relative(0.4))
-        .min_w(px(160.))
-        .max_w(px(320.))
-        .flex_none()
-        .h_full()
-        .border_r_1()
-        .border_color(cx.theme().border)
-        .py_1()
-        .into_any_element();
+        let files = self.files_column(cx);
         let (toggles, find_bar) = (self.render_toggles(cx), self.render_find(cx));
         let theme = cx.theme();
         let empty = self.changes.as_ref().is_some_and(|c| c.files.is_empty());

@@ -396,7 +396,8 @@ fn the_focus_of_a_removed_tab_goes_to_what_shows_next(cx: &mut TestAppContext) {
 fn each_group_keeps_its_own_tab_bar_scroll_across_redraws(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     let right = ["A", "B", "C", "D", "E", "F", "G", "H"].map(|n| rig.fix(n, false, true));
-    rig.dock(RIGHT, &right.iter().collect::<Vec<_>>(), 300.);
+    // Narrow enough that the bar overflows by more than a wheel step: no empty space is kept after the tabs (#104).
+    rig.dock(RIGHT, &right.iter().collect::<Vec<_>>(), 240.);
     let left = |rig: &mut Rig<'_>, s| rig.vcx.debug_bounds(s).expect("the tab is laid out").left();
     let start = left(&mut rig, "dock-tab-0");
     rig.select(&right[7]);
@@ -410,7 +411,7 @@ fn each_group_keeps_its_own_tab_bar_scroll_across_redraws(cx: &mut TestAppContex
 
     // The user wheels the bar back; a redraw (a streamed delta) must not scroll it to the shown tab again.
     rig.vcx.simulate_event(gpui::ScrollEvent {
-        position: gpui::point(px(800.), px(16.)),
+        position: gpui::point(px(900.), px(16.)),
         delta: gpui::ScrollDelta::Pixels(gpui::point(px(2000.), px(0.))),
         ..Default::default()
     });
@@ -440,7 +441,7 @@ fn each_group_keeps_its_own_tab_bar_scroll_across_redraws(cx: &mut TestAppContex
     };
     let (right_at, drawer_at) = (named(&mut rig, "A"), named(&mut rig, "Drawer"));
     rig.vcx.simulate_event(gpui::ScrollEvent {
-        position: gpui::point(px(800.), px(16.)),
+        position: gpui::point(px(900.), px(16.)),
         delta: gpui::ScrollDelta::Pixels(gpui::point(px(-60.), px(0.))),
         ..Default::default()
     });

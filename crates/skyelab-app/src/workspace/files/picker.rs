@@ -235,6 +235,7 @@ impl Render for FilePicker {
             .on_action(cx.listener(Self::pick_in_editor))
             .child(
                 CommandList::new(&self.state)
+                    .accessibility_label("Files")
                     .search(&self.field)
                     .loading(self.loading)
                     .items(items)

@@ -220,11 +220,7 @@ impl Panel for SideChatPanel {
     }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.view.read(cx).title();
-        crate::workspace::tab_context_menu::tab_title(
-            cx.entity_id().into(),
-            Some(title.clone()),
-            title,
-        )
+        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), title)
     }
     fn zoom_control(&self, _: &App) -> Option<crate::ui::dock::PanelControl> {
         None
