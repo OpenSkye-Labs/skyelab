@@ -228,17 +228,7 @@ impl ThreadView {
                         Some(p) => lock(&store)?.thread(p)?.map(|t| (t.id, t.title.into())),
                         None => None,
                     };
-                    let children: Vec<ChildLink> = lock(&store)?
-                        .child_threads(id)?
-                        .into_iter()
-                        .map(|t| ChildLink {
-                            id: t.id,
-                            status: super::thread_details::link_status(&t),
-                            started_ms: t.created_at,
-                            title: t.title.into(),
-                            ask: None,
-                        })
-                        .collect();
+                    let children = super::thread_details::load_links(&*lock(&store)?, id)?;
                     let rows = lock(&store)?.events_since(id, 0)?;
                     // One unreadable row (an older format) must not hide the rest of the thread.
                     let records: Vec<_> = rows

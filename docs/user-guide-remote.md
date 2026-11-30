@@ -167,5 +167,5 @@ Both machines must agree:
    when an account on that machine is signed in to the same Claude login (email and organization). **Revoke** under
    **Allowed delegation** takes it back.
 
-The child's header there says "Delegated by <your thread> on <this machine>", and your thread lists it in Lineage
+The child's header there says "Delegated by <your thread> on <this machine>", and your thread lists it under Subagents
 with "on <that machine>". Details and limits: [remote-delegation.md](remote-delegation.md).

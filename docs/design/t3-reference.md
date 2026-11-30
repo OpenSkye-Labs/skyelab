@@ -117,7 +117,8 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
   toggle (⌘⇧B), the first of the header's panel toggles, floating over the chat under it. It stays open beside the chat
   column (T3's inline mode) and closes on an outside click only when it covers the column (popover mode); Esc and the
   toggle close it. SkyeLab matches that (`render::details_card`), with Usage listing every account; only lists
-  (Lineage, Side chats, Pull request) carry a title. The right dock's empty state is T3's "Open a surface"
+  (Lineage, Subagents, Side chats, Pull request) carry a title. A spawned child sits under Subagents, not T3's
+  "Previous agents" fold, which SkyeLab keeps for hand-offs only (#49). The right dock's empty state is T3's "Open a surface"
   (`RightPanelTabs.tsx`): each surface with its letter, greyed when the thread can't have it (`workspace/surfaces.rs`). Rows 32 tall, `px-2.5`, `gap-2.5`, radius 8, 13 px `font-medium` at 80% foreground,
   16 px muted icons, hover black 3.5% / white 8%. Sections (workspace, version control, lineage, usage) split by a
   hairline. SkyeLab: `workspace/details_panel.rs` and `thread_details*.rs`, radius 16; pickers open as pages inside the card.

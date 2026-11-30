@@ -187,7 +187,7 @@ impl DetailsPanel {
         }
     }
 
-    /// A child of the shown thread runs and its Lineage row shows a moving time (not what it waits on you for).
+    /// A child of the shown thread runs: its Subagents row shows a moving time, also beside what it waits on you for.
     fn child_running(&self, cx: &App) -> bool {
         self.thread
             .as_ref()
@@ -196,7 +196,7 @@ impl DetailsPanel {
                 t.read(cx)
                     .children
                     .iter()
-                    .any(|c| super::thread_details::is_running(c.status) && c.ask.is_none())
+                    .any(|c| super::thread_details::is_running(c.status))
             })
     }
 

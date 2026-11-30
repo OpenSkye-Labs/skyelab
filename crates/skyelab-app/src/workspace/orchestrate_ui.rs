@@ -337,6 +337,8 @@ impl Workspace {
             status: crate::ui::Status::parse(&child.status),
             started_ms: child.created_at,
             ask: None,
+            ended_ms: None,
+            cost_usd: None,
         };
         parent.update(cx, |p, cx| {
             if !p.children.iter().any(|c| c.id == link.id) {

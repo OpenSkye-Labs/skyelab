@@ -85,11 +85,11 @@ after a restart. An agent that has sat idle for 10 minutes is ended to free its 
 while it has a background command, a subagent or a question open); your next message resumes its session, as after
 a restart. A thread that starts on its own (delegated, or from another device) doesn't take
 the page: its row says **Done** until you open it (see **Unread** below). While the agent waits on threads it delegated, or on subagents in its turn, a line over the composer says
-**Waiting on N subagents** with their names: **Details** opens or closes the thread details card (Lineage lists them),
+**Waiting on N subagents** with their names: **Details** opens or closes the thread details card (Subagents lists them),
 and **Stop** stops them (a subagent stops with the turn that runs it). When a delegated thread waits on you (an
 approval, a question or a plan), the line says so instead (**Subagent needs approval**, **2 subagents need input**),
 the parent's sidebar row shows **Approval** too, and **Open** shows that thread to answer it there. A delegated
-thread is named as soon as it starts, so its row, the line and Lineage show its title, not its prompt. In the
+thread is named as soon as it starts, so its row, the line and Subagents show its title, not its prompt. In the
 parent's conversation, SkyeLab's own delegation tools read as actions (**Started a thread**, **Waiting for a
 thread**, **Listed projects**) with the thread they acted on as a link; expanding one shows the prompt it sent.
 Tools open in the right panel beside the
@@ -103,7 +103,7 @@ tab while its thread is open. Terminals, side chats and agents' browser tabs don
 
 **Thread details** (<kbd>⇧⌘B</kbd>, <kbd>Ctrl+Shift+B</kbd> on Linux and Windows) opens a card at the top right of the
 chat: this machine and the folder, the branch with its git actions and Changes, project scripts,
-side chats, the agents this thread delegated (Lineage), every account's usage, the pull request and the editor. It
+side chats, where this thread came from (Lineage) and the agents it delegated (Subagents), every account's usage, the pull request and the editor. It
 stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. With too
 little room it floats over the chat ([details](user-guide-thread-details.md)).
 

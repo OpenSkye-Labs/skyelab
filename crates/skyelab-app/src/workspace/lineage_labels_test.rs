@@ -13,6 +13,8 @@ fn link(status: Status, started_ms: i64, ask: Option<Ask>) -> ChildLink {
         status,
         started_ms,
         ask,
+        ended_ms: None,
+        cost_usd: None,
     }
 }
 
@@ -32,12 +34,42 @@ fn a_running_child_shows_its_elapsed_time() {
 }
 
 #[test]
-fn a_child_waiting_on_the_user_says_what_for() {
+fn a_child_waiting_on_the_user_says_what_for_and_how_long() {
     let now = 10_000_000;
     let says = |ask| lineage_trailing(&link(Status::Running, now - 5000, Some(ask)), now);
-    assert_eq!(says(Ask::Approval), "Approval");
-    assert_eq!(says(Ask::Input), "Input");
-    assert_eq!(says(Ask::Plan), "Plan ready");
+    assert_eq!(says(Ask::Approval), "Approval · 5s");
+    assert_eq!(says(Ask::Input), "Input · 5s");
+    assert_eq!(says(Ask::Plan), "Plan ready · 5s");
+}
+
+#[test]
+fn a_finished_child_shows_its_duration_and_cost() {
+    let now = 10_000_000;
+    let done = |ended_ms, cost_usd| {
+        let c = ChildLink {
+            ended_ms,
+            cost_usd,
+            ..link(Status::Idle, 1_000_000, None)
+        };
+        lineage_trailing(&c, now)
+    };
+    assert_eq!(done(Some(1_185_000), Some(0.62)), "Done · 3m · $0.62");
+    assert_eq!(done(Some(1_012_000), Some(0.004)), "Done · 12s · <$0.01");
+    assert_eq!(done(Some(1_012_000), None), "Done · 12s", "no cost known");
+    assert_eq!(done(None, None), "Done", "no end known");
+    let failed = ChildLink {
+        ended_ms: Some(1_012_000),
+        ..link(Status::Failed, 1_000_000, None)
+    };
+    assert_eq!(lineage_trailing(&failed, now), "Failed");
+}
+
+#[test]
+fn spawned_children_sit_under_subagents() {
+    use super::thread_details::subagents_title;
+    let kids = [link(Status::Running, 0, None), link(Status::Idle, 0, None)];
+    assert_eq!(subagents_title(&kids), "Subagents · 1 running");
+    assert_eq!(subagents_title(&kids[1..]), "Subagents");
 }
 
 #[test]

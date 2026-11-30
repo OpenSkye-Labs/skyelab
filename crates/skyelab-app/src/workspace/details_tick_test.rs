@@ -24,28 +24,60 @@ fn a_running_child_ticks_the_card_each_second(cx: &mut TestAppContext) {
     let thread = project_thread(&f, &ws, cx);
     type_and_send(&thread, cx);
     wait_done(&thread, cx);
+    // Tall enough that the card's Subagents rows are on screen, where the a11y tree lists them.
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(1600.)));
     cx.dispatch_action(ToggleThreadDetails);
     cx.run_until_parked();
-    let set = |status, cx: &mut VisualTestContext| {
+    let set = |status, ask, cx: &mut VisualTestContext| {
         thread.update(cx, |t, cx| {
             t.children = vec![ChildLink {
                 id: 99,
                 title: "child".into(),
                 status,
                 started_ms: 1,
-                ask: None,
+                ask,
+                ended_ms: None,
+                cost_usd: None,
             }];
             cx.notify();
         });
         cx.run_until_parked();
     };
-    set(Status::Running, cx);
+    set(Status::Running, None, cx);
     let before = renders(&ws, cx);
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
     assert!(renders(&ws, cx) > before, "a running child's seconds move");
+    // Waiting on an approval, its row still says how long it has run ("Approval · 12s").
+    set(Status::Running, Some(super::panels::Ask::Approval), cx);
+    let before = renders(&ws, cx);
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(renders(&ws, cx) > before, "a waiting child's seconds move too");
+    let names: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    assert!(
+        names.iter().any(|n| n.starts_with("child, Approval · ")),
+        "{names:?}"
+    );
 
-    set(Status::Idle, cx);
+    set(Status::Idle, None, cx);
+    let names: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    assert!(
+        names.iter().any(|n| n == "child, Done"),
+        "a finished child is listed in the card itself, under Subagents: {names:?}"
+    );
+    assert!(
+        !names.iter().any(|n| n.contains("Previous agents")),
+        "a spawned child is no previous agent: {names:?}"
+    );
     let before = renders(&ws, cx);
     for _ in 0..3 {
         cx.executor().advance_clock(Duration::from_secs(1));

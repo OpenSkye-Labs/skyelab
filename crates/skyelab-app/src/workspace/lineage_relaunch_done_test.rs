@@ -75,24 +75,45 @@ fn a_finished_child_reads_done_after_a_relaunch(cx: &mut TestAppContext) {
     let dropped = child("Dropped launch", "stopped", None);
     child("Cut-off child", "interrupted", Some("fake-sess-3"));
     let crashed = child("Crashed child", "exited", Some("fake-sess-4"));
+    // Agents that ended on their own: one after its turn finished (its work is done, whatever word was stored), one
+    // with a prompt after its last result (cut short).
+    let finished = child("Exited after its turn", "exited", Some("fake-sess-5"));
+    let mid = child("Exited mid-turn", "exited", Some("fake-sess-6"));
+    {
+        let mut store = f.store.lock().expect("lock");
+        let result = r#"{"Result":{"is_error":false,"duration_ms":5,"total_cost_usd":0.62,"result":"ok","prompts":1,"usage":null,"turn_cost_usd":0.62}}"#;
+        for id in [finished, mid] {
+            store.append_event(id, "prompt", r#""go""#).expect("prompt");
+            store.append_event(id, "agent", result).expect("result");
+        }
+        store.append_event(mid, "prompt", r#""again""#).expect("prompt");
+    }
 
     // The relaunch: the same file, a new workspace.
     f.store = Arc::new(Mutex::new(Store::open(&path).expect("reopen")));
     let (ws, cx) = open_workspace(&f, cx);
     let parent = open(&ws, row.id, cx);
     wait_until(cx, "the parent's links load", |cx| {
-        parent.read_with(cx, |t, _| t.children.len() == 4)
+        parent.read_with(cx, |t, _| t.children.len() == 6)
     });
     let said = words(&parent, cx);
     assert_eq!(says(&said, "Finished child"), "Done", "FINISHED_CHILD_NOT_DONE: {said:?}");
     assert_eq!(says(&said, "Dropped launch"), "Stopped", "{said:?}");
     assert_eq!(says(&said, "Cut-off child"), "Interrupted", "{said:?}");
     assert_eq!(says(&said, "Crashed child"), "Stopped", "an agent that exited on its own: {said:?}");
+    let ended = says(&said, "Exited after its turn");
+    assert!(
+        ended.starts_with("Done · ") && ended.ends_with(" · $0.62"),
+        "FINISHED_CHILD_NOT_DONE, with its duration and cost: {said:?}"
+    );
+    assert_eq!(says(&said, "Exited mid-turn"), "Stopped", "{said:?}");
 
     // Opening the children (a Lineage click, a restored tab) hands their views' state to the links.
     open(&ws, done, cx);
     open(&ws, dropped, cx);
     open(&ws, crashed, cx);
+    open(&ws, finished, cx);
+    open(&ws, mid, cx);
     let said = words(&parent, cx);
     assert_eq!(
         says(&said, "Finished child"),
@@ -101,4 +122,10 @@ fn a_finished_child_reads_done_after_a_relaunch(cx: &mut TestAppContext) {
     );
     assert_eq!(says(&said, "Dropped launch"), "Stopped", "{said:?}");
     assert_eq!(says(&said, "Crashed child"), "Stopped", "{said:?}");
+    let ended = says(&said, "Exited after its turn");
+    assert!(
+        ended.starts_with("Done · ") && ended.ends_with(" · $0.62"),
+        "FINISHED_CHILD_NOT_DONE once its view is open: {said:?}"
+    );
+    assert_eq!(says(&said, "Exited mid-turn"), "Stopped", "{said:?}");
 }

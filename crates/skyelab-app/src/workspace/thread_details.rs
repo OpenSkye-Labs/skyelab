@@ -2,7 +2,7 @@
 //! thread's folder, branch and git actions, scripts, the agents it delegated, every account's usage, its pull request
 //! and editor. Everything acts on the thread's own folder under its bound account, so the header stays a breadcrumb.
 //!
-//! Pickers (branch, scripts, editors, finished agents) open as pages inside the card.
+//! Pickers (branch, scripts, editors) open as pages inside the card.
 
 use super::Workspace;
 use super::thread::ThreadView;
@@ -91,7 +91,6 @@ enum Page {
     #[default]
     Main,
     Editors,
-    Previous,
     /// The Commit & push menu.
     Git,
     /// "Link pull request…": paste a URL.
