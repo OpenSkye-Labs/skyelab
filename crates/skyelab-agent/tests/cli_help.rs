@@ -28,6 +28,11 @@ fn help_lines_are_the_cli_not_the_app() {
         let cli = parse(&words(line)).unwrap_or_else(|e| panic!("{line}: {e}"));
         assert!(matches!(cli.command, Command::Help(_)), "{line}: {cli:?}");
     }
+    // A help flag with a stray word or flag is still the CLI (a usage error there), never the app.
+    for line in ["--help fly", "-h --verbose", "-h /some/folder"] {
+        assert!(is_cli(&os(line)), "{line} reached the app");
+        assert!(parse(&words(line)).is_err(), "{line}: a usage error");
+    }
     // Still the app: no help word or flag.
     for line in ["", "--json", "/some/folder", "--account thread"] {
         assert!(!is_cli(&os(line)), "{line} became the CLI");

@@ -129,7 +129,7 @@ pub fn help(words: &[String]) -> Result<String, String> {
     let mut text = format!("{HEAD}\n\n");
     for (name, args, what) in picked {
         let line = format!("{name} {args}");
-        if line.len() > 37 {
+        if line.len() >= 37 {
             text.push_str(&format!("  {line}\n  {:37}{what}\n", ""));
         } else {
             text.push_str(&format!("  {line:37}{what}\n"));

@@ -76,13 +76,20 @@ pub fn classify(error: &str) -> i32 {
 }
 
 /// Whether `args` (after the program name) are a CLI command: the first word past the CLI's flags is `thread`,
-/// `project` or `help`, or there is no word and `-h` / `--help` was given.
+/// `project` or `help`, or `-h` / `--help` comes before any `--` (help never reaches the app, whatever else the line
+/// holds: the parser answers a stray word with a usage error).
 pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
+    let asks_help = args
+        .iter()
+        .take_while(|a| *a != "--")
+        .any(|a| a == "-h" || a == "--help");
+    if asks_help {
+        return true;
+    }
     let mut it = args.iter();
-    let mut help = false;
     while let Some(a) = it.next() {
         match a.to_str() {
-            Some(f) if args::SWITCHES.contains(&f) => help |= f == "-h" || f == "--help",
+            Some(f) if args::SWITCHES.contains(&f) => {}
             Some(f) if args::VALUE_FLAGS.contains(&f) => {
                 it.next();
             }
@@ -90,7 +97,7 @@ pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
             None => return false,
         }
     }
-    help
+    false
 }
 
 /// `skyelab thread …` from the real process: its args, folder and stdio.
