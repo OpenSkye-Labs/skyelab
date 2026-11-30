@@ -20,10 +20,12 @@ use skyelab_agent::{Decision, DeltaKind};
 /// Longest tool input or result shown when a row is expanded; the store keeps the whole text.
 const TOOL_PREVIEW: usize = 4000;
 
+/// `s` cut to [`TOOL_PREVIEW`] characters, with hidden bidi and zero-width characters drawn as tokens (#129).
 pub(super) fn clip(s: &str) -> String {
+    use skyelab_core::hidden_text::reveal;
     match s.char_indices().nth(TOOL_PREVIEW) {
-        Some((at, _)) => format!("{}\n…", &s[..at]),
-        None => s.to_owned(),
+        Some((at, _)) => format!("{}\n…", reveal(&s[..at])),
+        None => reveal(s).into_owned(),
     }
 }
 

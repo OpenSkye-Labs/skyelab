@@ -63,23 +63,7 @@ pub enum Decision {
 
 const SUMMARY_MAX: usize = 200;
 
-/// A character that, drawn raw, hides or reorders text around it: zero-width, direction and tag marks, variation
-/// selectors and line separators. An approval shows these escaped, so what is allowed is what is read.
-pub fn invisible(c: char) -> bool {
-    matches!(
-        c,
-        '\u{00AD}'
-            | '\u{061C}'
-            | '\u{180E}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{2028}'..='\u{202E}'
-            | '\u{2060}'..='\u{206F}'
-            | '\u{FE00}'..='\u{FE0F}'
-            | '\u{FEFF}'
-            | '\u{FFF9}'..='\u{FFFB}'
-            | '\u{E0000}'..='\u{E01EF}'
-    )
-}
+pub use skyelab_core::hidden_text::invisible;
 
 /// An approval's input as pretty JSON with every [`invisible`] character written as its `\uXXXX` escape (serde
 /// escapes only control characters), still valid JSON.

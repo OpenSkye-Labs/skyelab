@@ -25,6 +25,8 @@ pub(super) fn markdown<V: ItemsView>(
     cx: &mut Context<V>,
 ) -> gpui::AnyElement {
     let id = id.into();
+    // Hidden bidi and zero-width characters, and references to them, drawn as tokens (#129); copies take them too.
+    let text = &*skyelab_core::hidden_text::reveal_markdown(text);
     let text: SharedString = match root {
         None => text.to_owned().into(),
         // Linkified once per text, not on every frame: the element keeps the last result.

@@ -113,6 +113,28 @@ pub(super) fn card(theme: &crate::ui::Theme) -> gpui::Div {
         .bg(theme.popover)
 }
 
+/// An AskUserQuestion input's questions as drawn: every text with hidden bidi and zero-width characters as tokens
+/// (#129). Only for drawing: answers are built from the raw input, so the agent gets its own labels back.
+pub(super) fn shown_questions(
+    raw: &serde_json::Value,
+) -> Vec<skyelab_agent::timeline::cards::Question> {
+    use skyelab_core::hidden_text::reveal;
+    let shown = |s: String| reveal(&s).into_owned();
+    questions(raw)
+        .into_iter()
+        .map(|mut q| {
+            q.header = shown(q.header);
+            q.question = shown(q.question);
+            q.options = q
+                .options
+                .into_iter()
+                .map(|(l, d)| (shown(l), shown(d)))
+                .collect();
+            q
+        })
+        .collect()
+}
+
 /// AskUserQuestion: each question with its options (radio or checkbox), plus "Other" with a text field; Submit
 /// sends every answer.
 pub(super) fn render_questions<V: ItemsView>(
@@ -121,7 +143,7 @@ pub(super) fn render_questions<V: ItemsView>(
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    let qs = questions(&a.raw);
+    let qs = shown_questions(&a.raw);
     if let Some(d) = a.decision {
         let title = match qs.as_slice() {
             [one] => one.question.clone(),

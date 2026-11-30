@@ -109,6 +109,13 @@ fn show_on_second_launch(instance: skyelab_core::instance::Instance, cx: &mut Ap
 
 /// Starts the SkyeLab desktop application (or runs the `--mcp-proxy` helper mode).
 pub fn run() {
+    // Claude's PreToolUse hook (#129): stdin to stdout only, before anything reads or writes SkyeLab's dirs.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == skyelab_agent::pre_tool_hook::PRE_TOOL_HOOK_FLAG)
+    {
+        std::process::exit(skyelab_agent::pre_tool_hook::main());
+    }
     debug_mode::mark_launch();
     if std::env::args_os()
         .nth(1)
