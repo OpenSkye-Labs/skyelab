@@ -248,7 +248,7 @@ fn a_megabyte_is_no_slower_than_theirs() {
 /// The best of ten runs' (open, scroll, type) times on each of `texts`, typing on its line: the runs alternate
 /// between the texts after one warm-up each, so process-wide caches (fonts, glyphs) warmed by the first run favor
 /// neither.
-fn best_times<const N: usize>(texts: [(&str, usize); N]) -> [[Duration; 3]; N] {
+pub(super) fn best_times<const N: usize>(texts: [(&str, usize); N]) -> [[Duration; 3]; N] {
     let mut best = [[Duration::MAX; 3]; N];
     for round in 0..11 {
         for (n, (text, at)) in texts.iter().enumerate() {
@@ -285,12 +285,19 @@ fn keystrokes_and_scrolls_do_not_grow_with_the_file() {
     };
     let (small, big) = (sized(10 << 10), sized(1 << 20));
     let [s, b] = best_times([(&small, 300), (&big, 5_000)]);
+    grows_within(s, b, [200., 3., 5.]);
+}
+
+/// Fails unless each of the big text's (load, scroll, keystroke) times is under its bound times the small text's.
+pub(super) fn grows_within(s: [Duration; 3], b: [Duration; 3], bounds: [f64; 3]) {
     // A floor of 0.1 ms under the small run's times keeps a too-fast-to-measure run from turning noise into a ratio.
     let ratio = |i: usize| b[i].as_secs_f64() / s[i].as_secs_f64().max(1e-4);
-    let over: Vec<String> = [(0, "load", 200.), (1, "scroll", 3.), (2, "keystroke", 5.)]
+    let over: Vec<String> = ["load", "scroll", "keystroke"]
         .into_iter()
-        .filter(|&(i, _, bound)| ratio(i) >= bound)
-        .map(|(i, what, bound)| {
+        .zip(bounds)
+        .enumerate()
+        .filter(|&(i, (_, bound))| ratio(i) >= bound)
+        .map(|(i, (what, bound))| {
             format!(
                 "{what} took {:?} on 1 MB and {:?} on 10 KB: {:.1}x, over {bound}x",
                 b[i],
