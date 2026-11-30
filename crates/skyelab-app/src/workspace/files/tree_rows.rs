@@ -92,6 +92,7 @@ impl FileTreePanel {
                         },
                         |el, open| el.aria_expanded(open),
                     )
+                    .w_full()
                     .h(ROW)
                     .pl(pad)
                     .pr_2()
