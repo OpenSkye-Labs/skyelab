@@ -37,6 +37,8 @@ on this machine), or with **Import from T3 Code…** in the palette.
   config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`) and provider ran most of that project's threads in T3. When no
   account matches, or two tie, the row says **Choose account** and **Import** stays off until you pick one or untick
   the row. Nothing falls back to a default account. A folder already bound keeps its binding (shown with a lock).
+  A project at your home folder (or above it) is never suggested, since binding it would run every unbound folder
+  under it on one account. An instance whose config folder T3 sets through its environment matches no account.
   Nothing is bound until you press **Import**; a folder whose binding changed on disk since the preview is left out,
   and the result says why.
 - **What comes over.** Projects (name, folder, scripts), and each thread's title, start and last-update times,
@@ -44,11 +46,14 @@ on this machine), or with **Import from T3 Code…** in the palette.
   message that had attachments says how many were left out.
 - **Continue or read-only.** A thread can be continued in SkyeLab only if it ran under the same account its folder is
   bound to and its session file is in that account's folder; sending then resumes the same Claude session or Codex
-  thread. Every other thread is **read-only history**: it says which account it ran under, and it can never be sent
+  thread. Every other thread is **read-only history**: it says where it ran (and, on its own account, why it can't
+  continue: no session left, a worktree outside the binding, a folder that's gone), and it can never be sent
   to, resumed, forked, handed off or side-chatted, from this window, another device or the command line. Threads from
   T3 Code's older (v1) storage are always read-only.
 - **Big imports** run in the background with a progress bar; **Stop** ends it after the current batch, and what was
   imported stays.
-- **Importing again** adds only threads that are new. Known limit: new messages in a thread you already imported
-  don't come over.
+- **Importing again** adds only threads that are new. Known limits: new messages in a thread you already imported
+  don't come over, and a T3 project whose folder moved comes in as a second project.
+- A script whose command is over 256 KiB is left out rather than cut, and the import refuses T3 Code's
+  `settings.json` when it can't be read whole.
 

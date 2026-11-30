@@ -324,7 +324,9 @@ fn wire_thread(
             .accounts
             .iter()
             .find(|a| a.id == t.account_id)
-            .map(|a| a.label.clone()),
+            .map(|a| a.label.clone())
+            // History only: the account it ran under, as this machine shows it.
+            .or_else(|| t.history_only.clone()),
         account_id: t.account_id,
         status: t.status,
         pinned: t.pinned_at.is_some(),

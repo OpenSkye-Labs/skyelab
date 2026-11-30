@@ -24,41 +24,58 @@ pub(in crate::workspace) struct Outcome {
     pub resumable: usize,
     /// Threads written as history only.
     pub read_only: usize,
-    /// Threads a project already had from an earlier import.
+    /// Threads SkyeLab already had: an earlier import, or the same session imported or started here.
     pub already: usize,
     /// The user cancelled: the batches written so far stay.
     pub cancelled: bool,
 }
 
-/// Writes the threads of each `(folder, account)` in `accepted` (already bound to that account in `config`).
+/// One confirmed row: the T3 project, its folder, and the account the folder is bound to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::workspace) struct Choice {
+    pub project: String,
+    pub dir: PathBuf,
+    pub account: String,
+    /// It was already bound when previewed.
+    pub locked: bool,
+}
+
+/// Writes the threads of each project in `accepted` (its folder already bound to its account in `config`).
 /// `progress(done, total)` follows every batch. Stops between batches once `cancel` is set.
 pub(in crate::workspace) fn write(
     store: &SharedStore,
     snap: &Snapshot,
     config: &AccountsConfig,
     home: &Path,
-    accepted: &[(PathBuf, String)],
+    accepted: &[Choice],
     cancel: &AtomicBool,
     progress: &dyn Fn(usize, usize),
 ) -> Result<Outcome> {
-    let picks: HashMap<PathBuf, String> = accepted.iter().cloned().collect();
+    let picks: HashMap<PathBuf, String> = accepted
+        .iter()
+        .map(|c| (c.dir.clone(), c.account.clone()))
+        .collect();
     let plans = t3::plan(snap, config, home, &picks);
     let mut out = Outcome::default();
     let chosen: Vec<_> = snap
         .projects
         .iter()
         .zip(&plans)
-        // Only folders confirmed, and still on the confirmed account as saved.
+        // Only the projects confirmed (two T3 projects can share a folder), on the account confirmed, as saved.
         .filter(|(p, plan)| {
-            picks
-                .get(&p.root)
-                .is_some_and(|a| plan.account.as_ref() == Some(a))
+            accepted.iter().any(|c| {
+                c.project == p.id && c.dir == p.root && plan.account.as_ref() == Some(&c.account)
+            })
         })
         .collect();
     let total: usize = chosen.iter().map(|(p, _)| p.threads.len()).sum();
     let mut done = 0;
     progress(0, total);
     for (project, plan) in chosen {
+        if cancel.load(Ordering::Relaxed) {
+            out.cancelled = true;
+            return Ok(out);
+        }
         let Some(account) = &plan.account else {
             continue;
         };
@@ -101,7 +118,7 @@ pub(in crate::workspace) fn write(
                         ThreadPlan::Resumable { session } => {
                             (Some(session.clone()), None, account.clone())
                         }
-                        // Never the folder's account: this thread didn't run there.
+                        // Never a real account's id: a history-only row must resolve to no account.
                         ThreadPlan::ReadOnly { ran_under } => (
                             None,
                             Some(ran_under.clone()),

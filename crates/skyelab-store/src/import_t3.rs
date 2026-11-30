@@ -43,13 +43,15 @@ impl Store {
             Some(p) => p,
             None => self.create_project(name, path)?,
         };
-        let have = self.project_scripts(project.id)?;
+        let mut have: Vec<(String, String)> = self
+            .project_scripts(project.id)?
+            .into_iter()
+            .map(|s| (s.name, s.command))
+            .collect();
         for (name, command, setup) in scripts {
-            if !have
-                .iter()
-                .any(|s| s.name == *name && s.command == *command)
-            {
+            if !have.iter().any(|(n, c)| n == name && c == command) {
                 self.add_project_script(project.id, name, command, *setup)?;
+                have.push(((*name).to_owned(), (*command).to_owned()));
             }
         }
         Ok(project)

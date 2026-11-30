@@ -50,7 +50,8 @@ impl ThreadView {
         }
     }
 
-    /// The account this thread runs on: its own (from its store row), or for a new thread the one its folder resolves to.
+    /// The account this thread runs on: its own (from its store row; a history-only thread's is where it ran), or for a
+    /// new thread the one its folder resolves to.
     pub(in crate::workspace) fn account_badge(&self) -> ui::AccountBadge {
         match &self.thread {
             Some(t) => match self.config.accounts.iter().find(|a| a.id == t.account_id) {

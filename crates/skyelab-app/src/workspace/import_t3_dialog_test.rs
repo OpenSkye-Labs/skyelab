@@ -81,6 +81,9 @@ fn nothing_is_bound_without_a_pick_and_nothing_is_hidden(cx: &mut TestAppContext
     let after = AccountsConfig::load(&rig.f.accounts_path).expect("load");
     assert_eq!(after.bindings.len(), before.bindings.len() + 1, "exactly one new binding");
     assert_eq!(after.resolve(&alpha).map(|a| a.id.as_str()), Some("acme"));
+    assert_eq!(after.accounts, before.accounts, "accounts untouched");
+    let new = after.bindings.iter().find(|b| b.path == alpha).expect("alpha's binding");
+    assert_eq!(new.resolved(), Some(alpha.as_path()), "bound to the folder the preview showed");
     assert!(after.resolve(&beta).is_none());
     assert!(project_at(&rig, &alpha));
     assert!(!project_at(&rig, &beta), "an unchecked project writes nothing");
@@ -180,7 +183,12 @@ fn stop_ends_the_import_between_batches(cx: &mut TestAppContext) {
     let config = AccountsConfig::load(&rig.f.accounts_path).expect("load");
     let store: super::SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let cancel = AtomicBool::new(false);
-    let accepted = [(rig.f.project_dir.clone(), "acme".to_owned())];
+    let accepted = [super::import_t3::job::Choice {
+        project: "p".into(),
+        dir: rig.f.project_dir.clone(),
+        account: "acme".into(),
+        locked: true,
+    }];
     let out = write(&store, &snap, &config, &t.home, &accepted, &cancel, &|done, _| {
         if done > 0 {
             cancel.store(true, Ordering::Relaxed); // Stop pressed after the first batch's report

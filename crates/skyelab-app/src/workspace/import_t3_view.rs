@@ -3,6 +3,7 @@
 
 use super::super::Workspace;
 use super::T3Paths;
+use super::job::Choice;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
@@ -38,6 +39,8 @@ pub(in crate::workspace) struct T3Import {
     pub cancel: Arc<AtomicBool>,
     pub state: State,
     _replan: Option<Task<()>>,
+    /// A picker change is being planned: Import waits for the new counts.
+    replanning: bool,
     /// Where each disk step ran (`true`: off the UI thread), for the tests.
     #[cfg(test)]
     pub off_main: Vec<(&'static str, bool)>,
@@ -72,6 +75,7 @@ impl T3Import {
             cancel: super::new_cancel(),
             state: State::Preview,
             _replan: None,
+            replanning: false,
             #[cfg(test)]
             off_main: Vec::new(),
             #[cfg(test)]
@@ -80,12 +84,22 @@ impl T3Import {
     }
 
     /// The checked rows, when every one has an account; `None` while one still needs a pick.
-    pub(in crate::workspace) fn choices(&self) -> Option<Vec<(PathBuf, String, bool)>> {
+    pub(in crate::workspace) fn choices(&self) -> Option<Vec<Choice>> {
+        if self.replanning {
+            return None; // the counts on screen are about to change
+        }
         self.plans
             .iter()
             .enumerate()
             .filter(|(ix, _)| self.checked[*ix] && self.exists[*ix])
-            .map(|(_, p)| Some((p.root.clone(), p.account.clone()?, p.locked)))
+            .map(|(ix, p)| {
+                Some(Choice {
+                    project: self.snap.projects[ix].id.clone(),
+                    dir: p.root.clone(),
+                    account: p.account.clone()?,
+                    locked: p.locked,
+                })
+            })
             .collect()
     }
 
@@ -116,10 +130,12 @@ impl T3Import {
                 !ex.is_main_thread(),
             )
         });
+        self.replanning = true;
         self._replan = Some(cx.spawn(async move |this, cx| {
             let (plans, off_main) = job.await;
             let _ = this.update(cx, |this, cx| {
                 this.plans = plans;
+                this.replanning = false;
                 #[cfg(test)]
                 this.off_main.push(("plan", off_main));
                 #[cfg(not(test))]
@@ -186,6 +202,7 @@ impl T3Import {
                 let choices = self.choices();
                 let n = choices.as_ref().map_or(0, Vec::len);
                 let label = match (&choices, n) {
+                    (None, _) if self.replanning => "Updating…".to_owned(),
                     (None, _) => "Pick an account for each folder".to_owned(),
                     (_, 1) => "Import 1 project".to_owned(),
                     (_, n) => format!("Import {n} projects"),

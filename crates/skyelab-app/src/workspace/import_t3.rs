@@ -56,7 +56,7 @@ pub(crate) fn sweep_scratch() {
     }
 }
 
-/// Reads and plans off the UI thread; records where it ran for the tests.
+/// Reads T3's data and plans the import. Blocking: run it off the UI thread.
 pub(super) fn read_and_plan(
     paths: &T3Paths,
     config: &skyelab_core::AccountsConfig,
@@ -113,21 +113,17 @@ impl Workspace {
             let paths = paths.clone();
             async move {
                 let off_main = !ex.is_main_thread();
-                read_and_plan(&paths, &config()).map(|r| (r, off_main))
+                // The dialog plans every pick against this same config, as read from accounts.toml now.
+                let config = config();
+                read_and_plan(&paths, &config).map(|r| (r, config, off_main))
             }
         });
         cx.spawn_in(window, async move |this, cx| {
             let read = job.await;
             let _ = this.update_in(cx, |ws, window, cx| match read {
-                Ok(((snap, plans, exists), off_main)) => {
-                    let view = T3Import::new(
-                        cx.entity().downgrade(),
-                        ws.config.clone(),
-                        paths,
-                        snap,
-                        plans,
-                        exists,
-                    );
+                Ok(((snap, plans, exists), config, off_main)) => {
+                    let view =
+                        T3Import::new(cx.entity().downgrade(), config, paths, snap, plans, exists);
                     let view = cx.new(|_| view);
                     #[cfg(test)]
                     view.update(cx, |v, _| v.off_main.push(("read", off_main)));
@@ -138,7 +134,7 @@ impl Workspace {
                 Err(e) => ws.say(format!("Couldn't read T3 Code's data: {e:#}"), window, cx),
             });
         })
-        .detach(); // short; `this` is weak
+        .detach(); // `this` is weak
     }
 
     fn show_t3_import(
@@ -166,7 +162,7 @@ impl Workspace {
     /// reads `view`; `Err` when the bindings couldn't be saved (nothing is written).
     pub(super) fn run_t3_import(
         &mut self,
-        choices: Vec<(PathBuf, String, bool)>,
+        choices: Vec<job::Choice>,
         job: T3Job,
         view: gpui::WeakEntity<T3Import>,
         cx: &mut Context<Self>,
@@ -175,20 +171,21 @@ impl Workspace {
         let mut refused = Vec::new();
         let saved = self.edit_accounts(
             |c| {
-                for (dir, account, locked) in &choices {
-                    match c.resolve(dir) {
-                        Some(a) if a.id == *account => {
-                            accepted.push((dir.clone(), account.clone()))
-                        }
+                // Changed since the preview means changed on disk, not by this batch's own new bindings.
+                let saved = c.clone();
+                for choice in &choices {
+                    let dir = &choice.dir;
+                    match saved.resolve(dir) {
+                        Some(a) if a.id == choice.account => accepted.push(choice.clone()),
                         Some(a) => {
                             refused.push((dir.clone(), format!("it is now bound to {}", a.label)))
                         }
-                        None if *locked => {
+                        None if choice.locked => {
                             refused.push((dir.clone(), "its binding is gone".into()))
                         }
                         None => {
-                            skyelab_core::onboarding::bind_project(c, dir, account)?;
-                            accepted.push((dir.clone(), account.clone()));
+                            skyelab_core::onboarding::bind_project(c, dir, &choice.account)?;
+                            accepted.push(choice.clone());
                         }
                     }
                 }
@@ -238,6 +235,13 @@ impl Workspace {
                 v.off_main.push(("write", *off_main));
             }
             v.finished(text.clone(), cx);
+        });
+        // Also as a toast: the dialog may have been closed while the import ran.
+        let (handle, toast) = (self.window_handle, text.clone());
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |_, window, cx| {
+                crate::ui::toast::push(window, crate::ui::toast::Toast::info(toast), cx)
+            });
         });
         #[cfg(test)]
         self.notices.push(text.into());

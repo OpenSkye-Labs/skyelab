@@ -74,7 +74,12 @@ fn the_store_keeps_what_t3_had_once() {
         .expect("bind");
     let snap = reader::read(&t.paths.state, &t.paths.scratch).expect("read");
     let store: super::SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
-    let accepted = [(alpha.clone(), "acme".to_owned())];
+    let accepted = [super::import_t3::job::Choice {
+        project: "p-a".into(),
+        dir: alpha.clone(),
+        account: "acme".into(),
+        locked: true,
+    }];
     let run = || {
         write(&store, &snap, &config, &t.home, &accepted, &AtomicBool::new(false), &|_, _| {})
             .expect("writes")
