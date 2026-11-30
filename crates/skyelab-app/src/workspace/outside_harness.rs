@@ -49,7 +49,6 @@ pub(super) fn open<'a>(
     // The bridge runs in this process and skips its own pid, so the run dir takes a live pid that isn't ours.
     let run = runs.join(std::os::unix::process::parent_id().to_string());
     let calls = cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

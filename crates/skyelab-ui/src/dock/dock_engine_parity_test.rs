@@ -1,4 +1,4 @@
-//! Stage 5b acceptance: our dock engine and skin lay a dock out exactly as gpui-base's engine under gpui-component's
+//! Stage 5b acceptance: our dock engine and skin lay a dock out exactly as the old kit's engine under the old kit's
 //! `DockSkin` did (the app's look before stage 5a). Fixture panels are drawn in a 1000x700 window at the app's 14 px
 //! rem, in layouts chosen so every selector names one element, and every selector's bounds must be the ones theirs
 //! had (frozen in stage 8j-1, `tests/frozen/`).
@@ -212,7 +212,7 @@ const TOO_WIDE: Spec = &[
 const ZOOM: &str = "dock-tab-bar-zoom-control";
 
 #[gpui::test]
-fn our_engine_lays_out_like_gpui_base_s(cx: &mut TestAppContext) {
+fn our_engine_lays_out_like_the_old_kit_s(cx: &mut TestAppContext) {
     super::super::button_test::setup(cx);
     let cases: [(&str, Spec, Then, &[&'static str]); 8] = [
         (

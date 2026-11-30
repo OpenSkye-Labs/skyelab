@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-1, criterion 6: an input method composition with several cursors runs as in
-//! gpui-component's code editor: the extras go when the text is marked and the composition happens at the primary.
+//! the old kit's code editor: the extras go when the text is marked and the composition happens at the primary.
 //! Compared after each commit (a reading taken mid-composition would type over the marked text).
 
 use super::code_editor_cursor_steps::{Act, add_below, keys, step};

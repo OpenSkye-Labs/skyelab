@@ -56,7 +56,6 @@ fn call(
 #[gpui::test]
 fn thrown_error_output_is_capped(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

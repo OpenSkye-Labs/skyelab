@@ -7,7 +7,6 @@ fn setup(cx: &mut TestAppContext) {
     // Terminals run a real shell, whose PTY reader thread wakes the UI from outside the test scheduler.
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

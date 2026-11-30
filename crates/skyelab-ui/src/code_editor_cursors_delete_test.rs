@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2b-2, criterion 2: the deletes with several cursors run at each, as in gpui-component's code
+//! Own UI kit, stage 6d-2b-2, criterion 2: the deletes with several cursors run at each, as in the old kit's code
 //! editor: a selection deletes itself, a caret its key's reach (a character, a word, to the line's start or end, the
 //! line break at a line's edge), deletes that meet join into one caret, and a pair is not deleted whole.
 

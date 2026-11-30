@@ -1,5 +1,5 @@
-//! Acceptance (QA #3): the dock "…" menu's Zoom item works. gpui-component always adds it, disabled unless the panel
-//! can zoom, and a disabled item looks enabled and keeps the menu open. So every dock panel zooms: the item (and
+//! Acceptance (QA #3): the dock "…" menu's Zoom item works. The menu always offers it, so every dock panel
+//! must zoom (a disabled item would look enabled and keep the menu open). So every dock panel zooms: the item (and
 //! the ToggleZoom action it sends to the focused panel) fills the window with the panel's group and back.
 
 use super::devices_tests::{Fake, open};

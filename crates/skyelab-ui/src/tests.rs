@@ -6,7 +6,6 @@ use std::path::Path;
 /// The real default theme (`Theme::default()` has every color zeroed).
 fn theme(cx: &mut TestAppContext) -> Theme {
     cx.update(|cx| {
-        gpui_component::init(cx);
         cx.theme().clone()
     })
 }
@@ -165,7 +164,6 @@ fn folder_path_reads_windows_paths() {
 #[gpui::test]
 fn skyelab_theme_installs_for_both_modes(cx: &mut TestAppContext) {
     let (light, dark) = cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("skyelab.json parses and names both themes");
         crate::themes::set(
             skyelab_core::AppearanceSettings {

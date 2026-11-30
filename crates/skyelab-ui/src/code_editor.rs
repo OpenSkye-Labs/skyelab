@@ -43,7 +43,7 @@ pub(super) struct Code {
     pub fills: Vec<gpui::Bounds<gpui::Pixels>>,
 }
 
-/// The find matches: ASCII case folded, as gpui-component's matcher.
+/// The find matches: ASCII case folded, as the old kit's matcher.
 #[derive(Default)]
 pub(super) struct Search {
     active: bool,
@@ -59,7 +59,7 @@ impl Search {
     }
 
     /// Finds the query again when the text changed; the current match goes back to the first, as theirs.
-    // shortcut: ASCII case folding only, as gpui-component's matcher (the thread's find folds all of Unicode); fold
+    // shortcut: ASCII case folding only, as the old kit's matcher (the thread's find folds all of Unicode); fold
     // Unicode here if non-ASCII code needs it.
     fn sync(&mut self, text: &str, version: u64) {
         if !self.active || self.version == Some(version) {
@@ -229,7 +229,7 @@ impl TextInput {
         }
     }
 
-    /// The wheel over a code editor, as gpui-base's `on_scroll_wheel`: a trackpad past an end stretches the text
+    /// The wheel over a code editor, as the old kit's `on_scroll_wheel`: a trackpad past an end stretches the text
     /// (drawn, the scroll stays held), a wheel only scrolls, and text with room to scroll keeps the event.
     pub(super) fn code_wheel(
         &mut self,
@@ -248,7 +248,7 @@ impl TextInput {
         let (before, overflows) = (scroll.y(), scroll.overflows());
         let precise = matches!(event.delta, ScrollDelta::Pixels(_));
         let mut changed = false;
-        // A stretch only where gpui-base's bounces (macOS, `ScrollBounce::enabled_by_default`).
+        // A stretch only where the old kit's bounces (macOS, `ScrollBounce::enabled_by_default`).
         let still = !super::scroll_bounce::BOUNCES || cx.reduce_motion();
         if !precise || still || !overflows {
             changed = code.overscroll.offset() != 0.;
@@ -320,7 +320,7 @@ impl TextInput {
     }
 
     /// A point above the rows in view lands on the first one's line start, below them on the last one's line end,
-    /// as in gpui-base's `resolve_mouse_position` (its laid-out lines are those in view and one more).
+    /// as in the old kit's `resolve_mouse_position` (its laid-out lines are those in view and one more).
     pub(super) fn code_hit_outside(
         &self,
         lines: &super::text_area::Lines,
@@ -344,7 +344,7 @@ impl TextInput {
         None
     }
 
-    /// One character back from `at`; in a code editor, out of a fold to the end of its first line, as gpui-base's
+    /// One character back from `at`; in a code editor, out of a fold to the end of its first line, as the old kit's
     /// `previous_boundary` steps.
     pub(super) fn prev_char(&self, at: usize) -> usize {
         let to = self.buffer.prev_grapheme(at);

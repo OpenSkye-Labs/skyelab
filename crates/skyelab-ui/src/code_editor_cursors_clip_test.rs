@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2b-2, criterion 5: Cut and Paste with several cursors, as gpui-component's code editor: Cut
+//! Own UI kit, stage 6d-2b-2, criterion 5: Cut and Paste with several cursors, as the old kit's code editor: Cut
 //! takes every selection (texts in order joined by line breaks; carets only cut nothing), Paste gives each
 //! cursor its own line when the clipboard has as many lines as there are cursors, else the whole text at each.
 

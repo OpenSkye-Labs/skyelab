@@ -1,5 +1,5 @@
 //! Own UI kit, stage 2a (.agent/plans/2026-11-27-own-ui-kit-theme.md), criterion 1: for every family, mode and accent,
-//! our theme holds what gpui-component made of the same theme file on its own (its `apply_config`; frozen in stage
+//! our theme holds what the old kit made of the same theme file on its own (its `apply_config`; frozen in stage
 //! 8j-1, `tests/frozen/`).
 
 use super::themes::{self, ACCENTS, FAMILIES};
@@ -19,9 +19,8 @@ macro_rules! recorded {
 }
 
 #[gpui::test]
-fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
+fn our_theme_matches_the_old_kits_for_every_choice(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
     });
     let accents: Vec<Option<String>> = std::iter::once(None)
@@ -69,33 +68,6 @@ fn our_theme_matches_gpui_components_for_every_choice(cx: &mut TestAppContext) {
                         );
                     }
                     assert_eq!(ours.is_dark(), dark, "{what}: the mode shown");
-                    // The live gpui-component theme its remaining pieces read (until 8j-2 removes the bridge) holds
-                    // the same colors and mode, and its own default code colors.
-                    let live = gpui_component::Theme::global(cx);
-                    let pairs = [
-                        ("background", ours.background, live.background),
-                        ("foreground", ours.foreground, live.foreground),
-                        ("border", ours.border, live.border),
-                        ("primary", ours.primary, live.primary),
-                        ("danger_hover", ours.danger_hover, live.danger_hover),
-                        ("sidebar_accent", ours.sidebar_accent, live.sidebar_accent),
-                        ("tab_bar", ours.tab_bar, live.tab_bar),
-                        ("selection", ours.selection, live.selection),
-                        ("caret", ours.caret, live.caret),
-                    ];
-                    for (field, o, l) in pairs {
-                        assert_eq!(o, l, "{what} {field}: ours and gpui-component's live theme");
-                    }
-                    assert_eq!(live.is_dark(), dark, "{what}: gpui-component's mode");
-                    let default = if dark {
-                        gpui_component::highlighter::HighlightTheme::default_dark()
-                    } else {
-                        gpui_component::highlighter::HighlightTheme::default_light()
-                    };
-                    assert!(
-                        live.highlight_theme.style == default.style,
-                        "{what}: gpui-component's live code colors are its defaults"
-                    );
                 });
                 checked += 1;
             }

@@ -233,7 +233,6 @@ fn setting_off_disables_auto_resume(cx: &mut TestAppContext) {
 #[gpui::test]
 fn restore_defaults_resets_resume_after_restart_to_on(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");

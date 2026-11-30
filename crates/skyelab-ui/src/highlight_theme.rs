@@ -1,5 +1,5 @@
 //! Code colors: a theme's `highlight` object (its `syntax` names, `keyword`, `string`, ...) as styles. The default
-//! for each mode is `code_colors.json`, gpui-component's default code colors (NOTICE.md).
+//! for each mode is `code_colors.json`, the old kit's default code colors (NOTICE.md).
 
 use anyhow::Context as _;
 use gpui::{FontStyle, FontWeight, HighlightStyle, Hsla};
@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-/// The highlight names a theme may color (the names gpui-component's themes define).
+/// The highlight names a theme may color (the names the old kit's themes define).
 pub const NAMES: [&str; 41] = [
     "attribute",
     "boolean",
@@ -132,7 +132,7 @@ fn style(entry: &Value) -> anyhow::Result<HighlightStyle> {
     };
     let font_style = match entry.get("font_style").and_then(Value::as_str) {
         Some("italic") => Some(FontStyle::Italic),
-        // gpui has no underline style; gpui-component draws it as normal too.
+        // gpui has no underline style; the old kit draws it as normal too.
         Some("normal" | "underline") => Some(FontStyle::Normal),
         Some(other) => anyhow::bail!("font_style {other:?}"),
         None => None,

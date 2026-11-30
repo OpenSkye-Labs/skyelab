@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2c: a trackpad scroll past either end of the file stretches the text and springs it back, as
-//! gpui-component's code editor does on macOS (gpui-base `input/base/state.rs:3035-3090`, bounce on by default there);
+//! the old kit's code editor does on macOS (the old kit `input/base/state.rs:3035-3090`, bounce on by default there);
 //! line deltas (a mouse wheel) only scroll, and a text that fits never bounces. Read as where the first and last
 //! lines are drawn, sampled at the same clock times in both editors.
 

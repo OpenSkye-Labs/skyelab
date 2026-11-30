@@ -9,7 +9,6 @@ use skyelab_core::thread_defaults::ThreadField;
 #[gpui::test]
 fn scoped_rows_edit_the_project(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

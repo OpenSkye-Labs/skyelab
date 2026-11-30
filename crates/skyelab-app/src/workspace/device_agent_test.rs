@@ -95,7 +95,6 @@ impl DeviceSource for Fake {
 
 fn workspace(cx: &mut TestAppContext) -> (Entity<Workspace>, Arc<Fake>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

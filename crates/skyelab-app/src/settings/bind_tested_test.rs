@@ -31,7 +31,6 @@ fn type_path(view: &Entity<Settings>, text: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn the_tested_path_binds_in_place(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

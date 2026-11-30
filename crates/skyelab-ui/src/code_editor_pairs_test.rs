@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2a, criterion 1: our code editor closes pairs as gpui-component's code editor did for the
+//! Own UI kit, stage 6d-2a, criterion 1: our code editor closes pairs as the old kit's code editor did for the
 //! file preview: an opener types its pair where the next character allows it, a quote not after a word character or
 //! a backslash, a typed closer steps over the same closer, Backspace between a pair deletes both, Enter splits a
 //! bracket pair, and each of these undoes and redoes as theirs. The rules follow the language (none in plain text,

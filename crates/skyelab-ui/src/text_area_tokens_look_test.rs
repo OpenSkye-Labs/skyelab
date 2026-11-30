@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6c-1 (.agent/plans/2026-11-29-own-ui-kit-composer-6c1.md), criterion 4: chips lay out where
-//! gpui-base put its inline tokens, at the app's 14 px rem: the same box, each chip element at the same place and
+//! the old kit put its inline tokens, at the app's 14 px rem: the same box, each chip element at the same place and
 //! size (one that doesn't fit the row's end wraps whole, one wider than the row is clamped), the text around them,
 //! the caret at their edges, and the renderer told the same things. Our selection skips
 //! the chips.

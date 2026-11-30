@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-1, criterion 8: our code editor exposes what gpui-component's code editor exposed to
+//! Own UI kit, stage 6d-1, criterion 8: our code editor exposes what the old kit's code editor exposed to
 //! assistive clients: the named node's role, value (line breaks and CRLF kept), focus and disabled state, editable
 //! and read-only, and an accessibility `SetValue` is an undoable edit that emits `Change`, refused while read-only.
 

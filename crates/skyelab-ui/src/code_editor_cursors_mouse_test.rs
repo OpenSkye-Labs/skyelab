@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2b-1, criterion 3: the mouse adds cursors as gpui-component's code editor does: Alt-click
+//! Own UI kit, stage 6d-2b-1, criterion 3: the mouse adds cursors as the old kit's code editor does: Alt-click
 //! adds a caret (not on a caret or inside a selection), a drag on from it or from an Alt-Shift press makes a column
 //! block (one selection per row, columns past short rows kept), and plain clicks collapse to one while Shift-click
 //! extends the primary and keeps the rest.

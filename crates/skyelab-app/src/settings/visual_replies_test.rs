@@ -9,7 +9,6 @@ use skyelab_core::{AppSettings, HtmlWidth, VisualReplySettings};
 #[gpui::test]
 fn hosts_are_validated_saved_and_reset(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -60,7 +59,6 @@ fn hosts_are_validated_saved_and_reset(cx: &mut TestAppContext) {
 #[gpui::test]
 fn html_width_setting_saves_and_restores_to_standard(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");

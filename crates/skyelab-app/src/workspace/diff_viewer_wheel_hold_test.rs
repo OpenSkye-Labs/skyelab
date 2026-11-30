@@ -1,4 +1,4 @@
-//! A drag held still while the wheel scrolls the viewer ends where the pointer now is, as gpui-base's did (its line
+//! A drag held still while the wheel scrolls the viewer ends where the pointer now is, as the old kit's did (its line
 //! count is a frozen record since 8j-1).
 
 use super::changes_model::LineKind;
@@ -23,7 +23,6 @@ fn lines() -> Vec<Line> {
 
 fn copied_after_wheel_hold(cx: &mut TestAppContext) -> String {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);
@@ -56,7 +55,7 @@ fn copied_after_wheel_hold(cx: &mut TestAppContext) -> String {
     });
     vcx.simulate_mouse_move(b, MouseButton::Left, Modifiers::none());
     vcx.run_until_parked();
-    // Two turns, a frame apart, as a wheel's notches come: gpui-base reads the rows the last frame drew.
+    // Two turns, a frame apart, as a wheel's notches come: the old kit reads the rows the last frame drew.
     for _ in 0..2 {
         vcx.simulate_event(gpui::ScrollEvent {
             position: b,
@@ -80,7 +79,7 @@ fn copied_after_wheel_hold(cx: &mut TestAppContext) -> String {
 }
 
 #[gpui::test]
-fn a_still_held_drag_follows_the_wheel_like_gpui_base(cx: &mut TestAppContext) {
+fn a_still_held_drag_follows_the_wheel_like_the_old_kit(cx: &mut TestAppContext) {
     let ours = copied_after_wheel_hold(cx);
     super::markdown_draw_test::freeze("lines copied", &ours.lines().count());
     super::markdown_draw_test::finish_frozen();

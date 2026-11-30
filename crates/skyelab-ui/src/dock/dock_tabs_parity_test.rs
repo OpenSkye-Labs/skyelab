@@ -1,5 +1,5 @@
 //! Our dock tab bar, on fixture panels drawn by our engine at the app's rem, must be in every state what main's bar
-//! on gpui-base's `Tabs`, `Tab` and `ScrollableMask` was on the same panels (frozen in stage 8j-1, `tests/frozen/`).
+//! on the old kit's `Tabs`, `Tab` and `ScrollableMask` was on the same panels (frozen in stage 8j-1, `tests/frozen/`).
 
 use super::{
     BasePanel, DockArea, DockLayout, DockPlacement, Panel, PanelControl, Skin, panel_handle,

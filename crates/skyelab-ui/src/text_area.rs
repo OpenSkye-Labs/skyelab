@@ -5,7 +5,7 @@ use super::ScrollbarHandle;
 use gpui::{Bounds, Pixels, Point, ShapedLine, Size, point, px};
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
-/// Kept free after the text: rows wrap this much short of the field's width (as gpui-base's textarea did).
+/// Kept free after the text: rows wrap this much short of the field's width (as the old kit's textarea did).
 pub(super) const RIGHT_MARGIN: Pixels = px(10.);
 
 #[derive(Default)]
@@ -21,7 +21,7 @@ struct ScrollState {
 
 impl ScrollState {
     /// The scrollbar measures in the padded box: the rows and the offset grow by it, so its thumb has the
-    /// shown/rows proportion and travel gpui-base's textarea gave it.
+    /// shown/rows proportion and travel the old kit's textarea gave it.
     fn scale(&self) -> f32 {
         if self.shown > px(0.) {
             self.viewport.size.height / self.shown

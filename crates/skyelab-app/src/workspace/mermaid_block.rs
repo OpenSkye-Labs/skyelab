@@ -36,7 +36,7 @@ fn card(block: &Block, at: usize, window: &mut Window, cx: &mut App) -> AnyEleme
         theme.muted_foreground,
         theme.border,
     );
-    // The plain code block's own background and corner (gpui-component's text view style).
+    // The plain code block's own background and corner (the old kit's text view style).
     let radius = theme.radius;
     let (card, border, muted, mono) = (
         theme.muted,

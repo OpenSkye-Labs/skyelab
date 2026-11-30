@@ -21,7 +21,7 @@ actions!(
     [DismissDialog, FocusNextInDialog, FocusPrevInDialog]
 );
 
-/// Not gpui-base's `Dialog` context, which binds `escape` and `enter` for its own dialogs.
+/// Our dialogs' key context.
 const KEY_CONTEXT: &str = "SkyeDialog";
 /// Over SkyeLab's own overlays (settings, tab menus: 1 and 2), under popups and toasts (100), so a menu opened from a
 /// dialog paints over it.
@@ -72,9 +72,7 @@ impl DialogLayer {
 
     /// The layer of the window built with [`super::window_root`], if this one was.
     pub(super) fn of(window: &Window, cx: &App) -> Option<Entity<Self>> {
-        let root = window.root::<gpui_component::Root>()??;
-        let ours = root.read(cx).view().clone().downcast::<WindowRoot>().ok()?;
-        Some(ours.read(cx).dialogs.clone())
+        Some(window.root::<WindowRoot>()??.read(cx).dialogs.clone())
     }
 
     pub(super) fn is_open(&self) -> bool {

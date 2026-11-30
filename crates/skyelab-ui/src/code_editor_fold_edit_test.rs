@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2a, criterion 5: folds follow edits as in gpui-component's code editor: an edit above a fold
+//! Own UI kit, stage 6d-2a, criterion 5: folds follow edits as in the old kit's code editor: an edit above a fold
 //! moves it, an edit on its lines (the header, inside it through "open at line", its `}` line) opens it, a Reload of
 //! the same text keeps it, and in a text over 64 KiB the folds after the background parse lands match theirs.
 

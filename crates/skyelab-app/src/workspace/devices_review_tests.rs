@@ -61,7 +61,6 @@ fn panel(
     cx: &mut TestAppContext,
     fake: Arc<Fake>,
 ) -> (Entity<DevicesPanel>, &mut gpui::VisualTestContext) {
-    cx.update(gpui_component::init);
     let (panel, cx) = cx.add_window_view(|window, cx| DevicesPanel::new(fake, window, cx));
     cx.run_until_parked();
     (panel, cx)

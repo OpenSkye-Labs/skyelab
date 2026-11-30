@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8g-1, criterion 3: a drag that starts on a `ui::Button` or in a `ui::TextInput` selects no text,
-//! though it moves across the text. (Its gpui-base halves went with the bridge in 8g-2.)
+//! though it moves across the text. (Its old-kit halves went with the bridge in 8g-2.)
 
 use super::selection_rig::{at, column, drag, ours, ours_selected, window};
 use crate::{Button, TextField, TextInput};

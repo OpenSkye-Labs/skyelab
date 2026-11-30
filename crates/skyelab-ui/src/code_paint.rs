@@ -32,7 +32,7 @@ pub(super) struct Frame {
 
 #[derive(Default)]
 pub(super) struct Painted {
-    /// The line numbers' column, filled as gpui-component's editor filled it.
+    /// The line numbers' column, filled as the old kit's editor filled it.
     gutter_fill: (Bounds<Pixels>, Hsla),
     guides: Vec<Bounds<Pixels>>,
     guide_color: Hsla,
@@ -170,7 +170,7 @@ pub(super) fn layout_painted(
     let (theme, font, stop) = (style.theme, style.font, style.stop);
     let lh = lines.line_height;
     let top = |r: usize| lines.bounds.top() - lines.scroll_y + lh * r as f32;
-    // gpui-component's `input_background()`: the input color faded in dark themes, the page's in light ones.
+    // the old kit's `input_background()`: the input color faded in dark themes, the page's in light ones.
     let gutter_color = match theme.mode.is_dark() {
         true => super::color::mix_oklab(theme.input, gpui::transparent_black(), 0.3),
         false => theme.background,
@@ -306,7 +306,7 @@ pub(super) fn paint(
         None => &[],
     };
     window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-        // A 1 px stroke centered on each guide's x, as gpui-component's editor draws them.
+        // A 1 px stroke centered on each guide's x, as the old kit's editor draws them.
         let mut guides = PathBuilder::stroke(px(1.));
         for g in &painted.guides {
             guides.move_to(g.origin);

@@ -9,9 +9,8 @@ still draw theirs depend on (until 8j).
   `ui::TextField` (`.bare()` / `.bare_large()` inside a chrome of its own). Never import gpui-component's `InputState`
   or `Input`: `kit_boundaries_test` fails on it. A text area is the same entity with `.auto_grow(min, max)`
   (`ui/text_area*.rs`); the composer's prompt is one too (`.bare()`, inline tokens); a code editor is the same entity
-  with `.code_editor()`, drawn by `ui::CodeEditor` (below); the file preview draws one (6d-2c). No production file
-  names gpui-component's `input` module (`Editor`, `EditorState`, `Position`, `Rope`, `InputEvent`): only the parity
-  tests, their harnesses and `theme_bridge.rs` do.
+  with `.code_editor()`, drawn by `ui::CodeEditor` (below); the file preview draws one (6d-2c). No file names the
+  old kit's `input` module any more (`kit_boundaries_test`).
 - A text area wraps where gpui-base's did (`text_wrap.rs`: UAX #14 opportunities at grapheme ends, measured widths,
   continuation rows indented by the leading spaces) and shapes each row alone, so its pixels match theirs; GPUI's
   own `shape_text` wraps elsewhere. Its height is a measured layout (rows at the given width, between min and max),

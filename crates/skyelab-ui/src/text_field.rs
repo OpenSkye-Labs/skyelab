@@ -257,7 +257,7 @@ fn clear_button(state: Entity<TextInput>, cx: &App) -> impl IntoElement {
         })
 }
 
-/// A text area's frame: gpui-component's textarea look, which the areas kept (input hairline, theme radius, the
+/// A text area's frame: the old kit's textarea look, which the areas kept (input hairline, theme radius, the
 /// ring and its 3 px halo while focused). Its padding is inside the input, so the text scrolls under it.
 fn area_frame(
     state: Entity<TextInput>,

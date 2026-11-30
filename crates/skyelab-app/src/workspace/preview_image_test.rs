@@ -26,7 +26,6 @@ fn an_edited_image_shows_its_new_content(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().expect("temp dir");
     let root = std::fs::canonicalize(dir.path()).expect("root");
     std::fs::write(root.join("shot.png"), png([255, 0, 0])).expect("write");
-    cx.update(gpui_component::init);
     let (panel, cx) = cx.add_window_view(PreviewPanel::new);
     let show = |cx: &mut gpui::VisualTestContext| {
         panel.update_in(cx, |p, window, cx| {

@@ -1,5 +1,5 @@
 //! Stage 5b acceptance: our dock engine (`ui::dock::DockArea`), panels and zoom. Every expected value here was
-//! measured on gpui-base's engine at planning (main `8147abe11`), so the engine swap changes none of them. Resizes and
+//! measured on the old kit's engine at planning (main `8147abe11`), so the engine swap changes none of them. Resizes and
 //! events are in `dock_engine_resize_test.rs`.
 
 use crate::dock::{

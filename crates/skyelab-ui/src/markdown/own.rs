@@ -1,5 +1,5 @@
 //! SkyeLab's own markdown drawing (own UI kit, stage 7d): our model (`skyelab_core::markdown`) drawn with our
-//! elements, under the names gpui-base's engine used (re-exported by [`super`]), and its text on the window's
+//! elements, under the names the old kit's engine used (re-exported by [`super`]), and its text on the window's
 //! selection (`select.rs`, `copy.rs`).
 //! Drawn here: paragraphs and inline marks, inline code and images (the engine's inline flow), headings, lists and
 //! task boxes, quotes, rules, code blocks, tables, HTML blocks, custom blocks, find marks and the stream fade.

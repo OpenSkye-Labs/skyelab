@@ -1,5 +1,5 @@
 //! Own UI kit, stage 4b (.agent/plans/2026-11-29-own-ui-kit-command-list.md), criterion 5: Escape closes the file
-//! picker at once, even with a typed query (as T3 and our palette; gpui-component cleared the query first), and typing
+//! picker at once, even with a typed query (as T3 and our palette; the old kit cleared the query first), and typing
 //! after a Down puts the highlight back on the best match.
 
 use super::super::worktree_thread_test::{fixture, wait_until};

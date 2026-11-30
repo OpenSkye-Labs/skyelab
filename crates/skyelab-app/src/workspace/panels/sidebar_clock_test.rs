@@ -15,7 +15,6 @@ fn now() -> i64 {
 
 fn sidebar(cx: &mut TestAppContext) -> (Entity<Sidebar>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
     });
     let item = SidebarItem {

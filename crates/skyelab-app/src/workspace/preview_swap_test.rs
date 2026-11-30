@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2c: the file preview draws SkyeLab's code editor (`ui::TextInput` in code mode drawn by
-//! `ui::CodeEditor`), like for like with gpui-component's: opening at a line puts the caret at that line's start and
+//! `ui::CodeEditor`), like for like with the old kit's: opening at a line puts the caret at that line's start and
 //! focuses the editor (theirs' `set_cursor_position` focused it), the file's language colors it, read-only refuses
 //! typing until Edit is on, and the editor's accessibility node carries the file's text and its name.
 

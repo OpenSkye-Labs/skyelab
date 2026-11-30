@@ -1,5 +1,5 @@
 //! Review finding C4: texts that leave the window with no press (a keyboard thread switch replaces the timeline)
-//! leave the selection: gpui-base clears it when an endpoint's participant departs, so Cmd-C copies nothing gone.
+//! leave the selection: the old kit clears it when an endpoint's participant departs, so Cmd-C copies nothing gone.
 
 use super::selection_rig::{at, column, copy, drag, ours, ours_selected, window};
 use gpui::{ClipboardItem, TestAppContext};

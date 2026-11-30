@@ -1,4 +1,4 @@
-//! Stage 5b acceptance: our dock engine redraws no more than gpui-base's engine under gpui-component's skin did on the
+//! Stage 5b acceptance: our dock engine redraws no more than the old kit's engine under the old kit's skin did on the
 //! same steps (their counts frozen in stage 8j-1). Each fixture panel counts its renders (`debug_renders`). Panels are
 //! drawn as cached views, so a step that doesn't change a panel or its bounds must not render it again.
 
@@ -69,10 +69,10 @@ fn run(cx: &mut TestAppContext) -> Vec<Vec<u64>> {
 }
 
 #[gpui::test]
-fn our_engine_renders_no_panel_more_than_gpui_base_did(cx: &mut TestAppContext) {
+fn our_engine_renders_no_panel_more_than_the_old_kit_did(cx: &mut TestAppContext) {
     super::super::button_test::setup(cx);
     let ours = run(cx);
-    // At most what gpui-base's engine rendered on the same steps (frozen in stage 8j-1, `tests/frozen/`).
+    // At most what the old kit's engine rendered on the same steps (frozen in stage 8j-1, `tests/frozen/`).
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (i, step) in STEPS.iter().enumerate() {
         for (j, panel) in PANELS.iter().enumerate() {

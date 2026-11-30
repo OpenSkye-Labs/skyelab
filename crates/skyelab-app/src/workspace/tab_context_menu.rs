@@ -2,7 +2,7 @@
 //!
 //! Each dock panel wraps its title in [`tab_title`], which records direct right-clicks and painted bounds so
 //! [`attach_tab_bar`] in `center_skin.rs` can resolve any right-click inside a tab (including its padding and close
-//! button) to the exact [`PanelId`] without duplicating gpui-component's `TabGroupSkin`.
+//! button) to the exact [`PanelId`] without duplicating the old kit's `TabGroupSkin`.
 
 use super::files::PreviewPanel;
 use super::terminal_panel::TerminalPanel;

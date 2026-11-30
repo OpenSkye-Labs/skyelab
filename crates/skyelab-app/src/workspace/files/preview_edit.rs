@@ -373,7 +373,7 @@ impl PreviewPanel {
             let (line, column) = e.cursor_position();
             e.set_value(&base, window, cx);
             e.set_cursor_position(line, column, window, cx);
-            // As gpui-component's `set_cursor_position` did.
+            // As the old kit's `set_cursor_position` did.
             e.focus(window, cx);
         });
         self.edit.dirty = false;

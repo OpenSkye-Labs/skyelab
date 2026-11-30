@@ -1,0 +1,25 @@
+[package]
+name = "skyelab-ax-sys"
+description = "macOS: sends Accessibility hit tests on a GPUI window to its content view, so a screen reader or an AX client finds the element under a point."
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+raw-window-handle.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSResponder", "NSView", "NSWindow"] }
+objc2-foundation = { workspace = true, features = ["NSGeometry"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSGraphics", "NSPanel", "NSResponder", "NSView", "NSWindow"] }
+
+[[test]]
+name = "hit_test"
+harness = false
+
+[lints]
+workspace = true

@@ -1,7 +1,9 @@
 # CI
 
 `.github/workflows/ci.yml` runs the gate from CLAUDE.md on Ubuntu, macOS and Windows: `cargo fmt --check` (Ubuntu),
-then `clippy --workspace --all-targets -D warnings` and the tests as separate jobs per OS. Linux's tests run as three
+then `clippy --workspace --all-targets -D warnings` and the tests as separate jobs per OS. Each clippy job also runs
+`clippy --workspace --lib --bins -D warnings`: without dev-dependencies no crate gets a `test-support` feature, so
+it checks the build users run (code behind `cfg(feature = "test-support")` can hide a warning or an error there). Linux's tests run as three
 jobs (`--partition slice:N/3`), each building from the shared cache. `mobile.yml` builds the iOS simulator app and
 the Android release APK; `release.yml` packages tagged releases and `nightly.yml` nightly pre-releases (below).
 
@@ -173,7 +175,7 @@ it and attach the files plus `SHA256SUMS` (the in-app updater refuses anything i
 - A cold build of the test targets takes ~15 min on Linux and Windows (a warm cache: 2–5 min). Under `cargo test`
   the app's unit tests took ~10 min on Linux (one binary, ~900 tests that wait on real processes) against ~1 min on
   Windows (the Unix-only fake-agent tests don't run there); hence Linux's three shards. Jobs time out at 70 min
-  (test; its test step at 55) and 30 min (clippy).
+  (test; its test step at 55) and 45 min (clippy, two builds).
 - `Swatinem/rust-cache` saves only after a successful job by default. The test job had never passed, so it
   rebuilt from nothing every run; `cache-on-failure: true` keeps the build either way.
 

@@ -1,4 +1,4 @@
-//! A code editor's extra cursors, as gpui-component's code editor has them: the add-cursor keys (one display row up
+//! A code editor's extra cursors, as the old kit's code editor has them: the add-cursor keys (one display row up
 //! or down from every selection's head), every move and select run once per selection with that selection's own
 //! column, Escape back to the primary, and Copy of every selection.
 
@@ -13,7 +13,7 @@ actions!(code_editor, [AddCursorAbove, AddCursorBelow]);
 
 const CONTEXT: &str = "SkyeTextInput && code";
 
-/// This OS's add-cursor keys (above, below), as gpui-base binds them (`input/base/state.rs:242-252`).
+/// This OS's add-cursor keys (above, below), as the old kit binds them (`input/base/state.rs:242-252`).
 pub fn add_cursor_keys() -> (&'static str, &'static str) {
     if cfg!(target_os = "macos") {
         ("cmd-alt-up", "cmd-alt-down")
@@ -95,7 +95,7 @@ impl TextInput {
                 primary_line_end = self.line_end_flag();
             }
         }
-        // gpui-base lets Left at 0 and Right at the end through only with one caret (`movement.rs:317,344`).
+        // the old kit lets Left at 0 and Right at the end through only with one caret (`movement.rs:317,344`).
         cx.stop_propagation();
         merge(&mut all);
         let primary = all.remove(0);
@@ -105,7 +105,7 @@ impl TextInput {
         cx.notify();
     }
 
-    /// A caret one display row up (`rows < 0`) or down from each selection's head, as gpui-base's
+    /// A caret one display row up (`rows < 0`) or down from each selection's head, as the old kit's
     /// `add_cursor_vertical`: in list order, keeping that selection's column, none where it would not move or onto a
     /// caret already there; not merged; the newest scrolled into view.
     fn add_cursor(&mut self, rows: isize, window: &mut Window, cx: &mut Context<Self>) {
@@ -153,7 +153,7 @@ impl TextInput {
         true
     }
 
-    /// Copy with extras: every selected text in text order, joined by line breaks (gpui-base `state.rs:3337`);
+    /// Copy with extras: every selected text in text order, joined by line breaks (the old kit `state.rs:3337`);
     /// nothing selected leaves the key to the window.
     pub(super) fn copy_all(&mut self, cx: &mut Context<Self>) {
         let mut ranges: Vec<_> = (self.buffer.ranges().into_iter())
@@ -182,7 +182,7 @@ pub(super) fn on_actions(el: Stateful<Div>, cx: &mut Context<TextInput>) -> Stat
 }
 
 impl TextInput {
-    /// A press in a code editor with Alt held, as gpui-base's (`input/base/state.rs:2934-2952`): Alt adds a caret
+    /// A press in a code editor with Alt held, as the old kit's (`input/base/state.rs:2934-2952`): Alt adds a caret
     /// unless the point is inside a selection or on a caret; Alt-Shift (on Linux also Ctrl-Alt) collapses to a caret
     /// there. Either way a drag on from it makes a column block. False when the press is not one of these.
     pub(super) fn cursor_press(
@@ -223,7 +223,7 @@ impl TextInput {
     }
 
     /// How many space widths past the end of its line the point lies (0 inside it, or on a soft-wrapped row that
-    /// isn't the line's last), as gpui-base's `columns_past_line_end`.
+    /// isn't the line's last), as the old kit's `columns_past_line_end`.
     fn columns_past(&self, p: Point<Pixels>) -> usize {
         let (Some(area), Some(code)) = (self.area.as_ref(), self.code.as_ref()) else {
             return 0;
@@ -293,7 +293,7 @@ impl TextInput {
 }
 
 impl TextInput {
-    /// The pointer over the input: a crosshair while Alt is held over a code editor, as gpui-base's multi-line
+    /// The pointer over the input: a crosshair while Alt is held over a code editor, as the old kit's multi-line
     /// inputs (`input/base/state.rs:5613`), else the text beam.
     pub(super) fn pointer(&self, window: &Window) -> gpui::CursorStyle {
         match self.is_code() && window.modifiers().alt {

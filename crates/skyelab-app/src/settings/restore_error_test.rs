@@ -7,7 +7,6 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn a_failed_restore_shows_its_error(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -36,7 +35,6 @@ fn a_failed_restore_shows_its_error(cx: &mut TestAppContext) {
 fn general_restore_puts_the_channel_back(cx: &mut TestAppContext) {
     use skyelab_core::update::Channel;
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");

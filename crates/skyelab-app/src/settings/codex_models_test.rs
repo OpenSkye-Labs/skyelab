@@ -14,7 +14,6 @@ fn the_codex_model_menu_lists_what_codex_offers(cx: &mut TestAppContext) {
     let fake =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../skyelab-agent/tests/fixtures/fake-codex.sh");
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
         cx.set_global(CodexBin(fake));
     });
