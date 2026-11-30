@@ -1,7 +1,8 @@
 #!/bin/sh
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
 # `read` (Read calls by absolute path), `mermaid`, `table`,
-# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `queue` (an Edit and a Bash
+# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
+# input is drawn as JSON), `queue` (an Edit and a Bash
 # call in one step, the Edit asking first) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
 # folder.
 case "$1" in
@@ -25,6 +26,20 @@ case "$1" in
         printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_x","is_error":true,"content":"The user wants to keep planning."}]},"session_id":"fake-sess-1"}\n'
         printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
     esac
+    ;;
+  long-heredoc)
+    body=$(awk 'BEGIN { for (i = 1; i <= 38; i++) printf "line %d of the notes\\n", i }')
+    printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"cat > notes.md <<\047END\047\\n%slast line of the notes\\nEND","description":"Write the notes file"},"tool_use_id":"toolu_h"}}\n' "$body"
+    IFS= read -r reply
+    printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
+  json)
+    fields=$(awk 'BEGIN { for (i = 0; i < 59; i++) printf "\"field_%02d\":\"value %d of the store request, long enough that the whole input passes 4,000 characters\",", i, i }')
+    printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"mcp__demo__store","input":{%s"zz_last":"the end of the input"},"tool_use_id":"toolu_j"}}\n' "$fields"
+    IFS= read -r reply
+    printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
   heredoc)
   printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"cat > notes.md <<\047END\047\\n# Notes\\n\\tindented line\\nEND","description":"Write the notes file"},"tool_use_id":"toolu_h"}}\n'

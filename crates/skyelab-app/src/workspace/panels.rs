@@ -58,6 +58,7 @@ mod sidebar_badges;
 mod sidebar_card;
 pub(super) mod sidebar_preview;
 mod sidebar_rows;
+mod sidebar_search;
 mod sidebar_snooze;
 mod sidebar_undo;
 mod sidebar_views;

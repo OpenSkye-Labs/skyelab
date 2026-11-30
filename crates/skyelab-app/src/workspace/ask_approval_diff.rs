@@ -3,42 +3,14 @@
 
 use super::super::ask_detail::{PREVIEW_LINES, Preview, ask_key, file_text, located, whole};
 use super::super::diff_view;
-use super::super::diff_viewer::DiffViewer;
 use super::super::thread_items::ItemsView;
 use super::super::thread_model::ApprovalItem;
+use super::cut;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
-use crate::ui::TestSupportExt as _;
 use crate::ui::{h_flex, v_flex};
-use gpui::{
-    AnyElement, App, Bounds, Context, Focusable as _, IntoElement, Pixels, SharedString, Window,
-    div, prelude::*, px,
-};
-use std::cell::Cell;
-use std::rc::Rc;
-
-use super::DETAIL_MAX_H;
-/// How many of the diff box's laid-out rows end below its bottom edge, counted from its top row (so scrolling
-/// doesn't change it). A zero-height child (the scroll area's recorder) is no row.
-fn rows_below(rows: &[Bounds<Pixels>]) -> usize {
-    let rows = || rows.iter().filter(|b| b.size.height > px(0.));
-    let Some(top) = rows().map(|b| b.top()).reduce(|a, b| a.min(b)) else {
-        return 0;
-    };
-    let edge = top + px(DETAIL_MAX_H + 0.5);
-    rows().filter(|b| b.bottom() > edge).count()
-}
-
-/// What the card says above its answers when it holds only a part of the change (empty when it holds all of it).
-pub(super) fn not_shown_text(lines: usize) -> String {
-    match lines {
-        0 => String::new(),
-        1 => "1 more line not shown".into(),
-        n => format!("{} more lines not shown", thousands(n)),
-    }
-}
+use gpui::{AnyElement, Context, IntoElement, SharedString, Window, div, prelude::*, px};
 
 /// A Write / Edit / MultiEdit as T3 shows a file change: its size, then the first lines as the edit card draws them
 /// (a line between MultiEdit's edits). Rows the box cuts off get a fade; those and any past the first
@@ -51,18 +23,7 @@ pub(super) fn approval_diff<V: ItemsView>(
     cx: &mut Context<V>,
 ) -> AnyElement {
     let ask = ask_key(a);
-    // How many rows the box cut off at its last layout; every layout measures again and redraws when that changed
-    // (the first one, a resize, a wider font), so the card never says less than it hides.
-    let cut = window
-        .use_keyed_state(
-            SharedString::from(format!("approval-diff-cut-{ask}")),
-            cx,
-            |_, _| Rc::new(Cell::new(None::<usize>)),
-        )
-        .read(cx)
-        .clone();
-    let below = cut.get().unwrap_or(0);
-    let view = window.current_view();
+    let cut = cut::cut(&format!("diff-{ask}"), window, cx);
     let theme = cx.theme();
     let mono = theme.mono_font_family.clone();
     let size = if a.tool == "Write" {
@@ -115,18 +76,10 @@ pub(super) fn approval_diff<V: ItemsView>(
         .border_color(theme.border)
         .overflow_hidden()
         .child(
-            v_flex()
-                .on_children_prepainted(move |rows, window, _| {
-                    let n = rows_below(&rows);
-                    if cut.get() != Some(n) {
-                        cut.set(Some(n));
-                        // Outside the draw: a notify or refresh sent from prepaint is dropped.
-                        window.on_next_frame(move |_, cx| cx.notify(view));
-                    }
-                })
+            cut.measure(v_flex())
                 .id(SharedString::from(format!("approval-diff-{}", a.id)))
                 .debug_selector(|| "approval-diff".into())
-                .max_h(px(DETAIL_MAX_H))
+                .max_h(px(super::DETAIL_MAX_H))
                 .overflow_y_scroll()
                 .a11y_scroll_area()
                 .bg(theme.background)
@@ -134,94 +87,28 @@ pub(super) fn approval_diff<V: ItemsView>(
                 .text_size(theme.mono_font_size)
                 .children(rows),
         )
-        // T3's fade at a cut: the box holds more than it shows.
-        .when(below > 0, |d| {
-            d.child(
-                div()
-                    .debug_selector(|| "approval-diff-fade".into())
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(px(28.))
-                    .bg(gpui::linear_gradient(
-                        180.,
-                        gpui::linear_color_stop(theme.background.opacity(0.), 0.),
-                        gpui::linear_color_stop(theme.background, 1.),
-                    )),
-            )
-        });
-    let hidden = below + p.more;
-    // Said plainly whenever the card holds only a part, in words a screen reader reads too: the rest is one click
-    // away, never an allow on lines the card gives no sign of.
-    let part = (hidden > 0).then(|| {
-        let said = not_shown_text(hidden);
-        h_flex()
-            .gap_2()
-            .text_size(ui::META)
-            .text_color(theme.muted_foreground)
-            .child(
-                div()
-                    .id(SharedString::from(format!("approval-not-shown-{}", a.id)))
-                    .debug_selector(|| "approval-not-shown".into())
-                    .test_support()
-                    .role(gpui::accesskit::Role::Label)
-                    .aria_label(said.clone())
-                    .child(said),
-            )
-            .child(
-                Button::new(SharedString::from(format!("approval-view-all-{}", a.id)))
-                    .debug_selector(|| "approval-view-all".into())
-                    .ghost()
-                    .xsmall()
-                    .label("View all")
-                    // This card's own ask, never one looked up by id: an id can come round again.
-                    .on_click({
-                        let a = a.clone();
-                        cx.listener(move |this, _, window, cx| {
-                            let file = file_text(&a.summary, this.files_root());
-                            if let Some(change) = whole(&a, file.as_deref()) {
-                                view_all(a.summary.clone(), change, window, cx);
-                            }
-                        })
-                    }),
-            )
-    });
+        .children(cut.fade("approval-diff-fade", theme.background));
+    let below = cut.below;
+    // This card's own ask, never one looked up by id: an id can come round again.
+    let part = cut::not_shown(
+        &a.id,
+        "diff",
+        below + p.more,
+        {
+            let a = a.clone();
+            move |this: &mut V, _, window, cx| {
+                let file = file_text(&a.summary, this.files_root());
+                if let Some(change) = whole(&a, file.as_deref()) {
+                    cut::view_all(a.summary.clone(), change.lines, change.breaks, window, cx);
+                }
+            }
+        },
+        cx,
+    );
     v_flex()
         .gap_1()
         .child(size)
         .child(lines)
         .children(part)
         .into_any_element()
-}
-
-/// `2000` as `2,000`.
-fn thousands(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// The whole change in a dialog, so a 2,000-line Write is all there to read before it is allowed. The viewer has the
-/// focus, so the keyboard reads it at once.
-fn view_all(path: String, change: Preview, window: &mut Window, cx: &mut App) {
-    let viewer = cx.new(|cx| DiffViewer::new(&path, change.lines, change.breaks, cx));
-    let focus = viewer.focus_handle(cx);
-    let height = window.viewport_size().height * 0.7;
-    crate::ui::open_dialog(window, cx, move |dialog, _, _| {
-        dialog.w(px(960.)).title(path.clone()).child(
-            div()
-                .debug_selector(|| "approval-view-all-dialog".into())
-                .w_full()
-                .h(height)
-                .child(viewer.clone()),
-        )
-    });
-    window.focus(&focus, cx);
 }

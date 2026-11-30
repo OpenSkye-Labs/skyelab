@@ -38,6 +38,8 @@ pub(super) struct Frame {
     pub label: Option<SharedString>,
     pub accessibility_id: Option<SharedString>,
     pub disabled: bool,
+    /// Drawn inside a field's own fill and border ([`super::TextField`]'s field chrome), which its disabled ink sits on.
+    pub framed: bool,
     pub read_only: bool,
     pub size: Size,
     pub paste_hook: Option<super::text_input_tokens::PasteHook>,
@@ -49,9 +51,6 @@ pub(super) struct Menu {
     pub menu: Entity<PopupMenu>,
     pub _dismiss: Subscription,
 }
-
-/// How far a disabled field's text and its prefix and suffix fade.
-pub(super) const DISABLED_TEXT: f32 = 0.5;
 
 pub struct TextInput {
     pub(super) buffer: Buffer,

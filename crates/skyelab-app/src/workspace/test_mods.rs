@@ -403,6 +403,10 @@ mod plan_waits_test;
 mod lineage_relaunch_done_test;
 #[cfg(all(test, unix))]
 mod approval_diff_resize_test;
+#[cfg(all(test, unix))]
+mod approval_cut_box_test;
+#[cfg(test)]
+mod sidebar_search_width_test;
 #[cfg(test)]
 mod diff_viewer_test;
 #[cfg(test)]

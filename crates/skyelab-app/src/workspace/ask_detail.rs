@@ -43,16 +43,7 @@ fn hides(s: &str, text: bool) -> bool {
     s.char_indices().any(|(i, c)| match c {
         '\n' | '\t' if text => false,
         '\r' if text => b.get(i + 1) != Some(&b'\n'),
-        '\u{00AD}'
-        | '\u{061C}'
-        | '\u{180E}'
-        | '\u{200B}'..='\u{200F}'
-        | '\u{2028}'..='\u{202E}'
-        | '\u{2060}'..='\u{206F}'
-        | '\u{FE00}'..='\u{FE0F}'
-        | '\u{FEFF}'
-        | '\u{FFF9}'..='\u{FFFB}'
-        | '\u{E0000}'..='\u{E01EF}' => true,
+        c if skyelab_agent::invisible(c) => true,
         c => c.is_control(),
     })
 }

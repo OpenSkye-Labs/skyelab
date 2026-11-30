@@ -2,7 +2,8 @@
 //! caret shows. It never notifies from layout or paint.
 
 use super::ActiveTheme as _;
-use super::text_input::{DISABLED_TEXT, TextInput};
+use super::control_colors::field_colors;
+use super::text_input::TextInput;
 use gpui::{
     App, Bounds, DispatchPhase, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
     InspectorElementId, LayoutId, MouseButton, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels,
@@ -134,16 +135,12 @@ impl Element for TextElement {
         cx: &mut App,
     ) {
         let muted = cx.theme().muted_foreground;
+        let off = field_colors(self.input.read(cx).frame.framed, true, cx.theme());
         let style = window.text_style();
         let line_height = window.line_height();
         self.input.update(cx, |input, _| {
             let text = input.buffer.text().to_owned();
-            let color = if text.is_empty() { muted } else { style.color };
-            let color = if input.is_disabled() {
-                color.opacity(DISABLED_TEXT)
-            } else {
-                color
-            };
+            let color = super::text_area_element::text_color(input, style.color, muted, &off);
             let shown: SharedString = if text.is_empty() {
                 input.placeholder.clone()
             } else {

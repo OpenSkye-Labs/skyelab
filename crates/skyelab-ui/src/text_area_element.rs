@@ -4,9 +4,10 @@
 //! unit (`text_area_tokens`). It never notifies from layout or paint.
 
 use super::ActiveTheme as _;
+use super::control_colors::{FieldColors, field_colors};
 use super::text_area::{Lines, Piece, RIGHT_MARGIN, Row};
 use super::text_area_tokens::{Chips, measure_chips, place_chips};
-use super::text_input::{DISABLED_TEXT, TextInput};
+use super::text_input::TextInput;
 use super::text_wrap::wrap;
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Element, ElementId, ElementInputHandler, Entity, Font,
@@ -17,17 +18,16 @@ use std::ops::Range;
 
 const CARET_WIDTH: Pixels = px(1.);
 
-/// The text's color: the placeholder's while empty, faded while disabled (not while read-only).
-pub(super) fn text_color(input: &TextInput, text: Hsla, placeholder: Hsla) -> Hsla {
-    let color = if input.buffer.text().is_empty() {
-        placeholder
-    } else {
-        text
-    };
-    if input.is_disabled() {
-        color.opacity(DISABLED_TEXT)
-    } else {
-        color
+/// The text's color: the placeholder's while empty, the disabled field's dim ink while disabled (not while
+/// read-only), never a fade.
+/// `off`: the disabled colors (`field_colors(framed, true, ..)`).
+pub(super) fn text_color(input: &TextInput, text: Hsla, muted: Hsla, off: &FieldColors) -> Hsla {
+    let empty = input.buffer.text().is_empty();
+    match (input.is_disabled(), empty) {
+        (true, true) => off.placeholder,
+        (true, false) => off.text,
+        (false, true) => muted,
+        (false, false) => text,
     }
 }
 
@@ -198,6 +198,7 @@ impl Element for TextAreaElement {
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let muted = cx.theme().muted_foreground;
+        let off = field_colors(self.input.read(cx).frame.framed, true, cx.theme());
         let style = window.text_style();
         let (font, font_size) = (style.font(), style.font_size.to_pixels(window.rem_size()));
         let line_height = window.line_height();
@@ -206,7 +207,7 @@ impl Element for TextAreaElement {
             let shows_caret = input.focus.is_focused(window) && !input.is_disabled();
             let text = input.buffer.text().to_owned();
             let empty = text.is_empty();
-            let color = text_color(input, style.color, muted);
+            let color = text_color(input, style.color, muted, &off);
             let shown: String = if empty {
                 input.placeholder.to_string()
             } else {

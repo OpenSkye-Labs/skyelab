@@ -55,7 +55,7 @@ pub use models::{
     CLAUDE_EFFORTS, CLAUDE_MODELS, ModelInfo, account_default_model, list_antigravity_models,
     list_codex_models, list_cursor_models, model_label,
 };
-pub use permission::{Decision, Mode, summary};
+pub use permission::{Decision, Mode, approval_json, invisible, summary};
 
 use anyhow::{Context as _, Result, bail};
 use serde_json::Value;

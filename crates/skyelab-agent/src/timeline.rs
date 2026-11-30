@@ -291,7 +291,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                 id: id.clone(),
                 tool: tool.clone(),
                 summary: crate::summary(input),
-                input: serde_json::to_string_pretty(input).unwrap_or_default(),
+                input: crate::approval_json(input),
                 raw: input.clone(),
                 decision: None,
                 rule: None,
