@@ -14,7 +14,13 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
 - The agent's todo list (Claude's `TodoWrite`, Codex's plan) is one checklist per turn that updates in place.
 - Edits (`Edit`, `Write`, `MultiEdit`) show their diff inline, colored by the file's language: added and removed
   lines are tinted, and unchanged lines away from a change fold into **N unchanged lines** (click to show them). A long
-  diff scrolls inside its card; **Show all** lets it grow. Click the file name to open it in the Changes tab.
+  diff scrolls inside its card; **Show all** lets it grow. Click the file name to open it in the Changes tab. A
+  finished Claude edit numbers its lines where they sit in the file, from the result Claude sends back; when that
+  place isn't certain (a replace-all, a MultiEdit, another agent's edit, an edit saved by an older SkyeLab) it shows no
+  numbers rather than wrong ones. A Write counts from 1, as the new file does. While an edit waits for your approval,
+  its row is only its header: the approval card shows the change.
+- A call the agent sent after one that waits for your approval reads **queued** with a grey clock until it starts:
+  the agent runs it only after your answer (and may ask about it in turn). **running** with a spinner means it runs.
 - File paths in the agent's text open in the **Preview** tab at their line: markdown links (`[a.rs](src/a.rs:12)`),
   `path:line` text (`src/a.rs:12`) and code spans naming a file (`` `src/a.rs` ``), bold or not. Only files that exist
   inside the thread's folder become links: a path outside it, a folder, a file not written yet, a type name like
@@ -48,11 +54,15 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   thread, so it is there when you reopen it. When no picture can be taken (Linux is untested so far), the card says so
   and the expand button still opens the page.
 - A finished turn folds its work (tool calls, thinking, the text in between) under one line above the reply:
-  **Worked for 4.2s ›** followed, fainter, by that turn's own tokens and cost (**12.3k in · 175 out · $0.0421**). Click
+  **Worked for 4.2s ›** followed, fainter, by that turn's own tokens and cost (**12.3k in · 175 out · $0.0421**;
+  no token counts when the agent reported none, as Claude does for a turn you stopped). Click
   it to open or fold the work. A turn with nothing to fold shows the same line above its reply, without the chevron. A running turn shows
   everything; one that failed, or was stopped before it finished, isn't folded and keeps its line after the turn: a
   stopped turn reads **Stopped after 12.4s** in grey, a failed one **Failed after 12.4s** in red. A turn you stopped
   never shows the failure banner, even when the agent reports the stop as an error; an error that isn't a stop does.
+  In a Claude thread, a message whose turn you stopped before the agent answered anything reads **Not delivered** in
+  red under it: Claude drops such a message, so its session never had it. **Send again** sends the same text, as
+  typing it would (into the running turn when one runs).
 - When the account hits its usage limit, the sidebar shows **Limited** and a one-line banner docks above the composer:
   **Usage limit reached · Resets tomorrow at 2:10 AM** (**Reset passed** once it has). The timeline keeps a quiet
   history line for it, in the same words and your local time zone: **Usage limit reached. Retry after tomorrow at

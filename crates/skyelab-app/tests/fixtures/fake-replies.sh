@@ -1,8 +1,27 @@
 #!/bin/sh
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
-# `read` (Read calls by absolute path), `mermaid`, `table`, and
-# `edit-run` (an allowed `permit edit` running). Runs in the thread's folder.
+# `read` (Read calls by absolute path), `mermaid`, `table`,
+# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask) and `queue` (an Edit and a Bash
+# call in one step, the Edit asking first). Runs in the thread's folder.
 case "$1" in
+  heredoc)
+  printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"cat > notes.md <<\047END\047\\n# Notes\\n\\tindented line\\nEND","description":"Write the notes file"},"tool_use_id":"toolu_h"}}\n'
+  IFS= read -r reply
+  printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
+  queue)
+  edit=$(printf '{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n}"}' "$PWD")
+  printf '{"type":"assistant","message":{"id":"msg_q","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_q1","name":"Edit","input":%s},{"type":"tool_use","id":"toolu_q2","name":"Bash","input":{"command":"npm test","description":"Run the tests"}}]},"session_id":"fake-sess-1"}\n' "$edit"
+  printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":%s,"tool_use_id":"toolu_q1"}}\n' "$edit"
+  IFS= read -r reply
+  printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+  sleep 3 # the Bash call reads running now, before its result
+  for id in toolu_q1 toolu_q2; do
+    printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"%s","content":"ok"}]},"session_id":"fake-sess-1"}\n' "$id"
+  done
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
   edit-run)
   # The call's row, then Claude Code's Edit result, whose patch places it at line 7 (three lines of context from 4).
   edit_input=$(printf '{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n}"}' "$PWD")
