@@ -54,7 +54,7 @@ impl FileTreePanel {
                         },
                     ),
                     RowKind::Link => (None, SkyeIcon::Link),
-                    _ => (None, SkyeIcon::File),
+                    _ => (None, super::super::file_icons::file_icon(&row.name)),
                 };
                 let path = row.path.clone();
                 h_flex()

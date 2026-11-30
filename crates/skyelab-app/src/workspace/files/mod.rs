@@ -1,6 +1,9 @@
 //! The thread folder's files: the mod+P picker, the Search tab and the Preview tab, and file links in replies.
 //! Everything reads only inside the folder (`skyelab_core::files`); a workspace showing another machine opens none.
 
+mod file_icons;
+#[cfg(test)]
+mod file_icons_test;
 mod links;
 #[cfg(test)]
 mod links_angle_test;
