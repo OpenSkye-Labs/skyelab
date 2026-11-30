@@ -60,7 +60,7 @@ things that switch, get selected or go away change at once.
 | Menus, popovers | native (system) | — | — | already instant: `ui::PopupMenu`, `ui::Button::dropdown_menu`, the context menu, `Popover` and `HoverCard` have no motion. Floating overlays (`settings_modal`, `details_card`, `env_menu`) fade in over `FADE` / `FADE_FAST` with a `t³` shadow ramp (`motion::overlay_shadow`) and dismiss at once. |
 | Chat follows its end while a turn runs | spring per frame on the list's top | ~250 ms to rest | `SPRING_PX` | `timeline_follow.rs` (a far end jumps to a viewport short first); a jump under `reduce_motion` |
 | Expanded row, Scroll to end | the same glide to a set top / the end | ~250 ms | `SPRING_PX` | `timeline_list::after_layout`, T3's disclosure reveal |
-| Approval / question card above the composer | fade in, once per ask | 150 ms | ease-out quad | `ask_dock::appear`, keyed by the ask's id |
+| Approval / question card above the composer | fade in + 4 px rise, once per ask | 100 ms | ease-out quad | `motion::appear_row` in `ask_dock.rs`, keyed by the ask |
 | Toast leaving | fade out, then gone | 150 ms | ease-out quad | `ui::toast` (a leaving toast takes no clicks) |
 | Switch thumb | critically damped spring | ~150 ms to rest | `SPRING_PX` | `ui::Switch` (`ui/toggle.rs`) drives thumb `.ml(...)` via `ui::motion::spring`; 0 idle frames, snaps under `reduce_motion` |
 

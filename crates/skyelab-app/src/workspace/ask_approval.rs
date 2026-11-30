@@ -1,10 +1,11 @@
 //! A permission request's card (T3's pending-approval row): the tool, what it wants to do, then the answers. A
 //! file change shows as a diff, anything else as its description or escaped JSON (`ask_detail.rs`).
 
+#[path = "ask_approval_diff.rs"]
+mod diff;
+
 use super::ask_cards::waiting_row;
-use super::ask_detail::{Detail, PREVIEW_LINES, Preview, detail, file_text, located, whole};
-use super::diff_view;
-use super::diff_viewer::DiffViewer;
+use super::ask_detail::{Detail, PREVIEW_LINES, detail};
 use super::thread_items::{ItemsView, clip};
 use super::thread_model::{ApprovalItem, Item};
 use crate::ui;
@@ -15,8 +16,7 @@ use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
-    AnyElement, App, Context, Focusable as _, FontWeight, IntoElement, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, Context, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
 };
 use skyelab_agent::Decision;
 
@@ -101,6 +101,7 @@ pub(super) fn render_approval<V: ItemsView>(
     this: &V,
     a: &ApprovalItem,
     docked: bool,
+    window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
     if a.decision.is_none() && !docked && this.docks_asks(&a.id) {
@@ -241,7 +242,7 @@ pub(super) fn render_approval<V: ItemsView>(
     // Never cut: a screen reader user approves what they heard, so a hidden tail would be a hidden command.
     let name = format!("{}: {line}{change}", a.tool);
     let shown = match d {
-        Detail::Diff(p) => Some(approval_diff(a, p, this.files_root(), cx)),
+        Detail::Diff(p) => Some(diff::approval_diff(a, p, this.files_root(), window, cx)),
         Detail::Json => Some(json_box(a, cx)),
         Detail::Note(note) => Some(
             div()
@@ -327,145 +328,6 @@ fn json_box<V: ItemsView>(a: &ApprovalItem, cx: &Context<V>) -> AnyElement {
         .text_size(ui::META)
         .child(clip(&a.input))
         .into_any_element()
-}
-
-/// A Write / Edit / MultiEdit as T3 shows a file change: its size, then the first lines as the edit card draws them
-/// (a line between MultiEdit's edits), and when that is a part, "Showing N of M lines" with View all.
-fn approval_diff<V: ItemsView>(
-    a: &ApprovalItem,
-    p: Preview,
-    root: Option<&std::path::Path>,
-    cx: &mut Context<V>,
-) -> AnyElement {
-    let theme = cx.theme();
-    let mono = theme.mono_font_family.clone();
-    let size = if a.tool == "Write" {
-        h_flex().child(format!(
-            "{} line{}",
-            p.added,
-            if p.added == 1 { "" } else { "s" }
-        ))
-    } else {
-        h_flex()
-            .gap_1()
-            .child(
-                div()
-                    .text_color(ui::ink(theme, theme.success))
-                    .child(format!("+{}", p.added)),
-            )
-            .child(
-                div()
-                    .text_color(ui::ink(theme, theme.danger))
-                    .child(format!("−{}", p.removed)),
-            )
-    }
-    .font_family(mono.clone())
-    .text_size(ui::META)
-    .text_color(theme.muted_foreground)
-    .when(p.replace_all, |d| d.child("· replaces every match"));
-    let (shown, total) = (p.lines.len(), p.lines.len() + p.more);
-    let breaks = p.breaks;
-    let key = format!("approval:{}:{shown}", a.id);
-    // The file is read only when the card first draws (the diff is kept by its key).
-    let d = diff_view::prepared(&key, &a.summary, || {
-        let file = file_text(&a.summary, root);
-        located(a, PREVIEW_LINES, file.as_deref()).map_or(p.lines, |l| l.lines)
-    });
-    let rows = (0..d.lines.len()).flat_map(|ix| {
-        let divider = breaks
-            .contains(&ix)
-            .then(|| diff_view::break_line(theme).into_any_element());
-        // Wrapped, never clipped: what a long line hides past the edge would still be written.
-        let row = diff_view::line_row(&d, ix, true, theme).into_any_element();
-        divider.into_iter().chain(std::iter::once(row))
-    });
-    let lines = div()
-        .rounded(ui::RADIUS)
-        .border_1()
-        .border_color(theme.border)
-        .overflow_hidden()
-        .child(
-            v_flex()
-                .id(SharedString::from(format!("approval-diff-{}", a.id)))
-                .debug_selector(|| "approval-diff".into())
-                .max_h(px(DETAIL_MAX_H))
-                .overflow_y_scroll()
-                .a11y_scroll_area()
-                .bg(theme.background)
-                .font_family(mono.clone())
-                .text_size(theme.mono_font_size)
-                .children(rows),
-        );
-    let id = a.id.clone();
-    // Said plainly whenever the card holds only a part: the rest is one click away, never just "not shown".
-    let part = (p.more > 0).then(|| {
-        h_flex()
-            .gap_2()
-            .text_size(ui::META)
-            .text_color(theme.muted_foreground)
-            .child(format!(
-                "Showing {} of {} lines",
-                thousands(shown),
-                thousands(total)
-            ))
-            .child(
-                Button::new(SharedString::from(format!("approval-view-all-{}", a.id)))
-                    .debug_selector(|| "approval-view-all".into())
-                    .ghost()
-                    .xsmall()
-                    .label("View all")
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let a = this.items().iter().find_map(|i| match i {
-                            Item::Approval(a) if a.id == id => Some(a),
-                            _ => None,
-                        });
-                        let root = this.files_root();
-                        if let Some((path, change)) = a.and_then(|a| {
-                            let file = file_text(&a.summary, root);
-                            Some((a.summary.clone(), whole(a, file.as_deref())?))
-                        }) {
-                            view_all(path, change, window, cx);
-                        }
-                    })),
-            )
-    });
-    v_flex()
-        .gap_1()
-        .child(size)
-        .child(lines)
-        .children(part)
-        .into_any_element()
-}
-
-/// `2000` as `2,000`.
-fn thousands(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// The whole change in a dialog, so a 2,000-line Write is all there to read before it is allowed. The viewer has the
-/// focus, so the keyboard reads it at once.
-fn view_all(path: String, change: Preview, window: &mut Window, cx: &mut App) {
-    let viewer = cx.new(|cx| DiffViewer::new(&path, change.lines, change.breaks, cx));
-    let focus = viewer.focus_handle(cx);
-    let height = window.viewport_size().height * 0.7;
-    crate::ui::open_dialog(window, cx, move |dialog, _, _| {
-        dialog.w(px(960.)).title(path.clone()).child(
-            div()
-                .debug_selector(|| "approval-view-all-dialog".into())
-                .w_full()
-                .h(height)
-                .child(viewer.clone()),
-        )
-    });
-    window.focus(&focus, cx);
 }
 
 /// What "Allow for this thread" covers, as its tooltip says it: a command allows only itself again (each agent's

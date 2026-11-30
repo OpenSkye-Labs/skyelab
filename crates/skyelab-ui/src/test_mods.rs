@@ -334,3 +334,5 @@ mod account_chip_fit_test;
 mod disabled_look_test;
 #[cfg(test)]
 mod command_list_role_test;
+#[cfg(test)]
+mod command_list_name_test;

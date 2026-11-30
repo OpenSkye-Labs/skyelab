@@ -229,3 +229,12 @@ pub(super) fn whole(a: &ApprovalItem, file: Option<&str>) -> Option<Preview> {
 #[cfg(test)]
 #[path = "ask_detail_test.rs"]
 mod tests;
+
+/// A key for what ask `a` shows: its id and a hash of its input. An id can come round again (a provider counting its
+/// requests), so state kept by id alone (a cached diff, a measure, an open plan) would carry over to a newer ask.
+pub(super) fn ask_key(a: &ApprovalItem) -> String {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    a.input.hash(&mut h);
+    format!("{}:{:x}", a.id, h.finish())
+}

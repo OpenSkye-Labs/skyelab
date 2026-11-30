@@ -107,6 +107,7 @@ impl Workspace {
                     let view = this.terminal_view(o, title, window, cx)?;
                     let pane = Pane::new(view, account, cx);
                     panel.update(cx, |p, cx| p.split(pane, axis, window, cx));
+                    this.sync_terminals(window, cx); // the new pane may not fit the page (a rebind meanwhile)
                     Ok(())
                 });
                 if let Err(e) = opened {
@@ -164,7 +165,7 @@ impl Workspace {
             view.read(cx).terminal().write(input.into_bytes()); // read once the shell starts (scripts_env_test)
         }
         let pane = Pane::new(view.clone(), account, cx);
-        let owner = self.current_thread();
+        let owner = self.launch_thread(cx);
         let panel = cx.new(|cx| TerminalPanel::new(pane, name, None, cx));
         self.set_terminal_owner(&panel, owner, cx);
         self.add_terminal_panel(panel.clone(), window, cx);
@@ -172,7 +173,7 @@ impl Workspace {
         Ok(panel)
     }
 
-    /// The tab goes with `thread`; `None` shows it with every thread.
+    /// The tab goes with `thread`; `None`: with whatever shows in its folder under its account.
     pub(super) fn set_terminal_owner(
         &self,
         panel: &Entity<TerminalPanel>,
@@ -209,14 +210,16 @@ impl Workspace {
             },
         )
         .detach();
-        // Numbered among the unnamed tabs that started in the same folder (a named tab already reads differently).
+        // Numbered among the unnamed tabs that started in the same folder and can show with it: no thread, or the
+        // same one (a named tab already reads differently).
         let folder = |t: &TerminalPanel| t.panes.first().map(|p| p.cwd.clone());
-        let mine = folder(panel.read(cx));
+        let (mine, owner) = (folder(panel.read(cx)), panel.read(cx).owner);
         let taken: Vec<usize> = self
             .terminals
             .iter()
             .map(|t| t.read(cx))
             .filter(|t| t.name.is_none() && folder(t) == mine)
+            .filter(|t| owner.is_none() || t.owner.is_none() || t.owner == owner)
             .map(|t| t.number)
             .collect();
         let number = (1..).find(|n| !taken.contains(n)).unwrap_or(1);
@@ -274,22 +277,41 @@ impl Workspace {
         });
     }
 
-    /// Shows the terminal tabs that go with the thread now shown (its own and those opened with no thread) and takes
-    /// the others out of the dock. They keep running, scrollback and all, until their thread shows again.
+    /// Shows the terminal tabs that go with the page now shown and takes the others out of the dock; they keep
+    /// running, scrollback and all, until they fit again. A thread shows its own tabs and the tabs with no thread
+    /// (restored, opened on no thread, a closed thread's) that started in its folder, every pane under its account.
+    /// With no thread on screen, the tabs with no thread follow the selected project the same way.
     pub(super) fn sync_terminals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_saved_terminals(window, cx);
-        // Settings and Welcome leave thread terminals as they were.
-        let shown = self.current_thread().map(|t| t.entity_id());
-        let wanted = |owner: Option<gpui::EntityId>| match (owner, shown) {
-            (None, _) => Some(true),
-            (Some(o), Some(s)) => Some(o == s),
-            (Some(_), None) => None,
+        let launch = self.launch_thread(cx);
+        let (folder, account) = match &launch {
+            Some(view) => (view.read(cx).cwd.clone(), view.read(cx).launch_account()),
+            None => (self.folder.clone(), self.account_id.clone()),
+        };
+        let shown = launch.map(|v| v.entity_id());
+        let remote = self.shows_remote_thread();
+        let same_account = |p: &TerminalPanel| {
+            p.panes
+                .iter()
+                .all(|pane| pane.account.as_ref().map(|a| &a.id) == account.as_ref())
+        };
+        let in_folder = |p: &TerminalPanel| {
+            !folder.as_os_str().is_empty()
+                && p.panes
+                    .iter()
+                    .all(|pane| pane.view.read(cx).terminal().cwd().starts_with(&folder))
+        };
+        let wanted = |p: &TerminalPanel| match (p.owner, shown) {
+            _ if remote => Some(false), // the thread's folder is on another machine
+            (None, _) => Some(same_account(p) && in_folder(p)),
+            (Some(o), Some(s)) => Some(o == s && same_account(p)),
+            (Some(_), None) => None, // Settings and Welcome leave a thread's own tabs as they were
         };
         let open = self.dock.read(cx).is_dock_open(DockPlacement::Bottom);
         let (mut show, mut hide) = (Vec::new(), Vec::new());
         for panel in &self.terminals {
             let p = panel.read(cx);
-            match (wanted(p.owner), p.docked) {
+            match (wanted(p), p.docked) {
                 (Some(true), false) => show.push(panel.clone()),
                 (Some(false), true) => hide.push(panel.clone()),
                 _ => {}
@@ -297,7 +319,7 @@ impl Workspace {
         }
         let others_left = self.terminals.iter().any(|p| {
             let p = p.read(cx);
-            p.docked && wanted(p.owner) != Some(false)
+            p.docked && wanted(p) != Some(false)
         });
         if hide.is_empty() && show.is_empty() {
             return;
@@ -332,7 +354,17 @@ impl Workspace {
         });
     }
 
-    /// A closed thread's terminals keep running and show with every thread from now on.
+    /// [`Self::sync_terminals`] for a change made without the window at hand (bindings, the selected project).
+    pub(super) fn sync_terminals_soon(&self, cx: &mut Context<Self>) {
+        let (handle, ws) = (self.window_handle, cx.weak_entity());
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |_, window, cx| {
+                ws.update(cx, |ws, cx| ws.sync_terminals(window, cx))
+            });
+        });
+    }
+
+    /// A closed thread's terminals keep running and from now on show by their folder and account.
     pub(super) fn orphan_terminals(
         &mut self,
         thread: gpui::EntityId,

@@ -25,7 +25,8 @@ fi
 # "partial" streams half an answer first (text deltas, no final message), then exits 3 the same way.
 # "hang" runs until Stop, then ends as Claude Code ends an aborted turn ("hang fail": a real API error instead).
 # "turn" ends a plain turn ($0.0125, 1200 in, 80 out) with Claude's running totals.
-# "question" asks an AskUserQuestion and "plan" an ExitPlanMode, each reported like "permit". "timeline" streams a
+# "question" asks an AskUserQuestion and "plan" an ExitPlanMode ("plan tool" streams the call first, as #103
+# saw), each reported like "permit". "timeline" streams a
 # turn with every rich row (thinking, text deltas, todos, an edit, bash output, usage), then a usage limit, a proposed
 # plan and a question (left waiting). "cut" streams half a reply until the interrupt. "stream" streams a long answer fast (fake-stream.sh, ~30 s). "subagent" runs two subagents (fake-subagent.sh), and "login" fails the turn
 # the way a signed-out Claude Code does. "context" ends a turn whose last call held 170k tokens of a 200k window
@@ -200,6 +201,7 @@ while IFS= read -r line; do
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
+    *'"content":"plan tool'*) sh "$(dirname "$0")/fake-replies.sh" plan-tool ;;
     *'"content":"plan'*)
       printf '{"type":"control_request","request_id":"p-1","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"## Plan\\n\\n1. Add the parser\\n2. Test it"},"tool_use_id":"toolu_x"}}\n'
       IFS= read -r reply

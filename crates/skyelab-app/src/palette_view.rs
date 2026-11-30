@@ -456,6 +456,7 @@ impl Render for Palette {
         let completes = self.page.as_ref().is_some_and(|p| p.search.is_some());
         let stacked = !self.stack.is_empty();
         let mut command = CommandList::new(&self.state)
+            .accessibility_label(paged.clone().unwrap_or_else(|| "Commands".into()))
             .bg(gpui::transparent_black())
             .max_h(px(420.))
             .empty(

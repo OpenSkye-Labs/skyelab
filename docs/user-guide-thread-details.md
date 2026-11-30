@@ -31,7 +31,8 @@ bound account.
   history (see [Threads](user-guide-threads.md#continue-in-the-other-provider)).
 - **Lineage · N running:** the thread this one was forked or continued from (**Forked from** / **Continued from**), then the threads this thread's agent delegated that are working now, by title, with how long they have
   run (**12s**, **3m**, **1.5h**; hover for the whole title), or what they wait on you for (**Approval**, **Input**,
-  **Plan ready**). **Previous agents** lists the rest with how they ended (**Done**, **Failed**, **Stopped**). Click
+  **Plan ready**). **Previous agents** lists the rest with how they ended (**Done**, also after a relaunch, **Failed**,
+  **Interrupted**, or **Stopped** for one that never got going). Click
   one to open it.
 - **MCP servers:** one row with how many servers are connected (**MCP servers · 14 connected, 12 not**, or
   **· agent stopped** once the agent ended). Only a server that needs you (**Needs sign-in**, with its **Sign in**

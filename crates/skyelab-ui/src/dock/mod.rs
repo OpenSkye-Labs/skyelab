@@ -27,6 +27,10 @@ mod dock_redraw_test;
 #[cfg(test)]
 mod dock_skin_test;
 #[cfg(test)]
+mod dock_tab_fit_test;
+#[cfg(test)]
+mod dock_tab_title_cut_test;
+#[cfg(test)]
 mod dock_tabs_parity_test;
 
 pub use area::{DockArea, DockEvent, DockLayout};

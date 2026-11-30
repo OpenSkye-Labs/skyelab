@@ -100,6 +100,8 @@ pub struct ThreadView {
     pub(super) starting: bool,
     /// When the running (or last) turn's prompt was sent (epoch ms): the "Working 1m 12s" timers.
     pub(super) turn_started_ms: Option<i64>,
+    /// Since when the turn waits on the user's answer (`pause_while_asked`).
+    pub(super) asked_ms: Option<i64>,
     pub(super) _tick: Option<Task<()>>,
     /// Hooks the agent runs now, newest last.
     pub(super) hooks: Vec<super::thread_hooks::Hook>,
@@ -231,7 +233,7 @@ impl ThreadView {
                         .into_iter()
                         .map(|t| ChildLink {
                             id: t.id,
-                            status: crate::ui::Status::parse(&t.status),
+                            status: super::thread_details::link_status(&t),
                             started_ms: t.created_at,
                             title: t.title.into(),
                             ask: None,
@@ -352,6 +354,7 @@ impl ThreadView {
             error: None,
             starting: false,
             turn_started_ms: None,
+            asked_ms: None,
             _tick: None,
             hooks: Vec::new(),
             startup: None,
@@ -411,6 +414,7 @@ impl ThreadView {
         }
         if matches!(record, Record::Prompt(_)) && !self.turn_running() {
             self.turn_started_ms = Some(crate::ui::now_ms());
+            self.asked_ms = None;
             self.tick_while_working(cx);
         }
         if let Record::Agent(skyelab_agent::Event::RateLimit { .. }) = record {
@@ -436,6 +440,7 @@ impl ThreadView {
                 self.appeared = Some((old, std::time::Instant::now()));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
+            self.pause_while_asked();
             self.find_rows_changed();
             self.lists.splice(first..old, self.items.len() - first);
             self.lists.reveal_ask(record);

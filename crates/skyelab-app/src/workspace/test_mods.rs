@@ -401,6 +401,14 @@ mod palette_click_focus_test;
 mod dock_tab_name_test;
 #[cfg(all(test, unix))]
 mod approval_view_all_test;
+#[cfg(all(test, unix))]
+mod approval_full_diff_test;
+#[cfg(all(test, unix))]
+mod plan_waits_test;
+#[cfg(all(test, unix))]
+mod lineage_relaunch_done_test;
+#[cfg(all(test, unix))]
+mod approval_diff_resize_test;
 #[cfg(test)]
 mod diff_viewer_test;
 #[cfg(test)]
@@ -476,6 +484,10 @@ mod status_follows_draft_test;
 #[cfg(all(test, unix))]
 mod terminal_follows_thread_test;
 #[cfg(all(test, unix))]
+mod terminal_drawer_scope_test;
+#[cfg(all(test, unix))]
+mod terminal_remote_scope_test;
+#[cfg(all(test, unix))]
 mod add_project_bound_recent_test;
 #[cfg(test)]
 mod sidebar_preview_test;
@@ -519,5 +531,11 @@ mod changes_names_fit_test;
 mod composer_branch_fit_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod side_chat_footer_wrap_test;
+#[cfg(test)]
+mod changes_folder_fit_test;
+#[cfg(all(test, unix))] // the rig runs the fake agent, a shell script
+mod sidebar_names_fit_test;
+#[cfg(test)]
+mod tab_title_a11y_test;
 #[cfg(test)]
 mod sidebar_search_rank_test;

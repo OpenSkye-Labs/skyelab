@@ -33,9 +33,10 @@ once, every line of it however long, and the agent's own description of it under
 its timeout or **runs in the background** in words; for a file
 write its line count and first 20 lines, and for an edit its diff, colored by the file's language with every long
 line wrapped whole (a line between a MultiEdit's edits), its lines numbered where they sit in the file (an edit whose
-place SkyeLab can't tell for sure, such as a MultiEdit, a replace-all or a file outside the folder, shows no numbers); when that is
-only a part, the card says **Showing 20 of 2,000 lines** and **View all** opens the whole change, every line, in a
-read-only diff; for anything
+place SkyeLab can't tell for sure, such as a MultiEdit, a replace-all or a file outside the folder, shows no numbers); when the
+card shows only a part (the diff is taller than its box, or past its first 20 lines), a fade marks the cut and the line
+above the answers says so, for example **12 more lines not shown**, with **View all**, which opens the whole change,
+every line, in a read-only diff (a change that fits shows neither); for anything
 else, or text with hidden or control characters, the full input it sent), and the agent waits until you answer: **Allow once**, **Allow for this thread** (as its tooltip says: a command
 allows only that exact command again, for Claude and Codex alike; any other call allows calls like it (Claude's own
 suggested rule, or the tool when it has none); while this agent runs, and after a resume it asks again), for a Codex command also
@@ -94,7 +95,8 @@ the button ignores clicks, so a click aimed at Next doesn't submit the next ques
 × skips the question. The paperclip in the panel's header (**Attach files**) adds files to that answer (up to 100 in all; × drops one): the
 agent gets their paths with your answer and reads them with its own tools. A file alone answers a question. Attaching
 is offered only on the machine that runs the thread. In Plan mode, when the agent is ready it shows a
-**Proposed plan** card: **Approve** lets it start (the thread switches to Ask, so edits still ask first) and **Keep
+**Proposed plan** card, marked **Waiting for approval** (the "Working for" line stops while it waits, and the wait
+isn't counted). A long plan shows its start with **Expand plan** (and **Collapse plan** once open). **Approve** lets it start (the thread switches to Ask, so edits still ask first) and **Keep
 planning** tells it to keep refining. Antigravity writes its plan to a `plan.md` of its own and ends its turn, and
 Codex (asked for its own Plan mode) ends its turn on a proposed plan: the same card shows that plan (for Antigravity,
 taken from what it wrote, never read from its folder; its `plan.md` link scrolls to the card), and **Approve**
