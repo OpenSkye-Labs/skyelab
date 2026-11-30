@@ -41,6 +41,9 @@ pub(in crate::workspace) struct T3Import {
     /// Where each disk step ran (`true`: off the UI thread), for the tests.
     #[cfg(test)]
     pub off_main: Vec<(&'static str, bool)>,
+    /// The last progress reported, for the tests.
+    #[cfg(test)]
+    pub last_progress: (usize, usize),
 }
 
 impl T3Import {
@@ -71,6 +74,8 @@ impl T3Import {
             _replan: None,
             #[cfg(test)]
             off_main: Vec::new(),
+            #[cfg(test)]
+            last_progress: (0, 0),
         }
     }
 
@@ -153,7 +158,15 @@ impl T3Import {
         self.cancel.store(true, Ordering::Relaxed);
     }
 
-    pub(in crate::workspace) fn progressed(&mut self, (done, total): (usize, usize), cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn progressed(
+        &mut self,
+        (done, total): (usize, usize),
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(test)]
+        {
+            self.last_progress = (done, total);
+        }
         if matches!(self.state, State::Running { .. }) {
             self.state = State::Running { done, total };
             cx.notify();

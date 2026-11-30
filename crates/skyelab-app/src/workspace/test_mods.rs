@@ -173,6 +173,8 @@ mod import_t3_write_test;
 mod import_t3_resume_test;
 #[cfg(all(test, unix))]
 mod import_t3_readonly_test;
+#[cfg(all(test, unix))]
+mod import_t3_dialog_test;
 #[cfg(test)]
 mod layout_test;
 #[cfg(test)]
