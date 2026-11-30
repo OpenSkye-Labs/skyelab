@@ -28,7 +28,7 @@ fn ten_thousand_wide_lines_are_no_slower_than_theirs() {
 /// same load, five-wheel scroll and keystroke on about 10 KB and 1 MB of `wide_lines`, best of ten, sizes alternating.
 /// Each bound sits halfway on a log scale between what our editor does and the bug it guards against (#73: the
 /// load's measuring shapes kept in the window's frame cache, dropped by the first scroll), on a dev Mac:
-/// - a scroll: ours 1.3-1.8x, with the bug 15.6-22x; bound 5x;
+/// - a scroll: ours 1.3-1.8x, with the bug 15.6-22.4x; bound 5x;
 /// - loading: linear (ours 108-143x for 100x the text, shaping every line; the bug's 97x, its drop moved to the
 ///   scroll), once 246x on a loaded machine; bound 300x, against quadratic;
 /// - a keystroke: ours about 2.5-3x (one shaped line), as for ASCII; bound 5x.
