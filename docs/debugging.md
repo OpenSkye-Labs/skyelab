@@ -108,7 +108,7 @@ Spans in the trace:
 | `thread.replay` | a thread's stored events turned into timeline rows when it opens (UI thread) |
 | `sidebar.refresh` | the sidebar's rows rebuilt from the thread list |
 | `frame` event (field `ms`) | each frame debug mode timed (`scripts/perf.sh` reads them) |
-| `scroll` event (fields `top`, `end`, `rows`, `following`) | each draw of a thread's timeline: where its list drew (`scripts/perf.sh` reads them) |
+| `scroll` event (fields `top`, `end`, `rows`, `following`, `turn`) | each draw of a thread's timeline: where its list drew, and whether a turn runs (`scripts/perf.sh` reads them) |
 | `store.events_since`, `store.append_event`, `store.thread`, `store.list_threads`, `store.list_all_threads`, `store.search_threads` | SQLite queries |
 | `agent.parse_line` | one stdout line of Claude or Codex parsed into events |
 | `process` (field `program`) | every short-lived child: git, gh, tailscale, the agents' one-shot calls |

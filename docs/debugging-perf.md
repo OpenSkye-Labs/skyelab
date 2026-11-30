@@ -14,9 +14,10 @@ frames are timed without the overlay's tick), drives the app with `SKYELAB_VERIF
 - for `stream`, the p50 per 10 s of the run too (flat when a delta costs the same at any reply length);
 - for `stream` and `timeline`, how the timeline moved, from the `scroll` event each timeline draw writes (its top
   and end in pixels, its rows, whether GPUI follows its end; never text): draws, moves, and jumps (a move over 8 px
-  that covers over 90% of the way to where the list rests in one frame). `PERF_BASELINE=<an earlier run's dir>` then fails a
-  run with over 2 jumps, a p95 frame over the baseline's by 25% and 2 ms, over 10% more Timeline renders, or one
-  that measured under half the baseline's draws or moves;
+  that covers over 90% of the way to where the list rests in one frame). `PERF_BASELINE=<an earlier run's dir>` then fails
+  a run with over 2 jumps while a turn runs, a p95 frame over the baseline's by 25% and 2 ms, more Timeline renders
+  than the baseline's plus 10% plus 12 per baseline jump (each snap becomes a glide of a few frames), under half the
+  baseline's moves, or a panic;
 - the busiest views' renders in the run.
 
 | Scenario | What it does |

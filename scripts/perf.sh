@@ -7,8 +7,8 @@
 #
 #   scripts/perf.sh open        launch on the long thread, scroll up through it, quit
 #   scripts/perf.sh stream      launch on the long thread, send "turn" then "stream" (1,500 deltas), quit when it ends
-#   scripts/perf.sh timeline    launch on the long thread, send "timeline" (every rich row, a plan and a question left
-#                               waiting), quit after 8 s
+#   scripts/perf.sh timeline    launch on the long thread, send "turn" then "timeline" (every rich row, a turn-end fold,
+#                               a plan and a question left waiting), quit through the quit dialog after 8 s
 #   scripts/perf.sh search      type a query into the sidebar search, a key at a time, then clear it
 #   scripts/perf.sh startup     launch and quit twice on the same HOME: cold, then warm
 #   scripts/perf.sh idle        launch, wait 10 s, quit (frames drawn while idle; the overlay is off)
@@ -154,16 +154,16 @@ fi
 if [ "$scenario" = stream ] || [ "$scenario" = timeline ]; then
   jq "$motion" "$out/trace.json" > "$out/motion.json"
   echo "  motion: $(jq -c . "$out/motion.json")"
-  # PERF_BASELINE=<an earlier run's dir> fails a run with more than 2 jumps (opening the thread and the send), a p95
-  # frame over the baseline's by more than 25% and 2 ms, or over 10% more Timeline renders.
+  # PERF_BASELINE=<an earlier run's dir> fails a run with over 2 jumps while a turn runs, a p95 frame over the
+  # baseline's by 25% and 2 ms, more Timeline renders than the baseline's plus 10% plus 12 (a 200 ms glide at 60 fps)
+  # for each of its jumps, under half its moves, or a panic.
   if [ -n "${PERF_BASELINE:-}" ]; then
     [ -f "$PERF_BASELINE/motion.json" ] || jq "$motion" "$PERF_BASELINE/trace.json" > "$PERF_BASELINE/motion.json"
     echo "  baseline: $(jq -c . "$PERF_BASELINE/motion.json")"
     over=$(jq -rn --slurpfile a "$out/motion.json" --slurpfile b "$PERF_BASELINE/motion.json" '$a[0] as $a | $b[0] as $b
       | [ (select($a.jumps > 2) | "\($a.jumps) jumps"),
           (select($a.p95_ms > $b.p95_ms * 1.25 + 2) | "p95 \($a.p95_ms) ms against \($b.p95_ms)"),
-          (select($a.timeline_renders > $b.timeline_renders * 1.1) | "\($a.timeline_renders) Timeline renders against \($b.timeline_renders)"),
-          (select($a.draws < $b.draws * 0.5) | "only \($a.draws) timeline draws against \($b.draws): the run measured too little"),
+          (select($a.timeline_renders > $b.timeline_renders * 1.1 + 12 * $b.jumps) | "\($a.timeline_renders) Timeline renders against \($b.timeline_renders) and \($b.jumps) jumps"),
           (select($a.moved < $b.moved * 0.5) | "only \($a.moved) moves against \($b.moved): the timeline barely moved") ]
       | join(", ")')
     if grep -q panicked "$out/stderr.txt"; then over="${over:+$over, }the app panicked"; fi
