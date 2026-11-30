@@ -6,7 +6,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   Use `secondary-` (cmd on mac, ctrl elsewhere) for cross-platform bindings.
 - A button's `on_click` runs its action with `crate::workspace::dispatch`, never `window.dispatch_action`. The latter
   starts from the focused element, and when that element isn't drawn any more (a menu or popover that just closed)
-  GPUI falls back to the window's root node: gpui-component's `Root`, above the Workspace, so no Workspace handler
+  GPUI falls back to the window's root node (`WindowRoot`), above the Workspace, so no Workspace handler
   runs and the click does nothing. `dispatch` starts from the focus only while it sits under this window's
   Workspace (`FocusHandle::contains_focused`), else from the Workspace's own handle (`FocusHandle::dispatch_action`),
   deferred like the original. Keys keep going through key contexts. Test a button with a real mouse click
@@ -35,8 +35,13 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - `TextInput::set_value` (and gpui-component's text areas') emits no `Change`. A test of a search field types into it
   (`simulate_input`), and the field must be drawn (its section shown) to take the keys.
 - Focusable views hold a `FocusHandle` (`cx.focus_handle()`), render `.track_focus(&self.focus)` and implement `Focusable`.
-- A modal drawn in the workspace's tree (not a gpui-component `Dialog`) wraps its root in gpui-base's
-  `.focus_trap(id, &focus)`, or Tab walks past its last control into the window behind it (Settings did).
+- A modal drawn in the workspace's tree (not a `ui::open_dialog` dialog) wraps its root in `ui::FocusTrapExt`'s
+  `.focus_trap(id, &focus)`, or Tab walks past its last control into the window behind it (Settings did). The trap
+  passes the wrapped element's role and label to GPUI under the trap's id; `WindowRoot`'s Tab picks the innermost
+  drawn trap holding the focus and walks one cycle of the tab order at most (`focus_trap_test.rs`).
+- Tab and Shift-Tab are `WindowRoot`'s (`skyelab_root::{Tab, TabPrev}` in its `SkyeRoot` context, bound by
+  `ui::bind_keys`). With nothing focused GPUI dispatches from the window's root node, above every key context, so a
+  keystroke hook on the root runs a Tab no binding took, in its own window only (`window_root_keys_test.rs`).
 - A modal that closes on focus-out must not give the focus back on that path: whatever took it (the palette, F6)
   keeps it. Restore the saved focus only when the focus is still inside the modal or nowhere (Esc, ×, backdrop).
 - A binding meant for one of our text fields names its context `… > SkyeTextInput`, never gpui-component's `Input`:
@@ -90,6 +95,6 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - To ask before a dock tab closes, return `closable() == false` while it must not close (the tab hides its ×) and
   handle `ui::dock::ClosePanel` (the tab menu's Close) on the panel: ask, then dispatch `ClosePanel` again once it may
   close. There is no close-request hook in the dock.
-- A test window has no root that binds Tab, so a simulated `tab` keystroke moves no focus: step the tab stops with
-  `window.focus_next` / `focus_prev` (as `toggle_keys_test` and `tab_list_test` do), and in a parity test assert the
-  reference side moved before trusting a match.
+- A test window built with `ui::window_root` after `ui::bind_keys` (`test_support::setup`) walks the stops on a
+  simulated `tab`; one without either moves no focus on it: step the tab stops with `window.focus_next` /
+  `focus_prev` there (as `toggle_keys_test` and `tab_list_test` do).

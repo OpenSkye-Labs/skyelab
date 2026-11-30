@@ -27,8 +27,8 @@ gpui-component moves to the official `gpui` crate; then we move with it.
   no I/O, no sorting big lists, no allocation you can cache.
 - Stateless reusable pieces are `#[derive(IntoElement)]` + `RenderOnce`. Use an `Entity` only when the thing has state
   that outlives a frame (focus, scroll, input text, async work).
-- Wrap each window's root view in `gpui_component::Root` and call `gpui_component::init(cx)` once at startup.
-  Otherwise dialogs, notifications and theming don't work.
+- Build each window's root view with `ui::window_root(content, window, cx)` and call `ui::init(cx)` and
+  `ui::bind_keys(cx)` once at startup. Otherwise dialogs, Tab, the selection and theming don't work.
 
 ## State and updates
 

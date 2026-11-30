@@ -17,8 +17,8 @@ patching around it.
   and the app's dev-dependency turns `test-support` on. Normal builds never do. Keep a kit-only test record
   `cfg(test)`: under the feature alone it is written and never read, a dead-code error with `-D warnings`.
 - Helpers app tests share with kit tests live in `skyelab-ui/src/test_support.rs` (`setup`, the dialog test window).
-- A new gpui-component ban goes in both crates' `clippy.toml` (clippy reads only the nearest one);
-  `kit_boundaries_test` fails when the lists differ.
+- No file under `crates/` but a `Cargo.toml` dependency line names the old kit's crates, in any spelling (code,
+  comments, `clippy.toml`, records): `kit_boundaries_test` fails on one.
 
 ## How a kit component is built
 
@@ -51,15 +51,14 @@ patching around it.
   patterns to learn from, not to copy (GPL-3.0); T3 Code for the look (CLAUDE.md). gpui-component's source may be read
   for behavior details; nothing is pasted from it.
 
-## Theme (`ui/theme.rs`, `ui/theme_load.rs`, `ui/themes.rs`, `ui/theme_bridge.rs`)
+## Theme (`ui/theme.rs`, `ui/theme_load.rs`, `ui/themes.rs`)
 
-- Views read colors, fonts and sizes from `crate::ui::ActiveTheme` (`cx.theme()`), which is our `ui::Theme`. Never
-  import gpui-component's `ActiveTheme` or `Theme`: `kit_boundaries_test` fails on it.
+- Views read colors, fonts and sizes from `crate::ui::ActiveTheme` (`cx.theme()`), which is our `ui::Theme`. There is no
+  other theme in the app.
 - `theme_load::resolve(json, dark, settings)` builds a `Theme` from a family file with the accent and sizes written in
   (`themes::adjust`). Colors are hex (`#rgb`, `#rrggbb`, `#rrggbbaa`); anything else is a load error naming the theme
   and key, never a silent default. A field a view needs and the files lack goes into every family file first.
-- `theme_bridge.rs` is the only writer of gpui-component's theme, fed the same adjusted files, so that crate's widgets
-  still in use match ours (`theme_match_test` checks every family, mode and accent). It never reads that theme back.
+- `theme_match_test` holds every family, mode and accent at the colors the old kit's theme resolved (frozen records).
 - Before `install_theme` (a test that doesn't need one), `Theme::global` is the default family's light theme.
 
 ## Layout and icons (`ui/layout.rs`, `ui/icon.rs`, `ui/icons.rs`)
@@ -69,7 +68,8 @@ patching around it.
 - Icons are `ui::Icon::new(SkyeIcon::…)`: the text size and text color around it unless `.size_*()` / `.text_color()`
   say otherwise, and it never shrinks in a crowded row. Size steps: `size_3` (12 px, was `xsmall()`), `size_3p5`
   (14 px, was `small()`), `size_4`. A new glyph is an SVG in `icons/ui/` plus a line in `icons.rs`.
-- `SkyeIcon` implements gpui-component's `IconNamed` only in tests, for the parity tests that draw theirs.
+- `AppAssets` serves only our own files (icons, provider logos, brand marks): a path nothing of ours draws loads
+  nothing (`assets_own_test`).
 
 ## Headless button (`ui/pressable.rs`)
 
@@ -141,21 +141,17 @@ See [kit-dock.md](kit-dock.md).
 - Springs and timed moves are ours: `ui::motion::spring(id, target, SPRING_PX, ..)` (on GPUI's `SpringConfig`) and
   `transition(id, f32, Transition::new(FADE_FAST).ease(ease_out_quad_bezier), ..)`, each keyed element state. A
   retarget carries the spring's velocity; a transition sent back to where its running move began returns in the share
-  of the time it had covered (CSS's rule). Never import gpui-base's `spring`, `Spring`, `transition`, `Transition` or
-  `Easing`: `kit_boundaries_test` fails on it, and on a renamed crate (`use gpui_base as ..`).
-- `theme_bridge.rs` converts `SPRING` and `EASE_OUT_QUAD_POINTS` into gpui-base's types for gpui-component's
-  `MotionTokens`, until its widgets go (stage 8j). `Spring`'s `Debug` prints as gpui-base's did, so `motion_test`
-  still compares them.
+  of the time it had covered (CSS's rule). `Spring`'s `Debug` prints as the old kit's did
+  (frozen).
 - Tests retarget one frame after the last draw (`motion_own_test`'s `Rig::retarget`): a retarget at zero elapsed time
   can't tell a spring stepped toward the old target from one stepped toward the new.
 
 ## Small leftovers (stage 8c)
 
-- Ours, not gpui-component's or gpui-base's: `ui::color::mix_oklab(a, b, factor)` (GPUI's own `Hsla::opacity` covers
+- Ours, not the old kit's: `ui::color::mix_oklab(a, b, factor)` (GPUI's own `Hsla::opacity` covers
   the rest of `Colorize`), `ui::Kbd`'s key spelling (`kbd::format_on`, both platforms, Escape always "Esc"),
-  `ui::on_prepaint(callback)` (a child; it reports the parent's box inside its border), `ui::CursorBlink`
-  (`theme_bridge::cursor_blink` hands it to gpui-component's inputs), `FontWeight::MEDIUM` instead of `StyledExt`.
-  `leftovers_parity_test` compares each with theirs; `kit_boundaries_test`'s "8c leftovers" row bans the old names.
+  `ui::on_prepaint(callback)` (a child; it reports the parent's box inside its border), `ui::CursorBlink`,
+  `FontWeight::MEDIUM` instead of `StyledExt`. `leftovers_parity_test` holds each at theirs (frozen).
 
 ## Markdown skin
 
@@ -165,15 +161,14 @@ See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, co
 
 - `ui::Spinner` turns `SkyeIcon::Loader` through `with_animation` and `Icon::transform`; GPUI holds it still under
   reduce motion, so it needs no check of its own.
-- Parity tests render at a 14 px rem (`window.set_rem_size`), as gpui-component's `Root` does in the app: a fixed
+- Parity tests render at a 14 px rem (`window.set_rem_size`), as `WindowRoot` does in the app: a fixed
   `px` size can match theirs at the test's default 16 px rem and still be off by 2.5 px on screen.
 - `ui::CopyButton` keeps its copied flag in `window.use_keyed_state` under its id, so give each one an id unique among
   its siblings; one flag picks the check icon and the "Copied" description.
 - `ui::StatusBar` centers its middle children only when both ends hold items, pushes them to the end after a left
   alone, and starts them otherwise.
 - OS notifications: GPUI keeps one response handler for the whole app, the last one registered. `ui::init` registers
-  ours (`toast::init_system`) after `gpui_component::init`, and `lib.rs` calls only `ui::init`; a test reads `lib.rs`
-  for it. Our tags start `skyelab/notification/`; a click on any other tag runs nothing, and only the newest 100 are
+  ours (`toast::init_system`), and `lib.rs` calls `ui::init`; a test reads `lib.rs` for it. Our tags start `skyelab/notification/`; a click on any other tag runs nothing, and only the newest 100 are
   remembered.
 - Never import gpui-component's or gpui-base's spinner, clipboard, status bar or notification: `kit_boundaries_test`
   fails on it.
@@ -192,8 +187,13 @@ In [text-input.md](text-input.md): `ui::TextInput` / `ui::TextField`, text areas
 
 ## Windows
 
-Every window, test windows included, is built with `ui::window_root(content, window, cx)`: gpui-component's `Root`
-(until stage 8) around our `WindowRoot`, which draws the window's content and our layers over it.
+Every window, test windows included, is built with `cx.new(|cx| ui::window_root(content, window, cx))`: our
+`WindowRoot` is the window's root view, with nothing around it. It draws the client-side frame when GPUI gives the
+window client decorations (`ui::window_border`, Linux Wayland without server decorations: shadow, 1 px border,
+resize bands; keeps the `window-backdrop` > `root` ids either way), binds Tab (keyboard.md), sets the rem to the
+theme's font size, right-aligns text under a right-to-left system language, and on macOS patches GPUI's window class
+once so Accessibility hit tests reach the content (windows.md). Its content, then the selection and dialog layers,
+sit inside. `DialogLayer::of` reads `window.root::<WindowRoot>()`.
 
 ## Text selection
 
