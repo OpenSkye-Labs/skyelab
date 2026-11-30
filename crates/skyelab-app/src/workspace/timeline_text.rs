@@ -25,7 +25,6 @@ pub(super) fn markdown<V: ItemsView>(
     cx: &mut Context<V>,
 ) -> gpui::AnyElement {
     let id = id.into();
-    let name = format!("{what}: {}", first_words(text));
     let text: SharedString = match root {
         None => text.to_owned().into(),
         // Linkified once per text, not on every frame: the element keeps the last result.
@@ -69,6 +68,8 @@ pub(super) fn markdown<V: ItemsView>(
     });
     state.update(cx, |s, cx| s.set_text(&text, cx));
     super::find_marks::mark_words(&state, find, window, cx);
+    // Named by what it shows, not its markdown source.
+    let name = format!("{what}: {}", first_words(state.read(cx).rendered_text().as_str()));
     TextView::new(&state)
         .selectable(true)
         .motion(markdown::stream_fade(live))
