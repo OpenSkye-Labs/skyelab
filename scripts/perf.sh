@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Repeatable performance runs (docs/debugging.md, "Performance runs"). Builds the `profiling` profile with debug
+# Repeatable performance runs (docs/debugging-perf.md). Builds the `profiling` profile with debug
 # assertions (so the fake agent is honored), makes a fixture HOME with examples/perf_fixture.rs (40 projects,
 # 600 threads, one thread of ~7,000 events left open), runs one scripted scenario and prints what it measured:
 # launch milestones, frame times read back from the SKYELAB_TRACE trace, and the busiest views' renders. Debug mode
 # is on through the fixture's Developer mode, so frames are timed but no overlay ticks.
 #
 #   scripts/perf.sh open        launch on the long thread, scroll up through it, quit
-#   scripts/perf.sh stream      launch on the long thread, send "stream" (1,500 deltas), quit when it ends
+#   scripts/perf.sh stream      launch on the long thread, send "turn" then "stream" (1,500 deltas), quit when it ends
 #   scripts/perf.sh timeline    launch on the long thread, send "timeline" (every rich row, a plan and a question left
 #                               waiting), quit after 8 s
 #   scripts/perf.sh search      type a query into the sidebar search, a key at a time, then clear it
@@ -52,9 +52,12 @@ mkdir -p "$out"
 wait_s() { local w=""; for _ in $(seq 1 "$1"); do w+=",wait"; done; printf '%s' "${w#,}"; }
 case "$scenario" in
   open) actions="$(wait_s 3)$(for _ in $(seq 1 15); do printf ',scroll:700;450;-60'; done),$(wait_s 1)" ;;
-  stream) actions="$(wait_s 2),click:700;722,keys:s t r e a m cmd-enter,$(wait_s 25)" ;;
+  # The fake replays a canned turn before it reads the first prompt, so a plain turn goes first: the stream then
+  # arrives inside a running turn, as a real agent's does (the timeline glides only then). A turn still running at
+  # the end makes Quit ask, so a second Quit (below) quits.
+  stream) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:s t r e a m cmd-enter,$(wait_s 25),skyelab::Quit" ;;
   # The turn leaves a question waiting, so the quit dialog asks: the second Quit (below) quits.
-  timeline) actions="$(wait_s 2),click:700;722,keys:t i m e l i n e cmd-enter,$(wait_s 8),skyelab::Quit" ;;
+  timeline) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:t i m e l i n e cmd-enter,$(wait_s 8),skyelab::Quit" ;;
   search) actions="$(wait_s 2),click:80;66,$(for k in p a r s e r; do printf 'keys:%s,' "$k"; done)keys:backspace backspace backspace backspace backspace backspace,$(wait_s 1)" ;;
   idle) actions="$(wait_s 6)" ;;
   leaks)
@@ -103,14 +106,14 @@ run() {
 
 # The timeline's motion from a trace's `scroll` events, frame times and Timeline renders, as one JSON object.
 motion='
-  ([.[] | select(.cat == "skyelab::scroll") | .args | {top: (.top | tonumber), end: (.end | tonumber), f: (.following | tostring == "true")}]) as $s
+  ([.[] | select(.cat == "skyelab::scroll") | .args | {top: (.top | tonumber), end: (.end | tonumber), f: (.following | tostring == "true"), turn: (.turn | tostring)}]) as $s
   | ([$s[] | select(.f) | .top - .end] | sort | if length > 0 then .[length / 2 | floor] else 0 end) as $off
-  | [range(1; $s | length) | {m: ($s[.].top - $s[. - 1].top | fabs), gap: (if $s[.].f then 0 else ($s[.].end + $off - $s[.].top | fabs) end)}
+  | [range(1; $s | length) | {m: ($s[.].top - $s[. - 1].top | fabs), gap: (if $s[.].f then 0 else ($s[.].end + $off - $s[.].top | fabs) end), turn: $s[.].turn}
      | select(.m > 0.01)] as $mv
   | ([$mv[] | .m] | sort) as $ms
   | ([.[] | select(.cat == "skyelab::frame") | .args.ms | tonumber] | sort) as $f
   | {draws: ($s | length), moved: ($mv | length),
-     jumps: ([$mv[] | select(.m > 8 and .m > 0.5 * (.m + .gap))] | length),
+     jumps: ([$mv[] | select(.turn != "false" and .m > 8 and .m > 0.9 * (.m + .gap))] | length),
      p50: (if ($ms | length) > 0 then $ms[($ms | length) / 2 | floor] * 10 | round / 10 else 0 end),
      max: (if ($ms | length) > 0 then $ms[-1] * 10 | round / 10 else 0 end),
      p95_ms: (if ($f | length) > 0 then $f[($f | length) * 0.95 | floor] else 0 end),
@@ -131,8 +134,10 @@ report() {
     [.[] | select(.cat == "skyelab::frame") | {t: .ts, ms: (.args.ms | tonumber)}] | sort_by(.t)
     | (.[0].t) as $t0 | group_by(((.t - $t0) / 10000000) | floor)
     | map((map(.ms) | sort) as $s | "\($s[($s | length) / 2 | floor] * 10 | round / 10)") | "  p50 per 10 s: " + join(" / ") + " ms"' "$trace"
-  # How the timeline moved between its draws (`scroll` events). A jump is a move over 8 px that covers more than half
-  # the way to where the view rests (an eased glide covers well under half a frame's distance; a snap all of it).
+  # How the timeline moved between its draws (`scroll` events). A jump is a move over 8 px that covers over 90% of the
+  # way to where the view rests in one frame: a snap covers all of it, the spring at most ~80% even at 20 fps. Only
+  # moves while a turn runs count (opening a thread and a send jump on purpose); a trace from before the `turn`
+  # field counts every move.
   # The view rests at the list's end, `top - end` px past it (the list's padding): read off the draws that follow it.
   jq -r "$motion"' as $m | "  timeline: \($m.draws) draws, \($m.moved) moved, \($m.jumps) jumps, move p50 \($m.p50) px, max \($m.max) px"' "$trace"
   jq -r '[.[] | select(.ph == "B" and .name == "render") | .args.view] | group_by(.) | map({v: .[0], n: length}) | sort_by(-.n) | .[:8] | map("\(.v)=\(.n)") | "  renders: " + join(" ")' "$trace"

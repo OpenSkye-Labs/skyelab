@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Top functions of a samply profile, without the Firefox Profiler (docs/debugging.md, "Performance runs").
+"""Top functions of a samply profile, without the Firefox Profiler (docs/debugging-perf.md).
 
     scripts/profile-top.py <profile.json.gz> [thread name, default the main thread] [rows, default 40]
 

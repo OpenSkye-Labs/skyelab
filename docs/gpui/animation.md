@@ -55,9 +55,13 @@ things that switch, get selected or go away change at once.
 | Split pane | spring + ~100 ms fade, new pane scales up from ~0.88 | ~250 ms | same spring | new pane fades 100 ms and its frame shrinks from 0.88 on `spring_ease` (`terminal_split.rs::appear`); the old pane takes its new size at once |
 | Zoom / close pane | rect morph; closing pane shrinks + fades, sibling grows | 150–250 ms | same spring | deferred: SkyeLab has no per-pane zoom, and a close would need the closed pane's last bounds to draw a fading copy |
 | Tab new / switch / close, settings page, hover, focus | none | 0 | — | already instant |
-| Toast | fade in, no slide; leaves at once | 150 ms | ease-out quad | `ui::toast` (our own layer) |
+| Toast | fade in, no slide | 150 ms | ease-out quad | `ui::toast` (our own layer); it fades out the same way (#101) |
 | New list row | fade + ~0.97 scale | 80–100 ms | — | `motion::appear_row` (new thread in the sidebar, new timeline rows) |
 | Menus, popovers | native (system) | — | — | already instant: `ui::PopupMenu`, `ui::Button::dropdown_menu`, the context menu, `Popover` and `HoverCard` have no motion. Floating overlays (`settings_modal`, `details_card`, `env_menu`) fade in over `FADE` / `FADE_FAST` with a `t³` shadow ramp (`motion::overlay_shadow`) and dismiss at once. |
+| Chat follows its end while a turn runs | spring per frame on the list's top | ~250 ms to rest | `SPRING_PX` | `timeline_follow.rs` (a far end jumps to a viewport short first); a jump under `reduce_motion` |
+| Expanded row, Scroll to end | the same glide to a set top / the end | ~250 ms | `SPRING_PX` | `timeline_list::after_layout`, T3's disclosure reveal |
+| Approval / question card above the composer | fade in, once per ask | 150 ms | ease-out quad | `ask_dock::appear`, keyed by the ask's id |
+| Toast leaving | fade out, then gone | 150 ms | ease-out quad | `ui::toast` (a leaving toast takes no clicks) |
 | Switch thumb | critically damped spring | ~150 ms to rest | `SPRING_PX` | `ui::Switch` (`ui/toggle.rs`) drives thumb `.ml(...)` via `ui::motion::spring`; 0 idle frames, snaps under `reduce_motion` |
 
 - The values are constants in `ui::motion` (`FADE`, `FADE_FAST`, `SPRING_PX`, …); dialogs, toasts and the dock's
