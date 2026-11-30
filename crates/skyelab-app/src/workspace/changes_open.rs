@@ -122,12 +122,25 @@ fn follow(changes: &Entity<ChangesView>, view: &Entity<ThreadView>, cx: &mut gpu
     let thread = view.downgrade();
     let title = view.read(cx).title();
     changes.update(cx, |c, cx| {
-        // A comment being written for another thread doesn't move to this one.
-        if c.thread.as_ref() != Some(&thread) {
+        let switched = c.thread.as_ref() != Some(&thread);
+        if switched {
+            // A comment being written for another thread doesn't move to this one.
             (c.draft, c.drag) = (None, None);
+            // Each thread keeps its own ticks: the defaults come from the followed thread's files (#123).
+            let ticks = (std::mem::take(&mut c.selected), c.auto_ticks);
+            if let Some(old) = c.thread.as_ref() {
+                c.other_ticks.insert(old.entity_id(), ticks);
+            }
+            (c.selected, c.auto_ticks) = c
+                .other_ticks
+                .remove(&thread.entity_id())
+                .unwrap_or((Default::default(), true));
         }
         c.title = title;
         c.thread = Some(thread);
+        if switched {
+            c.refresh(cx);
+        }
         cx.notify();
     });
 }
