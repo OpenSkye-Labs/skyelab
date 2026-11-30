@@ -39,7 +39,7 @@ now, even on a page you're not looking at), then the rest by when they last chan
 waiting for your answer is your turn, not the agent's: it lists by time, its row saying what it waits for. Each row
 shows the title, then a line with the project (left out while the list is narrowed to one project), the account the
 project's folder is bound to (**No account** in the warning color if it has none), the pull request opened from the
-thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch (the thread's worktree branch, else the branch the project folder has checked out).
+thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch that thread works on (its worktree's branch, else the branch its folder had checked out at its last turn or its own branch switch; another thread switching the folder doesn't change it, and a thread from before SkyeLab recorded branches shows none until its next turn).
 Beside the title is the thread's state (**Working 1m 12s**, counting up while the turn runs,
 **Approval** while the agent waits for a permission, **Input** for its question, **Plan ready** for a plan to approve, **Failed**, **Interrupted**, **Done** for a finished turn you
 haven't seen) or how long ago its last activity was (updates live while active): your last message or the agent's last finished turn, as in T3 Code (a status change, a rename or a relaunch doesn't move it, and the list is ordered by it). In the thread itself the line above the composer says **Working for 1m 12s**. Until a newly launched agent
@@ -56,7 +56,9 @@ row found by a message shows the matched line under its title), saved views (the
 **New thread** (**+**). The project
 filter narrows the list to the projects you tick (**All projects** clears it); it also holds **Manage projects** and
 **Add project**. **New thread** starts in the one project the list is narrowed to, or in your only project; otherwise
-it asks which project in the palette (**New thread in**), whose last row is **Add project…**. With no project at all
+it asks which project in the palette (**New thread in**), whose last row is **Add project…**. The page highlights the
+project of the thread or draft on screen, so Enter starts it there; with no thread on screen nothing is highlighted, so
+pick a project (↑/↓ or a click) before Enter does anything. With no project at all
 it opens Add project. Neither ever opens the system folder picker.
 
 **Add project** opens a palette page with path completion, recent folders, New project and Clone from URL: see

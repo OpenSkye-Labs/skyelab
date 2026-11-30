@@ -385,6 +385,9 @@ pub struct ThreadRow {
     pub worktree_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_branch: Option<String>,
+    /// The branch the thread last worked on in its folder; absent from an older server (an optional field: no bump).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_base: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

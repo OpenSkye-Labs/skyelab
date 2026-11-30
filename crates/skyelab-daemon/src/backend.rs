@@ -339,6 +339,7 @@ fn wire_thread(
             agent_session_id: t.agent_session_id,
             worktree_path: path(t.worktree_path),
             worktree_branch: t.worktree_branch,
+            branch: t.branch,
             worktree_base: t.worktree_base,
             pr_url: t.pr_url,
             pr_state: t.pr_state,

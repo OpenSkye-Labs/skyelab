@@ -133,3 +133,19 @@ fn one_pick_per_shown_rows(cx: &mut TestAppContext) {
         "new rows take a pick again"
     );
 }
+
+/// `select_none`: no row is highlighted, so Enter picks nothing until ↓ highlights the first row (#80).
+#[gpui::test]
+fn select_none_leaves_enter_with_nothing_to_pick(cx: &mut TestAppContext) {
+    let (host, vcx) = open(cx, vec!["Bind to work", "Bind to home"]);
+    let state = host.read_with(vcx, |h, _| h.state.clone());
+    state.update(vcx, |s, cx| s.select_none(cx));
+    vcx.run_until_parked();
+    assert_eq!(state.read_with(vcx, |s, _| s.selected()), None);
+    enter(vcx, false);
+    assert!(ran(&host, vcx).is_empty(), "Enter with nothing highlighted picks nothing");
+    vcx.simulate_keystrokes("down");
+    vcx.run_until_parked();
+    enter(vcx, false);
+    assert_eq!(ran(&host, vcx), vec!["Bind to work"]);
+}

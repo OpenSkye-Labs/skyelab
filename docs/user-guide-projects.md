@@ -16,5 +16,6 @@ Part of the [user guide](user-guide.md).
 - **Browse…** is the system folder picker, for when you'd rather click.
 
 Every way in ends on the same question, **Which account does <folder> run on?**: your accounts, **Add account…**
-(Settings → Accounts) and **Leave unbound** (agents then ask before they start). A folder that already runs on an
+(Settings → Accounts) and **Leave unbound** (agents then ask before they start). No row is highlighted when it opens, so
+Enter binds nothing until you pick one. A folder that already runs on an
 account (through its own or a parent's binding) is added on that account without asking.

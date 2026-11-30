@@ -129,7 +129,8 @@ pub(super) fn keys(keys: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// The row titled `title`, highlighted with ↓ from the first row, then Enter.
+/// The row titled `title`, highlighted with ↓ from the highlighted row (or from none, where ↓ lands on the first),
+/// then Enter.
 pub(super) fn choose(title: &str, cx: &mut VisualTestContext) {
     let s = shown(cx);
     let at = s
@@ -137,7 +138,11 @@ pub(super) fn choose(title: &str, cx: &mut VisualTestContext) {
         .iter()
         .position(|r| r.1 == title)
         .unwrap_or_else(|| panic!("no row {title:?} in {s:?}"));
-    for _ in 0..at {
+    let downs = match s.selected {
+        Some(from) => at.checked_sub(from).expect("the row is below the highlighted one"),
+        None => at + 1,
+    };
+    for _ in 0..downs {
         keys("down", cx);
     }
     keys("enter", cx);
