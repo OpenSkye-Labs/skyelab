@@ -330,3 +330,5 @@ mod toast_lifetime_test;
 mod account_chip_fit_test;
 #[cfg(test)]
 mod disabled_look_test;
+#[cfg(test)]
+mod command_list_role_test;

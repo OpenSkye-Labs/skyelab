@@ -21,7 +21,7 @@ fn a_double_click_on_add_binds_nothing(cx: &mut TestAppContext) {
     let row = cx
         .update(|window, _| crate::ui::test_support::snapshots(window))
         .into_iter()
-        .find(|s| s.role() == Some(Role::ListBoxOption) && s.label() == Some("Add ~/code/app"))
+        .find(|s| s.role() == Some(Role::Button) && s.label() == Some("Add ~/code/app"))
         .expect("the Add row is drawn");
     let position = row.bounds().center();
     cx.simulate_mouse_move(position, None, Modifiers::none());

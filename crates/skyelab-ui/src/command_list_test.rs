@@ -143,7 +143,7 @@ fn hover_selects_and_click_confirms(cx: &mut TestAppContext) {
     let listed = list_bounds(vcx);
     let visible: Vec<_> = tree(vcx)
         .into_iter()
-        .filter(|s| s.role() == Some(Role::ListBoxOption) && s.visible())
+        .filter(|s| s.role() == Some(Role::Button) && s.visible())
         .collect();
     let top = visible
         .iter()
@@ -279,7 +279,7 @@ fn rows_are_named_options_of_a_listbox(cx: &mut TestAppContext) {
     keys(vcx, "down");
     let mut options: Vec<_> = tree(vcx)
         .into_iter()
-        .filter(|s| s.role() == Some(Role::ListBoxOption) && s.visible())
+        .filter(|s| s.role() == Some(Role::Button) && s.visible())
         .collect();
     options.sort_by(|a, b| {
         a.bounds()

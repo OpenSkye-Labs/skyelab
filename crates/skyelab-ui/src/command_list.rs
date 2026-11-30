@@ -440,7 +440,7 @@ fn row_element(
             div()
                 .id(("command-row", n))
                 .test_support()
-                .role(Role::ListBoxOption)
+                .role(Role::Button)
                 .aria_label(item.label.clone())
                 .aria_selected(selected)
                 .flex()
