@@ -56,3 +56,27 @@ fn checkout_is_a_menu(cx: &mut TestAppContext) {
     click(cx, item);
     assert!(thread.read_with(cx, |t, _| t.wt.use_worktree), "the pick applies");
 }
+
+/// Once sent, a new thread is starting and its row lands later: the footer drops the pickers at the send, not when
+/// the row lands (they would act on a thread already starting, and the footer would change size mid-turn).
+#[gpui::test]
+fn a_starting_thread_offers_no_pickers(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = open_thread(&f, cx);
+    cx.run_until_parked();
+    let pickers = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| snapshots(window))
+            .into_iter()
+            .filter(|s| s.visible() && s.role() == Some(Role::Button))
+            .filter_map(|s| s.label().map(str::to_owned))
+            .filter(|l| l.starts_with("Branch: ") || l.starts_with("Checkout: "))
+            .count()
+    };
+    assert_eq!(pickers(cx), 2, "before the send: branch and checkout");
+    thread.update(cx, |t, cx| {
+        t.starting = true;
+        cx.notify()
+    });
+    cx.run_until_parked();
+    assert_eq!(pickers(cx), 0, "PICKERS_WHILE_STARTING");
+}

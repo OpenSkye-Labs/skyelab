@@ -121,7 +121,10 @@ impl ThreadView {
 
     /// The strip under the card: where it runs (machine, account, checkout) on the left, the git state on the right.
     pub(in crate::workspace) fn render_footer(&self, cx: &mut Context<Self>) -> AnyElement {
-        let checkout_menu = self.thread.is_none().then(|| self.render_checkout_menu(cx));
+        // Before the first send only: once sent the thread is starting, and its row lands later (async), so the
+        // footer must not keep these until then (it would change size under the timeline mid-click).
+        let picks = self.thread.is_none() && !self.starting && !self.is_side_chat();
+        let checkout_menu = picks.then(|| self.render_checkout_menu(cx));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
@@ -257,58 +260,45 @@ impl ThreadView {
                                 this.open_changes(&OpenChanges, window, cx)
                             }))
                     }))
-                    .children(
-                        footer
-                            .branch
-                            .clone()
-                            // A side chat runs in its parent's checkout: no branch is picked there.
-                            .filter(|_| self.thread.is_none() && !self.is_side_chat())
-                            .map(|b| {
-                                // Before the first send the branch is picked here (#126): the details card's branch picker.
-                                Button::new("footer-branch-pick")
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(Icon::new(SkyeIcon::GitBranch))
-                                    .label(b.clone())
-                                    .dropdown_caret(true)
-                                    .accessibility_label(format!("Branch: {b}"))
-                                    .tooltip("Switch or create a branch")
-                                    .disabled(self.read_only)
-                                    .on_click(|_, window, cx| {
-                                        crate::workspace::dispatch(Box::new(PickBranch), window, cx)
-                                    })
-                                    .into_any_element()
-                            }),
-                    )
-                    .children(
-                        footer
-                            .branch
-                            .clone()
-                            .filter(|_| self.thread.is_some() || self.is_side_chat())
-                            .map(|b| {
-                                let tip = b.clone();
-                                h_flex()
-                                    .id("footer-branch")
-                                    .tooltip(move |window, cx| {
-                                        crate::ui::Tooltip::new(tip.clone()).build(window, cx)
-                                    })
-                                    .test_support()
-                                    .role(gpui::accesskit::Role::Label)
-                                    .aria_label(format!("Branch: {b}"))
-                                    .min_w_0()
-                                    .gap_1p5()
-                                    .child(Icon::new(SkyeIcon::GitBranch).size_3())
-                                    .child(
-                                        crate::workspace::shown_text::label(
-                                            format!("footer-branch-{view}"),
-                                            b,
-                                        )
-                                        .min_w_0()
-                                        // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
-                                        .text_ellipsis_start(),
-                                    )
-                            }),
-                    ),
+                    .children(footer.branch.clone().filter(|_| picks).map(|b| {
+                        // Before the first send the branch is picked here (#126): the details card's branch picker.
+                        Button::new("footer-branch-pick")
+                            .ghost()
+                            .xsmall()
+                            .icon(Icon::new(SkyeIcon::GitBranch))
+                            .label(b.clone())
+                            .dropdown_caret(true)
+                            .accessibility_label(format!("Branch: {b}"))
+                            .tooltip("Switch or create a branch")
+                            .disabled(self.read_only)
+                            .on_click(|_, window, cx| {
+                                crate::workspace::dispatch(Box::new(PickBranch), window, cx)
+                            })
+                            .into_any_element()
+                    }))
+                    .children(footer.branch.clone().filter(|_| !picks).map(|b| {
+                        let tip = b.clone();
+                        h_flex()
+                            .id("footer-branch")
+                            .tooltip(move |window, cx| {
+                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
+                            .test_support()
+                            .role(gpui::accesskit::Role::Label)
+                            .aria_label(format!("Branch: {b}"))
+                            .min_w_0()
+                            .gap_1p5()
+                            .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                            .child(
+                                crate::workspace::shown_text::label(
+                                    format!("footer-branch-{view}"),
+                                    b,
+                                )
+                                .min_w_0()
+                                // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
+                                .text_ellipsis_start(),
+                            )
+                    })),
             )
             .into_any_element()
     }
