@@ -22,6 +22,7 @@ struct Choice {
     id: ElementId,
     aria_label: Option<SharedString>,
     aria_id: Option<SharedString>,
+    item_prefix: Option<SharedString>,
     items: Vec<Item>,
     selected: Option<usize>,
     size: Size,
@@ -36,6 +37,7 @@ macro_rules! choice_builders {
                     id: id.into(),
                     aria_label: None,
                     aria_id: None,
+                    item_prefix: None,
                     items: Vec::new(),
                     selected: None,
                     size: Size::Xs,
@@ -48,6 +50,11 @@ macro_rules! choice_builders {
             }
             pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
                 self.0.aria_id = Some(id.into());
+                self
+            }
+            /// Names each item `<prefix>: <label>` for a screen reader, so two groups' "System" items differ.
+            pub fn accessibility_prefix(mut self, prefix: impl Into<SharedString>) -> Self {
+                self.0.item_prefix = Some(prefix.into());
                 self
             }
             pub fn item(mut self, label: impl Into<SharedString>) -> Self {
@@ -130,7 +137,10 @@ impl RenderOnce for SegmentedControl {
             .children(c.items.into_iter().enumerate().map(|(ix, item)| {
                 let on = c.selected == Some(ix);
                 let f = c.on_click.clone();
-                let a11y_label = item.label.clone();
+                let a11y_label = item.label.clone().map(|l| match &c.item_prefix {
+                    Some(p) => SharedString::from(format!("{p}: {l}")),
+                    None => l,
+                });
                 debug_assert!(
                     a11y_label.as_deref().is_some_and(|s| !s.trim().is_empty()),
                     "ui::SegmentedControl item {ix} must have a non-empty label (docs/gpui/accessibility.md)"
@@ -191,7 +201,10 @@ impl RenderOnce for Tabs {
                 let on = c.selected == Some(ix);
                 let f = c.on_click.clone();
                 let (fg, ring) = (theme.foreground, theme.ring);
-                let a11y_label = item.label.clone();
+                let a11y_label = item.label.clone().map(|l| match &c.item_prefix {
+                    Some(p) => SharedString::from(format!("{p}: {l}")),
+                    None => l,
+                });
                 debug_assert!(
                     a11y_label.as_deref().is_some_and(|s| !s.trim().is_empty()),
                     "ui::Tabs item {ix} must have a non-empty label (docs/gpui/accessibility.md)"

@@ -22,8 +22,10 @@ The old kit these replaced is out of the code: `kit_boundaries_test` fails on an
 | `Sm` (`.small()`, default) | 28 | 13 | 14 | toolbars, headers, the composer, settings rows |
 | `Md` (`.medium()`) | 32 | 13 | 16 | page actions, forms, a TextField's default |
 
-`Size` also gives each control's side padding, gap and radius (6 for `Xs`, 8 otherwise). Disabled controls fade to
-`DISABLED_OPACITY` (64%) and keep their colors.
+`Size` also gives each control's side padding, gap and radius (6 for `Xs`, 8 otherwise). A disabled `Button` has its
+own colors (`button::disabled_colors`, #57): filled variants grey to the muted fill, Outline keeps its fill with the
+plain border, Ghost stays clear, and the label and icon take the faintest muted ink still 3:1 on that fill; no hover,
+no fade (`disabled_look_test`). Switches, checkboxes and fields still fade to `DISABLED_OPACITY` (64%).
 
 ## Components
 

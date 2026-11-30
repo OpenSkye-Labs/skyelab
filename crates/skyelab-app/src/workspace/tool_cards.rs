@@ -341,8 +341,8 @@ pub(super) fn copy(
 
 /// A reply's copy button. Every reply has one: its first words tell them apart.
 pub(super) fn copy_reply(id: impl Into<gpui::ElementId>, text: &str) -> crate::ui::CopyButton {
-    let first: Vec<&str> = text.split_whitespace().take(8).collect();
-    copy(id, text.to_owned()).accessibility_label(format!("Copy reply: {}", first.join(" ")))
+    let first = super::timeline_text::first_words(text);
+    copy(id, text.to_owned()).accessibility_label(format!("Copy reply: {first}"))
 }
 
 /// The agent's stderr, collapsed to one line until opened.

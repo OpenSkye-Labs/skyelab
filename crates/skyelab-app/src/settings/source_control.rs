@@ -155,13 +155,15 @@ impl Settings {
                             a.id
                         ),
                     };
+                    let what = match (&a.gh_config_dir, self.gh_logins.get(&a.id)) {
+                        (None, _) => "Set up",
+                        // Signed in already: the button signs in again (another GitHub user).
+                        (Some(_), Some(Some(_))) => "Log in again",
+                        (Some(_), _) => "Log in",
+                    };
                     Button::new(SharedString::from(format!("gh-login-{}", a.id)))
-                        .label(match (&a.gh_config_dir, self.gh_logins.get(&a.id)) {
-                            (None, _) => "Set up",
-                            // Signed in already: the button signs in again (another GitHub user).
-                            (Some(_), Some(Some(_))) => "Log in again",
-                            (Some(_), _) => "Log in",
-                        })
+                        .label(what)
+                        .accessibility_label(format!("GitHub {}: {}", what.to_lowercase(), a.label))
                         .tooltip(tip)
                         .small()
                         .outline()

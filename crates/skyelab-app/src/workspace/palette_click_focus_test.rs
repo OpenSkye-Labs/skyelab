@@ -12,7 +12,7 @@ fn click_into_theme_page(cx: &mut VisualTestContext) {
         .update(|window, _| crate::ui::test_support::snapshots(window))
         .into_iter()
         .find(|s| {
-            s.role() == Some(Role::ListBoxOption)
+            s.role() == Some(Role::Button)
                 && s.visible()
                 && s.selected() == Some(true)
                 && s.label().is_some_and(|l| l.to_lowercase().contains("change theme"))

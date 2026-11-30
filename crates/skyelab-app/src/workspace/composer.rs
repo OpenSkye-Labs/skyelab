@@ -164,11 +164,20 @@ impl ThreadView {
         )
         .absolute()
         .size_full();
+        let side = self.is_side_chat();
         let input = if owned {
             ui::TextField::new(&self.prompt)
                 .bare()
-                .accessibility_label("Message prompt")
-                .accessibility_id("composer-prompt")
+                .accessibility_label(if side {
+                    "Side chat prompt"
+                } else {
+                    "Message prompt"
+                })
+                .accessibility_id(if side {
+                    "side-chat-prompt"
+                } else {
+                    "composer-prompt"
+                })
                 .read_only(self.composer.dictation.active())
                 .token(|token, _, cx| composer_mentions::chip(token, cx))
                 .on_paste(move |item, window, cx| {
@@ -189,8 +198,16 @@ impl ThreadView {
             .id("composer-card")
             .debug_selector(|| "composer-card".into())
             .role(gpui::accesskit::Role::Region)
-            .aria_label("Composer")
-            .accessibility_id("composer")
+            .aria_label(if side {
+                "Side chat composer"
+            } else {
+                "Composer"
+            })
+            .accessibility_id(if side {
+                "side-chat-composer"
+            } else {
+                "composer"
+            })
             .relative()
             .w_full()
             .rounded(ui::RADIUS_XL)
@@ -378,7 +395,11 @@ impl ThreadView {
             div()
                 .id("interrupt")
                 .role(gpui::accesskit::Role::Button)
-                .aria_label("Interrupt")
+                .aria_label(if self.is_side_chat() {
+                    "Interrupt side chat"
+                } else {
+                    "Interrupt"
+                })
                 .accessibility_id("interrupt")
                 .size(px(32.))
                 .flex_shrink_0()
@@ -425,6 +446,14 @@ impl ThreadView {
                     } else {
                         format!("Send ({key})")
                     }
+                })
+                .when(self.is_side_chat(), |b| {
+                    let key = composer_keys::send_key(cx);
+                    b.accessibility_label(if running {
+                        format!("Queue side chat message ({key})")
+                    } else {
+                        format!("Send side chat ({key})")
+                    })
                 })
                 .disabled(self.read_only || self.starting || empty)
                 .on_click(

@@ -373,7 +373,7 @@ pub(super) fn render_plan<V: ItemsView>(
                 .text_size(ui::BODY)
                 .child(super::timeline_text::markdown(
                     SharedString::from(format!("plan-md-{}", a.id)),
-                    &plan,
+                    ("Plan", &plan),
                     false,
                     this.files_root(),
                     None,

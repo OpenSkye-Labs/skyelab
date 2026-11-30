@@ -3,7 +3,7 @@
 //! builder, no entity, hover and press drawn by GPUI's own styles. `.dropdown_menu(..)` opens a
 //! [`super::PopupMenu`] from it.
 
-use super::{DISABLED_OPACITY, Kbd, Size, SkyeIcon, Tooltip};
+use super::{Kbd, Size, SkyeIcon, Tooltip};
 use crate::ActiveTheme as _;
 use crate::Icon;
 use gpui::{
@@ -19,8 +19,10 @@ gpui::actions!(skye_button_test, [A11yPress]);
 
 #[path = "button_colors.rs"]
 mod variant_colors;
+#[cfg(test)]
+pub use variant_colors::Colors;
 pub use variant_colors::Variant;
-pub use variant_colors::colors;
+pub use variant_colors::{colors, disabled_colors};
 
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type ActionRef = (Rc<dyn Action>, Option<SharedString>);
@@ -306,7 +308,11 @@ impl ParentElement for Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let mut c = colors(self.variant, self.selected, theme);
+        let mut c = if self.disabled {
+            disabled_colors(self.variant, theme)
+        } else {
+            colors(self.variant, self.selected, theme)
+        };
         if let Some(bg) = self.held_bg.filter(|_| self.selected) {
             c.bg = bg;
         }
@@ -376,7 +382,6 @@ impl RenderOnce for Button {
                 b.hover(move |s| s.bg(hover)).active(move |s| s.bg(active))
             })
             .focus_visible(move |s| s.border_2().border_color(focus_ring))
-            .when(self.disabled, |b| b.opacity(DISABLED_OPACITY))
             .when(self.loading && !self.disabled, |b| b.opacity(0.8))
             .disabled(self.disabled)
             .when_some(self.role, |b, r| b.role(r))

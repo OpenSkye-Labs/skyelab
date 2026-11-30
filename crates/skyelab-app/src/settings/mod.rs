@@ -515,3 +515,6 @@ mod search_test;
 mod undo_toast_lifetime_test;
 #[cfg(test)]
 mod undo_toast_rebound_elsewhere_test;
+
+#[cfg(test)]
+mod a11y_names_test;
