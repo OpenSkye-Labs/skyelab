@@ -139,6 +139,42 @@ mod macos {
         b.as_bool()
     }
 
+    fn set_disclosed(node: &Node, open: bool) {
+        // SAFETY: added by `patch_nodes`; takes a BOOL and returns nothing.
+        let _: () = unsafe { msg_send![node, setAccessibilityDisclosed: Bool::new(open)] };
+    }
+
+    fn show_menu(node: &Node) -> bool {
+        // SAFETY: added by `patch_nodes`; returns a BOOL.
+        let b: Bool = unsafe { msg_send![node, accessibilityPerformShowMenu] };
+        b.as_bool()
+    }
+
+    fn perform(node: &Node, action: &str) {
+        // SAFETY: the stand-in's (patched) legacy action method takes an NSString and returns nothing.
+        let _: () =
+            unsafe { msg_send![node, accessibilityPerformAction: &*NSString::from_str(action)] };
+    }
+
+    fn new_node(mtm: MainThreadMarker) -> Retained<Node> {
+        // SAFETY: NSObject's init on a fresh instance of the stand-in class, on the main thread.
+        unsafe { msg_send![super(Node::alloc(mtm).set_ivars(())), init] }
+    }
+
+    /// A titled window of the recording class over `frame`, kept alive by the caller.
+    fn recording_window(frame: NSRect) -> Retained<Recording> {
+        // SAFETY: allocating an NSWindow subclass on the main thread (`run` holds the marker).
+        let alloc: Allocated<Recording> = unsafe { msg_send![Recording::class(), alloc] };
+        // SAFETY: NSWindow's designated initializer on that fresh instance.
+        let window: Retained<Recording> = unsafe {
+            msg_send![alloc, initWithContentRect: frame, styleMask: NSWindowStyleMask::Titled,
+                backing: NSBackingStoreType::Buffered, defer: false]
+        };
+        // SAFETY: the test holds the window; it must not be released when closed.
+        unsafe { window.setReleasedWhenClosed(false) };
+        window
+    }
+
     fn names(node: &Node) -> Vec<String> {
         // SAFETY: returns an autoreleased array of strings.
         let a: Retained<NSArray<NSString>> = unsafe { msg_send![node, accessibilityActionNames] };
@@ -153,8 +189,7 @@ mod macos {
             "no node class yet: nothing to patch"
         );
 
-        let node: Retained<Node> =
-            unsafe { msg_send![super(Node::alloc(mtm).set_ivars(())), init] };
+        let node = new_node(mtm);
         assert!(
             !allowed(&node, sel!(accessibilityPerformShowMenu)),
             "unpatched: no ShowMenu"
@@ -176,7 +211,7 @@ mod macos {
             "AccessKit's answer"
         );
         assert_eq!(names(&node), ["AXScrollToVisible"]);
-        let _: () = unsafe { msg_send![&*node, setAccessibilityDisclosed: Bool::YES] };
+        set_disclosed(&node, true);
         assert_eq!(PRESSES.get(), 0, "a file row is never pressed to open");
 
         // A closed folder row: disclosed false, opening it presses it once, asking for its state again doesn't.
@@ -184,23 +219,18 @@ mod macos {
         assert!(allowed(&node, sel!(isAccessibilityDisclosed)));
         assert!(allowed(&node, sel!(setAccessibilityDisclosed:)));
         assert!(!disclosed(&node));
-        let _: () = unsafe { msg_send![&*node, setAccessibilityDisclosed: Bool::NO] };
+        set_disclosed(&node, false);
         assert_eq!(PRESSES.get(), 0, "already closed");
-        let _: () = unsafe { msg_send![&*node, setAccessibilityDisclosed: Bool::YES] };
+        set_disclosed(&node, true);
         assert_eq!(PRESSES.get(), 1, "opened by one press");
         set("folder, expanded, level 2", "");
         assert!(disclosed(&node));
-        let _: () = unsafe { msg_send![&*node, setAccessibilityDisclosed: Bool::YES] };
+        set_disclosed(&node, true);
         assert_eq!(PRESSES.get(), 1, "already open");
 
         // An element with a menu id: AXShowMenu listed and answered with a right press and release at its centre.
         let frame = NSRect::new(NSPoint::new(200., 200.), NSSize::new(300., 200.));
-        let alloc: Allocated<Recording> = unsafe { msg_send![Recording::class(), alloc] };
-        let window: Retained<Recording> = unsafe {
-            msg_send![alloc, initWithContentRect: frame, styleMask: NSWindowStyleMask::Titled,
-                backing: NSBackingStoreType::Buffered, defer: false]
-        };
-        unsafe { window.setReleasedWhenClosed(false) };
+        let window = recording_window(frame);
         WINDOW.with(|w| *w.borrow_mut() = Some(Retained::into_super(window.clone())));
         set(
             "file, level 1",
@@ -208,11 +238,8 @@ mod macos {
         );
         assert!(allowed(&node, sel!(accessibilityPerformShowMenu)));
         assert_eq!(names(&node), ["AXScrollToVisible", "AXShowMenu"]);
-        let shown: Bool = unsafe { msg_send![&*node, accessibilityPerformShowMenu] };
-        assert!(shown.as_bool());
-        let _: () = unsafe {
-            msg_send![&*node, accessibilityPerformAction: &*NSString::from_str("AXShowMenu")]
-        };
+        assert!(show_menu(&node));
+        perform(&node, "AXShowMenu");
         let sent = SENT.with(|s| s.borrow().clone());
         // RightMouseDown is 3, RightMouseUp 4; button 1 is the right one (GPUI reads the button number).
         let kinds: Vec<(usize, isize)> = sent.iter().map(|(k, b, _)| (*k, *b)).collect();
@@ -224,9 +251,7 @@ mod macos {
             );
         }
         // Another action still reaches AccessKit.
-        let _: () = unsafe {
-            msg_send![&*node, accessibilityPerformAction: &*NSString::from_str("AXScrollToVisible")]
-        };
+        perform(&node, "AXScrollToVisible");
         assert_eq!(LEGACY.with(|l| l.borrow().clone()), ["AXScrollToVisible"]);
 
         // Without the prefix the menu is gone again.

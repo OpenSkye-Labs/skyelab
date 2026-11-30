@@ -159,7 +159,7 @@ impl Workspace {
                             .border_color(border)
                             .overflow_hidden()
                             .occlude()
-                            // Under a dialog it opened (Connect an app): out of the accessibility tree (#125).
+                            // Under any dialog: out of the accessibility tree (#125).
                             .child(crate::ui::a11y_hidden(
                                 "settings-under-dialog",
                                 under_dialog,

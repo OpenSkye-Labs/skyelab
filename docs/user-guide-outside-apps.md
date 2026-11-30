@@ -41,7 +41,7 @@ Only allow an app you just connected yourself. An app SkyeLab didn't make a conn
 
 ## Revoke
 
-**Settings → Connected apps** lists each app with its account and **Not connected yet** (made, never called),
+**Settings → Connected apps** lists each app with its account and **Not connected yet** (no call since SkyeLab started),
 **Waiting** (it called and waits for you) or **Allowed**. **Revoke** (or **Deny** for a
 waiting one) removes it at once: its open connection is cut, calls already queued do nothing, and its token is
 deleted. The app's next call says it was revoked. Removing an account also removes its apps.
