@@ -5,7 +5,7 @@ mod args;
 mod output;
 mod session;
 
-pub use args::{Cli, Command, Project, Text, USAGE, parse};
+pub use args::{Cli, Command, Project, Text, help, parse};
 pub use output::clean;
 
 use super::outside::{GONE, REVOKED, WAITING};
@@ -75,9 +75,17 @@ pub fn classify(error: &str) -> i32 {
     }
 }
 
-/// Whether `args` (after the program name) are a CLI command: the first word past the CLI's flags is `thread` or
-/// `project`.
+/// Whether `args` (after the program name) are a CLI command: the first word past the CLI's flags is `thread`,
+/// `project` or `help`, or `-h` / `--help` comes before any `--` (help never reaches the app, whatever else the line
+/// holds: the parser answers a stray word with a usage error).
 pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
+    let asks_help = args
+        .iter()
+        .take_while(|a| *a != "--")
+        .any(|a| a == "-h" || a == "--help");
+    if asks_help {
+        return true;
+    }
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.to_str() {
@@ -85,7 +93,7 @@ pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
             Some(f) if args::VALUE_FLAGS.contains(&f) => {
                 it.next();
             }
-            Some(w) => return w == "thread" || w == "project",
+            Some(w) => return matches!(w, "thread" | "project" | "help"),
             None => return false,
         }
     }
@@ -142,12 +150,14 @@ pub fn run(
     let cli = match parse(args) {
         Ok(cli) => cli,
         Err(why) => {
-            let _ = writeln!(err, "skyelab: {}\n\n{USAGE}", clean(&why, false));
+            let usage = help(&[]).unwrap_or_default();
+            let _ = writeln!(err, "skyelab: {}\n\n{usage}", clean(&why, false));
             return exit::USAGE;
         }
     };
-    if cli.command == Command::Help {
-        let _ = writeln!(out, "{USAGE}");
+    if let Command::Help(words) = &cli.command {
+        // parse checked the words.
+        let _ = writeln!(out, "{}", help(words).unwrap_or_default());
         return exit::OK;
     }
     let mut printer = Printer {
@@ -217,7 +227,7 @@ fn execute(
     let mut s = Session::open(dirs, cli.account.as_deref(), cwd)?;
     let text = text.unwrap_or_default();
     match &cli.command {
-        Command::Help => Ok(exit::OK),
+        Command::Help(_) => Ok(exit::OK),
         Command::ProjectList => {
             let v = s.call("list_projects", json!({}))?;
             p.print(&v, output::projects)?;

@@ -317,3 +317,31 @@ fn a_folder_bound_to_another_account_is_never_given_its_ancestor_project() {
         "nothing started"
     );
 }
+
+#[test]
+fn help_prints_usage_and_never_reaches_skyelab() {
+    for running in [true, false] {
+        let r = rig(OutsideState::Waiting, running);
+        for line in [
+            &["--help"][..],
+            &["-h"],
+            &["help"],
+            &["thread", "start", "--help"],
+        ] {
+            let out = r.run(line);
+            assert_eq!(code(&out), 0, "{line:?}: {}", stderr(&out));
+            assert!(
+                stdout(&out).starts_with("Usage: skyelab"),
+                "{line:?}: {}",
+                stdout(&out)
+            );
+        }
+        let out = r.run(&["thread", "start", "--help"]);
+        assert!(stdout(&out).contains("--worktree") && !stdout(&out).contains("thread stop"));
+        assert!(
+            r.host.hellos.lock().expect("lock").is_empty(),
+            "help said hello"
+        );
+        assert!(r.host.calls().is_empty(), "help called a tool");
+    }
+}
