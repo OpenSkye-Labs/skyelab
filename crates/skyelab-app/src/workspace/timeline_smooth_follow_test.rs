@@ -171,13 +171,21 @@ fn scrolling_up_stops_the_follow_and_the_end_resumes_it(cx: &mut TestAppContext)
     let at = now_at(&view, row, cx);
     assert!((at - held).abs() <= 0.5, "a new row moved a scrolled-up reader: row {row} from {held} to {at}");
 
-    wheel(&view, -100_000., cx); // back to the end
-    settle(cx);
+    // Back to the end, a wheel turn at a time as a hand does (one huge turn stops at the end the list measured
+    // before the row just added).
+    for _ in 0..40 {
+        wheel(&view, -1_000., cx);
+        settle(cx);
+        if view.read_with(cx, |v, _| v.own_list().is_following_tail()) {
+            break;
+        }
+    }
     let rest = rest(&view, cx);
     view.update(cx, |v, cx| v.push(&tall(2), cx));
     cx.run_until_parked();
     settle(cx);
-    assert!(below_end(&view, rest, cx).abs() <= 1., "it doesn't follow again from the end");
+    let (gap, following) = (below_end(&view, rest, cx), view.read_with(cx, |v, _| v.own_list().is_following_tail()));
+    assert!(gap.abs() <= 1., "it doesn't follow again from the end: {gap} px off, following {following}");
 }
 
 #[cfg(unix)]
@@ -198,9 +206,12 @@ fn scroll_to_end_shows_while_scrolled_up_and_takes_the_reader_back(cx: &mut Test
     let button = cx.debug_bounds("scroll-to-end").expect("Scroll to end shows once scrolled up");
     cx.simulate_click(button.center(), Modifiers::default());
     cx.run_until_parked();
-    let (row, at) = top(&view, cx);
+    let px_top = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| f32::from(-v.own_list().scroll_px_offset_for_scrollbar().y))
+    };
+    let at = px_top(cx);
     assert!(frame(cx) > 0, "the way back is a glide, not a jump");
-    assert!(now_at(&view, row, cx) < at, "it didn't start toward the end");
+    assert!(px_top(cx) > at, "it didn't start toward the end");
     settle(cx);
     assert!(view.read_with(cx, |v, _| v.own_list().is_following_tail()), "not following again");
     assert!(cx.debug_bounds("scroll-to-end").is_none(), "still shown at the end");

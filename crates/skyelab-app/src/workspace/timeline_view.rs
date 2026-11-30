@@ -43,13 +43,38 @@ impl Render for TimelineView {
         let Some(thread) = self.thread.upgrade() else {
             return div().into_any_element();
         };
-        let (rows, minimap) = thread.update(cx, |v, cx| {
-            let rows = v.list_in(window.window_handle()).clone();
-            (rows, v.render_minimap(window, cx))
+        let (timeline, running, finding, minimap) = thread.update(cx, |v, cx| {
+            let timeline = v.lists.timeline(window.window_handle()).clone();
+            let finding = v.timeline.find.input.is_some();
+            (
+                timeline,
+                v.turn_running(),
+                finding,
+                v.render_minimap(window, cx),
+            )
         });
+        let rows = timeline.list.clone();
         super::timeline_list::settle_rows_above(&rows);
+        // The list's padding (`py_3` below), top and bottom together.
+        let pads = f32::from(window.rem_size()) * 1.5;
+        let now = cx.background_executor().now();
+        super::timeline_list::glide(&timeline, running, pads, now, cx.reduce_motion());
+        let (away, just_left) = super::timeline_list::away_since(&timeline, pads, now);
+        if just_left {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(super::timeline_list::SCROLL_TO_END_AFTER)
+                    .await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            })
+            .detach();
+        }
+        let pill = (!finding
+            && away.is_some_and(|at| {
+                now.saturating_duration_since(at) >= super::timeline_list::SCROLL_TO_END_AFTER
+            }))
+        .then(|| scroll_to_end(self.thread.clone(), cx));
         let thread = self.thread.clone();
-        let probe = rows.clone();
         div()
             .size_full()
             .relative()
@@ -72,12 +97,45 @@ impl Render for TimelineView {
                 .flex_1()
                 .py_3(),
             )
-            // After the list's layout: where it drew this frame, as a `scroll` trace event (scripts/perf.sh).
+            // After the list's layout: the glide's next frame, and where the list drew, as a `scroll` trace event.
             .child(gpui::canvas(
-                move |_, _, _| super::timeline_list::trace_scroll(&probe),
+                move |_, window, _| {
+                    super::timeline_list::after_layout(&timeline, pads, window);
+                    super::timeline_list::trace_scroll(&timeline.list);
+                },
                 |_, _, _, _| {},
             ))
             .children(minimap)
+            .children(pill)
             .into_any_element()
     }
+}
+
+/// T3's Scroll to end pill, centered over the bottom of the timeline: it glides the list back to its end.
+fn scroll_to_end(
+    thread: WeakEntity<ThreadView>,
+    cx: &mut Context<TimelineView>,
+) -> impl IntoElement {
+    let me = cx.entity().downgrade();
+    div()
+        .absolute()
+        .bottom_2()
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(
+            div().debug_selector(|| "scroll-to-end".into()).child(
+                crate::ui::Button::new("scroll-to-end")
+                    .secondary()
+                    .xsmall()
+                    .icon(crate::ui::SkyeIcon::ChevronDown)
+                    .label("Scroll to end")
+                    .on_click(move |_, window, cx| {
+                        let handle = window.window_handle();
+                        thread.update(cx, |v, _| v.lists.glide_to_end(handle)).ok();
+                        me.update(cx, |_, cx| cx.notify()).ok();
+                    }),
+            ),
+        )
 }

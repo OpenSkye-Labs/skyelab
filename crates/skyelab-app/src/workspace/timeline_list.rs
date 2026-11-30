@@ -1,5 +1,9 @@
 //! Keeping a timeline `ListState` steady while its rows change or finish laying out late (docs/gpui/redraw.md).
 
+#[path = "timeline_follow.rs"]
+pub(in crate::workspace) mod follow;
+
+use follow::{Frame, Step, Target, reveal_delta};
 use gpui::ListState;
 use std::ops::Range;
 
@@ -44,4 +48,107 @@ pub(in crate::workspace) fn trace_scroll(list: &ListState) {
         following = list.is_following_tail(),
         "scroll"
     );
+}
+
+/// The list's top in pixels, and the top at which it rests at its end. GPUI's maximum leaves out the list's own
+/// padding (`pads`, top and bottom together), which its end includes.
+fn tops(list: &ListState, pads: f32) -> (f32, f32) {
+    let max = f32::from(list.max_offset_for_scrollbar().y);
+    let top = f32::from(-list.scroll_px_offset_for_scrollbar().y);
+    (top, if max > 0. { max + pads } else { top })
+}
+
+/// Before the list lays out: moves it one glide step (`timeline_follow`). While a turn runs, a list that follows
+/// its end glides there instead of letting GPUI's tail follow snap to it. GPUI follows again once the list rests at
+/// its end, and the next frame hands it back to the glide.
+pub(in crate::workspace) fn glide(
+    timeline: &super::thread::Timeline,
+    turn_running: bool,
+    pads: f32,
+    now: std::time::Instant,
+    reduce_motion: bool,
+) {
+    let list = &timeline.list;
+    let mut m = timeline.motion.get();
+    let laid_out = list.viewport_bounds().size.height > gpui::px(0.);
+    if turn_running && !reduce_motion && laid_out && list.is_following_tail() {
+        m.glide.start(Target::End);
+    }
+    if !m.glide.is_active() {
+        return;
+    }
+    let follows_end = m.glide.follows_end();
+    list.pause_following_tail();
+    let (top, rest) = tops(list, pads);
+    let step = m.glide.step(Frame {
+        top,
+        rest,
+        viewport: f32::from(list.viewport_bounds().size.height),
+        now,
+        reduce_motion,
+        keep_following: turn_running,
+    });
+    timeline.motion.set(m);
+    match step {
+        Step::Idle => {}
+        Step::Move(d) => list.scroll_by(gpui::px(d)),
+        // A glide to the end that ended hands the end back to GPUI's tail follow.
+        Step::Rest(_) if follows_end && !m.glide.is_active() => list.scroll_to_end(),
+        Step::Rest(d) => list.scroll_by(gpui::px(d)),
+    }
+}
+
+/// After the list laid out: asks for the next frame while a glide still has a way to go, and turns a row that just
+/// opened into a glide that brings it into view.
+pub(in crate::workspace) fn after_layout(
+    timeline: &super::thread::Timeline,
+    pads: f32,
+    window: &mut gpui::Window,
+) {
+    let list = &timeline.list;
+    let mut m = timeline.motion.get();
+    if let Some(ix) = m.reveal.take()
+        && let Some(row) = list.bounds_for_item(ix)
+    {
+        let view = list.viewport_bounds();
+        let d = reveal_delta(
+            (f32::from(row.top()), f32::from(row.bottom())),
+            (f32::from(view.top()), f32::from(view.bottom())),
+        );
+        if d > 0.5 {
+            m.glide.start(Target::Top(tops(list, pads).0 + d));
+        }
+    }
+    timeline.motion.set(m);
+    let (top, rest) = tops(list, pads);
+    if m.glide.is_active() && ((rest - top).abs() > 0.5 || !m.glide.follows_end()) {
+        window.request_animation_frame();
+    }
+}
+
+/// How long after the reader leaves the end Scroll to end shows (T3 waits as long, so it doesn't flash).
+pub(in crate::workspace) const SCROLL_TO_END_AFTER: std::time::Duration =
+    std::time::Duration::from_millis(150);
+
+/// Since when the reader has been away from the end, as of the list's last layout; `None` at the end or following it.
+/// The second value says they just left (this frame), so the caller can wake up when the button is due.
+pub(in crate::workspace) fn away_since(
+    timeline: &super::thread::Timeline,
+    pads: f32,
+    now: std::time::Instant,
+) -> (Option<std::time::Instant>, bool) {
+    let list = &timeline.list;
+    let (top, rest) = tops(list, pads);
+    let away = !timeline.following()
+        && list.viewport_bounds().size.height > gpui::px(0.)
+        && rest - top > 0.5;
+    let mut m = timeline.motion.get();
+    let just_left = away && m.left_end_at.is_none();
+    m.left_end_at = if away {
+        m.left_end_at.or(Some(now))
+    } else {
+        None
+    };
+    timeline.motion.set(m);
+    (m.left_end_at, just_left)
 }

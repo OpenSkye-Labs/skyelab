@@ -64,13 +64,8 @@ fn push_all(view: &Entity<ThreadView>, records: impl IntoIterator<Item = Record>
     settle(cx);
 }
 
-/// A turn of six tool rows and a reply, the reader scrolled so the first tool row is at the view's top and the
-/// reply starts below the work. Returns the reply's row.
-fn reading_the_reply_under_work(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> usize {
-    reading_under_work_at(view, 0., cx)
-}
-
-/// [`reading_the_reply_under_work`], with the view's top `offset` px into the first tool row.
+/// A turn of six tool rows and a reply, the reader scrolled so the first tool row is at the view's top, `offset` px
+/// into it, and the reply starts below the work. Returns the reply's row.
 fn reading_under_work_at(view: &Entity<ThreadView>, offset: f32, cx: &mut VisualTestContext) -> usize {
     let start = view.read_with(cx, |v, _| v.own_list().item_count());
     let mut turn = vec![Record::Prompt("do the work".into())];

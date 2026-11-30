@@ -63,11 +63,15 @@ impl ThreadView {
     }
 
     pub fn toggle_tool(&mut self, tool_id: &str, cx: &mut Context<Self>) {
-        if !self.expanded.remove(tool_id) {
+        let opened = !self.expanded.remove(tool_id);
+        if opened {
             self.expanded.insert(tool_id.to_owned());
         }
         if let Some(rows) = crate::workspace::timeline_fold::rows_of(&self.items, tool_id) {
             let n = rows.len();
+            if opened && n > 0 {
+                self.lists.reveal(rows.end - 1);
+            }
             self.lists.splice(rows, n);
         }
         cx.notify();
