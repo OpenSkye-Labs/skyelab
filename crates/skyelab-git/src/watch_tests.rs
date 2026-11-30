@@ -90,3 +90,24 @@ fn a_linked_worktree_reads_its_own_head_and_the_shared_refs() {
         assert_eq!(s.relevant(Path::new(p)), want, "{p}");
     }
 }
+
+/// A folder deleted between being listed and being watched is skipped, not taken for running out of watches.
+#[test]
+fn a_folder_gone_before_its_watch_does_not_cap() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let repo = std::fs::canonicalize(tmp.path()).expect("canon");
+    let out = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&repo)
+        .output()
+        .expect("git runs");
+    assert!(out.status.success(), "git init");
+    let mut s = State::open(&repo, Mode::PerDir { cap: 100 }).expect("a repo");
+    let mut w = RecommendedWatcher::new(|_| {}, Config::default()).expect("watcher");
+    assert!(s.watch_all(&mut w));
+    s.watch_dir(&mut w, &repo.join("gone"), 100);
+    assert!(!s.capped, "a missing folder is not the OS's watch limit");
+    std::fs::create_dir(repo.join("later")).expect("mkdir");
+    s.watch_dir(&mut w, &repo.join("later"), 100);
+    assert!(s.dirs.contains(&repo.join("later")));
+}
