@@ -274,6 +274,7 @@ pub(super) fn render_approval<V: ItemsView>(
         let title = format!("{} command", a.tool);
         let note = cut::not_shown(
             &a.id,
+            "command",
             text_cut.hidden(cut.below),
             move |_: &mut V, _, window, cx| {
                 cut::view_all(title.clone(), cut::numbered(&line), Vec::new(), window, cx)
@@ -388,6 +389,7 @@ fn json_box<V: ItemsView>(
     let (title, input) = (format!("{} input", a.tool), a.input.clone());
     let note = cut::not_shown(
         &a.id,
+        "json",
         text_cut.hidden(below),
         move |_: &mut V, _, window, cx| {
             cut::view_all(title.clone(), cut::numbered(&input), Vec::new(), window, cx)

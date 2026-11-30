@@ -17,7 +17,7 @@ use gpui::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-pub(super) use super::DETAIL_MAX_H;
+use super::DETAIL_MAX_H;
 
 /// A line of a diff the View all dialog draws.
 pub(super) type Line = (Option<u32>, Option<u32>, LineKind, String);
@@ -118,10 +118,12 @@ impl Cut {
     }
 }
 
-/// "N more lines not shown" (a Label, so a screen reader reads it too) with View all, for ask `id`; `None` when
+/// "N more lines not shown" (a Label, so a screen reader reads it too) with View all, for box `part` of ask `id`
+/// (a card can cut two boxes, and their ids must differ); `None` when
 /// nothing is hidden. The rest is one click away, never an allow on lines the card gives no sign of.
 pub(super) fn not_shown<V: ItemsView>(
     id: &str,
+    part: &str,
     hidden: usize,
     view_all: impl Fn(&mut V, &ClickEvent, &mut Window, &mut Context<V>) + 'static,
     cx: &mut Context<V>,
@@ -138,7 +140,9 @@ pub(super) fn not_shown<V: ItemsView>(
             .text_color(theme.muted_foreground)
             .child(
                 div()
-                    .id(SharedString::from(format!("approval-not-shown-{id}")))
+                    .id(SharedString::from(format!(
+                        "approval-not-shown-{part}-{id}"
+                    )))
                     .debug_selector(|| "approval-not-shown".into())
                     .test_support()
                     .role(gpui::accesskit::Role::Label)
@@ -146,7 +150,7 @@ pub(super) fn not_shown<V: ItemsView>(
                     .child(said),
             )
             .child(
-                Button::new(SharedString::from(format!("approval-view-all-{id}")))
+                Button::new(SharedString::from(format!("approval-view-all-{part}-{id}")))
                     .debug_selector(|| "approval-view-all".into())
                     .ghost()
                     .xsmall()
@@ -179,11 +183,11 @@ impl TextCut {
 /// `PREVIEW_LINES` lines of up to 2,000 characters each, one child per line. `kind` names the rows' debug selectors
 /// (`approval-<kind>-line-<n>`).
 pub(super) fn text_rows(text: &str, kind: &'static str) -> (Vec<AnyElement>, TextCut) {
-    let lines: Vec<&str> = text.split('\n').collect();
-    let built = lines.len().min(super::PREVIEW_LINES);
+    let mut lines = text.split('\n');
     let mut short = Vec::new();
-    let rows = lines[..built]
-        .iter()
+    let rows: Vec<AnyElement> = lines
+        .by_ref()
+        .take(super::PREVIEW_LINES)
         .enumerate()
         .map(|(ix, line)| {
             let line = match line.char_indices().nth(LINE_CHARS) {
@@ -191,7 +195,7 @@ pub(super) fn text_rows(text: &str, kind: &'static str) -> (Vec<AnyElement>, Tex
                     short.push(ix);
                     format!("{}…", &line[..at])
                 }
-                None => (*line).to_owned(),
+                None => line.to_owned(),
             };
             // An empty line still takes a row, as it does in the text.
             let line = if line.is_empty() { " ".into() } else { line };
@@ -202,8 +206,9 @@ pub(super) fn text_rows(text: &str, kind: &'static str) -> (Vec<AnyElement>, Tex
         })
         .collect();
     let cut = TextCut {
-        built,
-        unbuilt: lines.len() - built,
+        built: rows.len(),
+        // Counted, not collected: a 1 MB input never lists its lines.
+        unbuilt: lines.count(),
         short,
     };
     (rows, cut)

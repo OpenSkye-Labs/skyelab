@@ -79,7 +79,7 @@ pub(super) fn approval_diff<V: ItemsView>(
             cut.measure(v_flex())
                 .id(SharedString::from(format!("approval-diff-{}", a.id)))
                 .debug_selector(|| "approval-diff".into())
-                .max_h(px(cut::DETAIL_MAX_H))
+                .max_h(px(super::DETAIL_MAX_H))
                 .overflow_y_scroll()
                 .a11y_scroll_area()
                 .bg(theme.background)
@@ -92,6 +92,7 @@ pub(super) fn approval_diff<V: ItemsView>(
     // This card's own ask, never one looked up by id: an id can come round again.
     let part = cut::not_shown(
         &a.id,
+        "diff",
         below + p.more,
         {
             let a = a.clone();

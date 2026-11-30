@@ -58,8 +58,8 @@ pub(crate) fn toggle_colors(
     if !disabled {
         return c;
     }
-    // Grey, like a disabled filled button: an on control's fill takes the dim label ink (so its light thumb or check
-    // still reads at 3:1), an off one the muted fill.
+    // Grey, like a disabled filled button: an on control's fill takes the dim label ink, so its background-colored
+    // thumb or check still reads at 3:1 against it; an off one takes the muted fill.
     let ink = faintest_readable_ink(t, gpui::transparent_black());
     let (fill, border) = if checked {
         (ink, ink)

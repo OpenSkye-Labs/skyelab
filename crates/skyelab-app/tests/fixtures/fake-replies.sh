@@ -1,7 +1,7 @@
 #!/bin/sh
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
 # `read` (Read calls by absolute path), `mermaid`, `table`,
-# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a 40-line one), `json` (an MCP tool ask whose 60-field
+# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
 # call in one step, the Edit asking first) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
 # folder.
@@ -35,7 +35,7 @@ case "$1" in
     printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
   json)
-    fields=$(awk 'BEGIN { for (i = 0; i < 59; i++) printf "\"field_%02d\":\"value %d of the store request\",", i, i }')
+    fields=$(awk 'BEGIN { for (i = 0; i < 59; i++) printf "\"field_%02d\":\"value %d of the store request, long enough that the whole input passes 4,000 characters\",", i, i }')
     printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"mcp__demo__store","input":{%s"zz_last":"the end of the input"},"tool_use_id":"toolu_j"}}\n' "$fields"
     IFS= read -r reply
     printf '{"type":"fake_answer","reply":%s}\n' "$reply"

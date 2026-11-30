@@ -26,9 +26,10 @@ The old kit these replaced is out of the code: `kit_boundaries_test` fails on an
 own colors (`button::disabled_colors`, #57): filled variants grey to the muted fill, Outline keeps its fill with the
 plain border, Ghost stays clear, and the label and icon take the faintest muted ink still 3:1 on that fill; no hover,
 no fade (`disabled_look_test`). Switches, checkboxes and fields do the same (`control_colors.rs`, #95): `toggle_colors`
-greys an on switch or checkbox to that ink with a light thumb or check (on and off still read apart), an off one to the
+greys an on switch or checkbox to that ink with a background-colored thumb or check at least 3:1 apart (on and
+off still read apart), an off one to the
 muted fill; `field_colors` greys a framed field to the muted fill with a fainter border, and its text and placeholder
-take the faintest ink still 3:1 there. Nothing in the kit fades with `.opacity`: GPUI fades each painted piece alone,
+take the faintest ink still 3:1 there. No disabled control fades with `.opacity`: GPUI fades each painted piece alone,
 so a fade kept an on switch's accent (`disabled_look_controls_test`).
 
 ## Components
