@@ -36,6 +36,8 @@ pub enum OnboardingEvent {
     AddAccounts(Vec<Account>),
     /// Import these folders: bind each to its account (`None`: it already resolves) and add it as a project.
     Import(Vec<(PathBuf, Option<String>)>),
+    /// Open the T3 Code import preview.
+    ImportT3,
     /// Done or Skip: never open by itself again.
     Close,
 }

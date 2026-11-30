@@ -91,6 +91,9 @@ impl Workspace {
             let mut s = lock(&store)?;
             let src = s.thread(id)?.context("the thread is gone")?;
             let project = s.project(src.project_id)?.context("its project is gone")?;
+            if let Some(why) = crate::workspace::thread::history_refusal(&src) {
+                bail!(why);
+            }
             let from = config
                 .accounts
                 .iter()

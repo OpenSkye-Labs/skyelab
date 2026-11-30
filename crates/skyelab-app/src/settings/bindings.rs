@@ -123,7 +123,27 @@ impl Settings {
             .gap_8()
             .child(self.render_bindings(cx))
             .child(self.render_test(cx))
+            .child(self.render_import(cx))
             .into_any_element()
+    }
+
+    /// Import from T3 Code: opens the preview, where nothing is bound until confirmed.
+    fn render_import(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        section(
+            "Import",
+            "Bring in projects and threads from other apps.",
+            [super::widgets::setting(
+                true,
+                "Import from T3 Code",
+                "Shows T3 Code's projects with a suggested account each; you confirm before anything is bound.",
+                ui::Button::new("settings-import-t3")
+                    .small()
+                    .label("Review…")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::ImportT3))),
+                cx,
+            )],
+            cx,
+        )
     }
 
     fn render_bindings(&self, cx: &mut Context<Self>) -> impl IntoElement {

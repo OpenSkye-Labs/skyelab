@@ -104,6 +104,7 @@ impl Workspace {
                 |c| accounts.iter().try_for_each(|a| c.add_account(a.clone())),
                 cx,
             ),
+            OnboardingEvent::ImportT3 => return self.open_t3_import_later(cx),
             OnboardingEvent::Import(picks) => self
                 .edit_accounts(
                     |c| {

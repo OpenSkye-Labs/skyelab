@@ -10,3 +10,4 @@ bottom. Add a new decision to the file it belongs to.
 - [Orchestration](decisions/orchestration.md): SkyeLab's own MCP tools and their transport.
 - [Platform](decisions/platform.md): OS support and process plumbing.
 - [Files](decisions/files.md): The thread folder's files: the picker, search and the editable Preview tab.
+- [Import](decisions/import.md): Bringing projects and threads over from other apps (T3 Code).

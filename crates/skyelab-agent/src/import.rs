@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 
 #[path = "import_codex.rs"]
 mod codex;
+#[cfg(feature = "t3-import")]
+#[path = "import_t3.rs"]
+pub mod t3;
 
 /// The most of one transcript that is read.
 pub const MAX_TRANSCRIPT_BYTES: u64 = 32 << 20;

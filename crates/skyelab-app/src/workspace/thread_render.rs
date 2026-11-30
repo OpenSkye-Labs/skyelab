@@ -41,20 +41,6 @@ impl ThreadView {
         }
     }
 
-    /// The account this thread runs on: its own (from its store row), or for a new thread the one its folder resolves to.
-    pub(super) fn account_badge(&self) -> ui::AccountBadge {
-        match &self.thread {
-            Some(t) => match self.config.accounts.iter().find(|a| a.id == t.account_id) {
-                Some(a) => ui::AccountBadge::of(a),
-                None => ui::AccountBadge::new(t.account_id.clone(), "Unknown account"),
-            },
-            None => self
-                .folder_account
-                .as_ref()
-                .map_or_else(ui::AccountBadge::unbound, ui::AccountBadge::of),
-        }
-    }
-
     fn render_header(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let project = self.project_name.clone();

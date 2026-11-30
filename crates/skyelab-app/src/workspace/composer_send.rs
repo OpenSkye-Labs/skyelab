@@ -21,7 +21,8 @@ impl ThreadView {
             return Err(format!("This folder is now bound to {}, not {want}.", got.id).into());
         }
         let why = match &self.thread {
-            Some(t) => crate::workspace::thread::resume::refusal(&t.account_id, now.as_ref()),
+            Some(t) => crate::workspace::thread::history_refusal(t)
+                .or_else(|| crate::workspace::thread::resume::refusal(&t.account_id, now.as_ref())),
             None => now
                 .is_none()
                 .then(|| "This folder isn't bound to an account any more.".to_owned()),

@@ -416,6 +416,10 @@ pub struct ThreadRow {
     /// Usage limited: it continues by itself then (Unix ms).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit_resume_at: Option<i64>,
+    /// Imported as history only (another account's, or with nothing left to continue): never continued. Says where it
+    /// ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_only: Option<String>,
     /// Started by an agent on another machine (1.8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delegated_from: Option<DelegatedFrom>,

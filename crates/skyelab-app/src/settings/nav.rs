@@ -116,6 +116,11 @@ const INDEX: &[(Section, &str, &str)] = &[
     ),
     (Section::Projects, "Test a folder", "which account resolve"),
     (
+        Section::Projects,
+        "Import from T3 Code",
+        "t3 migrate threads projects bring in",
+    ),
+    (
         Section::SourceControl,
         "GitHub login",
         "gh github push pull request",

@@ -52,6 +52,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::new_thread))
             .on_action(cx.listener(Self::new_thread_in))
             .on_action(cx.listener(Self::import_sessions))
+            .on_action(cx.listener(Self::import_from_t3))
             .on_action(cx.listener(Self::toggle_project_scope))
             .on_action(cx.listener(Self::save_sidebar_view))
             .on_action(cx.listener(Self::apply_sidebar_view))
@@ -203,5 +204,11 @@ impl Workspace {
                     window,
                 )),
         ))
+    }
+}
+
+impl gpui::Focusable for Workspace {
+    fn focus_handle(&self, _: &gpui::App) -> gpui::FocusHandle {
+        self.focus.clone()
     }
 }

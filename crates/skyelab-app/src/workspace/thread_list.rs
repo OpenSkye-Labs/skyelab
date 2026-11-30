@@ -87,7 +87,20 @@ impl Workspace {
                 .accounts
                 .iter()
                 .find(|a| a.id == t.account_id)
-                .map(|a| RowAccount::Bound(a.clone()));
+                .map(|a| RowAccount::Bound(a.clone()))
+                // History only: the account it ran under, never the folder's.
+                .or_else(|| {
+                    t.history_only.as_ref().map(|label| {
+                        RowAccount::Bound(skyelab_core::Account {
+                            id: t.account_id.clone(),
+                            label: label.clone(),
+                            provider: Default::default(),
+                            config_dir: Default::default(),
+                            gh_config_dir: None,
+                            ssh_agent: false,
+                        })
+                    })
+                });
             let card = RowCard {
                 title: t.title.clone().into(),
                 project: projects

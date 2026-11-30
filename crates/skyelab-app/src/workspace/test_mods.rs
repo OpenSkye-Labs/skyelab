@@ -172,6 +172,20 @@ mod image_viewer_test;
 mod import_refused_test;
 #[cfg(all(test, unix))]
 mod import_sessions_test;
+// Unix like the other import tests: their rig's helpers are unix-only.
+#[cfg(all(test, unix))]
+mod import_t3_rig;
+#[cfg(all(test, unix))]
+mod import_t3_write_test;
+// Unix: the fake agent is a shell script.
+#[cfg(all(test, unix))]
+mod import_t3_resume_test;
+#[cfg(all(test, unix))]
+mod import_t3_readonly_test;
+#[cfg(all(test, unix))]
+mod import_t3_dialog_test;
+#[cfg(all(test, unix))]
+mod import_t3_review_test;
 #[cfg(test)]
 mod layout_test;
 #[cfg(test)]

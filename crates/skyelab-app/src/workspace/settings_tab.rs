@@ -251,6 +251,10 @@ impl Workspace {
                         return this.open_keys_file(path, window, cx);
                     }
                     SettingsEvent::Closed => return this.close_settings(window, cx),
+                    SettingsEvent::ImportT3 => {
+                        this.close_settings(window, cx);
+                        return this.open_t3_import(window, cx);
+                    }
                     SettingsEvent::GhLogin { dir } => (gh_login_options(&gh_bin(cx), dir), dir),
                     SettingsEvent::AgentLogin { id } => {
                         return this.log_in_account(&LogInAccount { id: id.clone() }, window, cx);

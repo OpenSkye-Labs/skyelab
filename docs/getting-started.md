@@ -71,11 +71,15 @@ servers. It never loads a repo's `.mcp.json`. After you add a server, run **Rest
 
 The MCP servers of the account's enabled Claude Code plugins load too, as `plugin:<plugin>:<server>`.
 
-## 5. Bring over your old sessions
+## 5. Bring over your T3 projects and threads
 
-Your T3 sessions live in the same account folders, so SkyeLab can read them. Open a project's menu and choose
-**Import sessions…** (or **Import Sessions** in the palette). Tick the sessions you want. Each becomes a thread, and
-sending a message continues the same session. SkyeLab only reads the account's files; it never changes them.
+**Import from T3 Code** (Settings → Projects, the card on onboarding's Import step, or the palette) brings T3 Code's
+projects, their scripts and their threads over in one go. See
+[Import from T3 Code](user-guide-projects.md#import-from-t3-code) for what comes over and the account rules.
+
+Sessions you ran in a terminal, outside T3, live in the account folders: open a project's menu and choose **Import
+sessions…** (or **Import Sessions** in the palette). Tick the sessions you want. Each becomes a thread, and sending a
+message continues the same session. SkyeLab only reads the account's files; it never changes them.
 
 ## 6. The everyday loop
 
