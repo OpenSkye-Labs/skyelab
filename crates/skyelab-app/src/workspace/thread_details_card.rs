@@ -420,6 +420,16 @@ pub(super) fn row(
     tinted_row(id, icon, theme.muted_foreground, label, theme)
 }
 
+/// A branch's [`row`]: cut at its start, since branches that share a prefix (`feature/…`) differ at their end (#104).
+pub(super) fn branch_row(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let color = theme.muted_foreground;
+    label_row(id, SkyeIcon::GitBranch, color, label.into(), true, theme)
+}
+
 /// [`row`] with its icon in `color` (a PR's state, a check's result).
 pub(super) fn tinted_row(
     id: impl Into<gpui::ElementId>,
@@ -428,7 +438,17 @@ pub(super) fn tinted_row(
     label: impl Into<SharedString>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
-    let label: SharedString = label.into();
+    label_row(id, icon, color, label.into(), false, theme)
+}
+
+fn label_row(
+    id: impl Into<gpui::ElementId>,
+    icon: SkyeIcon,
+    color: gpui::Hsla,
+    label: SharedString,
+    cut_start: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
     h_flex()
         .id(id)
         .role(gpui::accesskit::Role::Button)
@@ -443,7 +463,14 @@ pub(super) fn tinted_row(
         .font_weight(FontWeight::MEDIUM)
         .text_color(theme.foreground.opacity(0.8))
         .child(Icon::new(icon).size_4().flex_shrink_0().text_color(color))
-        .child(div().flex_1().min_w_0().truncate().child(label))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .when(cut_start, |d| d.text_ellipsis_start())
+                .child(label),
+        )
 }
 
 pub(super) fn chevron(icon: SkyeIcon, theme: &Theme) -> Icon {
