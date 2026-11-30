@@ -252,6 +252,10 @@ impl Settings {
                             Button::new(SharedString::from(format!("unbind-{id}")))
                                 .icon(SkyeIcon::Unlink)
                                 .tooltip("Remove binding")
+                                .accessibility_label(format!(
+                                    "Remove binding: {}",
+                                    b.path.display()
+                                ))
                                 .small()
                                 .ghost()
                                 .on_click(cx.listener(move |this, _, window, cx| {

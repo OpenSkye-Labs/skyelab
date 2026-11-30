@@ -103,6 +103,11 @@ impl Settings {
                             Button::new(SharedString::from(login_key))
                                 // Signed in already: the button signs in again (another login), as it says.
                                 .label(if signed_in { "Log in again" } else { "Log in" })
+                                .accessibility_label(format!(
+                                    "{}: {}",
+                                    if signed_in { "Log in again" } else { "Log in" },
+                                    a.label
+                                ))
                                 .tooltip(format!("Opens a terminal running {login_cmd}"))
                                 .small()
                                 // Signed in: a quiet ghost, since it isn't the row's next step.
@@ -120,6 +125,7 @@ impl Settings {
                         Button::new(SharedString::from(format!("edit-{}", a.id)))
                             .icon(SkyeIcon::PenLine)
                             .tooltip("Edit")
+                            .accessibility_label(format!("Edit {}", a.label))
                             .small()
                             .ghost()
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -130,6 +136,7 @@ impl Settings {
                         Button::new(SharedString::from(format!("remove-account-{}", a.id)))
                             .icon(SkyeIcon::Trash)
                             .tooltip("Remove account")
+                            .accessibility_label(format!("Remove account {}", a.label))
                             .small()
                             .ghost()
                             .on_click(cx.listener(move |this, _, window, cx| {
