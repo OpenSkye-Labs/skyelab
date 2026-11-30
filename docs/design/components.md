@@ -75,18 +75,22 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
   an account color on it. **`settings::provider_mark`** puts it on a neutral 32 px tile with the account's color as a
   corner dot. Rules: [third-party-marks.md](third-party-marks.md).
 - **`CommandRow`** (`ui/command_row.rs`): a command palette row after T3's: icon, title with `strong` byte ranges
-  (matched letters, a project name), an optional muted `subtitle`, then a toggle's tick (`checked`), the `shortcut` as
-  plain text and a chevron for a `submenu` row. The list around it draws the hover and selected (accent) background.
+  (matched letters, a project name), an optional `subtitle` (a 16 px line in muted 70% right under the 20 px title, so
+  a two-line row is 48 tall), then a toggle's tick (`checked`), the `shortcut` as plain text and a chevron for a
+  `submenu` row. The file picker's rows are `CommandRow`s too: the Files tree's type icon, the name over its path.
 - **`CommandList`** (`ui/command_list.rs`): the palette's and file picker's list over a `CommandListState`: headed
   groups of `CommandItem`s the caller draws (`CommandRow` in the palette), Up/Down that wrap, Enter or a click to pick,
-  hover to highlight, the highlight kept in view. The caller owns and ranks the query: a large field of ours in
-  `header` (the palette) or `search(&field)` (the picker's medium one), and `select_first()` on each new query.
-  `accessibility_label` names the list ("Commands"); rows are menu items, so macOS reports the highlighted one
-  selected. See [docs/gpui/kit.md](../gpui/kit.md).
+  hover to highlight, the highlight kept in view and clear of the edge fades. T3's measures: the list pads 8, rows
+  8/6 with radius 4, headings 12 px in 8/6 (6 more above all but the first), the selected row on foreground 9% (not
+  the theme's accent, too faint on a popover), a 24 px fade on an edge with more to scroll. The caller owns and ranks
+  the query and puts its field in `header` (the palette's and the picker's: `palette::search_field`), and calls
+  `select_first()` on each new query. `accessibility_label` names the list ("Commands"); rows are menu items, so
+  macOS reports the highlighted one selected. See [docs/gpui/kit.md](../gpui/kit.md).
 - **`tree_item`** (`ui/tree_item.rs`): a tree's row (`TreeItem`, its level, a folder's open state, and those spoken
   in its description for macOS) inside a `Role::Tree`: the Files tree and the Changes file list.
 - **`Kbd`** (`ui/kbd.rs`): a key cap, `Kbd::for_action(action, context, window)` / `for_action_in(action, focus,
-  window)`; `.bare()` drops the cap inside a row or button; `.with_label("Enter")` writes words instead of the symbol (the palette footer). Escape reads "Esc", as in T3: macOS's ⎋ looks like refresh at 12 px.
+  window)`; `.bare()` drops the cap inside a row or button; `.with_label("Enter")` writes words instead of the symbol (the palette footer); `.strong()` is the footer's cap,
+  foreground text on an 8% fill. Escape reads "Esc", as in T3: macOS's ⎋ looks like refresh at 12 px.
 - **`Tooltip`** (`ui/tooltip.rs`): `Tooltip::new(text).action(..).build(window, cx)`, or
   `.tooltip(Tooltip::text("Copy"))` on any stateful element. Buttons take `.tooltip(..)` directly.
 - **`Card` / `Divider`** (`ui/surface.rs`): a card is radius 12 with a hairline border on the muted fill. Use `raised()`

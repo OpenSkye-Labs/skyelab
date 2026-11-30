@@ -141,6 +141,9 @@ See [selection.md](selection.md).
 
 - Text sizes are rems (`ui::BODY`…): `WindowRoot` sets the rem to `theme.font_size`, so Appearance's text size scales
   every view. A px size never scales.
+- Spacing from T3 goes in as `px(..)` of Tailwind's numbers (one unit is 4 px): our rem is 14 px, so GPUI's rem helpers
+  (`px_2`, `py_1p5`, `text_xs`, `p_1`) come out 12.5% small (`px_2` is 7, `text_xs` 10.5). That alone made the palette
+  read cramped next to T3's (issue #121). Text sizes stay rems (`ui::META` is 12 px at the default size).
 - A theme choice goes through `ui::themes` (`set`, `apply`), which refreshes every window. Fields written on the
   global `Theme` are lost at the next appearance flip (`ui::themes::apply`).
 - `ui::open_dialog` opens nothing in a window not built with `ui::window_root` (test windows:

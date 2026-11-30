@@ -460,8 +460,8 @@ pub type Search = Rc<dyn Fn(String, &mut App) -> Task<Vec<Entry>>>;
 
 #[path = "palette_view.rs"]
 mod view;
-pub(crate) use view::footer;
 pub use view::{Highlight, PageSpec, open, open_spec};
+pub(crate) use view::{footer, list_max_h, open_card, search_field};
 // The Add project tests' hook (unix only, as they are).
 #[cfg(all(test, unix))]
 pub use view::{Shown, shown};

@@ -157,6 +157,8 @@ mod toast_stale_action_proof_test;
 #[cfg(test)]
 mod toggle_test;
 #[cfg(test)]
+mod command_list_look_test;
+#[cfg(test)]
 mod command_list_parity_test;
 #[cfg(test)]
 mod command_list_pick_test;

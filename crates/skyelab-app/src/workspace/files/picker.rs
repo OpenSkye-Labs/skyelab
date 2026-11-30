@@ -4,12 +4,10 @@
 use crate::palette::score;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
-use crate::ui::SkyeIcon;
-use crate::ui::{Icon, h_flex};
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, IntoElement, KeyBinding,
     ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, actions,
-    div, prelude::*, px,
+    div, prelude::*,
 };
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -53,6 +51,8 @@ pub(in crate::workspace) struct FilePicker {
     pub(in crate::workspace) shown: Vec<usize>,
     prev: FocusHandle,
     on_pick: OnPick,
+    /// The one heading over the rows: the folder's name (T3 heads them with the project's).
+    title: SharedString,
     _rank: Option<Task<()>>,
     _field: Subscription,
 }
@@ -100,6 +100,10 @@ pub(in crate::workspace) fn open(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<FilePicker> {
+    let title = SharedString::from(root.file_name().map_or_else(
+        || root.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    ));
     let state = cx.new(|_| CommandListState::new());
     let field = cx.new(|cx| ui::TextInput::new(window, cx).placeholder("Search files"));
     let picker = cx.new(|cx| {
@@ -122,6 +126,7 @@ pub(in crate::workspace) fn open(
             shown: Vec::new(),
             prev,
             on_pick,
+            title,
             _rank: None,
             _field: sub,
         }
@@ -139,14 +144,8 @@ pub(in crate::workspace) fn open(
             });
         })
         .detach();
-    let shown = picker.clone();
-    crate::ui::open_dialog(window, cx, move |dialog, _, _| {
-        let picker = shown.clone();
-        dialog
-            .w(px(560.))
-            .close_button(false)
-            .content(move |content, _, _| content.child(picker.clone()))
-    });
+    // T3's file picker is its palette: the same card, field, rows and footer.
+    crate::palette::open_card(picker.clone().into(), window, cx);
     field.update(cx, |f, cx| f.focus(window, cx));
     picker
 }
@@ -194,44 +193,26 @@ impl FilePicker {
     }
 }
 
-fn row(path: &str, cx: &App) -> gpui::Div {
-    let theme = cx.theme();
-    let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
-    h_flex()
-        .w_full()
-        .min_w_0()
-        .gap_2()
-        .child(
-            Icon::new(SkyeIcon::File)
-                .size_3p5()
-                .text_color(theme.muted_foreground),
-        )
-        .child(
-            div()
-                .flex_none()
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .child(SharedString::from(name.to_owned())),
-        )
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_size(ui::META)
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(dir.to_owned())),
-        )
+/// T3's file row: the type icon the Files tree shows, the name (the letters `query` matched in bold) over its path.
+fn row(path: &str, query: &str) -> ui::CommandRow {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let query = query.trim().trim_start_matches(['@', '.', '/']);
+    ui::CommandRow::new(super::file_icons::file_icon(name), name.to_owned())
+        .strong(crate::palette::match_ranges(query, name, None))
+        .subtitle(Some(SharedString::from(path.to_owned())))
 }
 
 impl Render for FilePicker {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("FilePicker");
+        let query = self.field.read(cx).value().to_string();
         let items = self
             .shown
             .iter()
             .filter_map(|&i| self.files.get(i))
             .map(|path| {
-                let path = path.clone();
-                CommandItem::new(path.clone()).child(move |_, cx| row(&path, cx))
+                let (path, query) = (path.clone(), query.clone());
+                CommandItem::new(path.clone()).child(move |_, _| row(&path, &query))
             });
         let this = cx.entity().downgrade();
         div()
@@ -240,16 +221,27 @@ impl Render for FilePicker {
             .child(
                 CommandList::new(&self.state)
                     .accessibility_label("Files")
-                    .search(&self.field)
+                    .bg(gpui::transparent_black())
+                    .max_h(crate::palette::list_max_h(false))
+                    .header(
+                        crate::palette::search_field(&self.field, "Search files", self.loading, cx)
+                            .into_any_element(),
+                    )
                     .loading(self.loading)
-                    .items(items)
+                    .group(
+                        ui::CommandGroup::new()
+                            .label(self.title.clone())
+                            .items(items),
+                    )
                     // The palette's key hints, so both pickers look alike.
                     .footer(crate::palette::footer(false, false, cx).into_any_element())
                     .empty(
                         div()
-                            .py_6()
+                            .py_10()
+                            .w_full()
                             .text_center()
                             .text_size(ui::BODY)
+                            .text_color(cx.theme().muted_foreground)
                             .child("No matching files.")
                             .into_any_element(),
                     )

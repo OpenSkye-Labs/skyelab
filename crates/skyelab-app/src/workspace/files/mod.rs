@@ -15,6 +15,8 @@ mod picker;
 #[cfg(test)]
 mod picker_escape_test;
 #[cfg(test)]
+mod picker_look_test;
+#[cfg(test)]
 mod picker_test;
 mod preview;
 #[cfg(test)]
