@@ -105,6 +105,8 @@ pub(in crate::workspace) struct Motion {
     pub reveal: Option<usize>,
     /// When the reader left the end (Scroll to end shows a moment later).
     pub left_end_at: Option<std::time::Instant>,
+    /// A row to keep where the reader sees it (row, px below the view's top) through a change of the rows above it.
+    pub keep: Option<(usize, f32)>,
 }
 
 impl Timeline {
@@ -181,6 +183,12 @@ impl Lists {
 
     pub(in crate::workspace) fn splice(&self, old: std::ops::Range<usize>, count: usize) {
         for (_, t) in &self.0 {
+            if let Some(keep) = (!t.following())
+                .then(|| super::super::timeline_list::reader_to_keep(&t.list, old.clone()))
+                .flatten()
+            {
+                t.update(|m| m.keep = Some(keep));
+            }
             super::super::timeline_list::splice(&t.list, old.clone(), count);
         }
     }

@@ -75,11 +75,17 @@ impl Render for TimelineView {
             }))
         .then(|| scroll_to_end(self.thread.clone(), cx));
         let thread = self.thread.clone();
+        let keep_for = (timeline.clone(), self.thread.clone());
         div()
             .size_full()
             .relative()
             .flex()
             .flex_col()
+            // Before the list lays out: a reader kept through a change of the rows above it.
+            .child(gpui::canvas(
+                move |_, window, cx| keep_reader(&keep_for.0, &keep_for.1, window, cx),
+                |_, _, _, _| {},
+            ))
             // Rows are built on the thread view (their clicks and inputs are its); the list draws them here.
             .child(
                 list(rows, move |ix, window, cx| {
@@ -109,6 +115,34 @@ impl Render for TimelineView {
             .children(pill)
             .into_any_element()
     }
+}
+
+/// Puts the list's top so the row the reader saw stays put (`timeline_list::keep_reader`), laying out each row above
+/// it as the list would.
+fn keep_reader(
+    timeline: &super::thread::Timeline,
+    thread: &WeakEntity<ThreadView>,
+    window: &mut Window,
+    cx: &mut gpui::App,
+) {
+    let mut m = timeline.motion.get();
+    let Some(keep) = m.keep.take() else {
+        return;
+    };
+    timeline.motion.set(m);
+    let width = timeline.list.viewport_bounds().size.width;
+    let space = gpui::size(
+        gpui::AvailableSpace::Definite(width),
+        gpui::AvailableSpace::MinContent,
+    );
+    super::timeline_list::keep_reader(&timeline.list, keep, |ix| {
+        thread
+            .update(cx, |v, cx| {
+                let mut row = render_item(v, ix, window, cx);
+                f32::from(row.layout_as_root(space, window, cx).height)
+            })
+            .unwrap_or(0.)
+    });
 }
 
 /// T3's Scroll to end pill, centered over the bottom of the timeline: it glides the list back to its end.

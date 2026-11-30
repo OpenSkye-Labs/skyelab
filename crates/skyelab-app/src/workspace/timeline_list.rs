@@ -152,3 +152,51 @@ pub(in crate::workspace) fn away_since(
     timeline.motion.set(m);
     (m.left_end_at, just_left)
 }
+
+/// Rows `old` are about to change with the reader's top inside them (a finished turn folding its work): the last of
+/// them on screen and how far below the view's top it is, so it can stay there (T3's
+/// `maintainVisibleContentPosition`). `None` when the top isn't in them or no later one of them is drawn.
+pub(in crate::workspace) fn reader_to_keep(
+    list: &ListState,
+    old: Range<usize>,
+) -> Option<(usize, f32)> {
+    let top = list.logical_scroll_top().item_ix;
+    if !old.contains(&top) {
+        return None;
+    }
+    let view = list.viewport_bounds();
+    (top + 1..old.end.min(list.item_count()))
+        .rev()
+        .find_map(|ix| {
+            let row = list.bounds_for_item(ix)?;
+            (row.top() < view.bottom()).then(|| (ix, f32::from(row.top() - view.top())))
+        })
+}
+
+/// Before the list lays out: puts its top where row `ix` stays `below` px under the view's top, laying out the rows
+/// above it with `row_height` (their heights may have just changed). Rows above the first are not there to fill.
+pub(in crate::workspace) fn keep_reader(
+    list: &ListState,
+    (ix, below): (usize, f32),
+    mut row_height: impl FnMut(usize) -> f32,
+) {
+    if ix >= list.item_count() {
+        return;
+    }
+    let mut at = gpui::ListOffset {
+        item_ix: ix,
+        offset_in_item: gpui::px((-below).max(0.)),
+    };
+    let mut need = below;
+    let mut row = ix;
+    while need > 0. && row > 0 {
+        row -= 1;
+        let h = row_height(row);
+        at = gpui::ListOffset {
+            item_ix: row,
+            offset_in_item: gpui::px((h - need).max(0.)),
+        };
+        need -= h;
+    }
+    list.scroll_to(at);
+}
