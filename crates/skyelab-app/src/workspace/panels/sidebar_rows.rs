@@ -5,6 +5,7 @@ use super::sidebar::{
     Ask, RowAccount, RowMarks, ScopeMenu, SidebarItem, SidebarSection, SnoozeMenu,
 };
 use super::sidebar_a11y::{plain_label, thread_label};
+use super::sidebar_badges::{group_badge, scheduled_badge};
 use super::sidebar_snooze::hover_actions;
 use super::*;
 use crate::ui::SkyeIcon;
@@ -253,14 +254,25 @@ fn thread_row(
             h_flex()
                 .h(gpui::px(18.))
                 .min_w_0()
-                .gap_1p5()
+                // 4 px: the meta line's room goes to the names (#104).
+                .gap_1()
                 .text_size(ui::META)
                 .text_color(muted)
                 // Empty under a one-project filter: every row would repeat it.
                 .when(!project.is_empty(), |el| {
                     el.child(ui::Monogram::new(&project))
-                        // The account keeps its room (it is what SkyeLab is for); the project name gives way first.
-                        .child(div().min_w(gpui::px(24.)).truncate().child(project))
+                        // The account keeps its room (it is what SkyeLab is for); the project gives way, but keeps
+                        // a readable start (#104).
+                        .child(
+                            crate::workspace::shown_text::label(
+                                format!("row-project:{}", item.id),
+                                project,
+                            )
+                            .min_w(gpui::px(40.))
+                            // Before the branch, whose end is what tells two rows apart.
+                            .flex_shrink(100.)
+                            .text_ellipsis(),
+                        )
                 })
                 .children(marks.machine.clone().map(|m| {
                     h_flex()
@@ -295,57 +307,27 @@ fn thread_row(
                         }))
                 }))
                 .children(marks.branch.clone().map(|b| {
+                    // Branches that share a prefix (`feature/…`) differ after their last `/`: the row shows
+                    // that part, cut at its start when even it doesn't fit (#104). The row's hover card and
+                    // its accessible name have the whole branch.
+                    let end = b
+                        .rsplit_once('/')
+                        .map_or(b.as_ref(), |(_, end)| end)
+                        .to_owned();
                     h_flex()
-                        .min_w_0()
-                        .min_w(gpui::px(36.))
-                        .max_w(gpui::px(104.))
+                        .min_w(gpui::px(48.))
                         .gap_0p5()
                         .child(Icon::new(SkyeIcon::GitBranch).size_3().flex_shrink_0())
-                        .child(div().min_w_0().truncate().child(b))
+                        .child(
+                            crate::workspace::shown_text::label(
+                                format!("row-branch:{}", item.id),
+                                end,
+                            )
+                            .min_w_0()
+                            .text_ellipsis_start(),
+                        )
                 })),
         )
-}
-
-/// A comparison group's "×3": shows or hides its threads under the row, without opening the Compare page.
-fn group_badge(count: usize, open: bool, group: i64, theme: &crate::ui::Theme) -> impl IntoElement {
-    h_flex()
-        .id(SharedString::from(format!("compare-badge-{group}")))
-        .role(gpui::accesskit::Role::Button)
-        .aria_label(format!("Comparison group, {count} threads"))
-        .aria_expanded(open)
-        .debug_selector(move || format!("compare-badge-{group}"))
-        .flex_shrink_0()
-        .h(gpui::px(18.))
-        .px_1()
-        .gap_0p5()
-        .rounded(ui::RADIUS_SM)
-        .bg(theme.foreground.opacity(0.07))
-        .hover(|this| this.bg(theme.foreground.opacity(0.12)))
-        .text_size(ui::META)
-        .font_weight(gpui::FontWeight::MEDIUM)
-        .text_color(theme.muted_foreground)
-        .child(format!("×{count}"))
-        .child(
-            Icon::new(if open {
-                SkyeIcon::ChevronUp
-            } else {
-                SkyeIcon::ChevronDown
-            })
-            .size_3(),
-        )
-        .on_click(move |_, window, cx| {
-            cx.stop_propagation();
-            dispatch(
-                Box::new(crate::workspace::compare::ToggleCompareGroup { group }),
-                window,
-                cx,
-            )
-        })
-}
-
-/// A thread a scheduled task started.
-fn scheduled_badge() -> ui::Pill {
-    ui::Pill::new("Scheduled")
 }
 
 fn plain_row(

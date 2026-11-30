@@ -369,14 +369,17 @@ fn file_label(path: &std::path::Path, label: &str) -> impl IntoElement {
 }
 
 /// `head` then `tail` on one line, each cut in the middle when it doesn't fit; `head` gives way first. The tail never
-/// shares the shrink (GPUI cuts a text even a fraction of a pixel short), it is only capped at 80% of the room.
+/// shares the shrink with a head (GPUI cuts a text even a fraction of a pixel short), it is only capped at 80% of the
+/// row's room; alone it is cut only when the room is smaller (capped, `scripts` read `sc…s`, #104).
 fn two_part(
     head_key: String,
     head: Option<String>,
     tail_key: String,
     tail: &str,
 ) -> impl IntoElement {
+    let lone = head.is_none();
     h_flex()
+        .flex_1()
         .min_w_0()
         .children(head.map(|head| {
             // Never only an ellipsis: a letter or two of the head stays.
@@ -389,9 +392,14 @@ fn two_part(
         }))
         .child(
             crate::workspace::shown_text::label(tail_key, tail.to_owned())
-                .flex_shrink_0()
-                .max_w(gpui::relative(0.8))
-                .text_ellipsis_middle(),
+                .text_ellipsis_middle()
+                .map(|t| {
+                    if lone {
+                        t.min_w_0()
+                    } else {
+                        t.flex_shrink_0().max_w(gpui::relative(0.8))
+                    }
+                }),
         )
 }
 

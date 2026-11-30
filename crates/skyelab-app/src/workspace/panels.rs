@@ -54,6 +54,7 @@ panel!(super::center::Center, "Center", closable: false, title_bar: false, |_thi
 
 mod sidebar;
 mod sidebar_a11y;
+mod sidebar_badges;
 mod sidebar_card;
 pub(super) mod sidebar_preview;
 mod sidebar_rows;
