@@ -101,6 +101,8 @@ mod outside_mcp_secret_test;
 #[cfg(all(test, unix))]
 mod outside_child_tools_test;
 #[cfg(all(test, unix))]
+mod outside_cli_test;
+#[cfg(all(test, unix))]
 mod delegation_window_close_test;
 #[cfg(test)]
 mod device_agent_test;

@@ -120,6 +120,11 @@ pub fn run() {
         }
         return;
     }
+    // `skyelab project …` / `skyelab thread …`: the command-line client, before the single-instance handoff, the store
+    // or anything else that touches SkyeLab's dirs.
+    if skyelab_agent::mcp::cli::is_cli(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+        std::process::exit(skyelab_agent::mcp::cli::main());
+    }
     if std::env::args_os()
         .nth(1)
         .is_some_and(|a| a == MCP_BRIDGE_ARG)

@@ -8,6 +8,7 @@
 
 pub mod bridge;
 mod browser;
+pub mod cli;
 mod device;
 mod html;
 pub mod outside;
