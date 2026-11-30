@@ -69,7 +69,7 @@ impl ThreadView {
                     // Windows: the breadcrumb's empty space moves the window; its links occlude it (`thread_link`).
                     .map(ui::drag_area)
                     .flex_1()
-                    // On a narrow center the breadcrumb keeps the folder and 40 px of title, then the account chip truncates.
+                    // On a narrow center the title, then the folder, give way; the account chip never shrinks (#69).
                     .min_w(floor)
                     .overflow_hidden()
                     .gap_2()
@@ -135,7 +135,7 @@ impl ThreadView {
                 h_flex()
                     .id("provider-badge")
                     .debug_selector(|| "thread-header-account".into())
-                    .min_w_0()
+                    .flex_shrink_0()
                     .child(self.account_badge().chip()),
             )
             .child(super::layout::panel_toggles(window, cx))

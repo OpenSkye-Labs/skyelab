@@ -12,6 +12,9 @@ use skyelab_core::Provider;
 
 /// The account identity, SkyeLab's one addition to T3's language: a dot in the account's own color, its label, and its
 /// provider. Inline (like T3's context chip) in dense rows; a tinted chip (like T3's badge) where it labels a surface.
+/// The widest a chip's account name draws before it truncates.
+const CHIP_LABEL_MAX: f32 = 160.;
+
 #[derive(IntoElement)]
 pub struct AccountBadge {
     /// `None`: the folder is unbound, shown in the warning color.
@@ -73,13 +76,17 @@ impl RenderOnce for AccountBadge {
             .child(
                 div()
                     .min_w_0()
+                    // A chip keeps its name up to `CHIP_LABEL_MAX` and never shrinks: the account is what a
+                    // narrow header must still say (#69). Longer names truncate at the cap.
+                    .when(self.chip, |d| d.max_w(px(CHIP_LABEL_MAX)))
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(theme.foreground)
-                    .child(label),
+                    .child(label.clone()),
             )
-            // Squeezed, the provider truncates before the account's name: the name says which binding runs here.
-            .children(self.provider.map(|p| {
+            // Said once: "Claude Work" needs no "Claude" after it (#68). Squeezed, the provider truncates before the
+            // account's name: the name says which binding runs here.
+            .children(self.provider.filter(|p| !p.named_in(&label)).map(|p| {
                 div()
                     .min_w_0()
                     .flex_shrink(100.)
@@ -87,9 +94,9 @@ impl RenderOnce for AccountBadge {
                     .text_color(theme.muted_foreground)
                     .child(p.label())
             }))
-            // A chip truncates its label rather than overflow its row (the thread header on a narrow center).
             .when(self.chip, |this| {
-                this.h(px(20.))
+                this.flex_shrink_0()
+                    .h(px(20.))
                     .px_1p5()
                     .rounded(RADIUS_SM)
                     .bg(color.opacity(0.12))
