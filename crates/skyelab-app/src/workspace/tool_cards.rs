@@ -199,9 +199,11 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
     let p = diff_view::prepared(&key, &path, || edit_lines(tool));
     let (added, removed) = (p.added, p.removed);
     let theme = cx.theme();
+    // While its ask waits, the approval card shows the diff (numbered by the file): the row is just its header.
+    let waits = super::shell_card::waits(this.items(), tool);
+    let queued = live && super::shell_card::queued(this.items(), tool);
     let (icon, color) = match (&tool.result, tool.is_error) {
-        (None, _) if !live => (SkyeIcon::CircleAlert, theme.muted_foreground),
-        (None, _) => (SkyeIcon::LoaderCircle, theme.info),
+        (None, _) => super::shell_card::open_icon(this.items(), tool, live, theme),
         (Some(_), true) => (SkyeIcon::CircleAlert, theme.danger),
         (Some(_), false) => (SkyeIcon::FileText, theme.muted_foreground),
     };
@@ -209,7 +211,9 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
         .file_name()
         .map_or(path.clone(), |n| n.to_string_lossy().into_owned());
     let open_path = path.clone();
-    let asked = super::shell_card::ask_status(this.items(), tool).unwrap_or_default();
+    let asked = super::shell_card::ask_status(this.items(), tool)
+        .or_else(|| queued.then(|| "queued".to_owned()))
+        .unwrap_or_default();
     let head = h_flex()
         .gap_2()
         .px_3()
@@ -314,14 +318,16 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
         .overflow_hidden()
         .child(head)
         .children(error)
-        .child(
-            div()
-                .bg(theme.background)
-                .font_family(theme.mono_font_family.clone())
-                .text_size(theme.mono_font_size)
-                .child(body),
-        )
-        .children(foot)
+        .when(!waits, |d| {
+            d.child(
+                div()
+                    .bg(theme.background)
+                    .font_family(theme.mono_font_family.clone())
+                    .text_size(theme.mono_font_size)
+                    .child(body),
+            )
+            .children(foot)
+        })
         .into_any_element()
 }
 

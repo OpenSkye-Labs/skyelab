@@ -386,16 +386,13 @@ fn render_tool<V: ItemsView>(this: &V, tool: &ToolItem, cx: &mut Context<V>) -> 
         .clone()
         .into();
     let full_path = tool_path(tool);
-    let waits = super::shell_card::waits(this.items(), tool);
     let state = match super::shell_card::call_status(this.items(), tool, live) {
         s if s.is_empty() && tool.is_error => "error".to_owned(),
         s => s,
     };
     let id = tool.id.clone();
     let (icon, icon_color) = match (&tool.result, tool.is_error) {
-        (None, _) if waits => (SkyeIcon::Clock, ui::ink(theme, theme.warning)),
-        (None, _) if !live => (SkyeIcon::CircleAlert, theme.muted_foreground),
-        (None, _) => (SkyeIcon::LoaderCircle, theme.info),
+        (None, _) => super::shell_card::open_icon(this.items(), tool, live, theme),
         (Some(_), true) => (SkyeIcon::CircleAlert, theme.danger),
         (Some(_), false) => (SkyeIcon::Check, theme.muted_foreground),
     };
