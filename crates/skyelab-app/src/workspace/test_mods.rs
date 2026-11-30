@@ -484,3 +484,5 @@ mod approval_command_once_test;
 mod pending_call_rows_test;
 #[cfg(all(test, unix))]
 mod undelivered_prompt_test;
+#[cfg(all(test, unix))]
+mod approval_command_cap_test;

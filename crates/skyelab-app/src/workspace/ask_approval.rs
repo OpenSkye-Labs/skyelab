@@ -280,8 +280,13 @@ pub(super) fn render_approval<V: ItemsView>(
                 ),
         )
         .child(
+            // A long command scrolls in place, as the JSON did, so the answers stay in view.
             div()
+                .id(SharedString::from(format!("approval-command-{}", a.id)))
                 .debug_selector(|| "approval-command".into())
+                .max_h(px(DETAIL_MAX_H))
+                .overflow_y_scroll()
+                .a11y_scroll_area()
                 .font_family(theme.mono_font_family.clone())
                 .text_size(ui::BODY)
                 .child(command_title(a).unwrap_or(shown_summary)),
