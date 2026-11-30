@@ -51,6 +51,7 @@ fn tool(
         raw,
         result: result.map(str::to_owned),
         is_error,
+        edit_start: None,
     })
 }
 
@@ -214,6 +215,7 @@ fn small_helpers() {
         raw: json!({}),
         result: Some(result.into()),
         is_error,
+        edit_start: None,
     };
     assert_eq!(
         exit_status(&bash("Exit code 2\nboom", true)).as_deref(),

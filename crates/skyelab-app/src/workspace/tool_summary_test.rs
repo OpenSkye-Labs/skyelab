@@ -12,6 +12,7 @@ fn tool(input: Value) -> ToolItem {
         raw: input,
         result: None,
         is_error: false,
+        edit_start: None,
     }
 }
 

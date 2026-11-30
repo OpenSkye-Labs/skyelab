@@ -26,6 +26,8 @@ pub struct ToolItem {
     pub raw: Value,
     pub result: Option<String>,
     pub is_error: bool,
+    /// The file line a finished Edit starts at, when its result placed it ([`Event::EditPlace`]).
+    pub edit_start: Option<u32>,
 }
 
 /// A tool call the agent asked permission for.
@@ -168,6 +170,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                             raw: input.clone(),
                             result: None,
                             is_error: false,
+                            edit_start: None,
                         }));
                         None
                     }
@@ -177,6 +180,9 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                     first_changed = Some(first_changed.map_or(ix, |f: usize| f.min(ix)));
                 }
             }
+        }
+        Record::Agent(Event::EditPlace { tool_use_id, line }) => {
+            first_changed = cards::place(items, tool_use_id, *line);
         }
         Record::Agent(Event::User { content }) => {
             for block in content {

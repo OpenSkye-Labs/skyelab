@@ -17,6 +17,7 @@ fn tool(id: &str, name: &str, raw: serde_json::Value) -> Item {
         raw,
         result: Some("ok".into()),
         is_error: false,
+        edit_start: None,
     })
 }
 

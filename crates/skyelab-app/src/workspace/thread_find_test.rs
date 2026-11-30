@@ -32,6 +32,7 @@ fn turn() -> Vec<Item> {
             raw: serde_json::json!({"command": "grep needle"}),
             result: Some("found".into()),
             is_error: false,
+            edit_start: None,
         }),
         Item::Text("The Needle is here, needle.".into()),
         Item::Done {

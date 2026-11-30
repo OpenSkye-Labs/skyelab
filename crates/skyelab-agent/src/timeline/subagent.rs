@@ -134,6 +134,7 @@ pub fn nested(items: &mut [Item], parent: &str, content: &[Block]) -> Option<usi
                 raw: input.clone(),
                 result: None,
                 is_error: false,
+                edit_start: None,
             }),
             Block::ToolResult {
                 tool_use_id,

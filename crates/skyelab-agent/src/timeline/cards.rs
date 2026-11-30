@@ -167,6 +167,45 @@ pub fn edit_start(file: &str, old: &str) -> Option<u32> {
     u32::try_from(file[..at].matches('\n').count() + 1).ok()
 }
 
+/// Where a finished Edit's snippet starts in its file, from Claude Code's Edit result (`tool_use_result`): its
+/// `oldString` found once in one hunk's old side of `structuredPatch` ([`edit_start`] there), shifted by that hunk's
+/// `oldStart`. `None` for a replace-all, another tool's result, or a snippet no single hunk places.
+pub fn patch_start(result: &serde_json::Value) -> Option<u32> {
+    let old = result["oldString"].as_str()?;
+    if result["replaceAll"] == true {
+        return None;
+    }
+    let mut found = result["structuredPatch"]
+        .as_array()?
+        .iter()
+        .filter_map(|hunk| {
+            let start = u32::try_from(hunk["oldStart"].as_u64()?).ok()?;
+            let side: String = hunk["lines"]
+                .as_array()?
+                .iter()
+                .filter_map(|l| l.as_str()?.strip_prefix([' ', '-']))
+                .flat_map(|l| [l, "\n"])
+                .collect();
+            (start + edit_start(&side, old)?).checked_sub(1)
+        });
+    let line = found.next()?;
+    found.next().is_none().then_some(line)
+}
+
+/// Sets the place of call `id` (the newest with that id); its row's index when there is one.
+pub(super) fn place(items: &mut [super::Item], id: &str, line: u32) -> Option<usize> {
+    let (ix, tool) = items
+        .iter_mut()
+        .enumerate()
+        .rev()
+        .find_map(|(ix, i)| match i {
+            super::Item::Tool(t) if t.id == id => Some((ix, t)),
+            _ => None,
+        })?;
+    tool.edit_start = Some(line);
+    Some(ix)
+}
+
 /// `lines` (numbered from 1 within their snippet) moved to start at file line `start`, or unnumbered without one.
 pub fn renumber(lines: &mut [(Option<u32>, Option<u32>, LineKind, String)], start: Option<u32>) {
     for (old, new, ..) in lines {
@@ -177,8 +216,14 @@ pub fn renumber(lines: &mut [(Option<u32>, Option<u32>, LineKind, String)], star
 }
 
 /// An Edit / Write / MultiEdit's lines: each edit's diff in turn, or every written line added.
+/// An Edit counts from where its result placed it ([`patch_start`]); one with no place, or a MultiEdit, shows no
+/// numbers rather than ones counted inside the snippet. A Write's lines are the new file's.
 pub fn edit_lines(tool: &super::ToolItem) -> Vec<(Option<u32>, Option<u32>, LineKind, String)> {
-    input_lines(&tool.name, &tool.raw, DIFF_LINES)
+    let mut lines = input_lines(&tool.name, &tool.raw, DIFF_LINES);
+    if tool.name != "Write" {
+        renumber(&mut lines, tool.edit_start.filter(|_| tool.name == "Edit"));
+    }
+    lines
 }
 
 /// [`edit_lines`] from a tool's name and input; a Write gives at most `limit + 1` lines.

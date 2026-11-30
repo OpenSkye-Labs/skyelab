@@ -122,6 +122,11 @@ pub enum Event {
     },
     /// The session `--resume` named doesn't exist any more (another config dir, or its history was deleted).
     SessionGone,
+    /// The file line finished Edit `tool_use_id` starts at ([`crate::timeline::cards::patch_start`]).
+    EditPlace {
+        tool_use_id: String,
+        line: u32,
+    },
     /// Any line we don't model, or that doesn't parse: the raw JSON, or the raw text as a JSON string.
     Unknown(Value),
 }

@@ -189,15 +189,14 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
         .as_str()
         .unwrap_or_default()
         .to_owned();
-    // The input only grows while it streams, so its size tells a changed diff apart.
     let size: usize = ["old_string", "new_string", "content"]
         .iter()
         .map(|k| tool.raw[k].as_str().map_or(0, str::len))
         .chain(tool.raw["edits"].as_array().map(Vec::len))
         .sum();
-    let p = diff_view::prepared(&format!("edit:{}:{size}", tool.id), &path, || {
-        edit_lines(tool)
-    });
+    // The input only grows while it streams, and the result's place renumbers it once.
+    let key = format!("edit:{}:{size}:{:?}", tool.id, tool.edit_start);
+    let p = diff_view::prepared(&key, &path, || edit_lines(tool));
     let (added, removed) = (p.added, p.removed);
     let theme = cx.theme();
     let (icon, color) = match (&tool.result, tool.is_error) {
