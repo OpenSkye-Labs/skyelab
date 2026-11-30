@@ -19,3 +19,36 @@ Every way in ends on the same question, **Which account does <folder> run on?**:
 (Settings → Accounts) and **Leave unbound** (agents then ask before they start). No row is highlighted when it opens, so
 Enter binds nothing until you pick one. A folder that already runs on an
 account (through its own or a parent's binding) is added on that account without asking.
+
+## Import from T3 Code
+
+**Import from T3 Code** brings T3 Code's projects and threads into SkyeLab. Open it from **Settings → Projects →
+Import from T3 Code → Review…**, from the **T3 Code** card on onboarding's **Import** step (shown when T3 Code's data is
+on this machine), or with **Import from T3 Code…** in the palette.
+
+- **What it reads.** T3 Code's own data folder: `$T3CODE_HOME`, else `~/.t3`, on every OS. SkyeLab only reads it and
+  never changes it. While T3 Code runs, its database is read in place, read-only; when T3 Code is closed, SkyeLab
+  reads a private copy in its own data folder and deletes the copy when the read ends. The import refuses, and says so,
+  while T3 Code is migrating its data or busy writing, and when T3 Code's data has a shape it doesn't know.
+- **The preview.** Each T3 project is a row: its name and folder, how many threads it has, how many of them will be
+  read-only, how many are archived, and the scripts it brings (with their commands; a script that runs in each new
+  worktree says so). A folder that no longer exists can't be ticked.
+- **Accounts.** Each row shows the account its folder will be bound to. It is suggested from the account whose
+  config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`) and provider ran most of that project's threads in T3. When no
+  account matches, or two tie, the row says **Choose account** and **Import** stays off until you pick one or untick
+  the row. Nothing falls back to a default account. A folder already bound keeps its binding (shown with a lock).
+  Nothing is bound until you press **Import**; a folder whose binding changed on disk since the preview is left out,
+  and the result says why.
+- **What comes over.** Projects (name, folder, scripts), and each thread's title, start and last-update times,
+  archived state, and your messages and the agent's text replies. Tool calls, diffs, costs and attachments don't: a
+  message that had attachments says how many were left out.
+- **Continue or read-only.** A thread can be continued in SkyeLab only if it ran under the same account its folder is
+  bound to and its session file is in that account's folder; sending then resumes the same Claude session or Codex
+  thread. Every other thread is **read-only history**: it says which account it ran under, and it can never be sent
+  to, resumed, forked, handed off or side-chatted, from this window, another device or the command line. Threads from
+  T3 Code's older (v1) storage are always read-only.
+- **Big imports** run in the background with a progress bar; **Stop** ends it after the current batch, and what was
+  imported stays.
+- **Importing again** adds only threads that are new. Known limit: new messages in a thread you already imported
+  don't come over.
+

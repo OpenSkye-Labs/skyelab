@@ -154,3 +154,16 @@ Each entry is dated; newest at the bottom.
   `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Claude reports a connector the account never connected as `needs-auth` with
   source `claudeai`; SkyeLab maps it to `not-connected` ("Not connected", muted, no Sign in: `claude mcp login` can't
   connect it; T3 skips those in its sign-in handling too). (2026-11-26)
+- **Importing from T3 Code.** SkyeLab reads T3 Code's `statev2.sqlite` (in `$T3CODE_HOME/userdata`, else
+  `~/.t3/userdata`) and its `settings.json` provider instances (driver and `homePath` only; never env values or
+  tokens). It never writes T3's files: while T3 runs (`-wal` and `-shm` exist) the live database is opened
+  `mode=ro` (never `immutable`, which would miss the WAL); once T3 has quit, a `mode=ro` open would leave new `-wal`
+  and `-shm` files in T3's folder (seen on SQLite 3.54.1), so the database and a crash's `-wal` are copied into a
+  private dir (0700, files 0600) under SkyeLab's data dir, read, and deleted; a crashed import's copy is swept at the
+  next start. Tables and columns are probed; an unknown shape is refused. A folder's suggested account is the one whose
+  real config dir and provider match the T3 instance that ran most of its threads; a tie or no match suggests nothing,
+  and nothing is bound until the user confirms. A thread continues here only when it ran under the folder's final
+  account and its session file is in that account's dir; every other thread is stored with `history_only` (the
+  account it ran under), and every path that would continue it (send, resume, remote send, fork, handoff, side chat)
+  refuses. Attachments are not imported. (2026-11-30)
+
