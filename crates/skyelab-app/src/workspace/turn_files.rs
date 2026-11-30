@@ -46,6 +46,9 @@ pub struct Timeline {
     pub scroll: Option<gpui::Task<()>>,
     /// The open right-click context menu for a timeline message (`timeline_menu.rs`).
     pub menu: super::timeline_menu::TimelineMenu,
+    /// Row keys of new rows that have drawn: their text faded in on that first draw, and a row drawn again (scrolled
+    /// back into view, its element state gone) shows at once.
+    pub drawn: std::cell::RefCell<std::collections::HashSet<u64>>,
 }
 
 #[derive(Default)]

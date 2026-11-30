@@ -32,6 +32,8 @@ pub(crate) struct Import {
     pub rows: Vec<Row>,
     pub groups: Vec<Group>,
     pub other: Vec<usize>,
+    /// T3 Code's data is on this machine: the step offers its import.
+    pub t3_found: bool,
 }
 
 impl Import {
@@ -79,10 +81,15 @@ impl Onboarding {
             .map(|a| (a.id.clone(), a.provider, a.config_dir.clone()))
             .collect();
         let projects = self.projects.clone();
-        let task = cx.background_spawn(async move { scan(accounts, projects) });
+        let task = cx.background_spawn(async move {
+            let t3 = crate::workspace::import_t3::T3Paths::here()
+                .is_some_and(|p| p.state.join("statev2.sqlite").is_file());
+            (scan(accounts, projects), t3)
+        });
         self._scan = Some(cx.spawn(async move |this, cx| {
-            let found = task.await;
+            let (found, t3_found) = task.await;
             let _ = this.update(cx, |this, cx| {
+                this.import.t3_found = t3_found;
                 let now = ui::now_ms();
                 this.import.rows = found
                     .into_iter()
@@ -289,6 +296,9 @@ impl Onboarding {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let mut body = v_flex().gap_1();
+        if self.import.t3_found {
+            body = body.child(self.t3_card(cx));
+        }
         if self.config.accounts.is_empty() {
             body = body.child(super::render::note(
                 "Add an account first: projects are found in each account's own agent history.",
@@ -332,5 +342,40 @@ impl Onboarding {
             }
         }
         body
+    }
+
+    /// The dashed card offering T3 Code's projects and threads.
+    fn t3_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        super::render::card("onboarding-t3", true, cx)
+            .mb_2()
+            .child(
+                Icon::new(SkyeIcon::FolderOpen)
+                    .size_4()
+                    .text_color(theme.muted_foreground),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_size(ui::BODY)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child("T3 Code"),
+                    )
+                    .child(
+                        div()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child("Bring its projects and threads, each folder on the account you confirm."),
+                    ),
+            )
+            .child(
+                Button::new("onboarding-t3-review")
+                    .small()
+                    .label("Review…")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(OnboardingEvent::ImportT3))),
+            )
     }
 }

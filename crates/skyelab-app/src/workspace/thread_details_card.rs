@@ -1,7 +1,7 @@
 //! The details card's look: its sections and pages, and the Environment, Actions and Editor rows.
 
 use super::super::thread::ThreadView;
-use super::{On, OpenInEditorWith, Page, editor_name, is_running};
+use super::{On, OpenInEditorWith, Page, editor_name};
 use crate::ui;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -13,7 +13,7 @@ use gpui::{
 };
 
 impl ThreadView {
-    /// The card's content: a picker page when one is open, else its titled sections with `usage` (every account's,
+    /// The card's content: a picker page when one is open, else its titled sections with `usage` (its own account's,
     /// drawn by the details card) among them.
     /// Every field read here (and in the helpers it calls) is in `DetailsSig`, or the card won't redraw for it.
     pub(in crate::workspace) fn render_details(
@@ -64,25 +64,15 @@ impl ThreadView {
                 }))
                 .children(self.render_mcp_page(on, cx))
                 .into_any_element(),
-            Page::Previous => page
-                .child(self.back_row("Previous agents", on, cx, |v, cx| {
-                    v.details_page(Page::Main, cx)
-                }))
-                .children(
-                    self.children
-                        .iter()
-                        .filter(|c| !is_running(c.status))
-                        .map(|c| self.agent_row(c, on, cx)),
-                )
-                .into_any_element(),
             Page::Main => {
                 let lineage = self.render_lineage(on, cx);
-                // T3's card names only its lists (Lineage); the rows say what they are.
+                // T3's card names only its lists (Lineage, Subagents); the rows say what they are.
                 let titled = |s: Option<(SharedString, AnyElement)>| s.map(|(t, b)| (Some(t), b));
                 let sections = [
                     Some((None, self.render_environment(on, cx))),
                     Some((None, self.render_actions(on, cx))),
                     titled(lineage),
+                    titled(self.render_subagents(on, cx)),
                     titled(self.render_side_chats(on, cx)),
                     self.render_mcp(on, cx).map(|body| (None, body)),
                     self.render_context_row(cx).map(|row| (None, row)),
@@ -423,6 +413,16 @@ pub(super) fn row(
     tinted_row(id, icon, theme.muted_foreground, label, theme)
 }
 
+/// A branch's [`row`]: cut at its start, since branches that share a prefix (`feature/…`) differ at their end (#104).
+pub(super) fn branch_row(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let color = theme.muted_foreground;
+    label_row(id, SkyeIcon::GitBranch, color, label.into(), true, theme)
+}
+
 /// [`row`] with its icon in `color` (a PR's state, a check's result).
 pub(super) fn tinted_row(
     id: impl Into<gpui::ElementId>,
@@ -431,7 +431,17 @@ pub(super) fn tinted_row(
     label: impl Into<SharedString>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
-    let label: SharedString = label.into();
+    label_row(id, icon, color, label.into(), false, theme)
+}
+
+fn label_row(
+    id: impl Into<gpui::ElementId>,
+    icon: SkyeIcon,
+    color: gpui::Hsla,
+    label: SharedString,
+    cut_start: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
     h_flex()
         .id(id)
         .role(gpui::accesskit::Role::Button)
@@ -446,7 +456,14 @@ pub(super) fn tinted_row(
         .font_weight(FontWeight::MEDIUM)
         .text_color(theme.foreground.opacity(0.8))
         .child(Icon::new(icon).size_4().flex_shrink_0().text_color(color))
-        .child(div().flex_1().min_w_0().truncate().child(label))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .when(cut_start, |d| d.text_ellipsis_start())
+                .child(label),
+        )
 }
 
 pub(super) fn chevron(icon: SkyeIcon, theme: &Theme) -> Icon {

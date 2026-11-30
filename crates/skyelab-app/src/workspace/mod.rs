@@ -24,6 +24,7 @@ mod compare_sidebar;
 mod compare_view;
 mod debug_hud;
 mod dock_fit;
+mod floating_stack;
 mod gh_account;
 mod local_shell;
 mod outside_host;
@@ -46,6 +47,7 @@ mod gh_pages_render;
 mod html_card;
 mod image_viewer;
 mod import_sessions;
+pub(crate) mod import_t3;
 mod keymap_notice;
 mod keys;
 pub(crate) mod layout;
@@ -136,8 +138,6 @@ mod click;
 mod diff_view;
 mod diff_viewer;
 mod diff_viewer_select;
-#[cfg(test)]
-mod dock_restore_test;
 mod find_marks;
 mod limit_banner;
 mod saved_views;
@@ -158,8 +158,6 @@ mod timeline_view;
 mod tool_cards;
 mod turn_files;
 mod update_notice;
-#[cfg(test)]
-mod update_notice_test;
 mod windows;
 pub(crate) use click::dispatch;
 pub use windows::{
@@ -354,6 +352,8 @@ pub struct Workspace {
     /// The last import picker opened, for tests.
     #[cfg(test)]
     import_picker: Option<gpui::WeakEntity<import_sessions::ImportPicker>>,
+    #[cfg(test)]
+    t3: import_t3::Hooks,
 }
 
 impl Workspace {
@@ -544,6 +544,8 @@ impl Workspace {
             notices: Vec::new(),
             #[cfg(test)]
             import_picker: None,
+            #[cfg(test)]
+            t3: Default::default(),
         };
         this.watch_attention(window, cx);
         this.watch_remote(cx);
@@ -556,12 +558,6 @@ impl Workspace {
         this.register_window(window, cx);
         this.resume_recovered_on_start(window, cx);
         this
-    }
-}
-
-impl Focusable for Workspace {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
     }
 }
 

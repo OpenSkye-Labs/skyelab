@@ -18,6 +18,8 @@ mod extras;
 pub use extras::{Draft, DraftRow, ProjectScript};
 mod images;
 mod import;
+mod import_t3;
+pub use import_t3::T3Thread;
 mod manage;
 mod search;
 pub use search::{SearchHit, title_matches};
@@ -97,6 +99,9 @@ pub struct Thread {
     pub snoozed_until: Option<i64>,
     /// Usage limited: continues by itself then (T3's Resume at reset), once. Cleared when it fires or the user sends.
     pub limit_resume_at: Option<i64>,
+    /// Imported as history only, with the account it ran under: it can never be continued (sent to, resumed,
+    /// forked, handed off or side-chatted).
+    pub history_only: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -312,7 +317,7 @@ impl Store {
         Ok(Thread {
             id: self.conn.last_insert_rowid(),
             project_id: new.project_id,
-            title: new.title.to_owned(),
+            title: skyelab_core::hidden_text::reveal(new.title).into_owned(), // as `thread_from_row` reads it
             cwd: new.cwd.to_owned(),
             account_id: new.account_id.to_owned(),
             agent_session_id: None,
@@ -337,6 +342,7 @@ impl Store {
             settled_at: None,
             snoozed_until: None,
             limit_resume_at: None,
+            history_only: None,
         })
     }
 

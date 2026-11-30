@@ -39,6 +39,8 @@ pub enum SettingsEvent {
     OpenKeysFile { path: PathBuf },
     /// Close the modal (the header's ×, Esc with nothing to cancel, or the focus leaving it).
     Closed,
+    /// Open the T3 Code import preview.
+    ImportT3,
 }
 
 #[derive(Clone, PartialEq, Action)]

@@ -109,7 +109,13 @@ pub(super) struct Prepared {
 }
 
 impl Prepared {
-    fn new(lines: Vec<Line>, language: &str) -> Self {
+    fn new(mut lines: Vec<Line>, language: &str) -> Self {
+        // Hidden bidi and zero-width characters as tokens (#129), before the spans: their ranges index the drawn text.
+        for l in &mut lines {
+            if let std::borrow::Cow::Owned(t) = skyelab_core::hidden_text::reveal(&l.3) {
+                l.3 = t;
+            }
+        }
         let spans = spans(lines.iter().map(|l| (l.2, l.3.as_str())), language);
         let count = |k| lines.iter().filter(|l| l.2 == k).count();
         let widest = lines.iter().filter_map(|l| l.1.or(l.0)).max().unwrap_or(1);

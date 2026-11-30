@@ -38,7 +38,7 @@ fi
 # A title call (`-p ... --no-session-persistence`) appends its config dir, args (one per line) and stdin to
 # .fake-title-call in its folder and answers "Fake title from <config dir name>"; a commit message prompt gets
 # "feat(fake): commit from <config dir name>" plus a body, a pull request prompt a title and a body that says
-# whether the prompt held a <template>. With a fake-hook-context file in the account dir and no
+# whether the prompt held a <template>; one ending in a quoted "Reply in exactly 3 lines", 3 lines. With a fake-hook-context file in the account dir and no
 # --settings '{"disableAllHooks":true}', the answer gets a second line, as a hook's added instructions make it.
 case " $* " in
   *" --no-session-persistence "*)
@@ -58,6 +58,7 @@ case " $* " in
           *"<template>"*) printf '## Summary\nFilled from the template.\n' ;;
           *) printf 'Fake PR body.\n' ;;
         esac ;;
+      *"Reply in exactly 3 lines"*"</assistant_reply>") printf 'one\ntwo\nthree\n' ;;
       *) printf 'Fake title from %s\n' "$who" ;;
     esac
     # An account whose hooks add instructions (a SessionStart hook's context) makes the model add a line, unless the
@@ -176,7 +177,7 @@ while IFS= read -r line; do
     *'"content":"permit json'*) sh "$R" json ;;
     *'"content":"permit queue'*) sh "$R" queue ;;
     *'"content":"permit edit'*)
-      printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"
+      printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       case "$reply" in *'"behavior":"allow"'*) sh "$R" edit-run ;; esac

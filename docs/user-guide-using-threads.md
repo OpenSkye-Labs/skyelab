@@ -149,7 +149,7 @@ Browser tabs (yours and the ones agents open) are in [User guide: browser tabs](
 
 An agent can hand work to another thread with SkyeLab's MCP tools (`start_thread`, `send_message`,
 `wait_thread`, and others). The new thread appears in the sidebar marked unread; the page you're on stays. Its header's breadcrumb links back to the
-parent, and the parent's thread details card lists it under **Lineage**. An agent can only start threads in projects bound to its own
+parent, and the parent's thread details card lists it under **Subagents**. An agent can only start threads in projects bound to its own
 account; a start into a project on another account is refused and no thread is created. A delegated thread can
 delegate once more (two levels), and a thread can have four children running at a time. That limit also holds
 when a stopped child is sent a new message, by its parent, from another device or by you: it stays stopped and its

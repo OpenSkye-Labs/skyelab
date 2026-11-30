@@ -112,7 +112,7 @@ fn upgrading_dates_each_thread_by_its_last_activity() {
     };
     // The schema before activity dates: every row was last written "now" by bookkeeping.
     let raw = Connection::open(&path).expect("raw");
-    raw.execute_batch("UPDATE threads SET updated_at = 9999999999999; ALTER TABLE threads DROP COLUMN branch; PRAGMA user_version = 27;")
+    raw.execute_batch("UPDATE threads SET updated_at = 9999999999999; DROP INDEX threads_by_t3_id; ALTER TABLE threads DROP COLUMN t3_thread_id; ALTER TABLE threads DROP COLUMN history_only; ALTER TABLE threads DROP COLUMN branch; PRAGMA user_version = 27;")
         .expect("downgrade");
     drop(raw);
 

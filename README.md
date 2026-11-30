@@ -66,6 +66,9 @@ that impossible: **every folder is bound to exactly one account (Claude, Codex, 
   client is in progress.
 - **Onboarding, themes and updates**: a first-run guide that imports your existing agent folders, fourteen themes with
   light and dark sides, and in-app updates (a Stable or Nightly channel) checked against the release's SHA-256 list.
+- **Import from T3 Code**: bring T3 Code's projects, scripts and threads over (Settings → Projects, onboarding, or the
+  palette). Each folder goes on the account you confirm; a thread continues here only if it ran under that same
+  account, and every other thread comes in as read-only history that says where it ran and why it can't continue.
 
 The [user guide](docs/user-guide.md) covers each of these in full.
 

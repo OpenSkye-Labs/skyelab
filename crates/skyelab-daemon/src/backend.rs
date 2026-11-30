@@ -324,7 +324,9 @@ fn wire_thread(
             .accounts
             .iter()
             .find(|a| a.id == t.account_id)
-            .map(|a| a.label.clone()),
+            .map(|a| a.label.clone())
+            // History only: the account it ran under, as this machine shows it.
+            .or_else(|| t.history_only.clone()),
         account_id: t.account_id,
         status: t.status,
         pinned: t.pinned_at.is_some(),
@@ -352,6 +354,7 @@ fn wire_thread(
             compare_group: t.compare_group,
             scheduled_task_id: t.scheduled_task_id,
             limit_resume_at: t.limit_resume_at,
+            history_only: t.history_only,
             delegated_from: from.map(|o| skyelab_protocol::DelegatedFrom {
                 machine: o.origin_machine,
                 parent_thread_id: o.parent_thread_id,

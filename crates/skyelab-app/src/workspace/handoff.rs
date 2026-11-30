@@ -91,6 +91,9 @@ impl Workspace {
             let mut s = lock(&store)?;
             let src = s.thread(id)?.context("the thread is gone")?;
             let project = s.project(src.project_id)?.context("its project is gone")?;
+            if let Some(why) = crate::workspace::thread::history_refusal(&src) {
+                bail!(why);
+            }
             let from = config
                 .accounts
                 .iter()
@@ -232,7 +235,8 @@ fn bind_and_continue(ask: &Ask, account: &str, window: &mut Window, cx: &mut gpu
 }
 
 /// Asks the user to bind `folder` to one of the `to` accounts (it is bound to `bound`, or to nothing). Nothing is
-/// picked for them: each account is a button, and with none the dialog points at Settings → Accounts.
+/// picked for them (#128): the primary button keeps the folder as it is, each account is a plain button naming the
+/// folder and the account, and Enter or Escape never rebinds. With no `to` account the dialog points at Settings → Accounts.
 fn ask_bind(
     ask: Ask,
     folder: String,
@@ -241,25 +245,40 @@ fn ask_bind(
     window: &mut Window,
     cx: &mut gpui::App,
 ) {
-    let now = match bound {
+    let to = ask.to.label();
+    // A folder name is drawn with hidden characters as tokens, so a disguised name can't pass for another folder.
+    let folder = skyelab_core::hidden_text::reveal(&folder).into_owned();
+    let now = match &bound {
         Some(b) => format!("{folder} is bound to {b}."),
         None => format!("{folder} isn't bound to an account."),
     };
-    let to = ask.to.label();
     let body = if accounts.is_empty() {
         format!(
             "{now} A thread continues in {to} only under a {to} account bound to this folder, and there is none yet. \
              Add one in Settings → Accounts, then choose Continue in {to} again."
         )
     } else {
+        let names: Vec<&str> = accounts.iter().map(|(_, n)| n.as_str()).collect();
+        let after = match &bound {
+            Some(b) => format!(
+                " If you rebind it, new threads here run under the account you pick; threads already here stay on {b} \
+                 and can't send until it is bound back."
+            ),
+            None => String::new(),
+        };
         format!(
-            "{now} A thread continues in {to} only under the {to} account this folder is bound to; SkyeLab never \
-             picks one for you. Choose the account to bind it to. Threads of the other provider here can't send \
-             while it is bound to {to}."
+            "{now} A thread continues in {to} only under a {to} account this folder is bound to: {}. SkyeLab never \
+             picks one for you.{after}",
+            names.join(", ")
         )
     };
+    let verb = if bound.is_some() { "Rebind" } else { "Bind" };
+    let name = ask.dir.file_name().map_or_else(
+        || folder.clone(),
+        |n| skyelab_core::hidden_text::reveal(&n.to_string_lossy()).into_owned(),
+    );
     crate::ui::open_dialog(window, cx, move |dialog, _, _| {
-        let picks = accounts.iter().map(|(id, name)| {
+        let picks = accounts.iter().map(|(id, account)| {
             let (ask, id) = (ask.clone(), id.clone());
             div()
                 .debug_selector({
@@ -267,37 +286,55 @@ fn ask_bind(
                     move || format!("handoff-account-{id}")
                 })
                 .child(
+                    // Plain, never primary: a rebind is the user's deliberate act, not the dialog's default.
                     Button::new(SharedString::from(format!("handoff-account-{id}")))
                         .outline()
                         .small()
-                        .label(format!("Bind to {name}"))
+                        .label(format!("{verb} {name} to {account}"))
                         .on_click(move |_, window, cx| bind_and_continue(&ask, &id, window, cx)),
                 )
         });
-        let footer = crate::ui::dialog_footer().child(crate::ui::dialog_cancel("handoff-cancel"));
+        let footer = crate::ui::dialog_footer();
         let footer = if accounts.is_empty() {
-            footer.child(
-                Button::new("handoff-bind")
-                    .primary()
-                    .small()
-                    .label("Open Settings")
-                    .on_click(|_, window, cx| {
-                        crate::ui::close_dialog(window, cx);
-                        crate::workspace::dispatch(
-                            Box::new(OpenSettingsSection {
-                                section: crate::settings::Section::Accounts,
-                            }),
-                            window,
-                            cx,
-                        );
-                    }),
-            )
-        } else {
             footer
+                .child(crate::ui::dialog_cancel("handoff-cancel"))
+                .child(
+                    Button::new("handoff-bind")
+                        .primary()
+                        .small()
+                        .label("Open Settings")
+                        .on_click(|_, window, cx| {
+                            crate::ui::close_dialog(window, cx);
+                            crate::workspace::dispatch(
+                                Box::new(OpenSettingsSection {
+                                    section: crate::settings::Section::Accounts,
+                                }),
+                                window,
+                                cx,
+                            );
+                        }),
+                )
+        } else {
+            let keep = match &bound {
+                Some(b) => format!("Keep {b}"),
+                None => "Cancel".to_owned(),
+            };
+            footer.child(
+                div().debug_selector(|| "handoff-keep".into()).child(
+                    Button::new("handoff-keep")
+                        .primary()
+                        .small()
+                        .label(keep)
+                        .on_click(|_, window, cx| crate::ui::close_dialog(window, cx)),
+                ),
+            )
         };
         dialog
-            .w(gpui::px(440.))
-            .title(format!("Bind this folder to a {to} account"))
+            .w(gpui::px(460.))
+            .title(match &bound {
+                Some(_) => format!("Continue in {to}: this folder is bound to another account"),
+                None => format!("Continue in {to}: this folder isn't bound"),
+            })
             .child(
                 crate::ui::v_flex()
                     .gap_2()

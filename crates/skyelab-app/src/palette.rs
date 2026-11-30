@@ -386,6 +386,7 @@ const HUMAN_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("skyelab::CheckForUpdates", "Check for Updates"),
     ("skyelab::OpenRemote", "Open Sharing & Access"),
     ("skyelab::BindFolder", "Bind Folder to Account"),
+    ("skyelab::ImportFromT3Code", "Import from T3 Code…"),
     ("skyelab::ContinueInCodex", "Continue in Codex"),
     ("skyelab::ContinueInClaude", "Continue in Claude"),
     ("skyelab::ContinueInCursor", "Continue in Cursor"),

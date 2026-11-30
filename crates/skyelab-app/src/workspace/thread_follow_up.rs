@@ -185,3 +185,25 @@ impl std::fmt::Display for Refused {
 }
 
 impl std::error::Error for Refused {}
+
+impl ThreadView {
+    /// Redraws each second while a turn runs, so "Working for …" ticks. A new turn replaces the last one's timer.
+    // shortcut: redraws the whole view each second; give the line its own entity if long timelines draw slowly.
+    pub(super) fn tick_while_working(&mut self, cx: &mut Context<Self>) {
+        self._tick = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
+                let working = this.update(cx, |this, cx| {
+                    let working = this.starting || this.turn_running();
+                    cx.notify();
+                    working
+                });
+                if !matches!(working, Ok(true)) {
+                    return;
+                }
+            }
+        }));
+    }
+}

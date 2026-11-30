@@ -43,15 +43,26 @@ impl Render for TimelineView {
         let Some(thread) = self.thread.upgrade() else {
             return div().into_any_element();
         };
-        let (timeline, running, finding, minimap) = thread.update(cx, |v, cx| {
+        let wid = window.window_handle().window_id();
+        let (timeline, running, finding, minimap, stack) = thread.update(cx, |v, cx| {
             let timeline = v.lists.timeline(window.window_handle()).clone();
             let finding = v.timeline.find.input.is_some();
-            (timeline, v.working(), finding, v.render_minimap(window, cx))
+            let stack = (
+                super::floating_stack::inset(&v.details.stack_heights, wid),
+                super::floating_stack::height(&v.details.stack_heights, wid),
+            );
+            (
+                timeline,
+                v.working(),
+                finding,
+                v.render_minimap(window, cx),
+                stack,
+            )
         });
         let rows = timeline.list.clone();
         super::timeline_list::settle_rows_above(&rows);
-        // The list's padding (`py_3` below), top and bottom together.
-        let pads = f32::from(window.rem_size()) * 1.5;
+        // The list's padding, top (`pt_3` below) and bottom (the floating stack's room) together.
+        let pads = f32::from(window.rem_size()) * 0.75 + f32::from(stack.0);
         let now = cx.background_executor().now();
         super::timeline_list::glide(&timeline, running, pads, now, cx.reduce_motion());
         let (away, just_left) = super::timeline_list::away_since(&timeline, pads, now);
@@ -64,11 +75,13 @@ impl Render for TimelineView {
             })
             .detach();
         }
+        let top_fade = top_fade(cx);
+        let bottom_fade = super::floating_stack::fade(stack.1, cx);
         let pill = (!finding
             && away.is_some_and(|at| {
                 now.saturating_duration_since(at) >= super::timeline_list::SCROLL_TO_END_AFTER
             }))
-        .then(|| scroll_to_end(self.thread.clone(), cx));
+        .then(|| scroll_to_end(self.thread.clone(), stack.1, cx));
         let thread = self.thread.clone();
         let keep_for = (timeline.clone(), self.thread.clone());
         div()
@@ -96,17 +109,33 @@ impl Render for TimelineView {
                         .unwrap_or_else(|_| div().into_any_element())
                 })
                 .flex_1()
-                .py_3(),
+                .pt_3()
+                .pb(stack.0),
             )
             // After the list's layout: the glide's next frame, and where the list drew, as a `scroll` trace event.
             .child(gpui::canvas(
                 move |_, window, _| {
-                    super::timeline_list::after_layout(&timeline, pads, window);
+                    super::timeline_list::after_layout(
+                        &timeline,
+                        (pads, f32::from(stack.0)),
+                        window,
+                    );
                     super::timeline_list::trace_scroll(&timeline.list, running);
                 },
                 |_, _, _, _| {},
             ))
-            .children(minimap)
+            .child(top_fade)
+            .child(bottom_fade)
+            // The rail keeps clear of the floating stack, which would hide its newest ticks while they still take clicks.
+            .children(minimap.map(|m| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom(stack.0)
+                    .child(m)
+            }))
             .children(pill)
             .into_any_element()
     }
@@ -140,9 +169,28 @@ fn keep_reader(
     });
 }
 
-/// T3's Scroll to end pill, centered over the bottom of the timeline: it glides the list back to its end.
+/// T3's fade at the top of the timeline (`topbar-scroll-fade`, 1.5 rem): text dissolves under the header instead of
+/// being cut. It takes no pointer, so the rows under it still scroll and click.
+fn top_fade(cx: &Context<TimelineView>) -> gpui::Div {
+    use crate::ui::ActiveTheme as _;
+    let page = cx.theme().background;
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(gpui::rems(1.5))
+        .bg(gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(page, 0.),
+            gpui::linear_color_stop(page.opacity(0.), 1.),
+        ))
+}
+
+/// T3's Scroll to end pill, centered 4 px above the floating stack (`stack` tall): it glides the list back to its end.
 fn scroll_to_end(
     thread: WeakEntity<ThreadView>,
+    stack: gpui::Pixels,
     cx: &mut Context<TimelineView>,
 ) -> impl IntoElement {
     use crate::ui::ActiveTheme as _;
@@ -151,7 +199,7 @@ fn scroll_to_end(
     let (border, popover, dark) = (theme.border, theme.popover, theme.is_dark());
     div()
         .absolute()
-        .bottom_2()
+        .bottom(stack + gpui::px(4.))
         .left_0()
         .right_0()
         .flex()

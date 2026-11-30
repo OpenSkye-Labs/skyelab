@@ -51,6 +51,9 @@ fn a_streamed_delta_doesnt_redraw_the_details_tab(cx: &mut TestAppContext) {
             status: crate::ui::Status::Running,
             started_ms: 1,
             ask: None,
+            ended_ms: None,
+            ran_ms: None,
+            cost_usd: None,
         });
         cx.notify();
     });

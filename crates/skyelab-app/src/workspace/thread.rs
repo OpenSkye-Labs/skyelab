@@ -44,6 +44,7 @@ pub(super) mod release;
 mod restart;
 #[path = "thread_resume.rs"]
 mod resume;
+pub(in crate::workspace) use resume::history_refusal;
 #[path = "thread_saves.rs"]
 mod saves;
 #[path = "thread_session.rs"]
@@ -228,17 +229,7 @@ impl ThreadView {
                         Some(p) => lock(&store)?.thread(p)?.map(|t| (t.id, t.title.into())),
                         None => None,
                     };
-                    let children: Vec<ChildLink> = lock(&store)?
-                        .child_threads(id)?
-                        .into_iter()
-                        .map(|t| ChildLink {
-                            id: t.id,
-                            status: super::thread_details::link_status(&t),
-                            started_ms: t.created_at,
-                            title: t.title.into(),
-                            ask: None,
-                        })
-                        .collect();
+                    let children = super::thread_details::load_links(&*lock(&store)?, id)?;
                     let rows = lock(&store)?.events_since(id, 0)?;
                     // One unreadable row (an older format) must not hide the rest of the thread.
                     let records: Vec<_> = rows
@@ -437,7 +428,7 @@ impl ThreadView {
         let old = self.items.len();
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
-                self.appeared = Some((old, std::time::Instant::now()));
+                self.appeared = Some(answers::arrived_from(self.appeared, old, record));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
             self.pause_while_asked();

@@ -29,11 +29,12 @@ bound account.
   scripts: run or remove one, or add one with a name and a command (**Add**, or <kbd>Enter</kbd> in the command
   field). **Continue in Codex** (or **Continue in Claude**) starts a thread under the other provider with this one's
   history (see [Threads](user-guide-threads.md#continue-in-the-other-provider)).
-- **Lineage · N running:** the thread this one was forked or continued from (**Forked from** / **Continued from**), then the threads this thread's agent delegated that are working now, by title, with how long they have
-  run (**12s**, **3m**, **1.5h**; hover for the whole title), or what they wait on you for (**Approval**, **Input**,
-  **Plan ready**). **Previous agents** lists the rest with how they ended (**Done**, also after a relaunch, **Failed**,
-  **Interrupted**, or **Stopped** for one that never got going). Click
-  one to open it.
+- **Lineage:** the thread this one was forked or continued from (**Forked from** / **Continued from**).
+- **Subagents · N running:** the threads this thread's agent delegated, by title (hover for the whole title). One
+  working now shows how long it has run (**12s**, **3m**, **1.5h**), after what it waits on you for if anything
+  (**Approval · 12s**, **Input**, **Plan ready**). The rest show how they ended: **Done** with how long they ran and what
+  they cost (**Done · 3m · $0.62**, also after a relaunch), **Failed**, **Interrupted**, or **Stopped** for one cut
+  short or that never got going. Click one to open it.
 - **MCP servers:** one row with how many servers are connected (**MCP servers · 14 connected, 12 not**, or
   **· agent stopped** once the agent ended). Only a server that needs you (**Needs sign-in**, with its **Sign in**
   button, or **Failed**) gets a row of its own under it. Click the row for the full list: the servers the thread's
@@ -56,7 +57,8 @@ bound account.
   with neither, only the tokens show. From 80% the row turns amber (red from 90%) and says to send `/compact`, which
   makes the agent summarize the conversation and free the window. The row appears once the agent has reported a
   reading. The composer footer shows the same reading as **42% context** on its right, with **· /compact** from 80%.
-- **Usage:** every account in `accounts.toml`, the thread's own first with **This thread** under it: its whole name
+- **Usage:** only the thread's own account, with **This thread** under it (other accounts' usage is on the Usage page,
+  never in a thread's card): its whole name
   (a long one wraps, never cut) and its provider unless the name already says it, and a small bar per window it reported
   (**5h**, **Weekly**) with the percentage used and how old that window's own reading is (**3m**). A window whose reset
   time has passed is dimmed and reads **reset**: its old percentage no longer holds. When the newest reading says the
@@ -82,7 +84,7 @@ bound account.
   your PATH (VS Code, Cursor, Zed, Windsurf, Sublime Text); picking one opens the folder in it and saves it as
   `editor` in `settings.toml`.
 
-With no thread on screen, the tab shows only Usage.
+With no thread on screen, the card shows no account's usage; it points you at the Usage page, which shows every account.
 
 ## Dialog backdrop
 

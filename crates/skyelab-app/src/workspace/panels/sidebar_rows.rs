@@ -6,6 +6,7 @@ use super::sidebar::{
 };
 use super::sidebar_a11y::{plain_label, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
+use super::sidebar_meta::{branch_icon_width, meta_width, shares_line};
 use super::sidebar_snooze::hover_actions;
 use super::*;
 use crate::ui::SkyeIcon;
@@ -56,6 +57,8 @@ pub(super) fn section_button(s: &SidebarSection) -> Option<Button> {
 pub(super) struct RowLook {
     pub cards: bool,
     pub searching: bool,
+    /// The sidebar clock's now (ms): times and timers are drawn against it.
+    pub now: i64,
 }
 
 /// Where a thread's title starts, so it lines up under its project's name (T3's `ps-9`): row padding + monogram + gap.
@@ -67,12 +70,16 @@ pub(super) fn sidebar_row(
     indent: bool,
     look: RowLook,
     snooze: &SnoozeMenu,
-    now: i64,
+    window: &gpui::Window,
     theme: &crate::ui::Theme,
 ) -> AnyElement {
-    let RowLook { cards, searching } = look;
+    let RowLook {
+        cards,
+        searching,
+        now,
+    } = look;
     let row = if item.project.is_some() {
-        thread_row(item, marks, searching, snooze, now, theme)
+        thread_row(item, marks, searching, snooze, now, window, theme)
     } else {
         plain_row(item, marks, indent, now, theme)
     };
@@ -111,6 +118,7 @@ fn thread_row(
     searching: bool,
     snooze: &SnoozeMenu,
     now: i64,
+    window: &gpui::Window,
     theme: &crate::ui::Theme,
 ) -> gpui::Stateful<gpui::Div> {
     let action = item.action.boxed_clone();
@@ -270,21 +278,18 @@ fn thread_row(
                 .gap_1()
                 .text_size(ui::META)
                 .text_color(muted)
-                // Empty under a one-project filter: every row would repeat it.
-                .when(!project.is_empty(), |el| {
-                    el.child(ui::Monogram::new(&project))
-                        // The account keeps its room (it is what SkyeLab is for); the project gives way, but keeps
-                        // a readable start (#104).
-                        .child(
-                            crate::workspace::shown_text::label(
-                                format!("row-project:{}", item.id),
-                                project,
-                            )
-                            .min_w(gpui::px(40.))
-                            // Before the branch, whose end is what tells two rows apart.
-                            .flex_shrink(100.)
-                            .text_ellipsis(),
+                // Empty under a one-project filter, and left out under a comparison group's row, which names it:
+                // every row would repeat it.
+                .when(!project.is_empty() && !marks.nested, |el| {
+                    let w = meta_width(&project, window);
+                    el.child(ui::Monogram::new(&project)).child(
+                        crate::workspace::shown_text::label(
+                            format!("row-project:{}", item.id),
+                            project,
                         )
+                        .map(|l| shares_line(l, gpui::px(0.), w))
+                        .text_ellipsis(),
+                    )
                 })
                 .children(marks.machine.clone().map(|m| {
                     h_flex()
@@ -326,8 +331,9 @@ fn thread_row(
                         .rsplit_once('/')
                         .map_or(b.as_ref(), |(_, end)| end)
                         .to_owned();
+                    let w = meta_width(&end, window);
                     h_flex()
-                        .min_w(gpui::px(48.))
+                        .map(|el| shares_line(el, branch_icon_width(window), w))
                         .gap_0p5()
                         .child(Icon::new(SkyeIcon::GitBranch).size_3().flex_shrink_0())
                         .child(

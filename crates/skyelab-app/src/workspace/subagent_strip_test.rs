@@ -11,6 +11,9 @@ fn child(id: i64, title: &str, status: Status) -> ChildLink {
         status,
         started_ms: 0,
         ask: None,
+        ended_ms: None,
+        ran_ms: None,
+        cost_usd: None,
     }
 }
 
