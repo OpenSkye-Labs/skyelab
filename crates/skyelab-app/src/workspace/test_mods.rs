@@ -395,6 +395,14 @@ mod palette_click_focus_test;
 mod dock_tab_name_test;
 #[cfg(all(test, unix))]
 mod approval_view_all_test;
+#[cfg(all(test, unix))]
+mod approval_full_diff_test;
+#[cfg(all(test, unix))]
+mod plan_waits_test;
+#[cfg(all(test, unix))]
+mod lineage_relaunch_done_test;
+#[cfg(all(test, unix))]
+mod approval_diff_resize_test;
 #[cfg(test)]
 mod diff_viewer_test;
 #[cfg(test)]
