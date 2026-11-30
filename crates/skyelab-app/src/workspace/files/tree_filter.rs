@@ -1,6 +1,6 @@
 //! The Files tab's filter: the folder's files (the picker's list, read off the UI thread, never by listing folders)
 //! matched off the UI thread by every term of the query, at most `MAX_ENTRIES`, shown as a tree of their own with
-//! every folder open. Clearing it brings back the folder's tree as it was.
+//! the real hits' folders open (a folder matched by its own name stays closed over its files, #127). Clearing it brings back the folder's tree as it was.
 
 use super::super::picker::list_files;
 use super::super::tree_model::{self, Tree};
@@ -106,18 +106,19 @@ impl FileTreePanel {
             cx.notify();
             return;
         }
-        self.run_filter(cx);
+        self.run_filter(false, cx);
     }
 
     /// The folder changed: a set filter matches again against a fresh list.
     pub(super) fn refilter(&mut self, cx: &mut Context<Self>) {
         self.filter.files = None;
         if !self.filter.query.is_empty() {
-            self.run_filter(cx);
+            self.run_filter(true, cx);
         }
     }
 
-    fn run_filter(&mut self, cx: &mut Context<Self>) {
+    /// `keep_open`: the same query again (the folder changed), so folders opened under it stay open.
+    fn run_filter(&mut self, keep_open: bool, cx: &mut Context<Self>) {
         let (root, generation) = (self.root.clone(), self.generation);
         let (query, files) = (self.filter.query.clone(), self.filter.files.clone());
         #[cfg(test)]
@@ -127,18 +128,25 @@ impl FileTreePanel {
             ON_MAIN.with(|m| m.set(Some(executor.is_main_thread())));
             let files = files.unwrap_or_else(|| Arc::new(list_files(&root)));
             let (hits, cut) = matches(&root, &files, &query);
-            (files, hits, cut)
+            let paths: Vec<String> = hits.iter().map(|(p, _)| p.clone()).collect();
+            let open = tree_model::filter_open(&paths, &tree_model::terms(&query));
+            (files, hits, cut, open)
         });
         let asked = self.filter.query.clone();
         // A newer query (or reset) drops this one.
         self.filter._task = Some(cx.spawn(async move |this, cx| {
-            let (files, hits, cut) = found.await;
+            let (files, hits, cut, open) = found.await;
             let _ = this.update(cx, |this, cx| {
                 if this.generation != generation || this.filter.query != asked {
                     return;
                 }
                 this.filter.files = Some(files);
                 let mut tree = tree_model::filtered(&hits);
+                tree.open = open;
+                if let Some(shown) = this.filter.tree.as_ref().filter(|_| keep_open) {
+                    let still = shown.open.iter().filter(|d| tree.loaded.contains_key(*d));
+                    tree.open.extend(still.cloned().collect::<Vec<_>>());
+                }
                 if let Some(root) = tree.loaded.get_mut("") {
                     root.truncated = cut;
                 }
