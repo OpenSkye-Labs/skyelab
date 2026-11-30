@@ -57,9 +57,17 @@ pub(super) fn approval_diff<V: ItemsView>(
 ) -> AnyElement {
     // The box's rows as last laid out: overflow is known only after layout, so the first draw asks for one more
     // frame (below).
+    // Keyed by the ask's input too: an id can come round again (a provider counting its requests), and a new ask must
+    // never show or measure an older one's lines.
+    let ask = format!("{}:{:x}", a.id, {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        a.input.hash(&mut h);
+        h.finish()
+    });
     let scroll = window
         .use_keyed_state(
-            SharedString::from(format!("approval-diff-scroll-{}", a.id)),
+            SharedString::from(format!("approval-diff-scroll-{ask}")),
             cx,
             |_, _| ScrollHandle::new(),
         )
@@ -94,7 +102,7 @@ pub(super) fn approval_diff<V: ItemsView>(
     .when(p.replace_all, |d| d.child("· replaces every match"));
     let shown = p.lines.len();
     let breaks = p.breaks;
-    let key = format!("approval:{}:{shown}", a.id);
+    let key = format!("approval:{ask}:{shown}");
     // The file is read only when the card first draws (the diff is kept by its key).
     let d = diff_view::prepared(&key, &a.summary, || {
         let file = file_text(&a.summary, root);
@@ -108,7 +116,9 @@ pub(super) fn approval_diff<V: ItemsView>(
     let rows = (0..d.lines.len()).map(|ix| {
         v_flex()
             .when(breaks.contains(&ix), |r| {
-                r.child(diff_view::break_line(theme))
+                r.child(
+                    diff_view::break_line(theme).debug_selector(|| "approval-diff-break".into()),
+                )
             })
             // Wrapped, never clipped: what a long line hides past the edge would still be written.
             .child(diff_view::line_row(&d, ix, true, theme))

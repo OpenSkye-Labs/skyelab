@@ -5,7 +5,8 @@
 use super::thread_model::{ApprovalItem, Item};
 use super::worktree_thread_test::{fixture, open_thread_with};
 use crate::ui::test_support::snapshots;
-use gpui::{Modifiers, VisualTestContext};
+use super::thread::ThreadView;
+use gpui::{Entity, Modifiers, VisualTestContext};
 use serde_json::{Value, json};
 
 fn lines(prefix: &str, n: usize) -> String {
@@ -21,8 +22,29 @@ fn draw<'a>(
     raw: Value,
     cx: &'a mut gpui::TestAppContext,
 ) -> (super::worktree_thread_test::Fixture, &'a mut VisualTestContext) {
+    let (f, _, cx) = draw_in(tool, raw, cx);
+    (f, cx)
+}
+
+/// [`draw`], also handing back the thread view.
+fn draw_in<'a>(
+    tool: &str,
+    raw: Value,
+    cx: &'a mut gpui::TestAppContext,
+) -> (
+    super::worktree_thread_test::Fixture,
+    Entity<ThreadView>,
+    &'a mut VisualTestContext,
+) {
     let f = fixture();
     let (_ws, thread, cx) = open_thread_with(&f, true, cx); // rooted: View all opens a dialog
+    let frames = seed(&thread, tool, raw, cx);
+    assert!(frames > 0, "the first draw asks for the frame that measures it");
+    (f, thread, cx)
+}
+
+/// Makes ask `perm-1` of `tool` with input `raw` the thread's only row and draws it with the frame it asks for.
+fn seed(thread: &Entity<ThreadView>, tool: &str, raw: Value, cx: &mut VisualTestContext) -> usize {
     let path = raw["file_path"].as_str().unwrap_or_default().to_owned();
     thread.update(cx, |v, cx| {
         v.items = crate::workspace::thread_model::Items::from(vec![Item::Approval(ApprovalItem {
@@ -41,8 +63,7 @@ fn draw<'a>(
     // The box's overflow is known after its first layout: the frame the card asked for draws it.
     let frames = cx.update(|window, cx| window.simulate_next_frame(cx));
     cx.run_until_parked();
-    assert!(frames > 0, "the first draw asks for the frame that measures it");
-    (f, cx)
+    frames
 }
 
 /// The accessible names of the card's "N more lines not shown" notes.
@@ -123,6 +144,10 @@ fn a_multi_edit_taller_than_its_box_offers_view_all(cx: &mut gpui::TestAppContex
         ],
     });
     let (_f, cx) = draw("MultiEdit", raw, cx);
+    let divider = cx
+        .debug_bounds("approval-diff-break")
+        .expect("a line between the two edits");
+    assert!(divider.size.height >= gpui::px(1.) && divider.size.width > gpui::px(100.), "{divider:?}");
     offers_view_all(cx, 11);
 }
 
@@ -151,4 +176,22 @@ fn an_edit_that_fits_shows_whole(cx: &mut gpui::TestAppContext) {
         "a diff that fits has no fade"
     );
     assert!(not_shown(cx).is_empty(), "a diff that fits says nothing is hidden");
+}
+
+#[gpui::test]
+fn a_new_ask_under_a_reused_id_shows_its_own_change(cx: &mut gpui::TestAppContext) {
+    // Ask ids can repeat within a session (the fake's `perm-1`, a provider counting its requests); the card must
+    // never show an older ask's lines under a newer one's header.
+    let short = json!({
+        "file_path": "/tmp/skyelab-test/src/lib.rs",
+        "old_string": "let a = 1;",
+        "new_string": "let a = 2;",
+    });
+    let (_f, thread, cx) = draw_in("Edit", short, cx);
+    assert!(not_shown(cx).is_empty(), "the first ask fits");
+    let long = json!({"file_path": "/tmp/skyelab-test/src/new.rs", "content": lines("w", 12)});
+    let frames = seed(&thread, "Write", long, cx);
+    assert!(frames > 0, "STALE_MEASURE: the new ask is measured, not the old one's box");
+    let said = not_shown(cx);
+    assert_eq!(said.len(), 1, "STALE_DIFF: the Write drew the Edit's two rows: {said:?}");
 }
