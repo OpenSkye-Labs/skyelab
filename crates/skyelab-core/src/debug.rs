@@ -75,6 +75,8 @@ pub enum Kind {
     Frame,
     /// A folder watcher (live Changes): started, fell back, stopped.
     Watch,
+    /// An analytics event a debug build would have sent (never sent: debug builds have no network sink).
+    Analytics,
 }
 
 impl Kind {
@@ -86,6 +88,7 @@ impl Kind {
             Kind::Mcp => "mcp",
             Kind::Frame => "frame",
             Kind::Watch => "watch",
+            Kind::Analytics => "analytics",
         }
     }
 }

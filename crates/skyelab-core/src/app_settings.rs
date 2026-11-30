@@ -64,6 +64,8 @@ pub struct AppSettings {
     pub resume_after_restart: bool,
     /// The first-run onboarding was finished or skipped, so it never opens by itself again.
     pub onboarded: bool,
+    /// Opt-in product analytics: `None` until the user answers the one-time question, then their answer.
+    pub analytics: Option<bool>,
     /// Settings → Chat → Visual replies: where an agent's page may load scripts, styles and fonts from.
     pub visual_replies: VisualReplySettings,
     /// Dictation languages (normalized locales, [`same_locale`]) the user allowed to go to Apple's servers because
@@ -98,6 +100,7 @@ impl Default for AppSettings {
             keep_running_in_background: false,
             resume_after_restart: true,
             onboarded: false,
+            analytics: None,
             visual_replies: VisualReplySettings::default(),
             dictation_server_locales: Vec::new(),
             delegation: Default::default(),

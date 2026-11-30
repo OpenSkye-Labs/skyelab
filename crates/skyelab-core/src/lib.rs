@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub mod add_project;
+pub mod analytics;
 mod binding_edit;
 pub use binding_edit::BindingNote;
 mod app_settings;
@@ -521,6 +522,10 @@ fn check_account(a: &Account) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
+mod analytics_spool_test;
+#[cfg(test)]
+mod analytics_test;
 #[cfg(test)]
 mod binding_notes_test;
 #[cfg(test)]
