@@ -442,12 +442,32 @@ impl State {
         if self.capped || self.dirs.contains(d) {
             return;
         }
-        if self.dirs.len() >= cap || w.watch(d, RecursiveMode::NonRecursive).is_err() {
-            // Out of the cap or of the OS's watches (inotify's max_user_watches): stop adding.
+        if self.dirs.len() >= cap {
             self.fall_back(cap);
             return;
         }
+        if w.watch(d, RecursiveMode::NonRecursive).is_err() {
+            // Gone since listed: skip it. Otherwise out of the OS's watches (max_user_watches): stop adding.
+            if d.exists() {
+                self.fall_back(cap);
+            }
+            return;
+        }
         self.dirs.insert(d.to_owned());
+    }
+
+    /// Watches the folders under new folder `p`, again until a pass adds none: one made between a listing and its
+    /// parent's watch (`mkdir -p src/deep`) sends no event.
+    fn watch_tree(&mut self, w: &mut RecommendedWatcher, p: &Path, cap: usize) {
+        loop {
+            let before = self.dirs.len();
+            for d in walk(p, cap).0 {
+                self.watch_dir(w, &d, cap);
+            }
+            if self.capped || self.dirs.len() == before {
+                return;
+            }
+        }
     }
 
     /// Folder `gone` and everything watched under it went (deleted, moved away): their watches leave the count.
@@ -514,9 +534,7 @@ impl State {
                 if self.dirs.contains(p) {
                     self.forget_dirs(p, w);
                 }
-                for d in walk(p, cap).0 {
-                    self.watch_dir(w, &d, cap);
-                }
+                self.watch_tree(w, p, cap);
             }
         }
         if rebuild {
