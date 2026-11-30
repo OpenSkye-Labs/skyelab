@@ -151,3 +151,42 @@ fn moving_the_selection_moves_nothing_else(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!((all(vcx), list_bounds(vcx)), before, "a hover shifts no row");
 }
+
+#[gpui::test]
+fn wrapping_down_to_the_first_row_scrolls_back_to_the_top(cx: &mut TestAppContext) {
+    let rows = (0..30).map(|i| (format!("row {i}"), false)).collect();
+    let vcx = window(cx, vec![("Alpha", rows)]);
+    vcx.simulate_keystrokes("up"); // wraps to the last row: scrolled to the end
+    vcx.run_until_parked();
+    vcx.simulate_keystrokes("down"); // wraps to the first row
+    vcx.run_until_parked();
+    assert_eq!(fades(vcx), (false, true), "back at the top: only the bottom fades");
+    assert!(
+        vcx.debug_bounds("command-heading").is_some(),
+        "the heading above the first row shows again"
+    );
+}
+
+#[gpui::test]
+fn a_key_reveals_a_row_above_the_scroll_top_clear_of_the_fade(cx: &mut TestAppContext) {
+    let rows = (0..30).map(|i| (format!("row {i}"), false)).collect();
+    let vcx = window(cx, vec![("Alpha", rows)]);
+    // Row 0 is selected; the wheel takes the view to the end, so the rows near it are above the scroll top.
+    let list = list_bounds(vcx);
+    vcx.simulate_event(gpui::ScrollEvent {
+        // In the list's side padding, on no row: a pointer resting on a row would select it.
+        position: gpui::point(list.left() + px(3.), list.center().y),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-2000.))),
+        ..Default::default()
+    });
+    vcx.run_until_parked();
+    assert!(row(vcx, "row 3").is_none(), "precondition: scrolled past the first rows");
+    vcx.simulate_keystrokes("down down down"); // row 3, above the scroll top
+    vcx.run_until_parked();
+    let b = row(vcx, "row 3").expect("revealed");
+    let list = list_bounds(vcx);
+    assert!(
+        b.top() >= list.top() + px(24.) - px(0.01),
+        "clear of the top fade: {b:?} in {list:?}"
+    );
+}

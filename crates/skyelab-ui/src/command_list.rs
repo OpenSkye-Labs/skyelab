@@ -279,8 +279,11 @@ impl CommandListState {
             }
             Some(Scroll::Reveal) => {
                 if let Some(row) = self.selected_row() {
+                    let first = self.items.first().map(|&(_, r)| r);
                     // Clear of the fades, not only on screen: a highlighted row half under one reads as cut.
                     match self.reveal_by(row) {
+                        // The first item goes all the way up, its heading too.
+                        _ if Some(row) == first => self.list.scroll_to(ListOffset::default()),
                         Some(by) => self.list.scroll_by(by),
                         None => self.list.scroll_to_reveal_item(row),
                     }
