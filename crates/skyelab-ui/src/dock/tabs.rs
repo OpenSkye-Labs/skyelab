@@ -197,13 +197,12 @@ impl Tabs {
                 .child(toolbar)
         });
         let theme = cx.theme();
-        // Room after the tabs, which gives way before any tab shrinks (#104).
+        // Room after the tabs: what the tabs, capped at their own widths, leave (#104).
         let empty = div()
             .id("tab-bar-empty-space")
             .h_full()
             .flex_grow(1.)
-            .flex_basis(rems(4.))
-            .flex_shrink(100.)
+            .flex_basis(px(0.))
             .min_w_0();
         list.root(div().id("tab-bar"))
             .group("tab-bar")
@@ -274,6 +273,7 @@ impl Tabs {
         let theme = cx.theme();
         // The first tab meets the bar's start edge, so it drops that border.
         let start_border = if ix == 0 { px(0.) } else { px(1.) };
+        let chrome = TAB_PAD_X * 2. + start_border + px(1.);
         let (ring, border, hover_fg) = (theme.ring, theme.border, theme.tab_active_foreground);
         let group_ = group.clone();
         let focus = panel.focus_handle(cx);
@@ -294,8 +294,14 @@ impl Tabs {
             .flex_wrap()
             .gap_1()
             .items_center()
-            // Tabs shrink before the strip scrolls one out of sight, never below their floor (#104).
-            .min_w(natural.min(TAB_TITLE_FLOOR) + TAB_PAD_X * 2. + start_border + px(1.))
+            // Tabs shrink before the strip scrolls one out of sight, never below their floor (#104). They split a
+            // crowded strip evenly, each capped at its own width (a zero basis, an equal grow): a long title gives
+            // way, and a short one beside it stays whole.
+            .min_w(natural.min(TAB_TITLE_FLOOR) + chrome)
+            .max_w(natural + chrome)
+            .flex_basis(px(0.))
+            .flex_grow(100.)
+            .flex_shrink(1.)
             .h(TAB_H)
             .overflow_hidden()
             .text_sm()

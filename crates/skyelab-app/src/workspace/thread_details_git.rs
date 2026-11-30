@@ -4,7 +4,7 @@ use super::super::OpenThread;
 use super::super::thread::{ChildLink, ThreadView};
 use super::super::thread::{GitAction, ThreadViewEvent};
 use super::super::thread_worktree::{DiscardWorktree, OpenChanges, OpenWorktreeTerminal};
-use super::card::{chevron, row};
+use super::card::{branch_row, chevron, row};
 use super::{On, Page, is_running};
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
@@ -41,15 +41,14 @@ impl ThreadView {
         });
         let branch_row = match worktree_branch {
             // A worktree thread's branch is its own; it doesn't switch.
-            Some(branch) => row("details-branch", SkyeIcon::GitBranch, branch, theme)
+            Some(branch) => branch_row("details-branch", branch, theme)
                 .role(gpui::accesskit::Role::Group)
                 .children(sync)
                 .cursor_default(),
             None => {
                 let picker = self.branch_picker.clone();
-                row(
+                branch_row(
                     "details-branch",
-                    SkyeIcon::GitBranch,
                     self.branch_picker.read(cx).label(picks_base),
                     theme,
                 )

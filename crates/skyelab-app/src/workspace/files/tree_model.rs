@@ -202,17 +202,87 @@ pub fn find(rows: &[Row], start: usize, prefix: &str) -> Option<usize> {
         })
 }
 
-/// The first `cap` of `files` (`/` paths) holding every whitespace-separated term of `query`, ignoring case, in their
-/// order; `true` when more matched. Slow on a big list: call it off the UI thread.
+/// The first `cap` of `files` (`/` paths) holding every whitespace-separated term of `query`, ignoring case: those
+/// whose own name holds a term first (so a cut list keeps the real hits), each group in the list's order; `true`
+/// when more matched. Slow on a big list: call it off the UI thread.
 pub fn filter_paths(files: &[String], query: &str, cap: usize) -> (Vec<String>, bool) {
-    let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
-    let mut hits = files.iter().filter(|f| {
-        let f = f.to_lowercase();
-        terms.iter().all(|t| f.contains(t.as_str()))
-    });
+    let terms = terms(query);
+    let holds = |text: &str| {
+        let text = text.to_lowercase();
+        terms.iter().any(|t| text.contains(t.as_str()))
+    };
+    let (named, rest): (Vec<&String>, Vec<&String>) = files
+        .iter()
+        .filter(|f| {
+            let f = f.to_lowercase();
+            terms.iter().all(|t| f.contains(t.as_str()))
+        })
+        .partition(|f| holds(name_of(f)));
+    let mut hits = named.into_iter().chain(rest);
     let out: Vec<String> = hits.by_ref().take(cap).cloned().collect();
     let more = hits.next().is_some();
     (out, more)
+}
+
+/// The filter's terms: its words, lowercased.
+pub fn terms(query: &str) -> Vec<String> {
+    query.split_whitespace().map(str::to_lowercase).collect()
+}
+
+fn name_of(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// The folders a filter opens (#127): every folder above a hit whose own name holds a term; for a hit matched only
+/// through its folders, the ones above the deepest folder whose name holds a term, which stays closed over its
+/// files. A hit no single name explains (a typed `a/b`) has every folder open.
+pub fn filter_open(hits: &[String], terms: &[String]) -> HashSet<String> {
+    let holds = |text: &str| {
+        let text = text.to_lowercase();
+        terms.iter().any(|t| text.contains(t.as_str()))
+    };
+    let mut open = HashSet::new();
+    for hit in hits {
+        let parts: Vec<&str> = hit.split('/').collect();
+        let folders = parts.len() - 1;
+        let upto = if holds(parts[folders]) {
+            folders
+        } else {
+            parts[..folders]
+                .iter()
+                .rposition(|p| holds(p))
+                .unwrap_or(folders)
+        };
+        open.extend((1..=upto).map(|n| parts[..n].join("/")));
+    }
+    open
+}
+
+/// The byte ranges of `name` that hold a term, ignoring case, in order and merged.
+pub fn name_matches(name: &str, terms: &[String]) -> Vec<std::ops::Range<usize>> {
+    let mut found: Vec<std::ops::Range<usize>> = Vec::new();
+    for (at, _) in name.char_indices() {
+        for t in terms.iter().filter(|t| !t.is_empty()) {
+            // The term's length in `name`'s own characters, so a case change of another width can't split one.
+            let len = t.chars().count();
+            let end = name[at..]
+                .char_indices()
+                .nth(len)
+                .map_or(name.len(), |(i, _)| at + i);
+            if name[at..end].to_lowercase() == *t {
+                found.push(at..end);
+            }
+        }
+    }
+    found.sort_by_key(|r| r.start);
+    let mut merged: Vec<std::ops::Range<usize>> = Vec::new();
+    for r in found {
+        match merged.last_mut() {
+            Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+            _ => merged.push(r),
+        }
+    }
+    merged
 }
 
 /// A tree holding only `matches` and the folders on their way, every folder open, each folder sorted as

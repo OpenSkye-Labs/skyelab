@@ -57,7 +57,11 @@ impl Render for Host {
 }
 
 fn tab_widths(vcx: &mut VisualTestContext) -> Vec<(Pixels, Pixels)> {
-    (0..TABS.len())
+    widths(vcx, TABS.len())
+}
+
+fn widths(vcx: &mut VisualTestContext, n: usize) -> Vec<(Pixels, Pixels)> {
+    (0..n)
         .map(|ix| {
             let b = vcx
                 .debug_bounds(Box::leak(format!("dock-tab-{ix}").into_boxed_str()))
@@ -67,8 +71,12 @@ fn tab_widths(vcx: &mut VisualTestContext) -> Vec<(Pixels, Pixels)> {
         .collect()
 }
 
-#[gpui::test]
-fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppContext) {
+/// A window whose right dock holds `names` as tabs, `width` wide.
+fn strip<'a>(
+    cx: &'a mut TestAppContext,
+    names: &[&'static str],
+    width: Pixels,
+) -> (gpui::Entity<DockArea>, &'a mut VisualTestContext) {
     crate::button_test::setup(cx);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
@@ -88,7 +96,7 @@ fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppCo
         })
     };
     let center = tab("Center", vcx);
-    let panels: Vec<_> = TABS.iter().map(|n| tab(n, vcx)).collect();
+    let panels: Vec<_> = names.iter().map(|n| tab(n, vcx)).collect();
     area.update_in(vcx, |area, window, cx| {
         area.set_center(
             DockLayout::tabs().panel_view(panel_handle(center), cx),
@@ -99,12 +107,18 @@ fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppCo
             .into_iter()
             .fold(DockLayout::tabs(), |l, p| l.panel_view(panel_handle(p), cx));
         area.set_dock(DockPlacement::Right, layout, window, cx);
-        area.set_dock_size(DockPlacement::Right, px(600.), window, cx);
+        area.set_dock_size(DockPlacement::Right, width, window, cx);
         if !area.is_dock_open(DockPlacement::Right) {
             area.toggle_dock(DockPlacement::Right, window, cx);
         }
     });
     vcx.run_until_parked();
+    (area, vcx)
+}
+
+#[gpui::test]
+fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppContext) {
+    let (area, vcx) = strip(cx, &TABS, px(600.));
     let natural = tab_widths(vcx);
 
     // Narrower than the tools panel's 288 px (#83), as the issue's 1200×800 window is at the app's larger rem: too
@@ -133,6 +147,38 @@ fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppCo
             *w + px(0.5) >= floor,
             "UNDER_FLOOR: tab {} is {w:?}, its floor {floor:?}",
             TABS[ix]
+        );
+    }
+}
+
+/// #104 (T3's tabs keep their own width; a long title gives way, not its neighbours): a short tab beside a long one
+/// keeps its whole title when the strip is crowded.
+#[gpui::test]
+fn a_long_title_gives_way_before_a_short_tab_is_cut(cx: &mut TestAppContext) {
+    const NAMES: [&str; 4] = [
+        "+",
+        "Changes",
+        "a-long-terminal-title-that-runs-on-and-on",
+        "Side chat",
+    ];
+    let (area, vcx) = strip(cx, &NAMES, px(900.));
+    let natural = widths(vcx, NAMES.len());
+    area.update_in(vcx, |area, window, cx| {
+        area.set_dock_size(DockPlacement::Right, px(360.), window, cx)
+    });
+    vcx.run_until_parked();
+    let narrow = widths(vcx, NAMES.len());
+    assert!(
+        narrow[2].0 + px(1.) < natural[2].0,
+        "precondition: the long title is cut"
+    );
+    for ix in [1, 3] {
+        assert!(
+            narrow[ix].0 + px(0.5) >= natural[ix].0,
+            "SHORT_TAB_CUT: {} is {:?} of its {:?}",
+            NAMES[ix],
+            narrow[ix].0,
+            natural[ix].0
         );
     }
 }

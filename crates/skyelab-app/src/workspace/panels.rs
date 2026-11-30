@@ -56,6 +56,7 @@ mod sidebar;
 mod sidebar_a11y;
 mod sidebar_badges;
 mod sidebar_card;
+mod sidebar_meta;
 pub(super) mod sidebar_preview;
 mod sidebar_rows;
 mod sidebar_search;

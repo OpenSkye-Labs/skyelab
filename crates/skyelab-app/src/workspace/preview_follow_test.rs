@@ -126,3 +126,38 @@ fn unsaved_edits_still_ask(cx: &mut gpui::TestAppContext) {
         "a real conflict still asks"
     );
 }
+
+/// #122: a preview whose file was deleted says so and offers Close, not "changed on disk" and Reload.
+#[gpui::test]
+fn a_deleted_file_says_it_is_gone(cx: &mut gpui::TestAppContext) {
+    let (f, p, cx) = open(&lines(5, "old"), cx);
+    std::fs::remove_file(f.project.join("notes.txt")).expect("delete");
+    p.update(cx, |p, cx| p.disk_changed(cx));
+    cx.run_until_parked();
+    let names: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    assert!(
+        names.iter().any(|n| n == "This file was deleted."),
+        "NOT_GONE: {names:?}"
+    );
+    assert!(
+        names.iter().any(|n| n == "Close file"),
+        "NO_CLOSE: {names:?}"
+    );
+    assert!(
+        !names
+            .iter()
+            .any(|n| n == "Reload" || n.contains("changed on disk")),
+        "STILL_CHANGED: {names:?}"
+    );
+    crate::workspace::files::tree_filter_test::click(cx, "Close file");
+    assert!(
+        cx.update(|window, _| crate::ui::test_support::snapshots(window))
+            .iter()
+            .all(|s| s.label() != Some("Close file")),
+        "NOT_CLOSED: the deleted file's tab is still shown"
+    );
+}

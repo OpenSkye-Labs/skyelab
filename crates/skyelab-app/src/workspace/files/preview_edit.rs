@@ -27,6 +27,8 @@ pub(super) type Then = Box<dyn FnOnce(&mut PreviewPanel, &mut Window, &mut Conte
 pub(super) enum Banner {
     /// The file on disk no longer holds what was loaded.
     Changed,
+    /// The file is no longer on disk (#122).
+    Gone,
     Error(SharedString),
 }
 
@@ -212,12 +214,18 @@ impl PreviewPanel {
         let (root, path) = (self.root.clone(), self.path.clone());
         let checked = (root.clone(), path.clone());
         let read = cx.background_spawn(async move {
-            skyelab_core::files::changed_on_disk(&root, &path, &base)
-                .then(|| skyelab_core::files::read_preview(&root, &path).ok())
+            let changed = skyelab_core::files::changed_on_disk(&root, &path, &base);
+            // Missing as named, not through a link (a dangling link is gone too).
+            let gone = changed
+                && std::fs::symlink_metadata(root.join(&path))
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+            let read =
+                (changed && !gone).then(|| skyelab_core::files::read_preview(&root, &path).ok());
+            (read, gone)
         });
         let window = self.window;
         self.edit.checking = Some(cx.spawn(async move |this, cx| {
-            let changed = read.await;
+            let (changed, gone) = read.await;
             if let (Some(Some(Preview::Text(text))), Some(window)) = (&changed, window) {
                 let reloaded = cx.update_window(window, |_, window, cx| {
                     this.update(cx, |this, cx| {
@@ -241,9 +249,15 @@ impl PreviewPanel {
             }
             let _ = this.update(cx, |this, cx| {
                 this.edit.checking = None;
-                let banner = changed.is_some().then_some(Banner::Changed);
-                if matches!(this.edit.banner, None | Some(Banner::Changed))
-                    && this.edit.banner != banner
+                let banner = match (gone, changed.is_some()) {
+                    (true, _) => Some(Banner::Gone),
+                    (false, true) => Some(Banner::Changed),
+                    (false, false) => None,
+                };
+                if matches!(
+                    this.edit.banner,
+                    None | Some(Banner::Changed | Banner::Gone)
+                ) && this.edit.banner != banner
                 {
                     this.edit.banner = banner;
                     cx.notify();
@@ -315,8 +329,8 @@ impl PreviewPanel {
 
     /// The "Changed on disk" / save error line under the header.
     pub(super) fn banner(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        use crate::ui::ActiveTheme as _;
         use crate::ui::h_flex;
+        use crate::ui::{ActiveTheme as _, TestSupportExt as _};
         let banner = self.edit.banner.clone()?;
         let theme = cx.theme();
         let row = h_flex()
@@ -332,6 +346,32 @@ impl PreviewPanel {
         let text = |t: SharedString| gpui::div().min_w_0().flex_1().child(t);
         Some(match banner {
             Banner::Error(e) => row.child(text(e)).into_any_element(),
+            Banner::Gone => {
+                // A save never recreates a deleted file (saves write only existing files inside the folder), so
+                // unsaved edits get no Save here: copy them out before closing.
+                let note: SharedString = match self.edit.dirty {
+                    true => "This file was deleted. Copy your edits before you close it.".into(),
+                    false => "This file was deleted.".into(),
+                };
+                row.child(
+                    gpui::div()
+                        .id("preview-gone")
+                        .test_support()
+                        .role(gpui::accesskit::Role::Status)
+                        .aria_label(note.clone())
+                        .min_w_0()
+                        .flex_1()
+                        .child(note),
+                )
+                .child(
+                    Button::new("preview-close-gone")
+                        .outline()
+                        .xsmall()
+                        .label("Close file")
+                        .on_click(cx.listener(|this, _, window, cx| this.close_gone(window, cx))),
+                )
+                .into_any_element()
+            }
             Banner::Changed => row
                 .child(text(match self.edit.dirty {
                     true => {
@@ -362,6 +402,23 @@ impl PreviewPanel {
                 })
                 .into_any_element(),
         })
+    }
+
+    /// The deleted-file banner's Close: the preview beside the tree, or its tab, after the usual question about
+    /// unsaved edits.
+    fn close_gone(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_files_tab {
+            return self.close_in_place(window, cx);
+        }
+        // CloseTab closes the right panel's focused tab: this one.
+        window.focus(&self.focus, cx);
+        self.leave(
+            Box::new(|_, window, cx| {
+                crate::workspace::dispatch(Box::new(crate::workspace::layout::CloseTab), window, cx)
+            }),
+            window,
+            cx,
+        );
     }
 
     /// The editor goes back to the text last loaded or saved, the caret where it was.

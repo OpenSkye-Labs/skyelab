@@ -54,7 +54,7 @@ fn a_file_opened_from_the_tree_shows_beside_it(cx: &mut gpui::TestAppContext) {
     );
     assert_eq!(
         t.read_with(cx, |t, _| t.explorer_w),
-        px(256.),
+        px(224.),
         "DEFAULT_WIDTH"
     );
     let snaps = cx.update(|window, _| snapshots(window));
@@ -73,7 +73,7 @@ fn a_file_opened_from_the_tree_shows_beside_it(cx: &mut gpui::TestAppContext) {
 
     click(cx, "Resize file explorer");
     cx.simulate_keystrokes("left");
-    assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(272.), "KEY_LEFT");
+    assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(240.), "KEY_LEFT");
     cx.simulate_keystrokes("home");
     assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(160.), "KEY_HOME");
     cx.simulate_keystrokes("end");
@@ -141,4 +141,56 @@ fn a_clean_preview_closes_when_the_tree_follows_another_folder(cx: &mut gpui::Te
     t.update(cx, |t, cx| t.set_root(other, cx));
     cx.run_until_parked();
     assert_eq!(shown_file(&t, cx), None, "STALE_PREVIEW");
+}
+
+fn pane_widths(cx: &mut VisualTestContext) -> (gpui::Pixels, gpui::Pixels) {
+    let preview = cx
+        .debug_bounds("file-preview-pane")
+        .expect("the preview pane");
+    let tree = cx
+        .debug_bounds("file-tree-column")
+        .expect("the tree column");
+    (preview.size.width, tree.size.width)
+}
+
+/// #122 (T3's Files split): the preview is the wider pane at the default panel width, and on a narrower panel the
+/// tree gives way to its 160 px floor before the preview drops under 256 px.
+#[gpui::test]
+fn the_preview_keeps_a_readable_width_beside_the_tree(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, _thread, cx) = open_thread_with(&f, true, cx);
+    cx.dispatch_action(OpenFileTree);
+    let t = tree(&ws, cx);
+    open_readme(&t, cx);
+    let dock = |w: f32, cx: &mut VisualTestContext| {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.dock.update(cx, |d, cx| {
+                d.set_dock_size(DockPlacement::Right, px(w), window, cx)
+            })
+        });
+        cx.run_until_parked();
+    };
+
+    dock(560., cx);
+    let (preview, tree_w) = pane_widths(cx);
+    assert!(
+        preview > tree_w,
+        "TREE_WIDER: preview {preview:?}, tree {tree_w:?}"
+    );
+    assert!(preview >= px(300.), "PREVIEW_NARROW at 560: {preview:?}");
+
+    dock(440., cx);
+    let (preview, tree_w) = pane_widths(cx);
+    assert!(
+        preview >= px(255.5),
+        "PREVIEW_STARVED at 440: {preview:?} (tree {tree_w:?})"
+    );
+
+    dock(340., cx);
+    let (preview, tree_w) = pane_widths(cx);
+    assert!(
+        (tree_w - px(160.)).abs() < px(1.),
+        "TREE_NOT_AT_FLOOR at 340: {tree_w:?}"
+    );
+    assert!(preview >= px(160.), "PREVIEW_STARVED at 340: {preview:?}");
 }

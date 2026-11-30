@@ -9,7 +9,8 @@ and the search never follows a symlink. They aren't available while the window s
 - **Files**: the right panel's **Open a surface** → Files (<kbd>F</kbd>), or **Files** in the palette. A tab with
   the folder as a tree: folders first, then files, each sorted by name. Click a folder (or <kbd>→</kbd> /
   <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it beside the tree, in the same tab (the
-  tree stays on screen as a column on the right; drag the line between them, or focus it and press <kbd>←</kbd> /
+  tree stays on screen as a column on the right, 224 pt wide at first, narrowing to 160 pt so the file keeps at least
+  256 pt on a narrow panel; drag the line between them, or focus it and press <kbd>←</kbd> /
   <kbd>→</kbd>, to resize the column, and **Close preview** in the file's header returns to the tree alone; unsaved
   edits there ask first, as in the Preview tab). <kbd>↑</kbd> /
   <kbd>↓</kbd> move, and typing the start of a name jumps to it. The `.git` folder and files git ignores aren't
@@ -19,12 +20,13 @@ and the search never follows a symlink. They aren't available while the window s
   you scrolled, and follows the thread you show. A symlink shows as a link: it never opens as a folder, and opening
   one previews its target only when that is inside the folder.
   The header has **Refresh** (read the open folders again), a **Filter files** field and **Expand all** /
-  **Collapse all**. The filter shows only the files whose path holds every word you type (ignoring case), with their
-  folders open, at most 5,000 ("More matches. Refine the filter." when there are more); clear it to get the tree back
+  **Collapse all**. The filter shows only the files whose path holds every word you type (ignoring case), the matched
+  letters marked. Files whose own name matches show with their folders open; a folder that matches by its own name
+  shows closed, so its other files stay out of the way until you open it. At most 5,000 match, the name matches first ("More matches. Refine the filter." when there are more); clear it to get the tree back
   as it was. Expand all opens every folder as it is read, up to 500 folders, leaving closed a folder too big to list
   in full. A file shown in the Preview tab (from Go to File, Search or a link) is selected in the tree, its folders
   opened and the tree scrolled to it.
-  Right-click a row (or select it and press <kbd>⇧F10</kbd>) for **Open in preview**, **Copy path**, **Copy relative
+  Right-click a row (or select it and press <kbd>⇧F10</kbd>; the row is ringed while its menu is open) for **Open in preview**, **Copy path**, **Copy relative
   path**, **Reveal in Finder** (File Explorer on Windows, the file manager on Linux) and **Add to prompt**, which puts
   `@path` in the shown thread's composer, as picking the file from its <kbd>@</kbd> menu does. Dragging a row onto the
   composer does the same.
@@ -51,6 +53,6 @@ and the search never follows a symlink. They aren't available while the window s
   outside it is refused) and keep the file's permissions. When the file changes on disk (the agent or git wrote it)
   and the Preview holds no unsaved edits, it shows the new text by itself, the caret and the scroll where they were.
   With unsaved edits it keeps them and says so: **Reload** shows the file as it is now and drops your edits,
-  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). Images, binary files and files over 2 MB can't be edited.
+  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). When the file is deleted, it says **This file was deleted.** with **Close file**; a save never recreates it, so copy unsaved edits out first. Images, binary files and files over 2 MB can't be edited.
 
 File paths in the agent's replies open in the Preview tab too; see [What the timeline shows](user-guide-using-threads.md#what-the-timeline-shows).
