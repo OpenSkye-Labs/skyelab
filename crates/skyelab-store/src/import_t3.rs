@@ -23,6 +23,8 @@ pub struct T3Thread<'a> {
     /// Set: history only, labelled with the account it ran under.
     pub history_only: Option<&'a str>,
     pub archived_at: Option<i64>,
+    /// When it started in T3; `None`: its first event.
+    pub created_at: Option<i64>,
     pub updated_at: i64,
     /// `(kind, payload_json, at_ms)`, oldest first.
     pub events: &'a [(&'a str, String, i64)],
@@ -69,6 +71,7 @@ impl Store {
                     t3_id: Some(t.t3_id),
                     history_only: t.history_only,
                     archived_at: t.archived_at,
+                    created_at: t.created_at,
                     at: t.updated_at,
                     events: t.events,
                 },

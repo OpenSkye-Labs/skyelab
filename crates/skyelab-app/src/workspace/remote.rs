@@ -457,6 +457,13 @@ impl ThreadView {
         if text.trim().is_empty() {
             return Err("the prompt is empty".into());
         }
+        if let Some(why) = self
+            .thread
+            .as_ref()
+            .and_then(crate::workspace::thread::history_refusal)
+        {
+            return Err(why);
+        }
         let draft = self.prompt.read(cx).value().to_string();
         // Cleared so a refusal that sets the same message again (a rebound folder) still shows up as new.
         let error = self.error.take();

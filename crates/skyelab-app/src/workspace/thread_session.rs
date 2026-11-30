@@ -308,8 +308,17 @@ impl ThreadView {
         }
         // A fork or side chat has no session until its first send starts one (with its context prompt).
         self.read_only = self.thread.as_ref().is_none_or(|t| {
-            t.agent_session_id.is_none() && t.forked_from.is_none() && t.side_of.is_none()
+            t.history_only.is_some()
+                || t.agent_session_id.is_none() && t.forked_from.is_none() && t.side_of.is_none()
         });
+        // A history-only thread says why where the composer would be, as a refused resume does.
+        if let Some(why) = self
+            .thread
+            .as_ref()
+            .and_then(crate::workspace::thread::history_refusal)
+        {
+            self.resume_refused = Some(why.into());
+        }
         cx.notify();
     }
 

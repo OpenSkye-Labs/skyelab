@@ -46,6 +46,7 @@ mod gh_pages_render;
 mod html_card;
 mod image_viewer;
 mod import_sessions;
+pub(crate) mod import_t3;
 mod keymap_notice;
 mod keys;
 pub(crate) mod layout;
@@ -354,6 +355,8 @@ pub struct Workspace {
     /// The last import picker opened, for tests.
     #[cfg(test)]
     import_picker: Option<gpui::WeakEntity<import_sessions::ImportPicker>>,
+    #[cfg(test)]
+    t3: import_t3::Hooks,
 }
 
 impl Workspace {
@@ -544,6 +547,8 @@ impl Workspace {
             notices: Vec::new(),
             #[cfg(test)]
             import_picker: None,
+            #[cfg(test)]
+            t3: Default::default(),
         };
         this.watch_attention(window, cx);
         this.watch_remote(cx);
@@ -556,12 +561,6 @@ impl Workspace {
         this.register_window(window, cx);
         this.resume_recovered_on_start(window, cx);
         this
-    }
-}
-
-impl Focusable for Workspace {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
     }
 }
 

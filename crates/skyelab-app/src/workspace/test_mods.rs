@@ -165,6 +165,15 @@ mod import_refused_test;
 #[cfg(all(test, unix))]
 mod import_sessions_test;
 #[cfg(test)]
+mod import_t3_rig;
+#[cfg(test)]
+mod import_t3_write_test;
+// Unix: the fake agent is a shell script.
+#[cfg(all(test, unix))]
+mod import_t3_resume_test;
+#[cfg(all(test, unix))]
+mod import_t3_readonly_test;
+#[cfg(test)]
 mod layout_test;
 #[cfg(test)]
 mod dock_fit_test;

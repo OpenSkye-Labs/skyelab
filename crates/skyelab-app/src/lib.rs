@@ -182,6 +182,9 @@ pub fn run() {
         skyelab_terminal::init(cx);
         workspace::init(cx);
         workspace::folder_watch::init(cx);
+        // A T3 import's private copy that a crash left behind.
+        cx.background_spawn(async { workspace::import_t3::sweep_scratch() })
+            .detach();
         init_keys(skyelab_core::keymap::default_path(), cx);
         // The fake https remote's CA (`skyelab-git`'s `fake_https_remote` example), trusted by push and fetch only.
         #[cfg(debug_assertions)]

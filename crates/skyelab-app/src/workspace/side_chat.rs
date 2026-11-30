@@ -96,6 +96,9 @@ pub(super) fn create(
     parent: &Thread,
     title: &str,
 ) -> Result<Thread> {
+    if let Some(why) = crate::workspace::thread::history_refusal(parent) {
+        bail!(why);
+    }
     match config.resolve(&parent.cwd) {
         Some(a) if a.id == parent.account_id => {}
         _ => bail!(
@@ -145,6 +148,9 @@ impl ThreadView {
                 "Send a message first: a side chat starts from the thread's conversation.".into(),
             );
         };
+        if let Some(why) = crate::workspace::thread::history_refusal(row) {
+            return Some(why);
+        }
         match self.config.resolve(&self.cwd) {
             Some(a) if a.id == row.account_id => None,
             _ => Some(format!(

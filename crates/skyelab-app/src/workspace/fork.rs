@@ -130,6 +130,9 @@ impl Workspace {
             let mut s = lock(&store)?;
             let src = s.thread(id)?.context("the thread is gone")?;
             let project = s.project(src.project_id)?.context("its project is gone")?;
+            if let Some(why) = crate::workspace::thread::history_refusal(&src) {
+                bail!(why);
+            }
             let cwd = start_folder(&src, &project.path);
             match config.resolve(&cwd) {
                 Some(a) if a.id == src.account_id => {}

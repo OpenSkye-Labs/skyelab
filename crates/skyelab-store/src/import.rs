@@ -75,6 +75,7 @@ impl Store {
                 t3_id: None,
                 history_only: None,
                 archived_at: None,
+                created_at: None,
                 at,
                 events,
             },
@@ -94,6 +95,8 @@ pub(crate) struct Imported<'a> {
     /// Set: it can never be continued, and this says the account it ran under.
     pub history_only: Option<&'a str>,
     pub archived_at: Option<i64>,
+    /// When it started; `None`: its first event.
+    pub created_at: Option<i64>,
     /// Its last update.
     pub at: i64,
     /// `(kind, payload_json, at_ms)`, oldest first.
@@ -148,7 +151,11 @@ pub(crate) fn insert_imported(tx: &rusqlite::Transaction, t: &Imported) -> Resul
     }
     tx.execute(
         "UPDATE threads SET created_at = ?2 WHERE id = ?1",
-        params![id, t.events.first().map_or(t.at, |e| e.2)],
+        params![
+            id,
+            t.created_at
+                .unwrap_or_else(|| t.events.first().map_or(t.at, |e| e.2))
+        ],
     )?;
     let sql = format!("SELECT {THREAD_COLS} FROM threads WHERE id = ?1");
     Ok(Some(tx.query_row(&sql, [id], thread_from_row)?))

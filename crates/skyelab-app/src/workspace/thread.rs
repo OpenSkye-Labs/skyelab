@@ -44,6 +44,7 @@ pub(super) mod release;
 mod restart;
 #[path = "thread_resume.rs"]
 mod resume;
+pub(in crate::workspace) use resume::history_refusal;
 #[path = "thread_saves.rs"]
 mod saves;
 #[path = "thread_session.rs"]

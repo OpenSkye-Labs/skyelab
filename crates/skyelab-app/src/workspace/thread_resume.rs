@@ -20,6 +20,11 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) {
         self.error = None;
+        if let Some(why) = history_refusal(&thread) {
+            self.composer.attachments.extend(attachments); // kept with the unsent text
+            self.resume_refused = Some(why.into());
+            return cx.notify();
+        }
         if let Some(session) = thread.agent_session_id.as_deref()
             && lock(&self.backend.store)
                 .and_then(|s| s.session_busy_elsewhere(thread.id, session))
@@ -52,6 +57,17 @@ impl ThreadView {
         self.kill(cx);
         cx.notify();
     }
+}
+
+/// Why a thread imported as history only (from T3 Code, under another account, or with its session gone) can never be
+/// continued: not sent to, resumed, forked, handed off or side-chatted. `None` for every other thread.
+pub(in crate::workspace) fn history_refusal(t: &Thread) -> Option<String> {
+    t.history_only.as_ref().map(|ran_under| {
+        format!(
+            "Imported from T3 Code as history only: it ran under {ran_under}, so it can't be continued. Start a new \
+             thread to keep working."
+        )
+    })
 }
 
 /// Why a thread that ran under `account_id` can't continue under the folder's binding `now` (its session lives in
