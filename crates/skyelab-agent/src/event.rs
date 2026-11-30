@@ -122,11 +122,6 @@ pub enum Event {
     },
     /// The session `--resume` named doesn't exist any more (another config dir, or its history was deleted).
     SessionGone,
-    /// The file line finished Edit `tool_use_id` starts at ([`crate::timeline::cards::patch_start`]).
-    EditPlace {
-        tool_use_id: String,
-        line: u32,
-    },
     /// Any line we don't model, or that doesn't parse: the raw JSON, or the raw text as a JSON string.
     Unknown(Value),
 }
@@ -210,6 +205,10 @@ pub enum Block {
         content: Value,
         #[serde(default)]
         is_error: bool,
+        /// SkyeLab's: the file line a finished Edit starts at ([`crate::timeline::cards::patch_start`]). Older
+        /// readers skip the unknown field.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        edit_start: Option<u32>,
     },
     /// SkyeLab's mark on a message the turn cut off (Stop, a crash): its text is what had streamed by then.
     Partial,

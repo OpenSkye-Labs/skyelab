@@ -119,3 +119,23 @@ fn a_write_keeps_its_lines_from_one() {
         vec![(None, Some(1)), (None, Some(2))]
     );
 }
+
+/// The place rides on the stored result block: a reload (restart, a remote view) numbers the card again, and a reader
+/// that doesn't know a block field (an older SkyeLab, the phone app) still reads the row, as serde skips unknown
+/// fields. A new event kind instead would read as "an event this app can't read" there.
+#[test]
+fn the_place_survives_a_reload_and_older_readers_skip_it() {
+    let user = json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result",
+        "tool_use_id":"toolu_e","content":"ok"}]},"tool_use_result":edit_result(HUNK, false)});
+    let events = parse(&user.to_string(), &Sent::default(), &Asks::default());
+    assert_eq!(events.len(), 1, "one event, no extra kind: {events:?}");
+    let (kind, row) = Record::Agent(events[0].clone()).to_row();
+    assert!(row.contains("\"edit_start\":7"), "{row}");
+    let back = Record::from_row(kind, &row).expect("reads back");
+    assert_eq!(back, Record::Agent(events[0].clone()));
+    let newer = row.replace("\"edit_start\":7", "\"edit_start\":7,\"a_later_field\":1");
+    assert!(
+        Record::from_row(kind, &newer).is_ok(),
+        "an unknown block field is skipped"
+    );
+}

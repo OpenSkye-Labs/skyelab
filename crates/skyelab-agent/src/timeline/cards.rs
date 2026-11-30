@@ -211,20 +211,6 @@ pub fn patch_start(result: &serde_json::Value) -> Option<u32> {
     found.next().is_none().then_some(line)
 }
 
-/// Sets the place of call `id` (the newest with that id); its row's index when there is one.
-pub(super) fn place(items: &mut [super::Item], id: &str, line: u32) -> Option<usize> {
-    let (ix, tool) = items
-        .iter_mut()
-        .enumerate()
-        .rev()
-        .find_map(|(ix, i)| match i {
-            super::Item::Tool(t) if t.id == id => Some((ix, t)),
-            _ => None,
-        })?;
-    tool.edit_start = Some(line);
-    Some(ix)
-}
-
 /// `lines` (numbered from 1 within their snippet) moved to start at file line `start`, or unnumbered without one.
 pub fn renumber(lines: &mut [(Option<u32>, Option<u32>, LineKind, String)], start: Option<u32>) {
     for (old, new, ..) in lines {

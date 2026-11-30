@@ -140,6 +140,7 @@ pub fn nested(items: &mut [Item], parent: &str, content: &[Block]) -> Option<usi
                 tool_use_id,
                 content,
                 is_error,
+                ..
             } => {
                 if let Some(t) = s.tools.iter_mut().rev().find(|t| t.id == *tool_use_id) {
                     t.result = Some(result_text(content));

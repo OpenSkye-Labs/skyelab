@@ -146,6 +146,7 @@ fn a_turn_streams_as_claude_events_under_the_bound_codex_home() {
                     tool_use_id: "item_2".into(),
                     content: "README.md\n".into(),
                     is_error: false,
+                    edit_start: None,
                 }]
             },
             Event::Delta {

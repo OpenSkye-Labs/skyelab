@@ -165,23 +165,18 @@ pub(crate) fn parse(line: &str, pending: &Sent, open: &Asks) -> Vec<Event> {
     let mcp = matches!(event, Event::Init { .. })
         .then(|| claude_mcp(&v))
         .flatten();
-    let place = edit_place(&event, &v);
-    std::iter::once(event).chain(mcp).chain(place).collect()
+    place_edit(&mut event, &v);
+    std::iter::once(event).chain(mcp).collect()
 }
 
-/// Where a finished Edit sits in its file, from the result line answering it (one `tool_result` block, whose
-/// `tool_use_result` holds the patch).
-fn edit_place(event: &Event, v: &Value) -> Option<Event> {
-    let Event::User { content } = event else {
-        return None;
-    };
-    let [crate::Block::ToolResult { tool_use_id, .. }] = content.as_slice() else {
-        return None;
-    };
-    Some(Event::EditPlace {
-        tool_use_id: tool_use_id.clone(),
-        line: crate::timeline::cards::patch_start(&v["tool_use_result"])?,
-    })
+/// Where a finished Edit sits in its file, on the result block answering it (a line with one `tool_result` block,
+/// whose `tool_use_result` holds the patch).
+fn place_edit(event: &mut Event, v: &Value) {
+    if let Event::User { content } = event
+        && let [crate::Block::ToolResult { edit_start, .. }] = content.as_mut_slice()
+    {
+        *edit_start = crate::timeline::cards::patch_start(&v["tool_use_result"]);
+    }
 }
 
 /// One reading per window of a rate-limit line's `unifiedWindows` (Claude Code 2.1.331 reports utilization only

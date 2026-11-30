@@ -235,6 +235,7 @@ pub(super) fn completed(item: &Value, raw: &Value) -> Option<Event> {
                 content
             },
             is_error,
+            edit_start: None,
         }],
     })
 }

@@ -26,7 +26,7 @@ pub struct ToolItem {
     pub raw: Value,
     pub result: Option<String>,
     pub is_error: bool,
-    /// The file line a finished Edit starts at, when its result placed it ([`Event::EditPlace`]).
+    /// The file line a finished Edit starts at, when its result placed it (`Block::ToolResult::edit_start`).
     pub edit_start: Option<u32>,
 }
 
@@ -181,15 +181,13 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                 }
             }
         }
-        Record::Agent(Event::EditPlace { tool_use_id, line }) => {
-            first_changed = cards::place(items, tool_use_id, *line);
-        }
         Record::Agent(Event::User { content }) => {
             for block in content {
                 let Block::ToolResult {
                     tool_use_id,
                     content,
                     is_error,
+                    edit_start,
                 } = block
                 else {
                     continue;
@@ -207,6 +205,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                     Some((ix, tool)) => {
                         tool.result = Some(result_text(content));
                         tool.is_error = *is_error;
+                        tool.edit_start = *edit_start;
                         Some(ix)
                     }
                     None => subagent::result(items, tool_use_id, content, *is_error),

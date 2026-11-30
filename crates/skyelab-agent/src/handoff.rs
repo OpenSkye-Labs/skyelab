@@ -53,6 +53,7 @@ pub fn items(records: &[Record]) -> Vec<Item> {
                         tool_use_id,
                         content,
                         is_error,
+                        ..
                     } = b
                         && let Some((at, command)) = commands.remove(tool_use_id)
                     {
