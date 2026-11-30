@@ -489,3 +489,11 @@ mod skyelab_tool_link_test;
 mod child_asks_parent_test;
 #[cfg(test)]
 mod lineage_review_test;
+#[cfg(all(test, unix))]
+mod approval_command_once_test;
+#[cfg(all(test, unix))]
+mod pending_call_rows_test;
+#[cfg(all(test, unix))]
+mod undelivered_prompt_test;
+#[cfg(all(test, unix))]
+mod approval_command_cap_test;

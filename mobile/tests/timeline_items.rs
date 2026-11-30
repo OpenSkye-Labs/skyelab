@@ -62,6 +62,7 @@ fn turn() -> Vec<Record> {
                 tool_use_id: "b1".into(),
                 content: json!(format!("Exit code 1\n{long_output}")),
                 is_error: true,
+                edit_start: None,
             }],
         }),
         assistant(vec![tool(

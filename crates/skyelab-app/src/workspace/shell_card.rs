@@ -25,12 +25,9 @@ pub(super) fn render_bash<V: ItemsView>(
         .unwrap_or_else(|| tool.raw["command"].to_string());
     let status = exit_status(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
-    let waits = waits(this.items(), tool);
     let state = call_status(this.items(), tool, live);
     let (icon, color) = match (&tool.result, &status) {
-        (None, _) if waits => (SkyeIcon::Clock, ui::ink(theme, theme.warning)),
-        (None, _) if !live => (SkyeIcon::CircleAlert, theme.muted_foreground),
-        (None, _) => (SkyeIcon::LoaderCircle, theme.info),
+        (None, _) => open_icon(this.items(), tool, live, theme),
         (Some(_), Some(_)) => (SkyeIcon::CircleAlert, theme.danger),
         (Some(_), None) => (SkyeIcon::SquareTerminal, theme.muted_foreground),
     };
@@ -125,6 +122,45 @@ pub(super) fn waits(items: &[Item], tool: &ToolItem) -> bool {
     tool.result.is_none() && approval_of(items, tool).is_some_and(|a| a.decision.is_none())
 }
 
+/// The icon of a call with no result: a warning clock while its ask waits, a muted one while it is [`queued`], a
+/// spinner while it runs, an alert once its agent can't finish it.
+pub(super) fn open_icon(
+    items: &[Item],
+    tool: &ToolItem,
+    live: bool,
+    theme: &crate::ui::Theme,
+) -> (SkyeIcon, gpui::Hsla) {
+    if waits(items, tool) {
+        (SkyeIcon::Clock, ui::ink(theme, theme.warning))
+    } else if live && queued(items, tool) {
+        (SkyeIcon::Clock, theme.muted_foreground)
+    } else if live {
+        (SkyeIcon::LoaderCircle, theme.info)
+    } else {
+        (SkyeIcon::CircleAlert, theme.muted_foreground)
+    }
+}
+
+/// Whether call `tool` comes after a call of its turn that waits on an approval, with no result or ask of its own:
+/// Claude runs it only after that answer (and may ask for it in turn), so it hasn't started.
+pub(super) fn queued(items: &[Item], tool: &ToolItem) -> bool {
+    let Some(at) = items
+        .iter()
+        .position(|i| matches!(i, Item::Tool(t) if t.id == tool.id))
+    else {
+        return false;
+    };
+    let start = items[..at]
+        .iter()
+        .rposition(|i| matches!(i, Item::Prompt(_)))
+        .map_or(0, |p| p + 1);
+    tool.result.is_none()
+        && approval_of(items, tool).is_none()
+        && items[start..at]
+            .iter()
+            .any(|i| matches!(i, Item::Tool(t) if waits(items, t)))
+}
+
 /// Whether approval `a` may be for call `tool`: the same tool (or two shell tools) and the same input, or the same
 /// command (Codex's ask carries more fields than its call).
 fn same_call(a: &ApprovalItem, tool: &ToolItem) -> bool {
@@ -203,12 +239,13 @@ pub(super) fn ask_status(items: &[Item], tool: &ToolItem) -> Option<String> {
     }
 }
 
-/// What a call's row says after its name: its approval's state when it has one, else `running` / `interrupted`
-/// until it ends (`live`: its agent can still finish it), then nothing.
+/// What a call's row says after its name: its approval's state when it has one, else `queued` behind another's
+/// open approval, `running` / `interrupted` until it ends (`live`: its agent can still finish it), then nothing.
 pub(super) fn call_status(items: &[Item], tool: &ToolItem, live: bool) -> String {
     match ask_status(items, tool) {
         Some(s) => s,
         None if tool.result.is_some() => String::new(),
+        None if live && queued(items, tool) => "queued".into(),
         None if live => "running".into(),
         None => "interrupted".into(),
     }

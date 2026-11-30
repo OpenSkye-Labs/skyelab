@@ -12,6 +12,7 @@ fn tool(name: &str, result: Option<&str>, is_error: bool) -> ToolItem {
         raw,
         result: result.map(Into::into),
         is_error,
+        edit_start: None,
     }
 }
 

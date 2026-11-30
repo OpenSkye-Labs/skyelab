@@ -32,6 +32,7 @@ fn result(id: &str, text: &str) -> Block {
         tool_use_id: id.into(),
         content: json!(text),
         is_error: false,
+        edit_start: None,
     }
 }
 
@@ -160,6 +161,7 @@ fn a_task_call_without_task_lines_ends_with_its_result() {
                 tool_use_id: "T".into(),
                 content: json!([{"type":"text","text":"no bug"}]),
                 is_error: true,
+                edit_start: None,
             }],
         }),
     );

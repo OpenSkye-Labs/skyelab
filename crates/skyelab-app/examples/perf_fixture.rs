@@ -131,6 +131,7 @@ fn result(id: &str, content: impl Into<String>) -> Record {
             tool_use_id: id.into(),
             content: json!(content.into()),
             is_error: false,
+            edit_start: None,
         }],
     })
 }

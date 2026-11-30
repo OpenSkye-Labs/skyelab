@@ -50,16 +50,42 @@ pub fn questions(input: &serde_json::Value) -> Vec<Question> {
 /// The verb a finished turn's divider starts with. The agent crate marks a turn the user stopped with the error text
 /// `interrupted` (both agents end it as an error), so it reads as stopped, not failed.
 pub fn done_verb(is_error: bool, error: Option<&str>) -> &'static str {
-    match (is_error, error.map(str::trim)) {
+    match (is_error, is_stop(is_error, error)) {
         (false, _) => "Worked for",
-        (true, Some("interrupted")) => "Stopped after",
-        (true, _) => "Failed after",
+        (true, true) => "Stopped after",
+        (true, false) => "Failed after",
     }
+}
+
+/// Whether a turn ended because the user stopped it (see [`done_verb`]).
+pub fn is_stop(is_error: bool, error: Option<&str>) -> bool {
+    is_error && error.map(str::trim) == Some("interrupted")
+}
+
+/// Whether prompt row `ix` never reached Claude's session: its turn was stopped before the agent answered anything
+/// (Claude Code drops such a prompt). A steer sent meanwhile is not an answer.
+pub fn undelivered(items: &[super::Item], ix: usize) -> bool {
+    use super::Item;
+    if !matches!(items.get(ix), Some(Item::Prompt(_))) {
+        return false;
+    }
+    for item in items.iter().skip(ix + 1) {
+        match item {
+            Item::Done {
+                is_error, error, ..
+            } => return is_stop(*is_error, error.as_deref()),
+            Item::Steer(_) | Item::Notice { .. } | Item::Output { .. } | Item::Limit { .. } => {}
+            _ => return false,
+        }
+    }
+    false
 }
 
 /// The turn divider's text: "Worked for 4.2s · 12.3k in · 175 out · $0.0421".
 /// A turn that recorded nothing (an imported session's) reads "Worked", not "Worked for 0.0s".
 pub fn divider_text(verb: &str, secs: f64, usage: Option<Usage>, cost: f64) -> String {
+    // Claude ends an interrupted turn with every count at 0, even after a long reply: that reports nothing.
+    let usage = usage.filter(|u| u.input > 0 || u.output > 0);
     if secs <= 0.0 && usage.is_none() && cost <= 0.0 {
         return verb
             .trim_end_matches(" for")
@@ -165,18 +191,85 @@ pub fn edit_start(file: &str, old: &str) -> Option<u32> {
     u32::try_from(file[..at].matches('\n').count() + 1).ok()
 }
 
+/// Where a finished Edit's snippet starts in its file, from Claude Code's Edit result (`tool_use_result`): its
+/// `oldString` found once in one hunk's old side of `structuredPatch` ([`edit_start`] there), shifted by that hunk's
+/// `oldStart`. A snippet longer than its hunk (Claude pads it with more unchanged lines than the patch's context) is
+/// lined up by its first change, once the hunk's context above that change matches the snippet's own lines. `None`
+/// for a replace-all, another tool's result, a snippet found twice, or one nothing places.
+pub fn patch_start(result: &serde_json::Value) -> Option<u32> {
+    let old = result["oldString"].as_str()?;
+    if result["replaceAll"] == true {
+        return None;
+    }
+    let hunks: Vec<(u32, Vec<&str>)> = result["structuredPatch"]
+        .as_array()?
+        .iter()
+        .map(|h| {
+            let start = u32::try_from(h["oldStart"].as_u64()?).ok()?;
+            Some((
+                start,
+                h["lines"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|l| l.as_str())
+                    .collect(),
+            ))
+        })
+        .collect::<Option<_>>()?;
+    let mut whole = Vec::new();
+    for (start, lines) in &hunks {
+        let side: String = lines
+            .iter()
+            .filter_map(|l| l.strip_prefix([' ', '-']))
+            .flat_map(|l| [l, "\n"])
+            .collect();
+        if side.contains(old) {
+            whole.push(start.checked_add(edit_start(&side, old)?)?.checked_sub(1)?);
+        }
+    }
+    match whole[..] {
+        [line] => return Some(line),
+        [] => {}
+        _ => return None,
+    }
+    // Longer than its hunk: the first hunk holds the snippet's first change, after `lead` lines of context.
+    let (start, lines) = hunks.first()?;
+    let lead = lines.iter().take_while(|l| l.starts_with(' ')).count();
+    let new = result["newString"].as_str()?;
+    let same = line_diff(old, new)
+        .iter()
+        .take_while(|l| l.2 == LineKind::Context)
+        .count();
+    let mine: Vec<&str> = old.lines().collect();
+    let k = lead.min(same);
+    let above = lines[lead - k..lead].iter().map(|l| &l[1..]);
+    let removed = lines.get(lead).and_then(|l| l.strip_prefix('-'));
+    let fits = above.eq(mine[same - k..same].iter().copied())
+        && removed.is_none_or(|r| mine.get(same) == Some(&r));
+    let change = start.checked_add(u32::try_from(lead).ok()?)?;
+    fits.then(|| change.checked_sub(u32::try_from(same).ok()?))?
+        .filter(|&s| s > 0)
+}
+
 /// `lines` (numbered from 1 within their snippet) moved to start at file line `start`, or unnumbered without one.
 pub fn renumber(lines: &mut [(Option<u32>, Option<u32>, LineKind, String)], start: Option<u32>) {
     for (old, new, ..) in lines {
         for n in [old, new] {
-            *n = start.and_then(|s| n.map(|n| n + s - 1));
+            // A place from the agent or a stored row may be huge: no numbers rather than an overflow.
+            *n = start.and_then(|s| n.and_then(|n| n.checked_add(s)?.checked_sub(1)));
         }
     }
 }
 
 /// An Edit / Write / MultiEdit's lines: each edit's diff in turn, or every written line added.
+/// An Edit counts from where its result placed it ([`patch_start`]); one with no place, or a MultiEdit, shows no
+/// numbers rather than ones counted inside the snippet. A Write's lines are the new file's.
 pub fn edit_lines(tool: &super::ToolItem) -> Vec<(Option<u32>, Option<u32>, LineKind, String)> {
-    input_lines(&tool.name, &tool.raw, DIFF_LINES)
+    let mut lines = input_lines(&tool.name, &tool.raw, DIFF_LINES);
+    if tool.name != "Write" {
+        renumber(&mut lines, tool.edit_start.filter(|_| tool.name == "Edit"));
+    }
+    lines
 }
 
 /// [`edit_lines`] from a tool's name and input; a Write gives at most `limit + 1` lines.

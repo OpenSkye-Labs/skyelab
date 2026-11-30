@@ -82,6 +82,7 @@ fn a_codex_start_result_links_its_child() {
         raw: start,
         result: Some(r#"{"content":[{"type":"text","text":"{\"thread_id\":7}"}]}"#.into()),
         is_error: false,
+        edit_start: None,
     };
     let row = super::skyelab_tools::row(&tool, true, |id| (id == 7).then(|| "child".into()))
         .expect("ours");

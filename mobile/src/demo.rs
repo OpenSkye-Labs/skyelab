@@ -23,6 +23,7 @@ fn result(id: &str, content: serde_json::Value, is_error: bool) -> Record {
             tool_use_id: id.into(),
             content,
             is_error,
+            edit_start: None,
         }],
     })
 }

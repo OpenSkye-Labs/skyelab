@@ -26,6 +26,8 @@ pub struct ToolItem {
     pub raw: Value,
     pub result: Option<String>,
     pub is_error: bool,
+    /// The file line a finished Edit starts at, when its result placed it (`Block::ToolResult::edit_start`).
+    pub edit_start: Option<u32>,
 }
 
 /// A tool call the agent asked permission for.
@@ -168,6 +170,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                             raw: input.clone(),
                             result: None,
                             is_error: false,
+                            edit_start: None,
                         }));
                         None
                     }
@@ -184,6 +187,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                     tool_use_id,
                     content,
                     is_error,
+                    edit_start,
                 } = block
                 else {
                     continue;
@@ -201,6 +205,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                     Some((ix, tool)) => {
                         tool.result = Some(result_text(content));
                         tool.is_error = *is_error;
+                        tool.edit_start = *edit_start;
                         Some(ix)
                     }
                     None => subagent::result(items, tool_use_id, content, *is_error),

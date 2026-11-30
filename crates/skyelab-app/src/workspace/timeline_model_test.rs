@@ -145,6 +145,7 @@ fn todo_writes_in_one_turn_update_one_row_and_a_new_turn_starts_another() {
                 tool_use_id: "t2".into(),
                 content: json!("ok"),
                 is_error: false,
+                edit_start: None,
             }],
         }),
     );

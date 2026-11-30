@@ -460,3 +460,7 @@ mod real_claude_test;
 
 mod session_answers;
 mod session_control;
+
+#[cfg(test)]
+#[path = "edit_place_test.rs"]
+mod edit_place_test;

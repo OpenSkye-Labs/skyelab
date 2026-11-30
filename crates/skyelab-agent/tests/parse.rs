@@ -36,7 +36,8 @@ fn parses_fixture() {
             content: vec![Block::ToolResult {
                 tool_use_id: "toolu_1".into(),
                 content: json!("a.txt\nb.txt"),
-                is_error: false
+                is_error: false,
+                edit_start: None,
             }]
         }
     );

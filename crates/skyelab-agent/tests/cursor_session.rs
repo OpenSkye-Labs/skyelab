@@ -140,6 +140,7 @@ fn cursor_turn_streams_init_thinking_tools_text_and_result() {
                     tool_use_id: "call_1".into(),
                     content: serde_json::json!({ "stdout": "README.md\n", "exitCode": 0 }),
                     is_error: false,
+                    edit_start: None,
                 }],
             },
             Event::Delta {

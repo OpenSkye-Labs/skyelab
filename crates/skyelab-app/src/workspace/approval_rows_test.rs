@@ -28,6 +28,7 @@ fn call(raw: Value) -> ToolItem {
         raw,
         result: None,
         is_error: false,
+        edit_start: None,
     }
 }
 

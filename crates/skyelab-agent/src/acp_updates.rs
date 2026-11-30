@@ -219,6 +219,7 @@ fn handle_tool_call(
                     tool_use_id: id.clone(),
                     content,
                     is_error: status == "failed",
+                    edit_start: None,
                 }],
             });
             // The plan is written: shown as a plan card, as Claude's ExitPlanMode is (never read back from disk).
@@ -306,6 +307,7 @@ fn handle_plan(update: &Value, buf: &mut TurnBuffers) -> Vec<Event> {
             tool_use_id: id,
             content: Value::String(String::new()),
             is_error: false,
+            edit_start: None,
         }],
     });
     events

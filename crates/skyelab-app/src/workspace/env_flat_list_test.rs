@@ -161,6 +161,7 @@ fn a_dropped_image_reads_not_kept_remotely(cx: &mut TestAppContext) {
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png}}
             ]),
             is_error: false,
+            edit_start: None,
         }],
     });
     for record in [call, result] {
