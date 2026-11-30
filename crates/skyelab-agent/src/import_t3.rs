@@ -1,7 +1,7 @@
 //! T3 Code's projects and threads, read from its own state dir so they can become SkyeLab projects and threads.
 //!
 //! Read only, and T3's folder is left as it was: while T3 runs (its `-wal` and `-shm` exist) the live database is
-//! opened `mode=ro` (never `immutable`, which would miss the WAL); once T3 has quit, a `mode=ro` open would leave new
+//! opened read-only (`SQLITE_OPEN_READ_ONLY`; never `immutable`, which would miss the WAL); once T3 has quit, a `mode=ro` open would leave new
 //! `-wal`/`-shm` files behind, so the database (and a `-wal` a crash left) is copied into a private scratch dir and
 //! the copy is read, then deleted. T3's schema is its own and changes: tables and columns are probed first, an
 //! unknown shape is refused, and rows that don't decode are skipped and counted.
@@ -149,11 +149,9 @@ pub fn read(state: &Path, scratch: &Path) -> Result<Snapshot> {
         bail!("T3 Code is busy writing its data. Try again in a moment.");
     }
     let mut snap = if wal.exists() && sidecar(&db, "-shm").exists() {
-        let conn = Connection::open_with_flags(
-            format!("file:{}?mode=ro", uri_path(&db)),
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
-        )
-        .context("opening T3 Code's data")?;
+        // A plain path, never a hand-built `file:` URI: a Windows path (`\\?\C:\…`) isn't one.
+        let conn = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .context("opening T3 Code's data")?;
         read_conn(&conn)?
     } else {
         let copy = copy_db(&db, scratch)?;
@@ -172,25 +170,6 @@ fn sidecar(db: &Path, suffix: &str) -> PathBuf {
     let mut s = db.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
-}
-
-/// SQLite's URI form of a path: `%`, `?` and `#` escaped, `\` as `/`.
-fn uri_path(p: &Path) -> String {
-    let s = p.to_string_lossy().replace('\\', "/");
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '%' => out.push_str("%25"),
-            '?' => out.push_str("%3f"),
-            '#' => out.push_str("%23"),
-            c => out.push(c),
-        }
-    }
-    if out.starts_with('/') {
-        out
-    } else {
-        format!("/{out}")
-    }
 }
 
 /// T3 is copying its v1 database into v2 (`.v2-import-<pid>-…` dirs).

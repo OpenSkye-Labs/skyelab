@@ -153,7 +153,10 @@ pub fn legacy_thread(
 pub fn claude_session(dir: &Path, cwd: &Path, id: &str) {
     let folder = dir
         .join("projects")
-        .join(skyelab_agent::import::claude_dir_name(cwd));
+        // Claude Code keys the folder by its plain path, never Windows' `\\?\` form.
+        .join(skyelab_agent::import::claude_dir_name(
+            &skyelab_core::files::without_verbatim(cwd),
+        ));
     std::fs::create_dir_all(&folder).expect("projects dir");
     std::fs::write(folder.join(format!("{id}.jsonl")), "{}\n").expect("session file");
 }

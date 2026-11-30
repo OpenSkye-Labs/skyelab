@@ -157,7 +157,7 @@ Each entry is dated; newest at the bottom.
 - **Importing from T3 Code.** SkyeLab reads T3 Code's `statev2.sqlite` (in `$T3CODE_HOME/userdata`, else
   `~/.t3/userdata`) and its `settings.json` provider instances (driver and `homePath` only; never env values or
   tokens). It never writes T3's files: while T3 runs (`-wal` and `-shm` exist) the live database is opened
-  `mode=ro` (never `immutable`, which would miss the WAL); once T3 has quit, a `mode=ro` open would leave new `-wal`
+  read-only (`SQLITE_OPEN_READ_ONLY`; never `immutable`, which would miss the WAL); once T3 has quit, a `mode=ro` open would leave new `-wal`
   and `-shm` files in T3's folder (seen on SQLite 3.54.1), so the database and a crash's `-wal` are copied into a
   private dir (0700, files 0600) under SkyeLab's data dir, read, and deleted; a crashed import's copy is swept at the
   next start. Tables and columns are probed; an unknown shape is refused. A folder's suggested account is the one whose
