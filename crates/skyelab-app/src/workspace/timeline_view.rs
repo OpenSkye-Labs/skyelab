@@ -49,6 +49,7 @@ impl Render for TimelineView {
         });
         super::timeline_list::settle_rows_above(&rows);
         let thread = self.thread.clone();
+        let probe = rows.clone();
         div()
             .size_full()
             .relative()
@@ -71,6 +72,11 @@ impl Render for TimelineView {
                 .flex_1()
                 .py_3(),
             )
+            // After the list's layout: where it drew this frame, as a `scroll` trace event (scripts/perf.sh).
+            .child(gpui::canvas(
+                move |_, _, _| super::timeline_list::trace_scroll(&probe),
+                |_, _, _, _| {},
+            ))
             .children(minimap)
             .into_any_element()
     }
