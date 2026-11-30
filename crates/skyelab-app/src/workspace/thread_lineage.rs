@@ -134,11 +134,15 @@ pub(super) fn copy_link(
     let Some((id, title)) = c.thread.as_ref().map(|t| (t.id, t.title.clone())) else {
         return;
     };
-    // Only once it stopped: the rows are walked on a running child's every change otherwise.
-    let end = (!is_running(c.live_status()))
+    // This runs on every notify of an open view (each streamed delta of its parent too), so a stopped child's rows
+    // are walked only when its link still says running or has no cost yet; otherwise the link's own end stands.
+    let link = parent.read(cx).children.iter().find(|l| l.id == id);
+    let stale = link.is_none_or(|l| is_running(l.status) || l.cost_usd.is_none());
+    let kept_end = link.is_some_and(|l| l.ended_ms.is_some());
+    let end = (stale && !is_running(c.live_status()))
         .then(|| view_end(c))
         .flatten();
-    let finished = end.is_some_and(|(at, _)| at.is_some());
+    let finished = end.map_or(kept_end, |(at, _)| at.is_some());
     let (status, ask) = (
         child_status(
             c.row_status(),
