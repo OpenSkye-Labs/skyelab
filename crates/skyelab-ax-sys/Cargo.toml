@@ -17,7 +17,7 @@ objc2-foundation = { workspace = true, features = ["NSArray", "NSGeometry", "NSS
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-app-kit = { workspace = true, features = ["NSApplication", "NSEvent", "NSGraphics", "NSPanel", "NSResponder", "NSView", "NSWindow"] }
-objc2-foundation = { workspace = true, features = ["NSArray", "NSGeometry", "NSString"] }
+objc2-foundation = { workspace = true, features = ["NSArray", "NSDate", "NSGeometry", "NSRunLoop", "NSString"] }
 
 [[test]]
 name = "hit_test"

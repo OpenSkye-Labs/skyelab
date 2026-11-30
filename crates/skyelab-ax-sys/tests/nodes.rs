@@ -234,6 +234,10 @@ mod macos {
         // On screen, as the app's windows are: AppKit maps the press back into a window it knows (CI's runner
         // returned an off-screen window's event in screen coordinates).
         window.orderFrontRegardless();
+        // The window server places a window asynchronously; the app's windows are long settled when a client asks,
+        // so let this one settle before its frame is read (CI's runner mapped the press against an older frame).
+        objc2_foundation::NSRunLoop::currentRunLoop()
+            .runUntilDate(&objc2_foundation::NSDate::dateWithTimeIntervalSinceNow(0.5));
         WINDOW.with(|w| *w.borrow_mut() = Some(Retained::into_super(window.clone())));
         set(
             "file, level 1",
@@ -247,8 +251,7 @@ mod macos {
         // RightMouseDown is 3, RightMouseUp 4; button 1 is the right one (GPUI reads the button number).
         let kinds: Vec<(usize, isize)> = sent.iter().map(|(k, b, _)| (*k, *b)).collect();
         assert_eq!(kinds, [(3, 1), (4, 1), (3, 1), (4, 1)], "{sent:?}");
-        // Where it lands is only known when AppKit maps the press back into the window: a GUI session does (the
-        // live check opened the row's menu), CI's macOS runner hands back a windowless event in screen coordinates.
+        // A press AppKit hands back without a window (no window session) has no place in it to check.
         let placed: Vec<NSPoint> = sent.iter().filter_map(|(_, _, at)| *at).collect();
         if placed.is_empty() {
             eprintln!(
