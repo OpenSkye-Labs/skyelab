@@ -270,7 +270,7 @@ fn mode(s: &AppearanceSettings, system: ThemeMode) -> ThemeMode {
     }
 }
 
-/// Puts the chosen family, accent and sizes into our theme and gpui-component's, in the mode to show.
+/// Puts the chosen family, accent and sizes into our theme, in the mode to show.
 pub fn apply(cx: &mut App) {
     let system = cx.window_appearance().into();
     show(mode(&get(cx), system), cx);
@@ -310,11 +310,6 @@ fn show(m: ThemeMode, cx: &mut App) {
         on_show(f, cx);
     }
     cx.set_global(theme);
-    super::theme_bridge::write(
-        [adjusted(f.key, &s, false), adjusted(f.key, &s, true)],
-        dark,
-        cx,
-    );
     cx.refresh_windows();
 }
 

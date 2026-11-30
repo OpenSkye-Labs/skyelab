@@ -218,10 +218,13 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
 
             let arg_end = balanced_paren_arg_end(masked, scan);
             let body = masked[scan..arg_end.saturating_sub(1)].trim();
-            // A propagation guard, or a press that only focuses a region (`this.focus.focus(..)`), is not a control.
+            // A propagation guard, a press that only focuses a region (`this.focus.focus(..)`), or the client frame's
+            // edge starting the compositor's own window resize, is not a control.
             let dots = body.matches('.').count();
             if (body.contains("stop_propagation") && dots <= 2)
                 || (body.contains(".focus(") && dots <= 3)
+                || (rel == "skyelab-ui/src/window_border.rs"
+                    && body.contains("start_window_resize"))
             {
                 continue;
             }

@@ -16,6 +16,18 @@ mod dialog_focus_test;
 mod window_root_keys_test;
 #[cfg(test)]
 mod window_border_test;
+
+#[cfg(test)]
+mod window_border_rules_test;
+
+#[cfg(test)]
+mod focus_trap_test;
+
+#[cfg(test)]
+mod window_root_rtl_test;
+
+#[cfg(test)]
+mod assets_own_test;
 #[cfg(test)]
 mod dialog_look_test;
 #[cfg(test)]
@@ -35,11 +47,7 @@ mod icon_layout_test;
 #[cfg(test)]
 mod keystroke_spelling_test;
 #[cfg(test)]
-mod browser_terminal_boundary_test;
-#[cfg(test)]
 mod kit_boundaries_test;
-#[cfg(test)]
-mod kit_boundary_test;
 #[cfg(test)]
 mod menu_keys_test;
 #[cfg(test)]

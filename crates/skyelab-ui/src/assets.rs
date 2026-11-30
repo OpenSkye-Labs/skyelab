@@ -1,4 +1,4 @@
-use super::{SkyeIcon, icons, provider_logo};
+use super::{icons, provider_logo};
 use gpui::{Hsla, Pixels};
 
 const BRAND_MARK: &str = "icons/skyelab-mark.svg";
@@ -24,42 +24,29 @@ fn brand_svg(path: &'static str, size: Pixels, color: Hsla) -> gpui::Svg {
         .text_color(color)
 }
 
-/// SkyeLab artwork plus the assets used by gpui-component controls.
+/// SkyeLab's artwork: the brand marks, our icons and the provider logos. Nothing else is served.
 pub struct AppAssets;
 
 impl gpui::AssetSource for AppAssets {
     fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        let native_icon = match path {
-            "icons/maximize.svg" => Some(SkyeIcon::Expand),
-            "icons/minimize.svg" => Some(SkyeIcon::Collapse),
-            _ => None,
+        let bytes = match path {
+            BRAND_MARK => Some(include_bytes!("../icons/mark.svg").as_slice()),
+            PEEK_MARK => Some(include_bytes!("../icons/peek.svg").as_slice()),
+            _ => icons::bytes(path).or_else(|| provider_logo::bytes(path)),
         };
-        let resolved = native_icon.map(SkyeIcon::path);
-        let path = resolved.as_deref().unwrap_or(path);
-        let bytes: &'static [u8] = match path {
-            BRAND_MARK => include_bytes!("../icons/mark.svg"),
-            PEEK_MARK => include_bytes!("../icons/peek.svg"),
-            _ => match icons::bytes(path).or_else(|| provider_logo::bytes(path)) {
-                Some(bytes) => bytes,
-                None => return gpui_kit_assets::Assets.load(path),
-            },
-        };
-        Ok(Some(std::borrow::Cow::Borrowed(bytes)))
+        Ok(bytes.map(std::borrow::Cow::Borrowed))
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
-        let mut paths = gpui_kit_assets::Assets.list(path)?;
-        paths.extend(
-            icons::PATHS
-                .iter()
-                .chain(provider_logo::PATHS)
-                .copied()
-                .chain([BRAND_MARK, PEEK_MARK])
-                .filter(|asset| asset.starts_with(path))
-                .map(gpui::SharedString::from),
-        );
+        let mut paths: Vec<gpui::SharedString> = icons::PATHS
+            .iter()
+            .chain(provider_logo::PATHS)
+            .copied()
+            .chain([BRAND_MARK, PEEK_MARK])
+            .filter(|asset| asset.starts_with(path))
+            .map(gpui::SharedString::from)
+            .collect();
         paths.sort();
-        paths.dedup();
         Ok(paths)
     }
 }

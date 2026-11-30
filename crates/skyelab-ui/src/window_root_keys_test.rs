@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8j (.agent/plans/2026-11-30-own-ui-kit-window-root.md), criteria 2 and 3: our window root walks
-//! the tab stops on Tab and Shift-Tab, also while nothing in the window is focused, as gpui-base's `Root` did.
+//! the tab stops on Tab and Shift-Tab, also while nothing in the window is focused, as the old kit's `Root` did.
 
 use crate as ui;
 use gpui::{

@@ -1,18 +1,31 @@
-//! Every SkyeLab window's root view: the window's content, then the layers our kit draws over it (dialogs; later menus
-//! and toasts). Until gpui-component's `Root` goes (.agent/plans/2026-11-27-own-ui-kit.md, stage 8) it sits inside it.
+//! Every SkyeLab window's root view: the window frame, Tab and Shift-Tab, then the window's content and the layers
+//! our kit draws over it (dialogs, the selection).
 
 use super::ActiveTheme as _;
 use super::dialog_layer::DialogLayer;
-use super::selection;
+use super::{focus_trap, selection, window_border};
 use gpui::{
-    AnyView, AppContext as _, Context, Entity, IntoElement, Render, Styled as _, Window, div,
-    prelude::*,
+    Action, AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, KeyBinding,
+    Render, Styled as _, Subscription, Window, actions, div, prelude::*,
 };
+
+actions!(skyelab_root, [Tab, TabPrev]);
+
+/// The root's key context: Tab and Shift-Tab, under every other context in the window.
+pub const CONTEXT: &str = "SkyeRoot";
+
+pub(super) fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("tab", Tab, Some(CONTEXT)),
+        KeyBinding::new("shift-tab", TabPrev, Some(CONTEXT)),
+    ]);
+}
 
 pub struct WindowRoot {
     content: AnyView,
     pub(super) dialogs: Entity<DialogLayer>,
     selection: Entity<selection::State>,
+    _unfocused_tab: Subscription,
 }
 
 impl WindowRoot {
@@ -28,33 +41,110 @@ impl Render for WindowRoot {
         let theme = cx.theme();
         window.set_rem_size(theme.font_size);
         let selection = self.selection.clone();
-        div()
-            .key_context(selection::CONTEXT)
-            .on_action(|_: &selection::Copy, window, cx| selection::copy(window, cx))
+        let surface = div()
+            .id("root")
+            .key_context(CONTEXT)
+            .on_action(|_: &Tab, window, cx| focus_trap::advance(window, cx, Window::focus_next))
+            .on_action(|_: &TabPrev, window, cx| {
+                focus_trap::advance(window, cx, Window::focus_prev)
+            })
+            .relative()
             .size_full()
             .font_family(theme.font_family.clone())
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(selection::Layer {
-                state: selection,
-                active_layer: self.dialogs.read(cx).is_open().into(),
-            })
-            .child(selection::focus_target(&self.selection, cx))
-            .child(self.content.clone())
-            .child(self.dialogs.clone())
+            .when(is_rtl(cx), |d| d.text_right())
+            .child(
+                div()
+                    .key_context(selection::CONTEXT)
+                    .on_action(|_: &selection::Copy, window, cx| selection::copy(window, cx))
+                    .size_full()
+                    .font_family(theme.font_family.clone())
+                    .bg(theme.background)
+                    .text_color(theme.foreground)
+                    .child(selection::Layer {
+                        state: selection,
+                        active_layer: self.dialogs.read(cx).is_open().into(),
+                    })
+                    .child(selection::focus_target(&self.selection, cx))
+                    .child(self.content.clone())
+                    .child(self.dialogs.clone()),
+            )
+            .into_any_element();
+        window_border::window_border(surface, window, cx)
     }
 }
 
-/// A window's root, as every window (tests included) builds it: gpui-component's `Root` around our [`WindowRoot`].
+/// A window's root, as every window (tests included) builds it: `cx.new(|cx| window_root(content, window, cx))`.
 pub fn window_root(
     content: AnyView,
     window: &mut Window,
-    cx: &mut Context<gpui_component::Root>,
-) -> gpui_component::Root {
-    let root = cx.new(|cx| WindowRoot {
+    cx: &mut Context<WindowRoot>,
+) -> WindowRoot {
+    forward_hit_tests(window, cx);
+    let handle = window.window_handle();
+    // With nothing focused GPUI dispatches a key from the window's root node, above our key context, so the
+    // bindings match nothing there: run a Tab no binding took, in this window, from here.
+    let unfocused_tab = cx.observe_keystrokes(move |_, event, window, cx| {
+        if event.action.is_some()
+            || window.window_handle() != handle
+            || window.focused(cx).is_some()
+        {
+            return;
+        }
+        let bound_to = |action: &dyn Action, cx: &App| {
+            cx.key_bindings()
+                .borrow()
+                .bindings_for_action(action)
+                .any(|b| b.match_keystrokes(std::slice::from_ref(&event.keystroke)) == Some(false))
+        };
+        if bound_to(&Tab, cx) {
+            focus_trap::advance(window, cx, Window::focus_next);
+        } else if bound_to(&TabPrev, cx) {
+            focus_trap::advance(window, cx, Window::focus_prev);
+        }
+    });
+    WindowRoot {
         content,
         dialogs: cx.new(|_| DialogLayer::new()),
         selection: selection::new_state(window, cx),
+        _unfocused_tab: unfocused_tab,
+    }
+}
+
+/// Text starts on the right when the system's language reads right to left (elements that set their own alignment
+/// keep it). Read once at start-up; test runs stay left to right.
+struct Rtl(bool);
+
+impl Global for Rtl {}
+
+pub(super) fn init_direction(cx: &mut App) {
+    let rtl = !cx.background_executor().is_test()
+        && sys_locale::get_locale().is_some_and(|locale| locale_is_rtl(&locale));
+    cx.set_global(Rtl(rtl));
+}
+
+pub(super) fn is_rtl(cx: &App) -> bool {
+    cx.try_global::<Rtl>().is_some_and(|r| r.0)
+}
+
+/// Whether a BCP 47 locale (`ar-EG`, `he`, `en_US`) is written right to left.
+pub(super) fn locale_is_rtl(locale: &str) -> bool {
+    const RTL: [&str; 12] = [
+        "ar", "ckb", "dv", "fa", "he", "iw", "ks", "ps", "sd", "ug", "ur", "yi",
+    ];
+    let language = locale.split(['-', '_', '.']).next().unwrap_or_default();
+    RTL.iter().any(|rtl| language.eq_ignore_ascii_case(rtl))
+}
+
+/// macOS: Accessibility hit tests on GPUI's windows answer with the window itself unless forwarded to its content
+/// view (`skyelab_ax_sys`). The first window patches GPUI's class; if even that one adds nothing, GPUI changed.
+fn forward_hit_tests(window: &Window, cx: &App) {
+    static FIRST: std::sync::Once = std::sync::Once::new();
+    let added = skyelab_ax_sys::forward_hit_tests(window);
+    FIRST.call_once(|| {
+        if cfg!(target_os = "macos") && !added && !cx.background_executor().is_test() {
+            tracing::warn!("accessibility hit tests: GPUI's window class wasn't patched");
+        }
     });
-    gpui_component::Root::new(AnyView::from(root), window, cx)
 }

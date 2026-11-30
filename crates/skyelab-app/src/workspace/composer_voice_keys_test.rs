@@ -1,6 +1,6 @@
 //! Keys in the real composer: which ones reach something above the text field, empty, holding a chip and while
-//! dictating (read-only). The table was recorded on gpui-component's composer (main before own UI kit 6c-2), so the
-//! swap to our field must give the same answers. The field's own actions (gpui-component's `input::`, our
+//! dictating (read-only). The table was recorded on the old kit's composer (main before own UI kit 6c-2), so the
+//! swap to our field must give the same answers. The field's own actions (the old kit's `input::`, our
 //! `text_input::`) and no action at all both read as "-": only what an ancestor took is named. And Paste as text
 //! while dictating ends the dictation, keeping both (lesson 89).
 
@@ -61,7 +61,7 @@ const KEYS: &[&str] = &[
     "x",
 ];
 
-/// The field's own actions (the table on main named gpui-component's the same way).
+/// The field's own actions (the table on main named the old kit's the same way).
 const FIELD: &[&str] = &["text_input::", "text_area::"];
 
 /// The Enter keys, pressed only where a send changes nothing later (empty), or last (dictating).
@@ -270,8 +270,8 @@ empty shift-up - "" sent 0
 empty shift-down - "" sent 0
 empty pageup - "" sent 0
 empty pagedown - "" sent 0
-empty tab root::Tab "" sent 0
-empty shift-tab root::TabPrev "" sent 0
+empty tab skyelab_root::Tab "" sent 0
+empty shift-tab skyelab_root::TabPrev "" sent 0
 empty x - "x" sent 0
 empty enter - "" sent 0
 empty shift-enter - "\n" sent 0
@@ -322,8 +322,8 @@ chip shift-up - "see @a.rs now" sent 0
 chip shift-down - "see @a.rs now" sent 0
 chip pageup - "see @a.rs now" sent 0
 chip pagedown - "see @a.rs now" sent 0
-chip tab root::Tab "see @a.rs now" sent 0
-chip shift-tab root::TabPrev "see @a.rs now" sent 0
+chip tab skyelab_root::Tab "see @a.rs now" sent 0
+chip shift-tab skyelab_root::TabPrev "see @a.rs now" sent 0
 chip x - "see @a.rsx now" sent 0
 dictating backspace - "said" sent 0
 dictating shift-backspace - "said" sent 0
@@ -371,8 +371,8 @@ dictating shift-up - "said" sent 0
 dictating shift-down - "said" sent 0
 dictating pageup - "said" sent 0
 dictating pagedown - "said" sent 0
-dictating tab root::Tab "said" sent 0
-dictating shift-tab root::TabPrev "said" sent 0
+dictating tab skyelab_root::Tab "said" sent 0
+dictating shift-tab skyelab_root::TabPrev "said" sent 0
 dictating x - "said" sent 0
 dictating shift-enter - "said" sent 0
 dictating/mod-enter enter - "said" sent 0

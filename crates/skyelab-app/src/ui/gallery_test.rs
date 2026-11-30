@@ -1,4 +1,4 @@
-//! The UI Gallery opens in a window of its own whose root view is the gallery (the palette entry that opens it is
+//! The UI Gallery opens in a window of its own whose root view is our `WindowRoot` showing the gallery (the palette entry that opens it is
 //! `workspace::palette_gallery_test`).
 
 use gpui::TestAppContext;
@@ -13,18 +13,21 @@ fn the_gallery_opens_in_its_own_window(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(cx.update(|cx| cx.windows().len()), before + 1);
     let gallery = handle
-        .update(cx, |root, _, cx| {
-            root.view()
-                .clone()
-                .downcast::<super::window_root::WindowRoot>()
-                .is_ok_and(|ours| {
-                    ours.read(cx)
+        .update(
+            cx,
+            |root: &mut super::window_root::WindowRoot, window, _| {
+                // The window's root is ours, with nothing around it, and it shows the gallery.
+                window
+                    .root::<super::window_root::WindowRoot>()
+                    .flatten()
+                    .is_some()
+                    && root
                         .content()
                         .clone()
                         .downcast::<super::gallery::UiGallery>()
                         .is_ok()
-                })
-        })
+            },
+        )
         .expect("window alive");
     assert!(gallery, "the window's root view is the gallery");
 }
