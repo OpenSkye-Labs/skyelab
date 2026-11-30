@@ -10,11 +10,11 @@ use gpui::{
 };
 use skyelab_core::Provider;
 
-/// The account identity, SkyeLab's one addition to T3's language: a dot in the account's own color, its label, and its
-/// provider. Inline (like T3's context chip) in dense rows; a tinted chip (like T3's badge) where it labels a surface.
 /// The widest a chip's account name draws before it truncates.
 const CHIP_LABEL_MAX: f32 = 160.;
 
+/// The account identity, SkyeLab's one addition to T3's language: a dot in the account's own color, its label, and its
+/// provider. Inline (like T3's context chip) in dense rows; a tinted chip (like T3's badge) where it labels a surface.
 #[derive(IntoElement)]
 pub struct AccountBadge {
     /// `None`: the folder is unbound, shown in the warning color.

@@ -24,7 +24,7 @@ fn app_row(snaps: &[ElementSnapshot]) -> Vec<gpui::ElementId> {
     radio.path()[..radio.path().len() - 1].to_vec()
 }
 
-/// The account choices, in order, and which of them read as picked.
+/// The account choices and which of them read as picked.
 fn choices(cx: &mut VisualTestContext) -> (Vec<String>, Vec<String>) {
     let snaps = cx.update(|window, _| snapshots(window));
     // Every choice outside the App row is an account (the dialog has no other radio buttons).

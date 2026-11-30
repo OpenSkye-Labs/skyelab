@@ -42,15 +42,18 @@ impl Settings {
         };
         let name = folder_name(&binding.path);
         let view = cx.entity().downgrade();
-        // Undo applies while this page is open, the folder is still unbound and its account still exists (#67).
+        // The toast stays only while Undo would still work (#67), judged as Undo judges it and against the file as it
+        // is now: the workspace (Add project, a handoff) binds folders without telling this page.
         let live = {
-            let (view, path, account) =
-                (view.clone(), binding.path.clone(), binding.account.clone());
+            let (view, binding) = (view.clone(), binding.clone());
             move |cx: &gpui::App| {
                 view.upgrade().is_some_and(|v| {
-                    let c = &v.read(cx).config;
-                    !c.bindings.iter().any(|b| b.path == path)
-                        && c.accounts.iter().any(|a| a.id == account)
+                    let v = v.read(cx);
+                    let now = match &v.path {
+                        Some(path) => AccountsConfig::load(path).ok(),
+                        None => Some(v.config.clone()),
+                    };
+                    now.is_some_and(|mut c| c.restore_binding(at, binding.clone()).is_ok())
                 })
             }
         };

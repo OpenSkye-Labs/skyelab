@@ -513,3 +513,5 @@ mod restore_error_test;
 mod search_test;
 #[cfg(test)]
 mod undo_toast_lifetime_test;
+#[cfg(test)]
+mod undo_toast_rebound_elsewhere_test;

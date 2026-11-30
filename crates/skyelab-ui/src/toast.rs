@@ -165,9 +165,19 @@ impl ToastList {
                     cx.background_executor().timer(TICK).await;
                     // By the clock, not by ticks: a wakeup can come late (a busy frame, a test's clock jump).
                     let now = cx.background_executor().now();
+                    // A closed window never comes to the front again: its toasts end with it.
+                    let (open, front) = cx.update(|cx| {
+                        (
+                            cx.windows().contains(&window),
+                            cx.active_window() == Some(window),
+                        )
+                    });
+                    if !open {
+                        return;
+                    }
                     // The app's key window (gpui's test windows never say `is_window_active`). The time since the
                     // last tick counts only if it is in front now: one tick of slack either way.
-                    if cx.update(|cx| cx.active_window() == Some(window)) {
+                    if front {
                         seen += now - last;
                     }
                     last = now;
