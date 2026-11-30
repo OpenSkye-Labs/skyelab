@@ -160,6 +160,13 @@ See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, co
 
 ## Small pieces (`ui/spinner.rs`, `ui/copy_button.rs`, `ui/status_bar.rs`, `ui/toast.rs`)
 
+- Toasts (`ui/toast.rs`): every toast has a lifetime, `AUTOHIDE` (5 s) or `ACTION_LIFETIME` (10 s, T3's visible
+  time for its git action toasts) when it has an action; `autohide(false)` is the only sticky one. The clock counts
+  only while `cx.active_window()` is the toast's window (T3 pauses on blur), and a hovered toast waits past its time.
+  `live_while(f)` closes it once `f` turns false (an Undo whose change was overtaken, #67). `layer_at(window, right,
+  cx)` keeps the stack `right` in from the edge: the workspace passes its right dock and the details card, so a toast
+  never covers their controls.
+
 - `ui::Spinner` turns `SkyeIcon::Loader` through `with_animation` and `Icon::transform`; GPUI holds it still under
   reduce motion, so it needs no check of its own.
 - Parity tests render at a 14 px rem (`window.set_rem_size`), as `WindowRoot` does in the app: a fixed

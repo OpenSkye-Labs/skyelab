@@ -40,8 +40,9 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 
 - **A child's `min_w(..)` overflows a `flex_1().min_w_0()` parent instead of shrinking it**: the thread header's title
   (min 72 px) spilled over the account chip once the breadcrumb itself reached 0. Put the floor on the shrinking
-  container (`min_w(px(72.)).overflow_hidden()`), let the text inside truncate to 0, and let the next item (the chip)
-  shrink after it. A chip forced `flex_shrink_0` was the other half of the overlap.
+  container (`min_w(px(72.)).overflow_hidden()`) and let the text inside truncate to 0. A `flex_shrink_0` chip is
+  safe beside it only with its own width capped (the account chip's 160 px name, #69); uncapped, it was the other
+  half of the overlap.
 - **A one-line banner with buttons wraps them under the text when there's no room**: `flex_wrap()` on the row and a
   `flex_1().min_w(px(160.))` text group (the min is what decides the wrap; `flex_1`'s zero basis alone never wraps).
 - **A meta line that can't fit moves its last item to a second line**: `flex_wrap()` with `gap_x_*`, and the item
@@ -63,9 +64,25 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 - **A `flex_1` item has a zero basis**: beside a content-sized chip it gets only what the chip leaves. The thread
   header's breadcrumb (flex_1) went to 0 px while the account chip kept its width; a `min_w` measured from the folder's
   text (`shape_line` at the row's weight, capped so the row's fixed items still fit its narrowest width) is the floor
-  that makes the chip truncate first. Inside it, the title truncates before the folder with `flex_shrink(100.)` and
+  that kept the folder visible; since #69 the chip doesn't shrink at all (below). Inside it, the title truncates before the folder with `flex_shrink(100.)` and
   `min_w(40)`, not `flex_1`: growing would push what follows it (a fork's source link) to the row's far end.
 - **One view in two windows needs a measurement per window**: the thread page's width is kept per `WindowId`
   (`chat_lane::Widths`); one shared cell made each window lay out with the other's width and notify it back.
 - **Every path that opens a dock must fit it**: `fit_right_dock` ran on the toggle and on resize, but opening a tool
   (Changes, a preview) opened the dock directly and left the page 336 px wide, under its 360 px minimum.
+
+## The account chip gives way last (#69)
+
+- **The account is the one thing a narrow header must still say.** The thread header's and the status bar's account
+  chips sit in `flex_shrink_0` wrappers, and the chip caps its name at 160 px (`AccountBadge`), so the wrapper's width
+  is bounded; the provider word is left out when the name already says it (`Provider::named_in`). The chip itself
+  stays shrinkable: making it `flex_shrink_0` in the kit pushed the narrow Changes panel's "Pushes and opens PRs as"
+  chip past the window (`account_chip_fit_test`). The breadcrumb's floor (#33) still keeps 40 px of title; the title
+  and the folder truncate before the chip.
+- **`MIN_CENTER` is the composer's full row, not the header's**: 608 px, the composer card's `COMPACT_BELOW` (560)
+  plus the chat lane's 24 px padding each side (T3 keeps 640). At 360 the header fit, but the composer went compact
+  and the chip shrank to "C…". With the 256 px sidebar and a 280 px panel, the sidebar now auto-hides when a tool
+  opens on a window under 1192 px (was 944).
+- **A row that names accounts wraps rather than truncates** (the details card's usage rows): two names of one
+  provider must stay tellable apart, and an ellipsis cut "Claude Home" and "Claude Work" to the same "Cla…".
+

@@ -122,7 +122,11 @@ impl Render for Workspace {
             .children(self.render_tab_menu(cx))
             .children(settings)
             .children(self.debug_overlay())
-            .children(crate::ui::toast::layer(window, cx))
+            .children(crate::ui::toast::layer_at(
+                window,
+                self.toast_inset(window, cx),
+                cx,
+            ))
             .children(frame_start.map(crate::debug_mode::frame_probe))
     }
 }
@@ -135,6 +139,23 @@ impl Workspace {
             .then(|| dock.dock_size(p))
             .flatten()
             .unwrap_or_default()
+    }
+
+    /// How far in from the window's right edge the toasts sit (#67): left of the right dock, whose controls (the
+    /// Changes panel's header) they covered, and left of the details card when the chat column keeps room for one.
+    fn toast_inset(&self, window: &Window, cx: &App) -> gpui::Pixels {
+        let right = self.dock_width(DockPlacement::Right, cx);
+        let center = window.viewport_size().width
+            - crate::ui::RAIL_W
+            - self.dock_width(DockPlacement::Left, cx)
+            - right;
+        // A toast's narrowest (200) plus its 16 px margins.
+        let beside_card = center - CARD_W - CARD_GAP >= px(232.);
+        if self.details_open && beside_card {
+            right + CARD_W + CARD_GAP
+        } else {
+            right
+        }
     }
 
     /// T3's popover mode: the chat can't keep 640 px beside the card, so it floats over the chat and a click outside

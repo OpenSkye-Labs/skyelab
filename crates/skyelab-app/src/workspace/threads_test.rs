@@ -478,3 +478,15 @@ mod chat_lane;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "narrow_header_toggles_test.rs"]
 mod narrow_header_toggles;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "toast_placement_test.rs"]
+mod toast_placement;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "usage_rows_test.rs"]
+mod usage_rows;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "narrow_account_chip_test.rs"]
+mod narrow_account_chip;
