@@ -1,5 +1,5 @@
-//! Acceptance (#68): the details card's usage rows tell same-provider accounts apart. Each name is drawn in full,
-//! the provider word goes when the name already says it, and the thread's own account comes first, marked.
+//! Acceptance (#68): the details card's usage row names its account in full, the provider word goes when the name
+//! already says it, and it is marked as this thread's. Since #128 it is the only row: other accounts' rows are gone.
 
 use super::details_panel::{AccountUsage, UsageWindow};
 use super::*;
@@ -51,7 +51,7 @@ fn natural(text: &str, cx: &mut VisualTestContext) -> gpui::Pixels {
 }
 
 #[gpui::test]
-fn usage_rows_name_each_account_in_full_with_the_threads_own_first(cx: &mut TestAppContext) {
+fn the_usage_row_names_the_threads_own_account_in_full(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     // The fixture's "acme" (the project's account) becomes "Claude Work"; "side" is a second Claude account and
@@ -92,44 +92,20 @@ fn usage_rows_name_each_account_in_full_with_the_threads_own_first(cx: &mut Test
     });
     cx.run_until_parked();
 
-    // Every name is drawn whole: on one line at its natural width, or wrapped onto more lines (never cut).
-    let one_line =
-        super::script_form_fit::by_id(cx, "usage-name-acme").expect("NO_NAME: no usage-name-acme");
-    for (id, label) in [
-        ("side", "Claude long-account-name-here"),
-        ("acme", "Claude Work"),
-        ("personal", "Personal"),
-    ] {
-        let name = super::script_form_fit::by_id(cx, format!("usage-name-{id}"))
-            .unwrap_or_else(|| panic!("NO_NAME: no usage-name-{id}"));
-        let want = natural(label, cx);
-        let whole =
-            name.size.width + px(1.) >= want || name.size.height > one_line.size.height * 1.5;
-        assert!(
-            whole,
-            "NAME_CUT: {label} drawn {name:?}, needs {want:?} on one line or a wrap"
-        );
+    // The name is drawn whole: on one line at its natural width, or wrapped onto more lines (never cut).
+    let name = super::script_form_fit::by_id(cx, "usage-name-acme").expect("NO_NAME: no usage-name-acme");
+    let want = natural("Claude Work", cx);
+    assert!(name.size.width + px(1.) >= want, "NAME_CUT: drawn {name:?}, needs {want:?}");
+    assert!(
+        cx.debug_bounds("usage-provider-acme").is_none(),
+        "PROVIDER_TWICE: \"Claude Work Claude\""
+    );
+    for gone in ["usage-name-side", "usage-name-personal"] {
+        assert!(cx.debug_bounds(gone).is_none(), "OTHER_ACCOUNT_ROW: {gone}");
     }
-    assert!(
-        cx.debug_bounds("usage-provider-side").is_none()
-            && cx.debug_bounds("usage-provider-acme").is_none(),
-        "PROVIDER_TWICE: \"Claude Home Claude\""
-    );
-    assert!(
-        cx.debug_bounds("usage-provider-personal").is_some(),
-        "PROVIDER_LOST: a name that doesn't say its provider keeps the word"
-    );
     let own = cx.debug_bounds("usage-name-acme").expect("own");
-    let other = cx.debug_bounds("usage-name-side").expect("side");
-    assert!(
-        own.top() < other.top(),
-        "OWN_NOT_FIRST: {own:?} below {other:?}"
-    );
     let mark = cx
         .debug_bounds("usage-this-thread")
         .expect("OWN_UNMARKED: no \"This thread\"");
-    assert!(
-        mark.top() >= own.top() && mark.top() < other.top(),
-        "MARK_MISPLACED: {mark:?}"
-    );
+    assert!(mark.top() >= own.top(), "MARK_MISPLACED: {mark:?}");
 }
