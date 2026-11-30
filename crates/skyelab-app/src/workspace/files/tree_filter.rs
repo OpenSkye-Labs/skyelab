@@ -106,18 +106,19 @@ impl FileTreePanel {
             cx.notify();
             return;
         }
-        self.run_filter(cx);
+        self.run_filter(false, cx);
     }
 
     /// The folder changed: a set filter matches again against a fresh list.
     pub(super) fn refilter(&mut self, cx: &mut Context<Self>) {
         self.filter.files = None;
         if !self.filter.query.is_empty() {
-            self.run_filter(cx);
+            self.run_filter(true, cx);
         }
     }
 
-    fn run_filter(&mut self, cx: &mut Context<Self>) {
+    /// `keep_open`: the same query again (the folder changed), so folders opened under it stay open.
+    fn run_filter(&mut self, keep_open: bool, cx: &mut Context<Self>) {
         let (root, generation) = (self.root.clone(), self.generation);
         let (query, files) = (self.filter.query.clone(), self.filter.files.clone());
         #[cfg(test)]
@@ -142,6 +143,10 @@ impl FileTreePanel {
                 this.filter.files = Some(files);
                 let mut tree = tree_model::filtered(&hits);
                 tree.open = open;
+                if let Some(shown) = this.filter.tree.as_ref().filter(|_| keep_open) {
+                    let still = shown.open.iter().filter(|d| tree.loaded.contains_key(*d));
+                    tree.open.extend(still.cloned().collect::<Vec<_>>());
+                }
                 if let Some(root) = tree.loaded.get_mut("") {
                     root.truncated = cut;
                 }

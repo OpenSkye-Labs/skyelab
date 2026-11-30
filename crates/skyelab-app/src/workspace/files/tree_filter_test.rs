@@ -196,3 +196,25 @@ fn a_rows_matched_letters_are_marked() {
     );
     assert!(tree_model::name_matches("build.rs", &terms).is_empty());
 }
+
+/// A folder the filter left closed and the user opened stays open when the folder changes on disk and the filter
+/// matches again.
+#[gpui::test]
+fn a_folder_opened_under_the_filter_stays_open_after_a_refresh(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (_tmp, root) = project();
+    let (o, cx) = open(root, cx);
+    o.tree.update(cx, |t, cx| t.set_filter("lib", cx));
+    wait_until(cx, "the matched folder, closed", |cx| {
+        paths(&o, cx) == ["src", "src/lib"]
+    });
+    o.tree.update(cx, |t, cx| t.toggle("src/lib", cx));
+    wait_until(cx, "opened", |cx| paths(&o, cx).len() == 3);
+    o.tree.update(cx, |t, cx| t.refresh_now(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        paths(&o, cx),
+        ["src", "src/lib", "src/lib/mod.rs"],
+        "REFILTER_CLOSED: the refresh closed the folder the user opened"
+    );
+}
