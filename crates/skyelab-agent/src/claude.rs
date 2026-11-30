@@ -49,8 +49,13 @@ pub(crate) fn asks(a: &Asks) -> std::sync::MutexGuard<'_, Book> {
 /// open until [`forget`]: the line may still fail to reach the agent.
 pub(crate) fn answer(book: &Book, id: &str, decision: Decision) -> Option<Value> {
     let ask = book.open.get(id)?;
+    // A thread allow for an input holding hidden characters adds no rule: a later call could look the same and differ.
+    let hidden = skyelab_core::hidden_text::json_has_invisible(&ask.input);
     let response = match decision {
         Decision::AllowOnce => json!({ "behavior": "allow", "updatedInput": ask.input }),
+        Decision::AllowThread if hidden => {
+            json!({ "behavior": "allow", "updatedInput": ask.input })
+        }
         Decision::AllowThread => json!({
             "behavior": "allow",
             "updatedInput": ask.input,
@@ -390,5 +395,24 @@ mod tests {
             answer(&asks(&open), &id, Decision::Deny).is_some(),
             "background wake discarded foreground approval"
         );
+    }
+
+    #[test]
+    fn a_thread_allow_of_a_hidden_character_input_adds_no_rule() {
+        let (sent, open) = (Sent::default(), Asks::default());
+        for (rid, command, rules) in [("h", "echo a\\u202Eb", false), ("c", "echo ab", true)] {
+            let ask = format!(
+                r#"{{"type":"control_request","request_id":"{rid}","request":{{"subtype":"can_use_tool","tool_name":"Bash","input":{{"command":"{command}"}}}}}}"#
+            );
+            parse(&ask, &sent, &open);
+            let reply = answer(&asks(&open), rid, Decision::AllowThread).expect("open");
+            let r = &reply["response"]["response"];
+            assert_eq!(r["behavior"], "allow");
+            assert_eq!(
+                r.get("updatedPermissions").is_some(),
+                rules,
+                "{command}: {reply}"
+            );
+        }
     }
 }
