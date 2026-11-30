@@ -1,0 +1,144 @@
+//! Acceptance (#97, the dogfood note): opening a file from the Files tab keeps the tree on screen. The file shows on
+//! the left of the same tab, the tree as a resizable column on the right. Unsaved edits there are never dropped
+//! silently: Close preview asks, and a thread switch keeps a dirty preview open.
+
+use super::super::Workspace;
+use super::super::worktree_thread_test::{fixture, open_thread_with};
+use super::OpenFileTree;
+use super::tree::FileTreePanel;
+use super::tree_filter_test::click;
+use crate::test_wait::wait_until;
+use crate::ui::dock::DockPlacement;
+use crate::ui::test_support::snapshots;
+use gpui::{Entity, VisualTestContext, px};
+
+fn tree(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<FileTreePanel> {
+    ws.read_with(cx, |ws, _| ws.files.tree.as_ref().and_then(|t| t.upgrade()))
+        .expect("the Files tab")
+}
+
+fn shown_file(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) -> Option<String> {
+    t.read_with(cx, |t, cx| {
+        t.preview
+            .as_ref()
+            .map(|p| p.read(cx).path.to_string_lossy().into_owned())
+    })
+}
+
+fn open_readme(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) {
+    wait_until(cx, "root listed", |cx| {
+        t.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "README.md"))
+    });
+    t.update(cx, |t, cx| t.activate("README.md", cx));
+    wait_until(cx, "README shown beside the tree", |cx| {
+        shown_file(t, cx).as_deref() == Some("README.md")
+    });
+}
+
+#[gpui::test]
+fn a_file_opened_from_the_tree_shows_beside_it(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, _thread, cx) = open_thread_with(&f, true, cx);
+    cx.dispatch_action(OpenFileTree);
+    let t = tree(&ws, cx);
+    open_readme(&t, cx);
+
+    let id = t.entity_id().into();
+    assert!(
+        ws.read_with(cx, |ws, cx| ws.dock_shows(DockPlacement::Right, id, cx)),
+        "TAB_SWITCHED: the Files tab must stay the shown tab"
+    );
+    assert!(
+        ws.read_with(cx, |ws, _| ws.files.preview.is_none()),
+        "PREVIEW_TAB: the tree's files open in its own tab, not the Preview tab"
+    );
+    assert_eq!(
+        t.read_with(cx, |t, _| t.explorer_w),
+        px(256.),
+        "DEFAULT_WIDTH"
+    );
+    let snaps = cx.update(|window, _| snapshots(window));
+    let files = snaps
+        .iter()
+        .find(|s| s.label() == Some("Files") && s.visible())
+        .expect("TREE_HIDDEN: the tree named Files is on screen");
+    let divider = snaps
+        .iter()
+        .find(|s| s.label() == Some("Resize file explorer"))
+        .expect("NO_DIVIDER");
+    assert!(
+        divider.bounds().right() <= files.bounds().left() + px(1.),
+        "the tree is the right-hand column"
+    );
+
+    click(cx, "Resize file explorer");
+    cx.simulate_keystrokes("left");
+    assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(272.), "KEY_LEFT");
+    cx.simulate_keystrokes("home");
+    assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(160.), "KEY_HOME");
+    cx.simulate_keystrokes("end");
+    assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(560.), "KEY_END");
+    cx.simulate_keystrokes("end left left left right");
+    assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(560.), "CLAMP");
+
+    click(cx, "Close preview");
+    assert_eq!(shown_file(&t, cx), None, "CLOSE_PREVIEW");
+}
+
+#[gpui::test]
+fn unsaved_edits_beside_the_tree_are_never_dropped(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, _thread, cx) = open_thread_with(&f, true, cx);
+    cx.dispatch_action(OpenFileTree);
+    let t = tree(&ws, cx);
+    open_readme(&t, cx);
+    let p = t
+        .read_with(cx, |t, _| t.preview.clone())
+        .expect("the preview");
+    p.update_in(cx, |p, window, cx| p.toggle_edit(window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("edit ");
+    cx.run_until_parked();
+    let text =
+        |cx: &mut VisualTestContext| p.read_with(cx, |p, cx| p.editor.read(cx).value().to_string());
+    assert!(text(cx).contains("edit "), "typed into the preview");
+
+    click(cx, "Close preview");
+    assert!(
+        cx.update(crate::ui::has_active_dialog),
+        "CLOSE_SILENT: Close preview must ask Save / Discard / Cancel"
+    );
+    click(cx, "Cancel");
+    assert_eq!(
+        shown_file(&t, cx).as_deref(),
+        Some("README.md"),
+        "CANCEL_CLOSED"
+    );
+    assert!(text(cx).contains("edit "), "CANCEL_LOST_EDITS");
+
+    // The tree follows another folder: a dirty preview stays on its own file.
+    let other = f.project.join("other");
+    std::fs::create_dir_all(&other).expect("mkdir");
+    t.update(cx, |t, cx| t.set_root(other.clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(
+        shown_file(&t, cx).as_deref(),
+        Some("README.md"),
+        "ROOT_CHANGE_DROPPED_EDITS"
+    );
+    assert!(text(cx).contains("edit "));
+}
+
+#[gpui::test]
+fn a_clean_preview_closes_when_the_tree_follows_another_folder(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, _thread, cx) = open_thread_with(&f, true, cx);
+    cx.dispatch_action(OpenFileTree);
+    let t = tree(&ws, cx);
+    open_readme(&t, cx);
+    let other = f.project.join("other");
+    std::fs::create_dir_all(&other).expect("mkdir");
+    t.update(cx, |t, cx| t.set_root(other, cx));
+    cx.run_until_parked();
+    assert_eq!(shown_file(&t, cx), None, "STALE_PREVIEW");
+}
