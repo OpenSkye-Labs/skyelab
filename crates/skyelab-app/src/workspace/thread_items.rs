@@ -20,10 +20,12 @@ use skyelab_agent::{Decision, DeltaKind};
 /// Longest tool input or result shown when a row is expanded; the store keeps the whole text.
 const TOOL_PREVIEW: usize = 4000;
 
+/// `s` cut to [`TOOL_PREVIEW`] characters, with hidden bidi and zero-width characters drawn as tokens (#129).
 pub(super) fn clip(s: &str) -> String {
+    use skyelab_core::hidden_text::reveal;
     match s.char_indices().nth(TOOL_PREVIEW) {
-        Some((at, _)) => format!("{}\n…", &s[..at]),
-        None => s.to_owned(),
+        Some((at, _)) => format!("{}\n…", reveal(&s[..at])),
+        None => reveal(s).into_owned(),
     }
 }
 
@@ -96,6 +98,10 @@ pub(super) trait ItemsView: Sized + 'static {
     /// The find bar's query for row `ix` when it matches, and which of its matches is the current one.
     fn find_words(&self, _ix: usize) -> Option<(&str, Option<usize>)> {
         None
+    }
+    /// Whether this is the first draw of row `ix`, which a live record just added: its text fades in then, once.
+    fn first_draw_of_new(&self, _ix: usize) -> bool {
+        false
     }
     /// "Fork from here" on reply row `ix` (local threads with a row only).
     fn fork(&self, _ix: usize) -> Option<super::thread_extras::fork::ForkThread> {

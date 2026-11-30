@@ -188,14 +188,14 @@ To let one account's agents push over ssh anyway, add `ssh_agent = true` to that
 
 **Commit** commits the ticked files. The Changes tab starts with the files this thread changed ticked (since its
 first turn; a thread that hasn't run a turn ticks the tracked changes), never an untracked file the thread didn't
-make. Change a tick and the tab keeps your choice until the next commit. With none ticked, Commit takes the tracked
-changes only (**Commit 3 changed files**) and a line under it names the untracked files it leaves out ("1 untracked
-file not included: tick it to add it"): an untracked file, such as a `.env` that isn't ignored, goes in only when you
-tick it. An untracked file that was there before the thread started stays unticked even if it changes later. With
-only untracked files and none ticked, the button reads **Tick files to commit** (and the sparkle asks you to tick
-files first, so an untracked file's content never goes to the agent unticked). During a merge, cherry-pick or revert
-with untracked files in the folder, Commit refuses: git concludes those only with every file, so move or ignore the
-untracked files (or commit in a terminal), then commit. If anything changed since the tab loaded, Commit refuses; refresh, look again, and
+make. Change a tick and the tab keeps your choice until the next commit. Each thread keeps its own ticks: show
+another thread in the same folder (a child, a new thread) and come back, and your ticks are as you left them. The
+ticks are exactly what Commit takes (**Commit 3 files**): an untracked file, such as a `.env` that isn't ignored, goes
+in only when you tick it. An untracked file that was there before the thread started stays unticked even if it
+changes later. With none ticked, the button reads **Tick files to commit** and commits nothing (and the sparkle asks
+you to tick files first, so a file's content never goes to the agent unticked). During a merge, cherry-pick or
+revert, tick every file: git concludes those only with every file, so Commit refuses otherwise (move or ignore
+untracked files you don't want, or commit in a terminal). If anything changed since the tab loaded, Commit refuses; refresh, look again, and
 commit. Repo hooks run on Commit, Push and Pull, with the same clean environment; if a commit hook adds files you
 didn't review, the commit is undone and they stay staged. When the repo is shared with another account (one of its
 worktrees, a folder inside it, a folder around it, its hooks folder, or the repo itself is bound to another account or

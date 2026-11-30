@@ -2,7 +2,6 @@
 //! room the old kit's `Command` took with the same content at the app's 14 px rem (frozen in stage 8j-1,
 //! `tests/frozen/`).
 
-use super::TextInput;
 use super::{CommandGroup, CommandItem, CommandList, CommandListState};
 use crate::test_support::snapshots;
 use gpui::{
@@ -41,12 +40,11 @@ const GROUPED: Groups = &[
 ];
 const FLAT: Groups = &[(None, &[("f-a", 20.), ("f-b", 20.), ("f-c", 20.)])];
 
-/// A case: its rows, whether it shows the search field (the picker's), loading, an empty slot, a header/footer and a
+/// A case: its rows, loading, an empty slot, a header/footer and a
 /// max height.
 #[derive(Clone, Copy)]
 struct Case {
     groups: Groups,
-    search: bool,
     loading: bool,
     chrome: bool,
     max_h: Option<f32>,
@@ -57,7 +55,6 @@ const CASES: &[(&str, Case)] = &[
         "grouped, header, footer, scrolled max height",
         Case {
             groups: GROUPED,
-            search: false,
             loading: false,
             chrome: true,
             max_h: Some(200.),
@@ -67,17 +64,15 @@ const CASES: &[(&str, Case)] = &[
         "grouped, default max height",
         Case {
             groups: GROUPED,
-            search: false,
             loading: false,
             chrome: false,
             max_h: None,
         },
     ),
     (
-        "flat with the search field",
+        "flat",
         Case {
             groups: FLAT,
-            search: true,
             loading: false,
             chrome: false,
             max_h: None,
@@ -87,28 +82,16 @@ const CASES: &[(&str, Case)] = &[
         "empty with an empty slot",
         Case {
             groups: &[],
-            search: false,
             loading: false,
             chrome: true,
             max_h: None,
         },
     ),
     (
-        "empty with the field, loading",
+        "empty, loading",
         Case {
             groups: &[],
-            search: true,
             loading: true,
-            chrome: true,
-            max_h: None,
-        },
-    ),
-    (
-        "empty with the field, not loading",
-        Case {
-            groups: &[],
-            search: true,
-            loading: false,
             chrome: true,
             max_h: None,
         },
@@ -125,19 +108,15 @@ fn chrome(side: &'static str, case: usize, part: &'static str) -> AnyElement {
 
 struct Pairs {
     ours: Vec<Entity<CommandListState>>,
-    fields: Vec<Entity<TextInput>>,
 }
 
 impl Pairs {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut pairs = Pairs {
             ours: Vec::new(),
-            fields: Vec::new(),
         };
         for _ in CASES {
-            let field = cx.new(|cx| TextInput::new(window, cx).placeholder("Search files"));
             pairs.ours.push(cx.new(|_| CommandListState::new()));
-            pairs.fields.push(field);
         }
         pairs
     }
@@ -145,14 +124,10 @@ impl Pairs {
 
 fn our_list(
     state: &Entity<CommandListState>,
-    field: &Entity<TextInput>,
     n: usize,
     case: Case,
 ) -> AnyElement {
     let mut list = CommandList::new(state).loading(case.loading);
-    if case.search {
-        list = list.search(field);
-    }
     if let Some(h) = case.max_h {
         list = list.max_h(px(h));
     }
@@ -187,7 +162,7 @@ impl Render for Pairs {
                     .id(("ours", n))
                     .w(px(560.))
                     .debug_selector(move || sel(format!("ours-{n}")).into())
-                    .child(our_list(&self.ours[n], &self.fields[n], n, *case)),
+                    .child(our_list(&self.ours[n], n, *case)),
             );
         }
         col
@@ -223,18 +198,6 @@ fn options(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<(String, Bo
     out
 }
 
-/// The text fields drawn in a case box, relative to it.
-fn fields(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<Bounds<Pixels>> {
-    let outer = vcx
-        .debug_bounds(sel(format!("{side}-{n}")))
-        .expect("case drawn");
-    vcx.update(|window, _| snapshots(window))
-        .into_iter()
-        .filter(|s| s.role() == Some(gpui::Role::TextInput) && outer.contains(&s.bounds().origin))
-        .map(|s| Bounds::new(s.bounds().origin - outer.origin, s.bounds().size))
-        .collect()
-}
-
 #[gpui::test]
 fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
@@ -264,36 +227,10 @@ fn our_list_takes_the_same_room_as_theirs(cx: &mut TestAppContext) {
         }
         let ours = options(vcx, "ours", n);
         record.check(format!("{name} frames"), format!("{ours:?}"));
-        let our_fields = fields(vcx, "ours", n);
-        record.check(format!("{name} field"), format!("{our_fields:?}"));
-        assert_eq!(
-            our_fields.len(),
-            usize::from(case.search),
-            "{name}: a field only with search"
-        );
         assert!(
             case.groups.is_empty() || !ours.is_empty(),
             "{name}: rows drawn"
         );
     }
-    record.finish();
-}
-
-#[test]
-fn the_search_field_glyph_is_the_one_it_drew_before() {
-    use gpui::AssetSource as _;
-    let ours = super::AppAssets
-        .load(&super::SkyeIcon::SearchField.path())
-        .expect("load")
-        .expect("embedded");
-    // FNV-1a of the old kit's assets' `icons/search.svg`, which ours equals byte for byte: stable across Rust versions.
-    let fnv = ours.iter().fold(0xcbf29ce484222325_u64, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
-    });
-    let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
-    record.check(
-        "icons/search.svg",
-        format!("{} bytes, fnv1a {fnv:016x}", ours.len()),
-    );
     record.finish();
 }

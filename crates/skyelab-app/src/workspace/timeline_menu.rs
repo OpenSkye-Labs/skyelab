@@ -50,16 +50,16 @@ impl TimelineMenu {
     ) {
         let return_focus = window.focused(cx);
         let action_ctx = return_focus.clone().unwrap_or(req.fallback_focus);
-        let copy_raw = req.text.clone();
+        let copy_text = shown(req.is_markdown, &req.text);
         let copy_plain = req
             .is_markdown
-            .then(|| markdown_plain(&req.text).trim_end().to_owned());
+            .then(|| markdown_plain(&copy_text).trim_end().to_owned());
         let on_quote = req.on_quote;
         let menu =
             PopupMenu::build(window, cx, move |mut menu, _, _| {
                 menu = menu.action_context(action_ctx).item(
                     PopupMenuItem::new("Copy message").on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copy_raw.clone()));
+                        cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
                     }),
                 );
                 if let Some(plain) = copy_plain {
@@ -295,7 +295,10 @@ pub(super) fn reply_row<V: ItemsView>(
             .child(super::timeline_text::markdown(
                 ("md", key),
                 ("Reply", text),
-                (false, (false, false)),
+                {
+                    let new = this.first_draw_of_new(ix);
+                    (new, new, (false, false))
+                },
                 root,
                 this.find_words(ix),
                 window,
@@ -333,7 +336,7 @@ impl ThreadView {
     ) {
         self.composer.quote = None;
         let weak = cx.weak_entity();
-        let quote_text = text.clone();
+        let quote_text = shown(is_markdown, &text);
         let on_quote: Option<QuoteFn> =
             (!self.read_only && !quote_text.trim().is_empty()).then(|| {
                 Box::new(move |window: &mut Window, cx: &mut App| {
@@ -388,7 +391,7 @@ impl RemoteThreadView {
         cx: &mut Context<Self>,
     ) {
         let weak = cx.weak_entity();
-        let quote_text = text.clone();
+        let quote_text = shown(is_markdown, &text);
         let on_quote: Option<QuoteFn> = (!quote_text.trim().is_empty()).then(|| {
             Box::new(move |window: &mut Window, cx: &mut App| {
                 let _ = weak.update(cx, |this, cx| {
@@ -443,5 +446,16 @@ impl RemoteThreadView {
             },
             cx,
         )
+    }
+}
+
+/// A message's text as drawn, for Copy and Quote: hidden bidi and zero-width characters as tokens (#129), a reply's
+/// character references too (a prompt is drawn as typed, so its `&#x202E;` stays text).
+fn shown(is_markdown: bool, text: &str) -> String {
+    use skyelab_core::hidden_text::{reveal, reveal_markdown};
+    if is_markdown {
+        reveal_markdown(text).into_owned()
+    } else {
+        reveal(text).into_owned()
     }
 }

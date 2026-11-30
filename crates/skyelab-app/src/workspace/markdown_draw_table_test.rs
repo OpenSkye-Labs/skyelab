@@ -181,7 +181,7 @@ fn an_appended_cell_fades_in_and_settles(cx: &mut TestAppContext) {
         assert_eq!(fading_chips.first().map(|c| c.as_str()), Some(settled_chips[0].as_str()), "{who}: the first row stays settled");
         let new_alpha = fading_chips.get(1).map_or(0., |c| alpha(c));
         assert!(new_alpha < alpha(&settled_chips[1]), "{who}: the appended cell starts faded");
-        std::thread::sleep(std::time::Duration::from_millis(400));
+        cx.executor().advance_clock(std::time::Duration::from_millis(700));
         assert_eq!(frame(cx), settled, "{who}: after the fade the frame is the settled one");
         settled_frames.push(settled);
         fading_frames.push(fading);

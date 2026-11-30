@@ -12,8 +12,8 @@ mod page;
 #[path = "palette_rows.rs"]
 mod rows;
 pub use page::{Highlight, PageSpec};
-pub(crate) use rows::footer;
-use rows::{back_row, row, search_field};
+use rows::{back_row, row};
+pub(crate) use rows::{footer, search_field};
 
 use crate::ui::ActiveTheme as _;
 use crate::ui::{TextInput, TextInputEvent};
@@ -124,22 +124,32 @@ fn open_with(
     });
     #[cfg(all(test, unix))]
     cx.set_global(OpenPalette(palette.downgrade()));
-    let shown = palette.clone();
+    open_card(palette.clone().into(), window, cx);
+    sync_field(&palette, "".into(), window, cx);
+    field.update(cx, |f, cx| f.focus(window, cx));
+}
+
+/// T3's palette card, which its file picker shares: max-w-xl (576), rounded-2xl, the list and footer reaching its
+/// edges. Rex's palette opens and closes in one frame.
+pub(crate) fn open_card(view: gpui::AnyView, window: &mut Window, cx: &mut App) {
     crate::ui::open_dialog(window, cx, move |dialog, _, _| {
-        let palette = shown.clone();
-        // T3's card: max-w-xl, rounded-2xl, the list and footer reaching its edges.
-        // Rex's palette opens and closes in one frame.
+        let view = view.clone();
         dialog
             .entrance(crate::ui::DialogEntrance::None)
-            .w(px(600.))
+            .w(px(576.))
             .p_0()
             .rounded(RADIUS_XL)
             .overflow_hidden()
             .close_button(false)
-            .content(move |content, _, _| content.p_0().child(palette.clone()))
+            .content(move |content, _, _| content.p_0().child(view.clone()))
     });
-    sync_field(&palette, "".into(), window, cx);
-    field.update(cx, |f, cx| f.focus(window, cx));
+}
+
+/// The list's cap, so the whole card stays within T3's 420 (`max-h-105`) with the field, the footer and a page's
+/// Back row.
+pub(crate) fn list_max_h(back_row: bool) -> gpui::Pixels {
+    let back = if back_row { rows::BACK_ROW_H } else { px(0.) };
+    px(420.) - rows::FIELD_H - rows::FOOTER_H - back
 }
 
 /// Our field shows `query` (set without a change event) and the shown page's hint.
@@ -458,7 +468,7 @@ impl Render for Palette {
         let mut command = CommandList::new(&self.state)
             .accessibility_label(paged.clone().unwrap_or_else(|| "Commands".into()))
             .bg(gpui::transparent_black())
-            .max_h(px(420.))
+            .max_h(list_max_h(paged.is_some()))
             .empty(
                 div()
                     .py_10()
@@ -486,7 +496,7 @@ impl Render for Palette {
         command = command.header(
             crate::ui::v_flex()
                 .children(paged.map(|t| back_row(t, this.clone(), cx)))
-                .child(search_field(&field, cx))
+                .child(search_field(&field, "Search commands", false, cx))
                 .into_any_element(),
         );
         for group in groups {

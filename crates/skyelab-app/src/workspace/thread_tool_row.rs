@@ -27,12 +27,11 @@ pub(super) fn render_tool<V: ItemsView>(
             .unwrap_or_default(),
         None => tool_summary(tool, this.files_root(), dirs::home_dir().as_deref()),
     };
-    let name: SharedString = ours
-        .as_ref()
-        .map_or(&tool.name, |r| &r.label)
-        .clone()
-        .into();
-    let full_path = tool_path(tool);
+    let name: SharedString =
+        skyelab_core::hidden_text::reveal(ours.as_ref().map_or(&tool.name, |r| &r.label))
+            .into_owned()
+            .into();
+    let full_path = tool_path(tool).map(|p| skyelab_core::hidden_text::reveal(&p).into_owned());
     let state = match super::super::shell_card::call_status(this.items(), tool, live) {
         s if s.is_empty() && tool.is_error => "error".to_owned(),
         s => s,

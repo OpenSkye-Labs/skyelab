@@ -15,6 +15,8 @@ pub struct Kbd {
     bare: bool,
     /// Words instead of the platform's symbol (T3's palette footer reads "Enter", not ↩).
     text: Option<SharedString>,
+    /// Foreground text on an 8% fill: T3's palette footer caps.
+    strong: bool,
 }
 
 impl Kbd {
@@ -23,6 +25,7 @@ impl Kbd {
             stroke,
             bare: false,
             text: None,
+            strong: false,
         }
     }
 
@@ -63,6 +66,12 @@ impl Kbd {
 
     pub fn bare(mut self) -> Self {
         self.bare = true;
+        self
+    }
+
+    /// Foreground text on an 8% fill, as in T3's palette footer.
+    pub fn strong(mut self) -> Self {
+        self.strong = true;
         self
     }
 
@@ -136,7 +145,11 @@ impl RenderOnce for Kbd {
             .debug_selector(|| format!("kbd:{}", self.stroke.unparse(cx.platform_info().os)))
             .flex_shrink_0()
             .text_size(META)
-            .text_color(theme.muted_foreground)
+            .text_color(if self.strong {
+                theme.foreground
+            } else {
+                theme.muted_foreground
+            })
             .line_height(gpui::relative(1.));
         if self.bare {
             return el.child(label);
@@ -146,9 +159,11 @@ impl RenderOnce for Kbd {
             .justify_center()
             .h(px(20.))
             .min_w(px(20.))
-            .px_1()
+            .px(px(4.))
             .rounded(RADIUS_SM)
-            .bg(theme.foreground.opacity(0.07))
+            .bg(theme
+                .foreground
+                .opacity(if self.strong { 0.08 } else { 0.07 }))
             .child(label)
     }
 }

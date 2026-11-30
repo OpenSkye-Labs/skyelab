@@ -3,9 +3,9 @@
 - `ui::CommandList::new(&state)` is built each frame by its owner, which keeps a `ui::CommandListState` entity. Rows
   come in `CommandGroup`s (an optional heading) or flat `items`; each `CommandItem` is named by its label and drawn by
   its `child`. The owner ranks the rows; the list never filters.
-- The owner owns the query field and puts it in `header` (the palette's large one) or `search(&field)` (the file
-  picker's, a medium `ui::TextField` with a search icon), so the list's `SkyeCommandList` keys (Up, Down, Enter)
-  reach it: the field's own bindings propagate, and GPUI then tries the next binding for the key.
+- The owner owns the query field and puts it in `header` (the palette and the file picker both use
+  `palette::search_field`), so the list's `SkyeCommandList` keys (Up, Down, Enter) reach it: the field's own bindings
+  propagate, and GPUI then tries the next binding for the key.
 - When the query changes, call `select_first()` (it picks from the rows drawn next): a redraw keeps the highlight on
   an item that still exists, so nothing else puts it back on the best row. Escape is the dialog's (`ui::DismissDialog`); capture it to go back.
 - Rows sit in GPUI's `list` with `ListSizingBehavior::Infer` and `max_h` on the list itself (the measured height is
@@ -21,4 +21,8 @@
   project's "Add <folder>" once bound the folder on the account page the first click opened.
 - Hover highlights without scrolling (revealing a clipped edge row under a resting pointer would loop); keys
   reveal the highlighted row. `on_confirm` runs deferred, after the key press or click.
-- The search field's glyph is `SkyeIcon::SearchField`, kept only for that field's look; use `Search` elsewhere.
+- Edge fades (T3's scroll fade, 24 px) are overlays in the color behind the list, read each frame from the
+  `ListState` (`logical_scroll_top`, `is_scrolled_to_end`). A wheel scroll notifies the owner view, which redraws
+  them; new rows lay out a frame later, so `install` asks for one more frame when the rows change. A key reveal
+  scrolls the row clear of the fades (`reveal_by`), not just onto the screen: a highlight half under a fade reads
+  as cut.

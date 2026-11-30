@@ -37,6 +37,11 @@ fn the_sparkle_fills_the_commit_message_and_commits_nothing(cx: &mut TestAppCont
     std::fs::write(f.project.join("README.md"), "# demo\nmore docs\n").expect("write");
     let head = || skyelab_git::rev_parse(&f.project, "HEAD").expect("head");
     let before = head();
+    // The sparkle describes the ticked files: wait for the edit to be listed and ticked.
+    changes.update(cx, |c, cx| c.refresh(cx));
+    wait_until(cx, "README.md ticked", |cx| {
+        changes.read_with(cx, |c, _| c.selected.contains(std::path::Path::new("README.md")))
+    });
 
     run(&changes, Gen::Commit, cx);
     wait_generated(&changes, cx);

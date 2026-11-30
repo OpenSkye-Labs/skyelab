@@ -490,6 +490,9 @@ mod toast_placement;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "usage_rows_test.rs"]
 mod usage_rows;
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "details_own_usage_test.rs"]
+mod details_own_usage;
 
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "narrow_account_chip_test.rs"]

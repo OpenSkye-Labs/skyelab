@@ -66,10 +66,12 @@ pub struct ChangesView {
     pub(super) commit_message: Entity<TextInput>,
     pub(super) pr_title: Entity<TextInput>,
     pub(super) pr_body: Entity<TextInput>,
-    /// Files ticked for the next commit; none ticked commits the tracked changes (`picked_paths`).
+    /// Files ticked for the next commit, exactly what Commit takes (`picked_paths`).
     pub(super) selected: HashSet<PathBuf>,
     /// The ticks follow the thread's files until the user changes one (`changes_ticks`).
     pub(super) auto_ticks: bool,
+    /// The other threads' ticks and `auto_ticks` while this tab follows another thread in the folder.
+    pub(super) other_ticks: std::collections::HashMap<gpui::EntityId, (HashSet<PathBuf>, bool)>,
     /// The file last jumped to (sidebar click or a terminal link), highlighted in the sidebar.
     pub(super) active_file: Option<PathBuf>,
     /// A file to scroll to once the diff loads (a timeline path opened this tab).
@@ -156,6 +158,7 @@ impl ChangesView {
             pr_body,
             selected: HashSet::new(),
             auto_ticks: true,
+            other_ticks: Default::default(),
             active_file: None,
             reveal_after_load: None,
             publish_error: None,

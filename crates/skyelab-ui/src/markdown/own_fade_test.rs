@@ -1,9 +1,9 @@
-//! Own UI kit, stage 7d-1 (.agent/plans/2026-11-29-own-ui-kit-markdown-drawing.md), criterion 5: our stream fade.
-//! Characters an update adds start transparent and reach full color over 280 ms, ease-out (cubic-bezier 0, 0, 0.58,
-//! 1), one unit after another 10 ms apart (a word with the white space after it, or one CJK character); an update
-//! with too many units to light up within one fade fades as one chunk; a finished reply or reduce motion shows at once.
+//! Own UI kit, stage 7d-1, criterion 5, as changed by .agent/plans/2026-11-30-t3-chat-feel.md (criterion 6): our stream
+//! fade is T3's. A leaf that starts fades in as one piece over 600 ms, ease-out (cubic-bezier 0, 0, 0.58, 1); what the
+//! stream adds while it fades is at the same alpha; a leaf already shown doesn't fade again when text is added to it
+//! or replaced (only an emptied leaf that fills again starts over); a finished reply or reduce motion shows at once.
 
-use super::own::fade::{Fade, units};
+use super::own::fade::Fade;
 use super::own::stream_fade;
 use std::ops::Range;
 use std::time::{Duration, Instant};
@@ -25,102 +25,105 @@ fn close(a: f32, b: f32) -> bool {
 }
 
 #[test]
-fn units_are_words_with_their_space_or_cjk_characters() {
-    assert_eq!(units("brave new world"), vec![0..6, 6..10, 10..15]);
-    let cjk = "中文 ab";
-    let u = units(cjk);
-    assert_eq!(&cjk[u[0].clone()], "中");
-    assert_eq!(&cjk[u[1].clone()], "文 ");
-    assert_eq!(&cjk[u[2].clone()], "ab");
-    assert_eq!(
-        units("ab中"),
-        vec![0..2, 2..5],
-        "a script change starts a unit"
-    );
-}
-
-#[test]
-fn added_words_fade_in_one_after_another() {
+fn a_new_leaf_follows_the_ease_out_curve() {
     let t0 = Instant::now();
     let mut fade = Fade::new(stream_fade(true));
-    fade.record("Hello", "Hello brave new world", t0);
+    fade.record("", "Hello brave new world", t0);
     let mut at = |t| fade.frame(t0 + ms(t), false);
-    let start = at(0);
-    assert!(close(alpha(&start, 0), 1.0), "old text stays as it was");
-    for b in [6, 12, 16] {
-        assert!(
-            close(alpha(&start, b), 0.0),
-            "new text starts transparent (byte {b})"
-        );
-    }
-    let mid = at(140);
+    assert!(close(alpha(&at(0), 0), 0.0), "it starts transparent");
+    let mid = at(300);
     assert!(
-        close(alpha(&mid, 6), 0.6846),
-        "brave at half its fade: {}",
-        alpha(&mid, 6)
+        close(alpha(&mid, 0), 0.6846),
+        "half its time, CSS ease-out: {}",
+        alpha(&mid, 0)
     );
     assert!(
-        close(alpha(&mid, 12), 0.6455),
-        "new starts 10 ms later: {}",
-        alpha(&mid, 12)
+        close(alpha(&mid, 20), 0.6846),
+        "the last byte with the first"
     );
-    assert!(
-        close(alpha(&mid, 16), 0.6046),
-        "world 20 ms later: {}",
-        alpha(&mid, 16)
-    );
-    assert!(at(299).is_some(), "the last word is still fading");
-    assert!(
-        at(301).is_none(),
-        "after the last word's fade nothing fades"
-    );
+    assert!(at(599).is_some(), "still fading at 599 ms");
+    assert!(at(600).is_none(), "done at 600 ms");
 }
 
 #[test]
-fn a_large_update_fades_as_one_chunk() {
+fn a_large_leaf_fades_as_one_piece() {
     let t0 = Instant::now();
     let mut fade = Fade::new(stream_fade(true));
-    let words = "w ".repeat(40); // 39 gaps of 10 ms outlast one 280 ms fade
+    let words = "w ".repeat(400);
     fade.record("", &words, t0);
-    let mid = fade.frame(t0 + ms(140), false);
+    let mid = fade.frame(t0 + ms(300), false);
     assert!(close(alpha(&mid, 0), 0.6846));
     assert!(
-        close(alpha(&mid, 78), 0.6846),
+        close(alpha(&mid, 798), 0.6846),
         "the last word fades with the first"
     );
-    assert!(fade.frame(t0 + ms(281), false).is_none());
+    assert!(fade.frame(t0 + ms(600), false).is_none());
 }
 
 #[test]
 fn finished_replies_and_reduce_motion_show_at_once() {
     let t0 = Instant::now();
     let mut done = Fade::new(stream_fade(false));
-    done.record("Hello", "Hello world", t0);
+    done.record("", "Hello world", t0);
     assert!(
         done.frame(t0, false).is_none(),
         "a finished reply doesn't fade"
     );
     let mut live = Fade::new(stream_fade(true));
-    live.record("Hello", "Hello world", t0);
+    live.record("", "Hello world", t0);
     assert!(
         live.frame(t0, true).is_none(),
         "reduce motion shows at once"
     );
+    assert!(
+        live.frame(t0 + ms(10), false).is_none(),
+        "and a fade reduce motion ended doesn't come back"
+    );
 }
 
 #[test]
-fn a_change_fades_only_the_changed_glyphs() {
+fn a_change_inside_a_fading_leaf_takes_its_alpha() {
     let t0 = Instant::now();
     let mut fade = Fade::new(stream_fade(true));
-    // `**bo` completing into bold `bold`: the rendered text gains "ld", the rest is unchanged.
-    fade.record("**bo", "bold", t0);
-    let f = fade.frame(t0, false);
-    assert!(close(alpha(&f, 3), 0.0), "the new glyphs fade");
-    fade.record("bold", "bold and more", t0 + ms(400));
-    let later = fade.frame(t0 + ms(400), false);
+    fade.record("", "**bo", t0);
+    // `**bo` completing into bold `bold`: the rendered text is replaced, not appended to.
+    fade.record("**bo", "bold", t0 + ms(300));
+    let f = fade.frame(t0 + ms(300), false);
+    for b in 0..4 {
+        assert!(
+            close(alpha(&f, b), 0.6846),
+            "byte {b} at the leaf's alpha: {}",
+            alpha(&f, b)
+        );
+    }
+}
+
+#[test]
+fn a_shown_leaf_never_fades_again() {
+    let t0 = Instant::now();
+    let mut fade = Fade::new(stream_fade(true));
+    fade.record("", "bold", t0);
+    assert!(fade.frame(t0 + ms(600), false).is_none());
+    fade.record("bold", "bold and more", t0 + ms(700));
     assert!(
-        close(alpha(&later, 0), 1.0),
-        "text that was there doesn't fade again"
+        fade.frame(t0 + ms(700), false).is_none(),
+        "added text shows at once"
     );
-    assert!(close(alpha(&later, 6), 0.0));
+    fade.record("bold and more", "bald", t0 + ms(800));
+    assert!(
+        fade.frame(t0 + ms(800), false).is_none(),
+        "replaced text shows at once"
+    );
+}
+
+#[test]
+fn an_empty_leaf_that_fills_starts_its_fade() {
+    let t0 = Instant::now();
+    let mut fade = Fade::new(stream_fade(true));
+    fade.record("x", "", t0);
+    fade.record("", "back", t0 + ms(10));
+    assert!(
+        fade.frame(t0 + ms(10), false).is_some(),
+        "an empty leaf that fills starts its fade"
+    );
 }

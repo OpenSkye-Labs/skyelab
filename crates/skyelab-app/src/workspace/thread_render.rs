@@ -316,6 +316,7 @@ impl Render for ThreadView {
                 .flex()
                 .items_center()
                 .justify_center()
+                .pb(super::floating_stack::height(&self.details.stack_heights, wid))
                 .pl(super::chat_lane::PAD + lane.start)
                 .pr(super::chat_lane::PAD + lane.end)
                 .child(
@@ -353,6 +354,43 @@ impl Render for ThreadView {
                 .text_color(color)
                 .child(text)
         };
+        let stack = v_flex()
+            .w_full()
+            .items_center()
+            .children(cta)
+            .children(discard_confirm)
+            .children(bypass_confirm)
+            .children(refused)
+            .children((self.unsaved_events > 0).then(|| {
+                line(
+                    format!(
+                        "{} events weren't saved (the store refused them). SkyeLab keeps retrying; \
+                                 closing this tab or quitting before then loses them.",
+                        self.unsaved_events
+                    )
+                    .into(),
+                    ui::ink(theme, theme.warning),
+                )
+                .debug_selector(|| "unsaved-events".into())
+            }))
+            .children(failure)
+            .children(
+                self.error
+                    .clone()
+                    .map(|e| line(e, ui::ink(theme, theme.danger))),
+            )
+            .children(note.map(|n| line(n.into(), theme.muted_foreground)))
+            .children(working.map(|w| {
+                line(w.into(), theme.muted_foreground).debug_selector(|| "working-for".into())
+            }))
+            .children(hook_hint.map(|h| {
+                line(h.into(), ui::ink(theme, theme.warning)).debug_selector(|| "slow-hook".into())
+            }))
+            .children(strip)
+            .children(limit)
+            .children(dock)
+            .child(composer)
+            .into_any_element();
         v_flex()
             .id("thread")
             .key_context(CONTEXT)
@@ -398,67 +436,22 @@ impl Render for ThreadView {
             .size_full()
             .bg(theme.background)
             .when(!self.is_side_chat(), |v| v.child(header)) // its pane has its own
-            .child(body)
             .child(
-                v_flex()
-                    .w_full()
-                    .items_center()
-                    .pl(super::chat_lane::PAD + lane.start)
-                    .pr(super::chat_lane::PAD + lane.end)
-                    .pb_4()
-                    .children(cta)
-                    .children(discard_confirm)
-                    .children(bypass_confirm)
-                    .children(refused)
-                    .children((self.unsaved_events > 0).then(|| {
-                        line(
-                            format!(
-                                "{} events weren't saved (the store refused them). SkyeLab keeps retrying; \
-                                 closing this tab or quitting before then loses them.",
-                                self.unsaved_events
-                            )
-                            .into(),
-                            ui::ink(theme, theme.warning),
-                        )
-                        .debug_selector(|| "unsaved-events".into())
-                    }))
-                    .children(failure)
-                    .children(self.error.clone().map(|e| line(e, ui::ink(theme, theme.danger))))
-                    .children(note.map(|n| line(n.into(), theme.muted_foreground)))
-                    .children(working.map(|w| {
-                        line(w.into(), theme.muted_foreground).debug_selector(|| "working-for".into())
-                    }))
-                    .children(hook_hint.map(|h| {
-                        line(h.into(), ui::ink(theme, theme.warning)).debug_selector(|| "slow-hook".into())
-                    }))
-                    .children(strip)
-                    .children(limit)
-                    .children(dock)
-                    .child(composer),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .child(body)
+                    .child(super::floating_stack::float(
+                        stack,
+                        (lane.start, lane.end, super::chat_lane::PAD),
+                        (self.details.stack_heights.clone(), wid, cx.entity_id()),
+                        cx,
+                    )),
             )
             .children(message_menu)
             .child(measure)
-    }
-}
-
-impl ThreadView {
-    /// Redraws each second while a turn runs, so "Working for …" ticks. A new turn replaces the last one's timer.
-    // shortcut: redraws the whole view each second; give the line its own entity if long timelines draw slowly.
-    pub(super) fn tick_while_working(&mut self, cx: &mut Context<Self>) {
-        self._tick = Some(cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(1))
-                    .await;
-                let working = this.update(cx, |this, cx| {
-                    let working = this.starting || this.turn_running();
-                    cx.notify();
-                    working
-                });
-                if !matches!(working, Ok(true)) {
-                    return;
-                }
-            }
-        }));
     }
 }

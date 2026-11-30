@@ -19,10 +19,11 @@ pub(super) fn render_bash<V: ItemsView>(
 ) -> AnyElement {
     let open = this.is_expanded(&tool.id);
     let theme = cx.theme();
-    let command = tool.raw["command"]
-        .as_str()
-        .map(str::to_owned)
-        .unwrap_or_else(|| tool.raw["command"].to_string());
+    // Hidden bidi and zero-width characters drawn as tokens (#129): this row is often the only place a command shows.
+    let command = tool.raw["command"].as_str().map_or_else(
+        || tool.raw["command"].to_string(),
+        |c| skyelab_core::hidden_text::reveal(c).into_owned(),
+    );
     let status = exit_status(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
     let state = call_status(this.items(), tool, live);
@@ -55,12 +56,11 @@ pub(super) fn render_bash<V: ItemsView>(
                 .child("$"),
         )
         .child(
-            div()
+            super::shown_text::label(format!("bash-command-{}", tool.id), command.clone())
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_color(theme.foreground.opacity(0.85))
-                .child(command),
+                .text_color(theme.foreground.opacity(0.85)),
         )
         .children(status.map(|s| {
             div()

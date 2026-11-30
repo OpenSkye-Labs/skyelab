@@ -56,6 +56,16 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
 
 ## 4. Composer
 
+- Floating (T3 at `b825054e88`: `ChatView.tsx:3833-3841`, `ComposerSurface.tsx:15-41`, `index.css:119-152`): the composer
+  stack is `absolute inset-x-0 bottom-0` over the timeline, whose footer spacer is the stack's measured height plus
+  12-16 px; the card is glass: `backdrop-blur` 12 px light / 16 px dark, surface at 80%, saturation 1.14 / 1.08; no
+  gradient above it; Scroll to end 4 px above the stack; a 1.5 rem fade at the timeline's top. SkyeLab
+  (`workspace/floating_stack.rs`): the same float and measured inset, but GPUI (gpui-pre 0.3.14) has no backdrop
+  filter (no primitive samples what is drawn; `WindowBackgroundAppearance::Blurred` blurs only the desktop), so a
+  28 px fade dissolves the text into the page just above the stack, the page is solid behind it, and the card is
+  raised with `motion::overlay_shadow` in both themes. A blur, if GPUI gains one, replaces `floating_stack::surface`.
+- Streaming (`ChatMarkdown.tsx:2206-2259`, `index.css:2302-2317`): no word reveal; each new top-level block fades in
+  over 600 ms, ease-out; text growing in a shown block doesn't fade.
 - Shell: max width 736, radius 16 (`rounded-2xl`), surface `card` (light white, dark `surface-raised` ≈ `#111`), a 1 px
   outline black 8% (light) / white 5% (dark), shadow `0 1px 2px` black 5% in light only (`c/chat/ComposerSurface.tsx:14-41`).
 - Body `px-4 pt-4 pb-2` (`c/chat/ChatComposer.tsx:3834-3835`). Editor: at least 2 lines, max 208 tall, 14 px,
@@ -102,10 +112,18 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
 
 ## 7. Command palette
 
-- Popup max width 576, max height 420, radius 16, border, 10vh from the top (`c/ui/command.tsx:48,75-78`).
-- Input 34 tall, no border, search icon muted (`command.tsx:112-121`). Items 28 tall, `px-2 py-1.5`, radius 4,
-  `text-sm`; highlighted = foreground 9% fill (`command.tsx:197-199`, `c/ui/autocomplete.tsx:127`). Group heading
-  `text-xs font-medium` muted (`autocomplete.tsx:148`). Shortcut right-aligned `text-xs` (`command.tsx:214-215`).
+- Popup max width 576 (border-box, 1 px border), max height 420 for the whole popup, radius 16, 10vh from the top
+  (`c/ui/command.tsx:48,75-86`). The file picker is the same popup and rows (`c/files/ProjectFilePicker.tsx`): one
+  group headed by the project's name, the file's icon, its name over its path.
+- Input row `px-2 py-1.5` around a 34 px input (46), no line under it; icon at x 19, text at x 40, in line with the
+  rows' titles (`command.tsx:121-130`, `--command-shell-inset` 8). List `p-2` (8). Items `px-2 py-1.5 gap-2`, radius
+  4, `text-sm`: one line 32, with a `text-xs` muted/70 second line 48 (`CommandPaletteResults.tsx:280-320`). The
+  palette's active row is `bg-accent`; the plain command item highlight is foreground 9% (`command.tsx:206-210`),
+  which we use, since our themes' accent is too faint on a popover. Group heading `px-2 py-1.5 text-xs font-medium`
+  muted (`autocomplete.tsx:148`), `pt-1.5` more above all but the first. Shortcut right-aligned `text-xs`. A 24 px fade
+  on an edge with more to scroll (`ui/scroll-area.tsx:5-19`).
+- Footer `px-4 py-2.5`, border-top foreground 7%, fill 2.5%, `text-sm font-medium` muted, hints `gap-x-3`, each a
+  `KbdGroup` (`gap-1`) of caps 20 tall, `px-1`, foreground 8% with foreground text (`command.tsx:233-240`).
 
 ## 8. Settings
 

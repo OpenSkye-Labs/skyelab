@@ -2,19 +2,21 @@
 
 ## Permissions
 
-In the composer, the chip next to the paperclip (**Full access ⌄** on a new thread) picks what the thread's agent may
+In the composer, the chip next to the paperclip (**Ask ⌄** on a new thread) picks what the thread's agent may
 do without asking. Its menu lists the four modes with what each allows; **Full access** shows in the warning color:
 
-- **Ask**: it asks before anything its own rules don't already allow.
+- **Ask** (the default for a new thread): it asks before anything its own rules don't already allow.
 - **Plan**: it reads and plans only, with no edits or commands (for Codex, its Plan mode in a read-only sandbox).
 - **Accept edits**: file edits in the folder go ahead; anything else asks. (For Codex this is the same as Ask: its
   sandbox already lets it edit in the folder without asking.)
-- **Full access** (the default for a new thread, as in T3 Code): nothing asks. A Codex agent also leaves its sandbox,
+- **Full access**: nothing asks. A Codex agent also leaves its sandbox,
   so it can write outside the folder and use the network. Switching a thread to it from another mode asks you to
   confirm first.
 
-**To make Ask the default**, open **Settings → Chat → Default permissions** and pick **Ask** (for all projects, or
-for one in **Applying settings for**). A default you picked, and the mode each existing thread saved, never change.
+**To start new threads in Full access** (or Plan, or Accept edits), open **Settings → Chat → Default permissions** and
+pick it (for all projects, or for one in **Applying settings for**). With nothing picked there a new thread starts in
+Ask; it never starts in Full access unless you picked it. A default you picked, and the mode each existing thread
+saved, never change.
 Some threads keep their own rule: a side chat is always Plan; a scheduled task uses the mode saved on it (Full access
 needs the task's own confirm); a thread an agent starts with `start_thread` starts in Ask (Plan when that project's
 default is Plan), never Full access. A fork, a hand-off and a thread started from your phone or another machine start
@@ -47,6 +49,8 @@ the same rules as a project prefix below: never one that chains, pipes, substitu
 interpreter; while this agent runs, and not in Plan mode; its row then says **Allowed for this thread** and the rule),
 **Allow for this project** (below) or **Deny**, or **Interrupt** to stop the turn instead. Afterwards the call's row
 says what was decided.
+When the input holds hidden characters (below), the card says so in a warning line, shows them as tokens such as
+`⟪RLO⟫`, and offers only **Allow once** and **Deny**: no thread or project allow.
 An ask the agent withdraws (an interrupt, its turn ended, or the agent stopped) shows **Withdrawn**. Sending a message instead declines the ask and redirects the agent (the composer says so). A request in a thread whose agent has
 stopped can't be answered; send a message to continue. Another machine viewing the thread, and the mobile app, show
 the same card and can answer it.
@@ -72,12 +76,32 @@ project rule** and which one. A call that asks to leave the sandbox is never all
 account's Claude or Codex settings, and SkyeLab still ignores a repo's own `.claude/settings*.json`. They don't apply
 in Plan mode or in a side chat. In Full access nothing asks, so rules don't come into it.
 
+A call whose input holds a hidden character (below) never matches a rule: it always asks.
+
 To see, edit or remove them, open **Settings → Chat** and pick the project in **Applying settings for**: its
 **Permission rules** list the bound account's rules, each with **Edit** (the pattern, checked like a new rule) and
 **Remove**.
 
 When a turn fails, or the agent exits with an error, what it wrote to stderr (the last 64 KiB) shows as an
 **Agent output** row; click it to open it.
+
+### Hidden characters
+
+Some invisible characters change how text reads: bidi controls (U+202A–U+202E, U+2066–U+2069, and the marks U+200E,
+U+200F, U+061C) can make a command ending in `.exe` read as one ending in `.png` (`abc`, U+202E, `def-gnp.exe` shows as `abcexe.png-fed`), and zero-width ones hide between letters.
+SkyeLab draws each as a visible token, such as `⟪RLO⟫`, `⟪LRI⟫`, `⟪RLM⟫`, `⟪ZWSP⟫` or `⟪U+FEFF⟫`, everywhere an agent's
+or a tool's text shows: tool and command rows, approval cards, replies (also a `&#x202E;` reference), your own
+messages, file paths and thread titles. Copying takes the tokens too, so what you paste is what you read. Arabic and
+Hebrew text, emoji and the joiners Persian and Indic words use are drawn as they are.
+
+In every mode but Full access, a Claude agent asks before any tool call whose input holds a hidden character, even a
+command it would run without asking (`echo`, `ls`) or one an earlier **Allow for this thread** covers. SkyeLab adds a
+check that runs before each tool call (its own program, `skyelab --pre-tool-hook`, passed with that agent's launch
+only; your account's settings files are never changed). In **Full access** nothing asks, by your choice, so the check
+stays quiet. If your Claude account's settings turn off all hooks (`disableAllHooks`), this check is off too. Codex and
+Cursor run their own read-only commands without asking; for them, the timeline row is where such a command shows
+([#131](https://github.com/OpenSkye-Labs/skyelab/issues/131)). On Windows the check runs through Git Bash, as Claude
+runs its hooks there; it is not verified on Windows yet.
 
 ## Questions and plans
 

@@ -13,10 +13,10 @@ use skyelab_core::thread_defaults::ThreadField;
 use skyelab_core::{DiffSettings, Provider, SendShortcut, ThreadSettings};
 use std::rc::Rc;
 
-/// The permission modes a new thread may start in. Unset shows the first: Full access, the default.
+/// The permission modes a new thread may start in. Unset shows the first: Ask, the default.
 const MODES: [(Mode, &str); 4] = [
-    (Mode::Bypass, "Full access"),
     (Mode::Default, "Ask"),
+    (Mode::Bypass, "Full access"),
     (Mode::Plan, "Plan"),
     (Mode::AcceptEdits, "Accept edits"),
 ];
@@ -147,7 +147,7 @@ impl Settings {
             Some(setting(
                 true,
                 "Default permissions",
-                "What a new thread's agent may do without asking. Pick Ask to have it ask before anything its rules don't allow.",
+                "What a new thread's agent may do without asking. Ask has it ask before anything its rules don't allow; pick Full access to let it run any command or edit unasked.",
                 self.field_choice("threads-mode", ThreadField::PermissionMode, modes, cx),
                 cx,
             )),

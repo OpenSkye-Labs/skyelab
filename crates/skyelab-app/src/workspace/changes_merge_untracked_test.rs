@@ -1,5 +1,6 @@
-//! A resolved merge with an untracked file in the folder: Commit with nothing ticked leaves untracked files out,
-//! which can't conclude a merge, so it refuses and says what to do; the untracked file never goes in.
+//! A resolved merge with an untracked file in the folder: Commit with only the merge's file ticked leaves the
+//! untracked file out, which can't conclude a merge, so it refuses and says what to do; the untracked file never goes
+//! in.
 
 use super::changes_model_test::git;
 use super::thread_worktree::OpenChanges;
@@ -43,6 +44,7 @@ fn a_resolved_merge_commits_with_an_untracked_file_present(cx: &mut TestAppConte
     for p in ticked {
         changes.update(cx, |c, cx| c.toggle_tick(p, cx));
     }
+    changes.update(cx, |c, cx| c.toggle_tick(PathBuf::from("README.md"), cx));
     changes.update_in(cx, |c, window, cx| {
         c.commit_message.update(cx, |m, cx| m.set_value("merge side", window, cx));
         c.commit(window, cx)
@@ -52,7 +54,7 @@ fn a_resolved_merge_commits_with_an_untracked_file_present(cx: &mut TestAppConte
     });
     let err = changes.read_with(cx, |c, _| c.publish_error.clone()).unwrap_or_default();
     assert!(
-        err.contains("merge is in progress") && err.contains("untracked"),
+        err.contains("merge is in progress") && err.contains("commit all files"),
         "UNCLEAR_REFUSAL: {err}"
     );
     assert!(f.project.join(".git/MERGE_HEAD").exists(), "nothing was committed");

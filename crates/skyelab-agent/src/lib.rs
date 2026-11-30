@@ -20,6 +20,7 @@ mod login_identity;
 mod login_status;
 mod mcp_user;
 mod pipes;
+pub mod pre_tool_hook;
 mod prompts;
 mod reap;
 pub mod thread_list;
@@ -197,7 +198,20 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
     }
     let driver = match account.provider {
         Provider::Claude => {
-            launch::claude_args(&mut cmd, mcp_config, deny_mcp.as_deref(), resume, mode);
+            // Outside Full access a call holding a hidden character asks (#129). The hook is on every launch so a switch
+            // out of Full access while it runs is covered; in Full access it keeps quiet. No hook, no start.
+            let hooks = Some(
+                pre_tool_hook::settings(&pre_tool_hook::own_exe()?)
+                    .context("SkyeLab's own path can't be used as the hidden-character hook")?,
+            );
+            launch::claude_args(
+                &mut cmd,
+                mcp_config,
+                deny_mcp.as_deref(),
+                resume,
+                mode,
+                hooks.as_ref(),
+            );
             cmd.args(model.into_iter().flat_map(|m| ["--model", m]))
                 .args(effort.into_iter().flat_map(|e| ["--effort", e]));
             Driver::Claude

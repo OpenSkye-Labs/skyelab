@@ -214,7 +214,8 @@ impl ThreadView {
             .bg(theme.popover)
             .border_1()
             .border_color(if ringed { theme.ring } else { theme.border })
-            .when(!theme.is_dark(), |this| this.shadow_xs())
+            // It floats over the timeline (`floating_stack`), so it is raised in both themes.
+            .shadow(ui::motion::overlay_shadow(1., theme.is_dark()))
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.border_color(cx.theme().ring))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 this.attach_paths(paths.paths().to_vec(), cx)
@@ -241,6 +242,18 @@ impl ThreadView {
                     .pt_3()
                     .text_size(ui::BODY)
                     .key_context(self.prompt_context(menu.is_some()).as_str())
+                    // A press on the padding around the prompt focuses it, as T3's composer surface does; a window that
+                    // only borrows the prompt hands it over through its own control.
+                    .when(owned, |d| {
+                        d.on_mouse_down(
+                            gpui::MouseButton::Left,
+                            cx.listener(|this, _, window, cx| {
+                                let prompt =
+                                    gpui::Focusable::focus_handle(this.prompt.read(cx), cx);
+                                window.focus(&prompt, cx);
+                            }),
+                        )
+                    })
                     .child(input),
             )
             .child(controls);

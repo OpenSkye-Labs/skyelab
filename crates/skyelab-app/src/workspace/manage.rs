@@ -249,6 +249,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let title = skyelab_core::hidden_text::reveal(&title).into_owned(); // a pasted hidden character (#129)
         let stored = title.clone();
         let job: Job = Box::new(move |s| s.set_thread_title(id, &stored));
         self.store_then(
