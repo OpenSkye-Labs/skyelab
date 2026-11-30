@@ -30,6 +30,10 @@ use std::time::Duration;
 pub const MAX_THREADS: usize = 20_000;
 /// The most messages read over all threads.
 pub const MAX_MESSAGES: usize = 300_000;
+/// The most projects read; the rest are counted as skipped.
+pub const MAX_PROJECTS: usize = 2_000;
+/// The most scripts read per project.
+const MAX_SCRIPTS: usize = 50;
 /// A message's text past this is cut.
 const MAX_TEXT: usize = 256 << 10;
 /// Titles past this many characters are cut.
@@ -52,7 +56,7 @@ pub struct Snapshot {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Project {
-    /// T3's own id, recorded so a second import finds what the first one made.
+    /// T3's own id; its threads name it.
     pub id: String,
     pub title: String,
     pub root: PathBuf,
@@ -102,8 +106,11 @@ pub struct Message {
 pub struct Instance {
     pub id: String,
     pub provider: Option<Provider>,
-    /// `config.homePath`; `None` is the provider's default dir.
+    /// `config.homePath` as written (trimmed; `~` is expanded when planning); `None` is the provider's default dir.
     pub home: Option<PathBuf>,
+    /// Its `environment` sets the config dir (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`). That value is never read, so the
+    /// dir is unknown and the instance matches no account.
+    pub dir_from_env: bool,
 }
 
 /// T3's state dir: `$T3CODE_HOME/userdata`, else `<home>/.t3/userdata`, on every OS.
@@ -136,7 +143,7 @@ pub fn read(state: &Path, scratch: &Path) -> Result<Snapshot> {
     if !db.is_file() {
         bail!("No T3 Code data was found.");
     }
-    let instances = instances(&state.join("settings.json"));
+    let instances = instances(&state.join("settings.json"))?;
     let wal = sidecar(&db, "-wal");
     if sidecar(&db, "-journal").exists() {
         bail!("T3 Code is busy writing its data. Try again in a moment.");
@@ -248,29 +255,42 @@ fn copy_private(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The provider instances in settings.json: driver and config dir only.
-fn instances(path: &Path) -> Vec<Instance> {
-    let mut text = String::new();
-    let read = std::fs::File::open(path)
-        .and_then(|f| f.take(MAX_SETTINGS).read_to_string(&mut text))
-        .is_ok();
-    let Some(Value::Object(map)) = read
-        .then(|| serde_json::from_str::<Value>(&text).ok())
-        .flatten()
-        .map(|v| v["providerInstances"].clone())
-    else {
-        return Vec::new();
+/// The provider instances in settings.json: driver and config dir only. No file means none; a file that can't be read
+/// whole is refused, since a lost `homePath` would point an instance at the default dir.
+fn instances(path: &Path) -> Result<Vec<Instance>> {
+    let file = match std::fs::File::open(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        file => file.context("reading T3 Code's settings.json")?,
     };
-    map.into_iter()
+    let mut text = String::new();
+    file.take(MAX_SETTINGS + 1)
+        .read_to_string(&mut text)
+        .context("reading T3 Code's settings.json")?;
+    if text.len() as u64 > MAX_SETTINGS {
+        bail!("T3 Code's settings.json is too large to read.");
+    }
+    let v: Value =
+        serde_json::from_str(&text).context("T3 Code's settings.json isn't valid JSON")?;
+    let Value::Object(map) = &v["providerInstances"] else {
+        return Ok(Vec::new());
+    };
+    const DIR_VARS: [&str; 2] = ["CLAUDE_CONFIG_DIR", "CODEX_HOME"];
+    Ok(map
+        .iter()
         .map(|(id, v)| Instance {
+            id: id.clone(),
             provider: v["driver"].as_str().and_then(driver),
             home: v["config"]["homePath"]
                 .as_str()
-                .filter(|h| !h.trim().is_empty())
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
                 .map(PathBuf::from),
-            id,
+            dir_from_env: v["environment"].as_array().is_some_and(|env| {
+                env.iter()
+                    .any(|e| e["name"].as_str().is_some_and(|n| DIR_VARS.contains(&n)))
+            }),
         })
-        .collect()
+        .collect())
 }
 
 fn driver(d: &str) -> Option<Provider> {

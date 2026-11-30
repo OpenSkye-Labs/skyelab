@@ -305,7 +305,7 @@ fn a_thread_resumes_only_on_its_own_account_with_its_session_file() {
     assert_eq!(
         thread("no-file"),
         ThreadPlan::ReadOnly {
-            ran_under: "Work with no session left to continue".into()
+            ran_under: "Work, with no session left in its config folder".into()
         },
         "its own account: the label says why it can't continue"
     );

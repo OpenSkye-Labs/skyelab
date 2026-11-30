@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 #[path = "import_codex.rs"]
 mod codex;
+#[cfg(feature = "t3-import")]
 #[path = "import_t3.rs"]
 pub mod t3;
 
@@ -368,11 +369,6 @@ impl Timeline {
         {
             self.at = t.timestamp_millis();
         }
-    }
-
-    /// Sets the time of what is added next (Unix ms), for sources that give it per row.
-    pub(crate) fn at(&mut self, ms: i64) {
-        self.at = ms;
     }
 
     fn push(&mut self, entry: Entry, at: i64) {

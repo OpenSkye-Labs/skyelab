@@ -2,8 +2,8 @@
 
 use super::legacy::read_legacy;
 use super::{
-    BUSY, MAX_MESSAGES, MAX_TEXT, MAX_THREADS, MAX_TITLE, Message, Project, Script, Snapshot,
-    Thread,
+    BUSY, MAX_MESSAGES, MAX_PROJECTS, MAX_SCRIPTS, MAX_TEXT, MAX_THREADS, MAX_TITLE, Message,
+    Project, Script, Snapshot, Thread,
 };
 use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension as _};
@@ -77,6 +77,8 @@ pub(super) fn title(s: String) -> String {
 
 pub(super) fn read_conn(conn: &Connection) -> Result<Snapshot> {
     conn.busy_timeout(BUSY)?;
+    // T3's schema is another app's: its views and triggers run nothing of ours.
+    conn.pragma_update(None, "trusted_schema", false)?;
     // One read transaction: every table as of the same moment.
     conn.execute_batch("BEGIN")
         .map_err(|e| busy_or(e, "reading T3 Code's data"))?;
@@ -132,10 +134,25 @@ fn read_tables(conn: &Connection) -> Result<Snapshot> {
     )?;
 
     let mut projects = read_projects(conn, &pcols, &mut snap.skipped_rows)?;
-    let natives = read_natives(conn)?;
-    let mut threads = read_threads(conn, &tcols, &natives, &mut snap.skipped_rows)?;
-    let mut messages = read_messages(conn, &mcols, &mut snap.skipped_rows)?;
-    read_legacy(conn, &mut threads, &mut messages, &mut snap.skipped_rows)?;
+    let (mut threads, actives, deleted) = read_threads(conn, &tcols, &mut snap.skipped_rows)?;
+    let natives = read_natives(conn, &actives.iter().flatten().cloned().collect())?;
+    for ((_, t), active) in threads.iter_mut().zip(&actives) {
+        // Only a session recorded on the thread's own instance: another instance's id may live in another account.
+        t.native_id = active
+            .as_ref()
+            .and_then(|a| natives.get(a))
+            .filter(|(_, inst)| inst.is_some() && *inst == t.instance)
+            .map(|(id, _)| id.clone());
+    }
+    let kept: HashSet<String> = threads.iter().map(|(_, t)| t.id.clone()).collect();
+    let mut messages = read_messages(conn, &mcols, &kept, &mut snap.skipped_rows)?;
+    read_legacy(
+        conn,
+        &mut threads,
+        &deleted,
+        &mut messages,
+        &mut snap.skipped_rows,
+    )?;
 
     for (pid, mut t) in threads {
         let Some(p) = projects.iter_mut().find(|p| p.id == pid) else {
@@ -188,20 +205,32 @@ fn read_projects(
         if deleted.is_some() {
             continue;
         }
+        if out.len() >= MAX_PROJECTS {
+            *skipped += 1;
+            continue;
+        }
         let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&scripts) else {
             *skipped += 1;
             continue;
         };
-        let scripts = list
-            .iter()
-            .filter_map(|s| {
-                Some(Script {
-                    name: title(s["name"].as_str()?.to_owned()),
-                    command: cut(s["command"].as_str()?.to_owned(), MAX_TEXT),
-                    setup: s["runOnWorktreeCreate"].as_bool().unwrap_or(false),
-                })
-            })
-            .collect();
+        let mut kept = Vec::new();
+        for s in &list {
+            let (Some(name), Some(command)) = (s["name"].as_str(), s["command"].as_str()) else {
+                *skipped += 1;
+                continue;
+            };
+            // A command is run as written, so one too long or past the limit is left out, never cut.
+            if command.len() > MAX_TEXT || kept.len() >= MAX_SCRIPTS {
+                *skipped += 1;
+                continue;
+            }
+            kept.push(Script {
+                name: title(name.to_owned()),
+                command: command.to_owned(),
+                setup: s["runOnWorktreeCreate"].as_bool().unwrap_or(false),
+            });
+        }
+        let scripts = kept;
         out.push(Project {
             id,
             title: title(name),
@@ -214,36 +243,56 @@ fn read_projects(
     Ok(out)
 }
 
-/// Provider thread id → the agent's own id (`payload_json.nativeThreadRef.nativeId`).
-fn read_natives(conn: &Connection) -> Result<HashMap<String, String>> {
+/// For each of the `wanted` provider threads: the agent's own id (`payload_json.nativeThreadRef.nativeId`) and the
+/// instance it ran on (`provider_instance_id`, else the payload's, else `provider`).
+fn read_natives(
+    conn: &Connection,
+    wanted: &HashSet<String>,
+) -> Result<HashMap<String, (String, Option<String>)>> {
     let cols = columns(conn, "orchestration_v2_projection_provider_threads")?;
     if !cols.contains("provider_thread_id") || !cols.contains("payload_json") {
         return Ok(HashMap::new()); // nothing to resume with: every thread reads as history
     }
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT provider_thread_id, payload_json FROM orchestration_v2_projection_provider_threads LIMIT {MAX_THREADS}"
+            "SELECT provider_thread_id, payload_json, {}, {} FROM orchestration_v2_projection_provider_threads",
+            opt(&cols, "provider_instance_id"),
+            opt(&cols, "provider")
         ))
         .map_err(|e| busy_or(e, "reading T3 Code's sessions"))?;
     let rows = stmt
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, Option<String>>(3)?,
+            ))
+        })
         .map_err(|e| busy_or(e, "reading T3 Code's sessions"))?;
     Ok(rows
         .filter_map(Result::ok)
-        .filter_map(|(id, payload)| {
+        .filter(|(id, ..)| wanted.contains(id))
+        .filter_map(|(id, payload, inst, provider)| {
             let v: Value = serde_json::from_str(&payload).ok()?;
-            Some((id, v["nativeThreadRef"]["nativeId"].as_str()?.to_owned()))
+            let native = v["nativeThreadRef"]["nativeId"].as_str()?.to_owned();
+            let inst = inst
+                .or_else(|| v["providerInstanceId"].as_str().map(str::to_owned))
+                .or(provider);
+            Some((id, (native, inst)))
         })
         .collect())
 }
+
+/// Read threads (each with its project's id), each one's active provider thread, and the ids T3 deleted.
+type ThreadRows = (Vec<(String, Thread)>, Vec<Option<String>>, HashSet<String>);
 
 /// Thread rows, each with its project's id.
 fn read_threads(
     conn: &Connection,
     cols: &HashSet<String>,
-    natives: &HashMap<String, String>,
     skipped: &mut usize,
-) -> Result<Vec<(String, Thread)>> {
+) -> Result<ThreadRows> {
     let sql = format!(
         "SELECT thread_id, project_id, title, created_at, updated_at, {}, {}, {}, {}, {}, {}
          FROM orchestration_v2_projection_threads ORDER BY created_at",
@@ -278,7 +327,7 @@ fn read_threads(
             ))
         })
         .map_err(|e| busy_or(e, "reading T3 Code's threads"))?;
-    let mut out = Vec::new();
+    let (mut out, mut actives, mut deleted_ids) = (Vec::new(), Vec::new(), HashSet::new());
     for row in rows {
         let Ok((
             [id, project, name],
@@ -298,27 +347,37 @@ fn read_threads(
             continue;
         };
         if deleted.is_some() {
+            deleted_ids.insert(id);
             continue;
         }
         if out.len() >= MAX_THREADS {
             *skipped += 1;
             continue;
         }
-        let payload: Value = payload
-            .and_then(|p| serde_json::from_str(&p).ok())
-            .unwrap_or(Value::Null);
+        let payload: Option<Value> = match payload.map(|p| serde_json::from_str(&p)) {
+            Some(Err(_)) => {
+                *skipped += 1; // kept, but without its folder or session: nothing to resume from
+                None
+            }
+            Some(Ok(v)) => Some(v),
+            None => Some(Value::Null),
+        };
+        let active = active.filter(|_| payload.is_some());
+        let payload = payload.unwrap_or(Value::Null);
+        // T3's own order: the column, then the payload; `default_provider` is its older shadow.
         let instance = inst
-            .or(default)
-            .or_else(|| payload["providerInstanceId"].as_str().map(str::to_owned));
+            .or_else(|| payload["providerInstanceId"].as_str().map(str::to_owned))
+            .or(default);
         let cwd = payload["worktreePath"]
             .as_str()
             .filter(|w| !w.is_empty())
             .map(PathBuf::from)
             .unwrap_or_default();
+        actives.push(active);
         out.push((
             project,
             Thread {
-                native_id: active.and_then(|a| natives.get(&a).cloned()),
+                native_id: None,
                 id,
                 title: title(name),
                 created_ms: ms(created.as_deref()),
@@ -331,13 +390,14 @@ fn read_threads(
             },
         ));
     }
-    Ok(out)
+    Ok((out, actives, deleted_ids))
 }
 
-/// User and assistant messages by thread, oldest first.
+/// User and assistant messages of the `kept` threads, oldest first.
 fn read_messages(
     conn: &Connection,
     cols: &HashSet<String>,
+    kept: &HashSet<String>,
     skipped: &mut usize,
 ) -> Result<HashMap<String, Vec<Message>>> {
     let order = if cols.contains("message_id") {
@@ -367,6 +427,9 @@ fn read_messages(
             *skipped += 1;
             continue;
         };
+        if !kept.contains(&thread) {
+            continue; // a deleted, over-the-limit or orphan thread's: not ours to count
+        }
         let Ok(v) = serde_json::from_str::<Value>(&payload) else {
             *skipped += 1;
             continue;

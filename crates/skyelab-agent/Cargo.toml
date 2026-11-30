@@ -6,7 +6,7 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
-rusqlite.workspace = true
+rusqlite = { workspace = true, optional = true }
 chrono.workspace = true
 anyhow.workspace = true
 serde.workspace = true
@@ -33,7 +33,9 @@ tokio.workspace = true
 skyelab-pipe-sys.workspace = true
 
 [features]
-default = ["process-tree"]
+default = ["process-tree", "t3-import"]
+# Reading T3 Code's SQLite data for its import (the desktop app; mobile leaves it out).
+t3-import = ["dep:rusqlite"]
 # Ending the commands an interrupted Codex turn left running.
 process-tree = ["dep:sysinfo"]
 hotpath = ["dep:hotpath", "hotpath/hotpath"]

@@ -11,6 +11,7 @@ use std::path::PathBuf;
 pub(super) fn read_legacy(
     conn: &Connection,
     threads: &mut Vec<(String, Thread)>,
+    deleted_in_v2: &HashSet<String>,
     messages: &mut HashMap<String, Vec<Message>>,
     skipped: &mut usize,
 ) -> Result<()> {
@@ -74,14 +75,16 @@ pub(super) fn read_legacy(
             *skipped += 1;
             continue;
         };
-        if deleted.is_some() {
+        if deleted.is_some() || deleted_in_v2.contains(&id) {
             continue;
         }
         let full = threads.len() >= MAX_THREADS;
         match threads.iter_mut().find(|(_, t)| t.id == id) {
-            // A v2 shell still waiting for its transcript: the messages are in v1, the session isn't known.
+            // A v2 shell still waiting for its transcript: its history is v1's, so no session continues it.
             Some((_, t)) if pending.contains(&id) && !messages.contains_key(&id) => {
                 t.legacy = true;
+                t.instance = None;
+                t.native_id = None;
                 wanted.push(id);
             }
             Some(_) => {}

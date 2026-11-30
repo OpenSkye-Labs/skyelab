@@ -1,6 +1,8 @@
 //! What an import of T3's data does: each folder's account, each thread resumable or read-only.
 
-use super::super::{Entry, Timeline, claude_dir_name, codex, valid_id};
+use super::super::{
+    Entry, Timeline, claude_dir_name, codex, regular_file, under_real_dirs, valid_id,
+};
 use super::{Snapshot, Thread, driver};
 use crate::{Block, Event};
 use skyelab_core::{Account, AccountsConfig, Binding, Provider};
@@ -52,9 +54,16 @@ fn real(p: &Path) -> PathBuf {
 /// with the provider's default dir.
 fn instance_dir(snap: &Snapshot, id: &str, home: &Path) -> Option<(Provider, PathBuf)> {
     let entry = snap.instances.iter().find(|i| i.id == id);
+    if entry.is_some_and(|i| i.dir_from_env) {
+        return None; // its dir comes from an env value we never read
+    }
     let provider = entry.map_or_else(|| driver(id), |i| i.provider)?;
     let dir = entry
-        .and_then(|i| i.home.clone())
+        .and_then(|i| i.home.as_deref())
+        .map(|h| match h.strip_prefix("~") {
+            Ok(rest) => home.join(rest),
+            Err(_) => h.to_path_buf(),
+        })
         .or_else(|| match provider {
             Provider::Claude => Some(home.join(".claude")),
             Provider::Codex => Some(home.join(".codex")),
@@ -103,7 +112,12 @@ pub fn plan(
                     account_of(&dirs, inst)
                 })
                 .collect();
-            let suggested = suggest(&ran);
+            // The home folder (or one above it) bound to one account would run every unbound folder there on it.
+            let broad = {
+                let (root, home) = (real(&p.root), real(home));
+                root == home || home.starts_with(&root)
+            };
+            let suggested = suggest(&ran).filter(|_| !broad);
             let bound = config.resolve(&p.root);
             let (account, locked) = match bound {
                 Some(a) => (Some(a.id.clone()), true),
@@ -129,31 +143,38 @@ pub fn plan(
                 .iter()
                 .zip(&ran)
                 .map(|(t, ran)| {
-                    let label = match (ran, &t.instance) {
-                        // Its own account, but nothing to continue (no session, or its file is gone).
-                        (Some(a), _) if target.is_some_and(|t| t.id == a.id) => {
-                            format!("{} with no session left to continue", a.label)
-                        }
+                    let who = match (ran, &t.instance) {
                         (Some(a), _) => a.label.clone(),
                         _ if t.legacy => "an earlier T3 Code version".to_owned(),
                         (None, Some(i)) => format!("T3 instance {i}"),
                         (None, None) => "an unknown T3 account".to_owned(),
                     };
-                    let read_only = ThreadPlan::ReadOnly { ran_under: label };
-                    let (Some(target), Some(ran), Some(id)) = (target, ran, &t.native_id) else {
-                        return read_only;
+                    let (Some(target), Some(ran)) =
+                        (target, ran.filter(|r| target.is_some_and(|t| t.id == r.id)))
+                    else {
+                        return ThreadPlan::ReadOnly { ran_under: who };
                     };
-                    let resumable = ran.id == target.id
-                        && valid_id(id)
-                        && id.len() <= 128
-                        && after.resolve(&t.cwd).is_some_and(|a| a.id == target.id)
-                        && session_exists(target, &t.cwd, id, &mut rollouts);
-                    if resumable {
-                        ThreadPlan::Resumable {
-                            session: id.clone(),
+                    // Its own account: say what keeps it from continuing.
+                    let why = match &t.native_id {
+                        None => "no session to continue",
+                        Some(id) if !valid_id(id) || id.len() > 128 => {
+                            "a session id SkyeLab can't use"
                         }
-                    } else {
-                        read_only
+                        Some(_) if !t.cwd.is_dir() => "a folder that no longer exists",
+                        Some(_) if !after.resolve(&t.cwd).is_some_and(|a| a.id == target.id) => {
+                            "a worktree outside this binding"
+                        }
+                        Some(id) if !session_exists(target, &t.cwd, id, &mut rollouts) => {
+                            "no session left in its config folder"
+                        }
+                        Some(id) => {
+                            return ThreadPlan::Resumable {
+                                session: id.clone(),
+                            };
+                        }
+                    };
+                    ThreadPlan::ReadOnly {
+                        ran_under: format!("{}, with {why}", ran.label),
                     }
                 })
                 .collect();
@@ -188,26 +209,36 @@ fn session_exists(
     rollouts: &mut HashMap<PathBuf, Vec<String>>,
 ) -> bool {
     match account.provider {
-        Provider::Claude => account
-            .config_dir
-            .join("projects")
-            .join(claude_dir_name(&real(cwd)))
-            .join(format!("{id}.jsonl"))
-            .is_file(),
-        Provider::Codex => {
-            let names = rollouts
-                .entry(account.config_dir.clone())
-                .or_insert_with(|| {
-                    codex::all_files(&account.config_dir)
-                        .iter()
-                        .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
-                        .collect()
-                });
-            let tail = format!("-{id}.jsonl");
-            names.iter().any(|n| n.ends_with(&tail))
+        Provider::Claude => {
+            // No links on the way: a linked `projects/` or file could be another account's.
+            let file = account
+                .config_dir
+                .join("projects")
+                .join(claude_dir_name(&real(cwd)))
+                .join(format!("{id}.jsonl"));
+            under_real_dirs(&account.config_dir, &file) && regular_file(&file).is_some()
         }
+        Provider::Codex => rollouts
+            .entry(account.config_dir.clone())
+            .or_insert_with(|| {
+                codex::all_files(&account.config_dir)
+                    .iter()
+                    .filter_map(|p| rollout_id(&p.file_name()?.to_string_lossy()))
+                    .collect()
+            })
+            .iter()
+            .any(|r| r == id),
         Provider::Cursor | Provider::Antigravity => false,
     }
+}
+
+/// The thread id in a Codex rollout's name: `rollout-<YYYY-MM-DDThh-mm-ss>-<id>.jsonl`.
+fn rollout_id(name: &str) -> Option<String> {
+    let rest = name.strip_prefix("rollout-")?.strip_suffix(".jsonl")?;
+    let id = rest
+        .get(20..)
+        .filter(|_| rest.as_bytes().get(19) == Some(&b'-'))?;
+    Some(id.to_owned())
 }
 
 /// The thread's history as the session import gives it: prompts and assistant text, each turn closed with a result,
@@ -215,7 +246,7 @@ fn session_exists(
 pub fn entries(thread: &Thread) -> Vec<(Entry, i64)> {
     let mut tl = Timeline::default();
     for m in &thread.messages {
-        tl.at(m.at_ms);
+        tl.at = m.at_ms;
         let mut text = m.text.clone();
         if m.attachments > 0 {
             let note = match m.attachments {
