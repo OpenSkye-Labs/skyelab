@@ -127,12 +127,15 @@ impl TextViewState {
 
     fn replace(&mut self, text: String, cx: &mut Context<Self>) {
         self.generation += 1;
-        self.fades.clear();
+        // A re-parse of the same text (the block parser arriving on the first draw) keeps the fades it started.
+        if text != self.doc.source() {
+            self.fades.clear();
+        }
         self.text = text;
         if self.text.len() <= MAX_SYNC_REPLACE {
             let doc = Document::parse(&self.text, self.parser.as_deref());
             self.full = false;
-            self.commit(doc, false);
+            self.commit(doc, false, cx.background_executor().now());
             cx.notify();
         } else {
             self.full = true;
@@ -172,7 +175,7 @@ impl TextViewState {
                         let append = !full
                             && doc.source().starts_with(s.doc.source())
                             && !s.doc.source().is_empty();
-                        s.commit(doc, append);
+                        s.commit(doc, append, cx.background_executor().now());
                         cx.notify();
                     }
                 });
@@ -197,11 +200,13 @@ impl TextViewState {
         ))
     }
 
-    fn commit(&mut self, doc: Document, append: bool) {
+    fn commit(&mut self, doc: Document, append: bool, now: Instant) {
         let leaves = blocks::leaves(doc.blocks());
-        if append && !self.hooks.motion.fade.is_zero() {
-            self.record_fades(&doc, &leaves);
-        } else {
+        // Text set on an empty view is all new blocks: a live one fades in from its first words.
+        let fresh = self.doc.source().is_empty();
+        if (append || fresh) && !self.hooks.motion.fade.is_zero() {
+            self.record_fades(&doc, &leaves, now);
+        } else if doc.source() != self.doc.source() {
             self.fades.clear();
         }
         let rendered = RenderedText(Arc::new(doc.rendered()));
@@ -217,7 +222,7 @@ impl TextViewState {
     }
 
     /// The leaves of the blocks the append reached fade in what changed in them since the last parse.
-    fn record_fades(&mut self, doc: &Document, leaves: &[Leaf]) {
+    fn record_fades(&mut self, doc: &Document, leaves: &[Leaf], now: Instant) {
         let origin = self.doc.source().len();
         let reached = doc
             .blocks()
@@ -227,7 +232,6 @@ impl TextViewState {
             .filter_map(|b| b.span().map(|s| s.start))
             .min();
         let Some(from) = reached else { return };
-        let now = Instant::now();
         let olds: HashMap<blocks::Key, &str> = self
             .leaves
             .iter()
@@ -324,11 +328,9 @@ impl TextViewState {
         }
     }
 
-    /// Fades running on another motion end: a leaf keeps the motion it started fading with.
-    pub(super) fn set_motion(&mut self, motion: Motion) {
-        if motion != self.hooks.motion {
-            self.fades.clear();
-        }
+    /// The motion new text fades in with. Fades already running finish on the motion they started with, so a reply
+    /// that settles mid-fade doesn't snap.
+    pub fn set_motion(&mut self, motion: Motion) {
         self.hooks.motion = motion;
     }
 
@@ -337,7 +339,8 @@ impl TextViewState {
         &mut self,
         cx: &mut Context<Self>,
     ) -> HashMap<blocks::Key, Vec<(Range<usize>, f32)>> {
-        let (now, reduce) = (Instant::now(), cx.reduce_motion());
+        // The executor's clock: the wall clock in the app, the test clock in a test.
+        let (now, reduce) = (cx.background_executor().now(), cx.reduce_motion());
         let mut frame = HashMap::new();
         self.fades
             .retain(|key, fade| match fade.frame(now, reduce) {

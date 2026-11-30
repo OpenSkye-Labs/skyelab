@@ -295,7 +295,10 @@ pub(super) fn reply_row<V: ItemsView>(
             .child(super::timeline_text::markdown(
                 ("md", key),
                 ("Reply", text),
-                (false, (false, false)),
+                {
+                    let new = this.first_draw_of_new(ix);
+                    (new, new, (false, false))
+                },
                 root,
                 this.find_words(ix),
                 window,

@@ -30,16 +30,13 @@ pub use view::TextView;
 use gpui::SharedString;
 use skyelab_core::markdown::{Code, Custom};
 
-/// The motion for a reply: `live` words fade in as they stream, as the engine's skin times them; a finished reply
-/// shows at once.
+/// The motion for a reply: while `live`, each block fades in as it starts (T3's stream fade); a finished reply shows
+/// at once.
 pub fn stream_fade(live: bool) -> TextViewMotion {
     if !live {
         return TextViewMotion::default();
     }
-    TextViewMotion {
-        fade: super::FADE,
-        stagger: super::STAGGER,
-    }
+    TextViewMotion { fade: super::FADE }
 }
 
 /// A fenced or indented code block, as the code block actions hook sees it.
