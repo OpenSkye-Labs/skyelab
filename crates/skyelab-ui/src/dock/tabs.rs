@@ -125,7 +125,8 @@ impl Tabs {
     ) -> AnyElement {
         let panel = &group.panels()[ix];
         let suffix = panel.title_suffix(window, cx);
-        // No tab names a lone panel, so its title is a label node (the panel's title adds none of its own, #106).
+        // No tab names a lone panel, so its title is a named group (the panel's title adds no node of its own, #106).
+        // A group, not a label: a terminal's title holds buttons, which a static text would hide.
         let name = panel
             .tab_name(cx)
             .unwrap_or_else(|| panel.panel_name(cx).into());
@@ -138,7 +139,7 @@ impl Tabs {
             .child(
                 div()
                     .id("tab")
-                    .role(gpui::accesskit::Role::Label)
+                    .role(gpui::accesskit::Role::Group)
                     .aria_label(name)
                     .flex_1()
                     .min_w_16()
@@ -323,7 +324,9 @@ impl Tabs {
                     .justify_center()
                     .overflow_hidden()
                     .px(TAB_PAD_X)
-                    .child(title),
+                    // A box that can shrink: a text that is itself the flex item keeps its whole width, so it would be
+                    // clipped instead of cut with an ellipsis.
+                    .child(div().min_w_0().overflow_hidden().child(title)),
             )
             .on_click(move |_, window, cx| {
                 // The tab bar shows a clicked tab itself; the change must not scroll it again.

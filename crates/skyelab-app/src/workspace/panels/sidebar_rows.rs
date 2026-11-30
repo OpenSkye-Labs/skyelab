@@ -254,7 +254,6 @@ fn thread_row(
             h_flex()
                 .h(gpui::px(18.))
                 .min_w_0()
-                // 4 px: the meta line's room goes to the names (#104).
                 .gap_1()
                 .text_size(ui::META)
                 .text_color(muted)

@@ -28,7 +28,8 @@ pub(in crate::workspace) fn tab_title(
         .min_w_0()
         .flex()
         .items_center()
-        .child(inner)
+        // A box that can shrink, so a narrowed tab cuts the title's text with an ellipsis instead of clipping it.
+        .child(div().min_w_0().overflow_hidden().child(inner))
         .on_mouse_down(MouseButton::Right, move |e, window, cx| {
             let wid = window.window_handle().window_id();
             cx.default_global::<TabHits>().direct = Some((wid, panel_id, e.position));
