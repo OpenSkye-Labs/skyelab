@@ -16,7 +16,6 @@ fn remote_start_before_projects_load_waits_for_them(cx: &mut TestAppContext) {
         .id;
     cx.executor().allow_parking(); // the fake agent is a real process
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

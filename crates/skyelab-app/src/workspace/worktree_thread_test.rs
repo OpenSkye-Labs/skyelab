@@ -73,7 +73,7 @@ pub(super) fn open_thread<'a>(
     open_thread_with(f, false, cx)
 }
 
-/// [`open_thread`], with the workspace inside gpui-component's `Root` when `root` (notices and dialogs need it).
+/// [`open_thread`], with the workspace inside `ui::window_root` when `root` (notices and dialogs need it).
 pub(super) fn open_thread_with<'a>(
     f: &Fixture,
     root: bool,
@@ -99,7 +99,6 @@ pub(super) fn open_thread_on<'a>(
 ) {
     cx.executor().allow_parking(); // the fake agent is a real process
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

@@ -21,7 +21,7 @@ pub struct Run {
     pub cell: Option<Bounds<Pixels>>,
     /// Runs of one paragraph share a group: a triple click selects the group.
     pub group: usize,
-    /// One piece of an inline flow: a triple click there copies through the item's copy function, as gpui-base's
+    /// One piece of an inline flow: a triple click there copies through the item's copy function, as the old kit's
     /// flow does; on plain text it copies the text itself.
     pub flow: bool,
 }
@@ -72,7 +72,7 @@ pub struct State {
     pub(super) focus: FocusHandle,
     /// What a double or triple click selected, which copies as it is (the clicked word or paragraph).
     unit_text: Option<String>,
-    /// Whether the gesture touched text: one that never did leaves no selection when it ends (gpui-base's rule).
+    /// Whether the gesture touched text: one that never did leaves no selection when it ends (the old kit's rule).
     hit_text: bool,
     /// Whether the press that set the anchor was on text.
     anchor_hit: bool,
@@ -105,7 +105,7 @@ impl State {
     }
 
     /// A frame starts: last frame's items are carried while their elements live, and a selection whose end's text
-    /// is no longer drawn clears, as gpui-base clears one whose endpoint's participant departed.
+    /// is no longer drawn clears, as the old kit clears one whose endpoint's participant departed.
     pub(super) fn frame_start(&mut self, active_layer: usize) {
         let mut carried = std::mem::take(&mut self.items);
         for old in self.carried.drain(..) {
@@ -176,7 +176,7 @@ impl State {
     }
 
     /// The viewport a drag scrolls: between the nearest edges above and below the anchor's text that cut selectable
-    /// text off (gpui-base's `auto_scroll_viewport`). `None` when nothing is cut off.
+    /// text off (the old kit's `auto_scroll_viewport`). `None` when nothing is cut off.
     pub(super) fn scroll_viewport(&self) -> Option<Bounds<Pixels>> {
         const NO_EDGE: Pixels = gpui::px(1e7);
         let anchor = self.anchor.as_ref()?;
@@ -266,7 +266,7 @@ impl State {
         let anchor = self.anchor.take().filter(|_| extend);
         self.unit_text = None;
         let here = self.on_run(at);
-        // A shift-click counts the anchor's own press and this one, not the drag between (gpui-base's rule).
+        // A shift-click counts the anchor's own press and this one, not the drag between (the old kit's rule).
         self.hit_text = here || (anchor.is_some() && self.anchor_hit);
         if anchor.is_none() {
             self.anchor_hit = here;

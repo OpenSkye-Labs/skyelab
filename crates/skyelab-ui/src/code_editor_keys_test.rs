@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-1, criterion 3: our code editor edits and moves as gpui-component's code editor did. The same
+//! Own UI kit, stage 6d-1, criterion 3: our code editor edits and moves as the old kit's code editor did. The same
 //! steps run in a window of each; the value and the selection after every step must be equal. Covers typing, Enter
 //! keeping the line's indent, Tab and Shift-Tab with and without a selection, block indent keys, rows across a soft
 //! wrap, pages, the text's ends, undo and redo, pasted line breaks, CRLF text kept as it is, and the mouse.

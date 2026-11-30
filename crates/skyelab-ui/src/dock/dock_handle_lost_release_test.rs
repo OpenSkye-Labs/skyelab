@@ -1,5 +1,5 @@
 //! Stage 5c acceptance: a drag whose release never reached the window (the button came up over another app) ends at
-//! the next move that arrives with no button held. On gpui-base's handle the dock kept following the pointer until
+//! the next move that arrives with no button held. On the old kit's handle the dock kept following the pointer until
 //! some later click.
 
 use super::dock_engine_test::{RIGHT, rig};

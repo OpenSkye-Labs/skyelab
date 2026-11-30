@@ -1,5 +1,5 @@
 //! Where a text area's paragraph breaks into rows, with no GPUI text system: the caller measures. The rule is the one
-//! gpui-base's textarea used, so the areas wrap where they did: break at a Unicode line-break opportunity (UAX #14)
+//! the old kit's textarea used, so the areas wrap where they did: break at a Unicode line-break opportunity (UAX #14)
 //! that ends a grapheme cluster, inside a word only when the word alone is wider than the row, and indent every
 //! continuation row by the paragraph's leading spaces.
 

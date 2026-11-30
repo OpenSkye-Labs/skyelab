@@ -8,7 +8,6 @@ use skyelab_core::{Account, Binding};
 fn status_follows_an_unbind_made_in_settings(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

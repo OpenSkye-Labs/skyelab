@@ -1,6 +1,6 @@
 //! Own UI kit, stage 6a (.agent/plans/2026-11-29-own-ui-kit-text-editing-6a.md), criterion 15: the workspace's field
 //! bindings reach our input's `SkyeTextInput` context, so off macOS `alt-left` in a field doesn't go back a page
-//! (it did nothing there with gpui-component's `Input` context), and on macOS `cmd-[` still does. Each keymap is loaded
+//! (it did nothing there with the old kit's `Input` context), and on macOS `cmd-[` still does. Each keymap is loaded
 //! on its own (the platform is a parameter, lesson 46), so both run on any host.
 
 use crate::ui::{self, TextField, TextInput};

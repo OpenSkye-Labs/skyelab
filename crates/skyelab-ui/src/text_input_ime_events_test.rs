@@ -1,5 +1,5 @@
 //! A composition sends one Change when it commits, never one per marked step, so the palette and search lists never
-//! filter on half-typed Pinyin or Japanese (as gpui-component's field did).
+//! filter on half-typed Pinyin or Japanese (as the old kit's field did).
 
 use super::text_input_harness::{events, focused, input, value};
 use crate::TextInputEvent;

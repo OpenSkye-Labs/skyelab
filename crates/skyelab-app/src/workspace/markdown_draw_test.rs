@@ -108,7 +108,6 @@ pub(super) fn window<'a>(
     width: f32,
 ) -> (Entity<Pair>, &'a mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         themes::set(settings(dark), cx).detach();
     });

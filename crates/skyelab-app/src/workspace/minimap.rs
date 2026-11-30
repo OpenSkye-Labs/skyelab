@@ -106,7 +106,7 @@ fn preview(text: &str) -> SharedString {
     }
 }
 
-/// The words of a markdown tree as the timeline draws them (gpui-base's rendered text, which find marks): markup, link
+/// The words of a markdown tree as the timeline draws them (the old kit's rendered text, which find marks): markup, link
 /// targets and HTML tags left out, a soft line break and runs of spaces as one space, a newline after each block and
 /// table row, a space between table cells.
 fn plain_text(node: &markdown::mdast::Node, out: &mut String) {
@@ -135,7 +135,7 @@ fn plain_text(node: &markdown::mdast::Node, out: &mut String) {
     }
 }
 
-/// `text` with each line break and run of spaces or tabs as one space, as gpui-base lays out a paragraph (a space
+/// `text` with each line break and run of spaces or tabs as one space, as the old kit lays out a paragraph (a space
 /// already ending `out` counts, so "a " + a dropped tag + " b" reads "a b").
 fn collapse_white_space(text: &str, out: &mut String) {
     let mut space = out.ends_with(' ');
@@ -152,7 +152,7 @@ fn collapse_white_space(text: &str, out: &mut String) {
     }
 }
 
-/// HTML's text without its tags: gpui-base draws `<b>x</b>` as "x" and a lone `<Button>` as nothing.
+/// HTML's text without its tags: the old kit draws `<b>x</b>` as "x" and a lone `<Button>` as nothing.
 fn strip_tags(html: &str, out: &mut String) {
     let mut in_tag = false;
     for c in html.chars() {
@@ -165,7 +165,7 @@ fn strip_tags(html: &str, out: &mut String) {
     }
 }
 
-/// A reply's markdown as [`plain_text`]. markdown-rs panics on some inputs (gpui-base guards the same call), so a
+/// A reply's markdown as [`plain_text`]. markdown-rs panics on some inputs (the old kit guards the same call), so a
 /// panic falls back to the raw text rather than taking the app down.
 pub(in crate::workspace) fn markdown_plain(text: &str) -> String {
     let parsed =

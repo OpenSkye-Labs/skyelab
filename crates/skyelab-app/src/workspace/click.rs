@@ -4,7 +4,7 @@ use super::windows::Windows;
 use gpui::{App, Window};
 
 /// Runs a clicked button's action. `Window::dispatch_action` starts from the focused element, or from the window's
-/// root (gpui-component's `Root`, above the Workspace) when that element isn't drawn any more (a menu that just
+/// root node (above the Workspace) when that element isn't drawn any more (a menu that just
 /// closed), so the Workspace's handlers never saw it. This starts from the focused element only while it sits under
 /// this window's Workspace, else from the Workspace itself (docs/gpui/keyboard.md).
 pub(crate) fn dispatch(action: Box<dyn gpui::Action>, window: &mut Window, cx: &mut App) {

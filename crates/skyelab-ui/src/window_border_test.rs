@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8j (.agent/plans/2026-11-30-own-ui-kit-window-root.md), criterion 10: when GPUI gives a window
-//! client decorations (Linux Wayland without server decorations), the root draws the frame gpui-component 0.11's
+//! client decorations (Linux Wayland without server decorations), the root draws the frame the old kit 0.11's
 //! `window_border` drew: a shadow inset (20 px on Linux, none elsewhere), a 1 px border on each untiled edge, and
 //! nothing on tiled edges. The numbers were taken from theirs: this file passes on the base commit, before the swap.
 

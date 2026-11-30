@@ -16,14 +16,6 @@ macro_rules! icons {
             }
         }
 
-        /// The parity tests draw a `SkyeIcon` with gpui-component's own `Icon` and menus to compare against.
-        #[cfg(test)]
-        impl gpui_component::IconNamed for SkyeIcon {
-            fn path(self) -> SharedString {
-                SkyeIcon::path(self)
-            }
-        }
-
         pub(super) const PATHS: &[&str] = &[
             $(concat!("icons/skyelab/", $file, ".svg"),)*
         ];
@@ -72,7 +64,7 @@ icons! {
     Collapse => "collapse",
     Columns2 => "columns2",
     Copy => "copy",
-    // ui::CopyButton only: the glyphs it drew under gpui-component, kept for look parity.
+    // ui::CopyButton only: the glyphs it drew under the old kit, kept for look parity.
     CopyButton => "copy-button",
     CopyButtonDone => "copy-button-done",
     Ellipsis => "ellipsis",

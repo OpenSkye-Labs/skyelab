@@ -33,7 +33,6 @@ pub(super) fn open_in_root<'a>(
 ) -> (Entity<Workspace>, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);
@@ -202,7 +201,6 @@ fn search_tab_opens_preview_at_line(cx: &mut gpui::TestAppContext) {
 #[gpui::test]
 fn file_picker_key_stays_the_shells_in_a_terminal_off_macos(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let unbound = cx.update(|cx| {

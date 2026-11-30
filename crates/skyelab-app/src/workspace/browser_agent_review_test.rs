@@ -61,7 +61,6 @@ impl Engine for Page {
 
 fn setup(cx: &mut TestAppContext) -> (Entity<Workspace>, Rc<Page>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

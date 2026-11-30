@@ -1,4 +1,4 @@
-//! Drag auto-scroll, as gpui-base does it (0.11 `auto_scroll.rs`, `text_selection.rs` 2662-2775): while a drag holds
+//! Drag auto-scroll, as the old kit does it (0.11 `auto_scroll.rs`, `text_selection.rs` 2662-2775): while a drag holds
 //! the pointer near or past an edge that cuts selectable text off, the container under it is wheeled every 16 ms,
 //! faster the farther past the edge, and the selection follows the pointer.
 
@@ -26,7 +26,7 @@ impl Scroll {
     }
 }
 
-/// gpui-base's speed: none in the middle, from 12 px a tick 16 px inside an edge up to 64 px 80 px past it.
+/// the old kit's speed: none in the middle, from 12 px a tick 16 px inside an edge up to 64 px 80 px past it.
 fn delta(y: Pixels, bounds: Bounds<Pixels>) -> Option<Pixels> {
     const MIN: f32 = 12.;
     const MAX: f32 = 64.;

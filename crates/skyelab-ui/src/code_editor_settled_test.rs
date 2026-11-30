@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2c: the differences left between our code editor and gpui-component's, settled before the
+//! Own UI kit, stage 6d-2c: the differences left between our code editor and the old kit's, settled before the
 //! file preview moves to ours. Select All after a backward selection keeps the caret at the start, as theirs. After an
 //! input method commit, Down keeps the column the commit ended at; theirs reads a column from its layout while the
 //! text was still marked and lands past it, which we don't copy. Cut with nothing selected leaves the clipboard as it was,
@@ -97,7 +97,7 @@ fn a_text_field_s_select_all_still_selects_forward(cx: &mut TestAppContext) {
     assert_eq!(h::cursor(&view, vcx), 5, "the caret at the end");
 }
 
-/// The code editor colors with gpui-component's table: an `impl`'s name stays plain (diff rows keep theirs).
+/// The code editor colors with the old kit's table: an `impl`'s name stays plain (diff rows keep theirs).
 #[gpui::test]
 fn the_editor_leaves_an_impl_s_name_plain(cx: &mut TestAppContext) {
     let text = "struct Counter {}\nimpl Counter {}\n";

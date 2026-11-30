@@ -57,7 +57,6 @@ fn card(text: &str) -> AnyElement {
 
 fn open<'a>(cx: &'a mut TestAppContext, src: &str) -> &'a mut VisualTestContext {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         themes::set(

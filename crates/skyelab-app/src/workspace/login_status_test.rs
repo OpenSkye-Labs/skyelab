@@ -23,7 +23,6 @@ fn claude(id: &str, dir: &std::path::Path) -> Account {
 fn account_cards_show_each_accounts_own_sign_in(cx: &mut TestAppContext) {
     cx.executor().allow_parking(); // the fake CLIs and the Log in terminal are real processes
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

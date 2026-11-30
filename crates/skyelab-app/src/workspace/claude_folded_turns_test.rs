@@ -44,7 +44,6 @@ pub(super) fn one_view<'a>(
 ) -> (One, &'a mut VisualTestContext) {
     cx.executor().allow_parking(); // the fake agent is a real process
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);
@@ -79,7 +78,7 @@ pub(super) fn one_view<'a>(
         store: store.clone(),
         claude_bin: bin,
     };
-    // Under gpui-component's Root, as in the app, so dialogs (an approval's View all) can open.
+    // Under our window root, as in the app, so dialogs (an approval's View all) can open.
     let mut made = None;
     let window = cx.add_window(|window, cx| {
         let view = cx.new(|cx| ThreadView::new(&project, config, backend, window, cx));

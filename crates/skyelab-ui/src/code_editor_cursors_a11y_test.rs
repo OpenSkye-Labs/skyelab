@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-1, criterion 11: with several cursors the editor's accessibility node is what it is with
-//! the primary alone (gpui-component's code editor gives assistive clients the primary selection only).
+//! the primary alone (the old kit's code editor gives assistive clients the primary selection only).
 
 use super::code_editor_cursor_steps::{Act, add_above, add_below, keys, run_act, step};
 use super::code_editor_harness::{Engine, open};

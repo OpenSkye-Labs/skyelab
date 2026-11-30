@@ -88,7 +88,7 @@ impl Element for SidewaysWheel {
                 return;
             }
             let viewport = scroll.bounds().size.width;
-            // Written as gpui-base's content-size difference, so an offset clamped at the end lands on the same pixel.
+            // Written as the old kit's content-size difference, so an offset clamped at the end lands on the same pixel.
             let max = ((scroll.max_offset().x + viewport) - viewport).max(px(0.));
             let mut offset = scroll.offset();
             let current = offset.x.clamp(-max, px(0.));

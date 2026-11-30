@@ -96,7 +96,7 @@ pub(super) fn format_on(key: &Keystroke, mac: bool) -> String {
         "shift" => Some(("⇧", "Shift")),
         "cmd" => Some(("⌘", "Win")),
         "backspace" => Some(("⌫", "Backspace")),
-        // macOS writes Forward Delete as ⌦; gpui-component wrote ⌫, kept.
+        // macOS writes Forward Delete as ⌦; the old kit wrote ⌫, kept.
         "delete" => Some(("⌫", "Delete")),
         "escape" => Some(("Esc", "Esc")),
         "enter" => Some(("⏎", "Enter")),
@@ -132,7 +132,7 @@ impl RenderOnce for Kbd {
         let theme = cx.theme();
         let label = self.label();
         let el = div()
-            // The selector gpui-component's key cap recorded, kept for tests that look a drawn hint up.
+            // The selector the old kit's key cap recorded, kept for tests that look a drawn hint up.
             .debug_selector(|| format!("kbd:{}", self.stroke.unparse(cx.platform_info().os)))
             .flex_shrink_0()
             .text_size(META)

@@ -13,10 +13,9 @@ pub mod frozen;
 mod snapshot;
 pub use snapshot::{ElementSnapshot, Observed, Registration, find, snapshots};
 
-/// gpui-component's init, the bundled themes and the kit's keys: what a kit test window needs.
+/// The bundled themes and the kit's keys: what a kit test window needs.
 pub fn setup(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
     });

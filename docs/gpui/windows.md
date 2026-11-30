@@ -70,3 +70,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   positions from the dock container's `e.bounds.left()`, not the viewport, and start overlays that must leave the rail
   clickable (the Settings modal) at `left(RAIL_W)`, not `inset_0()`. On macOS the traffic lights reach past the 48 px
   rail, so the rail's top `TOP_ROW_H` band has no border or icons and matches the surface beside it.
+- macOS Accessibility hit tests (`AXUIElementCopyElementAtPosition`: VoiceOver, agent-desktop's point lookups) on a
+  GPUI 0.3.14 window answer with the window itself at every point. `window_root` calls
+  `skyelab_ax_sys::forward_hit_tests` once per window: the first adds an `accessibilityHitTest:` to GPUI's own class
+  (`GPUIWindow` / `GPUIPanel`, by name; never AppKit's `NSWindow` / `NSPanel`) that asks the content view, and later
+  windows of the class find it there. It does nothing off the main thread or without an AppKit handle (test windows).
+  Probe it live with `AXUIElementCopyElementAtPosition` over a grid of points, main vs branch: make the tree active
+  first (one `agent-desktop snapshot`), or GPUI answers with empty groups.

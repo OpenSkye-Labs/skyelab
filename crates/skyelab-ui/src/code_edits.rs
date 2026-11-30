@@ -1,4 +1,4 @@
-//! A code editor's edits with several cursors, as gpui-component's code editor makes them (gpui-base 0.11
+//! A code editor's edits with several cursors, as the old kit's code editor makes them (the old kit 0.11
 //! `input/base/state.rs` `replace_text_in_ranges`, `delete_selections`, `paste`, `cut`, `editor/indent.rs`): each runs
 //! at every selection as one undo step. Pairs and the bracket split stay single-cursor, as theirs.
 
@@ -53,7 +53,7 @@ impl TextInput {
         self.edit_all(edits, before, None, intent, window, cx);
     }
 
-    /// Typed text at every cursor: a typing run when it is one line at carets only (gpui-base `typing_intent`).
+    /// Typed text at every cursor: a typing run when it is one line at carets only (the old kit `typing_intent`).
     pub(super) fn type_all(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         if !self.is_editable() {
             return;
@@ -146,7 +146,7 @@ impl TextInput {
         }
     }
 
-    /// Tab, Shift-Tab and the block keys at every cursor, as gpui-base's `apply_indent`: whole lines (every
+    /// Tab, Shift-Tab and the block keys at every cursor, as the old kit's `apply_indent`: whole lines (every
     /// selection's, each once) when `lines` or any selection is not empty, else at each caret; the selections are
     /// mapped through the edits, their columns reset, and not joined.
     pub(super) fn indent_all(

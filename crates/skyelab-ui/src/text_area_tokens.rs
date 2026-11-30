@@ -1,4 +1,4 @@
-//! A text area's inline tokens as elements: each is drawn by the field's renderer inside gpui-base's token box (one
+//! A text area's inline tokens as elements: each is drawn by the field's renderer inside the old kit's token box (one
 //! line high, never wider than the row, the arrow cursor), measured before the rows wrap and placed after.
 
 use super::text_input::TextInput;

@@ -1,4 +1,4 @@
-//! Colors for a markdown code fence: the whole block parsed at once, its scopes named the way gpui-component named
+//! Colors for a markdown code fence: the whole block parsed at once, its scopes named the way the old kit named
 //! them (`markdown_code_test` holds the two together), so code blocks keep their colors. Diff rows keep the shorter
 //! table in `syntax.rs` until their colors change on purpose.
 
@@ -145,7 +145,7 @@ const TABLE: &[(&[&str], Option<&str>)] = &[
     ),
     (&["keyword.operator"], Some("operator")),
     (&["keyword.control.import"], Some("preproc")),
-    // gpui-component's declaration-word check matches the `type` in every `storage.type` scope, so all are keywords.
+    // the old kit's declaration-word check matches the `type` in every `storage.type` scope, so all are keywords.
     (
         &["keyword", "storage.modifier", "storage.type"],
         Some("keyword"),

@@ -19,7 +19,6 @@ use crate::test_wait::wait_until;
 fn a_codex_bound_project_runs_codex_and_says_so(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

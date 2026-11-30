@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, Debug)]
 pub struct Spring {
     response: Duration,
-    /// Always 1; kept so `Debug` prints as gpui-base's, which gpui-component's theme still holds (`motion_test`).
+    /// Always 1; kept so `Debug` prints as the old kit's did (`spring_debug_matches_the_old_spelling`).
     damping: f32,
     epsilon: f32,
     travel: bool,

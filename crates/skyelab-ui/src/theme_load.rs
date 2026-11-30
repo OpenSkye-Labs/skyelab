@@ -64,7 +64,7 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
             bail!("{name}: {key} = {text:?} is not a #hex color");
         }
     }
-    // The first of `keys` the file sets, as gpui-component falls back from table to list colors.
+    // The first of `keys` the file sets, as the old kit falls back from table to list colors.
     let first = |keys: &[&str]| {
         keys.iter()
             .find_map(|k| colors[*k].as_str().and_then(parse_color))
@@ -154,7 +154,7 @@ fn from_value(t: &Value, dark: bool) -> anyhow::Result<Theme> {
         yellow: color("base.yellow")?,
         magenta: color("base.magenta")?,
         cyan: color("base.cyan")?,
-        // Shades of the family's blue, as gpui-component derives them for a file without chart keys.
+        // Shades of the family's blue, as the old kit derives them for a file without chart keys.
         chart_1: lighten(blue, 0.4),
         chart_2: lighten(blue, 0.2),
         chart_3: blue,

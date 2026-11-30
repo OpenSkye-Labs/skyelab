@@ -99,11 +99,10 @@ fn the_greek_final_sigma_matches_either_way() {
     );
 }
 
-/// The count is the number of marks: each reply's matches in gpui-component's own rendered text.
+/// The count is the number of marks: each reply's matches in the old kit's own rendered text.
 #[gpui::test]
 fn the_count_equals_the_marks_in_the_rendered_text(cx: &mut gpui::TestAppContext) {
     use gpui::AppContext as _;
-    cx.update(gpui_component::init);
     for (source, query) in [
         ("see [docs](needle.rs) and needle", "needle"),
         ("# Needle\n\n- a needle\n- `needle`\n\n```\nneedle\n```", "needle"),

@@ -153,7 +153,7 @@ pub(super) fn hover_actions(
             crate::workspace::dispatch(Box::new(ShelveThread { id, to, host }), window, cx)
         }
     };
-    // gpui-component's Button lets a click bubble on to the row, which would open the thread too.
+    // the old kit's Button lets a click bubble on to the row, which would open the thread too.
     let row = h_flex()
         .id(SharedString::from(format!("shelf-actions-{id}")))
         .gap_0p5()

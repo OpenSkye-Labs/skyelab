@@ -20,7 +20,7 @@ pub const POLL: Duration = Duration::from_secs(1);
 
 pub struct Keymap {
     pub path: Option<PathBuf>,
-    /// Every binding registered before the file was first read: each crate's and gpui-component's.
+    /// Every binding registered before the file was first read: each crate's.
     defaults: Vec<KeyBinding>,
     /// What was wrong with the file at its last load.
     pub problems: Vec<Problem>,

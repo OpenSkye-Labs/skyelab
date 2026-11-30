@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-1, criterion 2: our code editor lays text out where gpui-component's code editor did, at the
+//! Own UI kit, stage 6d-1, criterion 2: our code editor lays text out where the old kit's code editor did, at the
 //! app's 14 px rem. Every sampled character's box in the window (as the input method reads it) must match theirs to
 //! half a pixel, which pins the gutter's width for one- to four-digit line counts, the line height, tab stops, the
 //! soft wrap and its continuation indent, and the scroll an "open at line" leaves. The colors a line is drawn in

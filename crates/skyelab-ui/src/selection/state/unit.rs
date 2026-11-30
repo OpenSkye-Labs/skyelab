@@ -20,7 +20,7 @@ impl State {
         };
         let hit = item.runs.iter().enumerate().find_map(|(ix, run)| {
             let bounds = run.layout.bounds();
-            // A reply's text is hit on the piece under the pointer, as gpui-base's inline hitboxes are; plain text
+            // A reply's text is hit on the piece under the pointer, as the old kit's inline hitboxes are; plain text
             // anywhere right of its start.
             let near = |p: Point<Pixels>| match item.copy {
                 Some(_) => bounds.contains(&p),
@@ -34,7 +34,7 @@ impl State {
         });
         let Some((ix, found)) = hit else { return };
         let run = &item.runs[ix];
-        // A reply's double click needs a glyph under it (gpui-base `inline.rs` 1696). A triple click off a glyph,
+        // A reply's double click needs a glyph under it (the old kit `inline.rs` 1696). A triple click off a glyph,
         // or on an inline flow, is the window layer's: it selects the paragraph and copies it as a drag would.
         let on_glyph = found.is_ok();
         let offset = match found {
@@ -87,7 +87,7 @@ impl State {
                 &t[from..to]
             })
             .collect();
-        // A reply's double click on spaces paints them but copies nothing, as gpui-base's markdown does.
+        // A reply's double click on spaces paints them but copies nothing, as the old kit's markdown does.
         let blank = item.copy.is_some() && text.trim().is_empty();
         let stored = (clicks == 2 || item.copy.is_none() || (on_glyph && !run.flow))
             .then(|| if blank { String::new() } else { text });
@@ -198,13 +198,13 @@ impl State {
 }
 
 /// Whether `at` is on `run`'s text: over a glyph, or in the slot of the newline that ends its line (half a line
-/// wide), as gpui-base's text line boxes count it.
+/// wide), as the old kit's text line boxes count it.
 pub(super) fn inside_text(run: &Run, at: Point<Pixels>) -> bool {
     let layout = &run.layout;
     if !layout.bounds().contains(&at) {
         return false;
     }
-    // GPUI finds no row for a point exactly on the line between two rows; gpui-base's row boxes give it the lower.
+    // GPUI finds no row for a point exactly on the line between two rows; the old kit's row boxes give it the lower.
     let lower = at + gpui::point(Pixels::ZERO, gpui::px(0.01));
     match layout
         .index_for_position(at)

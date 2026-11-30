@@ -9,7 +9,7 @@ use gpui::{
 };
 use std::{cell::Cell, rc::Rc};
 
-/// A plain window: no gpui-component `Root` around it.
+/// A plain window: no window root around it.
 struct Host;
 impl Render for Host {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -19,8 +19,7 @@ impl Render for Host {
 
 fn host(cx: &mut TestAppContext) -> &mut VisualTestContext {
     cx.update(|cx| {
-        // What lib.rs runs at start: gpui-component's init, the app identity, then our response handler (the later
-        // one wins, so ours must come after theirs).
+        // What lib.rs runs at start: the app identity, then our response handler.
         super::init(cx);
         super::install_theme(cx).expect("every theme file parses");
     });
@@ -46,18 +45,12 @@ fn click(cx: &mut VisualTestContext, tag: SharedString) {
     cx.run_until_parked();
 }
 
-/// The app starts through `ui::init`, and nothing re-runs gpui-component's init after it: that would put its response
-/// handler back in place of ours, and a click on a notification would do nothing.
+/// The app starts through `ui::init`, which registers our notification response handler (GPUI keeps only the last).
 #[test]
-fn the_app_starts_through_ui_init_alone() {
+fn the_app_starts_through_ui_init() {
     let lib = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/lib.rs"))
         .expect("lib.rs");
     assert!(lib.contains("ui::init(cx);"), "lib.rs calls ui::init");
-    let theirs = concat!("gpui_component", "::init(");
-    assert!(
-        !lib.contains(theirs),
-        "lib.rs leaves gpui-component's init to ui::init"
-    );
 }
 
 #[gpui::test]
@@ -144,7 +137,7 @@ fn a_tag_that_is_not_ours_runs_nothing(cx: &mut TestAppContext) {
     let clicks = Rc::new(Cell::new(0));
     post(cx, counting(Toast::new("done").key("k"), &clicks));
     let ours = cx.shown_system_notifications()[0].tag.clone();
-    for foreign in ["k", "thread-7", "gpui-component/notification/k"] {
+    for foreign in ["k", "thread-7", "another-kit/notification/k"] {
         assert_ne!(ours.as_ref(), foreign);
         click(cx, foreign.into());
     }

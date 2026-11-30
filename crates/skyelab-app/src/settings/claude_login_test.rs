@@ -61,7 +61,6 @@ fn claude_login_runs_auth_login_with_the_accounts_launch_env() {
 #[gpui::test]
 fn a_claude_card_offers_log_in_for_that_account(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     // An absolute path on every OS: `/home/me` has no drive, so Windows would refuse it as relative.

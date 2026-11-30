@@ -24,11 +24,13 @@ serde.workspace = true
 serde_json.workspace = true
 skyelab-core.workspace = true
 tracing.workspace = true
+sys-locale.workspace = true
+skyelab-ax-sys.workspace = true
 
 [features]
 # The kit's test-only behavior (no host Reduce Motion read, a11y runs always built, render counts per test thread),
 # for other crates' tests: skyelab-app turns it on in its dev-dependencies. Never on in a normal build.
-test-support = ["gpui/test-support", "gpui-base/test-support"]
+test-support = ["gpui/test-support"]
 
 [lints]
 workspace = true

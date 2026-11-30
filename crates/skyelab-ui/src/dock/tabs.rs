@@ -20,7 +20,7 @@ const TAB_H: Pixels = px(32.);
 const TAB_INNER_H: Pixels = px(30.);
 const TAB_PAD_X: Pixels = px(12.);
 
-/// The toolbar's ghost button at gpui-component's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
+/// The toolbar's ghost button at the old kit's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
 /// so the tab bar keeps its look: smaller than our smallest `Size`, and not a tab stop.
 fn tool_button(id: &'static str, icon: SkyeIcon, cx: &App) -> Button {
     Button::new(id)
@@ -30,7 +30,7 @@ fn tool_button(id: &'static str, icon: SkyeIcon, cx: &App) -> Button {
         .size(rems(1.25))
         .px_0()
         .rounded(cx.theme().radius)
-        // Held (zoomed, menu open) in gpui-component's ghost fill, as these buttons always were.
+        // Held (zoomed, menu open) in the old kit's ghost fill, as these buttons always were.
         .held_bg(cx.theme().secondary_active)
         .child(
             Icon::new(icon)
