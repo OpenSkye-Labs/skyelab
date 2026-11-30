@@ -1,12 +1,13 @@
 //! Characters that hide or reorder text when drawn raw (#129): bidi controls, zero-width and other invisible format
-//! characters. [`reveal`] draws them as visible tokens (`⟪RLO⟫`); [`invisible`] is the wider set that keeps an input
-//! away from any automatic allow.
+//! characters. [`reveal`] draws the [`hidden`] ones as visible tokens (`⟪RLO⟫`), and an input holding one is never
+//! answered by a saved rule or a wide allow. [`invisible`] is a wider set (joiners and variation selectors too) that
+//! only decides when an approval card shows its input as escaped JSON.
 
 use serde_json::Value;
 use std::borrow::Cow;
 
-/// A character that, drawn raw, hides or reorders text around it: zero-width, direction and tag marks, variation
-/// selectors and line separators. An input holding one is never allowed without the user reading it.
+/// A character that, drawn raw, can hide or reorder text around it: zero-width, direction and tag marks, variation
+/// selectors and line separators. An approval card with one in its input shows the input as escaped JSON.
 pub fn invisible(c: char) -> bool {
     matches!(
         c,
@@ -85,7 +86,7 @@ pub fn reveal_markdown(s: &str) -> Cow<'_, str> {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
         match entity(rest) {
-            Some((c, len)) if token(c).is_some() => {
+            Some((c, len)) if hidden(c) => {
                 out.push_str(&reveal(&c.to_string()));
                 rest = &rest[len..];
             }
@@ -103,45 +104,74 @@ pub fn reveal_markdown(s: &str) -> Cow<'_, str> {
     }
 }
 
-/// The character a reference at the start of `s` names (only those [`token`] knows by name, or any number) and the
-/// reference's length.
+/// The character a reference at the start of `s` (which starts with `&`) decodes to and the reference's length, for
+/// the references that can decode to a [`hidden`] character: any number (as HTML, the `;` may be missing) and the
+/// HTML5 names of the hidden ones. Reads at most a few dozen bytes, so a reply full of `&` stays linear.
 fn entity(s: &str) -> Option<(char, usize)> {
-    let body = s.strip_prefix('&')?;
-    let end = body.find(';')?;
-    if end > 32 {
-        return None;
-    }
-    let name = &body[..end];
-    let c = if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
-        char::from_u32(u32::from_str_radix(hex, 16).ok()?)?
-    } else if let Some(dec) = name.strip_prefix('#') {
-        char::from_u32(dec.parse().ok()?)?
-    } else {
-        match name {
-            "lrm" => '\u{200E}',
-            "rlm" => '\u{200F}',
-            "shy" => '\u{00AD}',
-            "ZeroWidthSpace" => '\u{200B}',
-            "NoBreak" => '\u{2060}',
-            _ => return None,
+    let b = s.as_bytes();
+    if b.get(1) == Some(&b'#') {
+        let (radix, start) = match b.get(2) {
+            Some(b'x' | b'X') => (16, 3),
+            _ => (10, 2),
+        };
+        let digits = b[start..]
+            .iter()
+            .take(64)
+            .take_while(|c| c.is_ascii_digit() || (radix == 16 && c.is_ascii_hexdigit()))
+            .count();
+        let number = s[start..start + digits].trim_start_matches('0');
+        if digits == 0 || number.len() > 8 {
+            return None; // too long: the parsers decode it to U+FFFD
         }
+        let c = char::from_u32(u32::from_str_radix(number, radix).unwrap_or(0))?;
+        let end = start + digits;
+        return Some((c, end + usize::from(b.get(end) == Some(&b';'))));
+    }
+    let name_len = b[1..]
+        .iter()
+        .take(32)
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .count();
+    let name = &s[1..1 + name_len];
+    let semi = b.get(1 + name_len) == Some(&b';');
+    let c = match name {
+        "ZeroWidthSpace"
+        | "NegativeVeryThinSpace"
+        | "NegativeThinSpace"
+        | "NegativeMediumSpace"
+        | "NegativeThickSpace" => '\u{200B}',
+        "NoBreak" => '\u{2060}',
+        "af" | "ApplyFunction" => '\u{2061}',
+        "it" | "InvisibleTimes" => '\u{2062}',
+        "ic" | "InvisibleComma" => '\u{2063}',
+        "lrm" => '\u{200E}',
+        "rlm" => '\u{200F}',
+        "shy" => '\u{00AD}',
+        _ => return None,
     };
-    Some((c, end + 2))
+    // HTML also takes `&shy` without its `;` (a legacy name).
+    (semi || name == "shy").then_some((c, 1 + name_len + usize::from(semi)))
+}
+
+/// Whether [`reveal`] draws `c` as a token: the characters that hide or reorder text and are never part of ordinary
+/// words or emoji.
+pub fn hidden(c: char) -> bool {
+    token(c).is_some()
 }
 
 /// Whether [`reveal`] would change `s`.
 pub fn has_hidden(s: &str) -> bool {
-    s.chars().any(|c| token(c).is_some())
+    s.chars().any(hidden)
 }
 
-/// Whether any string in `v` (keys and values, at any depth) holds an [`invisible`] character.
-pub fn json_has_invisible(v: &Value) -> bool {
+/// Whether any string in `v` (keys and values, at any depth) holds a [`hidden`] character.
+pub fn json_has_hidden(v: &Value) -> bool {
     match v {
-        Value::String(s) => s.chars().any(invisible),
-        Value::Array(a) => a.iter().any(json_has_invisible),
+        Value::String(s) => s.chars().any(hidden),
+        Value::Array(a) => a.iter().any(json_has_hidden),
         Value::Object(o) => o
             .iter()
-            .any(|(k, v)| k.chars().any(invisible) || json_has_invisible(v)),
+            .any(|(k, v)| k.chars().any(hidden) || json_has_hidden(v)),
         _ => false,
     }
 }

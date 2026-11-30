@@ -1,4 +1,4 @@
-use super::{answer, settings};
+use super::{answer, hook_command, settings};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -90,4 +90,22 @@ fn full_access_keeps_quiet_and_every_other_mode_asks() {
     ] {
         assert!(asks(answer(&input(mode))), "{mode:?}");
     }
+}
+
+#[test]
+fn a_windows_path_loses_its_verbatim_prefix_and_backslashes() {
+    assert_eq!(
+        hook_command(r"\\?\C:\Users\dev\AppData\Local\SkyeLab\skyelab.exe", true).as_deref(),
+        Some("C:/Users/dev/AppData/Local/SkyeLab/skyelab.exe --pre-tool-hook")
+    );
+    assert_eq!(
+        hook_command(r"C:\Program Files\SkyeLab\skyelab.exe", true).as_deref(),
+        Some("'C:/Program Files/SkyeLab/skyelab.exe' --pre-tool-hook"),
+        "a space keeps the bash quoting"
+    );
+    assert_eq!(
+        hook_command("/Apps/skyelab", false).as_deref(),
+        Some("'/Apps/skyelab' --pre-tool-hook"),
+        "always quoted off Windows"
+    );
 }

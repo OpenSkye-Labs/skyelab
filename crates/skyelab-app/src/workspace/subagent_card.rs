@@ -58,7 +58,11 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
     let header = h_flex()
         .id(SharedString::from(format!("subagent-{}", s.id)))
         .role(gpui::accesskit::Role::Button)
-        .aria_label(format!("Subagent {}, {}", s.kind, s.description))
+        .aria_label(format!(
+            "Subagent {}, {}",
+            reveal(&s.kind),
+            reveal(&s.description)
+        ))
         .aria_expanded(open)
         .min_h(px(32.))
         .gap_1p5()
@@ -127,7 +131,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
                 div()
                     .flex_shrink_0()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(t.name.clone()),
+                    .child(reveal(&t.name).into_owned()),
             )
             .child(
                 div()

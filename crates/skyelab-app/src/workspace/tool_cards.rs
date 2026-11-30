@@ -87,6 +87,7 @@ pub(super) fn render_thinking<V: ItemsView>(
     live: bool,
     cx: &mut Context<V>,
 ) -> AnyElement {
+    let text = &*skyelab_core::hidden_text::reveal(text);
     let open = this.is_expanded(id);
     let theme = cx.theme();
     let color = if live {
@@ -153,7 +154,7 @@ pub(super) fn render_todo(todos: &[Todo], cx: &Context<impl ItemsView>) -> AnyEl
                     .when(t.status == TodoStatus::InProgress, |d| {
                         d.font_weight(FontWeight::MEDIUM)
                     })
-                    .child(t.content.clone()),
+                    .child(skyelab_core::hidden_text::reveal(&t.content).into_owned()),
             )
     });
     v_flex()
@@ -355,6 +356,7 @@ pub(super) fn render_output<V: ItemsView>(
     text: &str,
     cx: &mut Context<V>,
 ) -> AnyElement {
+    let text = &*skyelab_core::hidden_text::reveal(text);
     let theme = cx.theme();
     let open = this.is_expanded(id);
     let first = text

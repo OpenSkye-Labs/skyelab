@@ -36,6 +36,7 @@ impl ThreadView {
         } else {
             self.answer_session(cx)?
         };
+        let decision = narrowed(&self.items, id, decision);
         self.error = None; // a refusal left about this ask (no rule can cover it) is settled with it
         let id = id.to_owned();
         self.in_background(cx, move || {
@@ -427,5 +428,23 @@ impl ThreadView {
             .find(|a| &a.id == id)
             .map_or("Unknown account", |a| a.label.as_str());
         Some(format!("{label} · {id}").into())
+    }
+}
+
+/// `decision` for ask `id`, with a thread allow made a one-time allow when the ask holds a hidden character, from any
+/// client (a phone or another machine too): the desktop card doesn't offer it, and an agent's thread rule could cover a
+/// later call that reads differently.
+pub(in crate::workspace) fn narrowed(
+    items: &crate::workspace::thread_model::Items,
+    id: &str,
+    decision: Decision,
+) -> Decision {
+    let hidden = items.iter().any(|i| {
+        matches!(i, crate::workspace::thread_model::Item::Approval(a)
+            if a.id == id && !crate::workspace::ask_approval::wide_allows(a))
+    });
+    match decision {
+        Decision::AllowThread if hidden => Decision::AllowOnce,
+        d => d,
     }
 }

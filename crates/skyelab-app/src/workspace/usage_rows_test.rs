@@ -92,7 +92,7 @@ fn the_usage_row_names_the_threads_own_account_in_full(cx: &mut TestAppContext) 
     });
     cx.run_until_parked();
 
-    // The name is drawn whole: on one line at its natural width, or wrapped onto more lines (never cut).
+    // The name is drawn whole, at its natural width (never cut).
     let name = super::script_form_fit::by_id(cx, "usage-name-acme").expect("NO_NAME: no usage-name-acme");
     let want = natural("Claude Work", cx);
     assert!(name.size.width + px(1.) >= want, "NAME_CUT: drawn {name:?}, needs {want:?}");

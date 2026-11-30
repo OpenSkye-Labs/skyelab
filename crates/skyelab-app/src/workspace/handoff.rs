@@ -232,8 +232,8 @@ fn bind_and_continue(ask: &Ask, account: &str, window: &mut Window, cx: &mut gpu
 }
 
 /// Asks the user to bind `folder` to one of the `to` accounts (it is bound to `bound`, or to nothing). Nothing is
-/// picked for them (#128): the primary button keeps the folder as it is, each account is a plain "Rebind <folder> to
-/// <account>" button, and Enter or Escape never rebinds. With no `to` account the dialog points at Settings → Accounts.
+/// picked for them (#128): the primary button keeps the folder as it is, each account is a plain button naming the
+/// folder and the account, and Enter or Escape never rebinds. With no `to` account the dialog points at Settings → Accounts.
 fn ask_bind(
     ask: Ask,
     folder: String,
@@ -243,6 +243,8 @@ fn ask_bind(
     cx: &mut gpui::App,
 ) {
     let to = ask.to.label();
+    // A folder name is drawn with hidden characters as tokens, so a disguised name can't pass for another folder.
+    let folder = skyelab_core::hidden_text::reveal(&folder).into_owned();
     let now = match &bound {
         Some(b) => format!("{folder} is bound to {b}."),
         None => format!("{folder} isn't bound to an account."),
@@ -253,21 +255,25 @@ fn ask_bind(
              Add one in Settings → Accounts, then choose Continue in {to} again."
         )
     } else {
-        let keep = match &bound {
-            Some(b) => format!("Keep it on {b}, or rebind it on purpose"),
-            None => "Cancel, or bind it on purpose".to_owned(),
+        let names: Vec<&str> = accounts.iter().map(|(_, n)| n.as_str()).collect();
+        let after = match &bound {
+            Some(b) => format!(
+                " If you rebind it, new threads here run under the account you pick; threads already here stay on {b} \
+                 and can't send until it is bound back."
+            ),
+            None => String::new(),
         };
         format!(
-            "{now} A thread continues in {to} only under the {to} account this folder is bound to; SkyeLab never \
-             picks one for you. {keep}: rebinding moves this folder, and every thread in it, to the account you pick, \
-             and threads of the other provider here can't send until it is bound back."
+            "{now} A thread continues in {to} only under a {to} account this folder is bound to: {}. SkyeLab never \
+             picks one for you.{after}",
+            names.join(", ")
         )
     };
-    // The folder's own name in the button; the body names the whole path.
-    let name = ask
-        .dir
-        .file_name()
-        .map_or_else(|| folder.clone(), |n| n.to_string_lossy().into_owned());
+    let verb = if bound.is_some() { "Rebind" } else { "Bind" };
+    let name = ask.dir.file_name().map_or_else(
+        || folder.clone(),
+        |n| skyelab_core::hidden_text::reveal(&n.to_string_lossy()).into_owned(),
+    );
     crate::ui::open_dialog(window, cx, move |dialog, _, _| {
         let picks = accounts.iter().map(|(id, account)| {
             let (ask, id) = (ask.clone(), id.clone());
@@ -281,7 +287,7 @@ fn ask_bind(
                     Button::new(SharedString::from(format!("handoff-account-{id}")))
                         .outline()
                         .small()
-                        .label(format!("Rebind {name} to {account}"))
+                        .label(format!("{verb} {name} to {account}"))
                         .on_click(move |_, window, cx| bind_and_continue(&ask, &id, window, cx)),
                 )
         });

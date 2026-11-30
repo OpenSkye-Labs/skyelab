@@ -1,4 +1,5 @@
-//! Claude Code's PreToolUse hook that SkyeLab adds to every Claude launch (#129); it keeps quiet in Full access. Claude runs
+//! Claude Code's PreToolUse hook that SkyeLab adds to every Claude agent launch (#129); it keeps quiet in Full access
+//! (title and commit helper calls run no tools and pass `disableAllHooks`). Claude runs
 //! read-only commands (`echo`, `ls`, …) and calls an earlier "Allow for this thread" covers without asking, so a
 //! command disguised with a hidden bidi or zero-width character would never reach an approval card. This hook makes
 //! Claude ask for any call whose input holds one.
@@ -41,10 +42,13 @@ pub fn answer(input: &[u8]) -> Option<String> {
     if v["permission_mode"] == "bypassPermissions" {
         return None;
     }
-    let hidden = skyelab_core::hidden_text::json_has_invisible(&v["tool_input"])
+    if v.get("tool_input").is_none() {
+        return ask("SkyeLab couldn't read this tool call, so it asks.");
+    }
+    let hidden = skyelab_core::hidden_text::json_has_hidden(&v["tool_input"])
         || v["tool_name"]
             .as_str()
-            .is_some_and(|t| t.chars().any(skyelab_core::hidden_text::invisible));
+            .is_some_and(skyelab_core::hidden_text::has_hidden);
     if hidden {
         return ask(
             "The input holds hidden characters (bidi or zero-width) that can make it read as something else.",
@@ -81,18 +85,34 @@ pub fn main() -> i32 {
 /// The `hooks` setting that runs `exe --pre-tool-hook` before every tool call. `None` when `exe` can't be written as
 /// one shell word safely (a control character in the path).
 pub fn settings(exe: &Path) -> Option<Value> {
-    let exe = exe.to_str()?;
-    if exe.chars().any(char::is_control) {
-        return None;
-    }
-    // Claude runs a hook command through a shell (bash, also on Windows): one single-quoted word.
-    let quoted = format!("'{}'", exe.replace('\'', r"'\''"));
+    let command = hook_command(exe.to_str()?, cfg!(windows))?;
     Some(json!({
         "PreToolUse": [{
             "matcher": "*",
-            "hooks": [{ "type": "command", "command": format!("{quoted} {PRE_TOOL_HOOK_FLAG}") }],
+            "hooks": [{ "type": "command", "command": command }],
         }]
     }))
+}
+
+/// `exe --pre-tool-hook` as one shell command line. Claude runs it through bash (Git Bash on Windows): one
+/// single-quoted word. On Windows the path loses its `\\?\` prefix and takes `/`, and a path of plain characters goes
+/// unquoted, so PowerShell (Claude's fallback without Git Bash) runs it as well.
+pub fn hook_command(exe: &str, windows: bool) -> Option<String> {
+    if exe.chars().any(char::is_control) {
+        return None;
+    }
+    let exe = if windows {
+        exe.strip_prefix(r"\\?\").unwrap_or(exe).replace('\\', "/")
+    } else {
+        exe.to_owned()
+    };
+    let plain = |c: char| c.is_ascii_alphanumeric() || "/._-:".contains(c);
+    let word = if windows && exe.chars().all(plain) {
+        exe
+    } else {
+        format!("'{}'", exe.replace('\'', r"'\''"))
+    };
+    Some(format!("{word} {PRE_TOOL_HOOK_FLAG}"))
 }
 
 /// SkyeLab's own executable, canonicalized: what the hook runs.

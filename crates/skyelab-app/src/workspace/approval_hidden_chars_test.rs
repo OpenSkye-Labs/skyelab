@@ -57,10 +57,12 @@ fn a_disguised_command_shows_tokens_a_warning_and_only_allow_once(cx: &mut gpui:
         .filter(|l| l.contains('\u{202E}') || l.contains('\u{2066}'))
         .collect();
     assert!(raw.is_empty(), "RAW_BIDI_IN_LABEL: {raw:?}");
+    let warning = super::shown_text::shown("approval-hidden-warning");
     assert!(
-        vcx.debug_bounds("approval-hidden-warning").is_some(),
-        "NO_WARNING: the card says the input holds hidden characters"
+        warning.iter().any(|(t, _)| t.starts_with("This input contains hidden characters (shown as ⟪…⟫)")),
+        "NO_WARNING: the card says the input holds hidden characters: {warning:?}"
     );
+    assert!(vcx.debug_bounds("approval-hidden-warning").is_some());
 }
 
 #[gpui::test]
@@ -99,4 +101,34 @@ fn only_a_clean_input_gets_the_wide_answers() {
     let mut odd = ask("c", json!({"file_path": "/a"}));
     odd.tool = "mcp__x__\u{202E}y".into();
     assert!(!wide_allows(&odd), "a hidden character in the tool name");
+}
+
+#[test]
+fn a_thread_allow_from_any_client_becomes_allow_once_for_a_hidden_ask() {
+    use super::thread::narrowed;
+    use skyelab_agent::Decision;
+    let mut items = Items::default();
+    items.push(Item::Approval(ask("h", json!({"command": "echo a\u{202E}b"}))));
+    items.push(Item::Approval(ask("c", json!({"command": "echo ab"}))));
+    assert_eq!(narrowed(&items, "h", Decision::AllowThread), Decision::AllowOnce, "WIDE_ALLOW_KEPT");
+    assert_eq!(narrowed(&items, "h", Decision::Deny), Decision::Deny);
+    assert_eq!(narrowed(&items, "c", Decision::AllowThread), Decision::AllowThread);
+}
+
+#[gpui::test]
+fn a_long_disguised_command_keeps_its_tail_in_the_title(cx: &mut gpui::TestAppContext) {
+    let command = format!("echo {} abc\u{202E}def-gnp.exe TAIL", "word ".repeat(60));
+    let (labels, _) = draw(ask("4", json!({"command": command})), cx);
+    assert!(
+        labels.iter().any(|l| l.starts_with("Bash: echo") && l.contains("abc⟪RLO⟫def-gnp.exe TAIL")),
+        "TAIL_LOST: {labels:?}"
+    );
+}
+
+#[test]
+fn emoji_and_joiners_keep_the_wide_answers() {
+    use super::ask_approval::wide_allows;
+    for raw in [json!({"command": "echo \u{26A0}\u{FE0F} done"}), json!({"command": "echo \u{1F469}\u{200D}\u{1F4BB}"})] {
+        assert!(wide_allows(&ask("e", raw.clone())), "{raw}");
+    }
 }

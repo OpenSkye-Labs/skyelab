@@ -274,7 +274,7 @@ pub fn suggested_prefix(command: &str) -> Option<String> {
 /// Why `rule` can't be saved, in words for the user.
 pub fn validate(rule: &Rule) -> Result<(), String> {
     let p = rule.pattern.trim();
-    if p.chars().any(crate::hidden_text::invisible) {
+    if crate::hidden_text::has_hidden(&rule.pattern) || crate::hidden_text::has_hidden(&rule.tool) {
         return Err("The rule has hidden characters (bidi or zero-width); type it again.".into());
     }
     match rule.kind {
@@ -365,8 +365,7 @@ fn wild<T>(p: &[T], s: &[T], star: impl Fn(&T) -> bool, same: impl Fn(&T, &T) ->
 /// Whether `rule` allows this ask from an agent working in `root`.
 pub fn matches(rule: &Rule, tool: &str, input: &Value, root: &Path) -> bool {
     // A hidden bidi or zero-width character anywhere in the input can make it read as something else: always ask.
-    if rule.tool != tool || validate(rule).is_err() || crate::hidden_text::json_has_invisible(input)
-    {
+    if rule.tool != tool || validate(rule).is_err() || crate::hidden_text::json_has_hidden(input) {
         return false;
     }
     let pattern = rule.pattern.trim();

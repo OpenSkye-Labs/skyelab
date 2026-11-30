@@ -36,6 +36,7 @@ fn the_bind_dialog_keeps_by_default_and_names_the_rebind(cx: &mut TestAppContext
     let before_file = std::fs::read(&f.accounts_path).expect("accounts.toml");
     let before_threads = thread_count(&f, project_id);
     let before_items = src.read_with(cx, |t, _| t.items.len());
+    let before_draft = src.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string());
 
     let open = |cx: &mut gpui::VisualTestContext| {
         cx.dispatch_action(HandOffThread {
@@ -103,6 +104,11 @@ fn the_bind_dialog_keeps_by_default_and_names_the_rebind(cx: &mut TestAppContext
         src.read_with(cx, |t, _| t.items.len()),
         before_items,
         "no key reached the thread"
+    );
+    assert_eq!(
+        src.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string()),
+        before_draft,
+        "Enter didn't reach the composer"
     );
 
     // The rebind is still there for the user who means it, through the accounts file.

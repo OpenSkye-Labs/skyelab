@@ -102,8 +102,8 @@ pub(super) fn command_title(a: &ApprovalItem) -> Option<String> {
 /// this project): never for an input or tool name holding a hidden bidi or zero-width character (#129), which a
 /// later call could hide differently. Allow once and Deny stay.
 pub(super) fn wide_allows(a: &ApprovalItem) -> bool {
-    use skyelab_core::hidden_text::{invisible, json_has_invisible};
-    !json_has_invisible(&a.raw) && !a.tool.chars().any(invisible)
+    use skyelab_core::hidden_text::{has_hidden, json_has_hidden};
+    !json_has_hidden(&a.raw) && !has_hidden(&a.tool)
 }
 
 /// A permission request, T3's pending-approval row: what the tool wants to do in mono, then the answers. Once
@@ -254,7 +254,17 @@ pub(super) fn render_approval<V: ItemsView>(
         Detail::Diff(p) => format!(", +{} −{}", p.added, p.removed),
         _ => String::new(),
     };
-    let line = command_title(a).unwrap_or(shown_summary);
+    // A command with hidden characters shows whole, revealed: the one-line summary is clipped and collapses U+2028.
+    let revealed = a.raw["command"]
+        .as_str()
+        .filter(|c| {
+            !wide
+                && !c
+                    .chars()
+                    .any(|ch| ch.is_control() && ch != '\n' && ch != '\t')
+        })
+        .map(|c| reveal(c).into_owned());
+    let line = command_title(a).or(revealed).unwrap_or(shown_summary);
     // Never cut: a screen reader user approves what they heard, so a hidden tail would be a hidden command.
     let name = format!("{tool}: {line}{change}");
     // A long command scrolls in place, as the JSON does, so the answers stay in view; what it cuts off is said.
@@ -361,15 +371,15 @@ pub(super) fn render_approval<V: ItemsView>(
         .child(command)
         .when(!wide, |d| {
             d.child(
-                div()
-                    .debug_selector(|| "approval-hidden-warning".into())
-                    .text_size(ui::META)
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(ui::ink(theme, theme.warning))
-                    .child(
-                        "This input contains hidden characters (shown as ⟪…⟫) that can make it read as something \
-                         else. Check it before you allow it.",
-                    ),
+                super::shown_text::label(
+                    "approval-hidden-warning",
+                    "This input contains hidden characters (shown as ⟪…⟫) that can make it read as something else. \
+                     Check it before you allow it.",
+                )
+                .whitespace_normal()
+                .text_size(ui::META)
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(ui::ink(theme, theme.warning)),
             )
         })
         .children(shown)

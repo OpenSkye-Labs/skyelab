@@ -97,7 +97,9 @@ command it would run without asking (`echo`, `ls`) or one an earlier **Allow for
 check that runs before each tool call (its own program, `skyelab --pre-tool-hook`, passed with that agent's launch
 only; your account's settings files are never changed). In **Full access** nothing asks, by your choice, so the check
 stays quiet. If your Claude account's settings turn off all hooks (`disableAllHooks`), this check is off too. Codex and
-Cursor run their own read-only commands without asking; for them, the timeline row is where such a command shows.
+Cursor run their own read-only commands without asking; for them, the timeline row is where such a command shows
+([#131](https://github.com/OpenSkye-Labs/skyelab/issues/131)). On Windows the check runs through Git Bash, as Claude
+runs its hooks there; it is not verified on Windows yet.
 
 ## Questions and plans
 

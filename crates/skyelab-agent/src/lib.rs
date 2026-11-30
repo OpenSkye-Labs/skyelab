@@ -198,8 +198,8 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
     }
     let driver = match account.provider {
         Provider::Claude => {
-            // Every call holding a hidden character asks (#129). On every launch, so a switch out of Full access while
-            // it runs is covered too; in Full access the hook keeps quiet. Fails closed: no hook, no start.
+            // Outside Full access a call holding a hidden character asks (#129). The hook is on every launch so a switch
+            // out of Full access while it runs is covered; in Full access it keeps quiet. No hook, no start.
             let hooks = Some(
                 pre_tool_hook::settings(&pre_tool_hook::own_exe()?)
                     .context("SkyeLab's own path can't be used as the hidden-character hook")?,

@@ -1,5 +1,5 @@
 //! The thread details card (T3's ⌘⇧B card): the shown thread's folder, branch, git actions, scripts, agents and pull
-//! request (see `thread_details.rs`), with every account's usage. It floats over the chat at the top right
+//! request (see `thread_details.rs`), with its own account's usage. It floats over the chat at the top right
 //! (`render::details_card`).
 
 use super::thread::ThreadView;

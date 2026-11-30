@@ -50,7 +50,8 @@ pub(crate) fn asks(a: &Asks) -> std::sync::MutexGuard<'_, Book> {
 pub(crate) fn answer(book: &Book, id: &str, decision: Decision) -> Option<Value> {
     let ask = book.open.get(id)?;
     // A thread allow for an input holding hidden characters adds no rule: a later call could look the same and differ.
-    let hidden = skyelab_core::hidden_text::json_has_invisible(&ask.input);
+    let hidden = skyelab_core::hidden_text::json_has_hidden(&ask.input)
+        || skyelab_core::hidden_text::has_hidden(&ask.tool);
     let response = match decision {
         Decision::AllowOnce => json!({ "behavior": "allow", "updatedInput": ask.input }),
         Decision::AllowThread if hidden => {
