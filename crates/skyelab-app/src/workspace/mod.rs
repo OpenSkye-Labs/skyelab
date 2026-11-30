@@ -218,8 +218,10 @@ const CONTEXT: &str = "Workspace";
 pub use keys::init;
 pub(crate) use keys::*;
 
-/// Thread id → the matched line of its message and where the typed words sit in it (none for a title match).
-type SearchHits = std::collections::HashMap<i64, Option<(String, Vec<std::ops::Range<usize>>)>>;
+/// Thread id → its place in the store's ranking (phrase matches first, #79) and the matched line of its message
+/// with where the typed words sit in it (none for a title match).
+type SearchHits =
+    std::collections::HashMap<i64, (usize, Option<(String, Vec<std::ops::Range<usize>>)>)>;
 
 pub struct Workspace {
     /// Debug mode's overlay, while shown (docs/debugging.md).

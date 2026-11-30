@@ -489,3 +489,5 @@ mod changes_names_fit_test;
 mod composer_branch_fit_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod side_chat_footer_wrap_test;
+#[cfg(test)]
+mod sidebar_search_rank_test;
