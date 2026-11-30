@@ -1,5 +1,6 @@
 //! Acceptance (#49): the details card's clock moves a running child's elapsed time every second, and redraws only
 //! once a minute when nothing runs.
+#![cfg(unix)] // the fake agents are shell scripts
 
 use super::Workspace;
 use super::layout::ToggleThreadDetails;
