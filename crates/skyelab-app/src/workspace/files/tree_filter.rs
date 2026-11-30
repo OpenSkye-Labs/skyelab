@@ -100,6 +100,7 @@ impl FileTreePanel {
         self.filter.query = query;
         if self.filter.query.is_empty() {
             (self.filter.tree, self.filter._task) = (None, None);
+            self.expanded_all = false; // an Expand all under the filter opened only its folders
             self.rebuild();
             self.try_reveal(cx);
             cx.notify();

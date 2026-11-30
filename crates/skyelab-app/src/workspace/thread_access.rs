@@ -49,8 +49,8 @@ impl ThreadView {
         self.prompt.read(cx).focus_handle(cx).focus(window, cx);
     }
 
-    /// Puts `text` (an `@path ` mention) at the prompt's caret, after a space when the caret follows a word, as the
-    /// `@` menu's pick does, and focuses the prompt.
+    /// Puts `text` (an `@path ` mention) at the prompt's caret, after a space when the caret follows a word, and
+    /// focuses the prompt.
     pub fn insert_mention(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (value, caret) = {
             let p = self.prompt.read(cx);

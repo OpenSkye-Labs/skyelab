@@ -26,6 +26,8 @@ mod tree_a11y_test;
 #[cfg(test)]
 mod tree_drag_test;
 #[cfg(test)]
+mod tree_expand_again_test;
+#[cfg(test)]
 mod tree_expand_test;
 #[cfg(test)]
 mod tree_filter_test;
@@ -40,6 +42,8 @@ mod tree_model_test;
 mod tree_motion_test;
 #[cfg(all(test, unix))] // the workspace rig runs the fake agent, a shell script
 mod tree_reveal_test;
+#[cfg(all(test, unix))]
+mod tree_split_quit_test;
 #[cfg(all(test, unix))]
 mod tree_split_test;
 #[cfg(test)]
@@ -239,6 +243,15 @@ impl Workspace {
             None if self.is_remote() => tab.update(cx, |t, cx| t.unavailable(cx)),
             None => {}
         }
+    }
+
+    /// The window's previews: the Preview tab's and the one beside the Files tree (the quit guard asks about both).
+    pub(super) fn previews(&self, cx: &gpui::App) -> Vec<gpui::Entity<PreviewPanel>> {
+        let tab = self.files.preview.as_ref().and_then(|p| p.upgrade());
+        let tree = self.files.tree.as_ref().and_then(|t| t.upgrade());
+        tab.into_iter()
+            .chain(tree.and_then(|t| t.read(cx).preview.clone()))
+            .collect()
     }
 
     /// Shows `path` (relative to `root`, or absolute) in the Preview tab at `line`; the read refuses anything

@@ -196,7 +196,7 @@ pub(in crate::workspace) fn mention_text(cwd: &Path, root: &Path, rel: &str) -> 
     format!("@{shown} ")
 }
 
-/// Starts a GPUI drag of the row; the drag chip shows the file's name.
+/// What follows the pointer while a row is dragged: the file's name.
 pub(super) fn drag_chip(d: &DraggedFile, cx: &mut gpui::App) -> gpui::Entity<DragChip> {
     let name = d.path.rsplit('/').next().unwrap_or(&d.path).to_owned();
     cx.new(|_| DragChip(name))

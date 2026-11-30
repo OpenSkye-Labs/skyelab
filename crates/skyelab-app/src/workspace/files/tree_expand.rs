@@ -20,10 +20,9 @@ impl FileTreePanel {
         } else {
             self.expanding = true;
             self.skip.clear();
-            self.open_more(cx);
+            return self.flush(cx);
         }
         self.rebuild();
-        self.read_shown(cx);
         cx.notify();
     }
 
@@ -36,7 +35,9 @@ impl FileTreePanel {
                 self.expanding = false;
                 break;
             }
-            if row.kind == (RowKind::Dir { open: false }) && !self.skip.contains(&row.path) {
+            let cut = self.tree.loaded.get(&row.path).is_some_and(|l| l.truncated);
+            if row.kind == (RowKind::Dir { open: false }) && !cut && !self.skip.contains(&row.path)
+            {
                 self.appeared.insert(row.path.clone(), now);
                 self.tree.open.insert(row.path);
                 opened = true;
@@ -103,7 +104,7 @@ impl FileTreePanel {
                 Some(skyelab_core::files::EntryKind::Dir) => {
                     changed |= self.tree.open.insert(step.clone());
                 }
-                // Not listed (ignored, cut, gone) or a link: the tree can't show it.
+                // Not listed (ignored, cut, gone), or a link or file on the way: the tree can't open it.
                 _ => {
                     self.pending_reveal = None;
                     break;
@@ -117,7 +118,7 @@ impl FileTreePanel {
         }
     }
 
-    /// Selects row `ix` and scrolls to it, gliding (at once under Reduce Motion).
+    /// Selects row `ix` and starts the glide to it (`step_glide` draws it, at once under Reduce Motion).
     pub(super) fn glide_to(&mut self, ix: usize, cx: &mut Context<Self>) {
         if let Some(row) = self.rows.get(ix) {
             self.selected = Some(row.path.clone());

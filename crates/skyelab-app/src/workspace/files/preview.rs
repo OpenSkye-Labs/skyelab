@@ -79,7 +79,7 @@ pub(in crate::workspace) struct PreviewPanel {
     edit: edit::Edit,
     /// The window it was last shown in: the folder watch, which has none, reloads the editor there.
     window: Option<gpui::AnyWindowHandle>,
-    /// Shown inside the Files tab: its header gets a Close preview button.
+    /// Shown inside the Files tab: its header gets a Close preview button, and a loaded file leaves the focus on the tree.
     pub(in crate::workspace) in_files_tab: bool,
     _load: Option<Task<()>>,
 }
@@ -331,11 +331,6 @@ impl EventEmitter<OpenInEditor> for PreviewPanel {}
 impl EventEmitter<ClosePreview> for PreviewPanel {}
 
 impl PreviewPanel {
-    /// Unsaved edits are held.
-    pub(in crate::workspace) fn is_dirty(&self) -> bool {
-        self.edit.dirty
-    }
-
     /// Closes a preview shown inside the Files tab, asking first about unsaved edits (Cancel keeps it).
     pub(in crate::workspace) fn close_in_place(
         &mut self,

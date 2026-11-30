@@ -78,7 +78,7 @@ impl FileTreePanel {
         cx: &mut Context<Self>,
     ) {
         match &self.preview {
-            Some(p) if p.read(cx).is_dirty() => p.update(cx, |p, cx| p.close_panel(a, window, cx)),
+            Some(p) if p.read(cx).unsaved() => p.update(cx, |p, cx| p.close_panel(a, window, cx)),
             _ => cx.propagate(),
         }
     }

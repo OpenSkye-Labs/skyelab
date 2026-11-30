@@ -216,11 +216,7 @@ impl FileTreePanel {
         self.skip.clear();
         (self.pending_reveal, self.glide) = (None, None);
         self.appeared.clear();
-        if self
-            .preview
-            .as_ref()
-            .is_some_and(|p| !p.read(cx).is_dirty())
-        {
+        if self.preview.as_ref().is_some_and(|p| !p.read(cx).unsaved()) {
             self.preview = None;
             self._preview.clear();
         }
@@ -353,11 +349,13 @@ impl FileTreePanel {
 
     fn flush(&mut self, cx: &mut Context<Self>) {
         self.flush_queued = false;
-        if self.expanding && !self.open_more(cx) && self.reading.is_empty() {
-            self.expanding = false;
-        }
+        // Folders listed before (Expand all again after Collapse all) open level after level here, with no read.
+        while self.expanding && self.open_more(cx) {}
         self.rebuild();
         self.read_shown(cx);
+        if self.reading.is_empty() {
+            self.expanding = false;
+        }
         self.try_reveal(cx);
         cx.notify();
     }
@@ -445,7 +443,7 @@ impl BasePanel for FileTreePanel {
     }
     /// Not while the preview beside the tree holds unsaved edits: the tab's Close asks first.
     fn closable(&self, cx: &App) -> bool {
-        !self.preview.as_ref().is_some_and(|p| p.read(cx).is_dirty())
+        !self.preview.as_ref().is_some_and(|p| p.read(cx).unsaved())
     }
 }
 
