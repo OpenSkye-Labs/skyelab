@@ -243,8 +243,10 @@ impl Render for DetailsPanel {
             self.renders += 1;
         }
         let theme = cx.theme();
-        let usage = render_usage(&self.usage, theme, cx);
-        let content = match self.thread.as_ref().and_then(|t| t.upgrade()) {
+        let shown = self.thread.as_ref().and_then(|t| t.upgrade());
+        let own = shown.as_ref().and_then(|v| v.read(cx).account_id());
+        let usage = render_usage(&self.usage, own.as_deref(), theme, cx);
+        let content = match shown {
             Some(view) => {
                 let on = super::thread_details::On(view.downgrade());
                 view.read(cx).render_details(usage, &on, cx)
@@ -309,13 +311,19 @@ fn caption(text: &'static str, theme: &Theme) -> impl IntoElement {
         .child(text)
 }
 
-/// One row per account: its color, name and provider, whether it is limited (in the warning color), and on the
+/// One row per account, the shown thread's own first and marked: its color, its whole name (wrapped when long) and
+/// its provider unless the name says it, whether it is limited (in the warning color), and on the
 /// right a compact bar per window, each dated by its own reading; "No reading yet" when its agents haven't reported
 /// anything (as the Usage page says).
-fn render_usage(usage: &[AccountUsage], theme: &Theme, cx: &App) -> AnyElement {
+fn render_usage(usage: &[AccountUsage], own: Option<&str>, theme: &Theme, cx: &App) -> AnyElement {
     let now = ui::now_ms();
+    // The thread's own account first, the rest in the accounts file's order.
+    let rows = usage
+        .iter()
+        .filter(|a| own == Some(a.id.as_str()))
+        .chain(usage.iter().filter(|a| own != Some(a.id.as_str())));
     v_flex()
-        .children(usage.iter().map(|a| {
+        .children(rows.map(|a| {
             let limit = limit_text(a.limited, a.limited_ms, now);
             let windows = if a.windows.is_empty() && limit.is_none() {
                 vec![
@@ -354,14 +362,35 @@ fn render_usage(usage: &[AccountUsage], theme: &Theme, cx: &App) -> AnyElement {
                                 .text_size(ui::CODE)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(theme.foreground.opacity(0.8))
-                                .child(div().truncate().child(a.label.clone()))
-                                .child(
+                                .child({
+                                    let id = a.id.clone();
                                     div()
-                                        .flex_shrink_0()
-                                        .text_color(theme.muted_foreground)
-                                        .child(a.provider.label()),
-                                ),
+                                        .debug_selector(move || format!("usage-name-{id}"))
+                                        // Wraps, never cut: the name is what tells two accounts of one provider
+                                        // apart (#68).
+                                        .min_w_0()
+                                        .child(a.label.clone())
+                                })
+                                .when(!a.provider.named_in(&a.label), |el| {
+                                    let id = a.id.clone();
+                                    el.child(
+                                        div()
+                                            .debug_selector(move || format!("usage-provider-{id}"))
+                                            .flex_shrink_0()
+                                            .text_color(theme.muted_foreground)
+                                            .child(a.provider.label()),
+                                    )
+                                }),
                         )
+                        .when(own == Some(a.id.as_str()), |el| {
+                            el.child(
+                                div()
+                                    .debug_selector(|| "usage-this-thread".into())
+                                    .text_size(ui::META)
+                                    .text_color(theme.muted_foreground)
+                                    .child("This thread"),
+                            )
+                        })
                         .children(limit.map(|text| {
                             div()
                                 .truncate()
@@ -453,6 +482,16 @@ fn usage_color(used: f32, theme: &Theme) -> gpui::Hsla {
         ui::ink(theme, theme.warning)
     } else {
         theme.foreground.opacity(0.8)
+    }
+}
+
+impl ThreadView {
+    /// The id of the account this thread runs on (as `account_badge` picks it); `None` while unbound.
+    pub(super) fn account_id(&self) -> Option<String> {
+        match &self.thread {
+            Some(t) => Some(t.account_id.clone()),
+            None => self.folder_account.as_ref().map(|a| a.id.clone()),
+        }
     }
 }
 

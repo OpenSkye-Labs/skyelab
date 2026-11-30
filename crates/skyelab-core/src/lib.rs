@@ -552,3 +552,4 @@ mod files_save_test;
 mod markdown_html_test;
 #[cfg(test)]
 mod markdown_test;
+mod provider_named;
