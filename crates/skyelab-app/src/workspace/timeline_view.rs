@@ -150,7 +150,10 @@ fn scroll_to_end(
     thread: WeakEntity<ThreadView>,
     cx: &mut Context<TimelineView>,
 ) -> impl IntoElement {
+    use crate::ui::ActiveTheme as _;
     let me = cx.entity().downgrade();
+    let theme = cx.theme();
+    let (border, popover, dark) = (theme.border, theme.popover, theme.is_dark());
     div()
         .absolute()
         .bottom_2()
@@ -159,17 +162,25 @@ fn scroll_to_end(
         .flex()
         .justify_center()
         .child(
-            div().debug_selector(|| "scroll-to-end".into()).child(
-                crate::ui::Button::new("scroll-to-end")
-                    .secondary()
-                    .xsmall()
-                    .icon(crate::ui::SkyeIcon::ChevronDown)
-                    .label("Scroll to end")
-                    .on_click(move |_, window, cx| {
-                        let handle = window.window_handle();
-                        thread.update(cx, |v, _| v.lists.glide_to_end(handle)).ok();
-                        me.update(cx, |_, cx| cx.notify()).ok();
-                    }),
-            ),
+            // Raised over the text it floats on, as T3's glass pill.
+            div()
+                .debug_selector(|| "scroll-to-end".into())
+                .rounded_md()
+                .border_1()
+                .border_color(border)
+                .bg(popover)
+                .shadow(crate::ui::motion::overlay_shadow(1., dark))
+                .child(
+                    crate::ui::Button::new("scroll-to-end")
+                        .ghost()
+                        .xsmall()
+                        .icon(crate::ui::SkyeIcon::ChevronDown)
+                        .label("Scroll to end")
+                        .on_click(move |_, window, cx| {
+                            let handle = window.window_handle();
+                            thread.update(cx, |v, _| v.lists.glide_to_end(handle)).ok();
+                            me.update(cx, |_, cx| cx.notify()).ok();
+                        }),
+                ),
         )
 }
