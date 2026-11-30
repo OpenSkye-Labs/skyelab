@@ -104,7 +104,7 @@ pub(crate) fn connect(runs: &Path, data: &Path, id: &str) -> Result<transport::C
     for socket in candidates(runs, &owner) {
         match handshake(&socket, id, &token) {
             Ok(stream) => return Ok(stream),
-            // Past the proof this was our SkyeLab: its answer stands.
+            // A final answer (past the proof, or no nonce at all): no other candidate is tried.
             Err((why, true)) => return Err(why),
             Err((why, false)) => last = Some(why),
         }
@@ -112,7 +112,8 @@ pub(crate) fn connect(runs: &Path, data: &Path, id: &str) -> Result<transport::C
     Err(last.unwrap_or(Refusal::NotRunning))
 }
 
-/// Proof, then the token, then the status line. An error says whether the server had proved it is ours.
+/// Proof, then the token, then the status line. An error's flag says whether it is final (past the proof, or no nonce
+/// to start with) or another candidate may still be our SkyeLab.
 fn handshake(socket: &Path, id: &str, token: &str) -> Result<transport::Conn, (Refusal, bool)> {
     let fail = |_: std::io::Error| (Refusal::NotRunning, false);
     let stream = transport::connect(socket).map_err(fail)?;

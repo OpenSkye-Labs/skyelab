@@ -18,7 +18,7 @@ const LOCAL: [&str; 6] = [
 /// What a call from a client the user hasn't allowed yet gets.
 pub const WAITING: &str = "Waiting for your approval in SkyeLab: a window there asks whether to allow this \
     app (or open Settings → Connected apps). Nothing was done; call again once it is allowed.";
-/// What a client SkyeLab doesn't know (revoked, denied) gets at the handshake.
+/// What a client SkyeLab doesn't know (revoked, denied) gets, at the handshake or on a call.
 pub const GONE: &str = "SkyeLab no longer knows this app: its connection was revoked or denied in \
     SkyeLab. Nothing was done. To connect it again, make a new connection in SkyeLab: Settings → Connected apps.";
 /// What a call from a client revoked while it was connected gets.

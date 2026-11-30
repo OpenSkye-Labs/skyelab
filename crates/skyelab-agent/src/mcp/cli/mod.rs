@@ -1,7 +1,5 @@
-//! `skyelab project …` / `skyelab thread …`: the command-line client. It is an outside app of the kind
-//! `Kind::Cli`: it finds its client in settings.toml, connects through [`bridge::connect`] (the same discovery, proof
-//! and token as `skyelab mcp`), then speaks MCP's `tools/call` to the outside tools, so every account rule the app
-//! applies to outside apps applies here. It creates nothing in SkyeLab's dirs and never logs what it sends or gets.
+//! `skyelab project …` / `skyelab thread …`: an outside client of kind `Kind::Cli` (docs/orchestration.md, Outside
+//! apps). It never logs what it sends or gets.
 
 mod args;
 mod output;
@@ -20,7 +18,6 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Exit codes.
 pub mod exit {
     pub const OK: i32 = 0;
     /// The waited turn ended in an error, or something unexpected failed.
@@ -36,13 +33,10 @@ pub mod exit {
     pub const TIMED_OUT: i32 = 7;
 }
 
-/// The longest prompt or message, as the tools take it.
-const MAX_TEXT: usize = 100_000;
-/// `wait_thread` slices for `thread wait` and `show --follow`.
+use super::tools::MAX_TEXT;
 const WAIT_SLICE_S: u64 = super::outside::MAX_WAIT_S;
 const FOLLOW_SLICE_S: u64 = 2;
 
-/// Where SkyeLab keeps what the CLI reads.
 #[derive(Debug, Clone)]
 pub struct Dirs {
     /// The data dir: token files and the running app's endpoint.
@@ -72,25 +66,23 @@ impl Dirs {
     }
 }
 
-/// The exit code for a tool's error text.
+/// The exit code for a tool's error text: only SkyeLab's own texts, exactly, are 3 and 4.
 pub fn classify(error: &str) -> i32 {
-    if error.contains(WAITING) {
-        exit::WAITING
-    } else if error.contains(GONE) || error.contains(REVOKED) {
-        exit::NOT_CONNECTED
-    } else {
-        exit::REFUSED
+    match error {
+        WAITING => exit::WAITING,
+        GONE | REVOKED => exit::NOT_CONNECTED,
+        _ => exit::REFUSED,
     }
 }
 
-/// Whether `args` (after the program name) are a CLI command: the first word past the global flags is `thread` or
+/// Whether `args` (after the program name) are a CLI command: the first word past the CLI's flags is `thread` or
 /// `project`.
 pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.to_str() {
-            Some("--json") => {}
-            Some("--account") => {
+            Some(f) if args::SWITCHES.contains(&f) => {}
+            Some(f) if args::VALUE_FLAGS.contains(&f) => {
                 it.next();
             }
             Some(w) => return w == "thread" || w == "project",
@@ -102,11 +94,16 @@ pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
 
 /// `skyelab thread …` from the real process: its args, folder and stdio.
 pub fn main() -> i32 {
-    let args: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
     let (mut out, mut err) = (std::io::stdout().lock(), std::io::stderr().lock());
+    // Never a lossy copy: a path that isn't UTF-8 could alias another folder.
+    let Ok(args) = std::env::args_os()
+        .skip(1)
+        .map(std::ffi::OsString::into_string)
+        .collect::<Result<Vec<String>, _>>()
+    else {
+        let _ = writeln!(err, "skyelab: every argument must be UTF-8 text");
+        return exit::USAGE;
+    };
     let Some(dirs) = Dirs::of_this_build() else {
         let _ = writeln!(
             err,
@@ -125,7 +122,6 @@ pub fn main() -> i32 {
     )
 }
 
-/// A failure: the exit code and what to tell the user.
 pub(super) struct Fail(i32, String);
 
 impl Fail {
@@ -134,7 +130,7 @@ impl Fail {
     }
 }
 
-/// Runs one command line. Write errors (a closed pipe) are ignored: the exit code still says what happened.
+/// Runs one command line. Output that can't be written (a closed pipe, a full disk) ends it with exit 1.
 pub fn run(
     args: &[String],
     dirs: &Dirs,
@@ -173,15 +169,16 @@ struct Printer<'a> {
 }
 
 impl Printer<'_> {
-    /// `value` as one JSON line with `--json`, else `human(value)`.
-    fn print(&mut self, value: &Value, human: impl FnOnce(&Value) -> String) {
+    fn print(&mut self, value: &Value, human: impl FnOnce(&Value) -> String) -> Result<(), Fail> {
         let text = if self.json {
             format!("{}\n", sorted(value))
         } else {
             human(value)
         };
-        let _ = self.out.write_all(clean(&text, self.json).as_bytes());
-        let _ = self.out.flush();
+        self.out
+            .write_all(clean(&text, self.json).as_bytes())
+            .and_then(|()| self.out.flush())
+            .map_err(|e| Fail(exit::FAILED, format!("writing the output: {e}")))
     }
 }
 
@@ -223,12 +220,12 @@ fn execute(
         Command::Help => Ok(exit::OK),
         Command::ProjectList => {
             let v = s.call("list_projects", json!({}))?;
-            p.print(&v, output::projects);
+            p.print(&v, output::projects)?;
             Ok(exit::OK)
         }
         Command::ThreadList { project } => {
             let v = s.call("list_threads", json!({"project_id": project}))?;
-            p.print(&v, output::threads);
+            p.print(&v, output::threads)?;
             Ok(exit::OK)
         }
         Command::ThreadStart {
@@ -255,22 +252,22 @@ fn execute(
                     Fail(code, why)
                 }
             })?;
-            p.print(&v, |v| format!("{}\n", v["thread_id"]));
+            p.print(&v, |v| format!("{}\n", v["thread_id"]))?;
             Ok(exit::OK)
         }
         Command::ThreadSend { thread, .. } => {
             let v = s.call("send_message", json!({"thread_id": thread, "text": text}))?;
-            p.print(&v, |_| format!("Sent to thread {thread}.\n"));
+            p.print(&v, |_| format!("Sent to thread {thread}.\n"))?;
             Ok(exit::OK)
         }
         Command::ThreadInterrupt { thread } => {
             let v = s.call("interrupt_thread", json!({"thread_id": thread}))?;
-            p.print(&v, |_| format!("Interrupted thread {thread}.\n"));
+            p.print(&v, |_| format!("Interrupted thread {thread}.\n"))?;
             Ok(exit::OK)
         }
         Command::ThreadStop { thread } => {
             let v = s.call("stop_thread", json!({"thread_id": thread}))?;
-            p.print(&v, |_| format!("Stopped thread {thread}.\n"));
+            p.print(&v, |_| format!("Stopped thread {thread}.\n"))?;
             Ok(exit::OK)
         }
         Command::ThreadShow {
@@ -284,7 +281,7 @@ fn execute(
                 "read_thread",
                 json!({"thread_id": thread, "since_seq": since}),
             )?;
-            p.print(&read, |read| output::show(&status, read));
+            p.print(&read, |read| output::show(&status, read))?;
             Ok(exit::OK)
         }
         Command::ThreadShow {
@@ -302,7 +299,7 @@ fn execute(
                 )?;
                 let done = v["done"] == true;
                 if done || until.is_some_and(|u| Instant::now() >= u) {
-                    p.print(&v, output::wait);
+                    p.print(&v, output::wait)?;
                     return Ok(match (done, v["turn"]["is_error"] == true) {
                         (false, _) => exit::TIMED_OUT,
                         (true, true) => exit::FAILED,
@@ -314,7 +311,6 @@ fn execute(
     }
 }
 
-/// `show --follow`: each new chunk of text until the turn ends, or `until` passes.
 fn follow(
     s: &mut Session,
     p: &mut Printer,
@@ -322,7 +318,7 @@ fn follow(
     mut since: i64,
     until: Option<Instant>,
 ) -> Result<i32, Fail> {
-    let mut done = false;
+    let mut done: Option<Value> = None;
     loop {
         let read = s.call(
             "read_thread",
@@ -330,18 +326,18 @@ fn follow(
         )?;
         let fresh = read["last_seq"].as_i64().unwrap_or(since) > since;
         since = read["last_seq"].as_i64().unwrap_or(since);
-        if fresh || p.json {
-            p.print(&read, |r| {
-                let text = r["text"].as_str().unwrap_or_default();
-                if text.is_empty() {
-                    String::new()
-                } else {
-                    format!("{text}\n")
-                }
-            });
+        if fresh {
+            p.print(&read, |r| match r["text"].as_str().unwrap_or_default() {
+                "" => String::new(),
+                text => format!("{text}\n"),
+            })?;
         }
-        if done {
-            return Ok(exit::OK);
+        if let Some(wait) = done {
+            return Ok(if wait["turn"]["is_error"] == true {
+                exit::FAILED
+            } else {
+                exit::OK
+            });
         }
         if until.is_some_and(|u| Instant::now() >= u) {
             return Ok(exit::TIMED_OUT);
@@ -350,7 +346,7 @@ fn follow(
             "wait_thread",
             json!({"thread_id": thread, "timeout_s": slice(until, FOLLOW_SLICE_S)}),
         )?;
-        done = wait["done"] == true;
+        done = (wait["done"] == true).then_some(wait);
     }
 }
 
@@ -358,7 +354,7 @@ fn deadline(timeout_s: Option<u64>) -> Option<Instant> {
     timeout_s.map(|t| Instant::now() + Duration::from_secs(t))
 }
 
-/// The next `wait_thread` timeout: at most `max`, at least 1, never past `until`.
+/// The next `wait_thread` timeout: what is left before `until`, rounded up, from 1 to `max`.
 fn slice(until: Option<Instant>, max: u64) -> u64 {
     let left = until.map_or(max, |u| {
         u.saturating_duration_since(Instant::now())
@@ -368,7 +364,6 @@ fn slice(until: Option<Instant>, max: u64) -> u64 {
     left.clamp(1, max)
 }
 
-/// The prompt or message: the argument, or stdin for `-` (bounded, UTF-8), never empty or over [`MAX_TEXT`].
 fn read_text(text: &Text, stdin: &mut dyn Read) -> Result<String, Fail> {
     let text = match text {
         Text::Arg(t) => t.clone(),

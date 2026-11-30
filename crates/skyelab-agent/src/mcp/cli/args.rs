@@ -2,7 +2,6 @@
 
 use std::path::PathBuf;
 
-/// A parsed command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cli {
     pub account: Option<String>,
@@ -60,8 +59,19 @@ pub enum Text {
     Stdin,
 }
 
-/// The longest `--request-id`, as `start_thread` takes it.
-const MAX_REQUEST_ID: usize = 128;
+use crate::mcp::tools::MAX_REQUEST_ID;
+
+/// Flags that take a value, and switches: [`super::is_cli`] skips both to find the command word.
+pub(super) const VALUE_FLAGS: [&str; 5] = [
+    "--account",
+    "--project",
+    "--request-id",
+    "--since",
+    "--timeout",
+];
+pub(super) const SWITCHES: [&str; 5] = ["--json", "-h", "--help", "--worktree", "--follow"];
+/// The longest `--timeout`: 30 days.
+const MAX_TIMEOUT_S: u64 = 30 * 24 * 3600;
 
 pub const USAGE: &str = "\
 Usage: skyelab [--account <id>] [--json] <command>
@@ -78,7 +88,7 @@ Usage: skyelab [--account <id>] [--json] <command>
   thread stop <thread>                 Stop its agent
 
 `-` reads the text from stdin. --json prints the tool's JSON answer.
-Exit codes: 0 ok, 1 failed, 2 usage, 3 waiting for approval in SkyeLab, 4 not connected or revoked,
+Exit codes: 0 ok, 1 failed (or the turn ended in an error), 2 usage, 3 waiting for approval in SkyeLab, 4 not connected or revoked,
 5 SkyeLab isn't running, 6 refused by SkyeLab (account rules), 7 timed out.";
 
 /// Parses the arguments after the program name.
@@ -169,7 +179,7 @@ fn command(words: &[&str], flags: &[(&str, Option<&str>)]) -> Result<Command, St
                 ));
             }
             Ok(Command::ThreadStart {
-                project: opt("--project").map(project),
+                project: opt("--project").map(project).transpose()?,
                 prompt: text(rest, "prompt")?,
                 worktree: flag("--worktree").is_some(),
                 request_id,
@@ -184,6 +194,9 @@ fn command(words: &[&str], flags: &[(&str, Option<&str>)]) -> Result<Command, St
         }
         ["thread", "show", rest @ ..] if rest.len() <= 1 => {
             allow(&["--since", "--follow", "--timeout"])?;
+            if flag("--follow").is_none() && flag("--timeout").is_some() {
+                return Err("--timeout goes with --follow".into());
+            }
             Ok(Command::ThreadShow {
                 thread: thread(rest.first())?,
                 since: opt("--since")
@@ -233,18 +246,18 @@ fn id(word: &str, what: &str) -> Result<i64, String> {
 fn seconds(word: &str) -> Result<u64, String> {
     word.parse::<u64>()
         .ok()
-        .filter(|n| *n > 0)
-        .ok_or_else(|| format!("--timeout must be a whole number of seconds from 1, not '{word}'"))
+        .filter(|n| (1..=MAX_TIMEOUT_S).contains(n))
+        .ok_or_else(|| format!("--timeout must be a whole number of seconds from 1 to {MAX_TIMEOUT_S}, not '{word}'"))
 }
 
-fn project(word: &str) -> Project {
-    match word.parse::<i64>() {
-        Ok(n) if word.bytes().all(|b| b.is_ascii_digit()) => Project::Id(n),
-        _ => Project::Path(PathBuf::from(word)),
+fn project(word: &str) -> Result<Project, String> {
+    if word.bytes().all(|b| b.is_ascii_digit()) {
+        id(word, "project id").map(Project::Id)
+    } else {
+        Ok(Project::Path(PathBuf::from(word)))
     }
 }
 
-/// Exactly one text word: `-` for stdin, never empty.
 fn text(words: &[&str], what: &str) -> Result<Text, String> {
     match words {
         ["-"] => Ok(Text::Stdin),

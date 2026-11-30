@@ -6,10 +6,10 @@ use super::html::{self, HtmlTool};
 use serde_json::{Map, Value, json};
 
 /// Longest prompt or message an agent may send.
-const MAX_TEXT: usize = 100_000;
+pub(crate) const MAX_TEXT: usize = 100_000;
 /// `wait_thread` waits at most this long.
 const MAX_WAIT_S: u64 = 300;
-const MAX_REQUEST_ID: usize = 128;
+pub(crate) const MAX_REQUEST_ID: usize = 128;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tool {

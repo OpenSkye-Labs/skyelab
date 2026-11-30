@@ -216,6 +216,10 @@ fn only_thread_and_project_commands_are_the_cli() {
         "project list",
         "--json thread list",
         "--account work --json project list",
+        "--project 3 thread list",
+        "--help thread list",
+        "--worktree thread start x",
+        "--timeout 5 thread wait 8",
     ] {
         assert!(skyelab_agent::mcp::cli::is_cli(&os(yes)), "{yes}");
     }
@@ -228,5 +232,33 @@ fn only_thread_and_project_commands_are_the_cli() {
         "--json",
     ] {
         assert!(!skyelab_agent::mcp::cli::is_cli(&os(no)), "{no}");
+    }
+}
+
+#[test]
+fn values_that_would_overflow_are_usage_errors() {
+    for bad in [
+        "thread wait 8 --timeout 18446744073709551615",
+        "thread start --project 9223372036854775808 x",
+        "thread show 8 --timeout 3",
+    ] {
+        assert!(parse(&args(bad)).is_err(), "{bad:?} parsed");
+    }
+    assert!(
+        parse(&args("thread wait 8 --timeout 2592000")).is_ok(),
+        "30 days is fine"
+    );
+}
+
+#[test]
+fn only_the_exact_texts_map_to_their_codes() {
+    assert_eq!(classify(&format!("thread 4: {WAITING}")), exit::REFUSED);
+}
+
+#[test]
+fn zero_width_and_line_separators_are_cleaned_too() {
+    let out = clean("a\u{200b}b\u{200f}c\u{2028}d\u{061c}e\u{feff}f", false);
+    for bad in ['\u{200b}', '\u{200f}', '\u{2028}', '\u{061c}', '\u{feff}'] {
+        assert!(!out.contains(bad), "{bad:?} in {out:?}");
     }
 }

@@ -69,11 +69,12 @@ skyelab thread stop 12
   (its bound account's connection); in an unbound folder the CLI uses your only CLI connection, and asks for
   `--account` when there are several.
 - **Which project:** `--project <id>`, or a folder (`--project ~/code/app`); without it, the project holding the
-  current folder. A folder that isn't in one of the account's projects is refused.
+  current folder. A folder that isn't bound to the connection's account, or isn't in one of its projects, is refused.
+- `--timeout` takes seconds (up to 30 days); without it `wait` and `show --follow` wait until the turn ends.
 - `--json` prints SkyeLab's answer as one line of JSON (keys sorted); `show --follow --json` prints one line per chunk.
   Text from threads is printed with terminal control characters replaced, so a reply can't take over your terminal.
 - A prompt given as an argument shows up in `ps` and your shell history: use `-` and stdin for anything private.
-- **Exit codes:** 0 ok, 1 failed (for `wait`: the turn ended in an error), 2 wrong usage, 3 waiting for your approval
+- **Exit codes:** 0 ok, 1 failed (for `wait` and `show --follow`: the turn ended in an error), 2 wrong usage, 3 waiting for your approval
   in SkyeLab, 4 not connected (no CLI connection for that account, or it was revoked), 5 SkyeLab isn't running,
   6 refused by SkyeLab (an unbound folder, another account's project, a thread this connection didn't start), 7 timed
   out (`wait` or `show --follow` with `--timeout`).

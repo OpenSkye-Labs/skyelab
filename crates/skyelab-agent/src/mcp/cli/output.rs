@@ -1,17 +1,14 @@
-//! What the CLI prints. Thread text, titles, project names and SkyeLab's errors come from agents and repos, so all of
-//! it goes through [`clean`] first: nothing printed can drive the terminal (OSC 52 clipboard writes, OSC 8 links,
-//! cursor moves, C1 controls, bidi overrides).
-
 use serde_json::Value;
 
-/// `text` safe for a terminal: controls other than newline and tab, and the bidi overrides and isolates, become
+/// `text` safe for a terminal: controls other than newline and tab, bidi controls, zero-width characters and line
+/// separators become
 /// `U+FFFD` (human) or `\uXXXX` escapes (`json`: `text` is serde_json output, so they only occur inside strings, and
 /// the escape keeps it valid JSON with the same value).
 pub fn clean(text: &str, json: bool) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         let unsafe_char = (c.is_control() && c != '\n' && c != '\t')
-            || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            || skyelab_core::delegation_remote::hidden_or_bidi(c);
         if !unsafe_char {
             out.push(c);
         } else if json {
@@ -31,7 +28,6 @@ fn num_of(v: &Value, key: &str) -> String {
     v[key].as_i64().map(|n| n.to_string()).unwrap_or_default()
 }
 
-/// Rows with each column but the last padded to its widest cell.
 fn table(rows: &[Vec<String>]) -> String {
     let cols = rows.first().map_or(0, Vec::len);
     let widths: Vec<usize> = (0..cols)
@@ -51,7 +47,6 @@ fn table(rows: &[Vec<String>]) -> String {
     out
 }
 
-/// `list_projects`: `ID  NAME  PATH`.
 pub(super) fn projects(v: &Value) -> String {
     let rows: Vec<Vec<String>> = v
         .as_array()
@@ -73,7 +68,6 @@ pub(super) fn projects(v: &Value) -> String {
     table(&rows)
 }
 
-/// `list_threads`: `ID  STATUS  TITLE`.
 pub(super) fn threads(v: &Value) -> String {
     let rows: Vec<Vec<String>> = v["threads"]
         .as_array()
@@ -95,7 +89,6 @@ pub(super) fn threads(v: &Value) -> String {
     table(&rows)
 }
 
-/// `thread_status` and `read_thread`: a header line, then the text.
 pub(super) fn show(status: &Value, read: &Value) -> String {
     let mut out = format!(
         "#{}  {}  {}\n",
@@ -118,7 +111,6 @@ pub(super) fn show(status: &Value, read: &Value) -> String {
     out
 }
 
-/// A finished or timed-out `wait_thread`.
 pub(super) fn wait(v: &Value) -> String {
     let id = num_of(v, "thread_id");
     if v["done"] != true {

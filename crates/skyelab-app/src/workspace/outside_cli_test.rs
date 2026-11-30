@@ -84,6 +84,13 @@ fn the_cli_follows_the_apps_account_rules(cx: &mut TestAppContext) {
     assert_eq!(code, cli::exit::OK, "{err}");
     assert!(out.contains("Turn done."), "{out}");
 
+    let token = std::fs::read_to_string(skyelab_core::outside_clients::token_path(&o.data, &id)).expect("token");
+    for args in [["thread", "list", "--account", "work"], ["project", "list", "--account", "work"]] {
+        let (code, out, err) = run(&o, cx, &args);
+        assert_eq!(code, cli::exit::OK, "{err}");
+        assert!(!out.contains(token.trim()) && !err.contains(token.trim()), "the token was printed");
+    }
+
     // Revoke in the app: the next run is refused as revoked.
     o.revoke(&id, cx);
     let (code, _, err) = run(&o, cx, &["thread", "list", "--account", "work"]);

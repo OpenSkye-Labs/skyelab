@@ -61,7 +61,7 @@ rules (one account, its projects only, your own threads only):
 skyelab project list --account work --json
 printf '%s' "$PROMPT" | skyelab thread start --account work --project 3 --request-id my-task-1 -   # prints the id
 skyelab thread wait 12 --account work --timeout 600     # 0 done, 1 turn failed, 7 still working
-skyelab thread show 12 --account work                   # its text; --follow streams until the turn ends
+skyelab thread show 12 --account work                   # its text; --follow streams until the turn ends (1 if it failed)
 skyelab thread send 12 --account work "follow-up"
 skyelab thread stop 12 --account work
 ```
