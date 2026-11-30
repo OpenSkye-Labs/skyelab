@@ -142,13 +142,13 @@ fn chip_alpha(frame: &Frame) -> f32 {
         .expect("a number")
 }
 
-/// An appended inline code chip starts faded, its box with its text, and then settles, as on the engine.
+/// An inline code chip in an appended block starts faded, its box with its text, and then settles.
 #[gpui::test]
 fn an_appended_chip_fades_in_and_settles(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let (view, cx) = window(cx, "", false, 640.);
-    let start = "Words first.\n\nThen ";
-    let end = "`code` and **bold** `more`.\n";
+    let start = "Words first.\n\n";
+    let end = "Then `code` and **bold** `more`.\n";
     let (mut settled_frames, mut fading_frames) = (Vec::new(), Vec::new());
     {
         let who = "ours";
@@ -171,7 +171,7 @@ fn an_appended_chip_fades_in_and_settles(cx: &mut TestAppContext) {
             "{who}: the appended chip's box starts faded"
         );
         fading_frames.push(fading);
-        std::thread::sleep(std::time::Duration::from_millis(400));
+        cx.executor().advance_clock(std::time::Duration::from_millis(700));
         assert_eq!(
             frame(cx),
             settled,

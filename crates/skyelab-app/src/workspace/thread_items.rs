@@ -97,6 +97,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn find_words(&self, _ix: usize) -> Option<(&str, Option<usize>)> {
         None
     }
+    /// Whether row `ix` just arrived from the running agent, so a reply that came whole fades in (#117).
+    fn just_arrived(&self, _ix: usize) -> bool {
+        false
+    }
     /// "Fork from here" on reply row `ix` (local threads with a row only).
     fn fork(&self, _ix: usize) -> Option<super::thread_extras::fork::ForkThread> {
         None

@@ -33,15 +33,24 @@ fn a_new_block_fades_in_as_one_piece() {
     fade.record("", "Hello brave new world", t0);
     let start = fade.frame(t0, false);
     for b in [0, 6, 12, 16] {
-        assert!(alpha(&start, b) < 0.01, "every word starts transparent (byte {b})");
+        assert!(
+            alpha(&start, b) < 0.01,
+            "every word starts transparent (byte {b})"
+        );
     }
     let mid = fade.frame(t0 + ms(300), false);
     let a = alpha(&mid, 0);
     assert!(a > 0.05 && a < 0.95, "halfway through its fade: {a}");
     for b in [6, 12, 16] {
-        assert!((alpha(&mid, b) - a).abs() < 0.001, "one piece: byte {b} at the same alpha");
+        assert!(
+            (alpha(&mid, b) - a).abs() < 0.001,
+            "one piece: byte {b} at the same alpha"
+        );
     }
-    assert!(fade.frame(t0 + ms(600), false).is_none(), "done after 600 ms");
+    assert!(
+        fade.frame(t0 + ms(600), false).is_none(),
+        "done after 600 ms"
+    );
 }
 
 #[test]
@@ -95,12 +104,24 @@ fn a_later_block_gets_its_own_fade() {
     let t0 = Instant::now();
     let mut first = Fade::new(stream_fade(true));
     first.record("", "Hello", t0);
-    assert!(first.frame(t0 + ms(700), false).is_none(), "the first block is in");
+    assert!(
+        first.frame(t0 + ms(700), false).is_none(),
+        "the first block is in"
+    );
     first.record("Hello", "Hello again", t0 + ms(700));
-    assert!(first.frame(t0 + ms(700), false).is_none(), "and stays solid as it grows");
+    assert!(
+        first.frame(t0 + ms(700), false).is_none(),
+        "and stays solid as it grows"
+    );
     let mut next = Fade::new(stream_fade(true));
     next.record("", "Next block", t0 + ms(700));
-    assert!(alpha(&next.frame(t0 + ms(700), false), 0) < 0.01, "the next block starts transparent");
+    assert!(
+        alpha(&next.frame(t0 + ms(700), false), 0) < 0.01,
+        "the next block starts transparent"
+    );
     let mid = alpha(&next.frame(t0 + ms(1000), false), 0);
-    assert!(mid > 0.05 && mid < 0.95, "and is halfway in 300 ms later: {mid}");
+    assert!(
+        mid > 0.05 && mid < 0.95,
+        "and is halfway in 300 ms later: {mid}"
+    );
 }

@@ -337,6 +337,12 @@ impl ItemsView for ThreadView {
     fn find_words(&self, ix: usize) -> Option<(&str, Option<usize>)> {
         self.timeline.find.words(ix)
     }
+    fn just_arrived(&self, ix: usize) -> bool {
+        // Its first draw comes a frame later; a row first drawn long after (scrolled to) is no longer new.
+        self.appeared.is_some_and(|(at, when)| {
+            ix >= at && when.elapsed() < std::time::Duration::from_secs(1)
+        })
+    }
     fn tool_live(&self, id: &str) -> bool {
         // Only the running turn's calls can still finish: one in an earlier turn, or with no turn running, was cut off.
         self.turn_running()

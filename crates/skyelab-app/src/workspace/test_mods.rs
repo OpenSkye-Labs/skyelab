@@ -547,3 +547,6 @@ mod sidebar_names_fit_test;
 mod tab_title_a11y_test;
 #[cfg(test)]
 mod sidebar_search_rank_test;
+
+#[cfg(all(test, unix))]
+mod whole_reply_fade_test;

@@ -63,8 +63,13 @@ pub(super) fn markdown<V: ItemsView>(
         root.map(std::path::Path::to_path_buf),
     );
     // A state kept by the element, so find can mark words in it and a streamed reply grows in place.
+    // A reply that starts live starts empty, so its first blocks fade in like the rest (#117); a part split off a
+    // streaming reply was already on screen.
+    let fresh = live && !joined.0;
     let state = window.use_keyed_state(SharedString::from(format!("{id}/text")), cx, |_, cx| {
-        TextViewState::markdown(&text, cx)
+        let mut s = TextViewState::markdown(if fresh { "" } else { &text }, cx);
+        s.set_motion(markdown::stream_fade(live));
+        s
     });
     state.update(cx, |s, cx| s.set_text(&text, cx));
     super::find_marks::mark_words(&state, find, window, cx);

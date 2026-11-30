@@ -1,13 +1,14 @@
 //! Acceptance (.agent/plans/2026-11-30-t3-chat-feel.md), criteria 6 and 7 (issue #117) in the app.
 //! - A reply that arrives as one complete message, with no streamed deltas before it, fades in over T3's 600 ms
-//!   (its blocks together, as T3's newly inserted blocks do) instead of popping in whole, then stops asking for
-//!   frames. It is the only thing still asking 400-550 ms after it lands: the follow glide (~250 ms) and the row's
-//!   appear fade (~100 ms) are over by then. Reduce Motion shows it at once.
+//!   (its blocks together, as T3's newly inserted blocks do) instead of popping in whole, then stops redrawing.
+//!   Its markdown view still redraws 400-550 ms after it lands (the fade ticks on the executor's clock): the follow
+//!   glide (~250 ms) and the row's appear fade (~100 ms) are over by then. Reduce Motion shows it at once.
+//! - The thread has no turn running, so the "Working for" tick (once a second) doesn't redraw the rows.
 //! - In a streamed reply, a block that starts after the first one has faded gets a fade of its own.
 
 use super::thread::ThreadView;
 use super::thread_model::Record;
-use super::timeline_smooth_follow_test::{frame, running_thread};
+use super::timeline_smooth_follow_test::{frame, thread_with};
 use super::*;
 use gpui::{TestAppContext, VisualTestContext};
 use skyelab_agent::{DeltaKind, Event};
@@ -27,24 +28,27 @@ fn delta(text: &str) -> Record {
     })
 }
 
-/// Frame requests 400-550 ms from now, checking none come from 720 ms on.
-fn late(cx: &mut VisualTestContext) -> usize {
-    let mut late = 0;
+/// Markdown view renders 400-550 ms from now. From 720 ms on the fade is over: a running fade redraws every 33 ms
+/// (7 or more times in those 240 ms), while one stray redraw of the thread (it comes under Reduce Motion too) is not it.
+fn late(cx: &mut VisualTestContext) -> u64 {
+    crate::debug_renders::take_test_count("MarkdownOwn");
+    let (mut late, mut after) = (0, 0);
     for i in 0..60 {
-        let n = frame(cx);
+        frame(cx);
+        let n = crate::debug_renders::take_test_count("MarkdownOwn");
         if (25..35).contains(&i) {
             late += n;
         }
         if i >= 45 {
-            assert_eq!(n, 0, "the fade is over by 720 ms (frame {i})");
+            after += n;
         }
     }
+    assert!(after <= 1, "the fade is over by 720 ms: {after} renders after it");
     late
 }
 
-/// Pushes a whole reply and returns how many frame requests came 400-550 ms after it landed. Every frame from
-/// 720 ms on must ask for none: the fade ends.
-fn late_frames(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> usize {
+/// Pushes a whole reply and returns its markdown's renders 400-550 ms after it landed (none from 720 ms on).
+fn late_frames(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> u64 {
     view.update(cx, |v, cx| {
         v.push(
             &whole("A reply that came with no deltas.\n\n- one\n- two\n\nThe end."),
@@ -58,7 +62,7 @@ fn late_frames(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> usize {
 #[cfg(unix)] // the fake agent is a shell script
 #[gpui::test]
 fn a_reply_that_arrives_whole_fades_in(cx: &mut TestAppContext) {
-    let (_f, view, cx) = running_thread(cx);
+    let (_f, view, cx) = thread_with(false, cx);
     assert!(
         late_frames(&view, cx) > 0,
         "the whole reply is still fading in 400-550 ms after it landed"
@@ -68,7 +72,7 @@ fn a_reply_that_arrives_whole_fades_in(cx: &mut TestAppContext) {
 #[cfg(unix)]
 #[gpui::test]
 fn reduce_motion_shows_a_whole_reply_at_once(cx: &mut TestAppContext) {
-    let (_f, view, cx) = running_thread(cx);
+    let (_f, view, cx) = thread_with(false, cx);
     cx.update(|_, cx| cx.set_reduce_motion(true));
     assert_eq!(late_frames(&view, cx), 0, "no fade under Reduce Motion");
 }
@@ -76,7 +80,7 @@ fn reduce_motion_shows_a_whole_reply_at_once(cx: &mut TestAppContext) {
 #[cfg(unix)]
 #[gpui::test]
 fn a_later_streamed_block_fades_in_on_its_own(cx: &mut TestAppContext) {
-    let (_f, view, cx) = running_thread(cx);
+    let (_f, view, cx) = thread_with(false, cx);
     view.update(cx, |v, cx| v.push(&delta("The first block."), cx));
     cx.run_until_parked();
     late(cx); // the first block is in
