@@ -60,13 +60,15 @@ fn a_wrapped_side_chat_footer_leaves_no_divider_dangling(cx: &mut gpui::TestAppC
     for b in items.iter().chain(&dividers) {
         assert!(b.right() <= px(1200.5), "FOOTER_SPILLS: {b:?} past the window");
     }
-    // The account chip never gives way (docs/gpui/fitting.md): its slot is never narrower than the chip.
+    // The account's slot never shrinks below its chip (docs/gpui/fitting.md).
     let slot = by(cx, "footer-item-1").expect("the account's slot");
     let chip = by(cx, "footer-account").expect("the account chip");
     assert!(chip.right() <= slot.right() + px(0.5), "ACCOUNT_SPILLS: {chip:?} past {slot:?}");
-    // Nor does the machine chip (it never shrinks) spill past its slot onto the divider.
+    // The machine chip truncates its name inside its slot, and keeps a letter or two of it (Local checkout gives
+    // way first).
     let slot = by(cx, "footer-item-0").expect("the machine's slot");
     let machine = by(cx, "footer-machine").expect("the side chat's machine chip");
+    assert!(machine.size.width >= px(60.), "MACHINE_NAME_GONE: {machine:?}");
     assert!(machine.right() <= slot.right() + px(0.5), "MACHINE_SPILLS: {machine:?} past {slot:?}");
     for d in &dividers {
         let left = items.iter().any(|i| same_line(*d, *i) && i.right() <= d.left() + px(0.5));

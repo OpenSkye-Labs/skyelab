@@ -39,7 +39,7 @@ pub(in crate::workspace) fn machine_chip(
             )
         })
         .child(Icon::new(icon).size_3().flex_shrink_0())
-        .child(div().min_w_0().truncate().child(name))
+        .child(div().min_w(px(28.)).truncate().child(name))
         .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
@@ -216,10 +216,11 @@ impl ThreadView {
                         .flex_shrink_0(),
                     )
                     .child(divider(1))
-                    .child(tag(2, checkout)),
+                    .child(tag(2, checkout).flex_shrink(100.)),
             )
             .child(
                 h_flex()
+                    .debug_selector(move || format!("footer-item-3-{view}"))
                     .ml_auto()
                     .min_w_0()
                     .gap_x_2()

@@ -353,9 +353,11 @@ fn folder_label(path: &std::path::Path, label: &str) -> impl IntoElement {
 /// A file row's name: the stem gives way first, so names that differ in their extension chain (`name-one.ts`,
 /// `name-one.test.ts`) or at the stem's end still read differently in a narrow list (#78).
 fn file_label(path: &std::path::Path, label: &str) -> impl IntoElement {
-    // From the first dot after the first character, so `.gitignore` is all stem.
-    let (head, tail) = match label.get(1..).and_then(|rest| rest.find('.')) {
-        Some(at) => (Some(label[..=at].to_owned()), &label[at + 1..]),
+    // From the first dot after the first character: `.gitignore` and `Makefile` have no extension chain, so the
+    // whole name is one part.
+    let first = label.chars().next().map_or(0, char::len_utf8);
+    let (head, tail) = match label[first..].find('.') {
+        Some(at) => (Some(label[..first + at].to_owned()), &label[first + at..]),
         None => (None, label),
     };
     two_part(
@@ -377,7 +379,7 @@ fn two_part(
     h_flex()
         .min_w_0()
         .children(head.map(|head| {
-            // Never only an ellipsis: a letter or two of the head stays, then the tail gives way too.
+            // Never only an ellipsis: a letter or two of the head stays.
             crate::workspace::shown_text::label(head_key, head)
                 .min_w(px(16.))
                 .flex_shrink(100.)

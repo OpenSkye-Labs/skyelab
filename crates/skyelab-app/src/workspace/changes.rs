@@ -353,9 +353,9 @@ impl Render for ChangesView {
             self.tree.len(),
             cx.processor(|this, range, _, cx| this.render_files(range, cx)),
         )
-        // T3's 40% share; the floor holds a short name whole beside its tick and badge (#78).
+        // T3's 40% share; the floor keeps a name's extension whole and leaves a narrow panel's diff 128 px.
         .w(gpui::relative(0.4))
-        .min_w(px(180.))
+        .min_w(px(160.))
         .max_w(px(320.))
         .flex_none()
         .h_full()

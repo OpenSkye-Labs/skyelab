@@ -308,7 +308,7 @@ impl Workspace {
             groups[at].push(t);
         }
         // While searching, the plain rows follow the store's ranking: threads holding the phrase first (#79). A
-        // title matched live before the store answers keeps its place at the end (stable sort).
+        // title the live check matches but the store's answer lacks (a thread added since) sorts after them.
         if let Some((_, Some(hits))) = &self.thread_search {
             groups[2].sort_by_key(|t| hits.get(&t.id).map_or(usize::MAX, |(rank, _)| *rank));
         }
