@@ -29,6 +29,9 @@ fn saved_tabs_reopen_in_saved_order(cx: &mut TestAppContext) {
     ];
     let (ws, cx) = open_workspace(&f, cx);
     ws.update_in(cx, |ws, window, cx| {
+        // The selected project's tabs show with no thread on screen.
+        ws.folder = f.project_dir.clone();
+        ws.account_id = Some("acme".into());
         ws.restore_terminals(saved.clone(), window, cx)
     });
     wait_until(cx, "every saved tab", |cx| {

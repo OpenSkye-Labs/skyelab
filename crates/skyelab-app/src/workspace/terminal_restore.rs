@@ -49,7 +49,7 @@ impl Workspace {
         if self.terms.saved.is_empty() || self.is_remote() {
             return;
         }
-        let shown = self.current_thread();
+        let shown = self.launch_thread(cx); // a Compare page's tabs are its first column's
         let shown_id = shown
             .as_ref()
             .and_then(|t| t.read(cx).thread.as_ref().map(|t| t.id));
