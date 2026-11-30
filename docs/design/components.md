@@ -79,8 +79,11 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
 - **`CommandList`** (`ui/command_list.rs`): the palette's and file picker's list over a `CommandListState`: headed
   groups of `CommandItem`s the caller draws (`CommandRow` in the palette), Up/Down that wrap, Enter or a click to pick,
   hover to highlight, the highlight kept in view. The caller owns and ranks the query: a large field of ours in
-  `header` (the palette) or `search(&field)` (the picker's medium one), and `select_first()` on each new query. See
-  [docs/gpui/kit.md](../gpui/kit.md).
+  `header` (the palette) or `search(&field)` (the picker's medium one), and `select_first()` on each new query.
+  `accessibility_label` names the list ("Commands"); rows are menu items, so macOS reports the highlighted one
+  selected. See [docs/gpui/kit.md](../gpui/kit.md).
+- **`tree_item`** (`ui/tree_item.rs`): a tree's row (`TreeItem`, its level, a folder's open state, and those spoken
+  in its description for macOS) inside a `Role::Tree`: the Files tree and the Changes file list.
 - **`Kbd`** (`ui/kbd.rs`): a key cap, `Kbd::for_action(action, context, window)` / `for_action_in(action, focus,
   window)`; `.bare()` drops the cap inside a row or button; `.with_label("Enter")` writes words instead of the symbol (the palette footer). Escape reads "Esc", as in T3: macOS's ⎋ looks like refresh at 12 px.
 - **`Tooltip`** (`ui/tooltip.rs`): `Tooltip::new(text).action(..).build(window, cx)`, or

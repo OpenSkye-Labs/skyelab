@@ -210,7 +210,7 @@ fn options(vcx: &mut VisualTestContext, side: &str, n: usize) -> Vec<(String, Bo
     let mut out: Vec<_> = vcx
         .update(|window, _| snapshots(window))
         .into_iter()
-        .filter(|s| s.role() == Some(gpui::Role::Button) && s.visible())
+        .filter(|s| s.role() == Some(gpui::Role::MenuItem) && s.visible())
         .filter_map(|s| {
             let key = s.label()?.strip_prefix(&prefix)?.to_owned();
             let b = s.bounds();

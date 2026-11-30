@@ -1,4 +1,4 @@
-//! The Files tree's rows: chevron, icon, name and git mark, each row a named button.
+//! The Files tree's rows: chevron, icon, name and git mark, each row a tree item with its level and state.
 
 use super::tree_model::{Mark, RowKind};
 use super::{FileTreePanel, INDENT, ROW};
@@ -57,70 +57,69 @@ impl FileTreePanel {
                     _ => (None, SkyeIcon::File),
                 };
                 let path = row.path.clone();
-                h_flex()
-                    .id(("file-tree-row", ix))
-                    .test_support()
-                    .role(gpui::accesskit::Role::Button)
-                    .aria_label(name)
-                    .aria_selected(selected)
-                    .when_some(
-                        match row.kind {
-                            RowKind::Dir { open } => Some(open),
-                            _ => None,
-                        },
-                        |el, open| el.aria_expanded(open),
-                    )
-                    .h(ROW)
-                    .pl(pad)
-                    .pr_2()
-                    .gap_1()
-                    .rounded(ui::RADIUS_MD)
-                    .text_size(ui::META)
-                    .cursor_pointer()
-                    .hover(|s| s.bg(theme.accent.opacity(0.6)))
-                    .when(selected, |el| el.bg(theme.accent))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.focus, cx);
-                        this.activate(&path, cx);
-                    }))
-                    .child(div().w(px(12.)).flex_none().children(
-                        chevron.map(|c| Icon::new(c).size_3().text_color(theme.muted_foreground)),
-                    ))
-                    .child(
-                        Icon::new(icon)
-                            .size_3p5()
-                            .text_color(theme.muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_1()
-                            .truncate()
-                            .when(mark.is_some(), |el| el.text_color(mark_color(mark, theme)))
-                            .child(row.name.clone()),
-                    )
-                    .children(mark.map(|m| {
+                let open = match row.kind {
+                    RowKind::Dir { open } => Some(open),
+                    _ => None,
+                };
+                ui::tree_item(
+                    h_flex().id(("file-tree-row", ix)),
+                    name,
+                    row.depth + 1,
+                    open,
+                )
+                .test_support()
+                .aria_selected(selected)
+                .h(ROW)
+                .pl(pad)
+                .pr_2()
+                .gap_1()
+                .rounded(ui::RADIUS_MD)
+                .text_size(ui::META)
+                .cursor_pointer()
+                .hover(|s| s.bg(theme.accent.opacity(0.6)))
+                .when(selected, |el| el.bg(theme.accent))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.activate(&path, cx);
+                }))
+                .child(div().w(px(12.)).flex_none().children(
+                    chevron.map(|c| Icon::new(c).size_3().text_color(theme.muted_foreground)),
+                ))
+                .child(
+                    Icon::new(icon)
+                        .size_3p5()
+                        .text_color(theme.muted_foreground),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .truncate()
+                        .when(mark.is_some(), |el| el.text_color(mark_color(mark, theme)))
+                        .child(row.name.clone()),
+                )
+                .children(mark.map(|m| {
+                    div()
+                        .flex_none()
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(mark_color(Some(m), theme))
+                        .child(match m {
+                            Mark::Modified => "M",
+                            Mark::Added => "A",
+                            Mark::Untracked => "U",
+                            Mark::Conflict => "!",
+                        })
+                }))
+                .when(changed && mark.is_none(), |el| {
+                    el.child(
                         div()
                             .flex_none()
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .text_color(mark_color(Some(m), theme))
-                            .child(match m {
-                                Mark::Modified => "M",
-                                Mark::Added => "A",
-                                Mark::Untracked => "U",
-                                Mark::Conflict => "!",
-                            })
-                    }))
-                    .when(changed && mark.is_none(), |el| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(theme.info.opacity(0.75)),
-                        )
-                    })
-                    .into_any_element()
+                            .size(px(6.))
+                            .rounded_full()
+                            .bg(theme.info.opacity(0.75)),
+                    )
+                })
+                .into_any_element()
             })
             .collect()
     }

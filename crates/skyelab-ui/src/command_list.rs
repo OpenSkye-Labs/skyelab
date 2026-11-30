@@ -16,6 +16,10 @@ use gpui::{
 };
 use std::rc::Rc;
 
+#[path = "command_list_rows.rs"]
+mod rows;
+use rows::{confirm, row_element};
+
 actions!(skyelab_command_list, [SelectPrev, SelectNext, Confirm]);
 
 const KEY_CONTEXT: &str = "SkyeCommandList";
@@ -324,6 +328,7 @@ pub struct CommandList {
     max_h: DefiniteLength,
     bg: Option<Hsla>,
     on_confirm: Option<OnConfirm>,
+    label: Option<SharedString>,
 }
 
 impl CommandList {
@@ -339,6 +344,7 @@ impl CommandList {
             max_h: rems(18.75).into(),
             bg: None,
             on_confirm: None,
+            label: None,
         }
     }
 
@@ -378,6 +384,12 @@ impl CommandList {
         self
     }
 
+    /// The list's accessible name ("Commands"), which a screen reader says when it enters the results.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
     pub fn max_h(mut self, max_h: impl Into<DefiniteLength>) -> Self {
         self.max_h = max_h.into();
         self
@@ -392,90 +404,6 @@ impl CommandList {
     pub fn on_confirm(mut self, f: impl Fn(ListIx, &mut Window, &mut App) + 'static) -> Self {
         self.on_confirm = Some(Rc::new(f));
         self
-    }
-}
-
-/// One pick per shown set of rows: a double-click or a held Enter must not also pick from the rows the first pick
-/// showed (Add project's account page would bind the folder).
-fn confirm(
-    state: &Entity<CommandListState>,
-    on_confirm: &Option<OnConfirm>,
-    ix: ListIx,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    if state.update(cx, |s, _| std::mem::replace(&mut s.picked, true)) {
-        return;
-    }
-    if let Some(f) = on_confirm.clone() {
-        window.defer(cx, move |window, cx| f(ix, window, cx));
-    }
-}
-
-fn row_element(
-    n: usize,
-    row: &Row,
-    state: &Entity<CommandListState>,
-    on_confirm: &Option<OnConfirm>,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let theme = cx.theme();
-    match row {
-        Row::Heading(label) => div()
-            .w_full()
-            .px_2()
-            .py_1p5()
-            .text_xs()
-            .font_weight(gpui::FontWeight::MEDIUM)
-            .text_color(theme.muted_foreground)
-            .child(label.clone())
-            .into_any_element(),
-        Row::Item(ix, item) => {
-            let ix = *ix;
-            let selected = state.read(cx).selected == Some(ix);
-            let (accent, on_accent, radius) = (theme.accent, theme.accent_foreground, theme.radius);
-            let (hover, click, on_confirm) = (state.clone(), state.clone(), on_confirm.clone());
-            let (press, pressed, label) = (state.clone(), item.label.clone(), item.label.clone());
-            div()
-                .id(("command-row", n))
-                .test_support()
-                .role(Role::Button)
-                .aria_label(item.label.clone())
-                .aria_selected(selected)
-                .flex()
-                .flex_row()
-                .items_center()
-                .w_full()
-                .gap_2()
-                .px_2()
-                .py_1p5()
-                .text_sm()
-                .rounded(radius)
-                .when(selected, |r| r.bg(accent).text_color(on_accent))
-                .cursor_default()
-                .on_hover(move |hovered, _, cx| {
-                    if *hovered {
-                        hover.update(cx, |s, cx| s.hover(ix, cx));
-                    }
-                })
-                .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
-                    press.update(cx, |s, _| s.pressed = Some(pressed.clone()));
-                })
-                .on_click(move |event, window, cx| {
-                    // A row replaced between the press and the release must not be picked.
-                    let pressed = click.update(cx, |s, _| s.pressed.take());
-                    if matches!(event, gpui::ClickEvent::Mouse(_))
-                        && (pressed.as_ref() != Some(&label) || event.click_count() > 1)
-                    {
-                        return;
-                    }
-                    click.update(cx, |s, cx| s.hover(ix, cx));
-                    confirm(&click, &on_confirm, ix, window, cx);
-                })
-                .child((item.render)(window, cx))
-                .into_any_element()
-        }
     }
 }
 
@@ -562,6 +490,7 @@ impl RenderOnce for CommandList {
                     .id("command-list-container")
                     .test_support()
                     .role(Role::ListBox)
+                    .when_some(self.label, |el, label| el.aria_label(label))
                     .relative()
                     .flex_1()
                     .when(empty && !self.loading, |this| this.p_1())

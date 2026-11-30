@@ -17,25 +17,19 @@ struct TabHits {
 impl Global for TabHits {}
 
 /// Wraps a dock panel's title so right-clicks on the title or its surrounding tab padding identify `panel_id`.
-/// The title is a button named `name`: an accessibility
-/// press lands as a click on its center, inside the tab, which selects it. `None` while the title holds a control of
-/// its own (a rename field), which a button would hide.
+/// It adds no accessibility node: the kit's tab around it is the named, pressable `Tab` (#106).
 pub(in crate::workspace) fn tab_title(
     panel_id: PanelId,
-    name: Option<gpui::SharedString>,
     inner: impl IntoElement,
 ) -> impl IntoElement {
     div()
         .id(("tab-title", panel_id.as_u64()))
-        .when_some(name, |d, name| {
-            d.role(gpui::accesskit::Role::Button)
-                .aria_label(name)
-                .on_click(|_, _, _| {})
-        })
         .h_full()
+        .min_w_0()
         .flex()
         .items_center()
-        .child(inner)
+        // A box that can shrink, so a narrowed tab cuts the title's text with an ellipsis instead of clipping it.
+        .child(div().min_w_0().overflow_hidden().child(inner))
         .on_mouse_down(MouseButton::Right, move |e, window, cx| {
             let wid = window.window_handle().window_id();
             cx.default_global::<TabHits>().direct = Some((wid, panel_id, e.position));
