@@ -187,6 +187,7 @@ mod tests {
             updated_at: 0,
             worktree_path: None,
             worktree_branch: None,
+            branch: None,
             worktree_base: None,
             pr_url: None,
             parent_thread_id: None,

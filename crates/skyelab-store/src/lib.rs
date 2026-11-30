@@ -64,6 +64,9 @@ pub struct Thread {
     pub worktree_path: Option<PathBuf>,
     /// The worktree's branch. Kept after a discard, like the branch itself.
     pub worktree_branch: Option<String>,
+    /// The branch the thread last worked on in its folder (checked out at its last turn or its own branch switch);
+    /// `None` before the first one was recorded. A worktree thread's is [`Self::worktree_branch`].
+    pub branch: Option<String>,
     /// The commit the worktree was created from: its changes are shown against this.
     pub worktree_base: Option<String>,
     /// The pull request opened from this thread.
@@ -317,6 +320,7 @@ impl Store {
             updated_at: now,
             worktree_path: None,
             worktree_branch: None,
+            branch: None,
             worktree_base: None,
             pr_url: None,
             parent_thread_id: None,
@@ -411,6 +415,11 @@ impl Store {
             params![id, path, branch],
         )?;
         expect_one(n, "thread", id)
+    }
+
+    /// Records the branch the thread works on in its folder (the sidebar row's label, #76).
+    pub fn set_thread_branch(&self, id: i64, branch: &str) -> Result<()> {
+        self.update_thread(id, "branch", branch)
     }
 
     pub fn set_thread_worktree_base(&self, id: i64, base: Option<&str>) -> Result<()> {

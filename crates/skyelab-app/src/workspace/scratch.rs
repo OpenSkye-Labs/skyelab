@@ -70,7 +70,10 @@ impl Workspace {
                 .icon(crate::ui::SkyeIcon::User)
             })
             .collect();
-        crate::palette::open_page("New scratch thread with", entries, prev, window, cx);
+        // No account is the default: Enter on a highlighted row would start it on that account (#80).
+        let spec = crate::palette::PageSpec::new("New scratch thread with", entries)
+            .highlight(crate::palette::Highlight::Nothing);
+        crate::palette::open_spec(spec, prev, window, cx);
     }
 
     /// Binds the account's scratch folder (creating it on first use), stores it as a project and opens a new thread.

@@ -115,6 +115,8 @@ pub struct CommandListState {
     picked: bool,
     /// Enter's pick, made on its key-down once that is known not to be an auto-repeat.
     enter: Option<ListIx>,
+    /// Nothing highlighted until a key, a hover or a query picks a row ([`Self::select_none`]).
+    unselected: bool,
 }
 
 impl Default for CommandListState {
@@ -137,6 +139,7 @@ impl CommandListState {
             pressed: None,
             picked: false,
             enter: None,
+            unselected: false,
         }
     }
 
@@ -146,6 +149,7 @@ impl CommandListState {
 
     /// Highlights `ix` and scrolls it into view.
     pub fn select(&mut self, ix: ListIx, cx: &mut Context<Self>) {
+        self.unselected = false;
         self.selected = Some(ix);
         self.scroll = Some(Scroll::Reveal);
         cx.notify();
@@ -155,10 +159,20 @@ impl CommandListState {
     pub fn select_first(&mut self, cx: &mut Context<Self>) {
         self.scroll = Some(Scroll::First);
         self.selected = None;
+        self.unselected = false;
+        cx.notify();
+    }
+
+    /// Highlights no row, so Enter picks nothing until ↑/↓, a hover or a query does: for a choice with no safe
+    /// default (which account a folder runs on).
+    pub fn select_none(&mut self, cx: &mut Context<Self>) {
+        self.selected = None;
+        self.unselected = true;
         cx.notify();
     }
 
     fn hover(&mut self, ix: ListIx, cx: &mut Context<Self>) {
+        self.unselected = false;
         if self.selected != Some(ix) {
             self.selected = Some(ix);
             cx.notify();
@@ -214,7 +228,7 @@ impl CommandListState {
                 Row::Heading(_) => None,
             })
             .collect();
-        if self.selected_row().is_none() {
+        if self.selected_row().is_none() && !self.unselected {
             self.selected = self.items.first().map(|&(ix, _)| ix);
             self.scroll = Some(Scroll::First);
         }

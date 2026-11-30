@@ -74,10 +74,11 @@ impl Workspace {
         let mut item = |t: &Thread| {
             let id: SharedString = format!("thread-{}", t.id).into();
             let state = row_state(&live, t);
+            // The thread's own branch, never the folder's current one: another thread may have switched it (#76).
             let branch = t
                 .worktree_branch
                 .clone()
-                .or_else(|| previews.branches.get(&t.project_id).cloned())
+                .or_else(|| t.branch.clone())
                 .map(SharedString::from);
             let account = self.project_accounts.get(&t.project_id);
             // The account the thread runs on (its session lives there), which a rebind since doesn't change.
@@ -268,36 +269,15 @@ impl Workspace {
         self.arm_wake(cx);
     }
 
-    /// Reloads the rows' previews (each thread's last reply, one query) and each project folder's branch.
-    /// Each project's branch, and with `replies` each thread's last reply (a listing already brought them).
-    pub(super) fn load_previews(&mut self, replies: bool, cx: &mut Context<Self>) {
+    /// Reloads each thread's last reply (one query) for the rows' previews.
+    pub(super) fn load_replies(&mut self, cx: &mut Context<Self>) {
         let store = self.backend.store.clone();
-        let folders: Vec<(i64, std::path::PathBuf)> = self
-            .projects
-            .iter()
-            .map(|p| (p.id, p.path.clone()))
-            .collect();
-        let task = cx.background_spawn(async move {
-            let replies = match replies {
-                true => Some(lock(&store)?.last_replies(None)?),
-                false => None,
-            };
-            let branches = folders
-                .into_iter()
-                .filter_map(|(id, path)| Some((id, skyelab_git::current_branch(&path).ok()??)))
-                .collect();
-            anyhow::Ok((replies, branches))
-        });
+        let task = cx.background_spawn(async move { lock(&store)?.last_replies(None) });
         self.previews._load = Some(cx.spawn(async move |this, cx| {
             let loaded = task.await;
             let _ = this.update(cx, |this, cx| {
                 match loaded {
-                    Ok((replies, branches)) => {
-                        if let Some(replies) = replies {
-                            this.previews.replies = replies;
-                        }
-                        this.previews.branches = branches;
-                    }
+                    Ok(replies) => this.previews.replies = replies,
                     Err(e) => this.store_error = Some(format!("{e:#}").into()),
                 }
                 this.refresh_sidebar(cx);
@@ -399,8 +379,6 @@ impl Workspace {
 pub(super) struct Previews {
     /// Thread id → its agent's last text, as stored (markdown).
     pub replies: HashMap<i64, String>,
-    /// Project id → the branch its folder has checked out.
-    pub branches: HashMap<i64, String>,
     /// Project id → the bound folder that decides its account (resolved with the accounts).
     pub bindings: HashMap<i64, std::path::PathBuf>,
     /// The running reload; a newer one replaces (cancels) it.

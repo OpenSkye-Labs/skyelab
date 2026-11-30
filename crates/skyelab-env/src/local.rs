@@ -47,6 +47,7 @@ pub fn store_thread(t: &Thread) -> skyelab_store::Thread {
         updated_at: t.updated_at,
         worktree_path: r.worktree_path.as_ref().map(PathBuf::from),
         worktree_branch: r.worktree_branch.clone(),
+        branch: r.branch.clone(),
         worktree_base: r.worktree_base.clone(),
         pr_url: r.pr_url.clone(),
         parent_thread_id: r.parent_thread_id,
