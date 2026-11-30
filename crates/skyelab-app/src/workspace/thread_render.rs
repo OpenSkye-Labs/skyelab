@@ -316,6 +316,7 @@ impl Render for ThreadView {
                 .flex()
                 .items_center()
                 .justify_center()
+                .pb(super::floating_stack::height(&self.details.stack_heights, wid))
                 .pl(super::chat_lane::PAD + lane.start)
                 .pr(super::chat_lane::PAD + lane.end)
                 .child(

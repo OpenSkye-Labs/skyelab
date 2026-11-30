@@ -242,14 +242,18 @@ impl ThreadView {
                     .pt_3()
                     .text_size(ui::BODY)
                     .key_context(self.prompt_context(menu.is_some()).as_str())
-                    // A press on the padding around the prompt focuses it, as T3's composer surface does.
-                    .on_mouse_down(
-                        gpui::MouseButton::Left,
-                        cx.listener(|this, _, window, cx| {
-                            let prompt = gpui::Focusable::focus_handle(this.prompt.read(cx), cx);
-                            window.focus(&prompt, cx);
-                        }),
-                    )
+                    // A press on the padding around the prompt focuses it, as T3's composer surface does; a window that
+                    // only borrows the prompt hands it over through its own control.
+                    .when(owned, |d| {
+                        d.on_mouse_down(
+                            gpui::MouseButton::Left,
+                            cx.listener(|this, _, window, cx| {
+                                let prompt =
+                                    gpui::Focusable::focus_handle(this.prompt.read(cx), cx);
+                                window.focus(&prompt, cx);
+                            }),
+                        )
+                    })
                     .child(input),
             )
             .child(controls);

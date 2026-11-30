@@ -1,7 +1,7 @@
 //! Own UI kit, stage 7d-1, criterion 5, as changed by .agent/plans/2026-11-30-t3-chat-feel.md (criterion 6): our stream
 //! fade is T3's. A leaf that starts fades in as one piece over 600 ms, ease-out (cubic-bezier 0, 0, 0.58, 1); what the
-//! stream adds while it fades is at the same alpha; a leaf already shown never fades again, whatever changes in it;
-//! a finished reply or reduce motion shows at once.
+//! stream adds while it fades is at the same alpha; a leaf already shown doesn't fade again when text is added to it
+//! or replaced (only an emptied leaf that fills again starts over); a finished reply or reduce motion shows at once.
 
 use super::own::fade::Fade;
 use super::own::stream_fade;

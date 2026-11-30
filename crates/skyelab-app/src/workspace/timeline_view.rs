@@ -126,7 +126,16 @@ impl Render for TimelineView {
             ))
             .child(top_fade)
             .child(bottom_fade)
-            .children(minimap)
+            // The rail keeps clear of the floating stack, which would hide its newest ticks while they still take clicks.
+            .children(minimap.map(|m| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom(stack.0)
+                    .child(m)
+            }))
             .children(pill)
             .into_any_element()
     }

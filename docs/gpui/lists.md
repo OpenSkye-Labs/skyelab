@@ -56,3 +56,6 @@ Part of [docs/gpui.md](../gpui.md).
 - **A measure that redraws on the next frame** (`window.on_next_frame(.. notify)`, `ask_approval_cut`) is never seen
   by a test that reads right after `run_until_parked`: simulate a frame first, or the test passes on a stale measure
   (the short-edit approval test did, until a fade's redraws ran that frame for it).
+- **What floats over a list hides rows but must not pass presses to them**: the page behind the stack takes
+  `block_mouse_except_scroll()` (presses stop, the wheel scrolls the list), and absolute overlays of the list (the
+  minimap rail) stop at the stack's top (`.bottom(inset)`), or its newest ticks sit hidden under it and still take clicks.

@@ -81,6 +81,8 @@ pub(super) fn float(
             div()
                 .relative()
                 .bg(page)
+                // The page hides the rows under it, so presses there must not reach them; the wheel still scrolls.
+                .block_mouse_except_scroll()
                 .px(pad)
                 .pb_4()
                 .flex()

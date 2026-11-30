@@ -97,8 +97,8 @@ pub(super) trait ItemsView: Sized + 'static {
     fn find_words(&self, _ix: usize) -> Option<(&str, Option<usize>)> {
         None
     }
-    /// Whether row `ix` just arrived from the running agent, so a reply that came whole fades in (#117).
-    fn just_arrived(&self, _ix: usize) -> bool {
+    /// Whether this is the first draw of row `ix`, which a live record just added: its text fades in then, once.
+    fn first_draw_of_new(&self, _ix: usize) -> bool {
         false
     }
     /// "Fork from here" on reply row `ix` (local threads with a row only).

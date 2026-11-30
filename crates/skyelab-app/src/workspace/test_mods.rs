@@ -559,3 +559,10 @@ mod dock_restore_test;
 
 #[cfg(test)]
 mod update_notice_test;
+
+#[cfg(all(test, unix))]
+mod whole_reply_then_result_test;
+#[cfg(all(test, unix))]
+mod floating_minimap_test;
+#[cfg(all(test, unix))]
+mod floating_page_test;

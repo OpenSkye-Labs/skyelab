@@ -30,7 +30,7 @@ fn delta(text: &str) -> Record {
 
 /// Markdown view renders 400-550 ms from now. From 720 ms on the fade is over: a running fade redraws every 33 ms
 /// (7 or more times in those 240 ms), while one stray redraw of the thread (it comes under Reduce Motion too) is not it.
-fn late(cx: &mut VisualTestContext) -> u64 {
+pub(super) fn late(cx: &mut VisualTestContext) -> u64 {
     crate::debug_renders::take_test_count("MarkdownOwn");
     let (mut late, mut after) = (0, 0);
     for i in 0..60 {
@@ -90,4 +90,33 @@ fn a_later_streamed_block_fades_in_on_its_own(cx: &mut TestAppContext) {
     view.update(cx, |v, cx| v.push(&delta("\n\nA second block."), cx));
     cx.run_until_parked();
     assert!(late(cx) > 0, "the second block fades in on its own");
+}
+
+/// A reply drawn again after it scrolled out of the list's overdraw (its element state gone) shows at once: it
+/// faded in on its first draw only.
+#[cfg(unix)]
+#[gpui::test]
+fn a_reply_scrolled_away_and_back_does_not_fade_again(cx: &mut TestAppContext) {
+    let (_f, view, cx) = thread_with(false, cx);
+    assert!(late_frames(&view, cx) > 0, "it fades in the first time");
+    let center = view.read_with(cx, |v, _| v.own_list().viewport_bounds().center());
+    for dy in [3000., -3000.] {
+        for _ in 0..4 {
+            cx.simulate_event(gpui::ScrollEvent {
+                position: center,
+                delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.), gpui::px(dy))),
+                modifiers: gpui::Modifiers::default(),
+                touch_phase: gpui::TouchPhase::Moved,
+                source: Default::default(),
+            });
+            cx.run_until_parked();
+            frame(cx);
+        }
+    }
+    let shown = view.read_with(cx, |v, _| {
+        let list = v.own_list();
+        list.bounds_for_item(list.item_count() - 1).is_some()
+    });
+    assert!(shown, "the reply is drawn again");
+    assert_eq!(late(cx), 0, "drawn again, it doesn't fade");
 }
