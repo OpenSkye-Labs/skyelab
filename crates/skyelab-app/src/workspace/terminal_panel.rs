@@ -107,7 +107,8 @@ pub struct TerminalPanel {
     pub name: Option<SharedString>,
     /// The pane that last had focus: it titles the tab and its account labels it.
     pub(super) active: usize,
-    /// The thread view shown when the tab opened; it shows only with that thread. `None`: with every thread.
+    /// The thread view shown when the tab opened; it shows only with that thread. `None`: with any thread in its folder
+    /// under its account (`Workspace::sync_terminals`).
     pub owner: Option<EntityId>,
     /// In the dock now (another thread's tabs are taken out while it shows).
     pub docked: bool,

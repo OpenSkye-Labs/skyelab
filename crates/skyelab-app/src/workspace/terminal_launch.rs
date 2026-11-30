@@ -193,7 +193,7 @@ impl Workspace {
     ) {
         let options = cx.background_spawn(async move { job() });
         // The tab belongs to the thread shown when it was asked for, even if another shows by the time it opens.
-        let owner = self.current_thread();
+        let owner = self.launch_thread(cx);
         cx.spawn_in(window, async move |this, cx| {
             let options = options.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -201,11 +201,12 @@ impl Workspace {
                     if this.is_remote() || !wanted(this, &o) {
                         return Ok(());
                     }
-                    this.add_terminal_tab(o, account, tab, window, cx)?;
-                    if let Some(panel) = this.terminals.last().cloned() {
-                        this.set_terminal_owner(&panel, owner, cx);
-                    }
+                    let panel = this.add_terminal_tab(o, account, tab, window, cx)?;
+                    this.set_terminal_owner(&panel, owner, cx);
                     this.sync_terminals(window, cx);
+                    if !panel.read(cx).docked {
+                        this.focus.focus(window, cx); // the page moved on meanwhile: no keys to a hidden shell
+                    }
                     Ok(())
                 });
                 if let Err(e) = opened {
