@@ -131,8 +131,14 @@ fn turn_files_list_each_turns_checkpoint_diff(cx: &mut TestAppContext) {
     cx.run_until_parked();
     // A click on the file row (not a direct call): the row itself must take it.
     let row = cx.debug_bounds("turn-file").expect("file row");
-    cx.simulate_click(row.center(), gpui::Modifiers::none());
+    eprintln!("PROBE before row={row:?} card={:?} mode={:?} items={}", cx.debug_bounds("turn-files"), thread.read_with(cx, |t, _| t.mode), thread.read_with(cx, |t, _| t.items.len()));
+    cx.simulate_mouse_down(row.center(), gpui::MouseButton::Left, gpui::Modifiers::none());
+    eprintln!("PROBE after-down views={} row={:?} card={:?} footer={:?} focused={:?}", ws.read_with(cx, |ws, _| ws.changes_views.len()), cx.debug_bounds("turn-file"), cx.debug_bounds("turn-files"), cx.debug_bounds("composer-footer"), cx.update(|w, cx| w.focused(cx).is_some()));
+    cx.simulate_mouse_up(row.center(), gpui::MouseButton::Left, gpui::Modifiers::none());
+    eprintln!("PROBE after-click views={} row={:?}", ws.read_with(cx, |ws, _| ws.changes_views.len()), cx.debug_bounds("turn-file"));
     cx.run_until_parked();
+    eprintln!("PROBE parked views={} row={:?} items={} working={}", ws.read_with(cx, |ws, _| ws.changes_views.len()), cx.debug_bounds("turn-file"), thread.read_with(cx, |t, _| t.items.len()), thread.read_with(cx, |t, _| t.working()));
+    for (i, it) in thread.read_with(cx, |t, _| t.items.iter().map(|i| format!("{:.80}", format!("{i:?}"))).collect::<Vec<_>>()).iter().enumerate() { eprintln!("PROBE item {i}: {it}"); }
     let changes = ws
         .read_with(cx, |ws, _| {
             ws.changes_views.last().and_then(|c| c.upgrade())
