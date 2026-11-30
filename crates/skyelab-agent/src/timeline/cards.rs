@@ -188,34 +188,70 @@ pub fn edit_start(file: &str, old: &str) -> Option<u32> {
 
 /// Where a finished Edit's snippet starts in its file, from Claude Code's Edit result (`tool_use_result`): its
 /// `oldString` found once in one hunk's old side of `structuredPatch` ([`edit_start`] there), shifted by that hunk's
-/// `oldStart`. `None` for a replace-all, another tool's result, or a snippet no single hunk places.
+/// `oldStart`. A snippet longer than its hunk (Claude pads it with more unchanged lines than the patch's context) is
+/// lined up by its first change, once the hunk's context above that change matches the snippet's own lines. `None`
+/// for a replace-all, another tool's result, a snippet found twice, or one nothing places.
 pub fn patch_start(result: &serde_json::Value) -> Option<u32> {
     let old = result["oldString"].as_str()?;
     if result["replaceAll"] == true {
         return None;
     }
-    let mut found = result["structuredPatch"]
+    let hunks: Vec<(u32, Vec<&str>)> = result["structuredPatch"]
         .as_array()?
         .iter()
-        .filter_map(|hunk| {
-            let start = u32::try_from(hunk["oldStart"].as_u64()?).ok()?;
-            let side: String = hunk["lines"]
-                .as_array()?
-                .iter()
-                .filter_map(|l| l.as_str()?.strip_prefix([' ', '-']))
-                .flat_map(|l| [l, "\n"])
-                .collect();
-            (start + edit_start(&side, old)?).checked_sub(1)
-        });
-    let line = found.next()?;
-    found.next().is_none().then_some(line)
+        .map(|h| {
+            let start = u32::try_from(h["oldStart"].as_u64()?).ok()?;
+            Some((
+                start,
+                h["lines"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|l| l.as_str())
+                    .collect(),
+            ))
+        })
+        .collect::<Option<_>>()?;
+    let mut whole = Vec::new();
+    for (start, lines) in &hunks {
+        let side: String = lines
+            .iter()
+            .filter_map(|l| l.strip_prefix([' ', '-']))
+            .flat_map(|l| [l, "\n"])
+            .collect();
+        if side.contains(old) {
+            whole.push(start.checked_add(edit_start(&side, old)?)?.checked_sub(1)?);
+        }
+    }
+    match whole[..] {
+        [line] => return Some(line),
+        [] => {}
+        _ => return None,
+    }
+    // Longer than its hunk: the first hunk holds the snippet's first change, after `lead` lines of context.
+    let (start, lines) = hunks.first()?;
+    let lead = lines.iter().take_while(|l| l.starts_with(' ')).count();
+    let new = result["newString"].as_str()?;
+    let same = line_diff(old, new)
+        .iter()
+        .take_while(|l| l.2 == LineKind::Context)
+        .count();
+    let mine: Vec<&str> = old.lines().collect();
+    let k = lead.min(same);
+    let above = lines[lead - k..lead].iter().map(|l| &l[1..]);
+    let removed = lines.get(lead).and_then(|l| l.strip_prefix('-'));
+    let fits = above.eq(mine[same - k..same].iter().copied())
+        && removed.is_none_or(|r| mine.get(same) == Some(&r));
+    let change = start.checked_add(u32::try_from(lead).ok()?)?;
+    fits.then(|| change.checked_sub(u32::try_from(same).ok()?))?
+        .filter(|&s| s > 0)
 }
 
 /// `lines` (numbered from 1 within their snippet) moved to start at file line `start`, or unnumbered without one.
 pub fn renumber(lines: &mut [(Option<u32>, Option<u32>, LineKind, String)], start: Option<u32>) {
     for (old, new, ..) in lines {
         for n in [old, new] {
-            *n = start.and_then(|s| n.map(|n| n + s - 1));
+            // A place from the agent or a stored row may be huge: no numbers rather than an overflow.
+            *n = start.and_then(|s| n.and_then(|n| n.checked_add(s)?.checked_sub(1)));
         }
     }
 }
