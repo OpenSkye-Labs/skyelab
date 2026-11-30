@@ -12,8 +12,8 @@ use crate::ui::{TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
 use anyhow::{Context as _, Result, bail};
 use gpui::{
-    Action, AppContext as _, Context, Entity, FontWeight, SharedString, Task, WeakEntity, Window,
-    div, prelude::*,
+    Action, App, AppContext as _, Context, Entity, FontWeight, SharedString, Task, WeakEntity,
+    Window, div, prelude::*,
 };
 use skyelab_core::{Account, AccountsConfig};
 use skyelab_store::ProjectScript;
@@ -124,27 +124,50 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
+        if self.is_remote() || self.shows_remote_thread() {
             return;
         }
         let Some(script) = self.scripts.iter().find(|s| s.id == a.id).cloned() else {
             return;
         };
-        let folder = self.folder.clone();
-        self.run_script(&script, folder, None, window, cx);
+        // The shown thread's folder and account (#66), else the selected project's; a list loaded for another
+        // project (the page changed meanwhile) runs nothing.
+        let (cwd, account) = match self.launch_thread(cx) {
+            Some(view) => {
+                let v = view.read(cx);
+                (v.project_id == script.project_id).then(|| (v.cwd.clone(), v.launch_account()))
+            }
+            None => (self.project.as_ref().map(|p| p.id) == Some(script.project_id))
+                .then(|| (self.folder.clone(), None)),
+        }
+        .unzip();
+        let Some(cwd) = cwd else {
+            return;
+        };
+        self.run_script(&script, cwd, account.flatten(), window, cx);
     }
 
-    /// The current project's scripts, for the palette.
+    /// The project the palette's scripts are for: the shown thread's, else the selected one.
+    fn scripts_project(&self, cx: &App) -> Option<i64> {
+        match self.launch_thread(cx) {
+            Some(view) => Some(view.read(cx).project_id),
+            None => self.project.as_ref().map(|p| p.id),
+        }
+    }
+
+    /// The scripts of [`Self::scripts_project`], for the palette.
     pub(super) fn load_scripts(&mut self, cx: &mut Context<Self>) {
-        let Some(project_id) = self.project.as_ref().map(|p| p.id) else {
+        let target = self.scripts_project(cx);
+        self.scripts.retain(|s| Some(s.project_id) == target); // never another project's list meanwhile
+        let Some(project_id) = target else {
             return;
         };
         let store = self.backend.store.clone();
         let task = cx.background_spawn(async move { lock(&store)?.project_scripts(project_id) });
         self._scripts = Some(cx.spawn(async move |this, cx| {
             let loaded = task.await;
-            let _ = this.update(cx, |this, _| {
-                if this.project.as_ref().map(|p| p.id) == Some(project_id) {
+            let _ = this.update(cx, |this, cx| {
+                if this.scripts_project(cx) == Some(project_id) {
                     this.scripts = loaded.unwrap_or_default();
                 }
             });

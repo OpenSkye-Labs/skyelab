@@ -121,6 +121,20 @@ impl Workspace {
         }
     }
 
+    /// The thread a launch "for the current thread" (a terminal, a project script, Open in editor) acts for: the shown
+    /// thread or draft, or on a Compare page its first column. Never the selected project's (#66).
+    pub(super) fn launch_thread(&self, cx: &App) -> Option<Entity<ThreadView>> {
+        match &self.page {
+            Page::Compare(group) => self.group_views(*group, cx).into_iter().next(),
+            _ => self.current_thread(),
+        }
+    }
+
+    /// A linked machine's thread shows in this local window: its folder is on that machine, so nothing launches here.
+    pub(super) fn shows_remote_thread(&self) -> bool {
+        matches!(self.page, Page::RemoteThread(_))
+    }
+
     pub(super) fn show(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings(window, cx); // going to a page (a thread link in Settings) leaves the modal
         if page != self.page {
@@ -210,6 +224,7 @@ impl Workspace {
             Page::Compare(group) => self.compare_page(group, window, cx).into(),
         };
         self.sync_terminals(window, cx);
+        self.load_scripts(cx); // the palette's scripts are the shown thread's project's
         self.fit_docks_to_page(window, cx);
         self.refresh_details(cx);
         self.center.update(cx, |c, cx| {

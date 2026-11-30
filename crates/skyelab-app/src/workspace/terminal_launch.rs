@@ -1,8 +1,9 @@
 //! What a project terminal launches with beyond skyelab-terminal's inherited allowlist: the folder's account.
 
 use super::Workspace;
+use super::thread::ThreadView;
 use anyhow::Context as _;
-use gpui::{App, AppContext as _, Context, Window};
+use gpui::{App, AppContext as _, Context, Entity, Window};
 use skyelab_core::AccountsConfig;
 use skyelab_terminal::SpawnOptions;
 use std::collections::HashMap;
@@ -119,6 +120,40 @@ impl Workspace {
             };
             Ok((options, account))
         }
+    }
+
+    /// A terminal for `view`'s thread in `cwd`, refused unless the folder still resolves to `account_id` (the error
+    /// shows on the thread).
+    pub(super) fn open_thread_terminal(
+        &mut self,
+        view: &Entity<ThreadView>,
+        cwd: PathBuf,
+        account_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let config = self.accounts_job(cx);
+        let view = view.downgrade();
+        let job = move || {
+            let config = config();
+            let account = config.accounts.iter().find(|a| a.id == account_id).cloned();
+            Ok((
+                super::worktree::terminal_options(&config, &cwd, &account_id)?,
+                account,
+            ))
+        };
+        self.open_terminal(
+            job,
+            |_, _| true,
+            window,
+            cx,
+            move |_, e, cx| {
+                let _ = view.update(cx, |v, cx| {
+                    v.error = Some(format!("{e:#}").into());
+                    cx.notify();
+                });
+            },
+        );
     }
 
     /// The accounts as accounts.toml says when the job runs (the window's copy without a file), like an agent
