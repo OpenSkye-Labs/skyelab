@@ -74,22 +74,25 @@ fn a_finished_child_reads_done_after_a_relaunch(cx: &mut TestAppContext) {
     let done = child("Finished child", "stopped", Some("fake-sess-2"));
     let dropped = child("Dropped launch", "stopped", None);
     child("Cut-off child", "interrupted", Some("fake-sess-3"));
+    let crashed = child("Crashed child", "exited", Some("fake-sess-4"));
 
     // The relaunch: the same file, a new workspace.
     f.store = Arc::new(Mutex::new(Store::open(&path).expect("reopen")));
     let (ws, cx) = open_workspace(&f, cx);
     let parent = open(&ws, row.id, cx);
     wait_until(cx, "the parent's links load", |cx| {
-        parent.read_with(cx, |t, _| t.children.len() == 3)
+        parent.read_with(cx, |t, _| t.children.len() == 4)
     });
     let said = words(&parent, cx);
     assert_eq!(says(&said, "Finished child"), "Done", "FINISHED_CHILD_NOT_DONE: {said:?}");
     assert_eq!(says(&said, "Dropped launch"), "Stopped", "{said:?}");
     assert_eq!(says(&said, "Cut-off child"), "Interrupted", "{said:?}");
+    assert_eq!(says(&said, "Crashed child"), "Stopped", "an agent that exited on its own: {said:?}");
 
     // Opening the children (a Lineage click, a restored tab) hands their views' state to the links.
     open(&ws, done, cx);
     open(&ws, dropped, cx);
+    open(&ws, crashed, cx);
     let said = words(&parent, cx);
     assert_eq!(
         says(&said, "Finished child"),
@@ -97,4 +100,5 @@ fn a_finished_child_reads_done_after_a_relaunch(cx: &mut TestAppContext) {
         "FINISHED_CHILD_NOT_DONE once its view is open: {said:?}"
     );
     assert_eq!(says(&said, "Dropped launch"), "Stopped", "{said:?}");
+    assert_eq!(says(&said, "Crashed child"), "Stopped", "{said:?}");
 }

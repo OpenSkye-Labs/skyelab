@@ -204,19 +204,23 @@ pub(in crate::workspace) fn lineage_trailing(c: &ChildLink, now_ms: i64) -> Stri
     }
 }
 
-/// What a child's Lineage row reads as: a child whose agent ended with no turn cut off (`stopped`, as quitting stores
-/// a finished one) after it reported a session finished its work, so it reads Done (Idle). A launch dropped before its
-/// session keeps Stopped; a cut-off turn is stored `interrupted` and never gets here.
-pub(in crate::workspace) fn child_status(status: Status, had_session: bool) -> Status {
+/// A child's Lineage status: one that ended cleanly after a session reads Done (Idle), as quitting stores a
+/// finished child `stopped`.
+pub(in crate::workspace) fn child_status(status: Status, ended_cleanly: bool) -> Status {
     match status {
-        Status::Stopped if had_session => Status::Idle,
+        Status::Stopped if ended_cleanly => Status::Idle,
         s => s,
     }
 }
 
+/// Stored `stopped` (not `exited`, which `Status::parse` also reads as Stopped) after a session.
+fn ended_cleanly(t: &skyelab_store::Thread) -> bool {
+    t.status == "stopped" && t.agent_session_id.is_some()
+}
+
 /// [`child_status`] of a stored child row, as a parent loads its links.
 pub(in crate::workspace) fn link_status(t: &skyelab_store::Thread) -> Status {
-    child_status(Status::parse(&t.status), t.agent_session_id.is_some())
+    child_status(Status::parse(&t.status), ended_cleanly(t))
 }
 
 /// Copies `child`'s status, ask and title into `parent`'s link to it, redrawing the parent only when one changed.
@@ -225,12 +229,8 @@ fn copy_link(child: &Entity<ThreadView>, parent: &Entity<ThreadView>, cx: &mut g
     let Some((id, title)) = c.thread.as_ref().map(|t| (t.id, t.title.clone())) else {
         return;
     };
-    let had_session = c
-        .thread
-        .as_ref()
-        .is_some_and(|t| t.agent_session_id.is_some());
     let (status, ask) = (
-        child_status(c.row_status(), had_session),
+        child_status(c.row_status(), c.thread.as_ref().is_some_and(ended_cleanly)),
         super::thread_rows::waiting_ask(c),
     );
     parent.update(cx, |p, cx| {
