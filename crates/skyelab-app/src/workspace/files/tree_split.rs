@@ -9,8 +9,13 @@ use gpui::{
     px, uniform_list,
 };
 
-pub(super) const DEFAULT_W: Pixels = px(256.);
+/// T3's 40% share of the tools panel's 560 px default, so the file is the wider pane (#122).
+pub(super) const DEFAULT_W: Pixels = px(224.);
 const MIN_W: Pixels = px(160.);
+/// The file keeps this much before the tree shrinks below the width it was given (T3's `FILE_CONTENT_MIN_WIDTH`).
+const PREVIEW_MIN_W: Pixels = px(256.);
+/// The divider's own width.
+const DIVIDER_W: Pixels = px(5.);
 const MAX_W: Pixels = px(560.);
 /// The keyboard's step (T3's).
 const KEY_STEP: Pixels = px(16.);
@@ -93,7 +98,7 @@ impl FileTreePanel {
             .aria_label("Resize file explorer")
             .track_focus(&self.divider_focus)
             .flex_none()
-            .w(px(5.))
+            .w(DIVIDER_W)
             .h_full()
             .flex()
             .justify_center()
@@ -233,10 +238,16 @@ impl Render for FileTreePanel {
             })
             .children(self.render_menu());
         let column = v_flex()
+            .debug_selector(|| "file-tree-column".into())
             .h_full()
             .min_w_0()
             .map(|el| match self.preview.is_some() {
-                true => el.flex_none().w(self.explorer_w),
+                // Its width as given, but it gives way first (to its floor) on a panel too narrow for that and the
+                // file's `PREVIEW_MIN_W` (#122).
+                true => el
+                    .flex_basis(self.explorer_w)
+                    .flex_shrink(100.)
+                    .min_w(MIN_W),
                 false => el.flex_1(),
             })
             .child(header)
@@ -246,15 +257,26 @@ impl Render for FileTreePanel {
             .on_action(cx.listener(Self::close_panel))
             .on_drag_move::<ExplorerDrag>(cx.listener(
                 |this, e: &DragMoveEvent<ExplorerDrag>, _, cx| {
-                    this.set_width(e.bounds.right() - e.event.position.x, cx);
+                    // Never so wide that the file gets less than its minimum (T3 clamps the same).
+                    let most = e.bounds.size.width - PREVIEW_MIN_W - DIVIDER_W;
+                    this.set_width((e.bounds.right() - e.event.position.x).min(most), cx);
                 },
             ))
             .flex()
             .size_full()
             .bg(theme.background)
             .when_some(self.preview.clone(), |el, p| {
-                el.child(div().flex_1().min_w_0().h_full().child(p))
-                    .child(self.divider(window, cx))
+                el.child(
+                    div()
+                        .debug_selector(|| "file-preview-pane".into())
+                        .flex_basis(PREVIEW_MIN_W)
+                        .flex_grow(1.)
+                        .flex_shrink(1.)
+                        .min_w_0()
+                        .h_full()
+                        .child(p),
+                )
+                .child(self.divider(window, cx))
             })
             .child(column)
     }
