@@ -118,12 +118,15 @@ pub fn list_dir(root: &Path, rel: &str, cap: usize) -> Result<Listing> {
             } else {
                 EntryKind::File
             };
-            Some(Entry {
-                name: e.file_name().to_string_lossy().into_owned(),
-                kind,
-            })
+            // A name that isn't UTF-8 couldn't be asked for again (or told apart from a lossy twin): left out.
+            let name = e.file_name().to_str()?.to_owned();
+            Some(Entry { name, kind })
         })
         .collect();
+    // The folder may have been swapped for a link while it was listed: what was listed must still be the asked one.
+    if dir.canonicalize().ok().as_ref() != Some(&asked) {
+        bail!("Not a folder in this thread's folder.");
+    }
     entries.sort_by(|a, b| {
         (a.kind != EntryKind::Dir)
             .cmp(&(b.kind != EntryKind::Dir))

@@ -22,6 +22,7 @@ fn folder() -> (tempfile::TempDir, std::path::PathBuf) {
         "src",
         "build",
         "sub/build",
+        "sub/node_modules",
         "Zeta",
         "alpha",
         "node_modules",
@@ -43,6 +44,8 @@ fn folder() -> (tempfile::TempDir, std::path::PathBuf) {
         ("sub/.gitignore", "secret.txt\n"),
         ("sub/secret.txt", "x"),
         ("sub/plain.txt", "x"),
+        // Hidden only by the root's rules (`*.log`, `node_modules/`): parents' ignore files apply down here.
+        ("sub/trace.log", "x"),
         (".git/HEAD", "ref: refs/heads/main\n"),
     ] {
         fs::write(root.join(file), text).expect("write");
