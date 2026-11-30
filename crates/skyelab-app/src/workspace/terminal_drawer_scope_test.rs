@@ -154,3 +154,61 @@ fn switching_threads_shows_each_ones_own_terminals(cx: &mut TestAppContext) {
     assert_eq!(other.read_with(cx, |p, _| p.number), 1);
     shutdown(&rig, cx);
 }
+
+/// A thread's own tab whose shell was built for another account (its folder was rebound before the tab was restored)
+/// stays out of that thread's drawer.
+#[gpui::test]
+fn an_owned_tab_under_another_account_stays_out_of_its_threads_drawer(cx: &mut TestAppContext) {
+    let (rig, cx) = rig(cx, bind_api);
+    let (_, b) = two_projects(&rig, cx);
+    let bound = rig.home.join("bound");
+    let view = thread_in(b, cx, &rig);
+    let thread_id = view.read_with(cx, |v, _| v.thread.as_ref().map(|t| t.id));
+    let mut c = rig.saved();
+    c.remove_binding(&bound).expect("unbind");
+    c.add_binding(Binding::new(bound.clone(), "home".into()))
+        .expect("rebind");
+    c.save(&rig.accounts).expect("save");
+
+    let saved = SavedTerminalTab {
+        thread: thread_id,
+        name: None,
+        panes: PaneTree::Leaf(bound.clone()),
+    };
+    rig.ws
+        .update_in(cx, |ws, window, cx| ws.restore_terminals(vec![saved], window, cx));
+    let tab = nth_tab(&rig, 1, cx);
+    cx.run_until_parked();
+    let account = tab.read_with(cx, |p, _| p.panes[0].account.as_ref().map(|a| a.id.clone()));
+    assert_eq!(account.as_deref(), Some("home"), "the shell was built for HOME");
+    assert!(!docked(&tab, cx), "a HOME shell never shows under a WORK thread");
+    shutdown(&rig, cx);
+}
+
+/// A draft whose folder is rebound to another account drops the old account's shell from its drawer at once.
+#[gpui::test]
+fn a_rebound_drafts_drawer_drops_the_old_accounts_shell(cx: &mut TestAppContext) {
+    let (rig, cx) = rig(cx, bind_api);
+    let (a, _) = two_projects(&rig, cx);
+    let api = rig.home.join("code/api");
+    cx.dispatch_action(NewThreadIn { id: a });
+    cx.run_until_parked();
+    cx.dispatch_action(NewTerminal);
+    let tab = nth_tab(&rig, 1, cx);
+    // Opened with the draft, then the draft is closed: the tab has no thread and goes by folder and account.
+    rig.ws.update_in(cx, |ws, window, cx| {
+        let draft = ws.current_thread().expect("the draft");
+        ws.orphan_terminals(draft.entity_id(), window, cx)
+    });
+    assert!(docked(&tab, cx), "HOME's shell shows with HOME's draft");
+    rig.ws.update(cx, |ws, cx| {
+        ws.config.remove_binding(&api).expect("unbind");
+        ws.config
+            .add_binding(Binding::new(api.clone(), "work".into()))
+            .expect("rebind");
+        ws.push_config(cx);
+    });
+    cx.run_until_parked();
+    assert!(!docked(&tab, cx), "the old account's shell leaves the drawer");
+    shutdown(&rig, cx);
+}
