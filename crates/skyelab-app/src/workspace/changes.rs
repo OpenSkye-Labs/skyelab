@@ -353,10 +353,10 @@ impl Render for ChangesView {
             self.tree.len(),
             cx.processor(|this, range, _, cx| this.render_files(range, cx)),
         )
-        // A share of the pane, so a narrow panel keeps its diff readable.
-        .w(gpui::relative(0.3))
-        .min_w(px(140.))
-        .max_w(px(220.))
+        // T3's 40% share; the floor fits a short file name beside its tick and badge (#78).
+        .w(gpui::relative(0.4))
+        .min_w(px(180.))
+        .max_w(px(320.))
         .flex_none()
         .h_full()
         .border_r_1()
@@ -374,20 +374,21 @@ impl Render for ChangesView {
                     .flex_1()
                     .min_w_0()
                     .gap_2()
-                    // The title keeps its room up to 60%; the folder path gives way first.
+                    // The folder path gives way first (#83).
                     .child(
-                        div()
-                            .flex_shrink_0()
-                            .max_w(gpui::relative(0.6))
-                            .truncate()
+                        crate::workspace::shown_text::label("changes-title", self.title())
+                            .min_w_0()
+                            .text_ellipsis()
                             .text_size(ui::BODY)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(self.title()),
+                            .font_weight(FontWeight::MEDIUM),
                     )
                     .child(
                         div()
                             .min_w_0()
-                            .truncate()
+                            .flex_shrink(100.)
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis_start()
                             .text_size(ui::META)
                             .text_color(theme.muted_foreground)
                             // A PR's title already names its repo.
@@ -402,7 +403,8 @@ impl Render for ChangesView {
                     .ghost()
                     .xsmall()
                     .icon(SkyeIcon::RefreshCw)
-                    .label("Refresh")
+                    .accessibility_label("Refresh")
+                    .tooltip("Refresh")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_refresh(&RefreshChanges, window, cx)
                     })),

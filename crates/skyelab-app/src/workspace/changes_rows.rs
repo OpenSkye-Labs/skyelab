@@ -270,9 +270,13 @@ impl ChangesView {
                         path, label, open, ..
                     } => {
                         let path = path.clone();
+                        let tip = SharedString::from(path.display().to_string());
                         row.role(gpui::accesskit::Role::Button)
                             .aria_label(label.clone())
                             .aria_expanded(*open)
+                            .tooltip(move |window, cx| {
+                                ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
                             .text_color(theme.muted_foreground)
                             .child(
                                 Icon::new(if *open {
@@ -282,7 +286,7 @@ impl ChangesView {
                                 })
                                 .size_3(),
                             )
-                            .child(div().truncate().child(label.clone()))
+                            .child(folder_label(&path, label))
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.toggle_folder(&path, cx)),
                             )
@@ -307,9 +311,13 @@ impl ChangesView {
                                     move |this, _, _, cx| this.toggle_tick(path.clone(), cx)
                                 }))
                         });
+                        let tip = SharedString::from(f.path.display().to_string());
                         row.role(gpui::accesskit::Role::Button)
                             .aria_label(label.clone())
                             .aria_selected(active)
+                            .tooltip(move |window, cx| {
+                                ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
                             .when(active, |d| d.bg(theme.accent))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.scroll_to_row(row_ix);
@@ -318,13 +326,42 @@ impl ChangesView {
                             }))
                             .children(tick)
                             .child(kind_badge(f.kind, cx))
-                            .child(div().truncate().child(label.clone()))
+                            .child(
+                                crate::workspace::shown_text::label(
+                                    format!("file:{}", f.path.display()),
+                                    label.clone(),
+                                )
+                                .min_w_0()
+                                .text_ellipsis_middle(),
+                            )
                     }
                 }
                 .into_any_element()
             })
             .collect()
     }
+}
+
+/// A folder row's name (`src/deep/nested/folder` when a chain is compacted): the chain before the last folder gives
+/// way first, cut in the middle, so the folder the files sit in stays whole (#78).
+fn folder_label(path: &std::path::Path, label: &str) -> impl IntoElement {
+    let (head, last) = match label.rsplit_once('/') {
+        Some((head, last)) => (Some(format!("{head}/")), last),
+        None => (None, label),
+    };
+    h_flex()
+        .min_w_0()
+        .children(head.map(|head| {
+            crate::workspace::shown_text::label(format!("dir-head:{}", path.display()), head)
+                .min_w_0()
+                .flex_shrink(100.)
+                .text_ellipsis_middle()
+        }))
+        .child(
+            crate::workspace::shown_text::label(format!("dir:{}", path.display()), last.to_owned())
+                .min_w_0()
+                .text_ellipsis_middle(),
+        )
 }
 
 #[cfg(test)]

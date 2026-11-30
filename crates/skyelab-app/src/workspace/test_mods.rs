@@ -480,3 +480,12 @@ mod skyelab_tool_link_test;
 mod child_asks_parent_test;
 #[cfg(test)]
 mod lineage_review_test;
+// #78, #83: names cut so they stay distinguishable; the narrow tools panel's Changes header and side chat footer.
+#[cfg(test)]
+mod changes_header_fit_test;
+#[cfg(test)]
+mod changes_names_fit_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod composer_branch_fit_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_footer_wrap_test;

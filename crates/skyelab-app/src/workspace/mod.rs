@@ -63,6 +63,7 @@ mod mermaid_block;
 pub(crate) mod onboarding;
 mod settings_tab;
 mod setup_flow;
+mod shown_text;
 mod side_chat;
 mod terminal_close;
 mod terminal_launch;
