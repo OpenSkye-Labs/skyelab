@@ -63,6 +63,41 @@ pub enum Decision {
 
 const SUMMARY_MAX: usize = 200;
 
+/// A character that, drawn raw, hides or reorders text around it: zero-width, direction and tag marks, variation
+/// selectors and line separators. An approval shows these escaped, so what is allowed is what is read.
+pub fn invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{00AD}'
+            | '\u{061C}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{2028}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E01EF}'
+    )
+}
+
+/// An approval's input as pretty JSON with every [`invisible`] character written as its `\uXXXX` escape (serde
+/// escapes only control characters), still valid JSON.
+pub fn approval_json(input: &Value) -> String {
+    let pretty = serde_json::to_string_pretty(input).unwrap_or_default();
+    let mut out = String::with_capacity(pretty.len());
+    for c in pretty.chars() {
+        if invisible(c) {
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                out.push_str(&format!("\\u{unit:04X}"));
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// One line saying what a tool call does: its command, the file it touches, or the folder it wants to write in,
 /// else its input as JSON. At most [`SUMMARY_MAX`] characters.
 pub fn summary(input: &Value) -> String {
