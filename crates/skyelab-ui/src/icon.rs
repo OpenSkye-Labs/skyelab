@@ -2,8 +2,8 @@
 
 use super::SkyeIcon;
 use gpui::{
-    App, Hsla, IntoElement, RenderOnce, SharedString, StyleRefinement, Styled, Transformation,
-    Window, svg,
+    App, Hsla, IntoElement, RenderOnce, SharedString, StyleRefinement, Styled, TimedTransformation,
+    Transformation, Window, svg,
 };
 
 #[derive(IntoElement, Clone)]
@@ -11,7 +11,7 @@ pub struct Icon {
     style: StyleRefinement,
     path: SharedString,
     color: Option<Hsla>,
-    transformation: Option<Transformation>,
+    transformation: Option<TimedTransformation>,
 }
 
 impl Icon {
@@ -19,10 +19,22 @@ impl Icon {
         icon.into()
     }
 
-    /// Rotates or scales the drawn glyph (the spinner turns it) without changing its layout box.
+    /// Rotates or scales the drawn glyph without changing its layout box.
     pub fn transform(mut self, transformation: Transformation) -> Self {
+        self.transformation = Some(transformation.into());
+        self
+    }
+
+    /// Moves the drawn glyph on a loop (the spinner turns it). The window moves the painted sprite on each present,
+    /// so no view renders again for it; under reduce motion it stays at its start.
+    pub(crate) fn timed(mut self, transformation: TimedTransformation) -> Self {
         self.transformation = Some(transformation);
         self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn timed_transformation(&self) -> Option<TimedTransformation> {
+        self.transformation
     }
 }
 
@@ -59,7 +71,7 @@ impl RenderOnce for Icon {
             .text_color(self.color.unwrap_or(text.color))
             .path(self.path);
         let el = match self.transformation {
-            Some(t) => el.with_transformation(t),
+            Some(t) => el.with_timed_transformation(t),
             None => el,
         };
         if sized {
