@@ -11,13 +11,14 @@ case "$1" in
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
   queue)
+  n=$$ # ids of their own each run, as Claude's are
   edit=$(printf '{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n}"}' "$PWD")
-  printf '{"type":"assistant","message":{"id":"msg_q","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_q1","name":"Edit","input":%s},{"type":"tool_use","id":"toolu_q2","name":"Bash","input":{"command":"npm test","description":"Run the tests"}}]},"session_id":"fake-sess-1"}\n' "$edit"
-  printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":%s,"tool_use_id":"toolu_q1"}}\n' "$edit"
+  printf '{"type":"assistant","message":{"id":"msg_q","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_q1_%s","name":"Edit","input":%s},{"type":"tool_use","id":"toolu_q2_%s","name":"Bash","input":{"command":"npm test","description":"Run the tests"}}]},"session_id":"fake-sess-1"}\n' "$n" "$edit" "$n"
+  printf '{"type":"control_request","request_id":"perm-q%s","request":{"subtype":"can_use_tool","tool_name":"Edit","input":%s,"tool_use_id":"toolu_q1_%s"}}\n' "$n" "$edit" "$n"
   IFS= read -r reply
   printf '{"type":"fake_answer","reply":%s}\n' "$reply"
   sleep 3 # the Bash call reads running now, before its result
-  for id in toolu_q1 toolu_q2; do
+  for id in "toolu_q1_$n" "toolu_q2_$n"; do
     printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"%s","content":"ok"}]},"session_id":"fake-sess-1"}\n' "$id"
   done
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'

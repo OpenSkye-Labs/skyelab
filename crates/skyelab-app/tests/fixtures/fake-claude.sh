@@ -211,7 +211,7 @@ while IFS= read -r line; do
       printf '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"walks the tree recursively. Play"}},"parent_tool_use_id":null}\n'
       IFS= read -r reply
       printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"walks the tree recursively. Play"}]},"parent_tool_use_id":null}\n'
-      printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0}\n' ;;
+      printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}\n' ;;
     *'"content":"hang'*)
       # Runs until an interrupt (Stop sends one too), then ends the way Claude Code ends an aborted turn: an error
       # result with terminal_reason aborted_*. Other control requests (a mode or model change) are echoed and the turn
@@ -222,7 +222,7 @@ while IFS= read -r line; do
       done
       case "$line" in
         *'"content":"hang fail'*) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"result":"API Error: 500 overloaded","total_cost_usd":0}\n' ;;
-        *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0}\n' ;;
+        *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}\n' ;;
       esac ;;
     *'"content":"turn'*)
       total=$(awk "BEGIN{print $total + 0.0125}") in_total=$((in_total + 1200)) out_total=$((out_total + 80))
