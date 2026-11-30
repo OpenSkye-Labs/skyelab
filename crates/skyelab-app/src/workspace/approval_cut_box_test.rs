@@ -103,7 +103,10 @@ fn long_command_says_its_cut(cx: &mut gpui::TestAppContext) {
     let command = heredoc(40);
     let total = command.lines().count();
     let raw = json!({"command": command, "description": "Write the notes file"});
-    let (_f, _t, cx) = draw("Bash", "cat > notes.md <<'END'", raw, cx);
+    // The summary the agent gives it: with any other the card shows the input as JSON.
+    let summary = skyelab_agent::summary(&raw);
+    let (_f, _t, cx) = draw("Bash", &summary, raw, cx);
+    assert!(cx.debug_bounds("approval-json").is_none(), "a plain command, not JSON");
     assert!(cx.debug_bounds("approval-command").is_some(), "the command box is drawn");
     offers_view_all(cx, "approval-command-fade", total, "last-line-marker");
 }
@@ -119,7 +122,10 @@ fn long_json_says_its_cut_and_view_all_has_the_end(cx: &mut gpui::TestAppContext
 
 #[gpui::test]
 fn a_box_that_fits_says_nothing(cx: &mut gpui::TestAppContext) {
-    let (_f, _t, cx) = draw("Bash", "ls", json!({"command": "ls", "description": "List"}), cx);
+    let raw = json!({"command": "ls", "description": "List"});
+    let summary = skyelab_agent::summary(&raw);
+    let (_f, _t, cx) = draw("Bash", &summary, raw, cx);
+    assert!(cx.debug_bounds("approval-json").is_none(), "a plain command, not JSON");
     assert!(not_shown(cx).is_empty(), "a one-line command says nothing is hidden");
     assert!(cx.debug_bounds("approval-command-fade").is_none());
     assert!(cx.debug_bounds("approval-view-all").is_none());

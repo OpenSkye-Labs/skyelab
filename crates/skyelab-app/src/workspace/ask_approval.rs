@@ -1,12 +1,14 @@
 //! A permission request's card (T3's pending-approval row): the tool, what it wants to do, then the answers. A
 //! file change shows as a diff, anything else as its description or escaped JSON (`ask_detail.rs`).
 
+#[path = "ask_approval_cut.rs"]
+mod cut;
 #[path = "ask_approval_diff.rs"]
 mod diff;
 
 use super::ask_cards::waiting_row;
 use super::ask_detail::{Detail, PREVIEW_LINES, detail};
-use super::thread_items::{ItemsView, clip};
+use super::thread_items::ItemsView;
 use super::thread_model::{ApprovalItem, Item};
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
@@ -241,17 +243,65 @@ pub(super) fn render_approval<V: ItemsView>(
     let line = command_title(a).unwrap_or(shown_summary);
     // Never cut: a screen reader user approves what they heard, so a hidden tail would be a hidden command.
     let name = format!("{}: {line}{change}", a.tool);
-    let shown = match d {
-        Detail::Diff(p) => Some(diff::approval_diff(a, p, this.files_root(), window, cx)),
-        Detail::Json => Some(json_box(a, cx)),
-        Detail::Note(note) => Some(
-            div()
-                .text_size(ui::META)
-                .text_color(cx.theme().muted_foreground)
-                .child(note)
-                .into_any_element(),
+    // A long command scrolls in place, as the JSON does, so the answers stay in view; what it cuts off is said.
+    let (command, command_cut) = {
+        let cut = cut::cut(
+            &format!("command-{}", super::ask_detail::ask_key(a)),
+            window,
+            cx,
+        );
+        let theme = cx.theme();
+        let (rows, more) = cut::text_rows(&line, "command");
+        let fade_bg = ui::color::mix_oklab(theme.warning, theme.background, 0.08);
+        let boxed = div()
+            .relative()
+            .overflow_hidden()
+            .child(
+                cut.measure(div())
+                    .id(SharedString::from(format!("approval-command-{}", a.id)))
+                    .debug_selector(|| "approval-command".into())
+                    .test_support()
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(name)
+                    .max_h(px(DETAIL_MAX_H))
+                    .overflow_y_scroll()
+                    .a11y_scroll_area()
+                    .font_family(theme.mono_font_family.clone())
+                    .text_size(ui::BODY)
+                    .children(rows),
+            )
+            .children(cut.fade("approval-command-fade", fade_bg));
+        let title = format!("{} command", a.tool);
+        let note = cut::not_shown(
+            &a.id,
+            cut.below + more,
+            move |_: &mut V, _, window, cx| {
+                cut::view_all(title.clone(), cut::numbered(&line), Vec::new(), window, cx)
+            },
+            cx,
+        );
+        (boxed, note)
+    };
+    let (shown, shown_cut) = match d {
+        Detail::Diff(p) => (
+            Some(diff::approval_diff(a, p, this.files_root(), window, cx)),
+            None,
         ),
-        Detail::Nothing => None,
+        Detail::Json => {
+            let (boxed, note) = json_box(a, window, cx);
+            (Some(boxed), note)
+        }
+        Detail::Note(note) => (
+            Some(
+                div()
+                    .text_size(ui::META)
+                    .text_color(cx.theme().muted_foreground)
+                    .child(note)
+                    .into_any_element(),
+            ),
+            None,
+        ),
+        Detail::Nothing => (None, None),
     };
     let theme = cx.theme();
     v_flex()
@@ -290,44 +340,61 @@ pub(super) fn render_approval<V: ItemsView>(
                         }),
                 ),
         )
-        .child(
-            // A long command scrolls in place, as the JSON did, so the answers stay in view.
-            div()
-                .id(SharedString::from(format!("approval-command-{}", a.id)))
-                .debug_selector(|| "approval-command".into())
-                .test_support()
-                .role(gpui::accesskit::Role::Label)
-                .aria_label(name)
-                .max_h(px(DETAIL_MAX_H))
-                .overflow_y_scroll()
-                .a11y_scroll_area()
-                .font_family(theme.mono_font_family.clone())
-                .text_size(ui::BODY)
-                .child(line),
-        )
+        .child(command)
         .children(shown)
+        // Right above the answers: what the boxes don't show.
+        .children(command_cut)
+        .children(shown_cut)
         .child(actions)
         .into_any_element()
 }
 
-/// The input as escaped JSON, scrolling past a few lines so the answers stay in view.
-fn json_box<V: ItemsView>(a: &ApprovalItem, cx: &Context<V>) -> AnyElement {
+/// The input as escaped JSON, scrolling past a few lines so the answers stay in view, and what it doesn't show.
+fn json_box<V: ItemsView>(
+    a: &ApprovalItem,
+    window: &mut Window,
+    cx: &mut Context<V>,
+) -> (AnyElement, Option<AnyElement>) {
+    let cut = cut::cut(
+        &format!("json-{}", super::ask_detail::ask_key(a)),
+        window,
+        cx,
+    );
     let theme = cx.theme();
-    div()
-        .id(SharedString::from(format!("approval-json-{}", a.id)))
-        .max_h(px(DETAIL_MAX_H))
-        .overflow_y_scroll()
-        .a11y_scroll_area()
+    let (rows, more) = cut::text_rows(&a.input, "json");
+    let boxed = div()
+        .relative()
+        .overflow_hidden()
         .px_3()
         .py_2()
         .rounded(ui::RADIUS)
         .bg(theme.muted)
         .border_1()
         .border_color(theme.border)
-        .font_family(theme.mono_font_family.clone())
-        .text_size(ui::META)
-        .child(clip(&a.input))
-        .into_any_element()
+        .child(
+            cut.measure(div())
+                .id(SharedString::from(format!("approval-json-{}", a.id)))
+                .debug_selector(|| "approval-json".into())
+                .max_h(px(DETAIL_MAX_H))
+                .overflow_y_scroll()
+                .a11y_scroll_area()
+                .font_family(theme.mono_font_family.clone())
+                .text_size(ui::META)
+                .children(rows),
+        )
+        .children(cut.fade("approval-json-fade", theme.muted))
+        .into_any_element();
+    let below = cut.below;
+    let (title, input) = (format!("{} input", a.tool), a.input.clone());
+    let note = cut::not_shown(
+        &a.id,
+        below + more,
+        move |_: &mut V, _, window, cx| {
+            cut::view_all(title.clone(), cut::numbered(&input), Vec::new(), window, cx)
+        },
+        cx,
+    );
+    (boxed, note)
 }
 
 /// What "Allow for this thread" covers, as its tooltip says it: a command allows only itself again (each agent's

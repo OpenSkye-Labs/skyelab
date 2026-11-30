@@ -1,4 +1,5 @@
 #!/bin/sh
+R="$(dirname "$0")/fake-replies.sh" # the long replies
 # `--version` prints a fixed version (the Welcome page's agent list).
 [ "$1" = --version ] && { echo '2.1.0 (Claude Code)'; exit 0; }
 # `auth login` signs the account in: it writes fake-login (fake@example.com) in its config dir. `auth status` answers
@@ -170,13 +171,15 @@ while IFS= read -r line; do
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
-    *'"content":"permit heredoc'*) sh "$(dirname "$0")/fake-replies.sh" heredoc ;;
-    *'"content":"permit queue'*) sh "$(dirname "$0")/fake-replies.sh" queue ;;
+    *'"content":"permit heredoc'*) sh "$R" heredoc ;;
+    *'"content":"permit long heredoc'*) sh "$R" long-heredoc ;;
+    *'"content":"permit json'*) sh "$R" json ;;
+    *'"content":"permit queue'*) sh "$R" queue ;;
     *'"content":"permit edit'*)
       printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
-      case "$reply" in *'"behavior":"allow"'*) sh "$(dirname "$0")/fake-replies.sh" edit-run ;; esac
+      case "$reply" in *'"behavior":"allow"'*) sh "$R" edit-run ;; esac
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
     *'"content":"permit'*)
       # Like Claude Code under bypassPermissions: the command runs without a can_use_tool ask.
@@ -201,7 +204,7 @@ while IFS= read -r line; do
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
-    *'"content":"plan tool'*) sh "$(dirname "$0")/fake-replies.sh" plan-tool ;;
+    *'"content":"plan tool'*) sh "$R" plan-tool ;;
     *'"content":"plan'*)
       printf '{"type":"control_request","request_id":"p-1","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"## Plan\\n\\n1. Add the parser\\n2. Test it"},"tool_use_id":"toolu_x"}}\n'
       IFS= read -r reply
@@ -235,13 +238,13 @@ while IFS= read -r line; do
     *'"content":"stream'*)
       sh "$(dirname "$0")/fake-stream.sh" ;;
     *'"content":"mermaid'*)
-      sh "$(dirname "$0")/fake-replies.sh" mermaid ;;
+      sh "$R" mermaid ;;
     *'"content":"read'*)
-      sh "$(dirname "$0")/fake-replies.sh" read ;;
+      sh "$R" read ;;
     *'"content":"links'*)
-      sh "$(dirname "$0")/fake-replies.sh" links ;;
+      sh "$R" links ;;
     *'"content":"table'*)
-      sh "$(dirname "$0")/fake-replies.sh" table ;;
+      sh "$R" table ;;
     *'"content":"subagent'*)
       sh "$(dirname "$0")/fake-subagent.sh" ;;
     *'"content":"context'*)

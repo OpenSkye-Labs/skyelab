@@ -29,7 +29,7 @@ When the agent asks, a **Waiting for approval** card docks on top of the compose
 (in the timeline, the call's own row says **waiting for approval**, and once answered what was decided, so each ask
 is one row; an ask with no call row before it in its turn keeps a one-line **Waiting for your answer below** row). The card shows with the tool and what it wants to do (the
 command, or the file, relative to the thread's folder (`~/…` outside it); for a plain shell command, the whole command
-once, every line of it however long, and the agent's own description of it under the command, with
+once (its first 20 lines, each up to 2,000 characters, in a box that scrolls), and the agent's own description of it under the command, with
 its timeout or **runs in the background** in words; for a file
 write its line count and first 20 lines, and for an edit its diff, colored by the file's language with every long
 line wrapped whole (a line between a MultiEdit's edits), its lines numbered where they sit in the file (an edit whose
@@ -37,7 +37,9 @@ place SkyeLab can't tell for sure, such as a MultiEdit, a replace-all or a file 
 card shows only a part (the diff is taller than its box, or past its first 20 lines), a fade marks the cut and the line
 above the answers says so, for example **12 more lines not shown**, with **View all**, which opens the whole change,
 every line, in a read-only diff (a change that fits shows neither); for anything
-else, or text with hidden or control characters, the full input it sent), and the agent waits until you answer: **Allow once**, **Allow for this thread** (as its tooltip says: a command
+else, or text with hidden or control characters, the input it sent as JSON. The same holds for commands and other asks:
+when a long command or the JSON doesn't fit its box or its first 20 lines, a fade and **N more lines not shown** with
+**View all** say so, and View all opens all of it as numbered lines), and the agent waits until you answer: **Allow once**, **Allow for this thread** (as its tooltip says: a command
 allows only that exact command again, for Claude and Codex alike; any other call allows calls like it (Claude's own
 suggested rule, or the tool when it has none); while this agent runs, and after a resume it asks again), for a Codex command also
 **Allow "cargo test …" for this thread** (any one plain command starting with those words, the first two to start, by
