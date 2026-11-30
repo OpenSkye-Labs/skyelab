@@ -27,6 +27,7 @@ fn the_row_fields_round_trip_and_stay_off_the_wire_when_empty() {
         "cwd",
         "permission_mode",
         "worktree_branch",
+        "branch",
         "archived_at",
         "unread",
     ] {
@@ -36,6 +37,7 @@ fn the_row_fields_round_trip_and_stay_off_the_wire_when_empty() {
         cwd: "/src/app".into(),
         permission_mode: "plan".into(),
         worktree_branch: Some("fix".into()),
+        branch: Some("feature-b".into()),
         pr_state: Some("open".into()),
         archived_at: Some(9),
         unread: true,

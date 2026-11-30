@@ -366,5 +366,7 @@ pub(super) fn bind_page(
             "Agents ask for an account before they start"
         }),
     );
+    // No account is the default: Enter on a highlighted row would bind the folder to it (#80, as #30 in Settings).
     PageSpec::new(format!("Which account does {name} run on?"), entries)
+        .highlight(crate::palette::Highlight::Nothing)
 }

@@ -7,44 +7,17 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Task, WeakEntity, Window, div, prelude::*, px,
 };
+#[path = "palette_page.rs"]
+mod page;
 #[path = "palette_rows.rs"]
 mod rows;
+pub use page::{Highlight, PageSpec};
 pub(crate) use rows::footer;
 use rows::{back_row, row, search_field};
 
 use crate::ui::ActiveTheme as _;
 use crate::ui::{TextInput, TextInputEvent};
 use gpui::Subscription;
-
-/// A page to open: its title, fixed rows, the rows found for each query (the empty one too), the field's hint.
-#[derive(Clone)]
-pub struct PageSpec {
-    pub title: SharedString,
-    pub entries: Vec<Entry>,
-    pub search: Option<Search>,
-    pub placeholder: Option<SharedString>,
-}
-
-impl PageSpec {
-    pub fn new(title: impl Into<SharedString>, entries: Vec<Entry>) -> Self {
-        Self {
-            title: title.into(),
-            entries,
-            search: None,
-            placeholder: None,
-        }
-    }
-
-    pub fn search(mut self, search: Search) -> Self {
-        self.search = Some(search);
-        self
-    }
-
-    pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
-        self.placeholder = Some(text.into());
-        self
-    }
-}
 
 /// A submenu's items (or a [`PageSpec`]), shown instead of the root with a Back row.
 struct Page {
@@ -54,6 +27,7 @@ struct Page {
     fixed: usize,
     search: Option<Search>,
     placeholder: Option<SharedString>,
+    highlight: Highlight,
 }
 
 impl Page {
@@ -64,6 +38,7 @@ impl Page {
             entries: spec.entries,
             search: spec.search,
             placeholder: spec.placeholder,
+            highlight: spec.highlight,
         }
     }
 }
@@ -97,17 +72,6 @@ pub fn open(
     cx: &mut App,
 ) {
     open_with(entries, None, search, prev, window, cx);
-}
-
-/// Opens the palette straight on a page (T3's "New thread in…" intent); Back closes it.
-pub fn open_page(
-    title: impl Into<SharedString>,
-    entries: Vec<Entry>,
-    prev: FocusHandle,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    open_spec(PageSpec::new(title, entries), prev, window, cx);
 }
 
 /// Opens the palette straight on `spec` (the Add project page); Back from it closes.
@@ -155,6 +119,7 @@ fn open_with(
         };
         p.arrange();
         p.find_more(cx);
+        p.apply_highlight(cx);
         p
     });
     #[cfg(all(test, unix))]
@@ -228,6 +193,27 @@ impl Palette {
         };
     }
 
+    /// The shown page's opening highlight, once its rows are arranged.
+    fn apply_highlight(&mut self, cx: &mut Context<Self>) {
+        let Some(highlight) = self.page.as_ref().map(|p| p.highlight) else {
+            return;
+        };
+        let at = |i: usize| {
+            self.groups.iter().enumerate().find_map(|(section, g)| {
+                let row = g.rows.iter().position(|&r| r == i)?;
+                Some(ListIx { section, row })
+            })
+        };
+        match highlight {
+            Highlight::First => {}
+            Highlight::Nothing => self.state.update(cx, |s, cx| s.select_none(cx)),
+            Highlight::Entry(i) => match at(i) {
+                Some(ix) => self.state.update(cx, |s, cx| s.select(ix, cx)),
+                None => self.state.update(cx, |s, cx| s.select_none(cx)),
+            },
+        }
+    }
+
     fn entry_at(&self, ix: ListIx) -> Option<&Entry> {
         let i = *self.groups.get(ix.section)?.rows.get(ix.row)?;
         self.list().get(i)
@@ -281,6 +267,10 @@ impl Palette {
         self.arrange();
         self.find_more(cx);
         self.state.update(cx, |s, cx| s.select_first(cx));
+        // A query typed and deleted again: the page's own opening highlight, never its first row (#80).
+        if query.is_empty() {
+            self.apply_highlight(cx);
+        }
         cx.notify();
     }
 }
@@ -383,7 +373,9 @@ fn set_field(palette: &Entity<Palette>, query: SharedString, window: &mut Window
 /// Tab: the highlighted row's folder into the field.
 fn complete(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> bool {
     let p = palette.read(cx);
-    let ix = p.state.read(cx).selected().unwrap_or_default();
+    let Some(ix) = p.state.read(cx).selected() else {
+        return false;
+    };
     let Some(query) = p.entry_at(ix).and_then(|e| e.browse.clone()) else {
         return false;
     };

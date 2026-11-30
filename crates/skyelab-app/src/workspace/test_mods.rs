@@ -9,6 +9,10 @@ mod add_project_bind_test;
 #[cfg(all(test, unix, debug_assertions))]
 mod add_project_clone_test;
 #[cfg(all(test, unix))]
+mod add_project_account_pick_test;
+#[cfg(all(test, unix))]
+mod add_project_query_clear_test;
+#[cfg(all(test, unix))]
 mod add_project_keys_test;
 #[cfg(all(test, unix))]
 mod add_project_new_test;
@@ -325,6 +329,11 @@ mod worktree_review_test;
 mod worktree_thread_test;
 #[cfg(all(test, unix))]
 mod new_thread_no_finder_test;
+#[cfg(all(test, unix))]
+mod new_thread_project_test;
+// Unix: the fake agent is a shell script.
+#[cfg(all(test, unix))]
+mod thread_branch_label_test;
 #[cfg(all(test, unix))]
 mod onboarding_agents_test;
 #[cfg(all(test, unix))]

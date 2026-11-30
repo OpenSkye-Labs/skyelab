@@ -129,8 +129,10 @@ impl Workspace {
                 "skyelab::ToggleArchivedThreads" => entry.checked = Some(self.show_archived),
                 _ => {}
             }
-            // T3's "New thread in **project**".
-            if let (Some(p), "skyelab::NewThread") = (&self.project, name) {
+            // T3's "New thread in **project**", only when New thread starts there without asking (#80).
+            let target = self.new_thread_target();
+            let target = target.and_then(|id| self.projects.iter().find(|p| p.id == id));
+            if let (Some(p), "skyelab::NewThread") = (target, name) {
                 let title = format!("New thread in {}", p.name);
                 entry = entry
                     .bold(title.len() - p.name.len()..title.len())
@@ -166,7 +168,10 @@ impl Workspace {
         } else {
             if !self.projects.is_empty() {
                 let items = self.new_thread_in_entries();
-                out.push(submenu("New thread in…", SkyeIcon::NewThread, items));
+                // Opened, the page highlights as New thread's own picker does; the items stay searchable from the root.
+                let page = palette::PageSpec::new("New thread in…", items.clone())
+                    .highlight(self.new_thread_highlight(cx));
+                out.push(submenu("New thread in…", SkyeIcon::NewThread, items).page(page));
             }
             out.extend(self.projects.iter().map(|p| {
                 let label = format!("Switch to project: {}", p.name);

@@ -98,14 +98,13 @@ impl Workspace {
                 match loaded {
                     Ok(threads) => {
                         crate::debug_mode::launch_milestone("threads listed");
-                        // The shell carries each thread's last reply: only the branches are read again.
+                        // The shell carries each thread's last reply and its recorded branch.
                         this.previews.replies = threads
                             .iter()
                             .filter_map(|t| Some((t.id, t.preview.clone()?)))
                             .collect();
                         this.threads = threads.iter().map(skyelab_env::store_thread).collect();
                         this.rerun_search(cx);
-                        this.load_previews(false, cx);
                         this.poll_prs(true, cx); // whichever page shows
                     }
                     Err(e) => this.store_error = Some(format!("{e:#}").into()),
@@ -125,17 +124,32 @@ impl Workspace {
         if self.is_remote() {
             return; // `project` is still the last local one: an agent would start here, not on the shown machine
         }
-        // T3's rule: the one project the list is narrowed to, else the only project, else ask which.
-        let target = match (self.scope.as_slice(), self.projects.as_slice()) {
-            ([id], _) => Some(*id),
-            (_, [only]) => Some(only.id),
-            _ => None,
-        };
-        match target {
+        match self.new_thread_target() {
             Some(id) => self.new_thread_in(&NewThreadIn { id }, window, cx),
             None if self.projects.is_empty() => self.pick_project(&AddProject, window, cx),
             None => self.pick_new_thread_project(window, cx),
         }
+    }
+
+    /// T3's rule: the one project the list is narrowed to, else the only project; `None`: ask which.
+    pub(super) fn new_thread_target(&self) -> Option<i64> {
+        match (self.scope.as_slice(), self.projects.as_slice()) {
+            ([id], _) => Some(*id),
+            (_, [only]) => Some(only.id),
+            _ => None,
+        }
+    }
+
+    /// The project picker's opening row: the project of the thread or draft on screen, else none, since the first
+    /// row would be another project's account (#80).
+    pub(super) fn new_thread_highlight(&self, cx: &gpui::App) -> crate::palette::Highlight {
+        let shown = self.launch_thread(cx).map(|v| v.read(cx).project_id);
+        shown
+            .and_then(|id| self.projects.iter().position(|p| p.id == id))
+            .map_or(
+                crate::palette::Highlight::Nothing,
+                crate::palette::Highlight::Entry,
+            )
     }
 
     /// The palette as a project picker: "New thread in: <project>" for each one, then Add project….
@@ -153,7 +167,9 @@ impl Workspace {
             .subtitle("Add a folder, create a project or clone one")
             .page(self.add_project_page(cx)),
         );
-        crate::palette::open_page("New thread in", entries, prev, window, cx);
+        let spec = crate::palette::PageSpec::new("New thread in", entries)
+            .highlight(self.new_thread_highlight(cx));
+        crate::palette::open_spec(spec, prev, window, cx);
     }
 
     /// A new thread in project `id`. Its folder's bound account is resolved when the thread starts, never defaulted.
@@ -278,6 +294,7 @@ impl Workspace {
             |this, view, e: &ThreadViewEvent, window, cx| match e {
                 ThreadViewEvent::Started(thread) => {
                     this.thread_started(thread, cx);
+                    this.record_branch(view, cx);
                     this.retitle_changes(view, cx);
                     // A draft just got its row, so the saved page can name it now.
                     if this.current_thread().as_ref() == Some(view) {
@@ -289,12 +306,17 @@ impl Workspace {
                 ThreadViewEvent::TurnDone => {
                     this.refresh_changes(view, cx);
                     this.refresh_details(cx);
-                    this.load_previews(true, cx);
+                    this.load_replies(cx);
+                    this.record_branch(view, cx);
                     if view.read(cx).owned_by(window) {
                         this.turn_done(view, window, cx);
                     }
                 }
-                ThreadViewEvent::FilesChanged => this.refresh_changes(view, cx),
+                // A checkpoint or this thread's own branch switch: the row names the branch it is on now.
+                ThreadViewEvent::FilesChanged => {
+                    this.refresh_changes(view, cx);
+                    this.record_branch(view, cx);
+                }
                 ThreadViewEvent::Retitled(title) => {
                     this.retitle_changes(view, cx);
                     if let Some(id) = view.read(cx).thread.as_ref().map(|t| t.id) {

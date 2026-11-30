@@ -301,6 +301,8 @@ pub struct Workspace {
     side_chats: Vec<Entity<side_chat::SideChatPanel>>,
     /// Each open thread view's subscriptions and the row state the sidebar last drew; dropped in `close_thread`.
     thread_subs: std::collections::HashMap<gpui::EntityId, thread_rows::ThreadSubs>,
+    /// Each thread's latest branch read (`record_branch`); a newer one replaces (cancels) the older.
+    branch_reads: std::collections::HashMap<i64, gpui::Task<()>>,
     /// One-shot waits on a thread view, by key; each removes itself once it fires, or goes when its view closes.
     waiters: std::collections::HashMap<usize, (gpui::EntityId, Subscription)>,
     next_waiter: usize,
@@ -506,6 +508,7 @@ impl Workspace {
             pr_diffs: Vec::new(),
             side_chats: Vec::new(),
             thread_subs: Default::default(),
+            branch_reads: Default::default(),
             waiters: Default::default(),
             next_waiter: 0,
             _load: None,
