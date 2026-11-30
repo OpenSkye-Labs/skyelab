@@ -182,6 +182,9 @@ fn a_big_write_asks_with_its_first_lines_and_view_all(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_edit_asks_with_its_diff(cx: &mut TestAppContext) {
     let (_one, cx, _) = docked_diff("permit edit", cx);
+    // The cut redraws on the next frame after it measures: read the card as it is then.
+    cx.update(|window, cx| window.simulate_next_frame(cx));
+    cx.run_until_parked();
     assert!(
         cx.debug_bounds("approval-view-all").is_none(),
         "a short edit shows whole"
