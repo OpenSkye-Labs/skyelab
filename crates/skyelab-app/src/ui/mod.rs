@@ -11,7 +11,7 @@ pub mod themes {
     use skyelab_ui::theme_load::parse_color;
     pub use skyelab_ui::themes::*;
 
-    /// The family's terminal colors: each theme's `terminal.ansi`, 16 hex colors (gpui-component ignores the key).
+    /// The family's terminal colors: each theme's `terminal.ansi`, 16 hex colors (the old kit ignores the key).
     pub fn ansi(f: &Family) -> Option<skyelab_terminal::AnsiColors> {
         let file: serde_json::Value = serde_json::from_str(f.json).ok()?;
         let theme = |mode: &str| -> Option<[Hsla; 16]> {
@@ -52,7 +52,6 @@ pub mod test_support {
 
     pub fn setup(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            gpui_component::init(cx);
             super::install_theme(cx).expect("the bundled themes parse");
             super::bind_keys(cx);
         });

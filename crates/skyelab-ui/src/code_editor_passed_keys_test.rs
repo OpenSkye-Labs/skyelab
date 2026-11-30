@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-1, criterion 4: the keys our code editor leaves to the view around it are the ones
-//! gpui-component's code editor left, editable and read-only. The file preview hangs find (mod+F), save (mod+S),
+//! the old kit's code editor left, editable and read-only. The file preview hangs find (mod+F), save (mod+S),
 //! leaving editing (Esc) and the tab's close on them, so one the editor kept would silently stop working.
 
 use super::code_editor_harness::{Engine, Spec, cmd, open, passed, watch};

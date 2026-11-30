@@ -107,7 +107,7 @@ fn ours(view: &Entity<Host>, vcx: &mut VisualTestContext, editable: bool) -> See
 }
 
 /// The reading theirs would give for `all` (primary first) over `text`: Copy joins the selected texts in text order
-/// (`gpui-base input/base/state.rs:3337`), typing first merges overlapping and touching selections (`cursor.rs:205`)
+/// (`the old kit input/base/state.rs:3337`), typing first merges overlapping and touching selections (`cursor.rs:205`)
 /// and replaces each.
 pub(super) fn reading_of(text: &str, all: &[(usize, usize)], editable: bool) -> Reading {
     let mut ranges: Vec<(usize, usize)> = all.iter().map(|&(a, h)| (a.min(h), a.max(h))).collect();

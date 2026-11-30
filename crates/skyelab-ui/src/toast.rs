@@ -1,5 +1,5 @@
 //! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and leaves at
-//! once. gpui-component's notifications slide 96 px over 400 ms with fixed timings, so SkyeLab keeps its own layer;
+//! once. the old kit's notifications slide 96 px over 400 ms with fixed timings, so SkyeLab keeps its own layer;
 //! clippy bans theirs. The stack sits top right under the header, as in T3, newest on top; a toast hides after
 //! [`AUTOHIDE`] unless it has an action or the pointer is on it. [`push_system`] is the OS notification for a window
 //! that isn't in front (no in-app toast).
@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-/// How long a toast without an action stays (gpui-component's was 5 s too).
+/// How long a toast without an action stays (the old kit's was 5 s too).
 pub const AUTOHIDE: Duration = Duration::from_secs(5);
 /// T3's toast width (`max-w-90`).
 const WIDTH: f32 = 360.;
@@ -209,7 +209,7 @@ impl Render for ToastList {
                     ("toast-in", id),
                     Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
                     // GPUI paints a shadow under the card with no group compositing, so a half-faded card shows
-                    // it through: the shadow follows the cube of the fade (gpui-component does the same).
+                    // it through: the shadow follows the cube of the fade (the old kit does the same).
                     move |el, t| {
                         el.opacity(t)
                             .shadow(motion::overlay_shadow(t * t * t, dark))
@@ -368,7 +368,7 @@ pub fn layer(window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
         .get(&window.window_handle().window_id())?
         .clone();
     Some(
-        // Above dialogs (gpui-component's are 10 + their index), as its toasts were.
+        // Above dialogs (the old kit's are 10 + their index), as its toasts were.
         deferred(
             div()
                 .absolute()
@@ -447,8 +447,7 @@ pub fn push_system(window: &mut Window, toast: Toast, cx: &mut App) {
     });
 }
 
-/// Answers clicks on our OS notifications. GPUI keeps one handler, the last registered: call it after
-/// gpui-component's init (`ui::init` does).
+/// Answers clicks on our OS notifications. GPUI keeps one handler, the last registered (`ui::init` registers it).
 pub fn init_system(cx: &mut App) {
     cx.on_system_notification_response(on_system_click);
 }

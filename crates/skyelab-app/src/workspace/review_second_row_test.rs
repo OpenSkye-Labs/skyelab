@@ -22,7 +22,6 @@ fn send(view: &Entity<ThreadView>, text: &'static str, cx: &mut VisualTestContex
 fn sending_after_stop_keeps_one_thread_row(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);
@@ -85,7 +84,6 @@ fn bound_view(
 ) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

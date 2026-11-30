@@ -35,7 +35,6 @@ pub(super) fn view_with(
 ) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

@@ -37,7 +37,6 @@ fn every_section_is_in_the_nav_once() {
 #[gpui::test]
 fn slash_focuses_search_but_types_in_a_field(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let (view, cx) = cx.add_window_view(|window, cx| {

@@ -233,7 +233,7 @@ impl Element for TextElement {
         let selected = input.buffer.range();
         let shows_selection = focus.is_focused(window) || input.menu.is_some();
         if active && shows_selection && !selected.is_empty() && input.buffer.marked().is_none() {
-            // A path, as gpui-component's text areas fill theirs: a quad rounds its edges differently.
+            // A path, as the old kit's text areas fill theirs: a quad rounds its edges differently.
             let b = layout.range_bounds(&selected);
             let mut path = PathBuilder::fill();
             path.move_to(b.origin);

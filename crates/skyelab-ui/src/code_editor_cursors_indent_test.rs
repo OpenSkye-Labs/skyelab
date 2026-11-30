@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2b-2, criterion 4: Tab, Shift-Tab and the block keys with several cursors, as gpui-component's
+//! Own UI kit, stage 6d-2b-2, criterion 4: Tab, Shift-Tab and the block keys with several cursors, as the old kit's
 //! code editor: carets alone indent at each caret and outdent each line once; any selection, or the block keys, make
 //! it whole lines over every selection's lines; nothing is merged after.
 

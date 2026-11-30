@@ -1,5 +1,5 @@
 //! Own UI kit, stage 4a (.agent/plans/2026-11-28-own-ui-kit-small-pieces.md), criteria 3 to 5: our spinner, copy
-//! button and status bar take the room gpui-component's took (frozen in stage 8j-1, `tests/frozen/`), and behave as
+//! button and status bar take the room the old kit's took (frozen in stage 8j-1, `tests/frozen/`), and behave as
 //! theirs did.
 
 use super::themes::{self, FAMILIES};
@@ -35,7 +35,7 @@ impl Render for Cases {
     }
 }
 
-/// Each case's size must be the one gpui-component's twin took (frozen in stage 8j-1, `tests/frozen/`).
+/// Each case's size must be the one the old kit's twin took (frozen in stage 8j-1, `tests/frozen/`).
 fn same_bounds(cx: &mut TestAppContext, cases: fn() -> Vec<(&'static str, AnyElement)>) {
     super::button_test::setup(cx);
     let (_, cx) = cx.add_window_view(|_, _| Cases(cases));
@@ -50,7 +50,7 @@ fn same_bounds(cx: &mut TestAppContext, cases: fn() -> Vec<(&'static str, AnyEle
     record.finish();
 }
 
-/// As gpui-component's spinner was sized: `with_size` 12, 14, 16 and `xsmall`.
+/// As the old kit's spinner was sized: `with_size` 12, 14, 16 and `xsmall`.
 fn spinners() -> Vec<(&'static str, AnyElement)> {
     let mut cases: Vec<_> = [12., 14., 16.]
         .into_iter()
@@ -70,7 +70,7 @@ fn our_spinner_takes_the_same_room(cx: &mut TestAppContext) {
 
 #[test]
 fn our_spinner_glyph_is_the_one_it_drew_before() {
-    // FNV-1a of gpui-kit-assets' glyphs, which ours equal byte for byte: stable across Rust versions.
+    // FNV-1a of the old kit's assets' glyphs, which ours equal byte for byte: stable across Rust versions.
     let fnv = |bytes: &[u8]| {
         let h = bytes.iter().fold(0xcbf29ce484222325_u64, |h, b| {
             (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
@@ -341,7 +341,6 @@ fn our_status_bar_places_each_region_alike(cx: &mut TestAppContext) {
 #[gpui::test]
 fn our_status_bar_colors_come_from_the_same_keys(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
     });
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));

@@ -23,7 +23,6 @@ pub(super) fn sharing_workspace(
 ) -> (Fixture, &mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         workspace::init(cx);

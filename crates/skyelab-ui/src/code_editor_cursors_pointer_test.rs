@@ -1,6 +1,6 @@
 //! Own UI kit, stage 6d-2b-1, criterion 13: while Alt is held the pointer over a code editor is a crosshair (Alt-click
-//! adds a cursor there), redrawn as the modifiers change, as gpui-component's multi-line inputs do
-//! (`gpui-base input/base/state.rs:5609-5618`); GPUI keeps the window's cursor style crate-private, so the test reads
+//! adds a cursor there), redrawn as the modifiers change, as the old kit's multi-line inputs do
+//! (`the old kit input/base/state.rs:5609-5618`); GPUI keeps the window's cursor style crate-private, so the test reads
 //! the style our element last chose.
 
 use super::code_editor_harness::{Engine, Spec, ours};

@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-2, criterion 7: an edit at several cursors opens the folds each cursor's edit touches and
-//! moves the others, as gpui-component's code editor (compared by every watched line's drawn top), and undo too.
+//! moves the others, as the old kit's code editor (compared by every watched line's drawn top), and undo too.
 
 use super::code_editor_cursor_steps::{Act, add_key, step};
 use super::code_editor_cursors;

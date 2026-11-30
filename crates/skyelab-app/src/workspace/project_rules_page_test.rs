@@ -14,7 +14,6 @@ fn rule(tool: &str, kind: Kind, pattern: &str) -> Rule {
 
 #[gpui::test]
 fn lists_edits_and_removes_the_accounts_rules(cx: &mut TestAppContext) {
-    cx.update(gpui_component::init);
     let store = Store::open_in_memory().expect("store");
     let dir = Path::new("/w/proj");
     let p = store.create_project("proj", dir).expect("project");

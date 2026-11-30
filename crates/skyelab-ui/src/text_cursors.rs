@@ -1,5 +1,5 @@
 //! A code editor's extra selections, beside the buffer's own (the primary): each with the column a vertical move
-//! keeps, merged when they meet by gpui-component's rule. No GPUI types.
+//! keeps, merged when they meet by the old kit's rule. No GPUI types.
 
 use super::text_edit::Buffer;
 use std::ops::Range;
@@ -39,7 +39,7 @@ impl Sel {
     }
 }
 
-/// Joins overlapping and touching selections; `all[0]` is the primary and stays first. As gpui-base's
+/// Joins overlapping and touching selections; `all[0]` is the primary and stays first. As the old kit's
 /// `Selections::merge_overlapping` (`input/base/cursor.rs:205`): sorted by start, a join keeps the earlier one's
 /// direction unless the primary joins it, a join that changes a range drops its column, and the primary is then
 /// swapped back to the front.

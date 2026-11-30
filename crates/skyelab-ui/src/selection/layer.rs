@@ -125,7 +125,7 @@ fn listen(state: &Entity<State>, window: &mut Window) {
             window.refresh();
         }
     });
-    // A scroll under a held drag moves its end to the pointer, reading the rows the last frame drew (gpui-base's rule).
+    // A scroll under a held drag moves its end to the pointer, reading the rows the last frame drew (the old kit's rule).
     let scrolled = state.downgrade();
     window.on_mouse_event(move |_: &ScrollEvent, phase, window, cx| {
         let Some(state) = scrolled.upgrade() else {

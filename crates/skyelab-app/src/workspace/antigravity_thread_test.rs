@@ -20,7 +20,6 @@ fn fake_antigravity() -> PathBuf {
 fn antigravity_thread_streams_lists_models_and_hands_off(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

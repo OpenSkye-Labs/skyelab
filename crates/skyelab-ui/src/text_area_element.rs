@@ -313,7 +313,7 @@ impl Element for TextAreaElement {
                 caret: None,
                 line_break: line_height / 4.,
             };
-            // The scrollbar covers the padded box, as gpui-base's did: the padding above, below and to the right.
+            // The scrollbar covers the padded box, as the old kit's did: the padding above, below and to the right.
             let (pad_x, pad_y) = super::text_input::area_padding(input.frame.size);
             let viewport = Bounds::new(
                 point(bounds.left(), bounds.top() - pad_y),

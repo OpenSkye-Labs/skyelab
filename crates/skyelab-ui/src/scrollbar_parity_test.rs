@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8e, criterion 2: our scrollbar on a list at the app's rem runs a walk; after every step the
-//! motion settles and the painted quads and the list offset must be what gpui-base's produced on the same walk
+//! motion settles and the painted quads and the list offset must be what the old kit's produced on the same walk
 //! (frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::ScrollbarMode;
@@ -159,7 +159,7 @@ impl Rig<'_> {
         self.vcx.run_until_parked();
     }
 
-    /// The top of the thumb's track-wide hit area at the list's current offset (gpui-base's geometry, inset 4 px).
+    /// The top of the thumb's track-wide hit area at the list's current offset (the old kit's geometry, inset 4 px).
     fn thumb_top(&self) -> Pixels {
         let content = ROW * self.rows as f32;
         let length = (SIDE / content * SIDE).clamp(48., SIDE);

@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2a (.agent/plans/2026-11-29-own-ui-kit-pairs-folding-6d2a.md): runs the same steps in our
-//! code editor and in gpui-component's (the harness draws both alike) and reads back the value, the selection and
+//! code editor and in the old kit's (the harness draws both alike) and reads back the value, the selection and
 //! where lines are drawn, for the pair and fold parity tests.
 
 use super::code_editor_harness::{

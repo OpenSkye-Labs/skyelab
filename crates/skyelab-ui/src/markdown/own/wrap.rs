@@ -363,7 +363,7 @@ fn hanging_len(items: &Items, ix: usize, end: usize) -> usize {
 
 /// `at` moved up to the next character start of the text it falls in. A break the wrapper finds after a line that
 /// started inside a measured chip (a chip whose text starts with a hanging mark) is off by that many bytes; where
-/// that lands inside a character the engine panics (gpui-base 0.11 inline_flow.rs:1647), ours breaks after it.
+/// that lands inside a character the engine panics (the old kit 0.11 inline_flow.rs:1647), ours breaks after it.
 fn on_char(items: &Items, at: usize) -> usize {
     match items.over(&(at..at + 1)).next() {
         Some((_, Item::Text(t), item)) => {

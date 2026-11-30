@@ -24,7 +24,6 @@ fn drawn(vcx: &mut VisualTestContext) -> (usize, usize) {
 
 fn wrapped_at_the_end(cx: &mut TestAppContext) -> (&mut VisualTestContext, (usize, usize)) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);

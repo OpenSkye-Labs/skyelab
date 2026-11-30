@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-2, criterion 3: Enter with several cursors puts a line break and that cursor's own indent
-//! at each, as gpui-component's code editor does (a level more after an opener, less before a closer Python dedents),
+//! at each, as the old kit's code editor does (a level more after an opener, less before a closer Python dedents),
 //! and never splits a bracket pair onto three lines.
 
 use super::code_editor_cursor_steps::{carets, click, keys, step};

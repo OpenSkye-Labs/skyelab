@@ -164,8 +164,8 @@ pub(super) fn hold_past_top(cx: &mut VisualTestContext, ticks: usize) -> (Option
     (held.first().copied(), held.last().copied(), whole)
 }
 
-/// Ours alone: in a test window gpui-base's drag selection doesn't survive its list scrolling under it, so it can't
-/// be compared here; both follow gpui-base's rule that a selection whose end leaves the window clears.
+/// Ours alone: in a test window the old kit's drag selection doesn't survive its list scrolling under it, so it can't
+/// be compared here; both follow the old kit's rule that a selection whose end leaves the window clears.
 #[gpui::test]
 fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
     let still = {
@@ -185,7 +185,7 @@ fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
     assert!(top < top_still, "held past the top, it scrolled to earlier replies: {still:?} then {held:?}");
 }
 
-/// Held until the reply it started in scrolls out of view, the selection clears (gpui-base clears a selection whose
+/// Held until the reply it started in scrolls out of view, the selection clears (the old kit clears a selection whose
 /// endpoint's text departs), so the copy holds nothing.
 #[gpui::test]
 fn a_drag_held_until_its_start_scrolls_away_clears(cx: &mut TestAppContext) {

@@ -1,6 +1,6 @@
 //! Places a popup's `anchor` corner at `corner` (relative to where this element is laid out: right below the trigger), flipped to the other
 //! side when it would leave the window and kept `margin` inside it. The final offset is rounded to whole points, as
-//! gpui-base's positioner did, so popups land on the same pixels they always have.
+//! the old kit's positioner did, so popups land on the same pixels they always have.
 
 use gpui::{
     Anchor, AnyElement, App, Axis, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
@@ -75,7 +75,7 @@ impl Element for PopupPlace {
         cx: &mut App,
     ) -> (LayoutId, LayoutId) {
         let child = self.child.request_layout(window, cx);
-        // No insets: like gpui-base's positioner, it sits where it would flow, just below the trigger.
+        // No insets: like the old kit's positioner, it sits where it would flow, just below the trigger.
         let style = Style {
             position: Position::Absolute,
             ..Style::default()

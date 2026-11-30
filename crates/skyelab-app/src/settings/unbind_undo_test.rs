@@ -61,7 +61,6 @@ fn press(name: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn remove_binding_offers_undo_that_restores_the_same_binding(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");
@@ -114,7 +113,6 @@ fn remove_binding_offers_undo_that_restores_the_same_binding(cx: &mut TestAppCon
 #[gpui::test]
 fn undo_keeps_a_stale_binding_stale_and_refuses_a_removed_account(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

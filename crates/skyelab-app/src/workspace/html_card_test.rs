@@ -45,7 +45,6 @@ fn only_a_finished_successful_skyelab_render_is_a_card() {
 #[test]
 fn the_page_theme_has_t3s_variables_for_both_modes() {
     gpui::TestAppContext::single().update(|cx| {
-        gpui_component::init(cx);
         for dark in [false, true] {
             let theme = super::page_theme(dark, cx);
             assert_eq!(theme.dark, dark);
@@ -119,7 +118,6 @@ fn html_width_changes_target_width_and_snapshot_cache_key(cx: &mut gpui::TestApp
         }
     }
 
-    cx.update(gpui_component::init);
     let (_, cx) = cx.add_window_view(|_, _| Blank);
     cx.simulate_resize(size(px(1200.), px(700.)));
     cx.run_until_parked();

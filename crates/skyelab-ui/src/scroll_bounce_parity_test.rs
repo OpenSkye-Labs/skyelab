@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8e, criterion 4: our scroll bounce runs wheel scripts on the executor's clock, and every frame
-//! must be what gpui-base's `ScrollBounce` drew for the same script (frozen in stage 8j-1, `tests/frozen/`, per OS:
+//! must be what the old kit's `ScrollBounce` drew for the same script (frozen in stage 8j-1, `tests/frozen/`, per OS:
 //! the bounce is on only on macOS).
 
 use gpui::{

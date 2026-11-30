@@ -1,6 +1,6 @@
-//! Test only: gpui-base 0.11.0's scrollbar motion, frozen before stage 8e removed it (src/scrollbar.rs 32-636,
+//! Test only: the old kit 0.11.0's scrollbar motion, frozen before stage 8e removed it (src/scrollbar.rs 32-636,
 //! 1357-1423, 1507-1544, 1805-1937), with `Instant::now()` turned into a `now` argument so a test clock can drive it,
-//! and gpui-component 0.11.0's motion tokens (theme/mod.rs 81-88, 131-143). The bodies are theirs, line for line.
+//! and the old kit 0.11.0's motion tokens (theme/mod.rs 81-88, 131-143). The bodies are theirs, line for line.
 
 use gpui::{Pixels, px};
 use std::time::{Duration, Instant};
@@ -44,7 +44,7 @@ enum Entrance {
 }
 
 fn entrance_for(mode: RefMode, thumb_hovered: bool) -> Entrance {
-    // gpui-component: Fade, and SlideAndFade for the thumb in Hover mode.
+    // the old kit: Fade, and SlideAndFade for the thumb in Hover mode.
     if mode.is_hover() && thumb_hovered {
         Entrance::SlideAndFade
     } else {
@@ -346,7 +346,7 @@ impl RefBar {
         painted
     }
 
-    /// Whether the idle timer fired by `now`: gpui-base redraws then, so a correct bar must draw too.
+    /// Whether the idle timer fired by `now`: the old kit redraws then, so a correct bar must draw too.
     pub fn timer_fires(&mut self, now: Instant) -> bool {
         let fired = self.idle_timer.is_some_and(|at| at <= now);
         if fired {

@@ -15,7 +15,7 @@ fn record() -> crate::test_support::frozen::Record {
 }
 
 #[test]
-fn our_default_code_colors_are_gpui_components() {
+fn our_default_code_colors_are_the_old_kits() {
     let mut record = record();
     for dark in [false, true] {
         let ours = HighlightTheme::default(dark);
@@ -48,7 +48,7 @@ fn cases() -> Vec<Case> {
 
 /// What the old kit painted for each block (its names resolved by its theme, gaps in the default style) is frozen.
 #[test]
-fn code_blocks_get_gpui_components_colors_in_every_language() {
+fn code_blocks_get_the_old_kits_colors_in_every_language() {
     let cases = cases();
     assert!(cases.len() >= 20, "the fixture covers the common languages");
     let mut record = record();
@@ -79,7 +79,7 @@ fn unknown_and_plain_languages_stay_uncolored() {
 
 /// A theme file's `highlight` loads, or is refused, as the old kit's own reading of it did.
 #[test]
-fn highlight_objects_load_where_gpui_component_s_do() {
+fn highlight_objects_load_where_the_old_kit_s_do() {
     use serde_json::json;
     let cases = [
         json!({"syntax": {"comment": {"color": "#ff0000"}, "comment.doc": null}}),

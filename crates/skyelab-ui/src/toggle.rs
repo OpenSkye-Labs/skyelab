@@ -2,7 +2,7 @@
 //! when on; a 16 px checkbox, radius 4, primary fill with a check when on. Stateless: the caller owns the value and
 //! gets the flipped one in `on_click`.
 //!
-//! The row is gpui-base's headless button, so it is a tab stop that Space and Enter flip, and a disabled one swallows
+//! The row is the old kit's headless button, so it is a tab stop that Space and Enter flip, and a disabled one swallows
 //! the press. An enabled one's click still bubbles: a row that is itself clickable takes the handler, and the control
 //! inside it is only its picture (docs/gpui/elements.md).
 

@@ -8,7 +8,6 @@ use gpui::{AppContext as _, ClipboardItem, Modifiers, MouseButton, TestAppContex
 #[gpui::test]
 fn a_drag_takes_the_character_it_crossed_the_middle_of(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);

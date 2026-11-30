@@ -7,7 +7,6 @@ use skyelab_core::{Account, Binding};
 #[gpui::test]
 fn a_broken_accounts_file_launches_nothing_under_the_old_binding(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

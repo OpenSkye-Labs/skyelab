@@ -110,7 +110,7 @@ const fn go_forward_key(mac: bool) -> &'static str {
     if mac { "cmd-]" } else { "alt-right" }
 }
 
-/// The workspace's keys inside a text field, on macOS (`mac`) or elsewhere: `Input` is gpui-component's text areas.
+/// The workspace's keys inside a text field, on macOS (`mac`) or elsewhere: `Input` is the old kit's text areas.
 pub(crate) fn field_bindings(mac: bool) -> Vec<KeyBinding> {
     let fields = ["Input", crate::ui::text_input_keys::KEY_CONTEXT].map(Some);
     fields

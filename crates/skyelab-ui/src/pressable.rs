@@ -157,7 +157,7 @@ impl RenderOnce for Pressable {
             .when_some(self.active, |el, s| el.active(|_| pointer(s)))
             .children(self.children);
         el.style().refine(&self.style);
-        // Registered for test snapshots (gpui-base's until 8b) around the disabled mark, so the snapshot sees it.
+        // Registered for test snapshots (the old kit's until 8b) around the disabled mark, so the snapshot sees it.
         super::a11y_disabled::a11y_disabled(el, disabled)
             .test_support()
             .when(!disabled || focus.is_focused(window), |el| {

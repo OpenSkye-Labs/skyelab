@@ -260,7 +260,7 @@ impl TextInput {
 
     pub fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let len = self.buffer.text().len();
-        // The code editor keeps a backward selection backward, as gpui-base's `set_selection` keeps its direction.
+        // The code editor keeps a backward selection backward, as the old kit's `set_selection` keeps its direction.
         match self.is_code() && self.buffer.head() < self.buffer.anchor() {
             true => self.buffer.select(len, 0),
             false => self.buffer.select(0, len),
@@ -507,7 +507,7 @@ impl Render for TextInput {
     }
 }
 
-/// A text area's (sides, top and bottom) padding inside its frame, per size, as gpui-component's textarea had.
+/// A text area's (sides, top and bottom) padding inside its frame, per size, as the old kit's textarea had.
 pub(super) fn area_padding(size: Size) -> (Pixels, Pixels) {
     match size {
         Size::Xs => (px(4.), px(0.)),

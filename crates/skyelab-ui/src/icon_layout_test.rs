@@ -9,7 +9,7 @@ fn ours() -> Icon {
     Icon::new(SkyeIcon::Check)
 }
 
-/// Each case as gpui-component's `Icon` was sized (`xsmall`, `small`, `with_size`), in ours.
+/// Each case as the old kit's `Icon` was sized (`xsmall`, `small`, `with_size`), in ours.
 fn cases() -> Vec<(&'static str, AnyElement)> {
     vec![
         ("default", ours().into_any_element()),
@@ -69,7 +69,7 @@ impl Render for Pairs {
 }
 
 #[gpui::test]
-fn our_icon_takes_the_same_bounds_as_gpui_components(cx: &mut TestAppContext) {
+fn our_icon_takes_the_same_bounds_as_the_old_kits(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
     let (_view, cx) = cx.add_window_view(|_, _| Pairs);
     cx.run_until_parked();
@@ -90,7 +90,7 @@ fn our_icon_takes_the_same_bounds_as_gpui_components(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn h_flex_and_v_flex_match_gpui_components() {
+fn h_flex_and_v_flex_match_the_old_kits() {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     record.check("h_flex", format!("{:?}", h_flex().style()));
     record.check("v_flex", format!("{:?}", v_flex().style()));

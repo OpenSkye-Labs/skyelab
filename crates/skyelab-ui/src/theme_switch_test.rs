@@ -31,7 +31,6 @@ fn pick(theme: &str, mode: ColorMode) -> AppearanceSettings {
 #[gpui::test]
 fn a_view_draws_again_in_the_new_theme(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
         themes::set(pick("skye", ColorMode::Light), cx).detach();
     });
@@ -62,11 +61,10 @@ fn a_view_draws_again_in_the_new_theme(cx: &mut TestAppContext) {
     );
 }
 
-/// Mode System: when the window's appearance turns dark, ours turns dark with gpui-component's, on the same canvas.
+/// Mode System: when the window's appearance turns dark, ours turns dark with the old kit's, on the same canvas.
 #[gpui::test]
 fn system_mode_follows_the_window_appearance(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
         themes::set(pick("skye", ColorMode::System), cx).detach();
     });
@@ -85,17 +83,7 @@ fn system_mode_follows_the_window_appearance(cx: &mut TestAppContext) {
         vcx.run_until_parked();
         vcx.update(|_, cx| {
             let ours = super::theme::Theme::global(cx);
-            let theirs = gpui_component::Theme::global(cx);
             assert_eq!(ours.is_dark(), dark, "ours follows {appearance:?}");
-            assert_eq!(
-                theirs.is_dark(),
-                dark,
-                "gpui-component follows {appearance:?}"
-            );
-            assert_eq!(
-                ours.background, theirs.background,
-                "{appearance:?}: one canvas"
-            );
         });
         let ours = vcx.update(|_, cx| super::theme::Theme::global(cx).background);
         assert_eq!(

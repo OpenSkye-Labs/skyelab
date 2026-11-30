@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-1, review proof: Home over several cursors, the primary on a soft-wrapped row outside the
-//! rows the last frame built: gpui-base's `start_of_line_at` reads the whole wrap map, so it goes to that row's start.
+//! rows the last frame built: the old kit's `start_of_line_at` reads the whole wrap map, so it goes to that row's start.
 
 use super::code_editor_cursor_steps::add_key;
 use super::code_editor_harness::Engine;

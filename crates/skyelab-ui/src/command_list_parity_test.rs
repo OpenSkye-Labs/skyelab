@@ -1,5 +1,5 @@
 //! Own UI kit, stage 4b (.agent/plans/2026-11-29-own-ui-kit-command-list.md), criterion 1: our command list takes the
-//! room gpui-component's `Command` took with the same content at the app's 14 px rem (frozen in stage 8j-1,
+//! room the old kit's `Command` took with the same content at the app's 14 px rem (frozen in stage 8j-1,
 //! `tests/frozen/`).
 
 use super::TextInput;
@@ -286,7 +286,7 @@ fn the_search_field_glyph_is_the_one_it_drew_before() {
         .load(&super::SkyeIcon::SearchField.path())
         .expect("load")
         .expect("embedded");
-    // FNV-1a of gpui-kit-assets' `icons/search.svg`, which ours equals byte for byte: stable across Rust versions.
+    // FNV-1a of the old kit's assets' `icons/search.svg`, which ours equals byte for byte: stable across Rust versions.
     let fnv = ours.iter().fold(0xcbf29ce484222325_u64, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
     });

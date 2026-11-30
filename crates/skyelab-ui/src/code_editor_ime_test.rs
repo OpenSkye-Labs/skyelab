@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-1, criterion 9: the platform's input method works in our code editor as in gpui-component's,
+//! Own UI kit, stage 6d-1, criterion 9: the platform's input method works in our code editor as in the old kit's,
 //! far down a long file where only the rows around the view are built: the marked text, the value after the commit,
 //! and the box the candidate window is placed at are theirs (to half a pixel).
 

@@ -1,4 +1,4 @@
-//! A Switch and a Checkbox are tab stops that Space flips, as gpui-component's were.
+//! A Switch and a Checkbox are tab stops that Space flips, as the old kit's were.
 
 use super::{Checkbox, Switch};
 use gpui::{

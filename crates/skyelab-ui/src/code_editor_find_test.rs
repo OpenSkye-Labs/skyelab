@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-1, criterion 5: find in our code editor gives what gpui-component's matcher gave the file
+//! Own UI kit, stage 6d-1, criterion 5: find in our code editor gives what the old kit's matcher gave the file
 //! preview: the same match ranges (ASCII case folded, other letters exact), the same current match and selection as
 //! the preview steps forward and back with wrap-around, matches that follow edits made while the search is open (a
 //! letter typed before the first match, one deleted inside a match), and nothing once cleared.

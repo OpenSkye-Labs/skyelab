@@ -1,6 +1,6 @@
-//! Stage 8b: `ui::TestSupportExt` / `ui::test_support::snapshots` read the same facts gpui-base's did. The corpus
+//! Stage 8b: `ui::TestSupportExt` / `ui::test_support::snapshots` read the same facts the old kit's did. The corpus
 //! tree is drawn under ours, and its snapshot list must match, field for field (paths and bounds included), what
-//! gpui-base's `.test_support()` read from the same tree (frozen in stage 8j-1, `tests/frozen/`).
+//! the old kit's `.test_support()` read from the same tree (frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::a11y_disabled::a11y_disabled;
 use gpui::{

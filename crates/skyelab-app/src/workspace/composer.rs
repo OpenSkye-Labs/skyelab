@@ -368,7 +368,7 @@ impl ThreadView {
                 .disabled(true)
                 .into_any_element()
         } else if running && empty {
-            // T3's Stop: a solid destructive circle with a small rounded square. Drawn here because a gpui-component
+            // T3's Stop: a solid destructive circle with a small rounded square. Drawn here because a the old kit
             // button only ever fills with a tint.
             let danger = cx.theme().danger;
             div()

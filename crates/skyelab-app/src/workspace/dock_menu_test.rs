@@ -1,4 +1,4 @@
-//! Acceptance (QA #3): the dock "…" menu's Zoom item works. gpui-component always adds it, disabled unless the panel
+//! Acceptance (QA #3): the dock "…" menu's Zoom item works. the old kit always adds it, disabled unless the panel
 //! can zoom, and a disabled item looks enabled and keeps the menu open. So every dock panel zooms: the item (and
 //! the ToggleZoom action it sends to the focused panel) fills the window with the panel's group and back.
 

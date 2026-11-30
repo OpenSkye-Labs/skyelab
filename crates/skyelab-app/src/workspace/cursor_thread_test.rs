@@ -26,7 +26,6 @@ fn fake_cursor() -> PathBuf {
 #[gpui::test]
 fn settings_adds_cursor_account_login_and_chat_default(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         crate::workspace::thread_extras::prefs::install(None, cx);
     });
@@ -117,7 +116,6 @@ fn cursor_thread_streams_lists_models_isolates_terminals_and_hands_off(cx: &mut 
     let fake_gh =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../skyelab-git/tests/fixtures/fake-gh.sh");
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

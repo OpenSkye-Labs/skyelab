@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-2, criteria 1 and 10: typing with several cursors types at each of them as in
-//! gpui-component's code editor: over each selection, overlapping and touching ones merged first, no pairs or
+//! the old kit's code editor: over each selection, overlapping and touching ones merged first, no pairs or
 //! skip-over, every caret after its text; an insert the platform names a range for drops the extras; and an edit at
 //! more cursors than the change log holds still lays the text out right.
 

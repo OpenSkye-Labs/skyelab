@@ -55,7 +55,7 @@ pub(super) fn drag(mods: &'static str, from: (usize, usize), to: (usize, usize))
     }
 }
 
-/// This OS's add-cursor keys, as gpui-base binds them (`input/base/state.rs:242-252`).
+/// This OS's add-cursor keys, as the old kit binds them (`input/base/state.rs:242-252`).
 pub(super) fn add_above() -> Act {
     keys(add_key("up"))
 }

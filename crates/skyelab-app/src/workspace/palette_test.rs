@@ -7,7 +7,6 @@ use gpui::{TestAppContext, VisualTestContext};
 
 pub(super) fn setup(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

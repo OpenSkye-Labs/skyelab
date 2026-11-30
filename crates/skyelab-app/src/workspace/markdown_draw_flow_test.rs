@@ -1,5 +1,5 @@
 //! Own UI kit, stage 7d-1b (.agent/plans/2026-11-29-own-ui-kit-markdown-inline.md), criteria 1, 2, 4 and 5: the
-//! paragraphs gpui-base lays out with its inline flow (inline code chips, images among text, mixed sizes on a line)
+//! paragraphs the old kit lays out with its inline flow (inline code chips, images among text, mixed sizes on a line)
 //! draw the same with ours. `markdown_draw_test` compares the corpus at 640 and 320 px; this sweeps the flow
 //! documents over the widths between, so a line breaking one glyph early or late shows, and checks a chip's fade.
 

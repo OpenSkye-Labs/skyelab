@@ -9,7 +9,6 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn every_theme_has_readable_terminal_colors(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("themes load");
         let mut low = Vec::new();
         for f in &FAMILIES {
@@ -42,7 +41,6 @@ fn every_theme_has_readable_terminal_colors(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_terminal_follows_the_family_and_the_code_font_size(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("themes load");
         let grove = FAMILIES.iter().find(|f| f.key == "grove").expect("grove");
         let mut s = get(cx);

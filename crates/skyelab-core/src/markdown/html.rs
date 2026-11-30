@@ -1,4 +1,4 @@
-//! HTML in a reply turned into blocks and inline runs the way gpui-base turns it (its `html.rs`), so a reply with
+//! HTML in a reply turned into blocks and inline runs the way the old kit turns it (its `html.rs`), so a reply with
 //! HTML shows the same text. Agent HTML is untrusted: only the attributes named here are read (`href`, `title`,
 //! `src`, `alt`, `width`, `height`, `style`, `color`, `class`), scripts and styles drop, and parsing is bounded
 //! (see `html_bounds`).
@@ -13,7 +13,7 @@ use markup5ever_rcdom::{Handle, Node, NodeData, RcDom};
 /// The conversion recurses once per element level: deeper HTML shows as its text.
 const MAX_DEPTH: usize = 32;
 
-/// The blocks an HTML block converts to, as gpui-base's root holds them.
+/// The blocks an HTML block converts to, as the old kit's root holds them.
 pub(super) fn blocks(html: &str) -> Vec<Block> {
     let Some(dom) = within_bounds(html).then(|| tree(html)).flatten() else {
         let text = plain_text(html);
@@ -42,7 +42,7 @@ pub(super) fn inlines(html: &str) -> Vec<Inline> {
     out
 }
 
-/// gpui-base keeps the paragraphs of an inline tag's parse and stops at its first other block.
+/// the old kit keeps the paragraphs of an inline tag's parse and stops at its first other block.
 fn inline_runs(blocks: Vec<Block>, out: &mut Vec<Inline>) -> bool {
     for block in blocks {
         match block {
@@ -62,7 +62,7 @@ fn inline_runs(blocks: Vec<Block>, out: &mut Vec<Inline>) -> bool {
     true
 }
 
-/// `html` parsed, written back cleaned up and parsed again, as gpui-base does; `None` past [`MAX_DEPTH`].
+/// `html` parsed, written back cleaned up and parsed again, as the old kit does; `None` past [`MAX_DEPTH`].
 fn tree(html: &str) -> Option<RcDom> {
     let parse = |s: &str| parse_document(RcDom::default(), ParseOpts::default()).one(s);
     let first = parse(html);
@@ -157,7 +157,7 @@ fn trim_trailing_break(p: &mut Paragraph) {
     });
 }
 
-/// A root holding `children`: gpui-base's container for the blocks of an element.
+/// A root holding `children`: the old kit's container for the blocks of an element.
 fn root(children: Vec<Block>) -> Block {
     Block::Html {
         raw: String::new(),
@@ -292,7 +292,7 @@ fn node(node: &Node, para: &mut HtmlParagraph) -> Option<Block> {
             "img" => {
                 let mut before = Vec::new();
                 consume(&mut before, para);
-                // Taken before the `src` check: gpui-base loses the text before an image without one, so ours does.
+                // Taken before the `src` check: the old kit loses the text before an image without one, so ours does.
                 let image = image(node)?;
                 let mut img = HtmlParagraph::default();
                 img.push(image);
@@ -477,7 +477,7 @@ fn styles(css: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A length gpui-base can draw: a number with any run of `%` (or else `px`) after it, as its parse reads it.
+/// A length the old kit can draw: a number with any run of `%` (or else `px`) after it, as its parse reads it.
 fn is_length(value: &str) -> bool {
     match value.strip_suffix('%') {
         Some(_) => value.trim_end_matches('%').parse::<f32>().is_ok(),
@@ -533,7 +533,7 @@ fn inline(para: &mut HtmlParagraph, node: &Node) {
                 }),
             );
         }
-        // gpui-base drops these only as blocks; inside inline HTML it showed their source as text. Ours never does.
+        // the old kit drops these only as blocks; inside inline HTML it showed their source as text. Ours never does.
         "script" | "style" => {}
         "br" => para.push_break(),
         "img" => {

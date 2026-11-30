@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2c (6d-1 review F13, owed before the swap): a file of CJK, accented letters and emoji opens,
-//! scrolls and types no slower than in gpui-component's code editor on the real text system (macOS). Lines outside
+//! scrolls and types no slower than in the old kit's code editor on the real text system (macOS). Lines outside
 //! printable ASCII are measured by shaping; this pins that the cost stays within theirs (the best of five, runs
 //! alternating, 25% and 2 ms of slack), as `code_editor_real_text_test` does for ASCII.
 

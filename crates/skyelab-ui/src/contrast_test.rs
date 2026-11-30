@@ -34,7 +34,7 @@ fn every_theme_meets_body_text_contrast() {
                         ..Default::default()
                     };
                     let t = &resolve(f.json, dark, &s).expect("theme loads");
-                    // Pairs only gpui-component's own widgets still draw: read from the adjusted file.
+                    // Pairs only the old kit's own widgets drew: read from the adjusted file.
                     let file = adjusted(f.key, &s, dark);
                     let pair = |key: &str| {
                         parse_color(file["colors"][key].as_str().expect("a color")).expect("hex")

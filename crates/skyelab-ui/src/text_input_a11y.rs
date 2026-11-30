@@ -80,7 +80,7 @@ pub(super) fn runs_of(input: &TextInput, scale: f32) -> Runs {
     let layout = input.layout.as_ref().filter(|l| l.text == text);
     let ends = text.grapheme_indices(true).map(|(at, g)| at + g.len());
     let bounds = match &input.area {
-        // A code editor builds only the rows around the view: its runs carry no places, as gpui-base's editor's.
+        // A code editor builds only the rows around the view: its runs carry no places, as the old kit's editor's.
         Some(area) => (area.lines.as_ref())
             .filter(|l| l.version == input.buffer.version() && l.total == l.rows.len())
             .map(|lines| {
@@ -98,7 +98,7 @@ pub(super) fn runs_of(input: &TextInput, scale: f32) -> Runs {
     capture(text, Some(selection), scale, bounds)
 }
 
-/// Read-only text (a reply's rendered text) as runs, with no caret and no places, as gpui-base's text view gives it.
+/// Read-only text (a reply's rendered text) as runs, with no caret and no places, as the old kit's text view gives it.
 pub(super) fn read_only(text: &str, scale: f32) -> Runs {
     capture(text, None, scale, None)
 }

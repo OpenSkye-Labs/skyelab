@@ -1,5 +1,5 @@
 //! Items addressed by content keys (the diff viewer's virtualized rows): an end keeps the key the item resolved it
-//! to, so a selection and its copy outlive rows that scroll away, as gpui-base's content keys do.
+//! to, so a selection and its copy outlive rows that scroll away, as the old kit's content keys do.
 
 use super::{Endpoint, Item, State};
 use gpui::{App, GlobalElementId, Pixels, Point};
@@ -28,7 +28,7 @@ impl State {
     }
 
     /// The selection's two keys in `item`, in reading order. An end on another item reads as the key nearest its
-    /// point, as gpui-base reads a cursor outside the participant. `None` when no end is on `item` or nothing lies
+    /// point, as the old kit reads a cursor outside the participant. `None` when no end is on `item` or nothing lies
     /// between them.
     pub(super) fn keys_in(&self, item: &Item) -> Option<(u64, u64)> {
         let keyed = item.keyed.as_ref()?;

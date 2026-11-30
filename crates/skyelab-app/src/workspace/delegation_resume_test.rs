@@ -78,7 +78,6 @@ fn a_resumed_session_still_gets_the_orchestration_tools(cx: &mut TestAppContext)
     };
     let (run_dir, s, cfg) = (root.join("run"), store.clone(), config.clone());
     let calls = cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);
