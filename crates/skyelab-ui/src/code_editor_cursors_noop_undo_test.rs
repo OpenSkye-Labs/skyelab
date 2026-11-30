@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-2, review finding F1: a multi-cursor delete where one caret has nothing to delete (at the
-//! text's start or end) ends the run in gpui-component (`undo_manager.rs:104-109`), so the next delete is an undo
+//! text's start or end) ends the run in the old kit (`undo_manager.rs:104-109`), so the next delete is an undo
 //! step of its own.
 
 use super::code_editor_cursor_steps::{Act, carets, click, keys};

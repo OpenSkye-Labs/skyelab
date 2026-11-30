@@ -37,7 +37,7 @@ pub fn on_open(_: &OpenUiGallery, _: &mut Window, cx: &mut App) {
 }
 
 /// Opens the gallery in a window of its own, with the same window options as a workspace window.
-pub fn open(cx: &mut App) -> anyhow::Result<gpui::WindowHandle<gpui_component::Root>> {
+pub fn open(cx: &mut App) -> anyhow::Result<gpui::WindowHandle<super::window_root::WindowRoot>> {
     let bounds = gpui::Bounds::centered(None, gpui::size(px(1040.), px(860.)), cx);
     let options = match cx.try_global::<crate::workspace::WindowKit>() {
         Some(kit) => (kit.options)(bounds),

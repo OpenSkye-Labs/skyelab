@@ -119,7 +119,6 @@ pub(super) fn open<'a>(
     };
     let cfg = config.clone();
     let calls = cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

@@ -20,8 +20,7 @@ Part of [kit.md](kit.md).
   piece and shifts the next line's offsets by its length. Until 7d-2 the timeline drew such a reply with ours; since
   then ours draws every reply, and `markdown_select_cjk_test` / `markdown_own_table_test` draw, select and copy those
   inputs. A test that draws the engine must not hand it one. Never `catch_unwind` around a draw.
-- `ui::HighlightTheme` reads a theme's `highlight.syntax` names; with none, `ui/code_colors.json` (NOTICE.md). The
-  bridge passes the same JSON to gpui-component's input (the file preview).
+- `ui::HighlightTheme` reads a theme's `highlight.syntax` names; with none, `ui/code_colors.json` (NOTICE.md).
 
 ## Markdown model (7c) (`skyelab-core/src/markdown.rs`, `markdown/`)
 
@@ -82,8 +81,8 @@ Part of [kit.md](kit.md).
   0.875 of the text around it, with 4 px insets), a body strut sets the line's baseline, text pieces get equal leading
   and images sit centered on the body line.
 - A chip's box is centered on its capital height with the descender room shared above and below (0.125 of its size
-  plus half its descent each side), rounded at the engine's `radius.sm` (gpui-component's bridge: half the theme
-  radius), in the inline code color, which leaves the text runs so it isn't painted twice. A fading chip fades its box.
+  plus half its descent each side), rounded at the engine's `radius.sm` (half the theme radius, as the old kit's theme
+  bridge set it), in the inline code color, which leaves the text runs so it isn't painted twice. A fading chip fades its box.
 - Each piece paints as its own `Text` on one line, at its exact origin (`Text::paint_origin`), with its links, find
   marks and fades sliced to it; link hits read the piece's own offsets.
 - Images: a `data:` URL is decoded here (cached per URL; GPUI's loader only fetches), any other URL goes to GPUI's

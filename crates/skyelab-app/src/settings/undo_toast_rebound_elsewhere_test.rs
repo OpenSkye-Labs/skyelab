@@ -37,7 +37,6 @@ fn shown(cx: &mut VisualTestContext) -> Vec<String> {
 #[gpui::test]
 fn an_undo_toast_closes_when_the_workspace_binds_its_folder_again(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

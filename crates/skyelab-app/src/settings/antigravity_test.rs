@@ -9,7 +9,6 @@ use std::cell::RefCell;
 #[gpui::test]
 fn add_an_antigravity_account_and_prepare_isolated_login(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -124,7 +123,6 @@ fn add_an_antigravity_account_and_prepare_isolated_login(cx: &mut TestAppContext
 #[gpui::test]
 fn every_provider_card_fits_inside_the_add_form(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let (_view, cx) = cx.add_window_view(|window, cx| {

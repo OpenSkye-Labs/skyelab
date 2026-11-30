@@ -14,7 +14,6 @@ use crate::test_wait::wait_until;
 fn a_queued_follow_up_keeps_the_child_busy_until_its_own_result(cx: &mut TestAppContext) {
     cx.executor().allow_parking(); // the fake agent is a real process
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

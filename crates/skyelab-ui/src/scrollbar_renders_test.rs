@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8e, criterion 5: an input walk under our scrollbar and bounce; the host view never renders more
-//! often than it did under gpui-base's on the same walk (their counts frozen in stage 8j-1, `tests/frozen/`).
+//! often than it did under the old kit's on the same walk (their counts frozen in stage 8j-1, `tests/frozen/`).
 
 use crate::debug_renders::take_test_count;
 use gpui::{
@@ -130,7 +130,7 @@ fn walk(cx: &mut TestAppContext) -> Vec<(&'static str, u64)> {
 }
 
 #[gpui::test]
-fn ours_renders_the_host_no_more_than_gpui_base_s(cx: &mut TestAppContext) {
+fn ours_renders_the_host_no_more_than_the_old_kit_s(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
     let ours = walk(cx);
     assert!(
@@ -144,7 +144,7 @@ fn ours_renders_the_host_no_more_than_gpui_base_s(cx: &mut TestAppContext) {
     record.finish();
 }
 
-/// gpui-base caps a thumb drag at 120 redraws a second on wall time, which a slow test draw always exceeds, so the
+/// the old kit caps a thumb drag at 120 redraws a second on wall time, which a slow test draw always exceeds, so the
 /// walk above can't see the cap: on the test clock, 20 moves inside one 8.3 ms window redraw the host at most twice
 /// (the first move, then one trailing redraw).
 #[gpui::test]
@@ -187,7 +187,7 @@ fn a_thumb_drag_redraws_at_most_120_times_a_second(cx: &mut TestAppContext) {
     );
 }
 
-/// Pointer moves along a shown bar that don't change what is hovered redraw nothing (gpui-base redraws only when the
+/// Pointer moves along a shown bar that don't change what is hovered redraw nothing (the old kit redraws only when the
 /// hover changes), so a pointer drifting over a list's bar doesn't redraw the whole list per move.
 #[gpui::test]
 fn moves_along_a_shown_bar_redraw_nothing(cx: &mut TestAppContext) {

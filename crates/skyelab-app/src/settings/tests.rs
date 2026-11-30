@@ -4,7 +4,6 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn add_account_bind_and_test_folder(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");
@@ -107,7 +106,6 @@ fn add_account_bind_and_test_folder(cx: &mut TestAppContext) {
 #[gpui::test]
 fn load_error_locks_editing_so_the_file_is_not_overwritten(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");
@@ -155,7 +153,6 @@ fn load_error_locks_editing_so_the_file_is_not_overwritten(cx: &mut TestAppConte
 #[gpui::test]
 fn reconfirm_stale_binding(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");
@@ -254,7 +251,6 @@ fn binding_picker_shows_labels_and_picks_ids() {
 #[gpui::test]
 fn an_empty_config_folder_defaults_to_home_dot_provider_id(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

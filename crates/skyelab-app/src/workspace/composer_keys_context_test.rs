@@ -1,7 +1,7 @@
-//! The composer's key bindings name our text field's context, never gpui-component's `Input`: on our field a binding
+//! The composer's key bindings name our text field's context, never the old kit's `Input`: on our field a binding
 //! in `… > Input` never fires (own UI kit, stage 6c-2). Each lives in a context only the composer sets, so a search
 //! field inside a thread doesn't get them. And Send needs no dictation-only binding any more: our read-only field still
-//! reports Cmd/Ctrl-Enter (gpui-component's dropped it, lesson 90).
+//! reports Cmd/Ctrl-Enter (the old kit's dropped it, lesson 90).
 
 /// Each composer action, the one context its keys bind in, and those keys.
 const WANT: &[(&str, &str, &[&str])] = &[

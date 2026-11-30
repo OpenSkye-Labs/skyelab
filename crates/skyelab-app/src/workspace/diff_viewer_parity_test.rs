@@ -1,7 +1,7 @@
 //! Own UI kit, stage 8g-2, criterion 1: the diff viewer on our selection (`ui::selection`) selects, paints, copies
-//! and exposes what it did on gpui-base's, row by row. Each row runs its gestures in a window of its own and checks
+//! and exposes what it did on the old kit's, row by row. Each row runs its gestures in a window of its own and checks
 //! the copied text, the painted selection of every line in view, the first line in view and the a11y tree against
-//! what gpui-base's did (frozen records since 8j-1).
+//! what the old kit's did (frozen records since 8j-1).
 
 use super::changes_model::LineKind;
 use super::diff_view::Line;
@@ -243,7 +243,6 @@ const ROWS: &[(&str, bool, &[Step])] = &[
 
 fn open(cx: &mut TestAppContext, lines: Vec<Line>) -> (Entity<DiffViewer>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);
@@ -479,7 +478,7 @@ fn reading(cx: &mut TestAppContext, long_diff: bool, steps: &[Step]) -> Reading 
 }
 
 #[gpui::test]
-fn every_row_selects_paints_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
+fn every_row_selects_paints_and_copies_what_the_old_kit_does(cx: &mut TestAppContext) {
     for (name, long_diff, steps) in ROWS {
         let ours = reading(cx, *long_diff, steps);
         super::markdown_draw_test::freeze(name, &ours);
@@ -487,10 +486,10 @@ fn every_row_selects_paints_and_copies_what_gpui_base_does(cx: &mut TestAppConte
     super::markdown_draw_test::finish_frozen();
 }
 
-/// The one place ours differs on purpose: a double- or triple-click drag held while the wheel turns. gpui-base read
+/// The one place ours differs on purpose: a double- or triple-click drag held while the wheel turns. the old kit read
 /// the held word again from where it was drawn before the scroll, so its anchor jumped to whatever line then sat
 /// there (the clicked word dropped out of the selection); ours keeps the clicked unit. Both ends meet the pointer
-/// (gpui-base's end, first line and painted lines are frozen records).
+/// (the old kit's end, first line and painted lines are frozen records).
 #[gpui::test]
 fn a_multi_click_drag_under_the_wheel_keeps_its_unit(cx: &mut TestAppContext) {
     for (clicks, unit) in [(2, "line_3(a: u8) {}"), (3, "fn line_3(a: u8) {}")] {

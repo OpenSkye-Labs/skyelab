@@ -1,6 +1,6 @@
 //! Stage 5b acceptance: our dock engine's sizes. Resize drags keep their clamps and are measured from the area (not
 //! the window), the bottom dock follows the pointer under its minimum and snaps on release, and `LayoutChanged` (what
-//! saves the layout) comes when it did. Every expected value was measured on gpui-base's engine at planning.
+//! saves the layout) comes when it did. Every expected value was measured on the old kit's engine at planning.
 
 use super::dock_engine_test::{RIGHT, Rig, rig};
 use crate::dock::DockPlacement;

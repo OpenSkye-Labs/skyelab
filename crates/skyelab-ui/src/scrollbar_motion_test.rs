@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8e, criterion 3: our scrollbar's fade, slide and width, frame by frame on the test clock, against
-//! gpui-base's own motion (`scrollbar_reference.rs`, frozen) fed the same events at the same times. gpui-base's element
+//! the old kit's own motion (`scrollbar_reference.rs`, frozen) fed the same events at the same times. the old kit's element
 //! can't be stepped (it reads wall time), so its math is the reference.
 
 use super::scrollbar_reference::{Painted, RefBar, RefMode};

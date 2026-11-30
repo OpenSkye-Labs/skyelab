@@ -142,19 +142,19 @@ See [selection.md](selection.md).
 
 ### Settings modal, themes and text size
 
-- Text sizes are rems (`ui::BODY`…): `Root` sets the rem to `theme.font_size`, so Appearance's text size scales
+- Text sizes are rems (`ui::BODY`…): `WindowRoot` sets the rem to `theme.font_size`, so Appearance's text size scales
   every view. A px size never scales.
-- Bake a theme choice into the `light_theme`/`dark_theme` configs, then `Theme::change` (refreshes every window).
-  Fields written on `Theme` are lost at the next appearance flip (`ui::themes::apply`).
-- `window.open_dialog` panics without `Root` (test windows: `threads_test::add_rooted`). Toasts are SkyeLab's own
-  (`ui::toast`) and need no `Root`; a toast's action button closes it after running, and its wrapper carries the
+- A theme choice goes through `ui::themes` (`set`, `apply`), which refreshes every window. Fields written on the
+  global `Theme` are lost at the next appearance flip (`ui::themes::apply`).
+- `ui::open_dialog` opens nothing in a window not built with `ui::window_root` (test windows:
+  `threads_test::add_rooted`). Toasts are SkyeLab's own (`ui::toast`) and need no root; a toast's action button closes it after running, and its wrapper carries the
   debug selector `toast-action`. Debug bounds are the last drawn frame's, and clock ticks alone don't redraw: call
   `window.refresh()` before reading them after a toast appears.
-- A `Dialog` sits in `Root`'s layer, outside the workspace: actions dispatched inside it never reach the workspace.
+- A `Dialog` sits in `WindowRoot`'s dialog layer, outside the workspace: actions dispatched inside it never reach the workspace.
   A modal that must reach it is a `deferred` layer in `Workspace::render` (`settings_tab::settings_modal`).
 - A `Dialog`'s `on_close` runs for Esc and the backdrop, not for `window.close_dialog`.
-- gpui-component ignores theme JSON keys it doesn't know, so per-theme data it has no field for (the terminal's
-  `terminal.ansi`) lives in the same file and SkyeLab reads it itself (`ui::themes::ansi`) into a global.
+- Per-theme data `ui::Theme` has no field for (the terminal's `terminal.ansi`) lives in the same file, and SkyeLab
+  reads it itself (`ui::themes::ansi`) into a global.
 - To show a theme that isn't applied (onboarding's theme tiles, `ui::themes::swatch`), resolve it with
   `ui::theme_load::resolve`, which bakes in the accent preset (`themes::adjust`).
 - `apply_config` swaps any theme color it can't parse for the default, with no error. Theme files use hex or a
@@ -183,9 +183,8 @@ See [selection.md](selection.md).
   `h`); clipping is fine only for text that is shown in full elsewhere (the Changes tab, the edit card).
 - **A long read-only diff: `DiffViewer`** (kit.md, "Diff viewer"; the approval's View all), not a column of rows; how it selects
   and scrolls: [lists.md](lists.md).
-- **Dialogs need gpui-component's `Root` at the window's top**, tests included: `window.open_dialog` panics with
-  "component window state is missing" otherwise. `one_view` (`claude_folded_turns_test.rs`) wraps its `ThreadView`
-  in `Root` for that.
+- **Dialogs need `ui::window_root` at the window's top**, tests included: `ui::open_dialog` finds no dialog layer
+  otherwise. `one_view` (`claude_folded_turns_test.rs`) builds its `ThreadView` window that way.
 - **`svg()` and `Icon` draw an SVG as a one-color mask in the text color; a multi-color or brand-colored SVG needs
   `img(path)`.** `img` with an embedded path loads through the app's `AssetSource` and keeps the file's own fills. Provider
   logos go through `ui::provider_logo` for that reason (docs/design/third-party-marks.md). Never `img()` an SVG from

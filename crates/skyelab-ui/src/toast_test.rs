@@ -17,7 +17,6 @@ impl Render for Host {
 
 fn host(cx: &mut TestAppContext) -> &mut VisualTestContext {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file parses");
         cx.set_reduce_motion(false);
     });
@@ -63,7 +62,7 @@ fn fades_in_over_rex_150ms_then_idles(cx: &mut TestAppContext) {
     assert_eq!(moving_for(cx), Duration::ZERO, "no toast, no frames");
     push(cx, Toast::info("hello"));
     let t = moving_for(cx);
-    // gpui-component's slide ran 400 ms; Rex's fade is 150.
+    // the old kit's slide ran 400 ms; Rex's fade is 150.
     assert!(
         t >= motion::FADE - Duration::from_millis(20)
             && t <= motion::FADE + Duration::from_millis(30),

@@ -1,4 +1,4 @@
-//! Syntax colors for code drawn line by line (diff rows): syntect, with the syntax set gpui-component's highlighter
+//! Syntax colors for code drawn line by line (diff rows): syntect, with the syntax set the old kit's highlighter
 //! uses, naming each span with the theme's highlight names (`keyword`, `string`) so colors follow the theme.
 
 use std::ops::Range;
@@ -23,7 +23,7 @@ pub fn language(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Whether syntect knows `language` (a code editor offers folds only then, as gpui-component's did).
+/// Whether syntect knows `language` (a code editor offers folds only then, as the old kit's did).
 pub fn known(language: &str) -> bool {
     syntax(language).is_some()
 }
@@ -40,7 +40,7 @@ pub fn highlight<'a>(language: &str, lines: impl IntoIterator<Item = &'a str>) -
     highlight_by(language, lines, name)
 }
 
-/// As [`highlight`], named by gpui-component's table (the markdown fences' one), as its code editor colored code.
+/// As [`highlight`], named by the old kit's table (the markdown fences' one), as its code editor colored code.
 pub fn highlight_editor<'a>(
     language: &str,
     lines: impl IntoIterator<Item = &'a str>,
@@ -155,10 +155,10 @@ mod tests {
         spans.iter().find(|(r, _)| r.contains(&at)).map(|s| s.1)
     }
 
-    /// Diff rows keep their table; the code editor names scopes as gpui-component's editor did; a markdown fence keeps
+    /// Diff rows keep their table; the code editor names scopes as the old kit's editor did; a markdown fence keeps
     /// its own colors (the same names as the editor).
     #[test]
-    fn diff_rows_and_fences_keep_their_colors_and_the_editor_takes_gpui_component_s() {
+    fn diff_rows_and_fences_keep_their_colors_and_the_editor_takes_the_old_kit_s() {
         let theme = crate::HighlightTheme::default(false);
         for (lang, line, text, diff, editor) in CASES {
             assert_eq!(

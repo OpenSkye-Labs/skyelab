@@ -1,4 +1,4 @@
-//! A code editor's colors: the whole text parsed with `ui::syntax`, as gpui-component's syntect highlighter does.
+//! A code editor's colors: the whole text parsed with `ui::syntax`, as the old kit's syntect highlighter does.
 //! Up to [`SYNC_PARSE_MAX_BYTES`] it parses again on each change; a bigger text keeps its colors, moved by each
 //! edit (the spans an edit touched dropped), until a background parse [`PARSE_DEBOUNCE`] after the last edit. The
 //! fold candidates are made with the colors and move with them.

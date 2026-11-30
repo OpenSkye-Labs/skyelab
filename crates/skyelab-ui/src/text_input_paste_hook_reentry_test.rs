@@ -1,5 +1,5 @@
 //! The paste hook can edit its own field (6c-1 plan, question 5: the composer's hook puts an unattachable long
-//! paste in with `replace` and returns true), as gpui-component's hook can.
+//! paste in with `replace` and returns true), as the old kit's hook can.
 
 use super::text_area_harness::cmd;
 use crate::{self as ui, TextField, TextInput};

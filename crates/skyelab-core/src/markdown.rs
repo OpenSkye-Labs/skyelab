@@ -83,7 +83,7 @@ pub enum Block {
     },
     Custom(Custom),
     /// An HTML block as written (`raw`) and converted (`children`). An element inside it that holds blocks is a
-    /// nested `Html` with an empty `raw` and no span, as gpui-base nests its roots (each adds a line to the text).
+    /// nested `Html` with an empty `raw` and no span, as the old kit nests its roots (each adds a line to the text).
     Html {
         raw: String,
         children: Vec<Block>,

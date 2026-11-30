@@ -148,8 +148,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   yourself off the main thread (`layout_width` before the window opens) doesn't speed up the first frames either:
   they wait on each window's own glyph atlas and layout, which only that window can build (#14,
   [debugging-launch-frames.md](../debugging-launch-frames.md)). Don't add a font warm-up.
-- A dialog or notification lives in gpui-component's `Root`, so every notify inside it (each palette keystroke or
-  hover) re-renders `Root` and, through it, the window's main view. `Root`'s child is therefore a tiny shell that
+- A dialog lives in `WindowRoot`'s dialog layer, so every notify inside it (each palette keystroke or hover)
+  re-renders `WindowRoot` and, through it, the window's main view. Its content is therefore a tiny shell that
   returns the workspace as `AnyView::cached` (`windows.rs`, `CachedWorkspace`): the workspace renders only on its own
   notify or a window refresh. Check with `SKYELAB_DEBUG_RENDERS=1`: typing in the palette prints `Palette` and no
   `Workspace`.

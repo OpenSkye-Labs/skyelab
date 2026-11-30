@@ -18,7 +18,6 @@ fn account(id: &str, dir: &Path) -> Account {
 #[gpui::test]
 fn a_signed_out_account_is_marked_in_the_menu(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

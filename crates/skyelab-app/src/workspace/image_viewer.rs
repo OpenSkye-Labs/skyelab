@@ -1,6 +1,6 @@
 //! The large image dialog (T3's `chat/ExpandedImageDialog.tsx`): an image the thread still holds, on the dimmed
 //! backdrop, fitted to the window, with zoom steps over that fit. Esc or a click on the backdrop closes it
-//! (gpui-component's `Dialog`). Sources: a user message's image attachments sent this session (kept in memory
+//! (the old kit's `Dialog`). Sources: a user message's image attachments sent this session (kept in memory
 //! only, never stored) and the Preview tab's image file.
 
 use crate::ui;

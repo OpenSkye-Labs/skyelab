@@ -26,7 +26,6 @@ fn a_replaced_image_leaves_the_cache(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().expect("temp dir");
     let root = std::fs::canonicalize(dir.path()).expect("root");
     std::fs::write(root.join("a.png"), encoded(image::ImageFormat::Png)).expect("write");
-    cx.update(gpui_component::init);
     let (panel, cx) = cx.add_window_view(PreviewPanel::new);
     let show = |cx: &mut gpui::VisualTestContext| {
         panel.update_in(cx, |p, window, cx| {

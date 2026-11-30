@@ -144,7 +144,6 @@ pub(super) fn fake_pages(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> 
 
 pub(super) fn workspace(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

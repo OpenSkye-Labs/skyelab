@@ -11,9 +11,8 @@ and geometry from `ui::Size` and the `ui` constants, so a redesign changes token
 window showing every component, variant, size and state in the current theme and family. Redesign from there:
 change a token, rebuild, and check both appearances with `SKYELAB_VERIFY_THEME=light|dark`.
 
-`crates/skyelab-app/clippy.toml` and `crates/skyelab-ui/clippy.toml` ban gpui-component's `Button`, `ButtonVariant`, `Switch`, `Checkbox`, `Tooltip`,
-`DialogFooter`, `Select`, and the `Kbd` constructors, plus its `Notification` and `push_notification`, so new code
-reaches for these.
+The old kit these replaced is out of the code: `kit_boundaries_test` fails on any file under `crates/` but a
+`Cargo.toml` dependency line that names it, so new code reaches for these.
 
 ## Sizes (`ui::Size`)
 

@@ -77,4 +77,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - **A looping `timer(TICK)` fires once per `advance_clock` jump**, however long the jump: the next timer is set
   from the new time. Measure elapsed time with `background_executor().now()` between wakeups, not by counting ticks
   (also right in the app, where a busy frame delays a wakeup).
-
+- macOS Accessibility hit tests (`AXUIElementCopyElementAtPosition`: VoiceOver, agent-desktop's point lookups) on a
+  GPUI 0.3.14 window answer with the window itself at every point. `window_root` calls
+  `skyelab_ax_sys::forward_hit_tests` once per window: the first adds an `accessibilityHitTest:` to GPUI's own class
+  (`GPUIWindow` / `GPUIPanel`, by name; never AppKit's `NSWindow` / `NSPanel`) that asks the content view, and later
+  windows of the class find it there. It does nothing off the main thread or without an AppKit handle (test windows).
+  Probe it live with `AXUIElementCopyElementAtPosition` over a grid of points, main vs branch: make the tree active
+  first (one `agent-desktop snapshot`), or GPUI answers with empty groups.

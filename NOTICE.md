@@ -26,3 +26,9 @@ SkyeLab, Classic, Skye, Graphite, Dawn and Grove are SkyeLab's own.
 [gpui-component](https://github.com/longbridge/gpui-kit) 0.11.0's default theme, © Longbridge, Apache-2.0.
 The check mark a done task draws in `crates/skyelab-ui/src/markdown/own/list.rs` is the SVG path of gpui-base 0.11.0's
 task box (same repository and license), kept so our markdown draws the same pixels.
+
+## Window frame
+
+`crates/skyelab-ui/src/window_border.rs` (the client-side window frame on Linux) is ported from
+[gpui-component](https://github.com/longbridge/gpui-kit) 0.11.0's `window_border.rs`, © Longbridge, Apache-2.0, itself
+from Zed's `window_shadow` GPUI example (Apache-2.0).

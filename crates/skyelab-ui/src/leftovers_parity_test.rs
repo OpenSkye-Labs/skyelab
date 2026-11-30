@@ -1,5 +1,5 @@
 //! Own UI kit, stage 8c (.agent/plans/2026-11-29-own-ui-kit-leftovers.md): the small pieces that replaced
-//! gpui-component's and gpui-base's give the output theirs gave (frozen in stage 8j-1, `tests/frozen/`).
+//! the old kit's give the output theirs gave (frozen in stage 8j-1, `tests/frozen/`).
 
 use super::kbd::format_on;
 use super::{CURSOR_BLINK, Kbd};
@@ -60,9 +60,9 @@ fn stroke(key: &str, modifiers: Modifiers) -> Keystroke {
     }
 }
 
-/// On the platform this runs on, every label is what gpui-component's `Kbd::format` wrote, with Escape as "Esc".
+/// On the platform this runs on, every label is what the old kit's `Kbd::format` wrote, with Escape as "Esc".
 #[test]
-fn key_labels_match_gpui_component_on_this_platform() {
+fn key_labels_match_the_old_kit_on_this_platform() {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for key in KEYS {
         for modifiers in every_modifier_set() {
@@ -115,7 +115,7 @@ fn key_labels_on_each_platform() {
 }
 
 #[test]
-fn mix_oklab_matches_gpui_component() {
+fn mix_oklab_matches_the_old_kit() {
     let colors = [
         hsla(0., 0., 0., 1.),
         hsla(0., 0., 1., 1.),
@@ -144,17 +144,13 @@ fn mix_oklab_matches_gpui_component() {
     record.finish();
 }
 
-/// The caret blinks every 500 ms and holds still after 5 s, as the gpui-component policy it replaced did.
+/// The caret blinks every 500 ms and holds still after 5 s, as the old kit's policy it replaced did.
 #[test]
 fn caret_blink_policy_is_unchanged() {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     record.check("interval", format!("{:?}", Some(CURSOR_BLINK.phase)));
     record.check("idle", format!("{:?}", Some(CURSOR_BLINK.idle)));
     record.finish();
-    // The bridge hands the same policy to gpui-component's inputs while they still run (until 8j-2 removes it).
-    let bridged = super::theme_bridge::cursor_blink(CURSOR_BLINK);
-    assert_eq!(bridged.interval(), Some(CURSOR_BLINK.phase));
-    assert_eq!(bridged.idle_timeout(), Some(CURSOR_BLINK.idle));
 }
 
 type Seen = Rc<Cell<Option<Bounds<Pixels>>>>;
@@ -185,7 +181,7 @@ impl Render for Probes {
     }
 }
 
-/// Our prepaint probe reports its parent's box inside the border (padding included), as gpui-base's did.
+/// Our prepaint probe reports its parent's box inside the border (padding included), as the old kit's did.
 #[gpui::test]
 fn on_prepaint_reports_the_parent_bounds(cx: &mut TestAppContext) {
     let ours = Seen::default();

@@ -19,7 +19,6 @@ fn account(id: &str, dir: &Path) -> Account {
 #[gpui::test]
 fn no_account_is_picked_until_the_user_picks_one(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

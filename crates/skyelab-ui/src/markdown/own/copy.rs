@@ -1,4 +1,4 @@
-//! What a selection in a reply copies: the engine's plain text (gpui-base 0.11 `text/document.rs` `selected_text`,
+//! What a selection in a reply copies: the engine's plain text (the old kit 0.11 `text/document.rs` `selected_text`,
 //! `text/node.rs` `text_by_kind`). Each block's text then a newline, list items one after another, a table's cells
 //! joined by a space a row a line and a blank line after it, blocks between the selection's ends whole.
 
@@ -31,7 +31,7 @@ pub(super) fn copy_fn(
     })
 }
 
-/// A reply is not a scrolling text view, so gpui-base finds no block under the selection's ends and copies from the
+/// A reply is not a scrolling text view, so the old kit finds no block under the selection's ends and copies from the
 /// first block that holds a selection to the last: each its selected text, one that holds none but was crossed and
 /// draws no text (a diagram the band only reaches) nothing, any other block between whole.
 fn plain(

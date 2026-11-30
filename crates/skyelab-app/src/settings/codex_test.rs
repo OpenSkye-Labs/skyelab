@@ -8,7 +8,6 @@ use std::cell::RefCell;
 #[gpui::test]
 fn add_a_codex_account_and_log_in(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let tmp = tempfile::tempdir().expect("tempdir");

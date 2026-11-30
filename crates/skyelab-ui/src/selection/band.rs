@@ -1,4 +1,4 @@
-//! gpui-base's selection rules, copied so a selection reads the same on both engines while both are in use: a text's
+//! The selection's band rules (the old kit's, kept so a selection reads as it did): a text's
 //! selected range is every character whose middle falls in the band of rows between anchor and cursor.
 
 use gpui::{Bounds, Pixels, Point, TextLayout};

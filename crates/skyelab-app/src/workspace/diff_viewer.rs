@@ -32,7 +32,7 @@ gpui::actions!(
 );
 
 const KEY_CONTEXT: &str = "SkyeDiff";
-/// Longer lines (counted as written, tabs as one byte) stay plain, as in gpui-component's viewer: syntect's regexes
+/// Longer lines (counted as written, tabs as one byte) stay plain, as in the old kit's viewer: syntect's regexes
 /// slow down sharply on minified lines.
 const MAX_PARSED_LINE: usize = 1_000;
 

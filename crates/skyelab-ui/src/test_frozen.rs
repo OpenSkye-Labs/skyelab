@@ -1,4 +1,4 @@
-//! Frozen expectations: values a reference engine produced (gpui-component / gpui-base 0.11, which stage 8j removes),
+//! Frozen expectations: values a reference engine produced (the old kit 0.11, which stage 8j removes),
 //! kept as files so our kit is still held to them once the reference is gone. One file per test and OS:
 //! `<crate>/tests/frozen/<os>/<test>.txt`, one `key<TAB>value` line per case, both escaped (`escape_debug`).
 //!

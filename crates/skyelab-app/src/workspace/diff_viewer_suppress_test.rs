@@ -65,7 +65,6 @@ fn copied_after_drag(vcx: &mut VisualTestContext, start: gpui::Point<gpui::Pixel
 #[gpui::test]
 fn a_press_on_a_control_starts_no_diff_selection(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);

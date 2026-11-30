@@ -19,7 +19,6 @@ pub(super) fn setup(cx: &mut TestAppContext) {
     // The fake agent and the terminals are real processes whose reader threads wake the UI.
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);
@@ -94,7 +93,7 @@ pub(super) fn open_workspace<'a>(
     (ws, cx)
 }
 
-/// A workspace window wrapped in gpui-component's `Root`, as the app's windows are (dialogs and toasts need it), with
+/// A workspace window built with `ui::window_root`, as the app's windows are (dialogs and toasts need it), with
 /// the workspace focused.
 pub(super) fn add_rooted(
     cx: &mut TestAppContext,

@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-1, criterion 2: with several cursors every move and select runs over all of them, each
-//! from its own column, and cursors that meet merge, as in gpui-component's code editor; the moves to the text's
+//! from its own column, and cursors that meet merge, as in the old kit's code editor; the moves to the text's
 //! ends, Select All, "open at line" and a Reload collapse to one.
 
 use super::code_editor_cursor_steps::{Act, add_below, keys, step};

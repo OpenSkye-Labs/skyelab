@@ -1,7 +1,7 @@
 //! Own UI kit, stage 6d-1, criteria 6 and 11: large files. Our code editor builds only the rows in view (plus a page
 //! each way). A file over the synchronous parse limit is colored by the background parse, a block comment opened on
 //! the first line reaching line 9,000, and an edit keeps the colors of lines it didn't touch until that parse catches
-//! up. The speed comparison with gpui-component's editor needs real fonts: `code_editor_real_text_test.rs`.
+//! up. The speed comparison with the old kit's editor needs real fonts: `code_editor_real_text_test.rs`.
 
 use super::code_editor_harness::{Engine, Spec, code_lines, go_to_line, open, ours as our_input};
 use gpui::{TestAppContext, VisualTestContext};

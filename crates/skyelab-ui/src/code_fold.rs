@@ -1,4 +1,4 @@
-//! A code editor's brace folds, as gpui-component's syntect highlighter offered them and gpui-base's fold map kept
+//! A code editor's brace folds, as the old kit's syntect highlighter offered them and the old kit's fold map kept
 //! them: a `{` line and its `}` line at least two lines apart fold, braces in quotes and in `//` or `#` comments left
 //! out; folding hides the lines between them. A fold is kept in bytes (its first line's start, its last line's
 //! end), so an edit moves it as it moves the colors, and an edit that touches its lines drops it.
@@ -147,7 +147,7 @@ mod tests {
             .collect()
     }
 
-    /// gpui-component's own cases for its `brace_fold_ranges` (`syntect_backend.rs` tests).
+    /// the old kit's own cases for its `brace_fold_ranges` (`syntect_backend.rs` tests).
     #[test]
     fn braces_outside_strings_and_comments_fold() {
         let text = "fn a() {\n    let s = \"}\";\n    // }\n    x\n}\nfn b() {\n}\n";

@@ -1,6 +1,6 @@
-//! Own UI kit, stage 8g-1, criterion 1: our window text selection behaves as gpui-base's did. Each row of the table
+//! Own UI kit, stage 8g-1, criterion 1: our window text selection behaves as the old kit's did. Each row of the table
 //! runs on a page of our `SelectableText` at the app's 14 px rem, and what is selected and what Cmd-C copies must be
-//! what gpui-base's produced on the same page (frozen in stage 8j-1, `tests/frozen/`).
+//! what the old kit's produced on the same page (frozen in stage 8j-1, `tests/frozen/`).
 
 use super::selection_rig::{at, click, column, copy, drag, ours, ours_selected, window};
 use gpui::{
@@ -118,7 +118,7 @@ fn run(vcx: &mut VisualTestContext, steps: &[Step]) {
 }
 
 #[gpui::test]
-fn every_row_selects_and_copies_what_gpui_base_does(cx: &mut TestAppContext) {
+fn every_row_selects_and_copies_what_the_old_kit_does(cx: &mut TestAppContext) {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (name, steps) in ROWS {
         let build = page(|_, id, text| ours(id, text));

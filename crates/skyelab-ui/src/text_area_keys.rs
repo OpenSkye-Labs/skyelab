@@ -82,7 +82,7 @@ impl TextInput {
         self.vertical_by(rows, select, false, window, cx);
     }
 
-    /// `page`: a page key, which in a code editor moves a selection from its head (gpui-base passes
+    /// `page`: a page key, which in a code editor moves a selection from its head (the old kit passes
     /// `collapse: false` for pages, `input/base/movement.rs:396`).
     fn vertical_by(
         &mut self,
@@ -108,7 +108,7 @@ impl TextInput {
             _ if select || range.is_empty() || (code && page) => {
                 (self.buffer.head(), area.line_end, false)
             }
-            // gpui-base starts Up from a selection at `previous_boundary(start - 1)` (`movement.rs:270`).
+            // the old kit starts Up from a selection at `previous_boundary(start - 1)` (`movement.rs:270`).
             _ if code && rows < 0 => {
                 let before = range.start.saturating_sub(1);
                 let at = self.buffer.snap(before);
@@ -131,7 +131,7 @@ impl TextInput {
         let unbuilt = self.code_row(from).filter(|_| !lines.holds(from));
         let row = unbuilt.unwrap_or_else(|| lines.row_of(from, line_end));
         // A code editor takes the column from the offset's own row, not the one a soft wrap's end keeps it on, as
-        // gpui-component's code editor did: after End, Down goes to the next row's start.
+        // the old kit's code editor did: after End, Down goes to the next row's start.
         let column_row = if self.is_code() && !own_column {
             lines.row_of(from, false)
         } else {
@@ -157,7 +157,7 @@ impl TextInput {
                 false,
             )
         } else if let Some(line_start) = off_view {
-            // Off the view, gpui-component's code editor kept the column in the line, not the x.
+            // Off the view, the old kit's code editor kept the column in the line, not the x.
             let len = super::code_layout::line_at(self.buffer.text(), line_start).len();
             (line_start + column.min(len), false)
         } else {

@@ -37,7 +37,6 @@ struct Rig {
 
 fn rig(cx: &mut TestAppContext) -> (Rig, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

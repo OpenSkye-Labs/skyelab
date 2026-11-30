@@ -151,7 +151,7 @@ fn run(cx: &mut TestAppContext, steps: &[Step], record: &mut Record) -> Vec<Stat
 }
 
 #[gpui::test]
-fn keys_and_mouse_on_chips_match_gpui_base(cx: &mut TestAppContext) {
+fn keys_and_mouse_on_chips_match_the_old_kit(cx: &mut TestAppContext) {
     let steps = [
         keys(to_start()),
         repeat("right", 6),

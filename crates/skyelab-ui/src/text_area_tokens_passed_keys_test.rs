@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6c-1 (.agent/plans/2026-11-29-own-ui-kit-composer-6c1.md), criterion 5: next to a chip, or with
-//! one selected, the keys a multi-line field leaves to what is around it are the ones gpui-base's field left.
+//! one selected, the keys a multi-line field leaves to what is around it are the ones the old kit's field left.
 
 use super::text_area_harness::watch;
 use super::text_area_tokens_harness::{Engine, Spec, open, passed, select};

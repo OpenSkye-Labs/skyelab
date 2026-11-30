@@ -14,10 +14,10 @@ pub(super) struct Style {
     pub inline_code_background: Hsla,
     /// The page under the text, which a translucent `<mark>` is read over.
     pub background: Hsla,
-    /// The inline code chip's corners: the engine's `radius.sm`, which gpui-component's bridge sets to half the radius.
+    /// The inline code chip's corners: the engine's `radius.sm`, which the old kit's theme bridge set to half the radius.
     pub chip_radius: Pixels,
     pub border: Hsla,
-    /// A table's frame (the engine's `surface` token, which gpui-component's bridge sets from `popover`).
+    /// A table's frame (the engine's `surface` token, which the old kit's theme bridge set from `popover`).
     pub table_background: Hsla,
     pub table_head: Hsla,
     pub table_head_foreground: Hsla,

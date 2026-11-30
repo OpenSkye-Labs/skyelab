@@ -33,7 +33,6 @@ fn copied(vcx: &mut VisualTestContext) -> String {
 #[gpui::test]
 fn a_drag_that_leaves_the_viewer_keeps_its_selection(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);

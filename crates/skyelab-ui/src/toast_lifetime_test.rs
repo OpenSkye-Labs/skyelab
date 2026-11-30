@@ -19,7 +19,6 @@ impl Render for Host {
 
 fn host(cx: &mut TestAppContext) -> &mut VisualTestContext {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file parses");
     });
     let (_, cx) = cx.add_window_view(|_, _| Host);

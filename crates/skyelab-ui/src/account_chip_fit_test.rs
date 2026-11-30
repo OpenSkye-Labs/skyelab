@@ -22,7 +22,6 @@ impl Render for Host {
 #[gpui::test]
 fn a_chip_in_a_narrow_row_stays_inside_it(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file parses");
     });
     let (_, cx) = cx.add_window_view(|_, _| Host);

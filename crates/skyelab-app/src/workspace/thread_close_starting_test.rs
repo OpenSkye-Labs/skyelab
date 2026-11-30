@@ -18,7 +18,6 @@ pub(super) struct Rig {
 pub(super) fn rig(cx: &mut TestAppContext) -> Rig {
     cx.executor().allow_parking(); // the fake agent is a real process
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

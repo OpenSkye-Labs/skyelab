@@ -1,5 +1,5 @@
 //! HTML written back with its white space folded, comments and the doctype left out, and end tags HTML lets go
-//! omitted: the clean-up gpui-base runs before converting HTML. The converter parses this output again, so text an
+//! omitted: the clean-up the old kit runs before converting HTML. The converter parses this output again, so text an
 //! omitted end tag lets into an element, or an entity written back, lands where it lands on screen today.
 
 use markup5ever_rcdom::{Handle, Node, NodeData};
@@ -41,7 +41,7 @@ impl Place<'_> {
     }
 }
 
-/// `node` (a parsed document) written back as gpui-base's clean-up writes it.
+/// `node` (a parsed document) written back as the old kit's clean-up writes it.
 pub(super) fn write(node: &Node) -> String {
     let mut w = Writer::default();
     w.node(None, node);

@@ -1,0 +1,180 @@
+//! Focus traps: a modal drawn in a window's own tree (Settings) keeps Tab and Shift-Tab inside itself.
+//!
+//! `.focus_trap(id, &handle)` makes the element track `handle` and registers it while it is laid out. The window root's
+//! Tab handler asks [`active`] for the innermost drawn trap that holds the focus, and [`advance`] walks GPUI's tab
+//! order until the focus is back inside it.
+
+use gpui::{
+    AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId,
+    InteractiveElement, Interactivity, LayoutId, ParentElement, Pixels, StatefulInteractiveElement,
+    StyleRefinement, Styled, WeakFocusHandle, Window,
+};
+use std::collections::HashMap;
+
+/// Every trap laid out so far, by element id; a trap whose handle was dropped is pruned at the next registration.
+#[derive(Default)]
+struct Traps(HashMap<GlobalElementId, WeakFocusHandle>);
+
+impl Global for Traps {}
+
+pub trait FocusTrapExt:
+    InteractiveElement + ParentElement + Styled + Element + Sized + 'static
+{
+    /// Tab and Shift-Tab cycle inside this element while the focus is in it; the element tracks `focus`.
+    fn focus_trap(self, id: impl Into<ElementId>, focus: &FocusHandle) -> FocusTrap<Self> {
+        FocusTrap {
+            id: id.into(),
+            base: self.track_focus(focus),
+            focus: focus.clone(),
+        }
+    }
+}
+
+impl<E: InteractiveElement + ParentElement + Styled + Element + 'static> FocusTrapExt for E {}
+
+/// The innermost drawn trap holding the focus: a child trap wins over its ancestor, whichever registered first.
+pub fn active(window: &Window, cx: &App) -> Option<FocusHandle> {
+    let mut active: Option<FocusHandle> = None;
+    for trap in cx.try_global::<Traps>()?.0.values() {
+        let Some(trap) = trap.upgrade() else {
+            continue;
+        };
+        if trap.contains_focused(window, cx)
+            && active
+                .as_ref()
+                .is_none_or(|current| current.contains(&trap, window))
+        {
+            active = Some(trap);
+        }
+    }
+    active
+}
+
+/// Moves the focus one stop with `step` (`Window::focus_next` / `focus_prev`), kept inside the active trap.
+///
+/// It walks at most one cycle of the tab order, whatever the number of stops behind the trap, and ends at the first
+/// repeated stop: GPUI's order can cycle short of the whole window. When no stop in the trap is reachable, the trap's
+/// own handle takes the focus.
+pub fn advance(window: &mut Window, cx: &mut App, step: fn(&mut Window, &mut App)) {
+    let Some(trap) = active(window, cx) else {
+        step(window, cx);
+        return;
+    };
+    step(window, cx);
+    let mut visited = Vec::new();
+    while !trap.contains_focused(window, cx) {
+        let focused = window.focused(cx);
+        if visited.contains(&focused) {
+            trap.focus(window, cx);
+            break;
+        }
+        visited.push(focused);
+        step(window, cx);
+    }
+}
+
+/// The element [`FocusTrapExt::focus_trap`] returns: the wrapped element under the trap's id, with its role and
+/// label passed through to GPUI.
+pub struct FocusTrap<E> {
+    id: ElementId,
+    focus: FocusHandle,
+    base: E,
+}
+
+impl<E: ParentElement> ParentElement for FocusTrap<E> {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.base.extend(elements);
+    }
+}
+
+impl<E: InteractiveElement> InteractiveElement for FocusTrap<E> {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.base.interactivity()
+    }
+}
+
+impl<E: InteractiveElement> StatefulInteractiveElement for FocusTrap<E> {}
+
+impl<E: Styled> Styled for FocusTrap<E> {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.base.style()
+    }
+}
+
+impl<E: Element + 'static> Element for FocusTrap<E> {
+    type RequestLayoutState = E::RequestLayoutState;
+    type PrepaintState = E::PrepaintState;
+
+    fn id(&self) -> Option<ElementId> {
+        Some(self.id.clone())
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn a11y_role(&self) -> Option<gpui::Role> {
+        self.base.a11y_role()
+    }
+
+    fn write_a11y_info(&self, node: &mut gpui::accesskit::Node) {
+        self.base.write_a11y_info(node);
+    }
+
+    fn a11y_synthetic_children(
+        &mut self,
+        prepaint: &mut Self::PrepaintState,
+        builder: &mut gpui::A11ySubtreeBuilder,
+    ) {
+        self.base.a11y_synthetic_children(prepaint, builder);
+    }
+
+    fn request_layout(
+        &mut self,
+        global_id: Option<&GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        if let Some(id) = global_id {
+            let traps = &mut cx.default_global::<Traps>().0;
+            traps.insert(id.clone(), self.focus.downgrade());
+            traps.retain(|_, trap| trap.upgrade().is_some());
+        }
+        self.base.request_layout(global_id, None, window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        global_id: Option<&GlobalElementId>,
+        inspector_id: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        request_layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        self.base
+            .prepaint(global_id, inspector_id, bounds, request_layout, window, cx)
+    }
+
+    fn paint(
+        &mut self,
+        global_id: Option<&GlobalElementId>,
+        inspector_id: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        request_layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.base.paint(
+            global_id,
+            inspector_id,
+            bounds,
+            request_layout,
+            prepaint,
+            window,
+            cx,
+        )
+    }
+}
