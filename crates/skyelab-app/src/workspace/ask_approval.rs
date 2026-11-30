@@ -106,6 +106,24 @@ pub(super) fn wide_allows(a: &ApprovalItem) -> bool {
     !json_has_hidden(&a.raw) && !has_hidden(&a.tool)
 }
 
+/// `decision` for ask `id`, with a thread allow made a one-time allow when the ask holds a hidden character, from any
+/// client (a phone or another machine too): the desktop card doesn't offer it, and an agent's thread rule could cover a
+/// later call that reads differently.
+pub(in crate::workspace) fn narrowed(
+    items: &crate::workspace::thread_model::Items,
+    id: &str,
+    decision: Decision,
+) -> Decision {
+    let hidden = items.iter().any(|i| {
+        matches!(i, crate::workspace::thread_model::Item::Approval(a)
+            if a.id == id && !wide_allows(a))
+    });
+    match decision {
+        Decision::AllowThread if hidden => Decision::AllowOnce,
+        d => d,
+    }
+}
+
 /// A permission request, T3's pending-approval row: what the tool wants to do in mono, then the answers. Once
 /// decided it shrinks to one line saying what was decided.
 pub(super) fn render_approval<V: ItemsView>(

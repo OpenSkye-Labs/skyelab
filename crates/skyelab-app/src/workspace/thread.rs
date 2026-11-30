@@ -59,8 +59,6 @@ pub(super) mod context_meter;
 #[path = "thread_event.rs"]
 mod event;
 pub use super::thread_details::ChildLink;
-#[cfg(test)]
-pub(in crate::workspace) use answers::narrowed;
 pub use event::{GitAction, ThreadViewEvent};
 
 pub struct ThreadView {

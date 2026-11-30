@@ -105,7 +105,7 @@ fn only_a_clean_input_gets_the_wide_answers() {
 
 #[test]
 fn a_thread_allow_from_any_client_becomes_allow_once_for_a_hidden_ask() {
-    use super::thread::narrowed;
+    use super::ask_approval::narrowed;
     use skyelab_agent::Decision;
     let mut items = Items::default();
     items.push(Item::Approval(ask("h", json!({"command": "echo a\u{202E}b"}))));
