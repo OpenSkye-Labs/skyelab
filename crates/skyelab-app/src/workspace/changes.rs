@@ -353,7 +353,7 @@ impl Render for ChangesView {
             self.tree.len(),
             cx.processor(|this, range, _, cx| this.render_files(range, cx)),
         )
-        // T3's 40% share; the floor fits a short file name beside its tick and badge (#78).
+        // T3's 40% share; the floor holds a short name whole beside its tick and badge (#78).
         .w(gpui::relative(0.4))
         .min_w(px(180.))
         .max_w(px(320.))

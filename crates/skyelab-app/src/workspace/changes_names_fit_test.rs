@@ -65,14 +65,18 @@ fn names_that_share_a_start_stay_distinguishable(cx: &mut TestAppContext) {
     let test = format!("{dir}/name-one.test.ts");
     let (_dir, _view, cx) = narrow_changes(&[&one, &test], cx);
 
-    let a = shown_fitting(cx, &format!("file:{one}"));
-    let b = shown_fitting(cx, &format!("file:{test}"));
+    // A name draws in two pieces: the stem, then the extension chain.
+    let name = |cx: &mut gpui::VisualTestContext, path: &str| {
+        shown_fitting(cx, &format!("file-stem:{path}")) + &shown_fitting(cx, &format!("file:{path}"))
+    };
+    let a = name(cx, &one);
+    let b = name(cx, &test);
     assert_ne!(a, b, "SAME_TEXT: both rows show {a:?}");
+    assert!(a.ends_with(".ts") && b.ends_with(".test.ts"), "EXTENSION_CUT: {a:?} {b:?}");
     for s in [&a, &b] {
-        assert!(s.ends_with(".ts"), "EXTENSION_CUT: {s:?}");
-        assert!(s.starts_with("name-"), "START_CUT: {s:?}");
+        assert!(s.starts_with('n'), "START_CUT: {s:?}");
     }
-    // The longer name doesn't fit the 140 px column: it is cut in the middle.
+    // The longer name doesn't fit the 140 px column: its stem is cut in the middle.
     assert!(b.contains('…'), "precondition: {b:?} should be cut at this width");
     // A folder chain draws in two pieces: the folders before the last one, then the last one.
     let head = shown_fitting(cx, &format!("dir-head:{dir}"));

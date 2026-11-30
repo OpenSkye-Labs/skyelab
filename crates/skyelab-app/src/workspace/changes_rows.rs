@@ -326,14 +326,7 @@ impl ChangesView {
                             }))
                             .children(tick)
                             .child(kind_badge(f.kind, cx))
-                            .child(
-                                crate::workspace::shown_text::label(
-                                    format!("file:{}", f.path.display()),
-                                    label.clone(),
-                                )
-                                .min_w_0()
-                                .text_ellipsis_middle(),
-                            )
+                            .child(file_label(&f.path, label))
                     }
                 }
                 .into_any_element()
@@ -343,23 +336,57 @@ impl ChangesView {
 }
 
 /// A folder row's name (`src/deep/nested/folder` when a chain is compacted): the chain before the last folder gives
-/// way first, cut in the middle, so the folder the files sit in stays whole (#78).
+/// way first, so the folder the files sit in stays whole (#78).
 fn folder_label(path: &std::path::Path, label: &str) -> impl IntoElement {
     let (head, last) = match label.rsplit_once('/') {
         Some((head, last)) => (Some(format!("{head}/")), last),
         None => (None, label),
     };
+    two_part(
+        format!("dir-head:{}", path.display()),
+        head,
+        format!("dir:{}", path.display()),
+        last,
+    )
+}
+
+/// A file row's name: the stem gives way first, so names that differ in their extension chain (`name-one.ts`,
+/// `name-one.test.ts`) or at the stem's end still read differently in a narrow list (#78).
+fn file_label(path: &std::path::Path, label: &str) -> impl IntoElement {
+    // From the first dot after the first character, so `.gitignore` is all stem.
+    let (head, tail) = match label.get(1..).and_then(|rest| rest.find('.')) {
+        Some(at) => (Some(label[..=at].to_owned()), &label[at + 1..]),
+        None => (None, label),
+    };
+    two_part(
+        format!("file-stem:{}", path.display()),
+        head,
+        format!("file:{}", path.display()),
+        tail,
+    )
+}
+
+/// `head` then `tail` on one line, each cut in the middle when it doesn't fit; `head` gives way first. The tail never
+/// shares the shrink (GPUI cuts a text even a fraction of a pixel short), it is only capped at 80% of the room.
+fn two_part(
+    head_key: String,
+    head: Option<String>,
+    tail_key: String,
+    tail: &str,
+) -> impl IntoElement {
     h_flex()
         .min_w_0()
         .children(head.map(|head| {
-            crate::workspace::shown_text::label(format!("dir-head:{}", path.display()), head)
-                .min_w_0()
+            // Never only an ellipsis: a letter or two of the head stays, then the tail gives way too.
+            crate::workspace::shown_text::label(head_key, head)
+                .min_w(px(16.))
                 .flex_shrink(100.)
                 .text_ellipsis_middle()
         }))
         .child(
-            crate::workspace::shown_text::label(format!("dir:{}", path.display()), last.to_owned())
-                .min_w_0()
+            crate::workspace::shown_text::label(tail_key, tail.to_owned())
+                .flex_shrink_0()
+                .max_w(gpui::relative(0.8))
                 .text_ellipsis_middle(),
         )
 }
