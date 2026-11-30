@@ -7,7 +7,7 @@ use std::path::PathBuf;
 /// Version 30: the branch a thread works on in its folder, so its sidebar row names its own branch (#76).
 pub(crate) const MIGRATION_V30: &str = "ALTER TABLE threads ADD COLUMN branch TEXT;";
 
-pub(crate) const THREAD_COLS: &str = "id, project_id, title, cwd, account_id, agent_session_id, status, created_at, updated_at, worktree_path, worktree_branch, worktree_base, pr_url, parent_thread_id, permission_mode, pinned_at, archived_at, unread, forked_from, pr_state, side_of, scheduled_task_id, settled_at, snoozed_until, compare_group, limit_resume_at, branch";
+pub(crate) const THREAD_COLS: &str = "id, project_id, title, cwd, account_id, agent_session_id, status, created_at, updated_at, worktree_path, worktree_branch, worktree_base, pr_url, parent_thread_id, permission_mode, pinned_at, archived_at, unread, forked_from, pr_state, side_of, scheduled_task_id, settled_at, snoozed_until, compare_group, limit_resume_at, branch, history_only";
 
 pub(crate) fn thread_from_row(r: &Row) -> rusqlite::Result<Thread> {
     Ok(Thread {
@@ -38,5 +38,6 @@ pub(crate) fn thread_from_row(r: &Row) -> rusqlite::Result<Thread> {
         compare_group: r.get(24)?,
         limit_resume_at: r.get(25)?,
         branch: r.get(26)?,
+        history_only: r.get(27)?,
     })
 }

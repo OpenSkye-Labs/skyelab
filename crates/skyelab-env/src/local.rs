@@ -63,6 +63,7 @@ pub fn store_thread(t: &Thread) -> skyelab_store::Thread {
         settled_at: t.settled_at,
         snoozed_until: t.snoozed_until,
         limit_resume_at: r.limit_resume_at,
+        history_only: r.history_only.clone(),
     }
 }
 

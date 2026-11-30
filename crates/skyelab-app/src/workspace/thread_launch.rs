@@ -31,6 +31,7 @@ impl ThreadView {
         // The prompt just cancelled any resume scheduled for a usage limit's reset (`push`).
         let resume = resume.map(|t| Thread {
             limit_resume_at: None,
+            history_only: None,
             ..t
         });
         self.start_agent(text, attachments, account, resume, false, cx);

@@ -203,6 +203,7 @@ mod tests {
             settled_at: None,
             snoozed_until: None,
             limit_resume_at: None,
+            history_only: None,
         }
     }
 

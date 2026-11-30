@@ -25,7 +25,7 @@ fn a_v28_database_upgrades_and_keeps_its_rows() {
     drop(store);
     let conn = Connection::open(&path).expect("raw");
     conn.execute_batch(
-        "DROP TABLE delegated_from; DROP TABLE remote_children; DROP TABLE store_meta; ALTER TABLE threads DROP COLUMN branch; PRAGMA user_version = 28;",
+        "DROP TABLE delegated_from; DROP TABLE remote_children; DROP TABLE store_meta; DROP INDEX threads_by_t3_id; ALTER TABLE threads DROP COLUMN t3_thread_id; ALTER TABLE threads DROP COLUMN history_only; ALTER TABLE threads DROP COLUMN branch; PRAGMA user_version = 28;",
     )
     .expect("back to v28");
     drop(conn);
@@ -76,7 +76,7 @@ fn a_v28_database_upgrades_and_keeps_its_rows() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .expect("version");
-    assert_eq!(version, 30);
+    assert_eq!(version, 31);
 }
 
 #[test]
@@ -92,5 +92,5 @@ fn a_fresh_database_reaches_v29_with_its_own_store_id() {
         .expect("raw")
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .expect("version");
-    assert_eq!(version, 30);
+    assert_eq!(version, 31);
 }
