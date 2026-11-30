@@ -241,11 +241,10 @@ fn opening_a_link_row_that_leaves_the_folder_is_refused(cx: &mut gpui::TestAppCo
         [""],
         "nothing read through a link"
     );
-    let preview = ws
-        .read_with(cx, |ws, _| {
-            ws.files.preview.as_ref().and_then(|p| p.upgrade())
-        })
-        .expect("the preview opened");
+    cx.run_until_parked(); // the preview beside the tree is made on the tab's next draw
+    let preview = tree
+        .read_with(cx, |t, _| t.preview.clone())
+        .expect("the preview beside the tree opened");
     wait_until(cx, "the refusal", |cx| {
         preview.read_with(cx, |p, _| p.note().is_some())
     });

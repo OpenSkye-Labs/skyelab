@@ -57,6 +57,18 @@ pub(in crate::workspace) struct FilePicker {
     _field: Subscription,
 }
 
+/// The folder's files as the picker and the Files filter list them: what git tracks or would add, at most
+/// `MAX_FILES`. Blocking: call it off the UI thread.
+pub(in crate::workspace) fn list_files(root: &std::path::Path) -> Vec<String> {
+    // A folder git doesn't know (or no git) is walked instead, still skipping ignored files.
+    skyelab_git::project_files(root)
+        .map(|mut f| {
+            f.truncate(MAX_FILES);
+            f
+        })
+        .unwrap_or_else(|_| skyelab_core::files::walk(root, MAX_FILES))
+}
+
 /// Indexes of the files `query` fuzzy-matches, best first, at most `limit`. The file name counts more than its folder.
 pub(in crate::workspace) fn rank_files(query: &str, files: &[String], limit: usize) -> Vec<usize> {
     let query = query.trim().trim_start_matches(['@', '.', '/']);
@@ -114,15 +126,7 @@ pub(in crate::workspace) fn open(
             _field: sub,
         }
     });
-    let list = cx.background_spawn(async move {
-        // A folder git doesn't know (or no git) is walked instead, still skipping ignored files.
-        skyelab_git::project_files(&root)
-            .map(|mut f| {
-                f.truncate(MAX_FILES);
-                f
-            })
-            .unwrap_or_else(|_| skyelab_core::files::walk(&root, MAX_FILES))
-    });
+    let list = cx.background_spawn(async move { list_files(&root) });
     let weak = picker.downgrade();
     window
         .spawn(cx, async move |cx| {

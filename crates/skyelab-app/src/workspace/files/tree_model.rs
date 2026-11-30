@@ -1,7 +1,7 @@
 //! The Files tree without a window: which folders are listed and open, the rows they make, and the git marks mapped
 //! onto the folder's own paths. Paths are `/`-separated and relative to the tree's folder (`""` is the folder).
 
-use skyelab_core::files::{EntryKind, Listing};
+use skyelab_core::files::{Entry, EntryKind, Listing};
 use skyelab_git::{ChangeKind, Status};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -200,4 +200,67 @@ pub fn find(rows: &[Row], start: usize, prefix: &str) -> Option<usize> {
             !matches!(rows[i].kind, RowKind::More(_))
                 && rows[i].name.to_lowercase().starts_with(&prefix)
         })
+}
+
+/// The first `cap` of `files` (`/` paths) holding every whitespace-separated term of `query`, ignoring case, in their
+/// order; `true` when more matched. Slow on a big list: call it off the UI thread.
+pub fn filter_paths(files: &[String], query: &str, cap: usize) -> (Vec<String>, bool) {
+    let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let mut hits = files.iter().filter(|f| {
+        let f = f.to_lowercase();
+        terms.iter().all(|t| f.contains(t.as_str()))
+    });
+    let out: Vec<String> = hits.by_ref().take(cap).cloned().collect();
+    let more = hits.next().is_some();
+    (out, more)
+}
+
+/// A tree holding only `matches` and the folders on their way, every folder open, each folder sorted as
+/// `skyelab_core::files::list_dir` sorts (folders first, then by name ignoring case).
+pub fn filtered(matches: &[(String, EntryKind)]) -> Tree {
+    let mut tree = Tree::default();
+    tree.loaded.insert(String::new(), Listing::default());
+    let add = |tree: &mut Tree, dir: &str, name: &str, kind: EntryKind| {
+        let listing = tree.loaded.entry(dir.to_owned()).or_default();
+        if !listing.entries.iter().any(|e| e.name == name) {
+            listing.entries.push(Entry {
+                name: name.to_owned(),
+                kind,
+            });
+        }
+    };
+    for (path, kind) in matches {
+        let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+        let Some((last, dirs)) = parts.split_last() else {
+            continue;
+        };
+        let mut dir = String::new();
+        for d in dirs {
+            add(&mut tree, &dir, d, EntryKind::Dir);
+            dir = join(&dir, d);
+            tree.open.insert(dir.clone());
+            tree.loaded.entry(dir.clone()).or_default();
+        }
+        add(&mut tree, &dir, last, *kind);
+        if *kind == EntryKind::Dir {
+            let full = join(&dir, last);
+            tree.loaded.entry(full.clone()).or_default();
+            tree.open.insert(full);
+        }
+    }
+    for listing in tree.loaded.values_mut() {
+        listing.entries.sort_by(|a, b| {
+            (a.kind != EntryKind::Dir)
+                .cmp(&(b.kind != EntryKind::Dir))
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+    }
+    tree
+}
+
+/// The folders holding `path`, outermost first (`a/b/c` → `a`, `a/b`).
+pub fn ancestors(path: &str) -> Vec<String> {
+    let parts: Vec<&str> = path.split('/').collect();
+    (1..parts.len()).map(|n| parts[..n].join("/")).collect()
 }

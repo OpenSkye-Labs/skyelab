@@ -163,10 +163,10 @@ pub(crate) fn blockers(cx: &App) -> Vec<(SharedString, Blocker)> {
         }
     }
     for ws in &workspaces {
-        if let Some(p) = ws.read(cx).files.preview.as_ref().and_then(|p| p.upgrade())
-            && p.read(cx).unsaved()
-        {
-            out.push((p.read(cx).name(), Blocker::Unsaved));
+        for p in ws.read(cx).previews(cx) {
+            if p.read(cx).unsaved() {
+                out.push((p.read(cx).name(), Blocker::Unsaved));
+            }
         }
         for panel in &ws.read(cx).terminals {
             let p = panel.read(cx);
@@ -327,7 +327,8 @@ pub(super) fn may_close_on(mac: bool, window: &mut Window, cx: &mut App) -> bool
     false
 }
 
-/// The Preview tab of the workspace in window `handle`, when it holds unsaved edits.
+/// A preview of the workspace in window `handle` (the Preview tab's, or the one beside the Files tree) holding unsaved
+/// edits.
 fn unsaved_preview(
     handle: AnyWindowHandle,
     cx: &App,
@@ -336,8 +337,10 @@ fn unsaved_preview(
     reg.workspaces.iter().find_map(|r| {
         let ws = r.workspace.upgrade()?;
         let ws = ws.read(cx);
-        let p = ws.files.preview.as_ref()?.upgrade()?;
-        (ws.window_handle == handle && p.read(cx).unsaved()).then_some(p)
+        if ws.window_handle != handle {
+            return None;
+        }
+        ws.previews(cx).into_iter().find(|p| p.read(cx).unsaved())
     })
 }
 
