@@ -111,14 +111,17 @@ A hand-written binding in the throwaway `accounts.toml` needs `resolved = "<same
   boundaries. No `unwrap()`/`expect()` outside tests, except for an invariant with a message saying why it can't fail.
   Don't add lint allows to get past clippy.
 - **UI uses SkyeLab's own components** in `crates/skyelab-ui/src/` ([docs/design/components.md](docs/design/components.md),
-  and the UI Gallery in debug builds). Clippy bans gpui-component's button, switch, checkbox and tooltip in the app and the kit.
+  and the UI Gallery in debug builds). The desktop no longer depends on gpui-component, gpui-base or gpui-kit-assets:
+  `scripts/check-kit-crates.sh` (CI and the local gate) fails when one comes back into the tree (gpui-base may only
+  come in through gpui-webview, for the browser pane), and `kit_boundaries_test` fails on any file under `crates/`
+  that names them.
 - **UI accessibility stays intact.** Every interactive element, landmark, heading, status/alert, and input must expose a semantic AccessKit role, non-empty accessible name, state, and click handler per [docs/gpui/accessibility.md](docs/gpui/accessibility.md). Use `crate::ui` primitives (or `.decorative()` on a `Checkbox` inside a clickable row) so `a11y_test` and `a11y_audit_test` pass.
 - **GPUI lessons go in the docs.** When you hit a GPUI bug, redraw or performance trap, or find a pattern that
   works, add a short rule with the why to [docs/gpui.md](docs/gpui.md) or a file in [docs/gpui/](docs/gpui), in the
   same pull request.
 - **Never log prompts, env values or tokens.** Debug logging goes through `skyelab_core::debug::record`, which redacts.
 - **Dependencies:** add them to `[workspace.dependencies]` first, then `dep.workspace = true` in the crate. Use the
-  newest release. `gpui-pre` stays at the exact version `gpui-component` pins. Don't add a crate for a few lines.
+  newest release. `gpui-pre` stays at the exact version `gpui-webview` pins (through `gpui-kit`). Don't add a crate for a few lines.
 - **User-facing changes update the docs:** [README.md](README.md), [docs/user-guide.md](docs/user-guide.md) and its
   pages, and [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 

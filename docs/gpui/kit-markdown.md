@@ -33,7 +33,7 @@ Part of [kit.md](kit.md).
 - A `TextViewState` that was never drawn parses without its view's extensions (mermaid's block parser), and its
   first draw reparses the whole text: draw a fresh state once before streaming into it in a test, or the stream is
   parsed without the parser and the final read sees a whole parse, not the streamed one.
-- The engine calls its code block and table hooks on more than one pass of a draw: a test collecting them keeps the
+- The old engine called its code block and table hooks on more than one pass of a draw, so the frozen records keep the
   first of each block (by address or source span), never "the first N".
 - `append` reparses only from the last top-level block's start, as the engine does. So a reference whose definition
   arrives in a later block stays literal text while streaming (a pinned quirk; a whole parse links it).
@@ -51,15 +51,15 @@ Part of [kit.md](kit.md).
 - The state is an entity that renders itself (only its own notifies redraw it), counted as `MarkdownOwn` in
   `SKYELAB_DEBUG_RENDERS`. Appends parse in the background from the last top-level block; a replace of 4 KB or less
   parses at once. A parse takes the text there when it starts, so appends queued meanwhile are parsed together.
-- Parity tests (`workspace/markdown_draw_test.rs`, `markdown_draw_stream_test.rs`) draw the engine and ours in one
-  window and compare quads, underlines and copy buttons; a one-character find mark on every character reads where
+- Parity tests (`workspace/markdown_draw_test.rs`, `markdown_draw_stream_test.rs`) drew the engine and ours in one
+  window and compared quads, underlines and copy buttons (since 8j-1, ours against frozen records of the engine's); a one-character find mark on every character reads where
   each glyph lands (a test window exposes no glyphs). The corpus is all of it, 7c's and the `html-*.md` files, since
   7d-1c-1; a quad's string carries its content mask (clipping counts), and the buttons are "Copy code" and "Copy table".
 - A test window sets no text color, so text around a text view is GPUI's default black. With
-  `inherit_text_color`, the engine takes that for an inverted surface in a dark theme and recolors code backgrounds
+  `inherit_text_color`, the old engine took that for an inverted surface in a dark theme and recolored code backgrounds
   and links: a harness drawing markdown sets the theme's foreground, as the timeline does.
 - The mermaid card renders its diagram on worker threads, which a gpui test scheduler reports as nondeterminism and
-  whose frames depend on timing: parity tests hand both engines the same stand-in card.
+  whose frames depend on timing: parity tests draw a stand-in card instead.
 - In a test, turn a view's fade on and draw once before the text grows: both engines read the motion when an append
   lands, so text appended before the first draw with it doesn't fade.
 - Markdown fixtures: a list can interrupt a paragraph only when it starts at 1, so a nested list starting elsewhere

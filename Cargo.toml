@@ -27,9 +27,10 @@ data-url = "0.3.2"
 # Where ui::TextInput's text areas may wrap (UAX #14).
 unicode-linebreak = "0.1.5"
 # Syntax colors (ui::syntax: file preview, chat code blocks, diff rows); the lighter highlighter, tree-sitter costs
-# tens of MB more. two-face adds bat's syntaxes and themes; it names the syntect release it needs.
+# tens of MB more. two-face adds bat's syntaxes and themes. Held at 0.4.5 (newest 0.5.3): 0.5's grammars recolor Kotlin,
+# which the frozen code-color records (every OS) hold; move it in its own change that re-records them on each OS.
 syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-fancy"] }
-two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
+two-face = { version = "=0.4.5", default-features = false, features = ["syntect-fancy"] }
 # Local time: the sidebar's date sections and the timeline's clock times.
 # Markdown to plain text (the minimap's hover card).
 markdown = "1.0.0"
