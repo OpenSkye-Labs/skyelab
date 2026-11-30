@@ -183,7 +183,7 @@ impl PreviewPanel {
     }
 
     /// The note shown instead of the file (a refusal, a binary file), if any.
-    #[cfg(test)]
+    #[cfg(all(test, unix))] // read only by tree_ws_test, which runs the fake agent
     pub(in crate::workspace) fn note(&self) -> Option<&str> {
         match &self.body {
             Body::Note(text) => Some(text),
