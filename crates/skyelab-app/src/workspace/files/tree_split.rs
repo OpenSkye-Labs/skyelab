@@ -185,7 +185,7 @@ impl Render for FileTreePanel {
         let body = v_flex()
             .id("file-tree")
             .test_support()
-            .role(gpui::accesskit::Role::List)
+            .role(gpui::accesskit::Role::Tree)
             .aria_label("Files")
             .key_context(CONTEXT)
             .track_focus(&self.focus)

@@ -1,5 +1,5 @@
-//! The Files tree's rows: chevron, icon, name and git mark, each row a named button that opens a menu on a right
-//! press and drags into the composer. Rows a folder's opening adds fade in once.
+//! The Files tree's rows: chevron, icon, name and git mark, each row a tree item with its level and state that
+//! opens a menu on a right press and drags into the composer. Rows a folder's opening adds fade in once.
 
 use super::tree_model::{Mark, RowKind};
 use super::{FileTreePanel, INDENT, ROW};
@@ -79,88 +79,87 @@ impl FileTreePanel {
                     .appeared
                     .get(super::super::tree_model::parent(&row.path))
                     .copied();
-                let el = h_flex()
-                    .id(("file-tree-row", ix))
-                    .test_support()
-                    .role(gpui::accesskit::Role::Button)
-                    .aria_label(name)
-                    .aria_selected(selected)
-                    .when_some(
-                        match row.kind {
-                            RowKind::Dir { open } => Some(open),
-                            _ => None,
-                        },
-                        |el, open| el.aria_expanded(open),
-                    )
-                    .w_full()
-                    .h(ROW)
-                    .pl(pad)
-                    .pr_2()
-                    .gap_1()
-                    .rounded(ui::RADIUS_MD)
-                    .text_size(ui::META)
-                    .cursor_pointer()
-                    .hover(|s| s.bg(theme.accent.opacity(0.6)))
-                    .when(selected, |el| el.bg(theme.accent))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                let open = match row.kind {
+                    RowKind::Dir { open } => Some(open),
+                    _ => None,
+                };
+                let el = ui::tree_item(
+                    h_flex().id(("file-tree-row", ix)),
+                    name,
+                    row.depth + 1,
+                    open,
+                )
+                .test_support()
+                .aria_selected(selected)
+                .w_full()
+                .h(ROW)
+                .pl(pad)
+                .pr_2()
+                .gap_1()
+                .rounded(ui::RADIUS_MD)
+                .text_size(ui::META)
+                .cursor_pointer()
+                .hover(|s| s.bg(theme.accent.opacity(0.6)))
+                .when(selected, |el| el.bg(theme.accent))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.activate(&path, cx);
+                }))
+                .on_mouse_down(
+                    gpui::MouseButton::Right,
+                    cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
                         window.focus(&this.focus, cx);
-                        this.activate(&path, cx);
-                    }))
-                    .on_mouse_down(
-                        gpui::MouseButton::Right,
-                        cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
-                            window.focus(&this.focus, cx);
-                            this.open_row_menu(&menu_path, e.position, window, cx);
-                        }),
-                    )
-                    .on_a11y_action(
-                        gpui::accesskit::Action::ShowContextMenu,
-                        move |_, window, cx| {
-                            let _ = tree.update(cx, |t, cx| {
-                                t.selected = Some(a11y_path.clone());
-                                t.open_selected_menu(&super::OpenRowMenu, window, cx);
-                            });
-                        },
-                    )
-                    .on_drag(drag, |d, _, _, cx| super::menu::drag_chip(d, cx))
-                    .child(div().w(px(12.)).flex_none().children(
-                        chevron.map(|c| Icon::new(c).size_3().text_color(theme.muted_foreground)),
-                    ))
-                    .child(
-                        Icon::new(icon)
-                            .size_3p5()
-                            .text_color(theme.muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_1()
-                            .truncate()
-                            .when(mark.is_some(), |el| el.text_color(mark_color(mark, theme)))
-                            .child(row.name.clone()),
-                    )
-                    .children(mark.map(|m| {
+                        this.open_row_menu(&menu_path, e.position, window, cx);
+                    }),
+                )
+                .on_a11y_action(
+                    gpui::accesskit::Action::ShowContextMenu,
+                    move |_, window, cx| {
+                        let _ = tree.update(cx, |t, cx| {
+                            t.selected = Some(a11y_path.clone());
+                            t.open_selected_menu(&super::OpenRowMenu, window, cx);
+                        });
+                    },
+                )
+                .on_drag(drag, |d, _, _, cx| super::menu::drag_chip(d, cx))
+                .child(div().w(px(12.)).flex_none().children(
+                    chevron.map(|c| Icon::new(c).size_3().text_color(theme.muted_foreground)),
+                ))
+                .child(
+                    Icon::new(icon)
+                        .size_3p5()
+                        .text_color(theme.muted_foreground),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .truncate()
+                        .when(mark.is_some(), |el| el.text_color(mark_color(mark, theme)))
+                        .child(row.name.clone()),
+                )
+                .children(mark.map(|m| {
+                    div()
+                        .flex_none()
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(mark_color(Some(m), theme))
+                        .child(match m {
+                            Mark::Modified => "M",
+                            Mark::Added => "A",
+                            Mark::Untracked => "U",
+                            Mark::Conflict => "!",
+                        })
+                }))
+                .when(changed && mark.is_none(), |el| {
+                    el.child(
                         div()
                             .flex_none()
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .text_color(mark_color(Some(m), theme))
-                            .child(match m {
-                                Mark::Modified => "M",
-                                Mark::Added => "A",
-                                Mark::Untracked => "U",
-                                Mark::Conflict => "!",
-                            })
-                    }))
-                    .when(changed && mark.is_none(), |el| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(theme.info.opacity(0.75)),
-                        )
-                    })
-                    .into_any_element();
+                            .size(px(6.))
+                            .rounded_full()
+                            .bg(theme.info.opacity(0.75)),
+                    )
+                })
+                .into_any_element();
                 // Rows a folder's opening added settle in (Reduce Motion: GPUI draws the end state).
                 match since {
                     Some(at) if now.saturating_duration_since(at) < ui::motion::FADE_FAST * 3 => {

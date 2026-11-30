@@ -22,6 +22,8 @@ mod remote_test;
 mod search;
 mod tree;
 #[cfg(test)]
+mod tree_a11y_test;
+#[cfg(test)]
 mod tree_drag_test;
 #[cfg(test)]
 mod tree_expand_test;
