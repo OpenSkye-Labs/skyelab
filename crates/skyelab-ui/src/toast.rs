@@ -1,8 +1,9 @@
 //! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and fades out
-//! over the same when it hides, so it never vanishes in one frame (#101); Reduce Motion shows and hides it at once. The stack sits top right under the header, as in T3, newest on top. A toast hides after [`AUTOHIDE`], or
+//! over the same when it hides, so it never vanishes in one frame; Reduce Motion shows and hides it at once. The
+//! stack sits top right under the header, as in T3, newest on top. A toast hides after [`AUTOHIDE`], or
 //! [`ACTION_LIFETIME`] when it has an action, counted only while its window is in front (T3's visible time) and held
-//! while the pointer is on it; [`Toast::live_while`] closes it sooner. [`push_system`] is the OS notification for a window
-//! that isn't in front (no in-app toast).
+//! while the pointer is on it; [`Toast::live_while`] closes it sooner. [`push_system`] is the OS notification for a
+//! window that isn't in front (no in-app toast).
 
 use super::{Button, HEADER_H, META, RADIUS_LG, SkyeIcon, icon_button, motion};
 use crate::ActiveTheme as _;
@@ -127,7 +128,7 @@ impl Toast {
 struct Shown {
     id: u64,
     toast: Toast,
-    /// Its hide timer, then its fade-out's: either way, the task that drops it.
+    /// Its hide timer (which dismisses it), then its fade-out (which drops it).
     _hide: Option<Task<()>>,
     /// Fading out: still drawn, no longer listed or replaced.
     leaving: bool,
@@ -143,6 +144,11 @@ pub struct ToastList {
 
 impl ToastList {
     fn push(&mut self, toast: Toast, window: AnyWindowHandle, cx: &mut Context<Self>) {
+        // A key names one toast: one still fading out under it goes now.
+        if let Some(k) = &toast.key {
+            self.shown
+                .retain(|s| !(s.leaving && s.toast.key.as_ref() == Some(k)));
+        }
         let at = toast.key.as_ref().and_then(|k| {
             self.shown
                 .iter()
@@ -207,8 +213,10 @@ impl ToastList {
             _hide: hide,
             leaving: false,
         });
-        if self.shown.len() > MAX {
-            self.shown.remove(0);
+        if self.shown.iter().filter(|s| !s.leaving).count() > MAX
+            && let Some(oldest) = self.shown.iter().position(|s| !s.leaving)
+        {
+            self.shown.remove(oldest);
         }
         cx.notify();
     }
@@ -252,10 +260,14 @@ impl Render for ToastList {
             };
             let on_click = s.toast.on_click.clone();
             let hover = list.clone();
-            let card = card_sized(id, &s.toast, None, close.clone(), cx);
             if s.leaving {
-                // Going: no clicks or hover hold any more, only the fade (its shadow by the cube, as below).
-                return card
+                // Going: only the fade (its shadow by the cube, as below), drawn without its action, so a stale Undo
+                // can't run and a reader or a test finds only the live toast's.
+                let going = Toast {
+                    action: None,
+                    ..s.toast.clone()
+                };
+                return card_sized(id, &going, None, close, cx)
                     .with_animation(
                         ("toast-out", id),
                         Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
@@ -267,6 +279,7 @@ impl Render for ToastList {
                     )
                     .into_any_element();
             }
+            let card = card_sized(id, &s.toast, None, close.clone(), cx);
             card.on_hover(move |on, _, cx| {
                 let _ = hover.update(cx, |l, _| {
                     if *on {

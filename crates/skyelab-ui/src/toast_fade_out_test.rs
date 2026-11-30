@@ -1,4 +1,4 @@
-//! Acceptance (#101): a toast that hides fades out over `motion::FADE` instead of vanishing in one frame, then draws
+//! Acceptance: a toast that hides fades out over `motion::FADE` instead of vanishing in one frame, then draws
 //! nothing; under Reduce Motion it goes at once.
 
 use super::motion;
