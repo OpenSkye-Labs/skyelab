@@ -450,6 +450,21 @@ impl State {
         self.dirs.insert(d.to_owned());
     }
 
+    /// Watches the folders under a new folder `p`. A pass lists, then arms: a subfolder made after its parent was
+    /// listed but before the parent's watch was armed (`mkdir -p src/deep`) sends no event, so passes repeat until
+    /// one finds no new folder.
+    fn watch_tree(&mut self, w: &mut RecommendedWatcher, p: &Path, cap: usize) {
+        loop {
+            let before = self.dirs.len();
+            for d in walk(p, cap).0 {
+                self.watch_dir(w, &d, cap);
+            }
+            if self.capped || self.dirs.len() == before {
+                return;
+            }
+        }
+    }
+
     /// Folder `gone` and everything watched under it went (deleted, moved away): their watches leave the count.
     fn forget_dirs(&mut self, gone: &Path, w: &mut RecommendedWatcher) {
         self.dirs.retain(|d| {
@@ -514,9 +529,7 @@ impl State {
                 if self.dirs.contains(p) {
                     self.forget_dirs(p, w);
                 }
-                for d in walk(p, cap).0 {
-                    self.watch_dir(w, &d, cap);
-                }
+                self.watch_tree(w, p, cap);
             }
         }
         if rebuild {
