@@ -177,3 +177,24 @@ fn snippet_words_are_safe_in_a_shell() {
     );
     assert!(!s.contains(';'), "{s}");
 }
+
+#[test]
+fn a_new_client_takes_only_an_account_its_app_runs_on() {
+    let mut codex = account("cx");
+    codex.provider = crate::Provider::Codex;
+    let config = AccountsConfig {
+        accounts: vec![account("work"), codex],
+        ..Default::default()
+    };
+    assert!(check_account(&config, Kind::ClaudeCode, "work").is_ok());
+    assert!(check_account(&config, Kind::Codex, "cx").is_ok());
+    assert!(
+        check_account(&config, Kind::Other, "work").is_ok()
+            && check_account(&config, Kind::Other, "cx").is_ok()
+    );
+    let err =
+        check_account(&config, Kind::ClaudeCode, "cx").expect_err("Claude Code on a Codex account");
+    assert!(err.contains("Codex account"), "{err}");
+    assert!(check_account(&config, Kind::Codex, "work").is_err());
+    assert!(check_account(&config, Kind::ClaudeCode, "gone").is_err());
+}
