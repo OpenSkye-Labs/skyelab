@@ -5,6 +5,7 @@ use super::{On, OpenInEditorWith, Page, editor_name, is_running};
 use crate::ui;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{ActiveTheme as _, Theme};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
@@ -235,9 +236,11 @@ impl ThreadView {
             s.name.clone(),
             theme,
         )
-        .role(gpui::accesskit::Role::Status)
+        // A group, not a `Status` live region: that would re-read the row, its Sign in included, on every change.
+        .role(gpui::accesskit::Role::Group)
         .aria_label(label.clone())
         .debug_selector(move || label.clone())
+        .test_support()
         .cursor_default()
         .child(
             div()
@@ -253,6 +256,7 @@ impl ThreadView {
                     .ghost()
                     .xsmall()
                     .label("Sign in")
+                    .accessibility_label(format!("Sign in to {}", s.name))
                     .tooltip("Sign in to this server in a terminal, under the thread's account")
                     .on_click(on.click(move |_, _, cx| {
                         cx.emit(super::super::thread::ThreadViewEvent::McpSignIn(
