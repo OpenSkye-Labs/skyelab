@@ -156,3 +156,35 @@ fn stop_while_a_plan_waits_reads_no_interrupted_call(cx: &mut TestAppContext) {
     });
     assert!(settled, "the card settles in its place");
 }
+
+#[test]
+fn find_lands_on_the_plan_card_not_its_hidden_call() {
+    use super::thread_model::{ApprovalItem, ToolItem};
+    let raw = serde_json::json!({"plan": "1. Teach the zebra parser"});
+    let items = vec![
+        Item::Prompt("plan tool".into()),
+        Item::Tool(ToolItem {
+            id: "toolu_x".into(),
+            name: "ExitPlanMode".into(),
+            input: raw.to_string(),
+            raw: raw.clone(),
+            result: None,
+            is_error: false,
+            edit_start: None,
+        }),
+        Item::Approval(ApprovalItem {
+            id: "p-1".into(),
+            tool: "ExitPlanMode".into(),
+            summary: String::new(),
+            input: raw.to_string(),
+            raw,
+            decision: None,
+            rule: None,
+        }),
+    ];
+    assert_eq!(
+        super::thread_find::matches(&items, "zebra"),
+        vec![2],
+        "HIDDEN_ROW_MATCH: find jumps only to rows that are drawn"
+    );
+}
