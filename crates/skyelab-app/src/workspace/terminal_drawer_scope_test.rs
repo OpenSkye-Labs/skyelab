@@ -146,12 +146,15 @@ fn switching_threads_shows_each_ones_own_terminals(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(docked(&theirs, cx) && !docked(&mine, cx), "B again");
 
-    // A second thread in A: its first terminal is its own first, not "api 2".
     thread_in(a, cx, &rig);
     cx.dispatch_action(NewTerminal);
     let other = nth_tab(&rig, 3, cx);
     assert!(docked(&other, cx) && !docked(&mine, cx) && !docked(&theirs, cx));
-    assert_eq!(other.read_with(cx, |p, _| p.number), 1);
+    assert_eq!(
+        other.read_with(cx, |p, _| p.number),
+        1,
+        "a second thread in A numbers its first terminal 1, not \"api 2\""
+    );
     shutdown(&rig, cx);
 }
 
@@ -164,11 +167,14 @@ fn an_owned_tab_under_another_account_stays_out_of_its_threads_drawer(cx: &mut T
     let bound = rig.home.join("bound");
     let view = thread_in(b, cx, &rig);
     let thread_id = view.read_with(cx, |v, _| v.thread.as_ref().map(|t| t.id));
-    let mut c = rig.saved();
-    c.remove_binding(&bound).expect("unbind");
-    c.add_binding(Binding::new(bound.clone(), "home".into()))
-        .expect("rebind");
-    c.save(&rig.accounts).expect("save");
+    rig.ws.update(cx, |ws, cx| {
+        ws.config.remove_binding(&bound).expect("unbind");
+        ws.config
+            .add_binding(Binding::new(bound.clone(), "home".into()))
+            .expect("rebind");
+        ws.push_config(cx);
+    });
+    cx.run_until_parked();
 
     let saved = SavedTerminalTab {
         thread: thread_id,
