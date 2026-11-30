@@ -42,6 +42,25 @@ fn a_history_only_thread_is_never_continued(cx: &mut TestAppContext) {
     assert_eq!(row.agent_session_id, None);
     let before = count();
 
+    // Its sidebar row names the account it ran under, never the folder's.
+    let ws = rig.ws.clone();
+    let ran_under = move |cx: &mut gpui::VisualTestContext| {
+        ws.read_with(cx, |ws, cx| {
+            ws.sidebar
+                .read(cx)
+                .sections
+                .iter()
+                .flat_map(|s| &s.items)
+                .find(|i| i.label.as_ref() == "Elsewhere")
+                .and_then(|i| match i.account.as_ref() {
+                    Some(super::panels::RowAccount::Bound(a)) => Some(a.label.clone()),
+                    _ => None,
+                })
+        })
+    };
+    super::threads_test::wait_until(cx, "the imported row", |cx| ran_under(cx).is_some());
+    assert_eq!(ran_under(cx).as_deref(), Some("T3 instance claude-other"));
+
     let tab = rig.open(row.id, cx);
     tab.read_with(cx, |v, _| {
         assert!(v.read_only);

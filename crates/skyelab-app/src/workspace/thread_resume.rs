@@ -2,6 +2,7 @@
 
 use super::ThreadView;
 use super::launch::BUSY_ELSEWHERE;
+use crate::ui;
 use crate::workspace::lock;
 use gpui::{Context, SharedString, Window};
 use skyelab_core::Account;
@@ -46,6 +47,25 @@ impl ThreadView {
                 self.resume_refused = Some(why.into());
                 cx.notify();
             }
+        }
+    }
+
+    /// The account this thread runs on: its own (from its store row), or for a new thread the one its folder resolves to.
+    pub(in crate::workspace) fn account_badge(&self) -> ui::AccountBadge {
+        match &self.thread {
+            Some(t) => match self.config.accounts.iter().find(|a| a.id == t.account_id) {
+                Some(a) => ui::AccountBadge::of(a),
+                None => ui::AccountBadge::new(
+                    t.account_id.clone(),
+                    t.history_only
+                        .clone()
+                        .unwrap_or_else(|| "Unknown account".into()),
+                ),
+            },
+            None => self
+                .folder_account
+                .as_ref()
+                .map_or_else(ui::AccountBadge::unbound, ui::AccountBadge::of),
         }
     }
 
