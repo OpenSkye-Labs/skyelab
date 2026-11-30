@@ -29,3 +29,20 @@ Part of [docs/gpui.md](../gpui.md).
 - `UniformListScrollHandle::scroll_to_item` only records the request: the list applies it when it next draws. A
   test (or code reading the offset right after) must get the list drawn first (`cx.notify()` on its view, then
   `run_until_parked`), or the offset is still the old one (`files/tree_view_test.rs`).
+- **GPUI's `FollowMode::Tail` snaps.** Each layout while following puts the list at its end, so growth shows in one
+  frame. The timeline glides instead (`timeline_list::glide`, `timeline_follow.rs`): before the list lays out, while a
+  turn runs and the list follows, it calls `pause_following_tail()` and moves the list one spring step with
+  `scroll_by`; a `canvas` after the list asks for the next frame only while a way is left. GPUI turns following back
+  on by itself once the list rests within 1 px of its end, and the next frame pauses it again, so every existing
+  reader of `is_following_tail()` stays right at rest; mid-glide, read `Timeline::following()`. The list rests at
+  `max_offset_for_scrollbar() + padding top + bottom` (GPUI's maximum leaves the list's padding out). The new end is
+  known only after layout, so a glide that reaches the end while a turn runs stays armed for the next line. It is
+  gated on `ThreadView::working()` (starting or mid-turn). The fake agent replays a canned turn before it reads the
+  first prompt, so that prompt's reply streams with no turn counted: a check of the glide sends a plain turn first.
+- **Keep the reader through a change above.** GPUI anchors on (row, offset): rows below the anchor never move, but
+  when the anchor row itself is one that changes (a fold drawing it empty), everything under it moves. Before such a
+  splice, note the last changed row on screen and its distance from the view's top; before the next layout (a
+  `canvas` placed before the list: its prepaint runs first) lay out the rows above it with `layout_as_root`, as the
+  list does, and `scroll_to` the offset that keeps it there (`timeline_list::keep_reader`).
+- **One big wheel turn stops at the end GPUI last measured**: a row added below the overdraw has no height yet, so
+  the clamp falls short of it. A test that scrolls "to the end" turns the wheel in steps until the list follows.

@@ -52,7 +52,8 @@ impl Spring {
         self.travel
     }
 
-    fn config(self) -> SpringConfig {
+    /// The spring as gpui steps it, for motion that keeps its own state (the timeline's glide).
+    pub fn config(self) -> SpringConfig {
         let w = std::f32::consts::TAU / self.response.as_secs_f32();
         SpringConfig::new(w * w, 2.0 * self.damping * w, 1.0)
     }

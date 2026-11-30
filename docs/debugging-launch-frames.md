@@ -1,6 +1,6 @@
 # Launch frames with a long thread restored
 
-Part of [debugging.md](debugging.md) ("Performance runs").
+Part of [debugging-perf.md](debugging-perf.md), the performance runs.
 
 Launch with the long thread restored (`open`, M-series Mac, profiling build): the first frame (Welcome) takes
 8-12 ms; the frame that first draws the thread page and sidebar, often before the replay lands, 27-40 ms with no

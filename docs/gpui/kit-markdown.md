@@ -181,4 +181,8 @@ Part of [kit.md](kit.md).
   multi-click's drag, a table drag, on both engines: Cmd-C, the facade's text and the highlight boxes),
   `markdown_select_app_test` (in the timeline: across replies, Quote, a dialog clearing it, links, the code copy
   button, auto-scroll), `markdown_select_cjk_test`.
-
+- **A text split across views must keep its gaps.** A document's first block has no top gap and its last no bottom
+  gap, so a streamed reply split into rows of whole blocks (`timeline::split_live`) lost 34 px at each cut (the cut
+  part's last gap, the heading's top gap after it) and moved everything under it. `TextView::joined(above, below)`
+  draws a part's first and last block as they sit inside the whole; test with the sum of the rows' heights across a
+  split (`a_streamed_reply_split_into_rows_keeps_its_height`).

@@ -1,5 +1,9 @@
 //! Keeping a timeline `ListState` steady while its rows change or finish laying out late (docs/gpui/redraw.md).
 
+#[path = "timeline_follow.rs"]
+pub(in crate::workspace) mod follow;
+
+use follow::{Frame, Step, Target, reveal_delta};
 use gpui::ListState;
 use std::ops::Range;
 
@@ -31,4 +35,175 @@ pub(in crate::workspace) fn settle_rows_above(list: &ListState) {
     if top > 0 {
         list.remeasure_items(top.saturating_sub(SETTLE_ROWS)..top);
     }
+}
+
+/// Where `list` drew this frame (its top and its end, in pixels; its row count; whether GPUI follows its end; whether
+/// a turn runs), as a `scroll` event in a `SKYELAB_TRACE` trace: `scripts/perf.sh` reads the per-frame moves from
+/// it. Never row text.
+pub(in crate::workspace) fn trace_scroll(list: &ListState, turn: bool) {
+    tracing::info!(
+        target: "skyelab::scroll",
+        top = f32::from(-list.scroll_px_offset_for_scrollbar().y),
+        end = f32::from(list.max_offset_for_scrollbar().y),
+        rows = list.item_count(),
+        following = list.is_following_tail(),
+        turn,
+        "scroll"
+    );
+}
+
+/// The list's top in pixels, and the top at which it rests at its end. GPUI's maximum leaves out the list's own
+/// padding (`pads`, top and bottom together), which its end includes.
+fn tops(list: &ListState, pads: f32) -> (f32, f32) {
+    let max = f32::from(list.max_offset_for_scrollbar().y);
+    let rest = max + pads;
+    // `scroll_to_end` (a send) anchors past the last row until the next layout: the list is at its end.
+    if list.logical_scroll_top().item_ix >= list.item_count() {
+        return (rest.max(0.), rest.max(0.));
+    }
+    let top = f32::from(-list.scroll_px_offset_for_scrollbar().y);
+    (top, if max > 0. { rest } else { top })
+}
+
+/// Before the list lays out: moves it one glide step (`timeline_follow`). While a turn runs, a list that follows
+/// its end glides there instead of letting GPUI's tail follow snap to it. GPUI follows again once the list rests at
+/// its end, and the next frame hands it back to the glide.
+pub(in crate::workspace) fn glide(
+    timeline: &super::thread::Timeline,
+    turn_running: bool,
+    pads: f32,
+    now: std::time::Instant,
+    reduce_motion: bool,
+) {
+    let list = &timeline.list;
+    let mut m = timeline.motion.get();
+    let laid_out = list.viewport_bounds().size.height > gpui::px(0.);
+    if turn_running && !reduce_motion && laid_out && list.is_following_tail() {
+        m.glide.start(Target::End);
+    }
+    if !m.glide.is_active() {
+        return;
+    }
+    let follows_end = m.glide.follows_end();
+    list.pause_following_tail();
+    let (top, rest) = tops(list, pads);
+    let step = m.glide.step(Frame {
+        top,
+        rest,
+        viewport: f32::from(list.viewport_bounds().size.height),
+        now,
+        reduce_motion,
+        keep_following: turn_running,
+    });
+    timeline.motion.set(m);
+    match step {
+        Step::Idle => {}
+        Step::Move(d) => list.scroll_by(gpui::px(d)),
+        // A glide to the end that ended hands the end back to GPUI's tail follow.
+        Step::Rest(_) if follows_end && !m.glide.is_active() => list.scroll_to_end(),
+        Step::Rest(d) => list.scroll_by(gpui::px(d)),
+    }
+}
+
+/// After the list laid out: asks for the next frame while a glide still has a way to go, and turns a row that just
+/// opened into a glide that brings it into view.
+pub(in crate::workspace) fn after_layout(
+    timeline: &super::thread::Timeline,
+    pads: f32,
+    window: &mut gpui::Window,
+) {
+    let list = &timeline.list;
+    let mut m = timeline.motion.get();
+    if let Some(ix) = m.reveal.take()
+        && let Some(row) = list.bounds_for_item(ix)
+    {
+        let view = list.viewport_bounds();
+        let d = reveal_delta(
+            (f32::from(row.top()), f32::from(row.bottom())),
+            (f32::from(view.top()), f32::from(view.bottom())),
+        );
+        if d > 0.5 {
+            m.glide.start(Target::Top(tops(list, pads).0 + d));
+        }
+    }
+    timeline.motion.set(m);
+    let (top, rest) = tops(list, pads);
+    if m.glide.is_active() && ((rest - top).abs() > 0.5 || !m.glide.follows_end()) {
+        window.request_animation_frame();
+    }
+}
+
+/// How long after the reader leaves the end Scroll to end shows (T3 waits as long, so it doesn't flash).
+pub(in crate::workspace) const SCROLL_TO_END_AFTER: std::time::Duration =
+    std::time::Duration::from_millis(150);
+
+/// Since when the reader has been away from the end, as of the list's last layout; `None` at the end or following it.
+/// The second value says they just left (this frame), so the caller can wake up when the button is due.
+pub(in crate::workspace) fn away_since(
+    timeline: &super::thread::Timeline,
+    pads: f32,
+    now: std::time::Instant,
+) -> (Option<std::time::Instant>, bool) {
+    let list = &timeline.list;
+    let (top, rest) = tops(list, pads);
+    let away = !timeline.following()
+        && list.viewport_bounds().size.height > gpui::px(0.)
+        && rest - top > 0.5;
+    let mut m = timeline.motion.get();
+    let just_left = away && m.left_end_at.is_none();
+    m.left_end_at = if away {
+        m.left_end_at.or(Some(now))
+    } else {
+        None
+    };
+    timeline.motion.set(m);
+    (m.left_end_at, just_left)
+}
+
+/// Rows `old` are about to change with the reader's top inside them (a finished turn folding its work): the last of
+/// them on screen and how far below the view's top it is, so it can stay there (T3's
+/// `maintainVisibleContentPosition`). `None` when the top isn't in them or no later one of them is drawn.
+pub(in crate::workspace) fn reader_to_keep(
+    list: &ListState,
+    old: Range<usize>,
+) -> Option<(usize, f32)> {
+    let top = list.logical_scroll_top().item_ix;
+    if !old.contains(&top) {
+        return None;
+    }
+    let view = list.viewport_bounds();
+    (top + 1..old.end.min(list.item_count()))
+        .rev()
+        .find_map(|ix| {
+            let row = list.bounds_for_item(ix)?;
+            (row.top() < view.bottom()).then(|| (ix, f32::from(row.top() - view.top())))
+        })
+}
+
+/// Before the list lays out: puts its top where row `ix` stays `below` px under the view's top, laying out the rows
+/// above it with `row_height` (their heights may have just changed). Rows above the first are not there to fill.
+pub(in crate::workspace) fn keep_reader(
+    list: &ListState,
+    (ix, below): (usize, f32),
+    mut row_height: impl FnMut(usize) -> f32,
+) {
+    if ix >= list.item_count() {
+        return;
+    }
+    let mut at = gpui::ListOffset {
+        item_ix: ix,
+        offset_in_item: gpui::px((-below).max(0.)),
+    };
+    let mut need = below;
+    let mut row = ix;
+    while need > 0. && row > 0 {
+        row -= 1;
+        let h = row_height(row);
+        at = gpui::ListOffset {
+            item_ix: row,
+            offset_in_item: gpui::px((h - need).max(0.)),
+        };
+        need -= h;
+    }
+    list.scroll_to(at);
 }

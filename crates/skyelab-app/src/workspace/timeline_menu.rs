@@ -295,7 +295,7 @@ pub(super) fn reply_row<V: ItemsView>(
             .child(super::timeline_text::markdown(
                 ("md", key),
                 ("Reply", text),
-                false,
+                (false, (false, false)),
                 root,
                 this.find_words(ix),
                 window,

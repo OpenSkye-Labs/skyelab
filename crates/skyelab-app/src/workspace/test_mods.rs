@@ -313,6 +313,14 @@ mod remote_fold_offset_test;
 mod tool_summary_test;
 #[cfg(test)]
 mod timeline_scroll_jump_test;
+
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod timeline_smooth_follow_test;
+
+#[cfg(all(test, unix))]
+mod timeline_keep_reader_test;
+#[cfg(all(test, unix))]
+mod timeline_send_follow_proof_test;
 #[cfg(test)]
 mod window_scroll_test;
 #[cfg(all(test, unix))]

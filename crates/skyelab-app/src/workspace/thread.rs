@@ -52,7 +52,7 @@ mod session;
 mod teardown;
 #[path = "thread_window.rs"]
 mod window_owner;
-pub(in crate::workspace) use window_owner::{PLACEHOLDER, new_list, sends};
+pub(in crate::workspace) use window_owner::{PLACEHOLDER, Timeline, new_list, sends};
 
 #[path = "thread_context.rs"]
 pub(super) mod context_meter;

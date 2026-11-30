@@ -1,8 +1,9 @@
-//! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and leaves at
-//! once. The stack sits top right under the header, as in T3, newest on top. A toast hides after [`AUTOHIDE`], or
+//! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and fades out
+//! over the same when it hides, so it never vanishes in one frame; Reduce Motion shows and hides it at once. The
+//! stack sits top right under the header, as in T3, newest on top. A toast hides after [`AUTOHIDE`], or
 //! [`ACTION_LIFETIME`] when it has an action, counted only while its window is in front (T3's visible time) and held
-//! while the pointer is on it; [`Toast::live_while`] closes it sooner. [`push_system`] is the OS notification for a window
-//! that isn't in front (no in-app toast).
+//! while the pointer is on it; [`Toast::live_while`] closes it sooner. [`push_system`] is the OS notification for a
+//! window that isn't in front (no in-app toast).
 
 use super::{Button, HEADER_H, META, RADIUS_LG, SkyeIcon, icon_button, motion};
 use crate::ActiveTheme as _;
@@ -10,13 +11,16 @@ use crate::{Icon, h_flex, v_flex};
 use gpui::{
     Animation, AnimationExt as _, AnyWindowHandle, App, AppContext as _, Context, Entity,
     FontWeight, Global, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Render, SharedString, StatefulInteractiveElement as _, Styled as _, SystemNotification,
-    SystemNotificationResponse, Task, Window, WindowId, deferred, div, prelude::FluentBuilder as _,
-    px,
+    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, WindowId,
+    deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
+
+#[path = "toast_system.rs"]
+mod system;
+pub use system::{init_system, push_system};
 
 /// How long a toast without an action stays (the old kit's was 5 s too).
 pub const AUTOHIDE: Duration = Duration::from_secs(5);
@@ -124,7 +128,10 @@ impl Toast {
 struct Shown {
     id: u64,
     toast: Toast,
+    /// Its hide timer (which dismisses it), then its fade-out (which drops it).
     _hide: Option<Task<()>>,
+    /// Fading out: still drawn, no longer listed or replaced.
+    leaving: bool,
 }
 
 /// A window's toasts, newest last.
@@ -137,10 +144,15 @@ pub struct ToastList {
 
 impl ToastList {
     fn push(&mut self, toast: Toast, window: AnyWindowHandle, cx: &mut Context<Self>) {
+        // A key names one toast: one still fading out under it goes now.
+        if let Some(k) = &toast.key {
+            self.shown
+                .retain(|s| !(s.leaving && s.toast.key.as_ref() == Some(k)));
+        }
         let at = toast.key.as_ref().and_then(|k| {
             self.shown
                 .iter()
-                .position(|s| s.toast.key.as_ref() == Some(k))
+                .position(|s| !s.leaving && s.toast.key.as_ref() == Some(k))
         });
         // A replaced toast keeps its id: it swaps in place, without fading in again.
         let id = match at {
@@ -199,17 +211,36 @@ impl ToastList {
             id,
             toast,
             _hide: hide,
+            leaving: false,
         });
-        if self.shown.len() > MAX {
-            self.shown.remove(0);
+        if self.shown.iter().filter(|s| !s.leaving).count() > MAX
+            && let Some(oldest) = self.shown.iter().position(|s| !s.leaving)
+        {
+            self.shown.remove(oldest);
         }
         cx.notify();
     }
 
+    /// Hides toast `id`: it fades out over [`motion::FADE`], then goes (at once under Reduce Motion).
     fn dismiss(&mut self, id: u64, cx: &mut Context<Self>) {
-        self.shown.retain(|s| s.id != id);
         if self.hovered == Some(id) {
             self.hovered = None;
+        }
+        let reduce = cx.reduce_motion();
+        let Some(s) = self.shown.iter_mut().find(|s| s.id == id && !s.leaving) else {
+            return;
+        };
+        if reduce {
+            self.shown.retain(|s| s.id != id);
+        } else {
+            s.leaving = true;
+            s._hide = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(motion::FADE).await;
+                let _ = this.update(cx, |l, cx| {
+                    l.shown.retain(|s| s.id != id);
+                    cx.notify();
+                });
+            }));
         }
         cx.notify();
     }
@@ -229,32 +260,52 @@ impl Render for ToastList {
             };
             let on_click = s.toast.on_click.clone();
             let hover = list.clone();
-            card_sized(id, &s.toast, None, close.clone(), cx)
-                .on_hover(move |on, _, cx| {
-                    let _ = hover.update(cx, |l, _| {
-                        if *on {
-                            l.hovered = Some(id);
-                        } else if l.hovered == Some(id) {
-                            l.hovered = None;
-                        }
-                    });
+            if s.leaving {
+                // Going: only the fade (its shadow by the cube, as below), drawn without its action, so a stale Undo
+                // can't run and a reader or a test finds only the live toast's.
+                let going = Toast {
+                    action: None,
+                    ..s.toast.clone()
+                };
+                return card_sized(id, &going, None, close, cx)
+                    .with_animation(
+                        ("toast-out", id),
+                        Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
+                        move |el, t| {
+                            let ink = 1. - t;
+                            el.opacity(ink)
+                                .shadow(motion::overlay_shadow(ink * ink * ink, dark))
+                        },
+                    )
+                    .into_any_element();
+            }
+            let card = card_sized(id, &s.toast, None, close.clone(), cx);
+            card.on_hover(move |on, _, cx| {
+                let _ = hover.update(cx, |l, _| {
+                    if *on {
+                        l.hovered = Some(id);
+                    } else if l.hovered == Some(id) {
+                        l.hovered = None;
+                    }
+                });
+            })
+            .when_some(on_click, |el, f| {
+                el.cursor_pointer().on_click(move |_, window, cx| {
+                    close(window, cx);
+                    f(window, cx);
                 })
-                .when_some(on_click, |el, f| {
-                    el.cursor_pointer().on_click(move |_, window, cx| {
-                        close(window, cx);
-                        f(window, cx);
-                    })
-                })
-                .with_animation(
-                    ("toast-in", id),
-                    Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
-                    // GPUI paints a shadow under the card with no group compositing, so a half-faded card shows
-                    // it through: the shadow follows the cube of the fade (the old kit does the same).
-                    move |el, t| {
-                        el.opacity(t)
-                            .shadow(motion::overlay_shadow(t * t * t, dark))
-                    },
-                )
+            })
+            .with_animation(
+                ("toast-in", id),
+                Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
+                // GPUI paints a shadow under the card with no group compositing, so a half-faded card shows
+                // it through: the shadow follows the cube of the fade (the old kit does the same).
+                move |el, t| {
+                    el.opacity(t)
+                        .shadow(motion::overlay_shadow(t * t * t, dark))
+                },
+            )
+            .into_any_element()
         }))
     }
 }
@@ -443,87 +494,9 @@ pub fn shown(window: &Window, cx: &App) -> Vec<SharedString> {
             l.read(cx)
                 .shown
                 .iter()
+                .filter(|s| !s.leaving)
                 .map(|s| s.toast.message.clone())
                 .collect()
         })
         .unwrap_or_default()
-}
-
-const SYSTEM_TAG: &str = "skyelab/notification/";
-/// Older ones only bring the app forward when clicked.
-const CLICKABLE_NOTIFICATIONS: usize = 100;
-
-struct Posted {
-    tag: SharedString,
-    window: AnyWindowHandle,
-    on_click: Option<Handler>,
-}
-
-/// Oldest first.
-#[derive(Default)]
-struct SystemNotes {
-    next: u64,
-    posted: Vec<Posted>,
-}
-
-impl Global for SystemNotes {}
-
-/// An OS notification for a window that isn't in front: no in-app toast (the user isn't looking). A click on it
-/// brings the window forward and runs the toast's click handler; a toast with the same key replaces it.
-pub fn push_system(window: &mut Window, toast: Toast, cx: &mut App) {
-    let (title, body) = match toast.title {
-        Some(title) => (title, toast.message),
-        None => (toast.message, SharedString::default()),
-    };
-    let notes = cx.default_global::<SystemNotes>();
-    let tag: SharedString = match toast.key {
-        Some(key) => format!("{SYSTEM_TAG}key/{key}"),
-        None => {
-            notes.next += 1;
-            // With the process id: a notification left over from an earlier run never matches a new one.
-            format!("{SYSTEM_TAG}n/{}-{}", std::process::id(), notes.next)
-        }
-    }
-    .into();
-    notes.posted.retain(|p| p.tag != tag);
-    notes.posted.push(Posted {
-        tag: tag.clone(),
-        window: window.window_handle(),
-        on_click: toast.on_click,
-    });
-    let extra = notes.posted.len().saturating_sub(CLICKABLE_NOTIFICATIONS);
-    notes.posted.drain(..extra);
-    cx.show_system_notification(SystemNotification {
-        tag,
-        title,
-        body,
-        actions: Vec::new(),
-    });
-}
-
-/// Answers clicks on our OS notifications. GPUI keeps one handler, the last registered (`ui::init` registers it).
-pub fn init_system(cx: &mut App) {
-    cx.on_system_notification_response(on_system_click);
-}
-
-fn on_system_click(response: SystemNotificationResponse, cx: &mut App) {
-    if !response.tag.starts_with(SYSTEM_TAG) {
-        return;
-    }
-    cx.dismiss_system_notification(&response.tag).detach();
-    cx.activate(true);
-    let notes = cx.default_global::<SystemNotes>();
-    let Some(ix) = notes.posted.iter().position(|p| p.tag == response.tag) else {
-        return;
-    };
-    let Posted {
-        window, on_click, ..
-    } = notes.posted.remove(ix);
-    // Err: the window closed since; the app still came forward.
-    let _ = window.update(cx, |_, window, cx| {
-        window.activate_window();
-        if let Some(f) = on_click {
-            f(window, cx);
-        }
-    });
 }

@@ -4,9 +4,13 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
 
 ## Rows
 
-- The timeline follows the newest rows, so streamed text and a plan or question waiting for you stay in view. Scroll
-  up to read back and it stays where you are; scroll back to the end, or send a message, and it follows again. An
-  opened thread starts at its end.
+- The timeline follows the newest rows, so streamed text and a plan or question waiting for you stay in view. While
+  the agent works it glides along with the reply instead of jumping a line at a time. Scroll up to read back and it
+  stays where you are; **Scroll to end** (centered above the message box) glides you back, and scrolling back to the
+  end or sending a message follows again. An opened thread starts at its end.
+- When a turn ends and its work folds into "Worked for…", the reply you are reading stays where it is. Opening a
+  tool row near the bottom glides its output into view. A question or approval card fades in above the message box.
+  With Reduce Motion on (macOS Accessibility, or Settings → Appearance → Motion) all of these are instant.
 - Text and thinking stream in word by word as the agent writes. Thinking is a **Thought** row; click it to read it.
   Complete blocks are saved. Text a turn cut off (Stop, Interrupt, a crash) is saved as far as it got and marked
   **(interrupted)**, also when the agent sent the cut-off text as a complete message, so a reopened thread still

@@ -26,6 +26,9 @@ pub struct Hooks {
     pub on_link: Option<LinkFn>,
     pub motion: Motion,
     pub selectable: bool,
+    /// The text goes on in the view above / below (a streamed reply split into rows): its first block keeps the gap
+    /// a block before it would give it, its last block the gap below it, so the parts add up to the whole.
+    pub joined: (bool, bool),
 }
 
 #[derive(IntoElement)]
@@ -57,6 +60,12 @@ impl TextView {
     /// Its text joins the window's selection (`ui::selection`).
     pub fn selectable(mut self, selectable: bool) -> Self {
         self.hooks.selectable = selectable;
+        self
+    }
+
+    /// The text continues from the view above (`above`) or in the one below (`below`): see [`Hooks::joined`].
+    pub fn joined(mut self, above: bool, below: bool) -> Self {
+        self.hooks.joined = (above, below);
         self
     }
 

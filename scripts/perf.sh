@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Repeatable performance runs (docs/debugging.md, "Performance runs"). Builds the `profiling` profile with debug
+# Repeatable performance runs (docs/debugging-perf.md). Builds the `profiling` profile with debug
 # assertions (so the fake agent is honored), makes a fixture HOME with examples/perf_fixture.rs (40 projects,
 # 600 threads, one thread of ~7,000 events left open), runs one scripted scenario and prints what it measured:
 # launch milestones, frame times read back from the SKYELAB_TRACE trace, and the busiest views' renders. Debug mode
 # is on through the fixture's Developer mode, so frames are timed but no overlay ticks.
 #
 #   scripts/perf.sh open        launch on the long thread, scroll up through it, quit
-#   scripts/perf.sh stream      launch on the long thread, send "stream" (1,500 deltas), quit when it ends
+#   scripts/perf.sh stream      launch on the long thread, send "turn" then "stream" (1,500 deltas), quit when it ends
+#   scripts/perf.sh timeline    launch on the long thread, send "turn" then "timeline" (every rich row, a turn-end fold,
+#                               a plan and a question left waiting), quit through the quit dialog after 8 s
 #   scripts/perf.sh search      type a query into the sidebar search, a key at a time, then clear it
 #   scripts/perf.sh startup     launch and quit twice on the same HOME: cold, then warm
 #   scripts/perf.sh idle        launch, wait 10 s, quit (frames drawn while idle; the overlay is off)
@@ -24,7 +26,7 @@
 # Everything lands in target/perf/<scenario>-<time>/: home/, trace.json, stderr.txt, profile.json.gz.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scenario="${1:?usage: scripts/perf.sh open|stream|search|startup|idle|leaks|preview}"
+scenario="${1:?usage: scripts/perf.sh open|stream|timeline|search|startup|idle|leaks|preview}"
 here="$PWD"
 fx="$here/crates/skyelab-app/tests/fixtures"
 
@@ -50,7 +52,12 @@ mkdir -p "$out"
 wait_s() { local w=""; for _ in $(seq 1 "$1"); do w+=",wait"; done; printf '%s' "${w#,}"; }
 case "$scenario" in
   open) actions="$(wait_s 3)$(for _ in $(seq 1 15); do printf ',scroll:700;450;-60'; done),$(wait_s 1)" ;;
-  stream) actions="$(wait_s 2),click:700;722,keys:s t r e a m cmd-enter,$(wait_s 25)" ;;
+  # The fake replays a canned turn before it reads the first prompt, so a plain turn goes first: the stream then
+  # arrives inside a running turn, as a real agent's does (the timeline glides only then). A turn still running at
+  # the end makes Quit ask, so a second Quit (below) quits.
+  stream) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:s t r e a m cmd-enter,$(wait_s 25),skyelab::Quit" ;;
+  # The turn leaves a question waiting, so the quit dialog asks: the second Quit (below) quits.
+  timeline) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:t i m e l i n e cmd-enter,$(wait_s 8),skyelab::Quit" ;;
   search) actions="$(wait_s 2),click:80;66,$(for k in p a r s e r; do printf 'keys:%s,' "$k"; done)keys:backspace backspace backspace backspace backspace backspace,$(wait_s 1)" ;;
   idle) actions="$(wait_s 6)" ;;
   leaks)
@@ -97,6 +104,21 @@ run() {
     "${cmd[@]}" 2>>"$out/stderr.txt" || true
 }
 
+# The timeline's motion from a trace's `scroll` events, frame times and Timeline renders, as one JSON object.
+motion='
+  ([.[] | select(.cat == "skyelab::scroll") | .args | {top: (.top | tonumber), end: (.end | tonumber), f: (.following | tostring == "true"), turn: (.turn | tostring)}]) as $s
+  | ([$s[] | select(.f) | .top - .end] | sort | if length > 0 then .[length / 2 | floor] else 0 end) as $off
+  | [range(1; $s | length) | {m: ($s[.].top - $s[. - 1].top | fabs), gap: (if $s[.].f then 0 else ($s[.].end + $off - $s[.].top | fabs) end), turn: $s[.].turn}
+     | select(.m > 0.01)] as $mv
+  | ([$mv[] | .m] | sort) as $ms
+  | ([.[] | select(.cat == "skyelab::frame") | .args.ms | tonumber] | sort) as $f
+  | {draws: ($s | length), moved: ($mv | length),
+     jumps: ([$mv[] | select(.turn != "false" and .m > 8 and .m > 0.9 * (.m + .gap))] | length),
+     p50: (if ($ms | length) > 0 then $ms[($ms | length) / 2 | floor] * 10 | round / 10 else 0 end),
+     max: (if ($ms | length) > 0 then $ms[-1] * 10 | round / 10 else 0 end),
+     p95_ms: (if ($f | length) > 0 then $f[($f | length) * 0.95 | floor] else 0 end),
+     timeline_renders: ([.[] | select(.ph == "B" and .name == "render" and (.args.view | tostring | test("^\"?Timeline\"?$")))] | length)}'
+
 report() {
   local trace="$1"
   echo "== $scenario ($(basename "$trace"))"
@@ -112,6 +134,12 @@ report() {
     [.[] | select(.cat == "skyelab::frame") | {t: .ts, ms: (.args.ms | tonumber)}] | sort_by(.t)
     | (.[0].t) as $t0 | group_by(((.t - $t0) / 10000000) | floor)
     | map((map(.ms) | sort) as $s | "\($s[($s | length) / 2 | floor] * 10 | round / 10)") | "  p50 per 10 s: " + join(" / ") + " ms"' "$trace"
+  # How the timeline moved between its draws (`scroll` events). A jump is a move over 8 px that covers over 90% of the
+  # way to where the view rests in one frame: a snap covers all of it, the spring at most ~80% even at 20 fps. Only
+  # moves while a turn runs count (opening a thread and a send jump on purpose); a trace from before the `turn`
+  # field counts every move.
+  # The view rests at the list's end, `top - end` px past it (the list's padding): read off the draws that follow it.
+  jq -r "$motion"' as $m | "  timeline: \($m.draws) draws, \($m.moved) moved, \($m.jumps) jumps, move p50 \($m.p50) px, max \($m.max) px"' "$trace"
   jq -r '[.[] | select(.ph == "B" and .name == "render") | .args.view] | group_by(.) | map({v: .[0], n: length}) | sort_by(-.n) | .[:8] | map("\(.v)=\(.n)") | "  renders: " + join(" ")' "$trace"
 }
 
@@ -122,6 +150,25 @@ if [ "$scenario" = startup ]; then
   run "$out/trace-warm.json"; report "$out/trace-warm.json"
 else
   run "$out/trace.json"; report "$out/trace.json"
+fi
+if [ "$scenario" = stream ] || [ "$scenario" = timeline ]; then
+  jq "$motion" "$out/trace.json" > "$out/motion.json"
+  echo "  motion: $(jq -c . "$out/motion.json")"
+  # PERF_BASELINE=<an earlier run's dir> fails a run with over 2 jumps while a turn runs, a p95 frame over the
+  # baseline's by 25% and 2 ms, more Timeline renders than the baseline's plus 10% plus 12 (a 200 ms glide at 60 fps)
+  # for each of its jumps, under half its moves, or a panic.
+  if [ -n "${PERF_BASELINE:-}" ]; then
+    [ -f "$PERF_BASELINE/motion.json" ] || jq "$motion" "$PERF_BASELINE/trace.json" > "$PERF_BASELINE/motion.json"
+    echo "  baseline: $(jq -c . "$PERF_BASELINE/motion.json")"
+    over=$(jq -rn --slurpfile a "$out/motion.json" --slurpfile b "$PERF_BASELINE/motion.json" '$a[0] as $a | $b[0] as $b
+      | [ (select($a.jumps > 2) | "\($a.jumps) jumps"),
+          (select($a.p95_ms > $b.p95_ms * 1.25 + 2) | "p95 \($a.p95_ms) ms against \($b.p95_ms)"),
+          (select($a.timeline_renders > $b.timeline_renders * 1.1 + 12 * $b.jumps) | "\($a.timeline_renders) Timeline renders against \($b.timeline_renders) and \($b.jumps) jumps"),
+          (select($a.moved < $b.moved * 0.5) | "only \($a.moved) moves against \($b.moved): the timeline barely moved") ]
+      | join(", ")')
+    if grep -q panicked "$out/stderr.txt"; then over="${over:+$over, }the app panicked"; fi
+    if [ -n "$over" ]; then echo "  worse than the baseline: $over" >&2; exit 1; fi
+  fi
 fi
 if [ "$scenario" = preview ]; then
   # Frames from the preview's first draw on: launch frames are the same in any build.

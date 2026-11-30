@@ -5,12 +5,15 @@ use super::{SendPrompt, ThreadView};
 use crate::ui::ActiveTheme as _;
 use crate::ui::{TextInput, TextInputEvent};
 use crate::workspace::thread_extras::prefs;
+use crate::workspace::timeline_list::follow::{Glide, Target};
 use gpui::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Context, Entity, InteractiveElement as _,
     IntoElement as _, ListAlignment, ListState, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
 pub(in crate::workspace) const PLACEHOLDER: &str =
     "Ask anything. @ files, $ skills, / commands, # threads";
@@ -86,7 +89,45 @@ pub(super) fn prompt_subscription(
 
 /// The timeline's list state per window: each window that shows the thread scrolls (and measures rows) on its own,
 /// and rows added or changed reach every window's list. Never empty.
-pub(in crate::workspace) struct Lists(Vec<(AnyWindowHandle, ListState)>);
+pub(in crate::workspace) struct Lists(Vec<(AnyWindowHandle, Timeline)>);
+
+/// One window's timeline: its list and how it is moving (`timeline_follow`).
+#[derive(Clone)]
+pub(in crate::workspace) struct Timeline {
+    pub list: ListState,
+    pub motion: Rc<Cell<Motion>>,
+}
+
+/// The list's glide, and a row that just opened and should be brought into view once it has laid out.
+#[derive(Clone, Copy, Default)]
+pub(in crate::workspace) struct Motion {
+    pub glide: Glide,
+    pub reveal: Option<usize>,
+    /// When the reader left the end (Scroll to end shows a moment later).
+    pub left_end_at: Option<std::time::Instant>,
+    /// A row to keep where the reader sees it (row, px below the view's top) through a change of the rows above it.
+    pub keep: Option<(usize, f32)>,
+}
+
+impl Timeline {
+    fn new(rows: usize) -> Self {
+        Self {
+            list: new_list(rows),
+            motion: Rc::default(),
+        }
+    }
+
+    /// Following its end: GPUI's tail follow, or a glide that stays on the end while a turn runs.
+    pub(in crate::workspace) fn following(&self) -> bool {
+        self.list.is_following_tail() || self.motion.get().glide.follows_end()
+    }
+
+    fn update(&self, f: impl FnOnce(&mut Motion)) {
+        let mut m = self.motion.get();
+        f(&mut m);
+        self.motion.set(m);
+    }
+}
 
 /// A chat log: it follows its end (an opened thread shows its latest rows, streamed ones stay in view) until the user
 /// scrolls up, and follows again once they scroll back to the end.
@@ -98,16 +139,21 @@ pub(in crate::workspace) fn new_list(rows: usize) -> ListState {
 
 impl Lists {
     pub(super) fn new(window: AnyWindowHandle) -> Self {
-        Self(vec![(window, new_list(0))])
+        Self(vec![(window, Timeline::new(0))])
     }
 
-    /// `window`'s list; a window not added yet draws the first one.
-    pub(in crate::workspace) fn of(&self, window: AnyWindowHandle) -> &ListState {
+    /// `window`'s timeline; a window not added yet draws the first one.
+    pub(in crate::workspace) fn timeline(&self, window: AnyWindowHandle) -> &Timeline {
         let first = &self.0[0].1;
         self.0
             .iter()
             .find(|(w, _)| *w == window)
-            .map_or(first, |(_, l)| l)
+            .map_or(first, |(_, t)| t)
+    }
+
+    /// `window`'s list; a window not added yet draws the first one.
+    pub(in crate::workspace) fn of(&self, window: AnyWindowHandle) -> &ListState {
+        &self.timeline(window).list
     }
 
     /// A window that shows the thread gets its own list, starting where the first one is.
@@ -116,11 +162,11 @@ impl Lists {
             return;
         }
         let first = &self.0[0].1;
-        let list = new_list(first.item_count());
-        if !first.is_following_tail() {
-            list.scroll_to(first.logical_scroll_top());
+        let timeline = Timeline::new(first.list.item_count());
+        if !first.following() {
+            timeline.list.scroll_to(first.list.logical_scroll_top());
         }
-        self.0.push((window, list));
+        self.0.push((window, timeline));
     }
 
     /// A closed window's list goes, unless it is the last one (macOS keeps a thread running with no window).
@@ -136,8 +182,14 @@ impl Lists {
     }
 
     pub(in crate::workspace) fn splice(&self, old: std::ops::Range<usize>, count: usize) {
-        for (_, l) in &self.0 {
-            super::super::timeline_list::splice(l, old.clone(), count);
+        for (_, t) in &self.0 {
+            if let Some(keep) = (!t.following())
+                .then(|| super::super::timeline_list::reader_to_keep(&t.list, old.clone()))
+                .flatten()
+            {
+                t.update(|m| m.keep = Some(keep));
+            }
+            super::super::timeline_list::splice(&t.list, old.clone(), count);
         }
     }
 
@@ -149,18 +201,36 @@ impl Lists {
             record,
             Record::Agent(skyelab_agent::Event::Permission { .. })
         ) {
-            for (_, l) in &self.0 {
-                l.scroll_to_end();
+            for (_, t) in &self.0 {
+                if !t.following() {
+                    t.list.scroll_to_end();
+                }
             }
         }
+    }
+
+    /// Row `ix` just opened (an expanded tool row): each window that doesn't follow its end brings it into view once
+    /// it has laid out.
+    pub(in crate::workspace) fn reveal(&self, ix: usize) {
+        for (_, t) in &self.0 {
+            // Only a row on screen: find opens rows off screen and puts them in view itself.
+            if !t.following() && t.list.bounds_for_item(ix).is_some() {
+                t.update(|m| m.reveal = Some(ix));
+            }
+        }
+    }
+
+    /// `window`'s list glides back to its end (Scroll to end).
+    pub(in crate::workspace) fn glide_to_end(&self, window: AnyWindowHandle) {
+        self.timeline(window).update(|m| m.glide.start(Target::End));
     }
 
     /// Where the owner window's reader is, kept so a reopened thread opens there (T3 keeps each thread's scroll):
     /// `None` while it follows the end.
     pub(in crate::workspace) fn mark(&self, owner: AnyWindowHandle) -> Option<(usize, f32)> {
-        let list = self.of(owner);
-        (!list.is_following_tail()).then(|| {
-            let top = list.logical_scroll_top();
+        let t = self.timeline(owner);
+        (!t.following()).then(|| {
+            let top = t.list.logical_scroll_top();
             (top.item_ix, f32::from(top.offset_in_item))
         })
     }
@@ -170,9 +240,10 @@ impl Lists {
         let Some((item_ix, offset)) = mark else {
             return;
         };
-        for (_, l) in &self.0 {
-            if item_ix < l.item_count() {
-                l.scroll_to(gpui::ListOffset {
+        for (_, t) in &self.0 {
+            if item_ix < t.list.item_count() {
+                t.update(|m| m.glide.stop());
+                t.list.scroll_to(gpui::ListOffset {
                     item_ix,
                     offset_in_item: px(offset),
                 });
@@ -181,8 +252,9 @@ impl Lists {
     }
 
     pub(in crate::workspace) fn reset(&self, rows: usize) {
-        for (_, l) in &self.0 {
-            l.reset(rows);
+        for (_, t) in &self.0 {
+            t.update(|m| *m = Motion::default());
+            t.list.reset(rows);
         }
     }
 }
