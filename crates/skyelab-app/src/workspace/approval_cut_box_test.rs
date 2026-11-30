@@ -66,6 +66,18 @@ fn big_input() -> Value {
 /// The card says how much it doesn't show, with a fade (`fade`) and View all, and View all opens a dialog whose
 /// last row holds `marker`.
 fn offers_view_all(cx: &mut VisualTestContext, fade: &'static str, total: usize, marker: &str) {
+    offers_view_all_at_least(cx, fade, total, total.saturating_sub(20), marker);
+}
+
+/// [`offers_view_all`], with the note saying at least `least` lines (the box builds at most 20, so it can't say
+/// fewer than the rest).
+fn offers_view_all_at_least(
+    cx: &mut VisualTestContext,
+    fade: &'static str,
+    total: usize,
+    least: usize,
+    marker: &str,
+) {
     let said = not_shown(cx);
     let [note] = &said[..] else {
         panic!("HIDDEN_ROWS_UNSAID: one note a screen reader reads too: {said:?}")
@@ -76,6 +88,7 @@ fn offers_view_all(cx: &mut VisualTestContext, fade: &'static str, total: usize,
         .and_then(|n| n.replace(',', "").parse().ok())
         .unwrap_or_else(|| panic!("the note counts the lines: {note:?}"));
     assert!(count > 0 && count < total && note.ends_with(" not shown"), "{note:?}");
+    assert!(count >= least, "UNDER_COUNT: {note:?} for {total} lines, at least {least} unbuilt");
     assert!(cx.debug_bounds(fade).is_some(), "HIDDEN_ROWS_NO_FADE: the cut is marked");
     let all = cx
         .debug_bounds("approval-view-all")
@@ -151,4 +164,14 @@ fn preview_builds_at_most_twenty_lines(cx: &mut gpui::TestAppContext) {
         cx.debug_bounds("approval-json-line-20").is_none(),
         "PREVIEW_UNBOUNDED: line 21 of 62 is left to View all"
     );
+}
+
+#[gpui::test]
+fn a_line_cut_short_counts_as_not_shown(cx: &mut gpui::TestAppContext) {
+    // Three lines, the middle one past the 2,000 characters a box line builds, wrapping past the box's edge: it and
+    // the `}` under it are not shown whole, each counted once.
+    let raw = json!({"blob": format!("{}tail-marker", "y".repeat(5000))});
+    let (_f, _t, cx) = draw("mcp__demo__store", "store", raw, cx);
+    let said = not_shown(cx);
+    assert_eq!(said, ["2 more lines not shown"], "CUT_LINE_MISCOUNTED");
 }

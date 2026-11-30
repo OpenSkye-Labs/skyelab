@@ -251,7 +251,7 @@ pub(super) fn render_approval<V: ItemsView>(
             cx,
         );
         let theme = cx.theme();
-        let (rows, more) = cut::text_rows(&line, "command");
+        let (rows, text_cut) = cut::text_rows(&line, "command");
         let fade_bg = ui::color::mix_oklab(theme.warning, theme.background, 0.08);
         let boxed = div()
             .relative()
@@ -274,7 +274,7 @@ pub(super) fn render_approval<V: ItemsView>(
         let title = format!("{} command", a.tool);
         let note = cut::not_shown(
             &a.id,
-            cut.below + more,
+            text_cut.hidden(cut.below),
             move |_: &mut V, _, window, cx| {
                 cut::view_all(title.clone(), cut::numbered(&line), Vec::new(), window, cx)
             },
@@ -361,7 +361,7 @@ fn json_box<V: ItemsView>(
         cx,
     );
     let theme = cx.theme();
-    let (rows, more) = cut::text_rows(&a.input, "json");
+    let (rows, text_cut) = cut::text_rows(&a.input, "json");
     let boxed = div()
         .relative()
         .overflow_hidden()
@@ -388,7 +388,7 @@ fn json_box<V: ItemsView>(
     let (title, input) = (format!("{} input", a.tool), a.input.clone());
     let note = cut::not_shown(
         &a.id,
-        below + more,
+        text_cut.hidden(below),
         move |_: &mut V, _, window, cx| {
             cut::view_all(title.clone(), cut::numbered(&input), Vec::new(), window, cx)
         },

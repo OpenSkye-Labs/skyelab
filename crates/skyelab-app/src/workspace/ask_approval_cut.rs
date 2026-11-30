@@ -157,21 +157,38 @@ pub(super) fn not_shown<V: ItemsView>(
     )
 }
 
+/// What an approval text box built of its text: how many lines (`built`), how many it left out (`unbuilt`), and
+/// which built ones it cut short (`short`).
+pub(super) struct TextCut {
+    built: usize,
+    unbuilt: usize,
+    short: Vec<usize>,
+}
+
+impl TextCut {
+    /// How many lines the card doesn't show whole when `below` built rows end past the box's edge: those, the
+    /// unbuilt ones and the short ones above them (the rows past the edge are the last ones, so a short line among
+    /// them is counted once).
+    pub(super) fn hidden(&self, below: usize) -> usize {
+        let edge = self.built.saturating_sub(below);
+        below + self.unbuilt + self.short.iter().filter(|&&ix| ix < edge).count()
+    }
+}
+
 /// Text in an approval box as T3 draws it (mono, lines kept, wrapped, never clipped at the edge): its first
-/// `PREVIEW_LINES` lines of up to 2,000 characters each, one child per line, and how many lines it didn't build in
-/// full (those past the preview and any it cut short). `kind` names the rows' debug selectors
+/// `PREVIEW_LINES` lines of up to 2,000 characters each, one child per line. `kind` names the rows' debug selectors
 /// (`approval-<kind>-line-<n>`).
-pub(super) fn text_rows(text: &str, kind: &'static str) -> (Vec<AnyElement>, usize) {
+pub(super) fn text_rows(text: &str, kind: &'static str) -> (Vec<AnyElement>, TextCut) {
     let lines: Vec<&str> = text.split('\n').collect();
-    let shown = lines.len().min(super::PREVIEW_LINES);
-    let mut short = 0;
-    let rows = lines[..shown]
+    let built = lines.len().min(super::PREVIEW_LINES);
+    let mut short = Vec::new();
+    let rows = lines[..built]
         .iter()
         .enumerate()
         .map(|(ix, line)| {
             let line = match line.char_indices().nth(LINE_CHARS) {
                 Some((at, _)) => {
-                    short += 1;
+                    short.push(ix);
                     format!("{}…", &line[..at])
                 }
                 None => (*line).to_owned(),
@@ -184,7 +201,12 @@ pub(super) fn text_rows(text: &str, kind: &'static str) -> (Vec<AnyElement>, usi
                 .into_any_element()
         })
         .collect();
-    (rows, lines.len() - shown + short)
+    let cut = TextCut {
+        built,
+        unbuilt: lines.len() - built,
+        short,
+    };
+    (rows, cut)
 }
 
 /// `text` as plain numbered lines for the View all dialog.

@@ -149,3 +149,34 @@ fn no_disabled_fade_left() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// The enabled look is what main drew (toggle.rs and text_field.rs before #95), so every caller that never disables
+/// a control draws exactly as before.
+#[test]
+fn enabled_colors_are_unchanged() {
+    for (name, t) in themes() {
+        let sw = |on| toggle_colors(ToggleKind::Switch, on, false, &t);
+        let cb = |on| toggle_colors(ToggleKind::Checkbox, on, false, &t);
+        let field_bg = if t.is_dark() { t.input.opacity(0.32) } else { t.background };
+        let checks = [
+            ("switch on track", sw(true).fill, t.primary),
+            ("switch on thumb", sw(true).mark, t.primary_foreground),
+            ("switch off track", sw(false).fill, t.input),
+            ("switch off thumb", sw(false).mark, t.background),
+            ("checkbox on fill", cb(true).fill, t.primary),
+            ("checkbox on border", cb(true).border, t.primary),
+            ("checkbox on check", cb(true).mark, t.primary_foreground),
+            ("checkbox off fill", cb(false).fill, t.background),
+            ("checkbox off border", cb(false).border, t.input),
+            ("label", sw(false).label, t.foreground),
+            ("field fill", field_colors(true, false, &t).bg, field_bg),
+            ("field border", field_colors(true, false, &t).border, t.input),
+            ("field text", field_colors(true, false, &t).text, t.foreground),
+            ("field placeholder", field_colors(true, false, &t).placeholder, t.muted_foreground),
+            ("bare text", field_colors(false, false, &t).text, t.foreground),
+        ];
+        for (part, got, want) in checks {
+            assert_eq!(got, want, "{name}: the enabled {part} changed");
+        }
+    }
+}
