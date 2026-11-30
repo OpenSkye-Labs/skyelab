@@ -19,9 +19,7 @@ use gpui::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// How tall the diff gets before it scrolls (T3's `max-h-40`), so the answers stay in view.
-const DETAIL_MAX_H: f32 = 160.;
-
+use super::DETAIL_MAX_H;
 /// How many of the diff box's laid-out rows end below its bottom edge, counted from its top row (so scrolling
 /// doesn't change it). A zero-height child (the scroll area's recorder) is no row.
 fn rows_below(rows: &[Bounds<Pixels>]) -> usize {
@@ -43,8 +41,8 @@ pub(super) fn not_shown_text(lines: usize) -> String {
 }
 
 /// A Write / Edit / MultiEdit as T3 shows a file change: its size, then the first lines as the edit card draws them
-/// (a line between MultiEdit's edits). Whenever a line isn't on screen (past the box's height, or past the first
-/// [`PREVIEW_LINES`]), a fade marks the cut and "N more lines not shown" with View all sits above the answers.
+/// (a line between MultiEdit's edits). Rows the box cuts off get a fade; those and any past the first
+/// [`PREVIEW_LINES`] are counted in "N more lines not shown", with View all, right above the answers.
 pub(super) fn approval_diff<V: ItemsView>(
     a: &ApprovalItem,
     p: Preview,

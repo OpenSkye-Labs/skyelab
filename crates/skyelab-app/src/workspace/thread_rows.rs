@@ -136,8 +136,8 @@ impl ThreadView {
         self.session.is_some() && waits_in_turn(&self.items)
     }
 
-    /// Leaves a wait on the user out of the turn's "Working for": while an ask waits the time stands, and once it is
-    /// answered the turn's start moves forward by the wait.
+    /// Leaves a wait on the user out of the turn's "Working for" (hidden while the ask waits): once it is answered, the
+    /// turn's start moves forward by the wait.
     pub(super) fn pause_while_asked(&mut self) {
         let now = crate::ui::now_ms();
         match (self.asks_user(), self.asked_ms) {

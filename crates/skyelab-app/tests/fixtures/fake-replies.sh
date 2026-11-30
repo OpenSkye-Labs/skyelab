@@ -2,12 +2,13 @@
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
 # `read` (Read calls by absolute path), `mermaid`, `table`,
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `queue` (an Edit and a Bash
-# call in one step, the Edit asking first) and `plan-tool` (a plan asked as real Claude asks it). Runs in the thread's
+# call in one step, the Edit asking first) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
 # folder.
 case "$1" in
   plan-tool)
-    # As real Claude asks for a plan: the ExitPlanMode call streams first, then the ask, with a 30-line plan.
-    # An interrupt ends it as Claude Code does: an error result for the call, then the aborted turn.
+    # The ExitPlanMode call streams first, then the ask, with a 30-line plan; an interrupt ends the call with an
+    # error result, then the aborted turn. #103 saw both from real Claude Code: the raw call row above the card, and
+    # that row turning red "error" once the turn was stopped.
     plan=$(awk 'BEGIN { printf "# Plan: parser\\n\\n## Context\\n\\n"; for (i = 1; i <= 26; i++) printf "%d. Step %d of the plan\\n", i, i }')
     printf '{"type":"assistant","message":{"id":"msg_x","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_x","name":"ExitPlanMode","input":{"plan":"%s"}}]},"session_id":"fake-sess-1"}\n' "$plan"
     printf '{"type":"control_request","request_id":"p-1","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"%s"},"tool_use_id":"toolu_x"}}\n' "$plan"
