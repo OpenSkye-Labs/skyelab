@@ -9,7 +9,10 @@ threads, send to them, read and wait on them, and stop them, through SkyeLab's M
 ## Connect an app
 
 1. Open **Settings → Connected apps → Connect an app** (or the command palette's **Use In Another App**).
-2. Pick the app (Claude Code, Codex or Other) and the account it may use. Click **Connect**.
+2. Pick the **App** (Claude Code, Codex or Other) and the **Account** it may use. Claude Code is offered only your
+   Claude accounts and Codex only your Codex accounts (Other, any account); an account whose sign-in check said it
+   is signed out reads **· Not signed in** (you can still pick it and sign in later). Changing the app clears the
+   account you picked. Click **Connect**.
 3. Copy the command it shows and run it in a terminal. For Claude Code that is
    `claude mcp add -s user skyelab-<account> -- <SkyeLab binary> mcp --client <id>`; for Codex,
    `codex mcp add skyelab-<account> -- …`; for Other, a JSON server entry. It holds no secret: SkyeLab keeps the

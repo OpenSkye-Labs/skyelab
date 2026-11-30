@@ -33,6 +33,9 @@ mod close_test;
 #[path = "side_chat_find_test.rs"]
 mod find_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_fit_test.rs"]
+mod fit_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_new_test.rs"]
 mod new_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
