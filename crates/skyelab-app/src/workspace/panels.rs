@@ -40,7 +40,7 @@ macro_rules! panel {
             fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
                 let $this = &*self;
                 let title: SharedString = ($title).into();
-                crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), Some(title.clone()), title)
+                crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), title)
             }
             fn title_bar(&self, _: &App) -> bool {
                 $title_bar
@@ -282,7 +282,7 @@ impl Panel for super::changes::ChangesView {
             .when_some(tip, |d, tip| {
                 d.tooltip(move |window, cx| ui::Tooltip::new(tip.clone()).build(window, cx))
             });
-        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), Some(title), inner)
+        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), inner)
     }
 }
 
@@ -329,11 +329,7 @@ impl Panel for BrowserPanel {
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         {
             let title = self.tab_title(cx);
-            crate::workspace::tab_context_menu::tab_title(
-                cx.entity_id().into(),
-                Some(title.clone()),
-                title,
-            )
+            crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), title)
         }
     }
 }

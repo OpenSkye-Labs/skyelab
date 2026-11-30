@@ -10,13 +10,13 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-struct Open {
-    tree: Entity<FileTreePanel>,
+pub(super) struct Open {
+    pub(super) tree: Entity<FileTreePanel>,
     opened: Rc<RefCell<Vec<PathBuf>>>,
     _sub: gpui::Subscription,
 }
 
-fn open(root: PathBuf, cx: &mut TestAppContext) -> (Open, &mut VisualTestContext) {
+pub(super) fn open(root: PathBuf, cx: &mut TestAppContext) -> (Open, &mut VisualTestContext) {
     cx.update(|cx| {
         crate::ui::init(cx);
         bind_keys(cx);
@@ -47,13 +47,13 @@ fn selected(o: &Open, cx: &mut VisualTestContext) -> Option<String> {
     o.tree.read_with(cx, |t, _| t.selected.clone())
 }
 
-fn paths(o: &Open, cx: &mut VisualTestContext) -> Vec<String> {
+pub(super) fn paths(o: &Open, cx: &mut VisualTestContext) -> Vec<String> {
     o.tree
         .read_with(cx, |t, _| t.rows.iter().map(|r| r.path.clone()).collect())
 }
 
 /// src/{lib/,main.rs}, docs/guide.md, README.md, rust.toml, with main.rs modified and an untracked new.txt.
-fn project() -> (tempfile::TempDir, PathBuf) {
+pub(super) fn project() -> (tempfile::TempDir, PathBuf) {
     let (tmp, root) = repo(&[("README.md", b"# demo\n"), ("rust.toml", b"\n")]);
     std::fs::create_dir_all(root.join("src/lib")).expect("mkdir");
     std::fs::create_dir_all(root.join("docs")).expect("mkdir");

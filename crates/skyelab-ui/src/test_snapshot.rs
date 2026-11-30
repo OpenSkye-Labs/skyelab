@@ -20,6 +20,7 @@ pub struct ElementSnapshot {
     pub(crate) checked: Option<bool>,
     pub(crate) selected: Option<bool>,
     pub(crate) expanded: Option<bool>,
+    pub(crate) level: Option<usize>,
     pub(crate) value: Option<SharedString>,
     pub(crate) bounds: Bounds<Pixels>,
     pub(crate) visible: bool,
@@ -47,6 +48,10 @@ impl ElementSnapshot {
     }
     pub fn expanded(&self) -> Option<bool> {
         self.expanded
+    }
+    /// The tree level (`aria_level`).
+    pub fn level(&self) -> Option<usize> {
+        self.level
     }
     /// The accessibility value, not the drawn text.
     pub fn value(&self) -> Option<&str> {
@@ -216,6 +221,7 @@ impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element fo
             checked: node.toggled().map(|t| t == accesskit::Toggled::True),
             selected: node.is_selected(),
             expanded: node.is_expanded(),
+            level: node.level(),
             value: own(node.value()),
             bounds,
             visible: false,

@@ -382,11 +382,7 @@ impl Panel for FileTreePanel {
         Some("Files".into())
     }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        crate::workspace::tab_context_menu::tab_title(
-            cx.entity_id().into(),
-            Some("Files".into()),
-            "Files",
-        )
+        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), "Files")
     }
     fn zoom_control(&self, _: &App) -> Option<crate::ui::dock::PanelControl> {
         None

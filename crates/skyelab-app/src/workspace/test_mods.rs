@@ -513,5 +513,12 @@ mod changes_names_fit_test;
 mod composer_branch_fit_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod side_chat_footer_wrap_test;
+// #104, #106: sidebar names, short folders, one node per dock tab.
+#[cfg(test)]
+mod changes_folder_fit_test;
+#[cfg(all(test, unix))] // the rig runs the fake agent, a shell script
+mod sidebar_names_fit_test;
+#[cfg(test)]
+mod tab_title_a11y_test;
 #[cfg(test)]
 mod sidebar_search_rank_test;
