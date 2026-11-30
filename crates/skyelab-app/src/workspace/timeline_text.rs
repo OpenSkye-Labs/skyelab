@@ -69,7 +69,10 @@ pub(super) fn markdown<V: ItemsView>(
     state.update(cx, |s, cx| s.set_text(&text, cx));
     super::find_marks::mark_words(&state, find, window, cx);
     // Named by what it shows, not its markdown source.
-    let name = format!("{what}: {}", first_words(state.read(cx).rendered_text().as_str()));
+    let name = format!(
+        "{what}: {}",
+        first_words(state.read(cx).rendered_text().as_str())
+    );
     TextView::new(&state)
         .selectable(true)
         .motion(markdown::stream_fade(live))
