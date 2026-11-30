@@ -62,6 +62,7 @@ pub(super) fn approval_diff<V: ItemsView>(
         .read(cx)
         .clone();
     let below = cut.get().unwrap_or(0);
+    let view = window.current_view();
     let theme = cx.theme();
     let mono = theme.mono_font_family.clone();
     let size = if a.tool == "Write" {
@@ -119,7 +120,8 @@ pub(super) fn approval_diff<V: ItemsView>(
                     let n = rows_below(&rows);
                     if cut.get() != Some(n) {
                         cut.set(Some(n));
-                        window.on_next_frame(|window, _| window.refresh());
+                        // Outside the draw: a notify or refresh sent from prepaint is dropped.
+                        window.on_next_frame(move |_, cx| cx.notify(view));
                     }
                 })
                 .id(SharedString::from(format!("approval-diff-{}", a.id)))

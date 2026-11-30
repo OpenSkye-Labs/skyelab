@@ -155,8 +155,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   `Workspace`.
 - To know whether a capped scroll box cuts its content off (the approval diff's "N more lines not shown"), measure in
   `Div::on_children_prepainted` (it hands over the children's laid-out bounds) and keep the count in a
-  `window.use_keyed_state` cell. When the count changed, `window.on_next_frame(|w, _| w.refresh())` draws once more
-  with it. That covers the first layout and every later one (a resize, a font change), and a settled card draws no
+  `window.use_keyed_state` cell. When the count changed, notify the view that rendered it (`window.current_view()`,
+  taken in render) from `window.on_next_frame`: a notify or `refresh()` sent from prepaint is dropped, and a
+  `refresh()` from the next-frame callback did not redraw the cached thread view in the app (tests can't tell:
+  `simulate_next_frame` redraws anyway, so check it live with a window resize). That covers the first layout and every later one (a resize, a font change), and a settled card draws no
   extra frames. Reading a `ScrollHandle` in render instead sees only the last frame, and asking for a frame only while
   it has no children misses a resize, so the card would hide rows without saying so. Skip zero-height children (the
   kit's scroll recorder), and make each logical row one child (a divider inside its row). Key the state by what the
