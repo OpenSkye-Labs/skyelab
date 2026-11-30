@@ -1,6 +1,5 @@
 //! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and leaves at
-//! once. the old kit's notifications slide 96 px over 400 ms with fixed timings, so SkyeLab keeps its own layer;
-//! clippy bans theirs. The stack sits top right under the header, as in T3, newest on top; a toast hides after
+//! once. The stack sits top right under the header, as in T3, newest on top; a toast hides after
 //! [`AUTOHIDE`] unless it has an action or the pointer is on it. [`push_system`] is the OS notification for a window
 //! that isn't in front (no in-app toast).
 
@@ -368,7 +367,7 @@ pub fn layer(window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
         .get(&window.window_handle().window_id())?
         .clone();
     Some(
-        // Above dialogs (the old kit's are 10 + their index), as its toasts were.
+        // Above dialogs, as toasts always were.
         deferred(
             div()
                 .absolute()

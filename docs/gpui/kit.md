@@ -49,7 +49,8 @@ patching around it.
   [kit-frozen.md](kit-frozen.md).
 - **References:** GPUI's own source and examples (Apache-2.0) for how; Zed's `ui`, `workspace` and `editor` crates are
   patterns to learn from, not to copy (GPL-3.0); T3 Code for the look (CLAUDE.md). gpui-component's source may be read
-  for behavior details; nothing is pasted from it.
+  for behavior details; nothing is pasted from it, except the client window frame (`ui::window_border`, ported in 8j
+  from its `window_border.rs`, Apache-2.0, credited in NOTICE.md).
 
 ## Theme (`ui/theme.rs`, `ui/theme_load.rs`, `ui/themes.rs`)
 

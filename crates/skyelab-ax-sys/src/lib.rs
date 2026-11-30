@@ -43,11 +43,12 @@ mod macos {
 
     pub(super) fn forward(window: &impl HasWindowHandle) -> Option<bool> {
         let _main = MainThreadMarker::new()?;
-        let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
+        let borrowed = window.window_handle().ok()?;
+        let RawWindowHandle::AppKit(handle) = borrowed.as_raw() else {
             return None;
         };
-        // SAFETY: an AppKit handle's `ns_view` is the window's live NSView for as long as the handle is borrowed,
-        // and we're on the main thread, where AppKit objects may be used.
+        // SAFETY: an AppKit handle's `ns_view` is the window's live NSView while `borrowed` lives (to the end of this
+        // function, so `view` never outlives it), and we're on the main thread, where AppKit objects may be used.
         let view: &NSView = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
         let ns_window = view.window()?;
         let class = GPUI_CLASSES
@@ -68,7 +69,8 @@ mod macos {
         Some(added.as_bool())
     }
 
-    /// AppKit calls this on the main thread: the content view's answer, or nil without a content view.
+    /// AppKit calls this on the main thread: the content view's answer, or nil without a content view. `extern "C"`:
+    /// a panic here aborts rather than unwinding into AppKit, as the old kit's forwarder did.
     extern "C" fn hit_test(this: &NSWindow, _cmd: Sel, point: NSPoint) -> *mut AnyObject {
         this.contentView().map_or(null_mut(), |view| {
             // SAFETY: `accessibilityHitTest:` takes an NSPoint and returns an autoreleased object or nil (+0), which

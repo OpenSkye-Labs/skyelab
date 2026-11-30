@@ -23,13 +23,19 @@ fn names_a_replaced_crate(text: &str) -> bool {
     lower.match_indices("gpui").any(|(at, _)| {
         let rest = &lower[at + 4..];
         let rest = rest.strip_prefix(['-', '_', ' ']).unwrap_or(rest);
-        names.iter().any(|name| match name.split_once('?') {
+        let after = |name: &str| match name.split_once('?') {
             Some((a, b)) => rest
                 .strip_prefix(a)
                 .map(|r| r.strip_prefix(['-', '_', ' ']).unwrap_or(r))
-                .is_some_and(|r| r.starts_with(b)),
-            None => rest.starts_with(name.as_str()),
-        })
+                .and_then(|r| r.strip_prefix(b)),
+            None => rest.strip_prefix(name),
+        };
+        // The name must end there (a plural or `_s` still counts): "GPUI-based" is prose, not the crate.
+        let ends = |r: &str| {
+            let r = r.strip_prefix('s').unwrap_or(r);
+            !r.starts_with(|c: char| c.is_ascii_alphabetic())
+        };
+        names.iter().any(|name| after(name).is_some_and(ends))
     })
 }
 
@@ -96,6 +102,7 @@ fn the_scan_sees_every_spelling_and_no_longer_names() {
         format!("// as gpui-{c} 0.11 does"),
         format!("the GPUI {c} crate"),
         format!("Gpui{c}"),
+        format!("gpui-{c}s and gpui_{b}_s"),
         ["gpui-kit", "-assets = \"=0.11.0\""].concat(),
         ["use gpui_kit", "_assets::Assets;"].concat(),
         ["gpui kit", " assets"].concat(),
@@ -108,6 +115,7 @@ fn the_scan_sees_every_spelling_and_no_longer_names() {
         "gpui-pre = \"=0.3.14\"",
         "our kit's components",
         "a gpui kit",
+        "a GPUI-based renderer",
     ] {
         assert!(!names_a_replaced_crate(line), "{line}");
     }

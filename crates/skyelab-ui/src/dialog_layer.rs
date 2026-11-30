@@ -21,7 +21,7 @@ actions!(
     [DismissDialog, FocusNextInDialog, FocusPrevInDialog]
 );
 
-/// Not the old kit's `Dialog` context, which binds `escape` and `enter` for its own dialogs.
+/// Our dialogs' key context.
 const KEY_CONTEXT: &str = "SkyeDialog";
 /// Over SkyeLab's own overlays (settings, tab menus: 1 and 2), under popups and toasts (100), so a menu opened from a
 /// dialog paints over it.

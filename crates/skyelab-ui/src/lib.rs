@@ -174,8 +174,7 @@ pub fn sync_appearance(window: &mut gpui::Window, cx: &mut gpui::App) {
 
 /// The window's top row (T3's 52 px topbar): the sidebar's first row beside the page header ([`HEADER_H`]). There is
 /// no separate title strip: on macOS the traffic lights sit in this row over the sidebar (or over the page header's
-/// start while the sidebar is hidden), on Windows the old kit's `TitleBar` draws the window controls in theme
-/// colors. Linux keeps its server-side decorations.
+/// start while the sidebar is hidden), on Windows `ui::window_controls` draws the caption buttons in theme colors.
 pub const TOP_ROW_H: Pixels = HEADER_H;
 /// Width of the slim left navigation rail on the far left of the main window.
 pub const RAIL_W: Pixels = px(48.);

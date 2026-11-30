@@ -153,8 +153,8 @@ See [selection.md](selection.md).
 - A `Dialog` sits in `WindowRoot`'s dialog layer, outside the workspace: actions dispatched inside it never reach the workspace.
   A modal that must reach it is a `deferred` layer in `Workspace::render` (`settings_tab::settings_modal`).
 - A `Dialog`'s `on_close` runs for Esc and the backdrop, not for `window.close_dialog`.
-- gpui-component ignores theme JSON keys it doesn't know, so per-theme data it has no field for (the terminal's
-  `terminal.ansi`) lives in the same file and SkyeLab reads it itself (`ui::themes::ansi`) into a global.
+- Per-theme data `ui::Theme` has no field for (the terminal's `terminal.ansi`) lives in the same file, and SkyeLab
+  reads it itself (`ui::themes::ansi`) into a global.
 - To show a theme that isn't applied (onboarding's theme tiles, `ui::themes::swatch`), resolve it with
   `ui::theme_load::resolve`, which bakes in the accent preset (`themes::adjust`).
 - `apply_config` swaps any theme color it can't parse for the default, with no error. Theme files use hex or a

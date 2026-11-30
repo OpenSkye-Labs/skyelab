@@ -1,5 +1,5 @@
 //! A code editor's language rules and auto-closed pairs, as the old kit's code editor applied them
-//! (`the old kit input/language_config.rs`, the old kit `base/state.rs` `auto_close_target`, `skip_over_target`,
+//! (the old kit's `input/language_config.rs` and `input/base/state.rs` `auto_close_target`, `skip_over_target`,
 //! `backspace`, `indent_of_next_line_at`): plain text has no brackets or pairs, JSON its own, Python opens a level
 //! after a colon too, and every other language the default set.
 

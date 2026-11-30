@@ -61,7 +61,7 @@ fn a_view_draws_again_in_the_new_theme(cx: &mut TestAppContext) {
     );
 }
 
-/// Mode System: when the window's appearance turns dark, ours turns dark with the old kit's, on the same canvas.
+/// Mode System: when the window's appearance turns dark, our theme and the canvas turn dark.
 #[gpui::test]
 fn system_mode_follows_the_window_appearance(cx: &mut TestAppContext) {
     cx.update(|cx| {

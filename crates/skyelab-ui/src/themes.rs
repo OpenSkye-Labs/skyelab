@@ -319,6 +319,7 @@ pub struct OnShow(pub fn(&Family, &mut App));
 impl gpui::Global for OnShow {}
 
 /// One theme of family `key` as JSON, with the accent preset and text sizes of `s` written in.
+#[cfg(test)]
 pub fn adjusted(key: &str, s: &AppearanceSettings, dark: bool) -> Value {
     let file: Value = serde_json::from_str(family(key).json).unwrap_or_default();
     let mut theme = theme_load::pick(&file, dark).cloned().unwrap_or_default();

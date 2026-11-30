@@ -75,5 +75,5 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   `skyelab_ax_sys::forward_hit_tests` once per window: the first adds an `accessibilityHitTest:` to GPUI's own class
   (`GPUIWindow` / `GPUIPanel`, by name; never AppKit's `NSWindow` / `NSPanel`) that asks the content view, and later
   windows of the class find it there. It does nothing off the main thread or without an AppKit handle (test windows).
-  Probe it live with `.agent/probes/8j_hit` (a grid of points, main vs branch): the tree must be active first (one
-  `agent-desktop snapshot`), or GPUI answers with empty groups.
+  Probe it live with `AXUIElementCopyElementAtPosition` over a grid of points, main vs branch: make the tree active
+  first (one `agent-desktop snapshot`), or GPUI answers with empty groups.

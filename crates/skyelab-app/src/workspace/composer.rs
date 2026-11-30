@@ -368,8 +368,8 @@ impl ThreadView {
                 .disabled(true)
                 .into_any_element()
         } else if running && empty {
-            // T3's Stop: a solid destructive circle with a small rounded square. Drawn here because a the old kit
-            // button only ever fills with a tint.
+            // T3's Stop: a solid destructive circle with a small rounded square. Drawn here: a `ui::Button`
+            // variant fills with a tint, not solid.
             let danger = cx.theme().danger;
             div()
                 .id("interrupt")

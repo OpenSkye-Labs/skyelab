@@ -3,7 +3,7 @@
 Part of [docs/gpui.md](../gpui.md).
 
 - App code reads and changes the window's one text selection through `ui::selection` (`clear`, `selected_text`,
-  `suppress`, `.keep_selection(id)`), never gpui-base's names (`kit_boundaries_test`, row `8g selection`). Plain
+  `suppress`, `.keep_selection(id)`), never another engine's. Plain
   selectable text is `ui::selection::SelectableText`. Agent replies (markdown) register as one item of many runs with
   a copy function (`selection::register`, 7d-2; kit-markdown.md), and the diff viewer's virtualized rows as one keyed
   item (`selection::register_keyed`, 8g-2; lists.md). Since 8g-2 production has one selection engine, and since 8j

@@ -59,9 +59,6 @@ impl Render for WindowRoot {
                     .key_context(selection::CONTEXT)
                     .on_action(|_: &selection::Copy, window, cx| selection::copy(window, cx))
                     .size_full()
-                    .font_family(theme.font_family.clone())
-                    .bg(theme.background)
-                    .text_color(theme.foreground)
                     .child(selection::Layer {
                         state: selection,
                         active_layer: self.dialogs.read(cx).is_open().into(),
@@ -114,7 +111,7 @@ pub fn window_root(
 
 /// Text starts on the right when the system's language reads right to left (elements that set their own alignment
 /// keep it). Read once at start-up; test runs stay left to right.
-struct Rtl(bool);
+pub(super) struct Rtl(pub(super) bool);
 
 impl Global for Rtl {}
 

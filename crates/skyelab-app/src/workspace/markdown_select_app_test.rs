@@ -164,8 +164,7 @@ pub(super) fn hold_past_top(cx: &mut VisualTestContext, ticks: usize) -> (Option
     (held.first().copied(), held.last().copied(), whole)
 }
 
-/// Ours alone: in a test window the old kit's drag selection doesn't survive its list scrolling under it, so it can't
-/// be compared here; both follow the old kit's rule that a selection whose end leaves the window clears.
+/// A selection whose end leaves the window clears (the old kit's rule, kept).
 #[gpui::test]
 fn a_drag_held_past_the_top_scrolls_the_timeline(cx: &mut TestAppContext) {
     let still = {

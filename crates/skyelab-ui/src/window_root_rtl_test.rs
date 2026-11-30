@@ -20,3 +20,38 @@ fn test_runs_stay_left_to_right(cx: &mut TestAppContext) {
         assert!(!is_rtl(cx));
     });
 }
+
+struct ReadsAlign(std::rc::Rc<std::cell::Cell<Option<gpui::TextAlign>>>);
+
+impl gpui::Render for ReadsAlign {
+    fn render(&mut self, window: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        self.0.set(Some(window.text_style().text_align));
+        gpui::div()
+    }
+}
+
+fn align_under(rtl: bool, cx: &mut TestAppContext) -> Option<gpui::TextAlign> {
+    use gpui::AppContext as _;
+    super::test_support::setup(cx);
+    cx.update(|cx| cx.set_global(super::window_root::Rtl(rtl)));
+    let seen = std::rc::Rc::new(std::cell::Cell::new(None));
+    let (_, vcx) = cx.add_window_view({
+        let seen = seen.clone();
+        move |window, cx| {
+            let view = cx.new(|_| ReadsAlign(seen.clone()));
+            super::window_root(view.into(), window, cx)
+        }
+    });
+    vcx.run_until_parked();
+    seen.get()
+}
+
+#[gpui::test]
+fn a_right_to_left_system_right_aligns_the_windows_text(cx: &mut TestAppContext) {
+    assert_eq!(align_under(true, cx), Some(gpui::TextAlign::Right));
+}
+
+#[gpui::test]
+fn a_left_to_right_system_keeps_the_default(cx: &mut TestAppContext) {
+    assert_eq!(align_under(false, cx), Some(gpui::TextAlign::Left));
+}
