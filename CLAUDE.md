@@ -26,7 +26,7 @@ its own repo, https://github.com/zed-industries/gpui, and may publish its own cr
 version gpui-webview (the browser pane, through gpui-kit) pins until it moves to it. Follow
 [docs/design/t3-reference.md](docs/design/t3-reference.md). Never ship UI built from raw GPUI defaults:
 controls come from SkyeLab's own components in `crates/skyelab-ui/src/` ([docs/design/components.md](docs/design/components.md),
-the debug UI Gallery), and no desktop crate depends on gpui-component, gpui-base or gpui-kit-assets: `kit_boundaries_test` fails on any
+the debug UI Gallery), and no desktop crate lists gpui-component, gpui-base or gpui-kit-assets as a dependency: `kit_boundaries_test` fails on any
 file under `crates/` that names them, and `scripts/check-kit-crates.sh` (CI and the gate) fails when the dependency tree
 reaches gpui-component or gpui-kit-assets, or gpui-base other than through gpui-webview.
 The app reaches the kit as `crate::ui::` through the app's `src/ui/mod.rs` (`pub use skyelab_ui::*;`), which also

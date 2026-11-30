@@ -7,14 +7,17 @@ cd "$(dirname "$0")/.."
 
 # The packages that depend on $1 directly, one name per line; empty when $1 is not in the tree at all.
 dependents() {
-  local out
+  local out err
+  err=$(mktemp)
   if ! out=$(cargo tree --locked --workspace --target all -e normal,build,dev -i "$1" --depth 1 --prefix none \
-    -f '{p}' 2>&1); then
-    # cargo tree -i fails this way when nothing depends on the package, which is what we want.
-    if grep -q 'did not match any packages' <<<"$out"; then return 0; fi
-    echo "$out" >&2
+    -f '{p}' 2>"$err"); then
+    # cargo tree -i fails this way when the package is not in the resolved tree at all, which is what we want.
+    if grep -q 'did not match any packages' "$err"; then rm -f "$err"; return 0; fi
+    cat "$err" >&2
+    rm -f "$err"
     exit 2
   fi
+  rm -f "$err"
   tail -n +2 <<<"$out" | awk '{print $1}' | sort -u
 }
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fails when mobile/ pins a different GPUI than the desktop (two GPUIs can't share views).
+# Fails when mobile/ pins a different GPUI than the desktop (two GPUIs can't share views): gpui-pre and its platform,
+# gpui-component at the desktop's GPUI Kit release, and gpui-pre-wgpu / -ios in lockstep.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 pins() { grep -oE '^(gpui|gpui_platform) = \{ package = "[^"]+", version = "=[^"]+"' "$1"; }
@@ -10,8 +11,8 @@ fi
 [[ $(pins Cargo.toml | wc -l) -eq 2 ]] || { echo "expected 2 GPUI pins in the root Cargo.toml" >&2; exit 1; }
 # The desktop no longer uses gpui-component, but its gpui-webview is the same GPUI Kit release (both pin gpui-pre
 # exactly), so mobile's gpui-component follows that release.
-webview=$(grep -oE '^gpui-webview = "[^"]+"' Cargo.toml | grep -oE '[0-9][^"]*')
-component=$(grep -oE '^gpui-component = (\{ version = )?"=[^"]+"' mobile/Cargo.toml | grep -oE '=[0-9][^"]*')
+webview=$(grep -oE '^gpui-webview = "[^"]+"' Cargo.toml | grep -oE '[0-9][^"]*' || true)
+component=$(grep -oE '^gpui-component = (\{ version = )?"=[^"]+"' mobile/Cargo.toml | grep -oE '=[0-9][^"]*' || true)
 [[ -n $webview && "=$webview" == "$component" ]] || {
     echo "mobile/Cargo.toml: gpui-component ($component) must be the GPUI Kit release of the root's gpui-webview (=$webview)" >&2
     exit 1
