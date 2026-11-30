@@ -76,8 +76,8 @@ impl RenderOnce for AccountBadge {
             .child(
                 div()
                     .min_w_0()
-                    // A chip keeps its name up to `CHIP_LABEL_MAX` and never shrinks: the account is what a
-                    // narrow header must still say (#69). Longer names truncate at the cap.
+                    // A chip's name is capped at `CHIP_LABEL_MAX` (longer ones truncate), so a wrapper that won't
+                    // shrink (the thread header, #69) still has a bounded width.
                     .when(self.chip, |d| d.max_w(px(CHIP_LABEL_MAX)))
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
@@ -94,8 +94,10 @@ impl RenderOnce for AccountBadge {
                     .text_color(theme.muted_foreground)
                     .child(p.label())
             }))
+            // A chip truncates its name rather than overflow its row (a narrow panel's "Pushes as"); where the
+            // account must stay whole (the thread header, the status bar) its wrapper doesn't shrink (#69).
             .when(self.chip, |this| {
-                this.flex_shrink_0()
+                this.debug_selector(|| "account-chip".into())
                     .h(px(20.))
                     .px_1p5()
                     .rounded(RADIUS_SM)

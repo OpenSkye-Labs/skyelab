@@ -318,3 +318,5 @@ mod code_editor_bounce_test;
 mod code_editor_cjk_speed_test;
 #[cfg(test)]
 mod toast_lifetime_test;
+#[cfg(test)]
+mod account_chip_fit_test;
