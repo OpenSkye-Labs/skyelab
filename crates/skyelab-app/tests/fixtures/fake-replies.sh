@@ -17,6 +17,12 @@ case "$1" in
   printf '{"type":"control_request","request_id":"perm-q%s","request":{"subtype":"can_use_tool","tool_name":"Edit","input":%s,"tool_use_id":"toolu_q1_%s"}}\n' "$n" "$edit" "$n"
   IFS= read -r reply
   printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+  # A Deny ends the turn with the Edit refused and the Bash call never run.
+  case "$reply" in *'"behavior":"allow"'*) ;; *)
+    printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_q1_%s","content":"The user denied this.","is_error":true}]},"session_id":"fake-sess-1"}\n' "$n"
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"denied"}\n'
+    exit 0 ;;
+  esac
   sleep 3 # the Bash call reads running now, before its result
   for id in "toolu_q1_$n" "toolu_q2_$n"; do
     printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"%s","content":"ok"}]},"session_id":"fake-sess-1"}\n' "$id"

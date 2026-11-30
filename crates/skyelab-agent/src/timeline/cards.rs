@@ -50,11 +50,16 @@ pub fn questions(input: &serde_json::Value) -> Vec<Question> {
 /// The verb a finished turn's divider starts with. The agent crate marks a turn the user stopped with the error text
 /// `interrupted` (both agents end it as an error), so it reads as stopped, not failed.
 pub fn done_verb(is_error: bool, error: Option<&str>) -> &'static str {
-    match (is_error, error.map(str::trim)) {
+    match (is_error, is_stop(is_error, error)) {
         (false, _) => "Worked for",
-        (true, Some("interrupted")) => "Stopped after",
-        (true, _) => "Failed after",
+        (true, true) => "Stopped after",
+        (true, false) => "Failed after",
     }
+}
+
+/// Whether a turn ended because the user stopped it (see [`done_verb`]).
+pub fn is_stop(is_error: bool, error: Option<&str>) -> bool {
+    is_error && error.map(str::trim) == Some("interrupted")
 }
 
 /// Whether prompt row `ix` never reached Claude's session: its turn was stopped before the agent answered anything
@@ -68,7 +73,7 @@ pub fn undelivered(items: &[super::Item], ix: usize) -> bool {
         match item {
             Item::Done {
                 is_error, error, ..
-            } => return done_verb(*is_error, error.as_deref()) == "Stopped after",
+            } => return is_stop(*is_error, error.as_deref()),
             Item::Steer(_) | Item::Notice { .. } | Item::Output { .. } | Item::Limit { .. } => {}
             _ => return false,
         }
