@@ -75,6 +75,15 @@ impl DialogLayer {
         Some(window.root::<WindowRoot>()??.read(cx).dialogs.clone())
     }
 
+    #[cfg(any(test, feature = "test-support"))]
+    pub(super) fn top_entrance(&self) -> Option<DialogEntrance> {
+        self.stack
+            .iter()
+            .rev()
+            .find(|open| !open.closing)
+            .map(|open| open.entrance)
+    }
+
     pub(super) fn is_open(&self) -> bool {
         self.stack.iter().any(|open| !open.closing)
     }

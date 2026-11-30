@@ -210,7 +210,8 @@ impl Button {
         self
     }
 
-    /// Whether the loading spinner turns. A still frame draws once; a turning one asks for a frame on every vsync.
+    /// Whether the loading spinner turns. A still frame draws once; a turning one presents a frame on every vsync
+    /// (the window moves the glyph; no view renders again).
     pub fn spin(mut self, spin: bool) -> Self {
         self.spin = spin;
         self

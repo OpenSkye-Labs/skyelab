@@ -1,6 +1,6 @@
 //! SkyeLab's command list (the palette's and the file picker's): headed groups of rows the caller draws, a highlight
 //! that Up/Down move (wrapping) and hover sets, Enter or a click to pick, and the highlighted row kept in view.
-//! The caller ranks the rows and owns the query field, which it puts in the header (or `search`) so the list's keys
+//! The caller ranks the rows and owns the query field, which it puts in the header so the list's keys
 //! reach it.
 
 use super::ActiveTheme as _;
@@ -23,6 +23,9 @@ use rows::{confirm, row_element};
 actions!(skyelab_command_list, [SelectPrev, SelectNext, Confirm]);
 
 const KEY_CONTEXT: &str = "SkyeCommandList";
+/// T3's list padding (`p-2`), and its scroll fade (`--fade-size: 1.5rem`), which a revealed row stays clear of.
+const PAD: Pixels = px(8.);
+const FADE: Pixels = px(24.);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -87,14 +90,15 @@ impl CommandGroup {
 }
 
 enum Row {
-    Heading(SharedString),
+    /// A group's heading; `true` for the first one, which has no extra space above it.
+    Heading(SharedString, bool),
     Item(ListIx, CommandItem),
 }
 
 impl Row {
     fn key(&self) -> (bool, &SharedString) {
         match self {
-            Row::Heading(label) => (false, label),
+            Row::Heading(label, _) => (false, label),
             Row::Item(_, item) => (true, &item.label),
         }
     }
@@ -215,6 +219,20 @@ impl CommandListState {
         })
     }
 
+    /// How far to scroll so `row` sits clear of the edge fades (0 when it does, `None` before it is measured).
+    fn reveal_by(&self, row: usize) -> Option<Pixels> {
+        let view = self.list.viewport_bounds();
+        let b = self.list.bounds_for_item(row)?;
+        let (top, bottom) = (b.top() + self.inset, b.bottom() + self.inset);
+        Some(if top < view.top() + FADE {
+            top - view.top() - FADE
+        } else if bottom > view.bottom() - FADE {
+            bottom - view.bottom() + FADE
+        } else {
+            px(0.)
+        })
+    }
+
     /// Takes the rows about to be drawn. True when they need one more frame, to reveal a row once it is measured.
     fn install(&mut self, rows: &[Row], inset: Pixels) -> bool {
         self.inset = inset;
@@ -229,7 +247,7 @@ impl CommandListState {
             .enumerate()
             .filter_map(|(n, r)| match r {
                 Row::Item(ix, _) => Some((*ix, n)),
-                Row::Heading(_) => None,
+                Row::Heading(..) => None,
             })
             .collect();
         if self.selected_row().is_none() && !self.unselected {
@@ -260,22 +278,31 @@ impl CommandListState {
                 return true;
             }
             Some(Scroll::Reveal) => {
-                if let Some(row) = self.selected_row().filter(|&row| !self.in_view(row)) {
-                    let view = self.list.viewport_bounds();
-                    // `scroll_to_reveal_item` only scrolls down for a row under the top one.
-                    match self.list.bounds_for_item(row) {
-                        Some(b) if b.top() < view.top() => self.list.scroll_to(ListOffset {
-                            item_ix: row,
-                            offset_in_item: px(0.),
-                        }),
-                        _ => self.list.scroll_to_reveal_item(row),
+                if let Some(row) = self.selected_row() {
+                    let first = self.items.first().map(|&(_, r)| r);
+                    // Clear of the fades, not only on screen: a highlighted row half under one reads as cut.
+                    match self.reveal_by(row) {
+                        // The first item goes all the way up, its heading too.
+                        _ if Some(row) == first => self.list.scroll_to(ListOffset::default()),
+                        Some(by) => self.list.scroll_by(by),
+                        None => self.list.scroll_to_reveal_item(row),
                     }
                 }
             }
             None => {}
         }
         self.measured = true;
-        false
+        // New rows lay out next frame; the edge fades read that layout, so they draw one frame later.
+        changed
+    }
+
+    /// Which edges have more to scroll, so they fade (T3's virtualized scroll fade).
+    fn fades(&self) -> (bool, bool) {
+        let top = self.list.logical_scroll_top();
+        (
+            top.item_ix > 0 || top.offset_in_item > px(0.),
+            self.list.is_scrolled_to_end() == Some(false),
+        )
     }
 }
 
@@ -321,7 +348,6 @@ pub struct CommandList {
     state: Entity<CommandListState>,
     groups: Vec<CommandGroup>,
     header: Option<AnyElement>,
-    search: Option<Entity<super::TextInput>>,
     footer: Option<AnyElement>,
     empty: Option<AnyElement>,
     loading: bool,
@@ -337,7 +363,6 @@ impl CommandList {
             state: state.clone(),
             groups: Vec::new(),
             header: None,
-            search: None,
             footer: None,
             empty: None,
             loading: false,
@@ -359,12 +384,6 @@ impl CommandList {
 
     pub fn header(mut self, header: AnyElement) -> Self {
         self.header = Some(header);
-        self
-    }
-
-    /// The query field at the file picker's size, a search icon before it, under the header.
-    pub fn search(mut self, field: &Entity<super::TextInput>) -> Self {
-        self.search = Some(field.clone());
         self
     }
 
@@ -414,7 +433,8 @@ impl RenderOnce for CommandList {
             if group.items.is_empty() {
                 continue;
             }
-            rows.extend(group.label.map(Row::Heading));
+            let first = rows.is_empty();
+            rows.extend(group.label.map(|label| Row::Heading(label, first)));
             rows.extend(
                 group
                     .items
@@ -424,7 +444,7 @@ impl RenderOnce for CommandList {
             );
         }
         let state = self.state.clone();
-        let inset = window.rem_size() * 0.25;
+        let inset = PAD;
         if state.update(cx, |s, _| s.install(&rows, inset)) {
             let id = state.entity_id();
             window.defer(cx, move |_, cx| cx.notify(id));
@@ -433,9 +453,26 @@ impl RenderOnce for CommandList {
             s.focus.get_or_insert_with(|| cx.focus_handle()).clone()
         });
         let list_state = state.read(cx).list.clone();
+        let (fade_top, fade_bottom) = state.read(cx).fades();
         let theme = cx.theme();
-        let (popover, on_popover, border) = (theme.popover, theme.popover_foreground, theme.border);
-        let muted = theme.muted_foreground;
+        let (popover, on_popover) = (theme.popover, theme.popover_foreground);
+        // The fades blend into what is behind the list: its own fill, or the popover it sits on.
+        let surface = self.bg.filter(|bg| bg.a > 0.).unwrap_or(popover);
+        let fade = |id: &'static str, down: bool| {
+            let (from, to) = if down { (0., 1.) } else { (1., 0.) };
+            div()
+                .debug_selector(move || id.into())
+                .absolute()
+                .left_0()
+                .right_0()
+                .h(FADE)
+                .map(|d| if down { d.bottom_0() } else { d.top_0() })
+                .bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(surface.opacity(from), 0.),
+                    gpui::linear_color_stop(surface.opacity(to), 1.),
+                ))
+        };
         let empty = rows.is_empty();
         let rows = Rc::new(rows);
         let on_confirm = self.on_confirm;
@@ -465,26 +502,6 @@ impl RenderOnce for CommandList {
             .bg(self.bg.unwrap_or(popover))
             .text_color(on_popover)
             .children(self.header)
-            .when_some(self.search, |this, field| {
-                this.child(
-                    div()
-                        .flex_none()
-                        .px_3()
-                        .border_b_1()
-                        .border_color(border)
-                        .child(
-                            super::TextField::new(&field)
-                                .bare_medium()
-                                .prefix(
-                                    super::Icon::new(super::SkyeIcon::SearchField)
-                                        .text_color(muted),
-                                )
-                                .when(self.loading, |f| {
-                                    f.suffix(super::Spinner::new().size(rems(1.)).color(muted))
-                                }),
-                        ),
-                )
-            })
             .child(
                 v_flex()
                     .id("command-list-container")
@@ -505,9 +522,15 @@ impl RenderOnce for CommandList {
                         .with_sizing_behavior(ListSizingBehavior::Infer)
                         .w_full()
                         .max_h(self.max_h)
-                        .p_1();
+                        .p(PAD);
                         let padded = PaddedList(list_state.clone(), inset);
                         this.child(ScrollBounce::new("command-scroll-bounce", &padded, list))
+                            .when(fade_top, |this| {
+                                this.child(fade("command-list-fade-top", false))
+                            })
+                            .when(fade_bottom, |this| {
+                                this.child(fade("command-list-fade-bottom", true))
+                            })
                             .child(Scrollbar::vertical(&padded))
                     }),
             )

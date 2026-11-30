@@ -96,7 +96,7 @@ impl RenderOnce for CommandRow {
         h_flex()
             .w_full()
             .min_w_0()
-            .gap_2()
+            .gap(px(8.))
             .items_start()
             .child(
                 // As tall as the title's line, so a two-line row keeps its icon on the first.
@@ -118,10 +118,15 @@ impl RenderOnce for CommandRow {
                             .line_height(px(20.))
                             .child(title),
                     )
-                    .children(
-                        self.subtitle
-                            .map(|s| div().truncate().text_size(META).text_color(muted).child(s)),
-                    ),
+                    .children(self.subtitle.map(|s| {
+                        // T3's `text-xs text-muted-foreground/70`, its 16 px line right under the title's.
+                        div()
+                            .truncate()
+                            .text_size(META)
+                            .line_height(px(16.))
+                            .text_color(muted.opacity(0.7))
+                            .child(s)
+                    })),
             )
             .child(
                 h_flex()
