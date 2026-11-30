@@ -9,8 +9,8 @@ pub const SPOOL: &str = "analytics-crash.json";
 const ID_FILE: &str = "analytics-id";
 const SPOOL_MAX: u64 = 4096;
 
-/// A panic at `file:line` on `thread` as a crash event. Only a location under `crates/skyelab-*/src/` names its crate
-/// and module; anything else (a dependency, the standard library, an absolute path) is `crate: other`.
+/// A panic at `file:line` on `thread` as a crash event. Only a location under `crates/<one of CRATES>/src/` names its
+/// crate and module; anything else (a dependency, the standard library, an absolute path) is `crate: other`.
 pub fn crash_event(file: &str, line: u32, thread: Option<&str>) -> Event {
     let own = file.replace('\\', "/");
     let place = own.strip_prefix("crates/").and_then(|rest| {
@@ -45,17 +45,33 @@ pub fn write_spool(dir: &Path, event: &Event) -> io::Result<()> {
         "thread": c.thread.as_str(),
     });
     std::fs::create_dir_all(dir)?;
-    std::fs::write(dir.join(SPOOL), body.to_string())
+    let path = dir.join(SPOOL);
+    // Replaced, not written through: a link left at the path is never followed.
+    let _ = std::fs::remove_file(&path);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .and_then(|mut f| std::io::Write::write_all(&mut f, body.to_string().as_bytes()))
 }
 
 /// The spooled crash, once: the file is removed whatever it held. A file that is too big, not JSON, or holds a
 /// value outside the allowlist gives `None`.
 pub fn take_spool(dir: &Path) -> Option<Event> {
+    use std::io::Read as _;
     let path = dir.join(SPOOL);
-    let small = std::fs::metadata(&path).ok()?.len() <= SPOOL_MAX;
-    let text = small.then(|| std::fs::read_to_string(&path).ok()).flatten();
+    // A plain file only (never a link or a FIFO, which would hang the launch), read at most one byte past the cap.
+    let plain = std::fs::symlink_metadata(&path).ok()?.file_type().is_file();
+    let mut text = String::new();
+    let read = plain
+        && std::fs::File::open(&path)
+            .and_then(|f| f.take(SPOOL_MAX + 1).read_to_string(&mut text))
+            .is_ok_and(|n| n as u64 <= SPOOL_MAX);
     let _ = std::fs::remove_file(&path);
-    let v: serde_json::Value = serde_json::from_str(&text?).ok()?;
+    if !read {
+        return None;
+    }
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
     let krate = CRATES.iter().find(|c| Some(**c) == v["crate"].as_str())?;
     let module = match &v["module"] {
         serde_json::Value::Null => None,
@@ -74,6 +90,7 @@ pub fn install_id(dir: &Path) -> io::Result<(String, bool)> {
     let path = dir.join(ID_FILE);
     if let Ok(text) = std::fs::read_to_string(&path)
         && let Ok(id) = uuid::Uuid::parse_str(text.trim())
+        && id.get_version() == Some(uuid::Version::Random)
     {
         return Ok((id.hyphenated().to_string(), false));
     }

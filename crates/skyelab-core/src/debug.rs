@@ -75,7 +75,7 @@ pub enum Kind {
     Frame,
     /// A folder watcher (live Changes): started, fell back, stopped.
     Watch,
-    /// An analytics event a debug build would have sent (never sent: debug builds have no network sink).
+    /// Analytics: each event a debug build would have sent (it never sends), and a release build's failed batch.
     Analytics,
 }
 

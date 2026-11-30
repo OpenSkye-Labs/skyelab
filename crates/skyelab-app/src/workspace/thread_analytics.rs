@@ -13,6 +13,9 @@ impl ThreadView {
         let Some(provider) = self.provider() else {
             return;
         };
+        if matches!(record, Record::Prompt(_)) {
+            self.first_token_ms = None;
+        }
         let Record::Agent(event) = record else {
             return;
         };
@@ -36,7 +39,12 @@ impl ThreadView {
                     return; // a background wake, not a turn the user sent
                 }
                 if *is_error {
-                    let failure = failure_of(event, result.as_deref().unwrap_or_default());
+                    // Codex says SessionGone first; the error result that follows says nothing of it.
+                    let failure = if self.rerun.is_some() {
+                        Failure::MissingSession
+                    } else {
+                        failure_of(event, result.as_deref().unwrap_or_default())
+                    };
                     return track(Tracked::TurnFailed {
                         provider,
                         failure,
@@ -113,6 +121,6 @@ fn failure_of(event: &Event, text: &str) -> Failure {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))] // fake-claude is a shell script
 #[path = "analytics_turn_test.rs"]
 mod analytics_turn_test;

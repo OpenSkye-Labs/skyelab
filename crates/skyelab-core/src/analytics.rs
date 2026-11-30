@@ -8,7 +8,9 @@
 use crate::Provider;
 use serde_json::{Map, Value as Json, json};
 
+mod map;
 mod spool;
+pub use map::{git_failure, mode, model_family, tool_kind};
 pub use spool::{SPOOL, crash_event, install_id, take_spool, write_spool};
 
 /// Every event name SkyeLab can send.
@@ -30,8 +32,12 @@ pub const EVENTS: &[&str] = &[
     "crash",
 ];
 
-/// Every property key an event may carry (the common ones included).
+/// Every property key an event may carry, the ones [`event_json`] adds to each included.
 pub const KEYS: &[&str] = &[
+    "distinct_id",
+    "$process_person_profile",
+    "$geoip_disable",
+    "$lib",
     "version",
     "os",
     "arch",
@@ -105,6 +111,7 @@ const CHANNELS: &[&str] = &["dev", "nightly", "stable"];
 pub const CRATES: &[&str] = &[
     "skyelab-agent",
     "skyelab-app",
+    "skyelab-ax-sys",
     "skyelab-browser",
     "skyelab-client",
     "skyelab-core",
@@ -112,15 +119,20 @@ pub const CRATES: &[&str] = &[
     "skyelab-devices",
     "skyelab-env",
     "skyelab-git",
+    "skyelab-net-sys",
+    "skyelab-pipe-sys",
     "skyelab-protocol",
+    "skyelab-speech-sys",
     "skyelab-store",
     "skyelab-tailnet",
     "skyelab-terminal",
     "skyelab-ui",
+    "skyelab-webkit-sys",
+    "skyelab-webview2-sys",
     "other",
 ];
 
-/// The fixed strings `key` may hold; empty for keys that hold no string.
+/// The fixed strings `key` may hold; empty for keys that hold no string or a [`Code`].
 pub fn allowed_values(key: &str) -> &'static [&'static str] {
     match key {
         "version" => &[VERSION],
@@ -534,83 +546,6 @@ fn arch() -> &'static str {
         .find(|a| **a == arch)
         .copied()
         .unwrap_or("other")
-}
-
-/// A model name as its family; anything not on the list is `other`.
-pub fn model_family(model: &str) -> &'static str {
-    let m = model.to_ascii_lowercase();
-    let has = |s| m.contains(s);
-    if has("/") || has("\\") {
-        "other"
-    } else if has("opus") {
-        "opus"
-    } else if has("sonnet") {
-        "sonnet"
-    } else if has("haiku") {
-        "haiku"
-    } else if has("fable") {
-        "fable"
-    } else if has("gpt") || has("codex") {
-        "gpt"
-    } else if has("gemini") {
-        "gemini"
-    } else {
-        "other"
-    }
-}
-
-/// A tool name (Claude's, Codex's) as its kind.
-pub fn tool_kind(tool: &str) -> &'static str {
-    match tool {
-        _ if tool.starts_with("mcp__") => "mcp",
-        "Bash" | "BashOutput" | "commandExecution" | "shell" | "exec_command" => "bash",
-        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" | "fileChange" | "apply_patch" => "edit",
-        "Read" | "Glob" | "Grep" | "LS" => "read",
-        "WebFetch" | "WebSearch" => "web",
-        "AskUserQuestion" => "question",
-        "ExitPlanMode" => "plan",
-        _ => "other",
-    }
-}
-
-/// A permission mode (`skyelab_agent::Mode::as_str`) as a fixed value.
-pub fn mode(mode: &str) -> &'static str {
-    match mode {
-        "default" => "default",
-        "plan" => "plan",
-        "acceptEdits" | "accept-edits" | "accept_edits" => "accept_edits",
-        "bypassPermissions" | "bypass" => "bypass",
-        _ => "other",
-    }
-}
-
-/// A git or gh error message as a failure kind.
-pub fn git_failure(error: &str) -> &'static str {
-    let e = error.to_ascii_lowercase();
-    let any = |words: &[&str]| words.iter().any(|w| e.contains(w));
-    if any(&[
-        "permission denied",
-        "403",
-        "401",
-        "authentication",
-        "could not read username",
-        "not logged",
-    ]) {
-        "auth"
-    } else if any(&["rejected", "non-fast-forward", "fetch first"]) {
-        "rejected"
-    } else if any(&["hook"]) {
-        "hook"
-    } else if any(&[
-        "could not resolve host",
-        "timed out",
-        "connection",
-        "network",
-    ]) {
-        "network"
-    } else {
-        "other"
-    }
 }
 
 /// The accounts added and folders bound (a binding to a folder that had none) by an edit of accounts.toml.

@@ -6,11 +6,19 @@ use crate::ui::{self, Button};
 use gpui::{App, AppContext as _, Global, InteractiveElement as _, Window, prelude::*, px};
 use skyelab_core::AppSettings;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 struct Consent {
     settings: Option<PathBuf>,
     answer: Option<bool>,
     asked: bool,
+}
+
+/// Whether this run asks the question: a build that can send does; a debug build only with `SKYELAB_ANALYTICS_LOG`
+/// set, so other live checks with a throwaway HOME get no modal.
+fn asks(debug_build: bool, log: bool, sink: Option<super::Sink>) -> bool {
+    sink.is_some() && (!debug_build || log)
 }
 
 impl Global for Consent {}
@@ -31,6 +39,7 @@ pub(crate) fn install(settings: Option<PathBuf>, cx: &mut App) {
     let log = std::env::var_os("SKYELAB_ANALYTICS_LOG")
         .filter(|v| cfg!(debug_assertions) && !v.is_empty())
         .map(PathBuf::from);
+    let log_set = log.is_some();
     super::start(Start {
         consent: answer,
         sink: build_sink(),
@@ -38,13 +47,18 @@ pub(crate) fn install(settings: Option<PathBuf>, cx: &mut App) {
         log,
     });
     super::start_sender();
+    let asked = !asks(cfg!(debug_assertions), log_set, build_sink());
     cx.set_global(Consent {
         settings,
         answer,
-        asked: false,
+        asked,
     });
-    cx.on_app_quit(|cx| cx.background_spawn(async { super::flush(super::QUIT_LIMIT) }))
-        .detach();
+    // Synchronously, in the closure: GPUI gives quit futures 200 ms, too short for a TLS handshake.
+    cx.on_app_quit(|_| {
+        super::flush(super::QUIT_LIMIT);
+        async {}
+    })
+    .detach();
 }
 
 /// Whether the user said yes.
@@ -64,20 +78,27 @@ pub(crate) fn set_consent(on: bool, cx: &mut App) -> gpui::Task<anyhow::Result<(
     } else {
         super::turn_off();
     }
+    // Two quick flips save in click order: a save that is no longer the newest skips itself under the lock.
+    static NEWEST: AtomicU64 = AtomicU64::new(0);
+    static SAVING: Mutex<()> = Mutex::new(());
+    let mine = NEWEST.fetch_add(1, Ordering::SeqCst) + 1;
     cx.background_spawn(async move {
+        let _held = SAVING.lock().unwrap_or_else(PoisonError::into_inner);
         match path {
-            Some(p) => AppSettings::update(&p, |s| s.analytics = Some(on)).map(drop),
-            None => Ok(()),
+            Some(p) if NEWEST.load(Ordering::SeqCst) == mine => {
+                AppSettings::update(&p, |s| s.analytics = Some(on)).map(drop)
+            }
+            _ => Ok(()),
         }
     })
 }
 
-/// Opens the question in `window` once per run, when it was never answered and this build has somewhere to send.
+/// Opens the question in `window` once per run, when it was never answered and this run asks it ([`asks`]).
 pub(crate) fn ask_if_needed(window: &mut Window, cx: &mut App) {
     let unasked = cx
         .try_global::<Consent>()
         .is_some_and(|c| c.answer.is_none() && !c.asked);
-    if !unasked || build_sink().is_none() {
+    if !unasked {
         return;
     }
     cx.global_mut::<Consent>().asked = true;
@@ -132,4 +153,17 @@ fn answer(on: bool, cx: &mut App) {
         }
     })
     .detach();
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_build_that_can_send_or_logs_asks() {
+    use super::Sink;
+    assert!(asks(false, false, Some(Sink::Network("phc_x"))));
+    assert!(!asks(false, false, None));
+    assert!(
+        !asks(true, false, Some(Sink::Log)),
+        "a debug live check without the log gets no modal"
+    );
+    assert!(asks(true, true, Some(Sink::Log)));
 }

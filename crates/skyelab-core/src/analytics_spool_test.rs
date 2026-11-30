@@ -77,3 +77,35 @@ fn install_id_is_a_uuid_made_once() {
     let (again, first) = install_id(dir.path()).expect("read");
     assert_eq!((again, first), (id, false));
 }
+
+#[test]
+fn spool_is_never_read_or_written_through_a_link_and_ids_must_be_v4() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let target = dir.path().join("elsewhere");
+    std::fs::write(
+        &target,
+        r#"{"crate":"skyelab-app","module":null,"line":1,"thread":"main"}"#,
+    )
+    .expect("target");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&target, dir.path().join(SPOOL)).expect("link");
+        assert_eq!(take_spool(dir.path()), None, "a link is not read");
+        std::os::unix::fs::symlink(&target, dir.path().join(SPOOL)).expect("link");
+        write_spool(
+            dir.path(),
+            &crash_event("crates/skyelab-app/src/lib.rs", 2, None),
+        )
+        .expect("spooled");
+        assert!(
+            std::fs::read_to_string(&target)
+                .expect("target")
+                .contains("\"line\":1"),
+            "the link's target is untouched"
+        );
+    }
+    let v1 = "a8098c1a-f86e-11da-bd1a-00112444be1e";
+    std::fs::write(dir.path().join("analytics-id"), v1).expect("v1 id");
+    let (id, made) = install_id(dir.path()).expect("id");
+    assert!(made && id != v1, "a non-random id is replaced");
+}

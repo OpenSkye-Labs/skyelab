@@ -87,10 +87,14 @@ fn batch_body_is_posthog_batch_with_anonymous_events() {
         assert_eq!(props["$geoip_disable"], true);
         assert!(e["event"].is_string() && e["timestamp"].is_string());
     }
+    for e in batch {
+        for key in e["properties"].as_object().expect("props").keys() {
+            assert!(KEYS.contains(&key.as_str()), "{key} is sent but not listed");
+        }
+    }
     let mut strings = Vec::new();
     every_string(&json["batch"], &mut strings);
     for s in strings {
-        // Timestamps are RFC 3339; nothing else may look like a path or an address.
         assert!(
             !s.contains('/') && !s.contains('\\') && !s.contains('@'),
             "{s} looks like a path or an address"
@@ -114,6 +118,16 @@ fn mappers_fold_free_text_into_fixed_values() {
         "rejected"
     );
     assert_eq!(git_failure("something odd at /home/x"), "other");
+    assert_eq!(
+        git_failure("no upstream for 4033ab1 (line 14012)"),
+        "other",
+        "digits inside other words"
+    );
+    assert_eq!(git_failure("the webhook said no"), "other");
+    assert_eq!(
+        git_failure("husky - pre-commit hook exited with code 1"),
+        "hook"
+    );
     assert!(Code::new("workspace::composer").is_some());
     assert!(Code::new("a/b").is_none());
     assert!(Code::new("someone@example").is_none());

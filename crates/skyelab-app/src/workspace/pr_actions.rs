@@ -264,7 +264,7 @@ impl PrActions {
             let done = done.await;
             if merged_act {
                 crate::analytics::track_git(
-                    &[skyelab_core::analytics::GitAction::PrMerged],
+                    skyelab_core::analytics::GitAction::PrMerged,
                     done.as_ref().err(),
                 );
             }

@@ -116,20 +116,10 @@ pub(crate) fn open_page(page: skyelab_core::analytics::Page) {
     track(Event::PageOpened(page));
 }
 
-/// Tracks a git or GitHub action's result; a run of several (Commit & push) that failed counts against the first.
-pub(crate) fn track_git(actions: &[core::GitAction], error: Option<&anyhow::Error>) {
+/// Tracks a git or GitHub action's result, its error as a fixed failure kind.
+pub(crate) fn track_git(action: core::GitAction, error: Option<&anyhow::Error>) {
     let failure = error.map(|e| core::git_failure(&format!("{e:#}")));
-    let counted = if failure.is_some() {
-        &actions[..actions.len().min(1)]
-    } else {
-        actions
-    };
-    for action in counted {
-        track(Event::Git {
-            action: *action,
-            failure,
-        });
-    }
+    track(Event::Git { action, failure });
 }
 
 /// Runs a one-shot generation and tracks its kind, whether it worked and how long it took (never its text).
@@ -216,15 +206,15 @@ fn turn_on() {
         if s.sink.is_none() {
             return;
         }
-        s.on = true;
-        let made = match (&s.id, &s.dir) {
-            (None, Some(dir)) => core::install_id(dir).ok(),
-            _ => None,
-        };
-        let first = made.as_ref().is_some_and(|(_, first)| *first);
-        if let Some((id, _)) = made {
-            s.id = Some(id);
+        let mut first = false;
+        if s.id.is_none() {
+            // No id, no sending: events without one would all merge into a single PostHog id.
+            let Some(Ok((id, made))) = s.dir.as_deref().map(core::install_id) else {
+                return;
+            };
+            (s.id, first) = (Some(id), made);
         }
+        s.on = true;
         if s.launched {
             return;
         }
