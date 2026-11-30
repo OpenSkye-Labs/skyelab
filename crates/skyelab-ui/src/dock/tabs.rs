@@ -125,6 +125,10 @@ impl Tabs {
     ) -> AnyElement {
         let panel = &group.panels()[ix];
         let suffix = panel.title_suffix(window, cx);
+        // No tab names a lone panel, so its title is a label node (the panel's title adds none of its own, #106).
+        let name = panel
+            .tab_name(cx)
+            .unwrap_or_else(|| panel.panel_name(cx).into());
         h_flex()
             .justify_between()
             .h(px(30.))
@@ -134,6 +138,8 @@ impl Tabs {
             .child(
                 div()
                     .id("tab")
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(name)
                     .flex_1()
                     .min_w_16()
                     .overflow_hidden()
