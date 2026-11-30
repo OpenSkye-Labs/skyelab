@@ -232,15 +232,14 @@ pub(super) fn render_approval<V: ItemsView>(
             .into_any_element()
     };
     let d = detail(a, PREVIEW_LINES);
-    // Said with the answers, so a screen reader user hears what they approve (#36): "Edit src/main.rs, +2 −1".
     let change = match &d {
         Detail::Diff(p) if a.tool == "Write" => format!(", {} lines", p.added),
         Detail::Diff(p) => format!(", +{} −{}", p.added, p.removed),
         _ => String::new(),
     };
     let line = command_title(a).unwrap_or(shown_summary);
-    let said: String = line.chars().take(200).collect();
-    let name = format!("{}: {said}{change}", a.tool);
+    // Never cut: a screen reader user approves what they heard, so a hidden tail would be a hidden command.
+    let name = format!("{}: {line}{change}", a.tool);
     let shown = match d {
         Detail::Diff(p) => Some(approval_diff(a, p, this.files_root(), cx)),
         Detail::Json => Some(json_box(a, cx)),
