@@ -1,6 +1,6 @@
 //! Own UI kit, stage 6d-2b-1, criterion 7: with several cursors in view every caret is painted where
-//! gpui-component's code editor paints it, and no caret line fill, as theirs (6d-2c: the file preview on main never
-//! drew one; gpui-component's parsed theme has no `editor.*` colors). Each selection's
+//! the old kit's code editor paints it, and no caret line fill, as theirs (6d-2c: the file preview on main never
+//! drew one; the old kit's parsed theme has no `editor.*` colors). Each selection's
 //! fill is painted over its own range (our recorded fills against our own range bounds; theirs paints paths a test
 //! can't read, so the fills' look is the live Gallery check's).
 

@@ -81,7 +81,7 @@ impl TextInput {
             .then(|| self.area.as_ref()?.lines.as_ref()?.token_at(event.position))
             .flatten();
         if let Some(chip) = chip {
-            // A press on a token selects it whole, as gpui-base's did.
+            // A press on a token selects it whole, as the old kit's did.
             self.buffer.select(chip.start, chip.end);
             self.word = Some(chip);
             return self.moved(window, cx);

@@ -1,5 +1,5 @@
-//! A code editor's fold chevrons, laid out as gpui-base's code editor laid them out (`base/element.rs`
-//! `layout_fold_icons`) and drawn as gpui-component's renderer drew them (a ghost button): a 14 px box 2 px into the
+//! A code editor's fold chevrons, laid out as the old kit's code editor laid them out (`base/element.rs`
+//! `layout_fold_icons`) and drawn as the old kit's renderer drew them (a ghost button): a 14 px box 2 px into the
 //! 18 px lane right of the line numbers, on each row in view where a fold starts; a down chevron, a right one when
 //! folded; drawn while the pointer is in the gutter, on the caret's line and on folded lines; a press folds or unfolds
 //! and never reaches the text. Each is a button for assistive clients too, drawn or not ("Fold line 4"), which theirs
@@ -128,7 +128,7 @@ pub(super) fn paint(
     };
     window.set_cursor_style(CursorStyle::Arrow, &hitbox);
     // Hit boxes, not the pointer's position: a key press hides the hover until the pointer moves, and an overlay
-    // over the gutter isn't hovered, as for gpui-component's buttons.
+    // over the gutter isn't hovered, as for the old kit's buttons.
     let hovered = hitbox.is_hovered(window);
     let hits: Vec<Hitbox> = gutter
         .chevrons
@@ -147,7 +147,7 @@ pub(super) fn paint(
         });
     }
     let theme = cx.theme().clone();
-    // Each chevron as gpui-component's editor drew it: a 14 px ghost `Button`, `xsmall` (a 0.75 rem icon), rounded to
+    // Each chevron as the old kit's editor drew it: a 14 px ghost `Button`, `xsmall` (a 0.75 rem icon), rounded to
     // half the theme radius, `selected` while folded.
     let icon = window.rem_size() * 0.75;
     for (i, c) in gutter.chevrons.iter_mut().enumerate() {

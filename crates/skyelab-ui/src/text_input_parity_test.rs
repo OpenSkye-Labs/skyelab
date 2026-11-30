@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6a (.agent/plans/2026-11-29-own-ui-kit-text-editing-6a.md), criterion 11: our `TextField` lays out
-//! its box, its text, a caret position and a selection where the reference field did (gpui-component's `Input` in
+//! its box, its text, a caret position and a selection where the reference field did (the old kit's `Input` in
 //! the same chrome; its numbers are frozen in `tests/frozen/`, stage 8j), at the app's 14 px rem.
 
 use super::{Icon, Size, SkyeIcon, TextField, TextInput};

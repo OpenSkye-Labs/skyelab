@@ -22,7 +22,6 @@ fn send(view: &Entity<ThreadView>, text: &'static str, cx: &mut VisualTestContex
 fn start_a_new_thread_opens_in_the_refused_threads_folder(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

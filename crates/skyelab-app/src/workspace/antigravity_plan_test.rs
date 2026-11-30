@@ -33,7 +33,6 @@ fn plan_waiting(
 ) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, Entity<ThreadView>, &mut gpui::VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

@@ -129,7 +129,7 @@ fn enter_commits_an_open_composition_before_it_submits(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn pasted_carriage_returns_become_line_breaks(cx: &mut TestAppContext) {
-    // gpui-component's text areas kept a pasted `\r`; ours keeps it out of commit messages and PR bodies.
+    // the old kit's text areas kept a pasted `\r`; ours keeps it out of commit messages and PR bodies.
     let (view, vcx) = open(cx, Spec::new(Engine::Ours, ""));
     vcx.write_to_clipboard(gpui::ClipboardItem::new_string("a\r\nb\rc\td".into()));
     vcx.simulate_keystrokes(&cmd("v"));

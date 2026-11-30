@@ -77,7 +77,7 @@ pub(super) fn tab_at(
             Some((id, bounds, closable))
         })
         .collect();
-    // Each Tab in gpui-component's TabBar has 12 px horizontal padding around its title, plus ~24 px for a close ×.
+    // Each Tab in the old kit's TabBar has 12 px horizontal padding around its title, plus ~24 px for a close ×.
     let pad_l = px(13.);
     for (i, &(id, bounds, closable)) in visible.iter().enumerate() {
         if pos.y < bounds.top() - px(6.) || pos.y > bounds.bottom() + px(6.) {

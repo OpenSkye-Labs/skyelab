@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-1, criterion 1: the add-cursor keys add a caret a display row above or below each
-//! selection's head as gpui-component's code editor does: the column kept (or clamped on a short line), nothing
+//! selection's head as the old kit's code editor does: the column kept (or clamped on a short line), nothing
 //! added past the first or last row or onto a caret already there, folded lines skipped, soft-wrapped rows counted,
 //! the view scrolled to the newest.
 

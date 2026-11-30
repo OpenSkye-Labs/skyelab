@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2a, criterion 2: Enter indents the new line as gpui-component's code editor did: the next
+//! Own UI kit, stage 6d-2a, criterion 2: Enter indents the new line as the old kit's code editor did: the next
 //! line's indent when it is deeper, else this line's, a level more after a line that opens one (a bracket; also a
 //! colon in Python), a level less before a closer in Python; and a bracket pair splits only for the language's own
 //! brackets (none in plain text, no parentheses in JSON).

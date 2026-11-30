@@ -18,7 +18,7 @@ pub struct Tooltip {
 }
 
 /// Dialogs opened so far, where the pointer was at the last one, and the windows showing a modal of our own (the
-/// Settings modal is drawn by the workspace, not a gpui-component dialog).
+/// Settings modal is drawn by the workspace, not an old-kit dialog).
 #[derive(Default)]
 struct Dialogs {
     opened: u64,
@@ -170,7 +170,6 @@ mod tests {
     #[gpui::test]
     fn a_tooltip_under_a_new_dialog_hides_and_one_inside_it_shows(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_component::init(cx);
             crate::install_theme(cx).expect("themes parse");
         });
         let window = cx.add_window(|window, cx| {

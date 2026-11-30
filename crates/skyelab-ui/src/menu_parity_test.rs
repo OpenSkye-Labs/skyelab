@@ -75,7 +75,7 @@ fn leak(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }
 
-/// Our menus, each case in a column; their sizes must be the ones gpui-component's took (frozen in 8j-1).
+/// Our menus, each case in a column; their sizes must be the ones the old kit's took (frozen in 8j-1).
 struct Menus(Vec<Entity<ui::PopupMenu>>);
 
 impl Render for Menus {
@@ -93,7 +93,7 @@ impl Render for Menus {
 }
 
 #[gpui::test]
-fn our_menus_take_the_same_size_as_gpui_components(cx: &mut TestAppContext) {
+fn our_menus_take_the_same_size_as_the_old_kits(cx: &mut TestAppContext) {
     ui::button_test::setup(cx);
     cx.update(|cx| cx.bind_keys([KeyBinding::new("cmd-k", Act, None)]));
     let (_view, vcx) =

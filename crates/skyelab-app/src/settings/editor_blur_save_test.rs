@@ -1,6 +1,6 @@
 //! Own UI kit, stage 6a (.agent/plans/2026-11-29-own-ui-kit-text-editing-6a.md), criterion 14: Settings → General saves
 //! the editor command when its field loses focus (the field's Blur event), not only on Enter. A guard: it passes
-//! with gpui-component's field and must keep passing with ours.
+//! with the old kit's field and must keep passing with ours.
 
 use super::*;
 use crate::workspace::thread_extras::prefs;
@@ -9,7 +9,6 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn the_editor_command_saves_when_its_field_blurs(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

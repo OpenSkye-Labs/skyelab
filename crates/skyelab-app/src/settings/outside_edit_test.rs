@@ -10,7 +10,6 @@ use std::path::Path;
 #[gpui::test]
 fn a_save_keeps_a_hand_edited_project_table(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

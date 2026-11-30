@@ -3,13 +3,11 @@
 Part of [docs/gpui.md](../gpui.md).
 
 - App code reads and changes the window's one text selection through `ui::selection` (`clear`, `selected_text`,
-  `suppress`, `.keep_selection(id)`), never gpui-base's names (`kit_boundaries_test`, row `8g selection`). Plain
+  `suppress`, `.keep_selection(id)`), never another engine's. Plain
   selectable text is `ui::selection::SelectableText`. Agent replies (markdown) register as one item of many runs with
   a copy function (`selection::register`, 7d-2; kit-markdown.md), and the diff viewer's virtualized rows as one keyed
-  item (`selection::register_keyed`, 8g-2; lists.md). Since 8g-2 production has one selection engine: nothing
-  registers with gpui-base's, which gpui-component's `Root` still draws (until 8j) and which then selects nothing.
-  Only test references name it (`diff_viewer_reference.rs`, `selection_rig.rs`, the markdown engine's parity tests).
-  There is no event for a pointer selection changing. To
+  item (`selection::register_keyed`, 8g-2; lists.md). Since 8g-2 production has one selection engine, and since 8j
+  the old kit's is gone from the window too. There is no event for a pointer selection changing. To
   act on a selection (Quote), listen for the mouse-up on the container with `capture_any_mouse_up` and read
   `selection::selected_text` in `cx.defer_in`: by then the drag has ended, and a click on your button has already run.
 - A button that acts on the selection gets `.keep_selection(id)` (`KeepSelection`), or pressing it clears the

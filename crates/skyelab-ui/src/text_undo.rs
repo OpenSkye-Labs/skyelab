@@ -193,7 +193,7 @@ impl Buffer {
         self.redo.clear();
         let clean = parts.iter().all(|p| p.gone.is_empty());
         let after = self.selections();
-        // A cursor whose edit changed nothing ends the run, as gpui-base's no-op change (`undo_manager.rs:104`).
+        // A cursor whose edit changed nothing ends the run, as the old kit's no-op change (`undo_manager.rs:104`).
         let whole = parts.len() == edits.len();
         if !(self.joinable && clean && whole && self.join(&parts, &after, intent)) {
             self.push_step(parts, before, after, intent);
@@ -204,7 +204,7 @@ impl Buffer {
     }
 
     /// Joins `parts` (an edit at several cursors, at their places after it) to the last step when each continues
-    /// that step's part at the same cursor, as gpui-base's `is_adjacent_batch` (`input/base/undo_manager.rs:420`).
+    /// that step's part at the same cursor, as the old kit's `is_adjacent_batch` (`input/base/undo_manager.rs:420`).
     fn join(&mut self, parts: &[Part], after: &[(usize, usize)], intent: Intent) -> bool {
         let Some(last) = self.undo.last_mut() else {
             return false;

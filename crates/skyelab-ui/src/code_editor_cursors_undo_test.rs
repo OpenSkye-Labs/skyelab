@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2b-2, criterion 6: undo and redo of an edit at several cursors, as gpui-component's code
+//! Own UI kit, stage 6d-2b-2, criterion 6: undo and redo of an edit at several cursors, as the old kit's code
 //! editor: one step per edit (a run of typing or of deletes one step), every cursor put back where it was before
 //! (redo: after), a move or an added cursor ending the run.
 

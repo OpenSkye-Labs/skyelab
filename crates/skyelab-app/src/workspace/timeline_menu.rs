@@ -1,7 +1,7 @@
 //! Right-click context menu for timeline messages (user prompts and assistant replies).
 //!
 //! Drawn at the thread view level above the virtualized `list` (like `sidebar_snooze.rs`), never with
-//! gpui-component's `context_menu` inside a list row: a `deferred(anchored(..))` inside a GPUI `list` row opens
+//! the old kit's `context_menu` inside a list row: a `deferred(anchored(..))` inside a GPUI `list` row opens
 //! invisible and never paints.
 
 use super::remote_thread::RemoteThreadView;

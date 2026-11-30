@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2b-2, criterion 8: with several cursors the edit keys reach the view around our code editor
-//! exactly when they reach it around gpui-component's, editable and read-only (Backspace at the text's start stays
+//! exactly when they reach it around the old kit's, editable and read-only (Backspace at the text's start stays
 //! with several carets; read-only, Enter and Tab pass on).
 
 use super::code_editor_cursor_steps::{Act, add_key, carets, keys, run_act, step};

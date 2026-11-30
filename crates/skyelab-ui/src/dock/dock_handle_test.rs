@@ -1,5 +1,5 @@
 //! Stage 5c acceptance: a dock's resize handle, as the pointer meets it. The pill (`handle.rs`) shows how far the pointer
-//! has gone: none at rest, 20 px hovered, 28 pressed, 44 dragging. Every value was measured on gpui-base's handle at
+//! has gone: none at rest, 20 px hovered, 28 pressed, 44 dragging. Every value was measured on the old kit's handle at
 //! planning (main `f833832d0`), so swapping in our own handle changes none of them.
 
 use super::dock_engine_test::{RIGHT, Rig, rig};

@@ -18,7 +18,6 @@ fn set(input: &Entity<TextInput>, text: &str, cx: &mut VisualTestContext) {
 fn github_dir_is_saved_login_shown_and_log_in_requested(cx: &mut TestAppContext) {
     cx.executor().allow_parking(); // the fake gh is a real process
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
         cx.set_global(crate::workspace::GhBin(fake_gh()));
     });
@@ -101,7 +100,6 @@ fn github_dir_is_saved_login_shown_and_log_in_requested(cx: &mut TestAppContext)
 #[gpui::test]
 fn log_in_without_a_github_folder_sets_the_default_one_first(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
         cx.set_global(crate::workspace::GhBin(fake_gh()));
     });
@@ -150,7 +148,6 @@ fn log_in_without_a_github_folder_sets_the_default_one_first(cx: &mut TestAppCon
 #[gpui::test]
 fn set_up_keeps_what_the_file_says_about_the_account(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
         cx.set_global(crate::workspace::GhBin(fake_gh()));
     });

@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2b-1, criterion 5: Copy with several selections puts what gpui-component's code editor puts
+//! Own UI kit, stage 6d-2b-1, criterion 5: Copy with several selections puts what the old kit's code editor puts
 //! on the clipboard (every selected text in text order, joined by line breaks), and with nothing selected lets the
 //! key through to the window.
 
@@ -26,7 +26,7 @@ fn copy(cx: &mut TestAppContext, engine: Engine, acts: &[Act]) -> (Option<String
     (text, passed(&view, vcx))
 }
 
-/// A word selected to the right: gpui-base binds alt-shift-right on macOS and Linux, ctrl-shift-right elsewhere.
+/// A word selected to the right: the old kit binds alt-shift-right on macOS and Linux, ctrl-shift-right elsewhere.
 fn word_select() -> &'static str {
     if cfg!(target_os = "windows") {
         "ctrl-shift-right"

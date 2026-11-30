@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6d-2a, criterion 7: the pair keys and Backspace and Delete at the text's ends and inside a pair
-//! reach the view around our code editor exactly when they reached it around gpui-component's, editable and
+//! reach the view around our code editor exactly when they reached it around the old kit's, editable and
 //! read-only (a palette or dialog around an editor counts on Backspace at the start reaching it).
 
 use super::code_editor_harness::{Engine, Spec, open, passed, watch};

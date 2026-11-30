@@ -162,7 +162,7 @@ fn html_images_keep_source_alt_title_size_and_link() {
     assert_eq!(
         (sized.width.as_deref(), sized.height.as_deref()),
         (Some("50%"), Some("12px")),
-        "a size that isn't a length falls back to the style's, as gpui-base reads it"
+        "a size that isn't a length falls back to the style's, as the old kit reads it"
     );
     assert_eq!(
         a.link.as_ref().map(|l| l.url.as_str()),
@@ -232,7 +232,7 @@ fn scripts_styles_comments_and_handlers_leave_nothing() {
     }
 }
 
-/// gpui-base's behavior, pinned: markdown hands an inline `<script>` and `</script>` over as two separate tags, so
+/// the old kit's behavior, pinned: markdown hands an inline `<script>` and `</script>` over as two separate tags, so
 /// the text between them is ordinary markdown text. It shows as text and nothing runs; the tags and their
 /// attributes are gone.
 #[test]
@@ -263,7 +263,7 @@ fn html_link_urls_are_kept_decoded_for_the_click_check() {
     assert_eq!(
         urls,
         ["javascript:alert(1)", "https://ok.dev"],
-        "the clean-up trims attribute values, as gpui-base does"
+        "the clean-up trims attribute values, as the old kit does"
     );
 }
 

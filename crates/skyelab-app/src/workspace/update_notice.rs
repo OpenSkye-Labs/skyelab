@@ -471,7 +471,7 @@ fn details(cx: &App) -> AnyElement {
                         .child(format!("{p}%"))
                 })),
         )
-        // A plain bar, not gpui-component's Progress: that animates every value change.
+        // A plain bar, not the old kit's Progress: that animates every value change.
         .when(matches!(step, Some(Step::Downloading { .. })), |d| {
             d.child(
                 div()

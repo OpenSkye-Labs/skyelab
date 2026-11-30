@@ -1,6 +1,6 @@
 //! Inline tokens: something in a text area that edits as one unit (the composer's mention chips). A token covers a
 //! byte range of the text equal to its own text, so the field's value stays plain text; the field draws the token
-//! with the renderer its [`super::TextField`] was given. The rules are gpui-base 0.11's inline tokens.
+//! with the renderer its [`super::TextField`] was given. The rules are the old kit 0.11's inline tokens.
 
 use gpui::{AnyElement, App, Pixels, SharedString, Window};
 use std::{ops::Range, rc::Rc};

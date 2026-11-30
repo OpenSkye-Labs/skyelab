@@ -99,7 +99,6 @@ fn git(dir: &Path, args: &[&str]) {
 pub(super) fn b_side(setup: Setup, cx: &mut TestAppContext) -> (B, &mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

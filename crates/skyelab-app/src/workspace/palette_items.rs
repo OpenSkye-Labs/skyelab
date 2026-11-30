@@ -390,7 +390,6 @@ mod theme_entries_test {
     #[gpui::test]
     fn theme_entries_list_modes_and_themes_and_switch(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_component::init(cx);
             crate::ui::install_theme(cx).expect("themes load");
         });
         let cx = cx.add_empty_window();

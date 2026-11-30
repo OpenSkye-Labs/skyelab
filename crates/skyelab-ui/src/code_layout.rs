@@ -1,6 +1,6 @@
 //! A code editor's lines and their soft-wrapped rows, kept in step with the text by the buffer's changes: an edit
 //! wraps again only the lines it touched. Rows break where a text area's do (`text_wrap`); a tab ends on the next
-//! stop counted from its row's start, as gpui-base's editor widened them. `\n` ends a line, and a `\r` before it
+//! stop counted from its row's start, as the old kit's editor widened them. `\n` ends a line, and a `\r` before it
 //! belongs to the line break.
 
 use super::text_edit::{Buffer, Change};

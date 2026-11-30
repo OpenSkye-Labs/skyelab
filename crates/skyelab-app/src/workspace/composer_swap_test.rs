@@ -1,4 +1,4 @@
-//! The composer on our own text field (own UI kit, stage 6c-2): what its swap from gpui-component must keep, driven
+//! The composer on our own text field (own UI kit, stage 6c-2): what its swap from the old kit must keep, driven
 //! through the real composer. A stash restored under another account still refuses chips bound to the first one
 //! (lesson 86); a menu pick over a chip takes the chip whole and undoes back to it; a long paste is never cut (the
 //! field caps a typed paste at 64 KiB, so the composer puts long text in itself); and Undo keeps working after the
@@ -273,7 +273,7 @@ fn key(
     view.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string())
 }
 
-/// A read-only thread's prompt was never disabled (gpui-component's element overwrote `set_disabled` every frame), so
+/// A read-only thread's prompt was never disabled (the old kit's element overwrote `set_disabled` every frame), so
 /// it stays editable on ours; what keeps the thread read-only is the send path refusing.
 #[gpui::test]
 fn a_read_only_thread_takes_typing_but_sends_nothing(cx: &mut TestAppContext) {

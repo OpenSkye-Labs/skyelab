@@ -1,4 +1,4 @@
-//! A code editor's own keys, as gpui-component's code editor had them (its default language rules, the ones the
+//! A code editor's own keys, as the old kit's code editor had them (its default language rules, the ones the
 //! file preview's languages fell back to): Tab and Shift-Tab indent and outdent by two spaces at the caret, or whole
 //! lines when text is selected; Cmd/Ctrl-] and -[ always whole lines; Enter keeps the line's indent, one level more
 //! after an opening bracket, and puts an empty bracket pair on lines of their own.
@@ -56,7 +56,7 @@ impl TextInput {
         self.indent_all(out, lines, window, cx);
     }
 
-    /// The row Enter reads at `at`, as gpui-base's `start_of_line_at` / `end_of_line_at`: the drawn row's ends, or the
+    /// The row Enter reads at `at`, as the old kit's `start_of_line_at` / `end_of_line_at`: the drawn row's ends, or the
     /// line's where the caret sits on one of them.
     fn enter_row(&self, at: usize) -> (usize, usize) {
         let (start, end) = (self.line_start(at), self.line_end(at));
@@ -79,7 +79,7 @@ impl TextInput {
             .collect()
     }
 
-    /// The indent a new line after `at` takes, as gpui-base's `indent_of_next_line_at`: what follows the end of the
+    /// The indent a new line after `at` takes, as the old kit's `indent_of_next_line_at`: what follows the end of the
     /// caret's row when deeper (only a soft-wrapped row's rest can be; at a line break it is empty), else this row's,
     /// a level more after an opener, a level less before a closer the language dedents.
     pub(super) fn next_indent(&self, at: usize) -> String {
@@ -165,7 +165,7 @@ impl TextInput {
         Some((row.start, row.end, wrapped))
     }
 
-    /// The row holding `at` from the whole line map, for a caret off the built rows (as gpui-base's
+    /// The row holding `at` from the whole line map, for a caret off the built rows (as the old kit's
     /// `start_of_line_at` reads its whole wrap map): the earlier row at a soft wrap when `line_end`.
     fn map_row(&self, at: usize, line_end: bool) -> Option<(usize, usize, bool)> {
         let map = &self.code.as_ref()?.map;
@@ -218,7 +218,7 @@ pub(super) fn on_actions(el: Stateful<Div>, cx: &mut Context<TextInput>) -> Stat
         .on_action(
             cx.listener(|this, _: &NewLine, w, cx| match this.is_editable() {
                 true => this.new_line(w, cx),
-                // Read-only, Enter is the view's around it, as gpui-component's code editor left it.
+                // Read-only, Enter is the view's around it, as the old kit's code editor left it.
                 false => cx.propagate(),
             }),
         )

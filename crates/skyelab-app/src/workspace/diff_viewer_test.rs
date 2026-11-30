@@ -41,7 +41,6 @@ fn viewer(
     breaks: Vec<usize>,
 ) -> (Entity<DiffViewer>, &mut VisualTestContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);
@@ -430,7 +429,6 @@ fn syntax_colors_come_from_the_background_and_skip_huge_lines(cx: &mut TestAppCo
         (None, Some(3), LineKind::Added, "fn c() {}".to_owned()),
     ];
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
     });
     let before = super::diff_viewer::bytes_parsed();

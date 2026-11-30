@@ -68,6 +68,8 @@ Debug Overlay**, **Open Debug Log** and **Dump Debug State**.
 Quit with <kbd>⌘Q</kbd> or the menu, not Ctrl-C in the terminal: traces and profiler reports are written on quit,
 and a killed process writes nothing.
 
+No GPUI inspector (⌘⌥I) since 8j: use the overlay.
+
 ## The overlay
 
 The overlay sits at the bottom right of the window. **Stats** shows:

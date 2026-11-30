@@ -1,4 +1,4 @@
-//! SkyeLab's design system, on top of gpui-component's theme: the spacing, radius and type rules every view uses,
+//! SkyeLab's design system on GPUI: the theme, the spacing, radius and type rules every view uses,
 //! the semantic colors (an account's color, a thread status's color), and a few small components.
 //!
 //! Spacing stays on gpui's 4 px helpers (`1` = 4 px, `2p5` = 10 px, `6` = 24 px, …). Colors only ever come from the
@@ -83,20 +83,22 @@ mod text_input_tokens;
 mod text_tokens;
 mod text_wrap;
 pub mod theme;
-mod theme_bridge;
 pub mod theme_load;
 pub use highlight_theme::HighlightTheme;
 pub mod markdown;
 mod observe;
 pub use observe::{ObservedElement, TestSupportExt};
+pub mod focus_trap;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 pub mod themes;
 pub mod toast;
 mod toggle;
 pub mod tooltip;
+mod window_border;
 pub mod window_controls;
 pub mod window_root;
+pub use focus_trap::FocusTrapExt;
 
 pub use button::{Button, Variant, icon_button};
 pub use choice::{SegmentedControl, Tabs};
@@ -109,6 +111,7 @@ pub use dialog::{
     DialogEntrance, close_dialog, dialog_cancel, dialog_footer, has_active_dialog, open_dialog,
 };
 pub fn bind_keys(cx: &mut gpui::App) {
+    window_root::bind_keys(cx);
     dialog_layer::bind_keys(cx);
     selection::bind_keys(cx);
     command_list::bind_keys(cx);
@@ -139,17 +142,17 @@ pub use window_root::window_root;
 use gpui::{Hsla, Pixels, Rems, px, rems};
 pub use theme::{ActiveTheme, Theme};
 
-/// Start-up for the UI. Our notification click handler goes after gpui-component's init: GPUI keeps only the last.
+/// Start-up for the UI.
 pub fn init(cx: &mut gpui::App) {
-    gpui_component::init(cx);
+    window_root::init_direction(cx);
     scrollbar_motion::init(cx);
     cx.set_app_identity("dev.openskye.skyelab", "SkyeLab");
     toast::init_system(cx);
 }
 
 /// Checks SkyeLab's theme families (T3 Code's zinc light and true-black dark tokens are the default, see
-/// docs/design/t3-reference.md) and applies the default appearance. Call once at start, after `gpui_component::init`
-/// (the bridge writes its theme too); then [`themes::load`] applies the saved choice. Views read colors only from the active theme.
+/// docs/design/t3-reference.md) and applies the default appearance. Call once at start; then
+/// [`themes::load`] applies the saved choice. Views read colors only from the active theme.
 pub fn install_theme(cx: &mut gpui::App) -> anyhow::Result<()> {
     themes::register()?;
     themes::apply(cx);
@@ -171,8 +174,7 @@ pub fn sync_appearance(window: &mut gpui::Window, cx: &mut gpui::App) {
 
 /// The window's top row (T3's 52 px topbar): the sidebar's first row beside the page header ([`HEADER_H`]). There is
 /// no separate title strip: on macOS the traffic lights sit in this row over the sidebar (or over the page header's
-/// start while the sidebar is hidden), on Windows gpui-component's `TitleBar` draws the window controls in theme
-/// colors. Linux keeps its server-side decorations.
+/// start while the sidebar is hidden), on Windows `ui::window_controls` draws the caption buttons in theme colors.
 pub const TOP_ROW_H: Pixels = HEADER_H;
 /// Width of the slim left navigation rail on the far left of the main window.
 pub const RAIL_W: Pixels = px(48.);
@@ -204,7 +206,7 @@ pub const RADIUS_XL: Pixels = px(16.);
 /// Type scale (§2): `MICRO` for counters and compact badges, `META` for times, paths, labels and section captions,
 /// `SUBTEXT` for control labels and settings descriptions, `CODE` for mono, `BODY` for rows and prose, `SECTION` for a
 /// settings section title, `PAGE` for a page title, `HERO` for onboarding headings, `DISPLAY` for large totals.
-/// Weights: titles semibold, labels and selected rows medium. In rems of the theme's font size (gpui-component's `Root`
+/// Weights: titles semibold, labels and selected rows medium. In rems of the theme's font size (`WindowRoot`
 /// sets the rem to it), so Settings → Appearance's text size scales every view; at the default 14 they are 11, 12, 13,
 /// 13, 14, 16, 20, 26 and 30 px.
 pub const MICRO: Rems = rems(11. / 14.);
@@ -246,7 +248,7 @@ impl Size {
         }
     }
 
-    /// 12 px for `Xs`, 13 px otherwise: controls read a step under body text, as gpui-component's `text_sm` did.
+    /// 12 px for `Xs`, 13 px otherwise: controls read a step under body text, as the old kit's `text_sm` did.
     pub fn text(self) -> Rems {
         match self {
             Self::Xs => META,

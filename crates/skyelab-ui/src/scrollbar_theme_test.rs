@@ -1,4 +1,4 @@
-//! Own UI kit, stage 8e, criterion 6: our theme holds the scrollbar colors gpui-component made of the same theme file,
+//! Own UI kit, stage 8e, criterion 6: our theme holds the scrollbar colors the old kit made of the same theme file,
 //! with its fallbacks when a file leaves them out (theirs frozen in stage 8j-1, `tests/frozen/`).
 
 use super::themes::{self, FAMILIES};
@@ -16,9 +16,8 @@ fn settings(theme: &str, mode: ColorMode) -> AppearanceSettings {
 }
 
 #[gpui::test]
-fn our_scrollbar_colors_are_gpui_component_s(cx: &mut TestAppContext) {
+fn our_scrollbar_colors_are_the_old_kit_s(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
     });
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
@@ -41,9 +40,8 @@ fn our_scrollbar_colors_are_gpui_component_s(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_theme_without_scrollbar_colors_falls_back_as_gpui_component_does(cx: &mut TestAppContext) {
+fn a_theme_without_scrollbar_colors_falls_back_as_the_old_kit_does(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         super::install_theme(cx).expect("every theme file loads");
     });
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));

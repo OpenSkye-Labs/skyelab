@@ -69,7 +69,6 @@ pub(super) fn a_side(on: bool, cx: &mut TestAppContext) -> (A, &mut VisualTestCo
         .expect("project");
     let (run, store2, cfg) = (root.join("run"), store.clone(), config.clone());
     let calls = cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

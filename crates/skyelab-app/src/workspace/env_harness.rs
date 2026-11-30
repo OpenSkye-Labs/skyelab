@@ -52,7 +52,6 @@ pub(super) fn setup(cx: &mut TestAppContext) {
     // The client and daemon threads wake the UI.
     cx.executor().allow_parking();
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         init(cx);

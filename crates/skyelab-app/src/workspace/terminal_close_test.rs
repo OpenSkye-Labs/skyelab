@@ -14,7 +14,6 @@ fn rooted(
 ) -> (Entity<Workspace>, &mut VisualTestContext, tempfile::TempDir) {
     cx.executor().allow_parking(); // real shells
     cx.update(|cx| {
-        gpui_component::init(cx);
         crate::settings::init(cx);
         skyelab_terminal::init(cx);
         super::init(cx);

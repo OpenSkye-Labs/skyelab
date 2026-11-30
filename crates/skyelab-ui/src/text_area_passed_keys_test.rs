@@ -1,5 +1,5 @@
 //! Own UI kit, stage 6b, criterion 4: the keys a multi-line field leaves to what is around it (a dialog's
-//! Cmd-Enter, Tab to the next control, Escape to close, a page's own keys) are the ones gpui-component's `Textarea`
+//! Cmd-Enter, Tab to the next control, Escape to close, a page's own keys) are the ones the old kit's `Textarea`
 //! left, with submit-on-enter off and on, the caret at the text's start, middle and end.
 
 use super::text_area_harness::{Engine, Spec, open, passed, to_end, to_start, watch};

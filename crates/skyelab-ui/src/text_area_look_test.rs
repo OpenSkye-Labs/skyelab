@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6b, criterion 5: our multi-line field lays out where gpui-component's `Textarea` did, at the
+//! Own UI kit, stage 6b, criterion 5: our multi-line field lays out where the old kit's `Textarea` did, at the
 //! app's 14 px rem: the same box (auto-grow from the minimum rows to the maximum), the same rows and wrap points,
 //! the same caret place, small and default size, enabled and disabled, and the same scrolling past the maximum.
 

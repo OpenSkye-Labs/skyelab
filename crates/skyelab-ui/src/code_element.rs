@@ -1,6 +1,6 @@
 //! Draws a code-mode [`TextInput`]: only the rows in view and a page above and below, beside a gutter of line
 //! numbers (the caret's in the text color), with indent guides, syntax colors, find matches,
-//! the selection and the caret. Sizes are gpui-component's code editor's: 8 px above and below, 6 px left, 10 right,
+//! the selection and the caret. Sizes are the old kit's code editor's: 8 px above and below, 6 px left, 10 right,
 //! at least three digits, a 6 px gap and an 18 px fold lane before the text. It never notifies from layout or paint.
 
 use super::ActiveTheme as _;
@@ -196,7 +196,7 @@ impl Element for CodeElement {
             let total = code.map.total_rows();
             let area = input.area.as_mut().expect("a code editor is multi-line");
             let shown = text_box.size.height.max(line_height);
-            // Room below the last line, as gpui-base's code editor: half the box, at least three rows.
+            // Room below the last line, as the old kit's code editor: half the box, at least three rows.
             let room = (shown / 2.).max(line_height * BOTTOM_ROWS);
             area.scroll
                 .update(bounds, shown, line_height * total as f32 + room);
@@ -276,7 +276,7 @@ impl Element for CodeElement {
                 // Stretched text is drawn (and hit) that far from where it scrolled to.
                 scroll_y: scroll_y - stretch,
                 caret: None,
-                // One space, as gpui-base's code editor (`element.rs`, a selected newline's cell).
+                // One space, as the old kit's code editor (`element.rs`, a selected newline's cell).
                 line_break: ascii.space(),
             };
             if input.focus.is_focused(window) && !input.frame.disabled {
@@ -288,7 +288,7 @@ impl Element for CodeElement {
             let first_line = code.map.line_of_row(built.start).0;
             let last_line = code.map.line_of_row(built.end.saturating_sub(1)).0;
             code.drawn = first_line..last_line + 1;
-            // gpui-component laid out one row past the last one in view, and moved to it by x.
+            // the old kit laid out one row past the last one in view, and moved to it by x.
             code.visible = in_view..view_end + 1;
             let view_line = code.map.line_of_row(in_view).0;
             code.view_start = code.map.line_start(view_line);

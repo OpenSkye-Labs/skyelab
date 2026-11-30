@@ -1,4 +1,4 @@
-//! Acceptance (own UI kit 8a): our `ui::motion::spring` / `transition` draw what gpui-base's did, frame by frame,
+//! Acceptance (own UI kit 8a): our `ui::motion::spring` / `transition` draw what the old kit's did, frame by frame,
 //! through the paths the app reaches (a run to rest, a retarget mid-flight and back again, a drag with travel off, a
 //! hover reversed mid-fade and reversed again). Theirs is frozen (stage 8j-1, `tests/frozen/`).
 
@@ -85,7 +85,7 @@ fn run(cx: &mut TestAppContext, epsilon: f32, steps: &[Step]) {
 /// The app's pixel springs (`SPRING_PX`: the switch thumb, a closing dock, the update pill): to rest, sent back
 /// after three frames, sent on again, and dragged with travel off then released.
 #[gpui::test]
-fn pixel_spring_matches_gpui_base(cx: &mut TestAppContext) {
+fn pixel_spring_matches_the_old_kit(cx: &mut TestAppContext) {
     let s = |to: f32, travel: bool, frames: usize, gap: u64| Step {
         to,
         fade_to: 0.,
@@ -110,7 +110,7 @@ fn pixel_spring_matches_gpui_base(cx: &mut TestAppContext) {
 
 /// The default tolerance (`SPRING`, 0.001) over a 0..1 range, where settling takes many more frames.
 #[gpui::test]
-fn unit_spring_matches_gpui_base(cx: &mut TestAppContext) {
+fn unit_spring_matches_the_old_kit(cx: &mut TestAppContext) {
     let s = |to: f32, frames: usize, gap: u64| Step {
         to,
         fade_to: 0.,
@@ -124,7 +124,7 @@ fn unit_spring_matches_gpui_base(cx: &mut TestAppContext) {
 /// The dock handle's pill (`FADE_FAST`, ease-out quad bezier): a hover run to the end, a hover left mid-fade (the
 /// CSS reversal, shortened), that reversal reversed again, and a retarget that is not a reversal.
 #[gpui::test]
-fn transition_matches_gpui_base(cx: &mut TestAppContext) {
+fn transition_matches_the_old_kit(cx: &mut TestAppContext) {
     let f = |fade_to: f32, frames: usize, gap: u64| Step {
         to: 0.,
         fade_to,
@@ -149,7 +149,7 @@ fn transition_matches_gpui_base(cx: &mut TestAppContext) {
 
 /// The curve itself, sampled finely.
 #[test]
-fn ease_out_quad_bezier_matches_gpui_base() {
+fn ease_out_quad_bezier_matches_the_old_kit() {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for i in 0..=1000 {
         let t = i as f32 / 1000.;
@@ -158,9 +158,9 @@ fn ease_out_quad_bezier_matches_gpui_base() {
     record.finish();
 }
 
-/// Our `Spring` prints as gpui-base's.
+/// Our `Spring` prints as the old kit's.
 #[test]
-fn spring_debug_matches_gpui_base() {
+fn spring_debug_matches_the_old_kit() {
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     record.check("SPRING", format!("{:?}", motion::SPRING));
     record.check("SPRING_PX", format!("{:?}", motion::SPRING_PX));

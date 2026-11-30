@@ -53,7 +53,6 @@ fn lines(n: u32) -> Vec<super::diff_view::Line> {
 /// A window with the reply on the page and a viewer of `n` lines, on the page or in a dialog over it.
 fn window(cx: &mut TestAppContext, n: u32, in_dialog: bool) -> &mut VisualTestContext {
     cx.update(|cx| {
-        gpui_component::init(cx);
         ui::install_theme(cx).expect("the bundled themes parse");
         ui::bind_keys(cx);
         super::diff_viewer::bind_keys(cx);
@@ -187,7 +186,7 @@ fn a_drag_from_the_viewers_blank_space_selects_diff_text_in_a_dialog(cx: &mut Te
 }
 
 /// A drag between the reply and the viewer on one page selects both, the viewer's part up to the key nearest the
-/// other end (gpui-base's rule for an end outside its participant), either way round. Cmd-C after a drag that
+/// other end (the old kit's rule for an end outside its participant), either way round. Cmd-C after a drag that
 /// started in the viewer runs the viewer's own copy (it took the focus), which copies its code alone.
 #[gpui::test]
 fn a_drag_between_the_reply_and_the_viewer_selects_both(cx: &mut TestAppContext) {

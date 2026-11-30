@@ -135,7 +135,7 @@ pub fn bindings(mac: bool) -> Vec<KeyBinding> {
             "ctrl-shift-z" => Redo,
         ]
     });
-    // gpui-base also selects by word with Alt-Shift on Linux (`input/base/state.rs:275-278`).
+    // the old kit also selects by word with Alt-Shift on Linux (`input/base/state.rs:275-278`).
     if !mac && cfg!(target_os = "linux") {
         keys.extend(keys![
             "alt-shift-left" => SelectWordLeft,
@@ -189,7 +189,7 @@ impl TextInput {
     }
 
     fn enter(&mut self, secondary: bool, shift: bool, window: &mut Window, cx: &mut Context<Self>) {
-        // A read-only code editor leaves Enter to the view around it, as gpui-component's did.
+        // A read-only code editor leaves Enter to the view around it, as the old kit's did.
         if self.is_code() && !self.is_editable() {
             cx.propagate();
             return cx.emit(TextInputEvent::PressEnter { secondary, shift });
@@ -201,7 +201,7 @@ impl TextInput {
             }
             if !secondary && (shift || !area.submit_on_enter) {
                 self.edit(self.buffer.range(), "\n", Intent::Typing, window, cx);
-                // A line break closes the typing run it ends, as gpui-component's text areas did.
+                // A line break closes the typing run it ends, as the old kit's text areas did.
                 self.buffer.end_step();
                 return cx.emit(TextInputEvent::PressEnter { secondary, shift });
             }
@@ -228,7 +228,7 @@ pub(super) fn on_actions(
             )
             .on_action(cx.listener(|this, _: &ShiftEnter, w, cx| this.enter(false, true, w, cx)))
             .on_action(cx.listener(|this, _: &Escape, window, cx| {
-                // Extra cursors go first and keep the key, as gpui-base's (only while editable there).
+                // Extra cursors go first and keep the key, as the old kit's (only while editable there).
                 if this.is_editable() && this.drop_extras(cx) {
                     return;
                 }
@@ -271,7 +271,7 @@ pub(super) fn on_actions(
             }),
         )
         .on_action(cx.listener(|this, _: &DeleteToStart, window, cx| {
-            // In a text area the line's start; at it, the line break before it (gpui-base's rule).
+            // In a text area the line's start; at it, the line break before it (the old kit's rule).
             let reach = |t: &TextInput, at| match t.line_start(at) {
                 start if start == at => t.buffer.prev_grapheme(at)..at,
                 start => start..at,

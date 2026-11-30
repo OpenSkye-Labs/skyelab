@@ -1,4 +1,4 @@
-//! Own UI kit, stage 6d-2a, criteria 3 and 4: our code editor folds brace blocks as gpui-component's code editor did
+//! Own UI kit, stage 6d-2a, criteria 3 and 4: our code editor folds brace blocks as the old kit's code editor did
 //! for the file preview. The blocks that fold (braces outside quotes and `//` or `#` comments, at least two lines
 //! apart), the gutter spots a press folds or unfolds from (swept 1 px at a time across and down a line's gutter),
 //! the lines a fold hides (between its `{` and `}` lines), and where the caret goes on keys around a fold all match

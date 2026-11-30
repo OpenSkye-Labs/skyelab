@@ -17,7 +17,6 @@ fn account(id: &str, dir: &Path) -> Account {
 #[gpui::test]
 fn a_missing_tested_path_is_not_bound(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");
@@ -67,7 +66,6 @@ fn a_missing_tested_path_is_not_bound(cx: &mut gpui::TestAppContext) {
 #[gpui::test]
 fn a_tested_link_that_now_leads_elsewhere_is_not_bound(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        gpui_component::init(cx);
         init(cx);
     });
     let dir = tempfile::tempdir().expect("tempdir");

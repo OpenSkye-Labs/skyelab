@@ -1,7 +1,7 @@
 //! Own UI kit, stage 8d (.agent/plans/2026-11-29-own-ui-kit-button-behavior.md), criteria 1 and 2: our headless
-//! `ui::Pressable` behaves as gpui-base's headless `Button` did under the same styles. Each case runs one input script
+//! `ui::Pressable` behaves as the old kit's headless `Button` did under the same styles. Each case runs one input script
 //! (pointer, Enter/Space key down and up, Tab/Shift-Tab, disabling itself while focused) at the app's 14 px rem, and
-//! the behavior table must equal, row for row, the one gpui-base's produced (frozen in stage 8j-1, `tests/frozen/`).
+//! the behavior table must equal, row for row, the one the old kit's produced (frozen in stage 8j-1, `tests/frozen/`).
 
 use super::Pressable;
 use gpui::{
@@ -358,7 +358,7 @@ fn cases() -> Vec<Case> {
 }
 
 #[gpui::test]
-fn ours_behaves_as_gpui_base_s_headless_button(cx: &mut TestAppContext) {
+fn ours_behaves_as_the_old_kit_s_headless_button(cx: &mut TestAppContext) {
     super::button_test::setup(cx);
     let mut keyboard_clicks = 0;
     assert_eq!(cases().len(), 156);

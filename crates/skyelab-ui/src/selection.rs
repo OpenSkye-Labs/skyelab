@@ -26,7 +26,7 @@ actions!(selection, [Copy]);
 pub const CONTEXT: &str = "SkyeSelection";
 
 pub fn bind_keys(cx: &mut App) {
-    // ctrl-c on macOS is a terminal's interrupt, never Copy (gpui-base splits it the same way).
+    // ctrl-c on macOS is a terminal's interrupt, never Copy (the old kit splits it the same way).
     let key = if cfg!(target_os = "macos") {
         "cmd-c"
     } else {
@@ -157,7 +157,7 @@ pub fn band_of(
     state_of(window, cx)?.read(cx).band_of(key)
 }
 
-/// Whether a block drawn at `bounds` with no text of its own (a diagram) is selected whole by `band`, as gpui-base
+/// Whether a block drawn at `bounds` with no text of its own (a diagram) is selected whole by `band`, as the old kit
 /// selects a custom block: the band crosses it, not only within it.
 pub fn covers_block(
     bounds: gpui::Bounds<gpui::Pixels>,

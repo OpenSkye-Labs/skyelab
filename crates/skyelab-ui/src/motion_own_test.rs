@@ -1,7 +1,6 @@
 //! Acceptance (own UI kit 8a): SkyeLab's own spring and transition in `ui::motion`. The numbers are Rex's spring
 //! (critically damped, response 153 ms) and the ease-out quad bezier over `FADE_FAST`, worked out by hand; they equal
-//! what gpui-base's `spring` / `transition` drew before 8a (`motion_parity_test.rs` compares the two frame by frame
-//! while gpui-base is still a dependency), so they stay as the guard once it leaves.
+//! what the old kit's `spring` / `transition` drew before 8a (`motion_parity_test.rs` holds those frames, frozen).
 
 use super::motion::{self, Spring, Transition};
 use gpui::{Context, IntoElement, Pixels, Render, TestAppContext, VisualTestContext, Window, px};
@@ -270,8 +269,7 @@ fn ease_out_quad_bezier_is_the_css_curve() {
     }
 }
 
-/// Our `Spring` prints as gpui-base's did, so the theme bridge's check (`motion_test.rs`, gpui-component's
-/// `spring_control` against `motion::SPRING`) still compares like with like while the bridge lasts.
+/// Our `Spring` prints as the old kit's did.
 #[test]
 fn spring_debug_matches_the_old_spelling() {
     assert_eq!(

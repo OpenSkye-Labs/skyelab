@@ -1,6 +1,6 @@
-//! Stage 5c acceptance: our resize handle takes the room gpui-base's did, at the app's 14 px rem: the band (its hit
+//! Stage 5c acceptance: our resize handle takes the room the old kit's did, at the app's 14 px rem: the band (its hit
 //! area) and the hairline in it have, for each edge a dock uses, the bounds theirs had (frozen in stage 8j-1,
-//! `tests/frozen/`), and its cursor is gpui-base's.
+//! `tests/frozen/`), and its cursor is the old kit's.
 
 use super::handle::{self, Edge};
 use gpui::{
@@ -41,7 +41,7 @@ fn draw(cx: &mut TestAppContext, case: Case) -> (Bounds<Pixels>, Bounds<Pixels>)
 }
 
 #[gpui::test]
-fn each_dock_edge_matches_gpui_base(cx: &mut TestAppContext) {
+fn each_dock_edge_matches_the_old_kit(cx: &mut TestAppContext) {
     // Left dock: trailing edge; right dock: leading; bottom dock: its top (leading, vertical).
     let mut record = crate::test_support::frozen::Record::for_test(env!("CARGO_MANIFEST_DIR"));
     for (axis, edge) in [
@@ -57,7 +57,7 @@ fn each_dock_edge_matches_gpui_base(cx: &mut TestAppContext) {
 
 #[test]
 fn the_cursor_resizes_along_the_axis() {
-    // gpui-base sets `cursor_col_resize` / `cursor_row_resize` on its band.
+    // the old kit sets `cursor_col_resize` / `cursor_row_resize` on its band.
     for (axis, want) in [
         (Axis::Horizontal, CursorStyle::ResizeColumn),
         (Axis::Vertical, CursorStyle::ResizeRow),
