@@ -27,6 +27,7 @@ struct Choice {
     selected: Option<usize>,
     size: Size,
     on_click: Option<OnPick>,
+    wrap: bool,
 }
 
 macro_rules! choice_builders {
@@ -42,6 +43,7 @@ macro_rules! choice_builders {
                     selected: None,
                     size: Size::Xs,
                     on_click: None,
+                    wrap: false,
                 })
             }
             pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
@@ -90,6 +92,12 @@ macro_rules! choice_builders {
                 self.0.size = size;
                 self
             }
+            /// Segments that don't fit the row go on to the next line (long names, like accounts), instead of the
+            /// control running past its container. `SegmentedControl` only.
+            pub fn wrap(mut self) -> Self {
+                self.0.wrap = true;
+                self
+            }
             /// Gets the clicked item's index (also when it is already the selected one).
             pub fn on_click(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
                 self.0.on_click = Some(Rc::new(f));
@@ -129,7 +137,13 @@ impl RenderOnce for SegmentedControl {
             .role(accesskit::Role::RadioGroup)
             .when_some(c.aria_label, |d, l| d.aria_label(l))
             .when_some(c.aria_id, |d, id| d.accessibility_id(id))
-            .flex_shrink_0()
+            .map(|d| {
+                if c.wrap {
+                    d.flex_wrap().max_w_full()
+                } else {
+                    d.flex_shrink_0()
+                }
+            })
             .gap_0p5()
             .p_0p5()
             .rounded(c.size.radius())

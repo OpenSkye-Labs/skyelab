@@ -511,6 +511,8 @@ mod add_project_bound_recent_test;
 mod sidebar_preview_test;
 #[cfg(all(test, unix))]
 mod connect_dialog_test;
+#[cfg(all(test, unix))]
+mod connect_flow_test;
 #[cfg(test)]
 mod lineage_child_title_test;
 #[cfg(test)]

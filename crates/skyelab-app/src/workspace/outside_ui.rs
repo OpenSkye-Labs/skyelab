@@ -4,7 +4,7 @@
 
 use super::Workspace;
 use super::outside_mcp::{OutsideLive, OutsidePrompt};
-use crate::ui::{self, ActiveTheme as _, Button, SegmentedControl};
+use crate::ui::{self, ActiveTheme as _, Button, SegmentedControl, TestSupportExt as _};
 use gpui::{Action, App, Context, Global, SharedString, Window, div, prelude::*};
 use skyelab_core::outside_clients::{self as clients, Kind};
 use std::time::Duration;
@@ -48,6 +48,20 @@ impl Global for OutsideError {}
 pub(crate) struct JustConnected(pub Option<(String, Kind)>);
 
 impl Global for JustConnected {}
+
+/// The Connect dialog is open: the approval prompt takes its place instead of stacking on it (#124).
+#[derive(Default)]
+pub(crate) struct ConnectOpen(pub bool);
+
+impl Global for ConnectOpen {}
+
+/// The account's label, as the rest of the app names it; its id when it's no longer configured.
+pub(crate) fn account_label(id: &str, cx: &App) -> String {
+    configured_accounts(cx)
+        .into_iter()
+        .find(|a| a.id == id)
+        .map_or_else(|| id.to_owned(), |a| a.label)
+}
 
 fn dispatch(
     action: Box<dyn Action>,
@@ -121,6 +135,12 @@ impl Workspace {
             return;
         };
         let id = asking.id.clone();
+        let account = account_label(&asking.account, cx);
+        // One dialog at a time: the Connect dialog that made this app steps aside for its approval.
+        if cx.try_global::<ConnectOpen>().is_some_and(|c| c.0) {
+            cx.set_global(ConnectOpen(false));
+            ui::close_dialog(window, cx);
+        }
         let rearm = window.window_handle();
         cx.spawn(async move |_, cx| {
             cx.background_executor().timer(ARM).await;
@@ -148,11 +168,19 @@ impl Workspace {
                 .child(
                     ui::v_flex()
                         .gap_3()
-                        .child(format!(
-                            "{} wants to start and drive threads in projects bound to {}, from outside SkyeLab. \
-                             It reaches only the threads it starts.",
-                            asking.name, asking.account
-                        ))
+                        .child({
+                            let text = format!(
+                                "{} wants to start and drive threads in projects bound to {account}, from outside \
+                                 SkyeLab. It reaches only the threads it starts.",
+                                asking.name
+                            );
+                            div()
+                                .id("outside-ask-text")
+                                .test_support()
+                                .role(gpui::accesskit::Role::Label)
+                                .aria_label(text.clone())
+                                .child(text)
+                        })
                         .child(div().text_color(muted).child(reported))
                         .child(div().text_color(muted).child("Only allow an app you just connected yourself.")),
                 )
@@ -192,6 +220,7 @@ fn close_prompt(id: &str, cx: &mut App) {
 /// account row lists only the accounts the chosen app runs on, and a signed-out one says so (#72).
 pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
     cx.set_global(JustConnected(None));
+    cx.set_global(ConnectOpen(true));
     // No account is picked for the user: the one an app may use is their choice. Kept by id, so a list filtered by
     // another app can't move the pick onto a different account.
     let picked = std::rc::Rc::new(std::cell::RefCell::new((0usize, None::<String>)));
@@ -250,6 +279,8 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                     let ids: Vec<String> = accounts.iter().map(|(id, _)| id.clone()).collect();
                     SegmentedControl::new("outside-account")
                         .accessibility_label("Account")
+                        // Account names are long: they wrap in the dialog instead of running past it (#124).
+                        .wrap()
                         .items(accounts.iter().map(|(_, label)| label.clone()))
                         .selected(account_ix)
                         .on_click(move |ix, window, _| {
@@ -312,6 +343,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
         dialog
             .w(gpui::px(560.))
             .title("Use SkyeLab in another app")
+            .on_close(|_, _, cx| cx.set_global(ConnectOpen(false)))
             .child(body)
             .footer(footer)
     });
@@ -372,7 +404,8 @@ fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
         .when(matches!(kind, Kind::ClaudeCode | Kind::Codex), |d| {
             let tool = if kind == Kind::Codex { "codex" } else { "claude" };
             d.child(div().text_color(theme.muted_foreground).child(format!(
-                "Connected this app for {account} before? Remove the old entry first: {tool} mcp remove {}",
+                "Connected this app for {} before? Remove the old entry first: {tool} mcp remove {}",
+                account_label(&account, cx),
                 clients::shell_word(&server)
             )))
         })
