@@ -116,8 +116,8 @@ impl ThreadView {
     }
 
     /// A delegated child's agent is up: it is named now, from its prompt, so its parent's Lineage and "Waiting on"
-    /// line tell running children apart (T3 names a thread from its first message). The call after its first turn
-    /// then finds the title taken and makes none.
+    /// line tell running children apart (T3 names a thread from its first message). Once this title is stored, the
+    /// call after its first turn finds it taken and makes none (a first turn that ends sooner calls once more).
     pub(in crate::workspace) fn title_child_at_start(&mut self, cx: &mut Context<Self>) {
         let delegated = self
             .thread
