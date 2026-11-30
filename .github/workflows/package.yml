@@ -72,8 +72,13 @@ jobs:
           key: release
       - run: cargo install cargo-packager --locked --version "$CARGO_PACKAGER_VERSION"
         shell: bash
-      # Build here, with no secrets in env: cargo-packager's own build then has nothing left to compile.
+      # Build here, with no signing secrets in env: cargo-packager's own build then has nothing left to compile.
+      # POSTHOG_PROJECT_TOKEN is compiled in by option_env! (opt-in analytics; unset: the build sends nothing). The
+      # Package step sets it too: option_env! makes cargo rebuild when it changes, so a missing one there would ship
+      # a binary without it.
       - run: cargo build --release --locked -p skyelab-app
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
 
       # ---- Code signing: secret-gated; without the secrets macOS stays ad hoc and Windows unsigned (CLAUDE.md "Release") ----
       # secrets.* can't be read in a step `if:`, so this step turns "all set" into outputs.
@@ -129,6 +134,7 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
           FORMATS: ${{ matrix.formats }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
           # Empty unless this leg signs (all of a set present), so no other OS sees these secrets.
           APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && steps.signing.outputs.macos == 'true' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && steps.signing.outputs.macos == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}

@@ -68,6 +68,9 @@ GPUI Kit (gpui-webview's family) moves to the official `gpui` crate; then we mov
   only for true fire-and-forget. Agent processes, PTYs and network streams belong to a stored task, never a detached one.
 - A callback that has no `Window` (an observer) but must call something that needs one (`submit_remote`): leave the
   callback with `cx.defer`, then `window_handle.update(cx, |_, window, cx| ..)` (`side_chat::ask_when_ready`).
+- `cx.on_app_quit` futures get 200 ms in total (`SHUTDOWN_TIMEOUT` in gpui-pre), then the process exits mid-await. Work
+  that must finish on quit (the analytics flush, a TLS POST) runs synchronously in the hook's closure, which runs
+  before that clock starts, and returns `async {}` (`analytics::consent::install`, `debug_mode::finish_on_quit`).
 - Don't use tokio inside GPUI views. GPUI has its own executor. If a crate needs tokio (e.g. a server), run it on its
   own runtime thread and talk to the UI through channels.
 

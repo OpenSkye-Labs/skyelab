@@ -100,6 +100,7 @@ impl Workspace {
         if self.is_remote() {
             return self.say("T3 Code's data is read on this machine only.", window, cx);
         }
+        crate::analytics::open_page(skyelab_core::analytics::Page::T3Import);
         let Some(paths) = self.t3_dirs() else {
             return self.say(
                 "No home folder, so T3 Code's data can't be found.",

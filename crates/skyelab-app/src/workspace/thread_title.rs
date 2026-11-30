@@ -94,7 +94,9 @@ pub(in crate::workspace) fn generate(
     };
     let bin = bins.of(account.provider);
     let prompt = skyelab_agent::title_prompt(&prompt, &reply);
-    let title = skyelab_agent::generate_title(bin, config, &account, &thread.cwd, &prompt)?;
+    let title = crate::analytics::timed(skyelab_core::analytics::Generation::Title, || {
+        skyelab_agent::generate_title(bin, config, &account, &thread.cwd, &prompt)
+    })?;
     Ok(lock(store)?
         .set_generated_title(id, &title, force)?
         // As the store reads it back: hidden characters as tokens.

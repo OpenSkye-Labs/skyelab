@@ -65,6 +65,7 @@ impl ChangesView {
     fn run(
         &mut self,
         github: bool,
+        tracked: Option<skyelab_core::analytics::GitAction>,
         window: &mut Window,
         cx: &mut Context<Self>,
         work: impl FnOnce(&Target, Option<GitHub>) -> Result<String> + Send + 'static,
@@ -105,6 +106,9 @@ impl ChangesView {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;
+                if let Some(action) = tracked {
+                    crate::analytics::track_git(action, result.as_ref().err());
+                }
                 match result {
                     Ok(note) => done(this, note, window, cx),
                     Err(e) => this.publish_error = Some(format!("{e:#}").into()),
@@ -178,6 +182,7 @@ impl ChangesView {
         let committer = self.thread.as_ref().map(|t| t.entity_id());
         self.run(
             false,
+            Some(skyelab_core::analytics::GitAction::Commit),
             window,
             cx,
             move |t, _| {
@@ -263,6 +268,7 @@ impl ChangesView {
     pub(super) fn push(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.run(
             true,
+            Some(skyelab_core::analytics::GitAction::Push),
             window,
             cx,
             |t, gh| {
@@ -282,6 +288,7 @@ impl ChangesView {
     pub(super) fn pull(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.run(
             true,
+            None,
             window,
             cx,
             |t, gh| {
@@ -309,6 +316,7 @@ impl ChangesView {
         let body = self.pr_body.read(cx).value().to_string();
         self.run(
             true,
+            Some(skyelab_core::analytics::GitAction::PrOpened),
             window,
             cx,
             move |t, gh| {

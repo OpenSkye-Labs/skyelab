@@ -145,6 +145,11 @@ const INDEX: &[(Section, &str, &str)] = &[
         "Use SkyeLab in another app",
         "mcp claude code codex outside connect revoke",
     ),
+    (
+        Section::Privacy,
+        "Share usage data",
+        "analytics telemetry privacy tracking posthog crash reports",
+    ),
     (Section::About, "Version", "about update"),
 ];
 

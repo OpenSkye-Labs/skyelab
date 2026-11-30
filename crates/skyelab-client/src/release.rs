@@ -139,6 +139,27 @@ fn request(
     progress: &mut dyn FnMut(u64, Option<u64>),
     limit: Option<Duration>,
 ) -> io::Result<Got> {
+    over_tls(url, limit, async |tls, host, path| {
+        exchange(tls, host, path, accept, cap, sink, progress).await
+    })
+}
+
+/// POSTs `body` as JSON to `url` (`https://` only) and succeeds on a 200; nothing else is sent, no redirect is
+/// followed, and the whole exchange ends within `limit`. Blocks; call it off the UI thread.
+pub fn post_json(url: &str, body: &[u8], limit: Duration) -> io::Result<()> {
+    over_tls(url, Some(limit), async |tls, host, path| {
+        post_exchange(tls, host, path, body).await
+    })
+}
+
+type Tls = tokio_rustls::client::TlsStream<tokio::net::TcpStream>;
+
+/// Opens TLS to `url`'s host on a runtime of its own and runs `talk` over it, within `limit` when given.
+fn over_tls<T>(
+    url: &str,
+    limit: Option<Duration>,
+    talk: impl AsyncFnOnce(Tls, &str, &str) -> io::Result<T>,
+) -> io::Result<T> {
     let rest = url
         .strip_prefix("https://")
         .ok_or_else(|| invalid("not an https URL"))?;
@@ -156,7 +177,7 @@ fn request(
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let timed_out = || io::Error::new(io::ErrorKind::TimedOut, "the update request timed out");
+    let timed_out = || io::Error::new(io::ErrorKind::TimedOut, "the request timed out");
     runtime.block_on(async {
         let exchange = async {
             let tls = tokio::time::timeout(TIMEOUT, async {
@@ -165,7 +186,7 @@ fn request(
             })
             .await
             .map_err(|_| timed_out())??;
-            exchange(tls, host, path, accept, cap, sink, progress).await
+            talk(tls, host, path).await
         };
         match limit {
             Some(limit) => tokio::time::timeout(limit, exchange)
@@ -197,6 +218,40 @@ pub(crate) async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     );
     stream.write_all(request.as_bytes()).await?;
     stream.flush().await?;
+    answer(stream, host, cap, sink, progress).await
+}
+
+/// One HTTP/1.0 POST of a JSON `body` over `stream`; a 200 is Ok (its small body read and dropped), anything else
+/// an error.
+pub(crate) async fn post_exchange<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
+    host: &str,
+    path: &str,
+    body: &[u8],
+) -> io::Result<()> {
+    let head = format!(
+        "POST {path} HTTP/1.0\r\nHost: {host}\r\nUser-Agent: SkyeLab/{}\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\n\r\n",
+        env!("CARGO_PKG_VERSION"),
+        body.len()
+    );
+    stream.write_all(head.as_bytes()).await?;
+    stream.write_all(body).await?;
+    stream.flush().await?;
+    match answer(stream, host, 64 * 1024, &mut io::sink(), &mut |_, _| {}).await? {
+        Got::Body => Ok(()),
+        Got::Redirect(_) => Err(invalid("the POST was redirected")),
+    }
+}
+
+/// Reads an HTTP/1.x answer: see [`exchange`].
+async fn answer<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
+    host: &str,
+    cap: u64,
+    sink: &mut dyn Write,
+    progress: &mut dyn FnMut(u64, Option<u64>),
+) -> io::Result<Got> {
     let mut buf = vec![0u8; 64 * 1024];
     let read = async |stream: &mut S, buf: &mut [u8]| {
         tokio::time::timeout(IDLE, stream.read(buf))
@@ -334,3 +389,7 @@ fn release_of(v: &serde_json::Value) -> io::Result<Release> {
         assets,
     })
 }
+
+#[cfg(test)]
+#[path = "post_test.rs"]
+mod post_test;

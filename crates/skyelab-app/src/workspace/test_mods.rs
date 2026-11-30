@@ -245,6 +245,8 @@ mod project_unread_restart_test;
 mod prompt_handoff_test;
 #[cfg(all(test, unix))] // the fake gh is a shell script
 mod publish_test;
+#[cfg(all(test, unix))]
+mod analytics_git_test;
 #[cfg(test)]
 mod remote_resume_reply_test;
 #[cfg(test)]

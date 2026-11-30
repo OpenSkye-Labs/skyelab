@@ -72,8 +72,10 @@ pub(super) fn generate(
                 bail!("nothing to describe: no changes in this folder");
             }
             let prompt = skyelab_agent::commit_prompt(&title, &last, &diff);
-            skyelab_agent::generate_commit_message(bin, config, &account, dir, &prompt)
-                .map(Text::Commit)
+            crate::analytics::timed(skyelab_core::analytics::Generation::CommitMessage, || {
+                skyelab_agent::generate_commit_message(bin, config, &account, dir, &prompt)
+            })
+            .map(Text::Commit)
         }
         Gen::Pr => {
             let pr = skyelab_git::pr_context(dir)?;
@@ -88,7 +90,10 @@ pub(super) fn generate(
                 &pr.diff,
                 pr.template.as_deref(),
             );
-            let (t, body) = skyelab_agent::generate_pr(bin, config, &account, dir, &prompt)?;
+            let (t, body) = crate::analytics::timed(
+                skyelab_core::analytics::Generation::PrDescription,
+                || skyelab_agent::generate_pr(bin, config, &account, dir, &prompt),
+            )?;
             Ok(Text::Pr(t, body))
         }
     }

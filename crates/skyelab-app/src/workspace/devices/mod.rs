@@ -446,6 +446,7 @@ impl Workspace {
             self.hide_devices(&HideDevices, window, cx);
             return;
         }
+        crate::analytics::open_page(skyelab_core::analytics::Page::Devices);
         let open = self.devices.as_ref().and_then(|p| p.upgrade()).is_some();
         let panel = self.devices_panel(window, cx);
         if open {

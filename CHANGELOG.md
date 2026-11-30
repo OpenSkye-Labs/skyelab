@@ -6,6 +6,12 @@ All notable changes to SkyeLab are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Opt-in usage data.** SkyeLab asks once whether to share anonymous usage data with PostHog and sends nothing
+  unless you say yes; change it in **Settings → Privacy**. What is sent and never sent:
+  [docs/user-guide-privacy.md](docs/user-guide-privacy.md).
+
 ## [0.1.7]
 
 ### Added

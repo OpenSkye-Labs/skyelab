@@ -228,6 +228,7 @@ impl PrActions {
             self.accounts_file.clone(),
         );
         let reviewed = matches!(act, Act::Review(..));
+        let merged_act = matches!(act, Act::Merge(..));
         let number = self.target.number;
         let done = cx.background_spawn(async move {
             let config = super::accounts_now(file.as_deref(), &target.config);
@@ -261,6 +262,12 @@ impl PrActions {
         let on_done = self.on_done.clone();
         cx.spawn_in(window, async move |this, cx| {
             let done = done.await;
+            if merged_act {
+                crate::analytics::track_git(
+                    skyelab_core::analytics::GitAction::PrMerged,
+                    done.as_ref().err(),
+                );
+            }
             let ok = done.is_ok();
             let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;

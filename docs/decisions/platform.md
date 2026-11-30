@@ -35,3 +35,15 @@ Part of [decisions.md](../decisions.md). OS support and process plumbing. Each e
   included), clears the calling thread's mask for the spawn and puts it back after, with nix's safe
   `pthread_sigmask`. Ignored signals are not reset: SkyeLab ignores none, and a launcher that does (`nohup`, a
   shell's `&`) passes them on as before. Test: `crates/skyelab-core/tests/child_sigmask.rs`. (2026-11-25)
+- **Analytics is opt-in and allowlisted.** SkyeLab sends usage events to PostHog US Cloud only after the user says yes
+  to a one-time question (Settings → Privacy changes it); "Not now" and Escape store no. Developers reading prompts
+  and code in an ADE trust it with everything, so the default is off and the shape is closed: event names, property
+  keys and string values come from fixed lists in `skyelab_core::analytics` (string values are `&'static str`, plus
+  one charset-checked `Code` for crash modules and thread names), tested to hold no path, address or account id. A
+  random install id with `$process_person_profile: false`; never `identify`. The project token is compiled into
+  release and nightly builds (`option_env!("POSTHOG_PROJECT_TOKEN")`, package.yml's build and package steps), never
+  read at run time; debug builds never send and log events instead (`SKYELAB_ANALYTICS_LOG`). Sending reuses the
+  update check's rustls client (no posthog-rs, no second TLS stack): one `/batch/` POST every 30 s and a 2 s flush on
+  quit, a failed batch dropped. Crashes go to a spool file sent at the next launch, never from inside the panic hook.
+  Limits: PostHog sees the sender's IP (`$geoip_disable` keeps it from becoming a location); a Commit & push that fails
+  counts against the commit; restored terminal tabs count as opened. (2026-12-01)

@@ -26,6 +26,8 @@ grep-searcher.workspace = true
 grep-regex.workspace = true
 croner.workspace = true
 ring.workspace = true
+# The analytics install id (analytics::install_id).
+uuid.workspace = true
 
 # `nix`: safe pthread_sigmask for child spawns; `rustix`: folder-bounded Preview save (`files_save.rs`).
 [target.'cfg(unix)'.dependencies]

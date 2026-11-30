@@ -6738,6 +6738,7 @@ dependencies = [
  "tempfile",
  "toml 1.2.2+spec-1.1.0",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

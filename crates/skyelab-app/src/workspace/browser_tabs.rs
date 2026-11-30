@@ -22,6 +22,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        crate::analytics::open_page(skyelab_core::analytics::Page::Browser);
         let url = std::env::var("SKYELAB_BROWSER_URL").ok();
         self.open_browser_at(url.as_deref(), window, cx);
     }

@@ -79,6 +79,7 @@ impl Workspace {
         if !cx.default_global::<HandingOff>().0.insert(a.id) {
             return;
         }
+        crate::analytics::open_page(skyelab_core::analytics::Page::Handoff(a.to));
         let (store, config, id, to, prefs) = (
             self.backend.store.clone(),
             self.accounts_job(cx),

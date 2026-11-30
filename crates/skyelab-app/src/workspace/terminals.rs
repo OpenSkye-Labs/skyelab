@@ -153,6 +153,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<Entity<TerminalPanel>> {
+        crate::analytics::open_page(skyelab_core::analytics::Page::Terminal);
         let (name, input) = match tab {
             Some((title, input)) => (Some(title), Some(input)),
             None => (None, None),

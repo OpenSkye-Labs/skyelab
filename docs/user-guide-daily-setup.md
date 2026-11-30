@@ -86,5 +86,6 @@ More: [managing threads](user-guide-managing-threads.md).
   project, use **Allow for this project** on the permission card. That rule lives in SkyeLab, per project and
   account, never in the repo. More: [permissions](user-guide-permissions.md#allow-for-this-project).
 - **GitHub over https only.** Push and Pull use the account's `gh` login over https. ssh remotes are refused.
-- **No telemetry.** Every agent, git and gh call and terminal SkyeLab starts gets `DO_NOT_TRACK=1`. SkyeLab itself
-  sends none.
+- **Usage data is opt-in.** Every agent, git and gh call and terminal SkyeLab starts gets `DO_NOT_TRACK=1`. SkyeLab
+  asks once whether to share anonymous usage data and sends nothing unless you say yes; change it in Settings →
+  Privacy. What it sends and never sends: [privacy](user-guide-privacy.md).

@@ -1,3 +1,10 @@
+mod analytics;
+#[cfg(test)]
+mod analytics_crash_test;
+#[cfg(test)]
+mod analytics_queue_test;
+#[cfg(test)]
+mod analytics_test;
 mod debug_mode;
 use skyelab_ui::debug_renders;
 mod environment;
@@ -278,6 +285,7 @@ pub fn run() {
         workspace::quit_guard::install(AppSettings::default_path(), cx);
         workspace::resume_after_restart::install(AppSettings::default_path(), cx);
         workspace::onboarding::first_run::install(AppSettings::default_path(), cx);
+        analytics::install(AppSettings::default_path(), cx);
         ui::motion::follow_reduce_motion(cx);
         ui::themes::load(AppSettings::default_path(), cx);
         workspace::scheduled::install(AppSettings::default_path(), cx);

@@ -101,6 +101,8 @@ pub struct ThreadView {
     pub(super) starting: bool,
     /// When the running (or last) turn's prompt was sent (epoch ms): the "Working 1m 12s" timers.
     pub(super) turn_started_ms: Option<i64>,
+    /// How long the running turn took to its first streamed text (analytics).
+    pub(super) first_token_ms: Option<i64>,
     /// Since when the turn waits on the user's answer (`pause_while_asked`).
     pub(super) asked_ms: Option<i64>,
     pub(super) _tick: Option<Task<()>>,
@@ -345,6 +347,7 @@ impl ThreadView {
             error: None,
             starting: false,
             turn_started_ms: None,
+            first_token_ms: None,
             asked_ms: None,
             _tick: None,
             hooks: Vec::new(),
@@ -437,6 +440,7 @@ impl ThreadView {
             self.lists.reveal_ask(record);
             cx.notify();
         }
+        self.track_record(record);
     }
 
     pub(super) fn send_prompt(

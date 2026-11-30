@@ -13,6 +13,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ChangesView> {
+        crate::analytics::open_page(skyelab_core::analytics::Page::Changes);
         let dir = view.read(cx).cwd.clone();
         let base = view
             .read(cx)

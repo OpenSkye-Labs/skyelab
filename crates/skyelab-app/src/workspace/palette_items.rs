@@ -44,6 +44,7 @@ impl Workspace {
         let Some(prev) = window.focused(cx) else {
             return;
         };
+        crate::analytics::open_page(skyelab_core::analytics::Page::Palette);
         let entries = self.palette_entries(&prev, window, cx);
         let search = match self.is_remote() {
             true => self.forward_search(cx),

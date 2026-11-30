@@ -27,7 +27,7 @@ pub struct Failure {
 }
 
 /// What a signed-out Claude Code or Codex says.
-fn says_signed_out(text: &str) -> bool {
+pub(super) fn says_signed_out(text: &str) -> bool {
     let t = text.to_lowercase();
     [
         "not logged in",
