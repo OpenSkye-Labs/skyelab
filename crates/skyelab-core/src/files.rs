@@ -62,6 +62,76 @@ pub fn walk(root: &Path, cap: usize) -> Vec<String> {
         .collect()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    Dir,
+    File,
+    /// A symlink, never followed: the tree doesn't expand it, and opening one goes through [`inside`].
+    Link,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    pub kind: EntryKind,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Listing {
+    pub entries: Vec<Entry>,
+    /// The folder holds more than the cap: only the first `cap` (by name, folders first) are here.
+    pub truncated: bool,
+}
+
+/// The entries of folder `rel` (`/`-separated, relative to `root`; `""` is `root`) that aren't ignored, folders
+/// first, each group by name (ignoring case, then exactly), at most `cap`. Never `.git`. An error when `rel` isn't a
+/// real folder inside `root`: a symlink on the way (even one pointing inside) is refused, so nothing is listed
+/// through a link.
+pub fn list_dir(root: &Path, rel: &str, cap: usize) -> Result<Listing> {
+    let root = root.canonicalize().context("Can't read this folder.")?;
+    let dir = inside(&root, Path::new(rel)).context("Not a folder in this thread's folder.")?;
+    // `inside` resolves links: the real path must be the asked one, or a link was on the way.
+    let asked = rel.split('/').filter(|c| !c.is_empty()).fold(root.clone(), |p, c| p.join(c));
+    if dir != asked {
+        bail!("Not a folder in this thread's folder.");
+    }
+    if !dir.is_dir() {
+        bail!("Not a folder.");
+    }
+    let mut entries: Vec<Entry> = ignore::WalkBuilder::new(&dir)
+        .hidden(false)
+        .require_git(false)
+        .max_depth(Some(1))
+        .filter_entry(|e| e.file_name() != ".git")
+        .build()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.depth() == 1)
+        .filter_map(|e| {
+            let t = e.file_type()?;
+            let kind = if t.is_symlink() {
+                EntryKind::Link
+            } else if t.is_dir() {
+                EntryKind::Dir
+            } else {
+                EntryKind::File
+            };
+            Some(Entry {
+                name: e.file_name().to_string_lossy().into_owned(),
+                kind,
+            })
+        })
+        .collect();
+    entries.sort_by(|a, b| {
+        (a.kind != EntryKind::Dir)
+            .cmp(&(b.kind != EntryKind::Dir))
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    let truncated = entries.len() > cap;
+    entries.truncate(cap);
+    Ok(Listing { entries, truncated })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineMatch {
     /// 1-based.
@@ -175,6 +245,10 @@ pub fn read_preview(root: &Path, path: &Path) -> Result<Preview> {
     }
     Ok(String::from_utf8(bytes).map_or(Preview::Binary, Preview::Text))
 }
+
+#[cfg(test)]
+#[path = "files_tree_test.rs"]
+mod tree_test;
 
 #[path = "files_save.rs"]
 mod save;
