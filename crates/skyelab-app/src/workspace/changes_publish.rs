@@ -175,6 +175,7 @@ impl ChangesView {
         let message = self.commit_message.read(cx).value().to_string();
         let tree = self.changes.as_ref().and_then(|c| c.tree.clone());
         let paths = self.picked_paths();
+        let committer = self.thread.as_ref().map(|t| t.entity_id());
         self.run(
             false,
             window,
@@ -200,8 +201,13 @@ impl ChangesView {
             },
             move |this, note, window, cx| {
                 this.publish_note = Some(note.into());
-                this.selected.clear();
-                this.auto_ticks = true;
+                // The committing thread's ticks follow its files again, wherever the tab has moved since.
+                if this.thread.as_ref().map(|t| t.entity_id()) == committer {
+                    this.selected.clear();
+                    this.auto_ticks = true;
+                } else if let Some(id) = committer {
+                    this.other_ticks.remove(&id);
+                }
                 this.commit_message
                     .update(cx, |s, cx| s.set_value("", window, cx));
                 if push {
@@ -219,16 +225,22 @@ impl ChangesView {
         if self.selected.is_empty() {
             return None;
         }
-        if c.pending.iter().all(|p| self.selected.contains(p)) {
+        let picked: Vec<PathBuf> = (c.files.iter())
+            .filter(|f| self.selected.contains(&f.path))
+            .flat_map(|f| std::iter::once(f.path.clone()).chain(f.old_path.clone()))
+            .collect();
+        if c.pending.iter().all(|p| picked.contains(p)) {
             return Some(Vec::new());
         }
-        Some(
-            c.files
-                .iter()
-                .filter(|f| self.selected.contains(&f.path))
-                .flat_map(|f| std::iter::once(f.path.clone()).chain(f.old_path.clone()))
-                .collect(),
-        )
+        Some(picked)
+    }
+
+    /// The ticked files with something to commit, which the button counts.
+    fn ticked_pending(&self, c: &super::changes_model::Changes) -> usize {
+        self.selected
+            .iter()
+            .filter(|p| c.pending.contains(*p))
+            .count()
     }
 
     /// A tick the user changed: the ticks stop following the thread's files until the next commit.
@@ -244,7 +256,7 @@ impl ChangesView {
         match &self.changes {
             None if self.error.is_none() => "Loading…".to_string(),
             None => commit_label(0, 0),
-            Some(c) => commit_label(self.selected.len(), c.pending.len()),
+            Some(c) => commit_label(self.ticked_pending(c), c.pending.len()),
         }
     }
 
@@ -322,7 +334,11 @@ impl ChangesView {
     pub(super) fn render_publish(&self, cx: &mut Context<Self>) -> AnyElement {
         let loading = self.changes.is_none() && self.error.is_none();
         let commit_label = self.commit_button_label();
-        let nothing = loading || self.selected.is_empty();
+        let nothing = loading
+            || self
+                .changes
+                .as_ref()
+                .is_none_or(|c| self.ticked_pending(c) == 0);
         let button = |id: &'static str, label: String| {
             Button::new(id)
                 .small()

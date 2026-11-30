@@ -261,7 +261,8 @@ impl ThreadView {
                         footer
                             .branch
                             .clone()
-                            .filter(|_| self.thread.is_none())
+                            // A side chat runs in its parent's checkout: no branch is picked there.
+                            .filter(|_| self.thread.is_none() && !self.is_side_chat())
                             .map(|b| {
                                 // Before the first send the branch is picked here (#126): the details card's branch picker.
                                 Button::new("footer-branch-pick")
@@ -283,7 +284,7 @@ impl ThreadView {
                         footer
                             .branch
                             .clone()
-                            .filter(|_| self.thread.is_some())
+                            .filter(|_| self.thread.is_some() || self.is_side_chat())
                             .map(|b| {
                                 let tip = b.clone();
                                 h_flex()
