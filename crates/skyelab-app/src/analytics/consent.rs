@@ -85,8 +85,9 @@ pub(crate) fn ask_if_needed(window: &mut Window, cx: &mut App) {
         dialog
             .w(px(480.))
             .title("Help improve SkyeLab?")
-            .child(WHAT_IS_SENT)
-            .child("Nothing is sent unless you say yes. Change it any time in Settings → Privacy.")
+            .child(ui::v_flex().gap_2().child(WHAT_IS_SENT).child(
+                "Nothing is sent unless you say yes. Change it any time in Settings → Privacy.",
+            ))
             // Escape or the ✕ count as Not now: the question is asked once.
             .on_close(|_, _, cx| {
                 if cx
