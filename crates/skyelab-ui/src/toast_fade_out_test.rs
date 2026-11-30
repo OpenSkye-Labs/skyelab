@@ -42,13 +42,24 @@ fn moving_for(cx: &mut VisualTestContext) -> Duration {
     panic!("never settled");
 }
 
-/// A shown toast, settled, then past its autohide.
+/// A shown toast, settled, then stepped 10 ms at a time to the moment it hides (it no longer lists as shown).
 fn hidden(cx: &mut VisualTestContext) {
     cx.update(|window, cx| toast::push(window, Toast::info("hello"), cx));
     cx.run_until_parked();
     moving_for(cx);
-    cx.executor().advance_clock(AUTOHIDE + Duration::from_millis(50));
+    to_hide(cx);
+}
+
+fn to_hide(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(AUTOHIDE - Duration::from_millis(500));
     cx.run_until_parked();
+    for _ in 0..200 {
+        if cx.update(|window, cx| toast::shown(window, cx)).is_empty() {
+            return;
+        }
+        step(cx);
+    }
+    panic!("the toast never hid");
 }
 
 /// The most opaque background painted in the window (the toast is all the host draws).
@@ -78,8 +89,7 @@ fn a_hidden_toast_fades_out_then_draws_nothing(cx: &mut TestAppContext) {
     moving_for(cx);
     let shown = ink(cx);
     assert!(shown > 0., "the toast drew nothing");
-    cx.executor().advance_clock(AUTOHIDE + Duration::from_millis(50));
-    cx.run_until_parked();
+    to_hide(cx);
     // Halfway through the fade-out it is still drawn, at less ink.
     let mut inks = vec![ink(cx)];
     for _ in 0..(motion::FADE.as_millis() / 20) {

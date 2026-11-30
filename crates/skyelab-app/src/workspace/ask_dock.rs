@@ -196,7 +196,7 @@ impl ThreadView {
                 .max_w(ui::CHAT_MAX_W)
                 .map(|d| if question { d.mb(-OVERLAP) } else { d.mb_2() })
                 .debug_selector(|| "ask-dock".into())
-                .child(body)
+                .child(appear(body, &a.id))
                 .into_any_element(),
         )
     }
@@ -464,4 +464,17 @@ pub(super) fn option_mark(on: bool, multi: bool, theme: &crate::ui::Theme) -> gp
             )
         })
     }
+}
+
+/// The card fades in once per ask (docs/gpui/animation.md: what appears fades in); the same ask redrawn stays put.
+fn appear(body: AnyElement, ask: &str) -> AnyElement {
+    use gpui::{Animation, AnimationExt as _};
+    div()
+        .child(body)
+        .with_animation(
+            gpui::ElementId::Name(format!("ask-dock-appear-{ask}").into()),
+            Animation::new(ui::motion::FADE).with_easing(ui::motion::ease_out_quad),
+            |el, t| el.opacity(t),
+        )
+        .into_any_element()
 }

@@ -1,5 +1,5 @@
-//! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and leaves at
-//! once. The stack sits top right under the header, as in T3, newest on top. A toast hides after [`AUTOHIDE`], or
+//! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and fades out
+//! over the same when it hides, so it never vanishes in one frame (#101); Reduce Motion shows and hides it at once. The stack sits top right under the header, as in T3, newest on top. A toast hides after [`AUTOHIDE`], or
 //! [`ACTION_LIFETIME`] when it has an action, counted only while its window is in front (T3's visible time) and held
 //! while the pointer is on it; [`Toast::live_while`] closes it sooner. [`push_system`] is the OS notification for a window
 //! that isn't in front (no in-app toast).
@@ -127,7 +127,10 @@ impl Toast {
 struct Shown {
     id: u64,
     toast: Toast,
+    /// Its hide timer, then its fade-out's: either way, the task that drops it.
     _hide: Option<Task<()>>,
+    /// Fading out: still drawn, no longer listed or replaced.
+    leaving: bool,
 }
 
 /// A window's toasts, newest last.
@@ -143,7 +146,7 @@ impl ToastList {
         let at = toast.key.as_ref().and_then(|k| {
             self.shown
                 .iter()
-                .position(|s| s.toast.key.as_ref() == Some(k))
+                .position(|s| !s.leaving && s.toast.key.as_ref() == Some(k))
         });
         // A replaced toast keeps its id: it swaps in place, without fading in again.
         let id = match at {
@@ -202,6 +205,7 @@ impl ToastList {
             id,
             toast,
             _hide: hide,
+            leaving: false,
         });
         if self.shown.len() > MAX {
             self.shown.remove(0);
@@ -209,10 +213,26 @@ impl ToastList {
         cx.notify();
     }
 
+    /// Hides toast `id`: it fades out over [`motion::FADE`], then goes (at once under Reduce Motion).
     fn dismiss(&mut self, id: u64, cx: &mut Context<Self>) {
-        self.shown.retain(|s| s.id != id);
         if self.hovered == Some(id) {
             self.hovered = None;
+        }
+        let reduce = cx.reduce_motion();
+        let Some(s) = self.shown.iter_mut().find(|s| s.id == id && !s.leaving) else {
+            return;
+        };
+        if reduce {
+            self.shown.retain(|s| s.id != id);
+        } else {
+            s.leaving = true;
+            s._hide = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(motion::FADE).await;
+                let _ = this.update(cx, |l, cx| {
+                    l.shown.retain(|s| s.id != id);
+                    cx.notify();
+                });
+            }));
         }
         cx.notify();
     }
@@ -232,32 +252,47 @@ impl Render for ToastList {
             };
             let on_click = s.toast.on_click.clone();
             let hover = list.clone();
-            card_sized(id, &s.toast, None, close.clone(), cx)
-                .on_hover(move |on, _, cx| {
-                    let _ = hover.update(cx, |l, _| {
-                        if *on {
-                            l.hovered = Some(id);
-                        } else if l.hovered == Some(id) {
-                            l.hovered = None;
-                        }
-                    });
+            let card = card_sized(id, &s.toast, None, close.clone(), cx);
+            if s.leaving {
+                // Going: no clicks or hover hold any more, only the fade (its shadow by the cube, as below).
+                return card
+                    .with_animation(
+                        ("toast-out", id),
+                        Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
+                        move |el, t| {
+                            let ink = 1. - t;
+                            el.opacity(ink)
+                                .shadow(motion::overlay_shadow(ink * ink * ink, dark))
+                        },
+                    )
+                    .into_any_element();
+            }
+            card.on_hover(move |on, _, cx| {
+                let _ = hover.update(cx, |l, _| {
+                    if *on {
+                        l.hovered = Some(id);
+                    } else if l.hovered == Some(id) {
+                        l.hovered = None;
+                    }
+                });
+            })
+            .when_some(on_click, |el, f| {
+                el.cursor_pointer().on_click(move |_, window, cx| {
+                    close(window, cx);
+                    f(window, cx);
                 })
-                .when_some(on_click, |el, f| {
-                    el.cursor_pointer().on_click(move |_, window, cx| {
-                        close(window, cx);
-                        f(window, cx);
-                    })
-                })
-                .with_animation(
-                    ("toast-in", id),
-                    Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
-                    // GPUI paints a shadow under the card with no group compositing, so a half-faded card shows
-                    // it through: the shadow follows the cube of the fade (the old kit does the same).
-                    move |el, t| {
-                        el.opacity(t)
-                            .shadow(motion::overlay_shadow(t * t * t, dark))
-                    },
-                )
+            })
+            .with_animation(
+                ("toast-in", id),
+                Animation::new(motion::FADE).with_easing(motion::ease_out_quad),
+                // GPUI paints a shadow under the card with no group compositing, so a half-faded card shows
+                // it through: the shadow follows the cube of the fade (the old kit does the same).
+                move |el, t| {
+                    el.opacity(t)
+                        .shadow(motion::overlay_shadow(t * t * t, dark))
+                },
+            )
+            .into_any_element()
         }))
     }
 }
@@ -446,6 +481,7 @@ pub fn shown(window: &Window, cx: &App) -> Vec<SharedString> {
             l.read(cx)
                 .shown
                 .iter()
+                .filter(|s| !s.leaving)
                 .map(|s| s.toast.message.clone())
                 .collect()
         })
