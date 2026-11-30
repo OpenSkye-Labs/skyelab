@@ -8,13 +8,26 @@ and the search never follows a symlink. They aren't available while the window s
 
 - **Files**: the right panel's **Open a surface** → Files (<kbd>F</kbd>), or **Files** in the palette. A tab with
   the folder as a tree: folders first, then files, each sorted by name. Click a folder (or <kbd>→</kbd> /
-  <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it in the Preview tab. <kbd>↑</kbd> /
+  <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it beside the tree, in the same tab (the
+  tree stays on screen as a column on the right; drag the line between them, or focus it and press <kbd>←</kbd> /
+  <kbd>→</kbd>, to resize the column, and **Close preview** in the file's header returns to the tree alone; unsaved
+  edits there ask first, as in the Preview tab). <kbd>↑</kbd> /
   <kbd>↓</kbd> move, and typing the start of a name jumps to it. The `.git` folder and files git ignores aren't
   listed; dotfiles are. Files git sees as changed are marked **M** (modified), **A** (added), **U** (untracked) or a
   red **!** (a merge conflict), and a dot marks a folder holding changes. A folder is read only when you open it, and
   lists at most 5,000 entries. The tree updates by itself when files change on disk, keeping what is open and where
   you scrolled, and follows the thread you show. A symlink shows as a link: it never opens as a folder, and opening
   one previews its target only when that is inside the folder.
+  The header has **Refresh** (read the open folders again), a **Filter files** field and **Expand all** /
+  **Collapse all**. The filter shows only the files whose path holds every word you type (ignoring case), with their
+  folders open, at most 5,000 ("More matches. Refine the filter." when there are more); clear it to get the tree back
+  as it was. Expand all opens every folder as it is read, up to 500 folders, leaving closed a folder too big to list
+  in full. A file shown in the Preview tab (from Go to File, Search or a link) is selected in the tree, its folders
+  opened and the tree scrolled to it.
+  Right-click a row (or select it and press <kbd>⇧F10</kbd>) for **Open in preview**, **Copy path**, **Copy relative
+  path**, **Reveal in Finder** (File Explorer on Windows, the file manager on Linux) and **Add to prompt**, which puts
+  `@path` in the shown thread's composer, as picking the file from its <kbd>@</kbd> menu does. Dragging a row onto the
+  composer does the same.
 - **Go to File** (<kbd>⌘P</kbd>): type a few letters of a file's name or path. It lists the files git tracks plus new
   files that aren't ignored (a folder that isn't a git repo lists its files, skipping ignored ones), at most 200 rows.
   <kbd>↩</kbd> opens the file in the Preview tab; <kbd>⌘↩</kbd> opens it in your editor. In a terminal on Linux and

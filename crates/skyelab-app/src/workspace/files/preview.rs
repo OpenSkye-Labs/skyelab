@@ -56,6 +56,9 @@ pub(in crate::workspace) struct OpenInEditor {
     pub path: PathBuf,
 }
 
+/// A preview shown inside the Files tab was closed (its edits saved or dropped first).
+pub(in crate::workspace) struct ClosePreview;
+
 enum Body {
     Loading,
     Text,
@@ -76,6 +79,8 @@ pub(in crate::workspace) struct PreviewPanel {
     edit: edit::Edit,
     /// The window it was last shown in: the folder watch, which has none, reloads the editor there.
     window: Option<gpui::AnyWindowHandle>,
+    /// Shown inside the Files tab: its header gets a Close preview button, and a loaded file leaves the focus on the tree.
+    pub(in crate::workspace) in_files_tab: bool,
     _load: Option<Task<()>>,
 }
 
@@ -94,6 +99,7 @@ impl PreviewPanel {
             find: Find::default(),
             edit,
             window: None,
+            in_files_tab: false,
             _load: None,
         }
     }
@@ -162,8 +168,11 @@ impl PreviewPanel {
                     e.set_language(&lang, cx);
                     e.set_value(&text, window, cx);
                     e.set_cursor_line(row as usize, window, cx);
-                    e.focus(window, cx);
                 });
+                // Beside the tree, the tree keeps the keys: arrows go on browsing files.
+                if !self.in_files_tab {
+                    self.editor.update(cx, |e, cx| e.focus(window, cx));
+                }
                 self.text_loaded(text);
                 Body::Text
             }
@@ -319,6 +328,18 @@ pub(in crate::workspace) fn image(full: &Path) -> anyhow::Result<Arc<gpui::Image
     Ok(Arc::new(gpui::Image::from_bytes(format, bytes)))
 }
 impl EventEmitter<OpenInEditor> for PreviewPanel {}
+impl EventEmitter<ClosePreview> for PreviewPanel {}
+
+impl PreviewPanel {
+    /// Closes a preview shown inside the Files tab, asking first about unsaved edits (Cancel keeps it).
+    pub(in crate::workspace) fn close_in_place(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.leave(Box::new(|_, _, cx| cx.emit(ClosePreview)), window, cx);
+    }
+}
 
 impl BasePanel for PreviewPanel {
     fn panel_name(&self) -> &'static str {
@@ -414,7 +435,19 @@ impl Render for PreviewPanel {
                             path: this.path.clone(),
                         })
                     })),
-            );
+            )
+            .when(self.in_files_tab, |row| {
+                row.child(
+                    Button::new("preview-close")
+                        .ghost()
+                        .xsmall()
+                        .icon(SkyeIcon::Close)
+                        .tooltip("Close preview")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.close_in_place(window, cx)),
+                        ),
+                )
+            });
         let note = |text: SharedString| {
             div()
                 .p_4()

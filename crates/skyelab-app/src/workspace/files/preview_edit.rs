@@ -118,7 +118,7 @@ impl PreviewPanel {
     }
 
     /// The tab's Close (its menu): asks first when there are edits, then closes. The × is hidden while dirty.
-    pub(super) fn close_panel(
+    pub(in crate::workspace) fn close_panel(
         &mut self,
         _: &crate::ui::dock::ClosePanel,
         window: &mut Window,

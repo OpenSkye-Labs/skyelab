@@ -115,6 +115,10 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
 - Logic goes in `skyelab-core` and gets plain `#[test]`s. Views stay thin.
 - View behavior: `#[gpui::test] fn t(cx: &mut TestAppContext)` with the `test-support` feature in dev-deps.
   Use `cx.add_window_view`, `simulate_keystrokes`, `run_until_parked`. The executor is deterministic, so no sleeps.
+- **A gpui test runs background tasks on the test's own thread**, so a thread id can't prove work ran off the UI
+  thread. Record `cx.background_executor().is_main_thread()` from inside the `background_spawn` closure instead (the
+  test scheduler sets it false while a background task runs; a `cx.spawn` would record true):
+  `files/tree_filter.rs`, `filter_ran_on_main`.
 - `VisualTestContext::dispatch_action` runs until parked, so background reads have already landed when it returns. To
   assert an in-between state (a Loading row), call the handler inside one `update_in` and read the state there
   (`gh_pages_test.rs`).
