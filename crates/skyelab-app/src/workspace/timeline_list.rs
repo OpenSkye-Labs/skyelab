@@ -56,8 +56,13 @@ pub(in crate::workspace) fn trace_scroll(list: &ListState, turn: bool) {
 /// padding (`pads`, top and bottom together), which its end includes.
 fn tops(list: &ListState, pads: f32) -> (f32, f32) {
     let max = f32::from(list.max_offset_for_scrollbar().y);
+    let rest = max + pads;
+    // `scroll_to_end` (a send) anchors past the last row until the next layout: the list is at its end.
+    if list.logical_scroll_top().item_ix >= list.item_count() {
+        return (rest.max(0.), rest.max(0.));
+    }
     let top = f32::from(-list.scroll_px_offset_for_scrollbar().y);
-    (top, if max > 0. { max + pads } else { top })
+    (top, if max > 0. { rest } else { top })
 }
 
 /// Before the list lays out: moves it one glide step (`timeline_follow`). While a turn runs, a list that follows

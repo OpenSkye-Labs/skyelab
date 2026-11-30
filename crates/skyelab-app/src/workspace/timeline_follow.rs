@@ -1,4 +1,4 @@
-//! The timeline's glide (#101): while a turn runs, the list moves to its end on the app's spring instead of GPUI's
+//! The timeline's glide: while a turn runs, the list moves to its end on the app's spring instead of GPUI's
 //! tail follow snapping there on every layout; a reveal (an expanded row) glides to a set top the same way. The step
 //! is plain arithmetic over the list's tops in pixels, so it is tested without a window.
 
@@ -43,16 +43,15 @@ pub(in crate::workspace) enum Step {
     /// Scroll by this many pixels and draw another frame.
     Move(f32),
     /// Scroll by this many pixels and stop there: the glide arrived (or Reduce Motion jumps there). A glide to the end
-    /// stays on it while `keep_following`; otherwise it ended, and the list should follow its end the plain way.
+    /// stays on it while `keep_following` and motion is on; otherwise it ended, and the list follows its end the plain
+    /// way.
     Rest(f32),
 }
 
-/// A frame's step when the clock gives none (the first frame, a stalled one): 60 Hz.
+/// The first frame's step, with no earlier frame to measure from.
 const FRAME: Duration = Duration::from_millis(16);
-/// The longest step one frame takes: after a stall the glide moves on, it doesn't leap.
 const MAX_STEP: Duration = Duration::from_millis(50);
-/// Within this many pixels of its target the glide arrives (the kit's `SPRING_PX` epsilon).
-const ARRIVE: f32 = 0.5;
+const ARRIVE: f32 = crate::ui::motion::SPRING_PX.epsilon();
 
 impl Glide {
     /// Glides to `target` from wherever the list is; a glide already running keeps its speed.
@@ -80,7 +79,7 @@ impl Glide {
         }
     }
 
-    /// Whether this glide follows the end (it stays on it while a turn runs).
+    /// A glide to the end: the turn's follow, or Scroll to end.
     pub(in crate::workspace) fn follows_end(&self) -> bool {
         self.target == Some(Target::End)
     }
@@ -102,7 +101,7 @@ impl Glide {
             self.rest(target, to, f);
             return Step::Rest(gap);
         }
-        // A glide never walks more than a viewport: a far target jumps to one viewport short of it first.
+        // A target over two viewports away jumps to one viewport short of it first: a glide never walks far.
         let from = if gap.abs() > 2. * f.viewport {
             to - f.viewport * gap.signum()
         } else {

@@ -1,4 +1,4 @@
-//! Acceptance (#101): what the reader is looking at stays put. A finished turn folding its work into "Worked for …"
+//! Acceptance: what the reader is looking at stays put. A finished turn folding its work into "Worked for …"
 //! doesn't move the reply being read; a row changing above the viewport doesn't move the rows in view; expanding a
 //! tool row near the bottom scrolls its body into view on a glide (a jump under Reduce Motion).
 

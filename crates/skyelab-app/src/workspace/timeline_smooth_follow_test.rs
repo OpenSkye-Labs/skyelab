@@ -1,4 +1,4 @@
-//! Acceptance (#101): while a turn runs, the timeline follows its end on a spring instead of jumping to it on every
+//! Acceptance: while a turn runs, the timeline follows its end on a spring instead of jumping to it on every
 //! new line or row; it stops following when the user scrolls up and follows again from the end; a "Scroll to end"
 //! button takes a scrolled-up reader back; Reduce Motion makes every move a plain jump. Frames are stepped on the
 //! test clock (docs/gpui/animation.md).
@@ -89,7 +89,7 @@ pub(super) fn thread_with(
     (f, thread, cx)
 }
 
-/// A tall row from the agent: twelve paragraphs. (A prompt row would be the user's own send, which jumps to the end.)
+/// A tall row from the agent: twelve paragraphs.
 pub(super) fn tall(n: usize) -> Record {
     Record::Agent(skyelab_agent::Event::Assistant {
         content: vec![skyelab_agent::Block::Text {
@@ -358,4 +358,30 @@ fn a_streamed_reply_split_into_rows_keeps_its_height(cx: &mut TestAppContext) {
         last = now;
     }
     assert!(splits >= 2, "the reply split {splits} times");
+}
+
+/// A glide costs at most one render per frame it moves (the timeline, and the thread view above it: GPUI dirties every
+/// ancestor of a view that asks for a frame), and once at rest nothing renders.
+#[cfg(unix)]
+#[gpui::test]
+fn a_glide_renders_once_per_frame_and_not_at_rest(cx: &mut TestAppContext) {
+    let (_f, view, cx) = running_thread(cx);
+    view.update(cx, |v, cx| v.push(&tall(0), cx));
+    cx.run_until_parked();
+    crate::debug_renders::take_test_count("Timeline");
+    crate::debug_renders::take_test_count("ThreadView");
+    let mut frames = 0;
+    while frame(cx) > 0 {
+        frames += 1;
+        assert!(frames < 120, "never settled");
+    }
+    let timeline = crate::debug_renders::take_test_count("Timeline");
+    let thread = crate::debug_renders::take_test_count("ThreadView");
+    assert!(frames >= 4, "{frames} glide frames");
+    assert!(timeline <= frames + 1, "{timeline} Timeline renders for {frames} frames");
+    assert!(thread <= frames + 1, "{thread} thread view renders for {frames} frames");
+    for _ in 0..10 {
+        frame(cx);
+    }
+    assert_eq!(crate::debug_renders::take_test_count("Timeline"), 0, "renders at rest");
 }

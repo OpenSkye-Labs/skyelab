@@ -46,12 +46,7 @@ impl Render for TimelineView {
         let (timeline, running, finding, minimap) = thread.update(cx, |v, cx| {
             let timeline = v.lists.timeline(window.window_handle()).clone();
             let finding = v.timeline.find.input.is_some();
-            (
-                timeline,
-                v.turn_running(),
-                finding,
-                v.render_minimap(window, cx),
-            )
+            (timeline, v.working(), finding, v.render_minimap(window, cx))
         });
         let rows = timeline.list.clone();
         super::timeline_list::settle_rows_above(&rows);
