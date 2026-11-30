@@ -149,6 +149,7 @@ impl ThreadView {
         let unsaved = self.unsaved.clone();
         // A checkpoint the last turn's end queued is taken before this turn's starting one.
         let prev = self.send_chain.take();
+        let provider = account.provider;
         self._task = Some(cx.spawn(async move |this, cx| {
             if let Some(prev) = prev {
                 prev.await;
@@ -305,6 +306,14 @@ impl ThreadView {
                         }
                         match session.map(|s| s.take()) {
                             Ok(Some(session)) => {
+                                if is_new {
+                                    crate::analytics::track(
+                                        skyelab_core::analytics::Event::ThreadStarted {
+                                            provider,
+                                            mode: skyelab_core::analytics::mode(mode.as_str()),
+                                        },
+                                    );
+                                }
                                 this.grant = grant;
                                 this.run(session, pump_store, thread.id, cx);
                                 // Picked while it started: the agent (and a new row) began with the old mode.

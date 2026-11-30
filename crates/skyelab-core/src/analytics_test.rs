@@ -129,3 +129,41 @@ fn a_stray_literal_reads_as_other() {
     };
     assert!(e.props().contains(&("mode", Value::Str("other"))));
 }
+
+#[test]
+fn account_changes_count_new_accounts_and_newly_bound_folders() {
+    let before: crate::AccountsConfig = toml::from_str(
+        r#"
+[[account]]
+id = "work"
+label = "Work"
+config_dir = "/tmp/w"
+"#,
+    )
+    .expect("config");
+    let mut after = before.clone();
+    after
+        .add_account(crate::Account {
+            id: "side".into(),
+            label: "Side".into(),
+            provider: crate::Provider::Codex,
+            config_dir: "/tmp/s".into(),
+            ..before.accounts[0].clone()
+        })
+        .expect("add");
+    crate::onboarding::bind_project(&mut after, std::path::Path::new("/tmp"), "work")
+        .expect("bind");
+    assert_eq!(
+        account_changes(&before, &after),
+        [
+            Event::AccountAdded {
+                provider: crate::Provider::Codex
+            },
+            Event::FolderBound
+        ]
+    );
+    assert!(
+        account_changes(&after, &after).is_empty(),
+        "a rebind or a save with no change adds nothing"
+    );
+}

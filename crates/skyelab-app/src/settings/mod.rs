@@ -354,18 +354,20 @@ impl Settings {
         }
         // From the file as it is now, not this page's copy: the page lives all session, and the file may have been
         // edited elsewhere since it loaded.
-        let mut next = AccountsConfig::default();
+        let (mut next, mut before) = Default::default();
         let result = self
             .path
             .as_deref()
             .context("no config directory on this OS")
             .and_then(|path| {
                 next = AccountsConfig::load(path)?;
+                before = next.clone();
                 edit(&mut next)?;
                 next.save(path)
             });
         let ok = match result {
             Ok(()) => {
+                crate::analytics::track_accounts(&before, &next);
                 self.error = None;
                 self.set_config(next, window, cx);
                 true
@@ -468,6 +470,7 @@ mod general;
 mod keys;
 mod nav;
 mod page;
+mod privacy;
 mod project_scope;
 pub use page::Section;
 pub(crate) use skyelab_ui::focus_scroll as scroll;

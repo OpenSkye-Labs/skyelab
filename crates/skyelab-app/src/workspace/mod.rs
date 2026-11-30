@@ -144,6 +144,7 @@ mod saved_views;
 mod subagent;
 mod tab_context_menu;
 mod table_copy;
+mod thread_analytics;
 mod thread_failure;
 mod thread_find;
 mod thread_hooks;

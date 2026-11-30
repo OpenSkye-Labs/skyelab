@@ -37,6 +37,7 @@ impl ThreadView {
             self.answer_session(cx)?
         };
         let decision = crate::workspace::ask_approval::narrowed(&self.items, id, decision);
+        self.track_answer(id, decision);
         self.error = None; // a refusal left about this ask (no rule can cover it) is settled with it
         let id = id.to_owned();
         self.in_background(cx, move || {

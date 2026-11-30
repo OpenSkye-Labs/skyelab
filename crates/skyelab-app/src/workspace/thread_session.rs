@@ -229,6 +229,9 @@ impl ThreadView {
         }
         // Gone mid-turn: that turn's end is still a checkpoint, so it can be reviewed and rewound.
         if self.turns.swap(0, Ordering::SeqCst) > 0 {
+            if !self.stop_requested {
+                self.track_crash();
+            }
             self.checkpoint_turn_end(cx);
         }
         let Some(thread) = &self.thread else {

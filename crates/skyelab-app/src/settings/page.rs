@@ -25,6 +25,7 @@ pub enum Section {
     Machines,
     Sharing,
     ConnectedApps,
+    Privacy,
     About,
 }
 
@@ -57,12 +58,12 @@ pub(super) const GROUPS: [(Option<&str>, &[Section]); 5] = [
         Some("Connections"),
         &[Section::Machines, Section::Sharing, Section::ConnectedApps],
     ),
-    (None, &[Section::About]),
+    (None, &[Section::Privacy, Section::About]),
 ];
 
 impl Section {
     #[cfg(test)]
-    pub const ALL: [Section; 15] = [
+    pub const ALL: [Section; 16] = [
         Section::General,
         Section::Appearance,
         Section::Chat,
@@ -77,6 +78,7 @@ impl Section {
         Section::Machines,
         Section::Sharing,
         Section::ConnectedApps,
+        Section::Privacy,
         Section::About,
     ];
 
@@ -96,6 +98,7 @@ impl Section {
             Section::Machines => "Machines",
             Section::Sharing => "Sharing & access",
             Section::ConnectedApps => "Connected apps",
+            Section::Privacy => "Privacy",
             Section::About => "About",
         }
     }
@@ -116,6 +119,7 @@ impl Section {
             Section::Machines => "machines",
             Section::Sharing => "sharing",
             Section::ConnectedApps => "connected-apps",
+            Section::Privacy => "privacy",
             Section::About => "about",
         }
     }
@@ -136,6 +140,7 @@ impl Section {
             Section::Machines => SkyeIcon::Monitor,
             Section::Sharing => SkyeIcon::Globe,
             Section::ConnectedApps => SkyeIcon::Plug,
+            Section::Privacy => SkyeIcon::Lock,
             Section::About => SkyeIcon::Info,
         })
     }
@@ -250,6 +255,7 @@ impl Settings {
             Section::SourceControl => self.render_github(cx),
             Section::Worktrees => self.render_worktrees(cx),
             Section::ConnectedApps => self.render_connected_apps(cx),
+            Section::Privacy => self.render_privacy(cx),
             Section::About => self.render_about(cx),
         };
         let content = v_flex()

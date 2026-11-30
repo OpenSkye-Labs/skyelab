@@ -613,6 +613,26 @@ pub fn git_failure(error: &str) -> &'static str {
     }
 }
 
+/// The accounts added and folders bound (a binding to a folder that had none) by an edit of accounts.toml.
+pub fn account_changes(
+    before: &crate::AccountsConfig,
+    after: &crate::AccountsConfig,
+) -> Vec<Event> {
+    let added = after
+        .accounts
+        .iter()
+        .filter(|a| !before.accounts.iter().any(|b| b.id == a.id))
+        .map(|a| Event::AccountAdded {
+            provider: a.provider,
+        });
+    let bound = after
+        .bindings
+        .iter()
+        .filter(|a| !before.bindings.iter().any(|b| b.path == a.path))
+        .map(|_| Event::FolderBound);
+    added.chain(bound).collect()
+}
+
 /// An event with the time it happened.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stamped {

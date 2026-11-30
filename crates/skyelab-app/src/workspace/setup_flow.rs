@@ -49,6 +49,15 @@ impl Workspace {
                 cx.notify();
             }
         });
+        // The analytics question waits until onboarding is out of the way.
+        if !show && self.setup.loaded && !self.is_remote() {
+            let handle = self.window_handle;
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |_, window, cx| {
+                    crate::analytics::ask_if_needed(window, cx)
+                });
+            });
+        }
         if appears {
             // The terminal drawer cut the card off and hid Continue: setup gets the whole page.
             let (handle, this) = (self.window_handle, cx.entity().downgrade());
@@ -145,8 +154,10 @@ impl Workspace {
             .clone()
             .context("no config directory on this OS, so nothing can be saved")?;
         let mut next = AccountsConfig::load(&path)?;
+        let before = next.clone();
         edit(&mut next)?;
         next.save(&path)?;
+        crate::analytics::track_accounts(&before, &next);
         self.reload_accounts();
         self.push_config(cx);
         Ok(())
