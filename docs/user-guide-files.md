@@ -9,7 +9,8 @@ and the search never follows a symlink. They aren't available while the window s
 - **Files**: the right panel's **Open a surface** → Files (<kbd>F</kbd>), or **Files** in the palette. A tab with
   the folder as a tree: folders first, then files, each sorted by name. Click a folder (or <kbd>→</kbd> /
   <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it beside the tree, in the same tab (the
-  tree stays on screen as a column on the right; drag the line between them, or focus it and press <kbd>←</kbd> /
+  tree stays on screen as a column on the right, 224 pt wide at first, narrowing to 160 pt so the file keeps at least
+  256 pt on a narrow panel; drag the line between them, or focus it and press <kbd>←</kbd> /
   <kbd>→</kbd>, to resize the column, and **Close preview** in the file's header returns to the tree alone; unsaved
   edits there ask first, as in the Preview tab). <kbd>↑</kbd> /
   <kbd>↓</kbd> move, and typing the start of a name jumps to it. The `.git` folder and files git ignores aren't
@@ -51,6 +52,6 @@ and the search never follows a symlink. They aren't available while the window s
   outside it is refused) and keep the file's permissions. When the file changes on disk (the agent or git wrote it)
   and the Preview holds no unsaved edits, it shows the new text by itself, the caret and the scroll where they were.
   With unsaved edits it keeps them and says so: **Reload** shows the file as it is now and drops your edits,
-  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). Images, binary files and files over 2 MB can't be edited.
+  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). When the file is deleted, it says **This file was deleted.** with **Close file** (and **Overwrite**, which saves your edits as a new file, when there are any). Images, binary files and files over 2 MB can't be edited.
 
 File paths in the agent's replies open in the Preview tab too; see [What the timeline shows](user-guide-using-threads.md#what-the-timeline-shows).
