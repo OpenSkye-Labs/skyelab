@@ -60,6 +60,8 @@ pub fn done_verb(is_error: bool, error: Option<&str>) -> &'static str {
 /// The turn divider's text: "Worked for 4.2s · 12.3k in · 175 out · $0.0421".
 /// A turn that recorded nothing (an imported session's) reads "Worked", not "Worked for 0.0s".
 pub fn divider_text(verb: &str, secs: f64, usage: Option<Usage>, cost: f64) -> String {
+    // Claude ends an interrupted turn with every count at 0, even after a long reply: that reports nothing.
+    let usage = usage.filter(|u| u.input > 0 || u.output > 0);
     if secs <= 0.0 && usage.is_none() && cost <= 0.0 {
         return verb
             .trim_end_matches(" for")
