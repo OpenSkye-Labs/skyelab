@@ -26,7 +26,7 @@ and the search never follows a symlink. They aren't available while the window s
   as it was. Expand all opens every folder as it is read, up to 500 folders, leaving closed a folder too big to list
   in full. A file shown in the Preview tab (from Go to File, Search or a link) is selected in the tree, its folders
   opened and the tree scrolled to it.
-  Right-click a row (or select it and press <kbd>⇧F10</kbd>) for **Open in preview**, **Copy path**, **Copy relative
+  Right-click a row (or select it and press <kbd>⇧F10</kbd>; the row is ringed while its menu is open) for **Open in preview**, **Copy path**, **Copy relative
   path**, **Reveal in Finder** (File Explorer on Windows, the file manager on Linux) and **Add to prompt**, which puts
   `@path` in the shown thread's composer, as picking the file from its <kbd>@</kbd> menu does. Dragging a row onto the
   composer does the same.

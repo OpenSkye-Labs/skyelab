@@ -20,6 +20,15 @@ impl FileTreePanel {
         let now = cx.background_executor().now();
         let filtering = self.filter.tree.is_some();
         let terms = super::super::tree_model::terms(&self.filter.query);
+        // A row's menu selects it: while the menu is open, that row also gets a ring, as T3 marks it (#127).
+        let menu_row = self.menu.is_some().then(|| self.selected.clone()).flatten();
+        let ring = vec![gpui::BoxShadow {
+            color: theme.ring,
+            offset: gpui::point(px(0.), px(0.)),
+            blur_radius: px(0.),
+            spread_radius: px(1.),
+            inset: true,
+        }];
         // The filter's matched letters (#127), as the sidebar search marks its words, on a tint: a tree name is
         // already in the foreground.
         let hit = gpui::HighlightStyle {
@@ -110,6 +119,9 @@ impl FileTreePanel {
                 .cursor_pointer()
                 .hover(|s| s.bg(theme.accent.opacity(0.6)))
                 .when(selected, |el| el.bg(theme.accent))
+                .when(menu_row.as_deref() == Some(row.path.as_str()), |el| {
+                    el.shadow(ring.clone())
+                })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     window.focus(&this.focus, cx);
                     this.activate(&path, cx);
