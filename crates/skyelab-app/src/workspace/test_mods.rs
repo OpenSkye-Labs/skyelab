@@ -513,6 +513,8 @@ mod sidebar_preview_test;
 mod connect_dialog_test;
 #[cfg(all(test, unix))]
 mod connect_flow_test;
+#[cfg(all(test, unix))]
+mod connect_other_window_test;
 #[cfg(test)]
 mod lineage_child_title_test;
 #[cfg(test)]

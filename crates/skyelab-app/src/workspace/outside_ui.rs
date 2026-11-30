@@ -49,18 +49,19 @@ pub(crate) struct JustConnected(pub Option<(String, Kind)>);
 
 impl Global for JustConnected {}
 
-/// The Connect dialog is open: the approval prompt takes its place instead of stacking on it (#124).
+/// The window whose Connect dialog is open: the approval prompt for the client it just made takes its place instead of
+/// stacking on it (#124).
 #[derive(Default)]
-pub(crate) struct ConnectOpen(pub bool);
+pub(crate) struct ConnectOpen(pub Option<gpui::AnyWindowHandle>);
 
 impl Global for ConnectOpen {}
 
-/// The account's label, as the rest of the app names it; its id when it's no longer configured.
-pub(crate) fn account_label(id: &str, cx: &App) -> String {
-    configured_accounts(cx)
-        .into_iter()
+/// The account's label among `accounts`, as the rest of the app names it; its id when it's no longer configured.
+pub(crate) fn account_label(id: &str, accounts: &[skyelab_core::Account]) -> String {
+    accounts
+        .iter()
         .find(|a| a.id == id)
-        .map_or_else(|| id.to_owned(), |a| a.label)
+        .map_or_else(|| id.to_owned(), |a| a.label.clone())
 }
 
 fn dispatch(
@@ -135,11 +136,24 @@ impl Workspace {
             return;
         };
         let id = asking.id.clone();
-        let account = account_label(&asking.account, cx);
-        // One dialog at a time: the Connect dialog that made this app steps aside for its approval.
-        if cx.try_global::<ConnectOpen>().is_some_and(|c| c.0) {
-            cx.set_global(ConnectOpen(false));
-            ui::close_dialog(window, cx);
+        let account = account_label(&asking.account, &configured_accounts(cx));
+        // One dialog at a time: the Connect dialog that made this app steps aside for its approval, in its own window
+        // (the prompt opens in the hub window). Another client's call leaves it alone.
+        let made_here = cx
+            .try_global::<JustConnected>()
+            .and_then(|j| j.0.as_ref())
+            .is_some_and(|(made, _)| *made == id);
+        if let Some(connect) = cx
+            .try_global::<ConnectOpen>()
+            .and_then(|c| c.0)
+            .filter(|_| made_here)
+        {
+            cx.set_global(ConnectOpen(None));
+            if connect == window.window_handle() {
+                ui::close_dialog(window, cx);
+            } else {
+                let _ = connect.update(cx, |_, window, cx| ui::close_dialog(window, cx));
+            }
         }
         let rearm = window.window_handle();
         cx.spawn(async move |_, cx| {
@@ -220,7 +234,7 @@ fn close_prompt(id: &str, cx: &mut App) {
 /// account row lists only the accounts the chosen app runs on, and a signed-out one says so (#72).
 pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
     cx.set_global(JustConnected(None));
-    cx.set_global(ConnectOpen(true));
+    cx.set_global(ConnectOpen(Some(window.window_handle())));
     // No account is picked for the user: the one an app may use is their choice. Kept by id, so a list filtered by
     // another app can't move the pick onto a different account.
     let picked = std::rc::Rc::new(std::cell::RefCell::new((0usize, None::<String>)));
@@ -257,7 +271,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                 .child(text)
         };
         let body = match &made {
-            Some((id, kind)) => snippet_body(id, *kind, cx),
+            Some((id, kind)) => snippet_body(id, *kind, &all, cx),
             None if all.is_empty() => ui::v_flex()
                 .child(
                     div()
@@ -343,7 +357,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
         dialog
             .w(gpui::px(560.))
             .title("Use SkyeLab in another app")
-            .on_close(|_, _, cx| cx.set_global(ConnectOpen(false)))
+            .on_close(|_, _, cx| cx.set_global(ConnectOpen(None)))
             .child(body)
             .footer(footer)
     });
@@ -356,7 +370,12 @@ fn configured_accounts(cx: &App) -> Vec<skyelab_core::Account> {
         .unwrap_or_default()
 }
 
-fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
+fn snippet_body(
+    id: &str,
+    kind: Kind,
+    accounts: &[skyelab_core::Account],
+    cx: &App,
+) -> gpui::AnyElement {
     let theme = cx.theme();
     let account = cx
         .try_global::<OutsideLive>()
@@ -405,7 +424,7 @@ fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
             let tool = if kind == Kind::Codex { "codex" } else { "claude" };
             d.child(div().text_color(theme.muted_foreground).child(format!(
                 "Connected this app for {} before? Remove the old entry first: {tool} mcp remove {}",
-                account_label(&account, cx),
+                account_label(&account, accounts),
                 clients::shell_word(&server)
             )))
         })

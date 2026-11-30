@@ -51,7 +51,7 @@ impl Settings {
             .map(|p| p.seen.clone())
             .unwrap_or_default();
         for c in &clients {
-            let account = account_label(&c.account, cx);
+            let account = account_label(&c.account, &self.config.accounts);
             let added = format!("Added {}", ui::ago(ui::now_ms(), c.created_ms));
             // Never "connected" before the app's first call (#124).
             let (badge, color, status) = if c.approved {
