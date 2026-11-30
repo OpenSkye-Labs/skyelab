@@ -22,6 +22,14 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. Learned building onboa
   at launch and again on every workspace window activation, which is when a user comes back from System Settings.
   `set_reduce_motion` redraws only when the value changed. It returns at once under `cfg(test)`, or a test's window
   activation would pull the machine's setting in.
+- **A looping icon (a spinner) turns in the scene, never through `with_animation(.., .repeat())`.** A repeating
+  `with_animation` calls `request_animation_frame`, which notifies the view that drew it on every vsync, so the whole
+  view (and, through `mark_view_dirty`, every ancestor) re-renders 60 times a second: a spinner in a sidebar row would
+  rebuild the sidebar list for as long as a thread works. `Svg::with_timed_transformation(TimedTransformation::rotation(..))`
+  paints the glyph once as an animated sprite, and the window moves it on each present with no view rendering
+  (gpui `Scene::advance_animations`; a cached view's replay keeps it moving). It draws its start pose under
+  `reduce_motion`. `ui::Spinner` (and `ui::Icon::timed`) wrap it; a test sees it as the `spinner` debug selector, and
+  proves the cost by counting the drawing view's renders over simulated frames: 0 (`sidebar_spinner_test.rs`).
 - A width "morph" (the current progress dot) is the animator setting `.w(px(from + (to - from) * t))`, keyed by the
   step shown: the dot that grows and the one that shrinks each get one run per change.
 - A crossfade (Rex's step change, `onboarding/pages.rs::frame`) draws the old page a second time, `absolute().inset_0()`
