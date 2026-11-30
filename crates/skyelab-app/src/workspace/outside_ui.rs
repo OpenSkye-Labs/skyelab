@@ -338,11 +338,18 @@ fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| "skyelab".into());
     let server = clients::server_name(&account);
-    let text: SharedString = clients::snippet(kind, &server, &bin, id).into();
+    let text: SharedString = match kind {
+        Kind::Cli => clients::cli_snippet(&bin, &account),
+        _ => clients::snippet(kind, &server, &bin, id),
+    }
+    .into();
     let how = match kind {
         Kind::ClaudeCode => "Run this in a terminal, then start Claude Code:",
         Kind::Codex => "Run this in a terminal, then start Codex:",
         Kind::Other => "Add this MCP server to the app's config:",
+        Kind::Cli => {
+            "Run this in a terminal to connect; then use skyelab thread start, send, show and wait:"
+        }
     };
     ui::v_flex()
         .gap_3()
@@ -362,7 +369,7 @@ fn snippet_body(id: &str, kind: Kind, cx: &App) -> gpui::AnyElement {
             "It holds no secret: SkyeLab keeps this app's token itself. When the app first connects, SkyeLab asks you \
              to allow it.",
         ))
-        .when(kind != Kind::Other, |d| {
+        .when(matches!(kind, Kind::ClaudeCode | Kind::Codex), |d| {
             let tool = if kind == Kind::Codex { "codex" } else { "claude" };
             d.child(div().text_color(theme.muted_foreground).child(format!(
                 "Connected this app for {account} before? Remove the old entry first: {tool} mcp remove {}",

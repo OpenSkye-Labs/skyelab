@@ -5,6 +5,7 @@
 //! by the client's token hash) or `unknown`; the bridge, having checked the proof, sends the token; the app answers
 //! `ok`, `waiting`, `busy` or `unknown`, and closes on anything but the first two.
 
+use super::outside::{GONE, WAITING};
 use super::server::{Inner, MAX_LINE, PROTOCOL_VERSIONS, read_line, read_token, rpc_error};
 use super::transport::Conn;
 use super::{Host, OutsideState, outside};
@@ -16,11 +17,6 @@ use std::io::{BufReader, Write as _};
 pub(super) const MAX_PER_CLIENT: usize = 4;
 /// Live outside connections in all.
 pub(super) const MAX_TOTAL: usize = 16;
-
-pub(super) const WAITING: &str = "Waiting for your approval in SkyeLab: a window there asks whether to allow this \
-    app (or open Settings → Connected apps). Nothing was done; call again once it is allowed.";
-pub(super) const GONE: &str = "SkyeLab no longer knows this app: its connection was revoked or denied in \
-    SkyeLab. Nothing was done. To connect it again, make a new connection in SkyeLab: Settings → Connected apps.";
 
 /// Parses `outside <id> <nonce>`.
 fn hello(line: &str) -> Option<(&str, &str)> {

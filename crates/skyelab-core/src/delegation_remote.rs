@@ -141,13 +141,17 @@ pub fn check_origin(busy: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// Bidi controls, zero-width characters and line separators: text that reorders or hides what is drawn around it.
+pub fn hidden_or_bidi(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+}
+
 /// Text from another machine, safe to store and draw: no control, bidi, zero-width or line-separator characters, at most
 /// [`MAX_TITLE`] chars.
 pub fn clean_title(title: &str) -> String {
-    let bidi = |c: char| matches!(c, '\u{061C}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}');
     title
         .chars()
-        .filter(|&c| !c.is_control() && !bidi(c))
+        .filter(|&c| !c.is_control() && !hidden_or_bidi(c))
         .take(MAX_TITLE)
         .collect::<String>()
         .trim()

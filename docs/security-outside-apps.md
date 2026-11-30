@@ -1,6 +1,7 @@
 # Security: apps outside SkyeLab
 
-Part of [security.md](security.md). How `skyelab mcp` connections are checked: the **Apps outside SkyeLab**
+Part of [security.md](security.md). How `skyelab mcp` connections and the `skyelab thread …` CLI are checked: the
+**Apps outside SkyeLab**
 entry there and [orchestration.md](orchestration.md#outside-apps).
 
 ## Checks
@@ -16,6 +17,13 @@ entry there and [orchestration.md](orchestration.md#outside-apps).
 - In-app agents never load an account MCP server that runs `skyelab mcp` (Claude drops it, Codex gets it disabled, or
   the launch is refused when Codex can't name it).
 
+- The CLI is one more client kind ("Terminal (skyelab CLI)") over the same handshake and tools. It reads its client
+  from `settings.toml` (only `kind = "cli"` entries with a valid id; `--account`, else the folder's bound account,
+  never a guess between accounts) and its token from the same 0600 file, never from argv or env. It creates nothing in
+  SkyeLab's dirs, never writes to the debug log, reads stdin only for an explicit `-` (at most 100,000 chars), and
+  turns every terminal control and bidi override in what it prints (thread text, titles, project names, errors) into
+  a stand-in, so an agent's reply can't write the clipboard (OSC 52), fake links or hide lines. Its debug-only
+  `SKYELAB_CLI_DIRS` doesn't exist in release builds.
 - An outside app can send to a thread only while it is in Ask or Plan; once the user picks a looser mode (Accept
   edits, Full access, or any added later) the thread is the user's.
 
@@ -32,17 +40,21 @@ The same list as the change that added them:
   file and run `skyelab mcp --client <work client>` from its shell, then start threads under `work`. That same agent
   can already run `CLAUDE_CONFIG_DIR=<work's dir> claude` directly, so SkyeLab can't close this for a Full-access
   agent (same OS user); Ask-mode agents are asked before such a command, and Codex's sandbox can't read the data dir.
-  docs/security.md names this exact path. Refusing peers that descend from a SkyeLab agent needs the peer pid, which
-  has no safe API on macOS in our tree; a follow-up.
+  docs/security.md names this exact path. The CLI makes it a documented one-liner (`skyelab thread start --account
+  work …`): a prompt-injected Full-access agent that knows the skill can do it. Refusing peers that descend from a
+  SkyeLab agent needs the peer pid, which has no safe API on macOS in our tree; an env marker the CLI checks would
+  stop only naive use. Both are #116.
 - **A client reaches every project of its account**, like an in-app agent does: a prompt injection in the repo the
   outside agent works in could start a thread in another project of that account and read its answer. Said in
   docs/security.md and the user guide; a per-client project list is a follow-up.
 - `read_thread` returns the thread's whole text, including anything the user typed into that thread in SkyeLab.
 - No cap on the total number of threads a client starts over time (only busy ones are capped).
-- Windows: compile-checked only; the discovery and proof code is shared, and the pipe path reuses the tested
-  transport.
+- Windows: the CLI's end-to-end test runs on Windows CI over the named pipe. Release builds there are GUI-subsystem
+  apps, so the CLI's output and exit code don't reach cmd or PowerShell; a script can't trust `&&` after it there
+  until the console `skyelab-cli.exe` of #115.
+- A prompt passed to the CLI as an argument shows in `ps` and shell history; the docs say to use `-` with stdin.
 - Out of scope (follow-ups): tailnet exposure (needs device-key pairing like remote delegation), the `skyelab` CLI of
-  #25, browser/device/html tools for outside clients, reading the user's other threads, multi-account clients, a
+  #25 (now shipped), browser/device/html tools for outside clients, reading the user's other threads, multi-account clients, a
   per-client project list, an Install button for the skill, a per-call activity log, the connecting process's
   pid/executable on the approval dialog, a read-only level (useless while a client only reaches threads it started),
   events/webhooks.

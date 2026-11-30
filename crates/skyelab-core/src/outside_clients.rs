@@ -24,16 +24,19 @@ pub enum Kind {
     ClaudeCode,
     Codex,
     Other,
+    /// The `skyelab` command-line client in a terminal or script.
+    Cli,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 3] = [Kind::ClaudeCode, Kind::Codex, Kind::Other];
+    pub const ALL: [Kind; 4] = [Kind::ClaudeCode, Kind::Codex, Kind::Other, Kind::Cli];
 
     pub fn label(self) -> &'static str {
         match self {
             Kind::ClaudeCode => "Claude Code",
             Kind::Codex => "Codex",
             Kind::Other => "Other",
+            Kind::Cli => "Terminal (skyelab CLI)",
         }
     }
 
@@ -43,7 +46,7 @@ impl Kind {
         match self {
             Kind::ClaudeCode => provider == Provider::Claude,
             Kind::Codex => provider == Provider::Codex,
-            Kind::Other => true,
+            Kind::Other | Kind::Cli => true,
         }
     }
 }
@@ -326,10 +329,64 @@ pub fn snippet(kind: Kind, server: &str, bin: &str, id: &str) -> String {
             format!("claude mcp add -s user {server_word} -- {bin_word} mcp --client {id}")
         }
         Kind::Codex => format!("codex mcp add {server_word} -- {bin_word} mcp --client {id}"),
-        Kind::Other => serde_json::json!({
+        // A CLI client's id works with the bridge too; the Connect dialog shows [`cli_snippet`] for it.
+        Kind::Other | Kind::Cli => serde_json::json!({
             "mcpServers": { server: { "type": "stdio", "command": bin, "args": ["mcp", "--client", id] } }
         })
         .to_string(),
+    }
+}
+
+/// The first command the Connect dialog shows for a CLI client: it holds no secret and no client id (the CLI finds
+/// its client by account).
+pub fn cli_snippet(bin: &str, account: &str) -> String {
+    format!(
+        "{} project list --account {}",
+        shell_word(bin),
+        shell_word(account)
+    )
+}
+
+/// The CLI client the `skyelab` CLI acts as: `account` (its `--account`) picks that account's newest; without it,
+/// the current folder's bound account (`folder_account`) picks; only in an unbound folder does the one CLI client
+/// there is serve. Never another kind's client, never an id that isn't one, never a guess between accounts.
+pub fn cli_client<'a>(
+    settings: &'a OutsideSettings,
+    account: Option<&str>,
+    folder_account: Option<&str>,
+) -> Result<&'a OutsideClient, String> {
+    let cli = || {
+        settings
+            .clients
+            .iter()
+            .filter(|c| c.kind == Kind::Cli && valid_id(&c.id))
+    };
+    let newest = |acct: &str| {
+        cli()
+            .filter(|c| c.account == acct)
+            .max_by_key(|c| c.created_ms)
+    };
+    let missing = |acct: &str| {
+        format!(
+            "No skyelab CLI connection for account '{acct}': it was revoked or denied in SkyeLab, or never made. \
+             Make one in SkyeLab: Settings → Connected apps → Connect an app → Terminal (skyelab CLI)."
+        )
+    };
+    if let Some(acct) = account.or(folder_account) {
+        return newest(acct).ok_or_else(|| missing(acct));
+    }
+    let mut accounts: Vec<&str> = cli().map(|c| c.account.as_str()).collect();
+    accounts.sort_unstable();
+    accounts.dedup();
+    match accounts.as_slice() {
+        [one] => newest(one).ok_or_else(|| missing(one)),
+        [] => Err("No skyelab CLI connection yet. Make one in SkyeLab: Settings → Connected apps → Connect an app \
+             → Terminal (skyelab CLI)."
+            .into()),
+        many => Err(format!(
+            "This folder isn't bound to an account and there are CLI connections for {}; pass --account <id>.",
+            many.join(", ")
+        )),
     }
 }
 

@@ -18,8 +18,7 @@ use std::sync::{Arc, Mutex};
 /// The `delegated_from` origin node of threads outside apps start: never a Tailscale StableID.
 pub(crate) const OUTSIDE_NODE: &str = "outside";
 const OUTSIDE_MACHINE: &str = "outside app";
-pub(crate) const REVOKED: &str = "SkyeLab no longer allows this app: it was revoked in SkyeLab (Settings → \
-    Connected apps). Nothing was done.";
+pub(crate) use skyelab_agent::mcp::outside::REVOKED;
 
 pub(crate) type SharedClients = Arc<Mutex<OutsideSettings>>;
 

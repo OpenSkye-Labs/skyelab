@@ -15,6 +15,15 @@ const LOCAL: [&str; 6] = [
     "send_message",
     "wait_thread",
 ];
+/// What a call from a client the user hasn't allowed yet gets.
+pub const WAITING: &str = "Waiting for your approval in SkyeLab: a window there asks whether to allow this \
+    app (or open Settings → Connected apps). Nothing was done; call again once it is allowed.";
+/// What a client SkyeLab doesn't know (revoked, denied) gets, at the handshake or on a call.
+pub const GONE: &str = "SkyeLab no longer knows this app: its connection was revoked or denied in \
+    SkyeLab. Nothing was done. To connect it again, make a new connection in SkyeLab: Settings → Connected apps.";
+/// What a call from a client revoked while it was connected gets.
+pub const REVOKED: &str = "SkyeLab no longer allows this app: it was revoked in SkyeLab (Settings → \
+    Connected apps). Nothing was done.";
 const NOT_HERE: &str = "is not available to apps outside SkyeLab";
 
 /// The local delegation tools, without `machine`: what a thread an outside app started gets.

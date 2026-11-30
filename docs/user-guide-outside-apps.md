@@ -9,7 +9,7 @@ threads, send to them, read and wait on them, and stop them, through SkyeLab's M
 ## Connect an app
 
 1. Open **Settings → Connected apps → Connect an app** (or the command palette's **Use In Another App**).
-2. Pick the **App** (Claude Code, Codex or Other) and the **Account** it may use. Claude Code is offered only your
+2. Pick the **App** (Claude Code, Codex, Other, or Terminal (skyelab CLI): see below) and the **Account** it may use. Claude Code is offered only your
    Claude accounts and Codex only your Codex accounts (Other, any account); an account whose sign-in check said it
    is signed out reads **· Not signed in** (you can still pick it and sign in later). Changing the app clears the
    account you picked. Click **Connect**.
@@ -44,6 +44,43 @@ Only allow an app you just connected yourself. An app SkyeLab didn't make a conn
 **Settings → Connected apps** lists each app with its account and Allowed or Waiting. **Revoke** (or **Deny** for a
 waiting one) removes it at once: its open connection is cut, calls already queued do nothing, and its token is
 deleted. The app's next call says it was revoked. Removing an account also removes its apps.
+
+## Use SkyeLab from a terminal or script
+
+The `skyelab` command line does the same from a shell. It is one more connected app, so it follows every rule above.
+
+1. In **Settings → Connected apps → Connect an app**, pick **Terminal (skyelab CLI)** and the account (any provider).
+   Click **Connect**, then run the command it shows: `<SkyeLab binary> project list --account <account>`. On macOS
+   the binary is `/Applications/SkyeLab.app/Contents/MacOS/skyelab`; add an alias (`alias skyelab=…`) to type less.
+2. SkyeLab asks you to allow **Terminal (skyelab CLI)**. Allow it and run the command again.
+
+```sh
+skyelab project list                              # projects of this account
+skyelab thread start --project 3 "fix the flaky test"   # prints the new thread's id
+echo "long prompt" | skyelab thread start -       # - reads the prompt from stdin
+skyelab thread wait 12 --timeout 600              # until its turn ends
+skyelab thread show 12 --follow                   # print its text as it arrives
+skyelab thread send 12 "now add a test"
+skyelab thread list --json                        # the threads you started, as JSON
+skyelab thread stop 12
+```
+
+- **Which account:** `--account <id>` picks that account's CLI connection. Without it, the folder you are in decides
+  (its bound account's connection); in an unbound folder the CLI uses your only CLI connection, and asks for
+  `--account` when there are several.
+- **Which project:** `--project <id>`, or a folder (`--project ~/code/app`); without it, the project holding the
+  current folder. A folder that isn't bound to the connection's account, or isn't in one of its projects, is refused.
+- `--timeout` takes seconds (up to 30 days); without it `wait` and `show --follow` wait until the turn ends.
+- `--json` prints SkyeLab's answer as one line of JSON (keys sorted); `show --follow --json` prints one line per chunk.
+  Text from threads is printed with terminal control characters replaced, so a reply can't take over your terminal.
+- A prompt given as an argument shows up in `ps` and your shell history: use `-` and stdin for anything private.
+- **Exit codes:** 0 ok, 1 failed (for `wait` and `show --follow`: the turn ended in an error), 2 wrong usage, 3 waiting for your approval
+  in SkyeLab, 4 not connected (no CLI connection for that account, or it was revoked), 5 SkyeLab isn't running,
+  6 refused by SkyeLab (an unbound folder, another account's project, a thread this connection didn't start), 7 timed
+  out (`wait` or `show --follow` with `--timeout`).
+- **Windows:** release builds of SkyeLab are windowed apps, so from cmd or PowerShell the CLI's output and exit code
+  don't reach the console (redirecting to a file shows the output). A console `skyelab-cli.exe` is planned (#115).
+  macOS and Linux are fine.
 
 ## Give the agent the skill
 
