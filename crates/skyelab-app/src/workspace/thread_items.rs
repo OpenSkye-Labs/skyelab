@@ -43,6 +43,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn toggle_tool(&mut self, tool_id: &str, cx: &mut Context<Self>);
     /// Whether an agent is there to answer a pending permission request.
     fn can_answer(&self, cx: &App) -> bool;
+    /// Sends a prompt that never reached the agent again; `None` where the agent keeps every prompt.
+    fn resend(&self) -> Option<super::timeline_menu::Resend<Self>> {
+        None
+    }
     fn answer(&mut self, id: &str, decision: Decision, window: &mut Window, cx: &mut Context<Self>);
     /// Whether a pending call to `tool` offers "Allow for this project" (a local thread's own agent).
     fn offers_project_rule(&self, _tool: &str) -> bool {

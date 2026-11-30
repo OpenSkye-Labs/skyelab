@@ -238,6 +238,17 @@ impl ItemsView for ThreadView {
     fn items(&self) -> &super::super::thread_model::Items {
         &self.items
     }
+    fn resend(&self) -> Option<crate::workspace::timeline_menu::Resend<Self>> {
+        // Claude drops a prompt stopped before any reply; Codex keeps it from its turn's start.
+        let provider = self
+            .provider()
+            .or_else(|| self.config.resolve(&self.cwd).map(|a| a.provider));
+        (provider == Some(skyelab_core::Provider::Claude)).then_some(|this, text, window, cx| {
+            if let Err(why) = this.submit_remote(text, window, cx) {
+                this.show_error(anyhow::anyhow!(why), cx);
+            }
+        })
+    }
     fn sent_images(&self, text: &str) -> Option<&crate::workspace::image_viewer::Sent> {
         self.sent_images.get(text)
     }

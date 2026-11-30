@@ -57,6 +57,25 @@ pub fn done_verb(is_error: bool, error: Option<&str>) -> &'static str {
     }
 }
 
+/// Whether prompt row `ix` never reached Claude's session: its turn was stopped before the agent answered anything
+/// (Claude Code drops such a prompt). A steer sent meanwhile is not an answer.
+pub fn undelivered(items: &[super::Item], ix: usize) -> bool {
+    use super::Item;
+    if !matches!(items.get(ix), Some(Item::Prompt(_))) {
+        return false;
+    }
+    for item in items.iter().skip(ix + 1) {
+        match item {
+            Item::Done {
+                is_error, error, ..
+            } => return done_verb(*is_error, error.as_deref()) == "Stopped after",
+            Item::Steer(_) | Item::Notice { .. } | Item::Output { .. } | Item::Limit { .. } => {}
+            _ => return false,
+        }
+    }
+    false
+}
+
 /// The turn divider's text: "Worked for 4.2s · 12.3k in · 175 out · $0.0421".
 /// A turn that recorded nothing (an imported session's) reads "Worked", not "Worked for 0.0s".
 pub fn divider_text(verb: &str, secs: f64, usage: Option<Usage>, cost: f64) -> String {
