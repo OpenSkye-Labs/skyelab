@@ -29,7 +29,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. Learned building onboa
   paints the glyph once as an animated sprite, and the window moves it on each present with no view rendering
   (gpui `Scene::advance_animations`; a cached view's replay keeps it moving). It draws its start pose under
   `reduce_motion`. `ui::Spinner` (and `ui::Icon::timed`) wrap it; a test sees it as the `spinner` debug selector, and
-  proves the cost with `simulate_next_frame` returning 0 (`sidebar_spinner_test.rs`).
+  proves the cost by counting the drawing view's renders over simulated frames: 0 (`sidebar_spinner_test.rs`).
 - A width "morph" (the current progress dot) is the animator setting `.w(px(from + (to - from) * t))`, keyed by the
   step shown: the dot that grows and the one that shrinks each get one run per change.
 - A crossfade (Rex's step change, `onboarding/pages.rs::frame`) draws the old page a second time, `absolute().inset_0()`

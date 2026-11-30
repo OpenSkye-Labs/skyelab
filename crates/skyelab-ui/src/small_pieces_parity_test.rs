@@ -124,6 +124,8 @@ fn our_spinner_turns_without_view_frames(cx: &mut TestAppContext) {
     assert_eq!(spinner_frames(cx, false), 0);
 }
 
+/// Under reduce motion GPUI's `Svg::paint` draws the glyph's start pose and adds no scene animation; this pins
+/// that the spinner asks for no frames there either.
 #[gpui::test]
 fn our_spinner_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
     assert_eq!(spinner_frames(cx, true), 0);

@@ -133,14 +133,14 @@ fn thread_row(
                 mix_oklab(theme.magenta, theme.blue, 0.6),
             ),
         };
-        Some((icon, ask.label().into(), color))
+        Some((icon, ask.label().into(), color, false))
     } else if let Some(until) = snoozed.filter(|_| !running) {
         // T3's alarm clock: asleep shows when it wakes; woke (passed, not opened yet) says so.
         if snooze::is_woke(Some(until), now) {
-            Some((SkyeIcon::AlarmClock, "Woke".into(), theme.warning))
+            Some((SkyeIcon::AlarmClock, "Woke".into(), theme.warning, false))
         } else {
             let when = snooze::wake_label(until, now).into();
-            Some((SkyeIcon::AlarmClock, when, theme.info))
+            Some((SkyeIcon::AlarmClock, when, theme.info, false))
         }
     } else if let Some((icon, word)) = item.status.and_then(ui::Status::badge) {
         let color = item
@@ -151,18 +151,18 @@ fn thread_row(
             Some(at) => format!("{word} {}", ui::elapsed(now - at)).into(),
             None => word.into(),
         };
-        Some((icon, word, color))
+        Some((icon, word, color, running))
     } else {
         // T3's "Done": a finished turn nobody has looked at yet.
-        unread.then_some((SkyeIcon::CircleCheck, "Done".into(), theme.success))
+        unread.then_some((SkyeIcon::CircleCheck, "Done".into(), theme.success, false))
     };
     let right = match status {
-        Some((icon, word, color)) => h_flex()
+        Some((icon, word, color, spin)) => h_flex()
             .flex_shrink_0()
             .gap_1()
             .font_weight(gpui::FontWeight::MEDIUM)
             .text_color(ui::ink(theme, color))
-            .child(status_icon(icon, color, running))
+            .child(status_icon(icon, color, spin))
             .child(word)
             .into_any_element(),
         // Moved on without a reload by the sidebar's clock (`sidebar_clock.rs`).
