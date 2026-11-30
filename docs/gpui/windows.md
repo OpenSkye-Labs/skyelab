@@ -70,3 +70,11 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   positions from the dock container's `e.bounds.left()`, not the viewport, and start overlays that must leave the rail
   clickable (the Settings modal) at `left(RAIL_W)`, not `inset_0()`. On macOS the traffic lights reach past the 48 px
   rail, so the rail's top `TOP_ROW_H` band has no border or icons and matches the surface beside it.
+- **Whether a window is in front: `cx.active_window() == Some(handle)`, not `window.is_window_active()`.** gpui-pre
+  0.3.14's test window always answers `is_active` false, so a toast clock gated on it never ran in tests; the
+  platform's active window follows `window.activate_window()` and `VisualTestContext::deactivate_window`. A new test
+  window isn't the active one: a test that needs it in front activates it (the toast tests' hosts do).
+- **A looping `timer(TICK)` fires once per `advance_clock` jump**, however long the jump: the next timer is set
+  from the new time. Measure elapsed time with `background_executor().now()` between wakeups, not by counting ticks
+  (also right in the app, where a busy frame delays a wakeup).
+

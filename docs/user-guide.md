@@ -99,6 +99,11 @@ side chats, the agents this thread delegated (Lineage), every account's usage, t
 stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. With too
 little room it floats over the chat ([details](user-guide-thread-details.md)).
 
+The header's account chip and the status bar's never shrink: on a narrow window the thread's title and folder give way
+first. Opening a tool panel leaves the chat at least 608 points (its composer keeps its full row): the panel narrows
+first, down to 280, then the sidebar hides. Notices sit at the chat's top right, never over the tool panel or the
+thread details card; one with a button (**Undo**, **Restart**) stays 10 seconds of the window being in front, others 5.
+
 <kbd>⌘[</kbd> and <kbd>⌘]</kbd> go back and forward between pages (<kbd>Alt+←</kbd> and <kbd>Alt+→</kbd> on Linux
 and Windows, outside text fields), and so do a mouse's back and forward buttons.
 

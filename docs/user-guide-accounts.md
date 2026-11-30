@@ -131,7 +131,9 @@ inside a binding gets no note: that's an override.
 **Remove binding** (the unlink button) removes it at once and shows **Removed binding for <folder>** with **Undo**.
 Undo puts back the same binding in the same place, including the folder it was confirmed for, so a stale binding stays
 stale. Undo is refused, and nothing changes, if the folder was bound again since, another binding now covers the same
-folder, or its account was removed.
+folder, or its account was removed; the notice itself closes as soon as that happens, or when Settings closes. Like
+every notice with a button, it stays 10 seconds of the window being in front (longer while the pointer is on it),
+then goes.
 
 A bound folder that isn't a project yet shows under **Add project** → **Recent**, and adding it skips the account
 question.
