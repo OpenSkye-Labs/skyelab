@@ -73,6 +73,7 @@ mod text_input;
 mod text_input_a11y;
 mod text_input_blink;
 mod text_undo;
+mod tree_item;
 pub use text_input_blink::CursorBlink;
 pub mod color;
 mod text_input_element;
@@ -136,6 +137,7 @@ pub use text_input_mouse::on_field_menu;
 pub use text_tokens::{TextContent, Token, TokenContext};
 pub use toggle::{Checkbox, Switch};
 pub use tooltip::Tooltip;
+pub use tree_item::tree_item;
 pub use window_controls::{WindowControls, drag_area, no_drag};
 pub use window_root::window_root;
 

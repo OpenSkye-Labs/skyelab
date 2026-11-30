@@ -186,7 +186,7 @@ fn every_row_is_a_named_control_and_its_click_does_what_a_click_does(cx: &mut Te
     let snaps = cx.update(|window, _| snapshots(window));
     let rows: Vec<_> = snaps
         .iter()
-        .filter(|s| s.role() == Some(gpui::accesskit::Role::Button))
+        .filter(|s| s.role() == Some(gpui::accesskit::Role::TreeItem))
         .collect();
     let mut names: Vec<_> = rows.iter().filter_map(|s| s.label()).collect();
     names.sort();
@@ -208,8 +208,8 @@ fn every_row_is_a_named_control_and_its_click_does_what_a_click_does(cx: &mut Te
     assert!(
         snaps
             .iter()
-            .any(|s| s.role() == Some(gpui::accesskit::Role::List) && s.label() == Some("Files")),
-        "the rows sit in a list named Files"
+            .any(|s| s.role() == Some(gpui::accesskit::Role::Tree) && s.label() == Some("Files")),
+        "the rows sit in a tree named Files"
     );
 
     cx.simulate_click(src.bounds().center(), gpui::Modifiers::none());
@@ -221,7 +221,7 @@ fn every_row_is_a_named_control_and_its_click_does_what_a_click_does(cx: &mut Te
         .iter()
         .find(|s| s.label() == Some("src/main.rs, modified"))
         .expect("main.rs row, named by its path and state");
-    assert_eq!(main.role(), Some(gpui::accesskit::Role::Button));
+    assert_eq!(main.role(), Some(gpui::accesskit::Role::TreeItem));
     cx.simulate_click(main.bounds().center(), gpui::Modifiers::none());
     assert_eq!(*o.opened.borrow(), [PathBuf::from("src/main.rs")]);
     let main = cx

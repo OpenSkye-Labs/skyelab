@@ -6,10 +6,18 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Checkbox;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex};
 use crate::workspace::changes_model::{LineKind, Row};
 use crate::workspace::changes_tree::{SplitRow, TreeRow, slash_path};
-use gpui::{AnyElement, App, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px};
+use names::{file_label, folder_label};
+
+#[path = "changes_names.rs"]
+mod names;
+use gpui::{
+    AnyElement, App, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px,
+    uniform_list,
+};
 use skyelab_git::ChangeKind;
 use std::ops::Range;
 
@@ -236,6 +244,32 @@ impl ChangesView {
         }
     }
 
+    /// The file list's column: a tree for assistive tech (#106); the list takes no role, so its column carries it.
+    pub(super) fn files_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("changed-files-tree")
+            .role(gpui::accesskit::Role::Tree)
+            .aria_label("Changed files")
+            // T3's 40% share; the floor keeps a name's extension whole and leaves a narrow panel's diff 128 px.
+            .w(gpui::relative(0.4))
+            .min_w(px(160.))
+            .max_w(px(320.))
+            .flex_none()
+            .h_full()
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .child(
+                uniform_list(
+                    "changed-files",
+                    self.tree.len(),
+                    cx.processor(|this, range, _, cx| this.render_files(range, cx)),
+                )
+                .size_full()
+                .py_1(),
+            )
+            .into_any_element()
+    }
+
     /// The file tree's visible rows: a folder click folds it, a file click scrolls the diff to it.
     pub(super) fn render_files(
         &mut self,
@@ -271,9 +305,8 @@ impl ChangesView {
                     } => {
                         let path = path.clone();
                         let tip = SharedString::from(slash_path(&path));
-                        row.role(gpui::accesskit::Role::Button)
-                            .aria_label(label.clone())
-                            .aria_expanded(*open)
+                        ui::tree_item(row, label.clone(), depth + 1, Some(*open))
+                            .test_support()
                             .tooltip(move |window, cx| {
                                 ui::Tooltip::new(tip.clone()).build(window, cx)
                             })
@@ -312,8 +345,8 @@ impl ChangesView {
                                 }))
                         });
                         let tip = SharedString::from(slash_path(&f.path));
-                        row.role(gpui::accesskit::Role::Button)
-                            .aria_label(label.clone())
+                        ui::tree_item(row, label.clone(), depth + 1, None)
+                            .test_support()
                             .aria_selected(active)
                             .tooltip(move |window, cx| {
                                 ui::Tooltip::new(tip.clone()).build(window, cx)
@@ -333,74 +366,6 @@ impl ChangesView {
             })
             .collect()
     }
-}
-
-/// A folder row's name (`src/deep/nested/folder` when a chain is compacted): the chain before the last folder gives
-/// way first, so the folder the files sit in stays whole (#78).
-fn folder_label(path: &std::path::Path, label: &str) -> impl IntoElement {
-    let (head, last) = match label.rsplit_once('/') {
-        Some((head, last)) => (Some(format!("{head}/")), last),
-        None => (None, label),
-    };
-    two_part(
-        format!("dir-head:{}", slash_path(path)),
-        head,
-        format!("dir:{}", slash_path(path)),
-        last,
-    )
-}
-
-/// A file row's name: the stem gives way first, so names that differ in their extension chain (`name-one.ts`,
-/// `name-one.test.ts`) or at the stem's end still read differently in a narrow list (#78).
-fn file_label(path: &std::path::Path, label: &str) -> impl IntoElement {
-    // From the first dot after the first character: `.gitignore` and `Makefile` have no extension chain, so the
-    // whole name is one part.
-    let first = label.chars().next().map_or(0, char::len_utf8);
-    let (head, tail) = match label[first..].find('.') {
-        Some(at) => (Some(label[..first + at].to_owned()), &label[first + at..]),
-        None => (None, label),
-    };
-    two_part(
-        format!("file-stem:{}", slash_path(path)),
-        head,
-        format!("file:{}", slash_path(path)),
-        tail,
-    )
-}
-
-/// `head` then `tail` on one line, each cut in the middle when it doesn't fit; `head` gives way first. The tail never
-/// shares the shrink with a head (GPUI cuts a text even a fraction of a pixel short), it is only capped at 80% of the
-/// row's room; alone it is cut only when the room is smaller (capped, `scripts` read `sc…s`, #104).
-fn two_part(
-    head_key: String,
-    head: Option<String>,
-    tail_key: String,
-    tail: &str,
-) -> impl IntoElement {
-    let lone = head.is_none();
-    h_flex()
-        .flex_1()
-        .min_w_0()
-        .children(head.map(|head| {
-            // Never only an ellipsis: a letter or two of the head stays.
-            crate::workspace::shown_text::label(head_key, head)
-                .min_w(px(16.))
-                .flex_shrink(100.)
-                // A cut text comes out a little narrower than its box: the slack goes before it, not into the name.
-                .text_right()
-                .text_ellipsis_middle()
-        }))
-        .child(
-            crate::workspace::shown_text::label(tail_key, tail.to_owned())
-                .text_ellipsis_middle()
-                .map(|t| {
-                    if lone {
-                        t.min_w_0()
-                    } else {
-                        t.flex_shrink_0().max_w(gpui::relative(0.8))
-                    }
-                }),
-        )
 }
 
 #[cfg(test)]

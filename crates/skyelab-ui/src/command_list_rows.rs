@@ -53,7 +53,7 @@ pub(super) fn row_element(
             div()
                 .id(("command-row", n))
                 .test_support()
-                .role(Role::Button)
+                .role(Role::MenuItem)
                 .aria_label(item.label.clone())
                 .aria_selected(selected)
                 .flex()
