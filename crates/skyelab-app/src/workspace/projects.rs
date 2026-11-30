@@ -2,7 +2,6 @@
 
 use super::center::Page;
 use super::thread::{ThreadView, ThreadViewEvent};
-use super::worktree;
 use super::{
     AddProject, NewThread, NewThreadIn, OpenThread, SelectProject, Workspace, account_label, lock,
 };
@@ -326,29 +325,7 @@ impl Workspace {
                     });
                 }
                 ThreadViewEvent::OpenTerminal { cwd, account_id } => {
-                    let (config, cwd, account_id) =
-                        (this.accounts_job(cx), cwd.clone(), account_id.clone());
-                    let view = view.downgrade();
-                    let job = move || {
-                        let config = config();
-                        let account = config.accounts.iter().find(|a| a.id == account_id).cloned();
-                        Ok((
-                            worktree::terminal_options(&config, &cwd, &account_id)?,
-                            account,
-                        ))
-                    };
-                    this.open_terminal(
-                        job,
-                        |_, _| true,
-                        window,
-                        cx,
-                        move |_, e, cx| {
-                            let _ = view.update(cx, |v, cx| {
-                                v.error = Some(format!("{e:#}").into());
-                                cx.notify();
-                            });
-                        },
-                    );
+                    this.open_thread_terminal(view, cwd.clone(), account_id.clone(), window, cx)
                 }
                 ThreadViewEvent::McpSignIn(server) => {
                     this.mcp_sign_in(view.clone(), server.clone(), window, cx)

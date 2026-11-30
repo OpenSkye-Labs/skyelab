@@ -8,7 +8,7 @@ use skyelab_core::terminal_layout::{Axis, PaneTree, SavedTerminalTab};
 use std::path::{Path, PathBuf};
 
 /// Prints the shell's CLAUDE_CONFIG_DIR between markers and returns it.
-fn config_dir(panel: &Entity<TerminalPanel>, at: usize, cx: &mut VisualTestContext) -> String {
+pub(super) fn config_dir(panel: &Entity<TerminalPanel>, at: usize, cx: &mut VisualTestContext) -> String {
     let view = panel.read_with(cx, |p, _| p.panes[at].view.clone());
     view.read_with(cx, |v, _| {
         v.terminal()
