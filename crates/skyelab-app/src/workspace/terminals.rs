@@ -209,14 +209,16 @@ impl Workspace {
             },
         )
         .detach();
-        // Numbered among the unnamed tabs that started in the same folder (a named tab already reads differently).
+        // Numbered among the unnamed tabs that started in the same folder and can show with it: no thread, or the
+        // same one (a named tab already reads differently).
         let folder = |t: &TerminalPanel| t.panes.first().map(|p| p.cwd.clone());
-        let mine = folder(panel.read(cx));
+        let (mine, owner) = (folder(panel.read(cx)), panel.read(cx).owner);
         let taken: Vec<usize> = self
             .terminals
             .iter()
             .map(|t| t.read(cx))
             .filter(|t| t.name.is_none() && folder(t) == mine)
+            .filter(|t| owner.is_none() || t.owner.is_none() || t.owner == owner)
             .map(|t| t.number)
             .collect();
         let number = (1..).find(|n| !taken.contains(n)).unwrap_or(1);
@@ -274,22 +276,33 @@ impl Workspace {
         });
     }
 
-    /// Shows the terminal tabs that go with the thread now shown (its own and those opened with no thread) and takes
-    /// the others out of the dock. They keep running, scrollback and all, until their thread shows again.
+    /// Shows the terminal tabs that go with the thread now shown and takes the others out of the dock (#102): its own
+    /// tabs, and tabs with no thread (restored, opened on no thread, a closed thread's) only when every pane started
+    /// in its folder under its account. The others keep running, scrollback and all, until they fit again.
     pub(super) fn sync_terminals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_saved_terminals(window, cx);
-        // Settings and Welcome leave thread terminals as they were.
-        let shown = self.current_thread().map(|t| t.entity_id());
-        let wanted = |owner: Option<gpui::EntityId>| match (owner, shown) {
-            (None, _) => Some(true),
-            (Some(o), Some(s)) => Some(o == s),
-            (Some(_), None) => None,
+        // A Compare page acts for its first column, as a launch from it does. Settings and Welcome leave the tabs as
+        // they were: no thread claims an account there.
+        let launch = self.launch_thread(cx);
+        let scope = launch.as_ref().map(|view| {
+            let v = view.read(cx);
+            (view.entity_id(), v.cwd.clone(), v.launch_account())
+        });
+        let wanted = |p: &TerminalPanel| {
+            let (shown, folder, account) = scope.as_ref()?;
+            Some(match p.owner {
+                Some(owner) => owner == *shown,
+                None => p.panes.iter().all(|pane| {
+                    pane.account.as_ref().map(|a| &a.id) == account.as_ref()
+                        && pane.view.read(cx).terminal().cwd().starts_with(folder)
+                }),
+            })
         };
         let open = self.dock.read(cx).is_dock_open(DockPlacement::Bottom);
         let (mut show, mut hide) = (Vec::new(), Vec::new());
         for panel in &self.terminals {
             let p = panel.read(cx);
-            match (wanted(p.owner), p.docked) {
+            match (wanted(p), p.docked) {
                 (Some(true), false) => show.push(panel.clone()),
                 (Some(false), true) => hide.push(panel.clone()),
                 _ => {}
@@ -297,7 +310,7 @@ impl Workspace {
         }
         let others_left = self.terminals.iter().any(|p| {
             let p = p.read(cx);
-            p.docked && wanted(p.owner) != Some(false)
+            p.docked && wanted(p) != Some(false)
         });
         if hide.is_empty() && show.is_empty() {
             return;
