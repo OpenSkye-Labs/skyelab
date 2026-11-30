@@ -154,3 +154,16 @@ Each entry is dated; newest at the bottom.
   `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Claude reports a connector the account never connected as `needs-auth` with
   source `claudeai`; SkyeLab maps it to `not-connected` ("Not connected", muted, no Sign in: `claude mcp login` can't
   connect it; T3 skips those in its sign-in handling too). (2026-11-26)
+- **Hidden-character hook on every Claude launch (#129).** Claude Code runs read-only commands (`echo`, `ls`) and
+  calls a session rule covers without a `can_use_tool` ask, so SkyeLab never saw a command disguised with a bidi or
+  zero-width character. Every Claude launch now carries, in the same per-launch `--settings` JSON as
+  `deniedMcpServers` (never the account's own settings files), a PreToolUse hook (matcher `*`) running SkyeLab's own
+  executable by its canonical absolute path, single-quoted for the shell: `'<exe>' --pre-tool-hook`. It reads only
+  stdin (capped at 64 MiB), writes no file, logs nothing, and answers `ask` for any input holding a
+  `skyelab_core::hidden_text::invisible` character or anything it can't parse, never `allow`; otherwise it prints
+  nothing. It is on every launch, Full access included, and keeps quiet when the hook input's `permission_mode` is
+  `bypassPermissions`: leaving out the hook in Full access would have left a running agent switched to Ask without it
+  (new threads start in Full access), and stopping the agent on that switch was too costly. A path that can't be one
+  shell word (a control character) refuses the launch. ~23 ms a tool call in a debug build. Not covered: an account
+  with `disableAllHooks`, and Codex and Cursor, whose own safe-command lists have no hook. Title, commit and PR helper
+  calls pass `disableAllHooks` as before and don't run tools. (2026-11-30)
