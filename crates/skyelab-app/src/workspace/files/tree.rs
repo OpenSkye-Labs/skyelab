@@ -1,25 +1,25 @@
 //! The Files tab (Open a surface → Files): the thread folder as a tree, folders read one at a time when opened
 //! (`skyelab_core::files::list_dir`, which never lists `.git`, ignored entries or through a symlink), git marks from
-//! `git status`, and a refresh on every change the folder watch sees. A file opens in the Preview tab.
+//! `git status`, and a refresh on every change the folder watch sees. A file opens in a preview beside the tree, in
+//! the same tab (T3's Files surface). The header filters by path, expands or collapses every folder, and refreshes.
 
+use super::preview::PreviewPanel;
 use super::tree_model::{self, Marks, Row, RowKind, Tree};
-use crate::ui;
-use crate::ui::ActiveTheme as _;
-use crate::ui::TestSupportExt as _;
 use crate::ui::dock::{BasePanel, Panel};
-use crate::ui::v_flex;
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, KeyDownEvent,
-    ScrollStrategy, SharedString, Task, UniformListScrollHandle, Window, actions, div, prelude::*,
-    px, uniform_list,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Pixels,
+    Point, SharedString, Subscription, Task, UniformListScrollHandle, Window, actions, prelude::*,
+    px,
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// A folder lists at most this many entries; a note row says when there are more.
+/// A folder lists at most this many entries; a note row says when there are more. The filter shows as many files.
 pub(in crate::workspace) const MAX_ENTRIES: usize = 5_000;
-const ROW: gpui::Pixels = px(24.);
+/// Expand all opens at most this many folders.
+const MAX_EXPAND: usize = 500;
+const ROW: Pixels = px(24.);
 const INDENT: f32 = 12.;
 /// Letters typed closer together than this make one prefix for type-to-find.
 const TYPE_PAUSE: Duration = Duration::from_secs(1);
@@ -27,11 +27,36 @@ const CONTEXT: &str = "FileTree";
 
 actions!(
     file_tree,
-    [SelectNext, SelectPrev, Expand, Collapse, Activate]
+    [
+        SelectNext,
+        SelectPrev,
+        Expand,
+        Collapse,
+        Activate,
+        OpenRowMenu
+    ]
 );
 
+#[path = "tree_expand.rs"]
+mod expand;
+#[path = "tree_filter.rs"]
+mod filter;
+#[path = "tree_header.rs"]
+mod header;
+#[path = "tree_keys.rs"]
+mod keys;
+#[path = "tree_menu.rs"]
+mod menu;
 #[path = "tree_rows.rs"]
 mod rows;
+#[path = "tree_split.rs"]
+mod split;
+
+#[cfg(test)]
+pub(in crate::workspace) use filter::filter_ran_on_main;
+#[cfg(test)]
+pub(in crate::workspace) use menu::revealed_in_file_manager;
+pub(in crate::workspace) use menu::{DraggedFile, MentionFile, mention_text};
 
 pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     let c = Some(CONTEXT);
@@ -41,18 +66,26 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", Expand, c),
         KeyBinding::new("left", Collapse, c),
         KeyBinding::new("enter", Activate, c),
+        KeyBinding::new("shift-f10", OpenRowMenu, c),
     ]);
 }
 
-/// A file or link row was opened: preview `path` (relative to `root`).
+/// A file or link row was opened (it shows beside the tree): the view tests' record of what opened.
+#[cfg(test)]
 pub(in crate::workspace) struct OpenFile {
-    pub root: PathBuf,
     pub path: PathBuf,
+}
+
+/// A reveal's scroll, gliding from where the list was to the row (`from` is set on its first frame).
+struct Glide {
+    to: usize,
+    from: Option<(f32, Instant)>,
 }
 
 pub(in crate::workspace) struct FileTreePanel {
     focus: FocusHandle,
     pub(in crate::workspace) root: PathBuf,
+    /// The folder as listed; while a filter is set, the rows come from its own tree instead.
     pub(in crate::workspace) tree: Tree,
     pub(in crate::workspace) rows: Vec<Row>,
     pub(in crate::workspace) selected: Option<String>,
@@ -61,6 +94,9 @@ pub(in crate::workspace) struct FileTreePanel {
     /// Every folder read, in order: the tests' proof that nothing is walked up front.
     #[cfg(test)]
     pub(in crate::workspace) reads: Vec<String>,
+    /// How many times the rows were rebuilt: the tests' proof that reads landing together rebuild once.
+    #[cfg(test)]
+    pub(in crate::workspace) rebuilds: usize,
     /// Folders being read now.
     reading: HashSet<String>,
     /// Folders that changed while being read: read once more when that read lands.
@@ -70,12 +106,38 @@ pub(in crate::workspace) struct FileTreePanel {
     error: Option<SharedString>,
     typed: String,
     typed_at: Option<Instant>,
+    filter: filter::Filter,
+    /// Expand all is opening folders as they are read.
+    expanding: bool,
+    /// Expand all ran (and nothing was collapsed since): the header offers Collapse all.
+    expanded_all: bool,
+    /// Folders Expand all found cut at the cap: it leaves them closed.
+    skip: HashSet<String>,
+    flush_queued: bool,
+    /// A file to reveal once the folders on its way are listed.
+    pending_reveal: Option<String>,
+    glide: Option<Glide>,
+    /// When each folder's rows appeared, for their fade.
+    appeared: HashMap<String, Instant>,
+    /// When the tab was made: a fade's id counts from it, so each appearance gets its own.
+    born: Instant,
+    /// The window shows a thread, so Add to prompt has a composer to go to.
+    mention_ok: bool,
+    menu: Option<(Point<Pixels>, Entity<crate::ui::PopupMenu>)>,
+    /// A file opened from the tree, shown beside it on the next draw (making the preview needs the window).
+    pending_open: Option<PathBuf>,
+    /// The file opened from the tree, shown beside it.
+    pub(in crate::workspace) preview: Option<Entity<PreviewPanel>>,
+    /// The tree column's width while a file is shown beside it.
+    pub(in crate::workspace) explorer_w: Pixels,
+    divider_focus: FocusHandle,
+    _preview: Vec<Subscription>,
     _watch: Option<Task<()>>,
     _status: Option<Task<()>>,
 }
 
 impl FileTreePanel {
-    pub fn new(root: PathBuf, _: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(root: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             focus: cx.focus_handle(),
             root: PathBuf::new(),
@@ -86,12 +148,30 @@ impl FileTreePanel {
             scroll: UniformListScrollHandle::new(),
             #[cfg(test)]
             reads: Vec::new(),
+            #[cfg(test)]
+            rebuilds: 0,
             reading: HashSet::new(),
             again: HashSet::new(),
             generation: 0,
             error: None,
             typed: String::new(),
             typed_at: None,
+            filter: filter::Filter::new(window, cx),
+            expanding: false,
+            expanded_all: false,
+            skip: HashSet::new(),
+            flush_queued: false,
+            pending_reveal: None,
+            glide: None,
+            appeared: HashMap::new(),
+            born: cx.background_executor().now(),
+            mention_ok: false,
+            menu: None,
+            pending_open: None,
+            preview: None,
+            explorer_w: split::DEFAULT_W,
+            divider_focus: cx.focus_handle(),
+            _preview: Vec::new(),
             _watch: None,
             _status: None,
         };
@@ -99,20 +179,15 @@ impl FileTreePanel {
         this
     }
 
-    /// Shows another folder: everything starts closed there.
+    /// Shows another folder: everything starts closed there. A preview beside the tree closes, unless it holds
+    /// unsaved edits: then it stays on its own file until the user closes it.
     pub fn set_root(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         if root == self.root && self.generation > 0 {
             return;
         }
         self.generation += 1;
         self.root = root;
-        self.tree = Tree::default();
-        self.rows.clear();
-        self.selected = None;
-        self.marks = Marks::default();
-        self.reading.clear();
-        self.again.clear();
-        self.error = None;
+        self.clear(cx);
         self._watch = crate::workspace::folder_watch::watch(&self.root, cx, Self::refresh);
         self.read_shown(cx);
         self.read_status(cx);
@@ -123,18 +198,54 @@ impl FileTreePanel {
     pub fn unavailable(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         self.root = PathBuf::new();
-        (self.tree, self.marks) = (Tree::default(), Marks::default());
-        self.rows.clear();
-        self.selected = None;
-        self.reading.clear();
-        self.again.clear();
+        self.clear(cx);
         (self._watch, self._status) = (None, None);
         self.error = Some("Files aren't available for another machine.".into());
         cx.notify();
     }
 
+    fn clear(&mut self, cx: &mut Context<Self>) {
+        (self.tree, self.marks) = (Tree::default(), Marks::default());
+        self.rows.clear();
+        self.selected = None;
+        self.reading.clear();
+        self.again.clear();
+        self.error = None;
+        self.filter.reset();
+        (self.expanding, self.expanded_all) = (false, false);
+        self.skip.clear();
+        (self.pending_reveal, self.glide) = (None, None);
+        self.appeared.clear();
+        if self
+            .preview
+            .as_ref()
+            .is_some_and(|p| !p.read(cx).is_dirty())
+        {
+            self.preview = None;
+            self._preview.clear();
+        }
+    }
+
+    /// The tree the rows come from: the filter's while one is set.
+    fn active(&self) -> &Tree {
+        self.filter.tree.as_ref().unwrap_or(&self.tree)
+    }
+
+    fn active_mut(&mut self) -> &mut Tree {
+        self.filter.tree.as_mut().unwrap_or(&mut self.tree)
+    }
+
+    fn rebuild(&mut self) {
+        self.rows = self.active().rows();
+        #[cfg(test)]
+        {
+            self.rebuilds += 1;
+        }
+    }
+
     /// The folder changed on disk: every shown folder and the marks are read again; what is open, selected and
-    /// scrolled stays. Folders not shown are forgotten, to be read when opened.
+    /// scrolled stays. Folders not shown are forgotten, to be read when opened. A filter matches again against a
+    /// fresh file list.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let shown = self.tree.shown_dirs();
         self.tree.loaded.retain(|dir, _| shown.contains(dir));
@@ -142,11 +253,19 @@ impl FileTreePanel {
             self.read(dir, cx);
         }
         self.read_status(cx);
+        self.refilter(cx);
     }
 
-    /// Reads the shown folders not listed yet.
+    /// The header's Refresh: what a change on disk does.
+    pub fn refresh_now(&mut self, cx: &mut Context<Self>) {
+        self.refresh(cx);
+    }
+
+    /// Reads the shown folders not listed yet (and not being read).
     fn read_shown(&mut self, cx: &mut Context<Self>) {
-        for dir in self.tree.to_read() {
+        let mut todo = self.tree.to_read();
+        todo.retain(|d| !self.reading.contains(d));
+        for dir in todo {
             self.read(dir, cx);
         }
     }
@@ -167,43 +286,80 @@ impl FileTreePanel {
         cx.spawn(async move |this, cx| {
             let listing = read.await;
             let _ = this.update(cx, |this, cx| {
-                if this.generation != generation {
-                    return;
+                if this.generation == generation {
+                    this.landed(dir, listing, cx);
                 }
-                this.reading.remove(&dir);
-                match listing {
-                    Ok(listing) => {
-                        let same = this.tree.loaded.get(&dir) == Some(&listing);
-                        this.tree.loaded.insert(dir.clone(), listing);
-                        if dir.is_empty() {
-                            this.error = None;
-                        }
-                        // Nothing changed here (a refresh of an untouched folder): no rebuild, no redraw.
-                        if same && !this.again.contains(&dir) {
-                            return;
-                        }
-                    }
-                    // Gone (or no longer a real folder): it closes; the root says why.
-                    Err(e) => {
-                        this.tree.loaded.remove(&dir);
-                        let inner = format!("{dir}/");
-                        this.tree
-                            .open
-                            .retain(|o| o != &dir && !o.starts_with(&inner));
-                        if dir.is_empty() {
-                            this.error = Some(format!("{e:#}").into());
-                        }
-                    }
-                }
-                this.rows = this.tree.rows();
-                if this.again.remove(&dir) {
-                    this.read(dir, cx);
-                }
-                this.read_shown(cx);
-                cx.notify();
             });
         })
         .detach();
+    }
+
+    fn landed(
+        &mut self,
+        dir: String,
+        listing: anyhow::Result<skyelab_core::files::Listing>,
+        cx: &mut Context<Self>,
+    ) {
+        self.reading.remove(&dir);
+        match listing {
+            Ok(listing) => {
+                let first = !self.tree.loaded.contains_key(&dir);
+                let same = self.tree.loaded.get(&dir) == Some(&listing);
+                // Expand all leaves a folder cut at the cap closed: its listing is only the first part.
+                if self.expanding && listing.truncated && !dir.is_empty() {
+                    self.tree.open.remove(&dir);
+                    self.skip.insert(dir.clone());
+                }
+                self.tree.loaded.insert(dir.clone(), listing);
+                if dir.is_empty() {
+                    self.error = None;
+                } else if first {
+                    self.appeared
+                        .insert(dir.clone(), cx.background_executor().now());
+                }
+                // Nothing changed here (a refresh of an untouched folder): no rebuild, no redraw.
+                if same && !self.again.contains(&dir) {
+                    return;
+                }
+            }
+            // Gone (or no longer a real folder): it closes; the root says why.
+            Err(e) => {
+                self.tree.loaded.remove(&dir);
+                let inner = format!("{dir}/");
+                self.tree
+                    .open
+                    .retain(|o| o != &dir && !o.starts_with(&inner));
+                if dir.is_empty() {
+                    self.error = Some(format!("{e:#}").into());
+                }
+            }
+        }
+        if self.again.remove(&dir) {
+            self.read(dir, cx);
+        }
+        self.queue_flush(cx);
+    }
+
+    /// Reads that land together rebuild the rows once: a spawned task runs after the landings already queued.
+    fn queue_flush(&mut self, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.flush_queued, true) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let _ = this.update(cx, |this, cx| this.flush(cx));
+        })
+        .detach();
+    }
+
+    fn flush(&mut self, cx: &mut Context<Self>) {
+        self.flush_queued = false;
+        if self.expanding && !self.open_more(cx) && self.reading.is_empty() {
+            self.expanding = false;
+        }
+        self.rebuild();
+        self.read_shown(cx);
+        self.try_reveal(cx);
+        cx.notify();
     }
 
     fn read_status(&mut self, cx: &mut Context<Self>) {
@@ -228,15 +384,33 @@ impl FileTreePanel {
 
     /// Opens or closes folder `path`.
     pub fn toggle(&mut self, path: &str, cx: &mut Context<Self>) {
-        if !self.tree.open.remove(path) {
-            self.tree.open.insert(path.to_owned());
+        let now = cx.background_executor().now();
+        if self.active_mut().open.remove(path) {
+            self.expanded_all = false;
+        } else {
+            self.active_mut().open.insert(path.to_owned());
+            self.appeared.insert(path.to_owned(), now);
         }
-        self.rows = self.tree.rows();
+        self.rebuild();
         self.read_shown(cx);
         cx.notify();
     }
 
-    /// What a click (or Enter) on row `path` does: a folder toggles, a file or link opens in the preview.
+    /// The filter's query.
+    #[cfg(test)]
+    pub fn filter_query(&self) -> &str {
+        &self.filter.query
+    }
+
+    /// Whether Add to prompt has a composer to go to.
+    pub fn set_mention_ok(&mut self, ok: bool, cx: &mut Context<Self>) {
+        if self.mention_ok != ok {
+            self.mention_ok = ok;
+            cx.notify();
+        }
+    }
+
+    /// What a click (or Enter) on row `path` does: a folder toggles, a file or link opens beside the tree.
     pub fn activate(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(row) = self.rows.iter().find(|r| r.path == path).cloned() else {
             return;
@@ -245,128 +419,22 @@ impl FileTreePanel {
         match row.kind {
             RowKind::Dir { .. } => self.toggle(&row.path, cx),
             RowKind::File | RowKind::Link => {
+                #[cfg(test)]
                 cx.emit(OpenFile {
-                    root: self.root.clone(),
                     path: PathBuf::from(&row.path),
                 });
+                self.pending_open = Some(PathBuf::from(&row.path));
                 cx.notify();
             }
             RowKind::More(_) => {}
         }
     }
-
-    fn selected_ix(&self) -> Option<usize> {
-        let sel = self.selected.as_ref()?;
-        self.rows.iter().position(|r| &r.path == sel)
-    }
-
-    fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if let Some(row) = self.rows.get(ix) {
-            self.selected = Some(row.path.clone());
-            self.scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
-            cx.notify();
-        }
-    }
-
-    /// Moves by `step` rows, skipping note rows; from no selection, to the first row.
-    fn step(&mut self, step: isize, cx: &mut Context<Self>) {
-        let mut ix = match self.selected_ix() {
-            None => 0,
-            Some(ix) => ix
-                .saturating_add_signed(step)
-                .min(self.rows.len().saturating_sub(1)),
-        };
-        while self
-            .rows
-            .get(ix)
-            .is_some_and(|r| matches!(r.kind, RowKind::More(_)))
-        {
-            match ix.checked_add_signed(step) {
-                Some(next) if next < self.rows.len() => ix = next,
-                _ => return,
-            }
-        }
-        self.select(ix, cx);
-    }
-
-    fn expand(&mut self, _: &Expand, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(ix) = self.selected_ix() else { return };
-        match self.rows[ix].kind {
-            RowKind::Dir { open: false } => {
-                let path = self.rows[ix].path.clone();
-                self.toggle(&path, cx);
-            }
-            RowKind::Dir { open: true } => {
-                let depth = self.rows[ix].depth;
-                if self
-                    .rows
-                    .get(ix + 1)
-                    .is_some_and(|r| r.depth > depth && !matches!(r.kind, RowKind::More(_)))
-                {
-                    self.select(ix + 1, cx);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn collapse(&mut self, _: &Collapse, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(ix) = self.selected_ix() else { return };
-        let path = self.rows[ix].path.clone();
-        if self.rows[ix].kind == (RowKind::Dir { open: true }) {
-            self.toggle(&path, cx);
-            return;
-        }
-        let parent = tree_model::parent(&path);
-        if let Some(p) = self
-            .rows
-            .iter()
-            .position(|r| r.path == parent && !matches!(r.kind, RowKind::More(_)))
-        {
-            self.select(p, cx);
-        }
-    }
-
-    fn on_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let k = &e.keystroke;
-        let m = k.modifiers;
-        if m.control || m.alt || m.platform || m.function {
-            return;
-        }
-        let Some(ch) = k.key_char.as_deref().filter(|c| {
-            let mut cs = c.chars();
-            cs.next()
-                .is_some_and(|c| !c.is_whitespace() && !c.is_control())
-                && cs.next().is_none()
-        }) else {
-            return;
-        };
-        let now = cx.background_executor().now();
-        let fresh = self
-            .typed_at
-            .is_none_or(|at| now.saturating_duration_since(at) > TYPE_PAUSE);
-        if fresh {
-            self.typed.clear();
-        }
-        self.typed.push_str(ch);
-        self.typed_at = Some(now);
-        cx.stop_propagation();
-        if self.rows.is_empty() {
-            return;
-        }
-        // A longer prefix may still match the selected row; a new one looks past it.
-        let start = match self.selected_ix() {
-            Some(ix) if fresh => ix + 1,
-            Some(ix) => ix,
-            None => 0,
-        };
-        if let Some(ix) = tree_model::find(&self.rows, start % self.rows.len(), &self.typed) {
-            self.select(ix, cx);
-        }
-    }
 }
 
+#[cfg(test)]
 impl EventEmitter<OpenFile> for FileTreePanel {}
+impl EventEmitter<MentionFile> for FileTreePanel {}
+impl EventEmitter<super::preview::OpenInEditor> for FileTreePanel {}
 
 impl BasePanel for FileTreePanel {
     fn panel_name(&self) -> &'static str {
@@ -374,6 +442,10 @@ impl BasePanel for FileTreePanel {
     }
     fn zoomable(&self, _: &App) -> bool {
         false
+    }
+    /// Not while the preview beside the tree holds unsaved edits: the tab's Close asks first.
+    fn closable(&self, cx: &App) -> bool {
+        !self.preview.as_ref().is_some_and(|p| p.read(cx).is_dirty())
     }
 }
 
@@ -396,66 +468,5 @@ impl Panel for FileTreePanel {
 impl Focusable for FileTreePanel {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
-    }
-}
-
-impl Render for FileTreePanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _render = crate::debug_renders::count("FileTreePanel");
-        let theme = cx.theme();
-        let note = match (
-            &self.error,
-            self.rows.is_empty(),
-            self.tree.loaded.is_empty(),
-        ) {
-            (Some(e), _, _) => Some(e.clone()),
-            (None, true, true) => Some("Loading files…".into()),
-            (None, true, false) => Some("This folder is empty.".into()),
-            _ => None,
-        };
-        v_flex()
-            .id("file-tree")
-            .test_support()
-            .role(gpui::accesskit::Role::List)
-            .aria_label("Files")
-            .key_context(CONTEXT)
-            .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.step(1, cx)))
-            .on_action(cx.listener(|this, _: &SelectPrev, _, cx| this.step(-1, cx)))
-            .on_action(cx.listener(Self::expand))
-            .on_action(cx.listener(Self::collapse))
-            .on_action(cx.listener(|this, _: &Activate, _, cx| {
-                if let Some(path) = this.selected.clone() {
-                    this.activate(&path, cx);
-                }
-            }))
-            .on_key_down(cx.listener(Self::on_key))
-            .size_full()
-            .bg(theme.background)
-            .map(|el| match note {
-                Some(note) => el.child(
-                    div()
-                        .p_4()
-                        .text_size(ui::META)
-                        .text_color(if self.error.is_some() {
-                            theme.danger
-                        } else {
-                            theme.muted_foreground
-                        })
-                        .child(note),
-                ),
-                None => el.child(
-                    uniform_list(
-                        "file-tree-rows",
-                        self.rows.len(),
-                        cx.processor(|this, range, _, cx| this.render_rows(range, cx)),
-                    )
-                    .track_scroll(&self.scroll)
-                    .flex_1()
-                    .min_h_0()
-                    .px_1()
-                    .py_1(),
-                ),
-            })
     }
 }

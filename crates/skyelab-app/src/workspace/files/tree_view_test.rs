@@ -187,6 +187,8 @@ fn every_row_is_a_named_control_and_its_click_does_what_a_click_does(cx: &mut Te
     let rows: Vec<_> = snaps
         .iter()
         .filter(|s| s.role() == Some(gpui::accesskit::Role::Button))
+        // The header's buttons are buttons too; the rows are the rest.
+        .filter(|s| !matches!(s.label(), Some("Refresh files" | "Expand all folders")))
         .collect();
     let mut names: Vec<_> = rows.iter().filter_map(|s| s.label()).collect();
     names.sort();

@@ -1,0 +1,261 @@
+//! The Files tab's layout, as T3's Files surface: the tree alone, or a file opened from it on the left and the tree
+//! as a column on the right, a divider between them that resizes the column by drag or by Left/Right, Home/End.
+
+use super::super::preview::{ClosePreview, OpenInEditor, PreviewPanel};
+use super::{Activate, CONTEXT, FileTreePanel, ROW, SelectNext, SelectPrev};
+use crate::ui::{self, ActiveTheme as _, TestSupportExt as _, v_flex};
+use gpui::{
+    AppContext as _, Context, DragMoveEvent, IntoElement, Pixels, Render, Window, div, prelude::*,
+    px, uniform_list,
+};
+
+pub(super) const DEFAULT_W: Pixels = px(256.);
+const MIN_W: Pixels = px(160.);
+const MAX_W: Pixels = px(560.);
+/// The keyboard's step (T3's).
+const KEY_STEP: Pixels = px(16.);
+
+/// The divider being dragged.
+#[derive(Clone)]
+struct ExplorerDrag;
+
+/// What follows the mouse while the divider is dragged: nothing (the column itself moves).
+struct NoPreview;
+
+impl Render for NoPreview {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+impl FileTreePanel {
+    fn set_width(&mut self, w: Pixels, cx: &mut Context<Self>) {
+        let w = w.clamp(MIN_W, MAX_W);
+        if w != self.explorer_w {
+            self.explorer_w = w;
+            cx.notify();
+        }
+    }
+
+    /// Shows a file opened from the tree beside it (the preview is made here: it needs the window).
+    fn show_pending(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.pending_open.take() else {
+            return;
+        };
+        let root = self.root.clone();
+        let preview = match &self.preview {
+            Some(p) => p.clone(),
+            None => {
+                let p = cx.new(|cx| {
+                    let mut p = PreviewPanel::new(window, cx);
+                    p.in_files_tab = true;
+                    p
+                });
+                self._preview = vec![
+                    cx.subscribe(&p, |this, _, _: &ClosePreview, cx| {
+                        (this.preview, this._preview) = (None, Vec::new());
+                        cx.notify();
+                    }),
+                    cx.subscribe(&p, |_, _, e: &OpenInEditor, cx| {
+                        cx.emit(OpenInEditor {
+                            root: e.root.clone(),
+                            path: e.path.clone(),
+                        })
+                    }),
+                ];
+                self.preview = Some(p.clone());
+                p
+            }
+        };
+        preview.update(cx, |p, cx| p.show(root, path, None, window, cx));
+    }
+
+    /// The tab's Close while the preview beside the tree holds edits: asks Save / Discard / Cancel first.
+    fn close_panel(
+        &mut self,
+        a: &crate::ui::dock::ClosePanel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match &self.preview {
+            Some(p) if p.read(cx).is_dirty() => p.update(cx, |p, cx| p.close_panel(a, window, cx)),
+            _ => cx.propagate(),
+        }
+    }
+
+    fn divider(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = cx.theme();
+        let focused = self.divider_focus.is_focused(window);
+        div()
+            .id("file-tree-divider")
+            .test_support()
+            .role(gpui::accesskit::Role::Splitter)
+            .aria_label("Resize file explorer")
+            .track_focus(&self.divider_focus)
+            .flex_none()
+            .w(px(5.))
+            .h_full()
+            .flex()
+            .justify_center()
+            .cursor_col_resize()
+            .child(
+                div()
+                    .w(px(1.))
+                    .h_full()
+                    .bg(if focused { theme.ring } else { theme.border }),
+            )
+            .on_click(cx.listener(|this, _, window, cx| window.focus(&this.divider_focus, cx)))
+            .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
+                let k = &e.keystroke;
+                if k.modifiers.modified() {
+                    return;
+                }
+                // The column is on the right: Left widens it, as in T3.
+                let w = match k.key.as_str() {
+                    "left" => this.explorer_w + KEY_STEP,
+                    "right" => this.explorer_w - KEY_STEP,
+                    "home" => MIN_W,
+                    "end" => MAX_W,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                this.set_width(w, cx);
+            }))
+            .on_drag(ExplorerDrag, |_, _, _, cx| cx.new(|_| NoPreview))
+    }
+
+    /// A reveal's glide: from where the list is to the row, over `motion::SETTLE` (at once under Reduce Motion, or
+    /// when the list has never been drawn and has no height to aim with).
+    fn step_glide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(g) = self.glide.as_mut() else {
+            return;
+        };
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let view = handle.bounds().size.height;
+        if cx.reduce_motion() || view <= px(0.) {
+            self.scroll
+                .scroll_to_item(g.to, gpui::ScrollStrategy::Center);
+            self.glide = None;
+            return;
+        }
+        let content = ROW * self.rows.len() as f32 + px(8.);
+        let floor = -(content - view).max(px(0.));
+        let target = (-(ROW * g.to as f32 + px(4.) - (view - ROW) / 2.)).clamp(floor, px(0.));
+        let now = cx.background_executor().now();
+        let at = handle.offset();
+        let (from, start) = *g.from.get_or_insert((at.y.into(), now));
+        let t = (now.saturating_duration_since(start).as_secs_f32()
+            / ui::motion::SETTLE.as_secs_f32())
+        .min(1.);
+        let target: f32 = target.into();
+        let y = from + (target - from) * ui::motion::spring_ease(t);
+        handle.set_offset(gpui::point(at.x, px(y)));
+        if t < 1. {
+            window.request_animation_frame();
+        } else {
+            self.glide = None;
+        }
+    }
+}
+
+impl Render for FileTreePanel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _render = crate::debug_renders::count("FileTreePanel");
+        self.show_pending(window, cx);
+        self.step_glide(window, cx);
+        let now = cx.background_executor().now();
+        self.appeared
+            .retain(|_, at| now.saturating_duration_since(*at) < ui::motion::FADE_FAST * 3);
+        let header = self.render_header(window, cx);
+        let theme = cx.theme();
+        let filtering = !self.filter.query.is_empty();
+        let note = match (
+            &self.error,
+            self.rows.is_empty(),
+            self.tree.loaded.is_empty(),
+        ) {
+            (Some(e), _, _) => Some(e.clone()),
+            (None, true, _) if filtering && self.filter.tree.is_some() => {
+                Some("No matching files.".into())
+            }
+            (None, true, true) => Some("Loading files…".into()),
+            (None, true, false) if !filtering => Some("This folder is empty.".into()),
+            _ => None,
+        };
+        let body = v_flex()
+            .id("file-tree")
+            .test_support()
+            .role(gpui::accesskit::Role::List)
+            .aria_label("Files")
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.step(1, cx)))
+            .on_action(cx.listener(|this, _: &SelectPrev, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(Self::expand))
+            .on_action(cx.listener(Self::collapse))
+            .on_action(cx.listener(|this, _: &Activate, _, cx| {
+                if let Some(path) = this.selected.clone() {
+                    this.activate(&path, cx);
+                }
+            }))
+            .on_action(cx.listener(Self::open_selected_menu))
+            .on_key_down(cx.listener(Self::on_key))
+            .flex_1()
+            .min_h_0()
+            .map(|el| match note {
+                Some(note) => el.child(
+                    div()
+                        .id("file-tree-note")
+                        .test_support()
+                        .role(gpui::accesskit::Role::Status)
+                        .aria_label(note.clone())
+                        .p_4()
+                        .text_size(ui::META)
+                        .text_color(if self.error.is_some() {
+                            theme.danger
+                        } else {
+                            theme.muted_foreground
+                        })
+                        .child(note),
+                ),
+                None => el.child(
+                    uniform_list(
+                        "file-tree-rows",
+                        self.rows.len(),
+                        cx.processor(|this, range, _, cx| this.render_rows(range, cx)),
+                    )
+                    .track_scroll(&self.scroll)
+                    .flex_1()
+                    .min_h_0()
+                    .px_1()
+                    .py_1(),
+                ),
+            })
+            .children(self.render_menu());
+        let column = v_flex()
+            .h_full()
+            .min_w_0()
+            .map(|el| match self.preview.is_some() {
+                true => el.flex_none().w(self.explorer_w),
+                false => el.flex_1(),
+            })
+            .child(header)
+            .child(body);
+        gpui::div()
+            .id("file-tree-tab")
+            .on_action(cx.listener(Self::close_panel))
+            .on_drag_move::<ExplorerDrag>(cx.listener(
+                |this, e: &DragMoveEvent<ExplorerDrag>, _, cx| {
+                    this.set_width(e.bounds.right() - e.event.position.x, cx);
+                },
+            ))
+            .flex()
+            .size_full()
+            .bg(theme.background)
+            .when_some(self.preview.clone(), |el, p| {
+                el.child(div().flex_1().min_w_0().h_full().child(p))
+                    .child(self.divider(window, cx))
+            })
+            .child(column)
+    }
+}

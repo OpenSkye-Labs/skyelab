@@ -54,8 +54,8 @@ fn dropping_a_row_on_the_composer_mentions_it(cx: &mut gpui::TestAppContext) {
         .center();
     let to = snaps
         .iter()
-        .find(|s| s.label() == Some("Composer"))
-        .expect("the composer")
+        .find(|s| s.label() == Some("Message prompt"))
+        .expect("the composer's prompt")
         .bounds()
         .center();
 

@@ -55,9 +55,9 @@ fn a_previewed_file_is_revealed_in_the_files_tab(cx: &mut gpui::TestAppContext) 
     });
 
     // A filter that hides it is cleared.
-    t.update(cx, |t, cx| t.set_filter("d00", cx));
+    t.update(cx, |t, cx| t.set_filter("README", cx));
     wait_until(cx, "filtered", |cx| {
-        t.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "d000"))
+        t.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "README.md"))
     });
     preview(&ws, &f.project, "zz/deep/a.rs", cx);
     wait_until(cx, "REVEAL_SELECT: the row selected", |cx| {

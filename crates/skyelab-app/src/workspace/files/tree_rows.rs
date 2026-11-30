@@ -1,4 +1,5 @@
-//! The Files tree's rows: chevron, icon, name and git mark, each row a named button.
+//! The Files tree's rows: chevron, icon, name and git mark, each row a named button that opens a menu on a right
+//! press and drags into the composer. Rows a folder's opening adds fade in once.
 
 use super::tree_model::{Mark, RowKind};
 use super::{FileTreePanel, INDENT, ROW};
@@ -16,19 +17,30 @@ impl FileTreePanel {
         cx: &mut Context<Self>,
     ) -> Vec<gpui::AnyElement> {
         let theme = cx.theme();
+        let now = cx.background_executor().now();
+        let filtering = self.filter.tree.is_some();
         range
             .filter_map(|ix| self.rows.get(ix).map(|r| (ix, r)))
             .map(|(ix, row)| {
                 let pad = px(8. + INDENT * row.depth as f32);
                 if let RowKind::More(n) = row.kind {
+                    let text = if filtering {
+                        "More matches. Refine the filter.".to_owned()
+                    } else {
+                        format!("Showing the first {n}")
+                    };
                     return div()
+                        .id(("file-tree-more", ix))
+                        .test_support()
+                        .role(gpui::accesskit::Role::Status)
+                        .aria_label(text.clone())
                         .h(ROW)
                         .pl(pad + px(16.))
                         .flex()
                         .items_center()
                         .text_size(ui::META)
                         .text_color(theme.muted_foreground)
-                        .child(format!("Showing the first {n}"))
+                        .child(text)
                         .into_any_element();
                 }
                 let mark = self.marks.file(&row.path);
@@ -57,7 +69,17 @@ impl FileTreePanel {
                     _ => (None, super::super::file_icons::file_icon(&row.name)),
                 };
                 let path = row.path.clone();
-                h_flex()
+                let (menu_path, a11y_path) = (row.path.clone(), row.path.clone());
+                let drag = super::DraggedFile {
+                    root: self.root.clone(),
+                    path: row.path.clone(),
+                };
+                let tree = cx.entity().downgrade();
+                let since = self
+                    .appeared
+                    .get(super::super::tree_model::parent(&row.path))
+                    .copied();
+                let el = h_flex()
                     .id(("file-tree-row", ix))
                     .test_support()
                     .role(gpui::accesskit::Role::Button)
@@ -83,6 +105,23 @@ impl FileTreePanel {
                         window.focus(&this.focus, cx);
                         this.activate(&path, cx);
                     }))
+                    .on_mouse_down(
+                        gpui::MouseButton::Right,
+                        cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
+                            window.focus(&this.focus, cx);
+                            this.open_row_menu(&menu_path, e.position, window, cx);
+                        }),
+                    )
+                    .on_a11y_action(
+                        gpui::accesskit::Action::ShowContextMenu,
+                        move |_, window, cx| {
+                            let _ = tree.update(cx, |t, cx| {
+                                t.selected = Some(a11y_path.clone());
+                                t.open_selected_menu(&super::OpenRowMenu, window, cx);
+                            });
+                        },
+                    )
+                    .on_drag(drag, |d, _, _, cx| super::menu::drag_chip(d, cx))
                     .child(div().w(px(12.)).flex_none().children(
                         chevron.map(|c| Icon::new(c).size_3().text_color(theme.muted_foreground)),
                     ))
@@ -120,7 +159,20 @@ impl FileTreePanel {
                                 .bg(theme.info.opacity(0.75)),
                         )
                     })
-                    .into_any_element()
+                    .into_any_element();
+                // Rows a folder's opening added settle in (Reduce Motion: GPUI draws the end state).
+                match since {
+                    Some(at) if now.saturating_duration_since(at) < ui::motion::FADE_FAST * 3 => {
+                        let key = at.saturating_duration_since(self.born).as_nanos();
+                        ui::motion::appear_row(
+                            el,
+                            gpui::ElementId::Name(
+                                format!("file-tree-appear-{}-{key}", row.path).into(),
+                            ),
+                        )
+                    }
+                    _ => el,
+                }
             })
             .collect()
     }

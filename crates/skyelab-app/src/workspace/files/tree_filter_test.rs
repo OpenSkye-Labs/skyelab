@@ -78,11 +78,11 @@ fn typing_narrows_the_tree_off_the_ui_thread_and_clearing_restores_it(cx: &mut T
         reads,
         "FILTER_LISTED: the filter read no folder"
     );
-    let matcher = tree_model::filter_thread().expect("NO_MATCH: filter_paths never ran");
-    assert_ne!(
-        matcher,
-        std::thread::current().id(),
-        "UI_THREAD: the match ran on the test's main thread"
+    // GPUI's test scheduler runs background tasks on this same thread, so ask it which kind of task matched.
+    assert_eq!(
+        super::tree::filter_ran_on_main(),
+        Some(false),
+        "UI_THREAD: the match ran as a UI-thread task (or never)"
     );
 
     o.tree.update(cx, |t, cx| t.set_filter("", cx));
@@ -123,7 +123,12 @@ fn too_many_matches_are_cut_and_none_says_so(cx: &mut TestAppContext) {
     let rows = o.tree.read_with(cx, |t, _| t.rows.clone());
     let files = rows.iter().filter(|r| r.kind == RowKind::File).count();
     assert_eq!(files, super::tree::MAX_ENTRIES, "FILTER_CAP");
-    o.tree.update(cx, |_, cx| cx.notify());
+    // The note is the last row: draw it.
+    o.tree.update(cx, |t, cx| {
+        t.scroll
+            .scroll_to_item(t.rows.len() - 1, gpui::ScrollStrategy::Top);
+        cx.notify()
+    });
     cx.run_until_parked();
     let texts = notes(cx);
     assert!(

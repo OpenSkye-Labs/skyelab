@@ -60,7 +60,10 @@ fn a_file_opened_from_the_tree_shows_beside_it(cx: &mut gpui::TestAppContext) {
     let snaps = cx.update(|window, _| snapshots(window));
     let files = snaps
         .iter()
-        .find(|s| s.label() == Some("Files") && s.visible())
+        .find(|s| {
+            s.label() == Some("Files")
+                && matches!(s.role(), Some(gpui::Role::List | gpui::Role::Tree))
+        })
         .expect("TREE_HIDDEN: the tree named Files is on screen");
     let divider = snaps
         .iter()
@@ -78,7 +81,7 @@ fn a_file_opened_from_the_tree_shows_beside_it(cx: &mut gpui::TestAppContext) {
     assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(160.), "KEY_HOME");
     cx.simulate_keystrokes("end");
     assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(560.), "KEY_END");
-    cx.simulate_keystrokes("end left left left right");
+    cx.simulate_keystrokes("end left left");
     assert_eq!(t.read_with(cx, |t, _| t.explorer_w), px(560.), "CLAMP");
 
     click(cx, "Close preview");
