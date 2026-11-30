@@ -60,7 +60,9 @@ fn no_two_settings_controls_share_a_name(cx: &mut TestAppContext) {
         }
         for s in snaps {
             if let (Some(role), Some(label)) = (s.role(), s.label()) {
-                *seen.entry((format!("{role:?}"), label.to_owned())).or_default() += 1;
+                *seen
+                    .entry((format!("{role:?}"), label.to_owned()))
+                    .or_default() += 1;
             }
         }
         dupes.extend(
@@ -69,5 +71,9 @@ fn no_two_settings_controls_share_a_name(cx: &mut TestAppContext) {
                 .map(|((role, label), n)| format!("{section:?}: {n}× {role} {label:?}")),
         );
     }
-    assert!(dupes.is_empty(), "controls sharing a name:\n{}", dupes.join("\n"));
+    assert!(
+        dupes.is_empty(),
+        "controls sharing a name:\n{}",
+        dupes.join("\n")
+    );
 }

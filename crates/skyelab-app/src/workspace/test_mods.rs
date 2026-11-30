@@ -500,3 +500,5 @@ mod approval_command_cap_test;
 
 #[cfg(all(test, unix))]
 mod a11y_gaps_thread_test;
+#[cfg(all(test, unix))]
+mod terminal_close_name_test;
