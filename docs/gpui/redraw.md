@@ -18,6 +18,12 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   click handlers from a `WeakEntity` (see `thread_details::On`).
 - Per-frame work is per visible row. Borrow items, don't clone them. Cache what's derived from text (linkified
   markdown) in element state (`window.use_keyed_state`), keyed by the element's id.
+- Measuring many lines (a whole file's widths) never goes through `window.text_system()`: its `shape_line` and
+  `layout_line` keep every layout in the window's frame cache, so a load that shapes 30,000 lines leaves 30,000
+  layouts for the next frame (the first scroll) to drop, and a reused (cached) view copies their keys forward each
+  frame. Shape with a `gpui::WindowTextSystem::new(cx.text_system().clone())` of your own, dropped after the measure
+  (`code_element::Widths`, #73: a 1 MB CJK file's scroll went from 15x the 10 KB time to 1.5x). Rows in view still
+  shape through the window: those layouts are what it paints.
 - Something slow to derive that a frame needs (a drawn diagram) is a `gpui::Asset` read with `window.use_asset`: it
   starts once per source, is cached for the session and redraws the view when it lands. A render that must be
   capped in time runs on its own thread, raced against a `background_executor().timer`, so a runaway never holds a

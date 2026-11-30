@@ -35,12 +35,12 @@ priority = 50
 filter = "binary_id(skyelab-git::watch) | test(/folder_watch/)"
 test-group = "fs-watch"
 
-# The code editor's growth check (a 1 MB file's times against a 10 KB file's, best of 10, alternating): a ratio holds
+# The code editor's growth checks, ASCII and wide text (a 1 MB file's times against a 10 KB file's, best of 10, alternating): a ratio holds
 # on a loaded machine, but other test binaries beside it can slow one size's runs more than the other's (the races
 # against gpui-component's editor it replaced failed the gate that way on a merged main that passed alone, and lost
 # 2x in CI when added tests moved the schedule). So it runs alone: no other test beside it, whatever the schedule.
 [[profile.default.overrides]]
-filter = "test(/code_editor_real_text_test::keystrokes_and_scrolls_do_not_grow_with_the_file/)"
+filter = "test(/code_editor_(real_text|cjk_speed)_test::(wide_)?keystrokes_and_scrolls_do_not_grow_with_the_file/)"
 retries = 2
 threads-required = "num-test-threads"
 
