@@ -1,12 +1,15 @@
 //! macOS: GPUI's windows don't answer an Accessibility hit test (`AXUIElementCopyElementAtPosition`, what VoiceOver
 //! and agent-desktop ask for the element under a point) with their content: every point gives the window itself.
 //! [`forward_hit_tests`] gives GPUI's window classes an `accessibilityHitTest:` that asks the window's content view,
-//! where GPUI's tree answers. Off macOS it does nothing.
+//! where GPUI's tree answers. The focused element (`AXFocusedUIElement`) has the same gap: AppKit answers with the
+//! window, so a client never sees which control has keyboard focus (#125); the window's `accessibilityFocusedUIElement`
+//! asks the content view too, falling back to AppKit's answer when the view has none. Off macOS it does nothing.
 #![allow(unsafe_code)]
 
 use raw_window_handle::HasWindowHandle;
 
-/// Makes `window`'s GPUI window class forward Accessibility hit tests to the window's content view.
+/// Makes `window`'s GPUI window class forward Accessibility hit tests and the focused-element query to the window's
+/// content view.
 ///
 /// True when this call added the method. False, touching nothing, when: not on macOS, not on the main thread, the
 /// handle isn't an AppKit one (GPUI's test windows), the window is no GPUI window (`GPUIWindow` / `GPUIPanel` by
@@ -28,7 +31,7 @@ pub fn forward_hit_tests(window: &impl HasWindowHandle) -> bool {
 mod macos {
     use objc2::ffi::class_addMethod;
     use objc2::runtime::{AnyClass, AnyObject, MethodImplementation, NSObjectProtocol, Sel};
-    use objc2::{MainThreadMarker, msg_send, sel};
+    use objc2::{ClassType, MainThreadMarker, msg_send, sel};
     use objc2_app_kit::{NSView, NSWindow};
     use objc2_foundation::NSPoint;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -40,6 +43,8 @@ mod macos {
 
     /// `accessibilityHitTest:`'s type: an object returned, the receiver, the selector, an `NSPoint` (64-bit only).
     pub(crate) const HIT_TEST_TYPES: &CStr = c"@@:{CGPoint=dd}";
+    /// `accessibilityFocusedUIElement`'s type: an object returned, the receiver, the selector.
+    pub(crate) const FOCUSED_TYPES: &CStr = c"@@:";
 
     pub(super) fn forward(window: &impl HasWindowHandle) -> Option<bool> {
         let _main = MainThreadMarker::new()?;
@@ -66,7 +71,35 @@ mod macos {
                 HIT_TEST_TYPES.as_ptr(),
             )
         };
+        let focused = focused as extern "C" fn(_, _) -> _;
+        // SAFETY: as above, with `FOCUSED_TYPES` naming `focused`'s signature (checked by the same unit test).
+        unsafe {
+            class_addMethod(
+                (class as *const AnyClass).cast_mut(),
+                sel!(accessibilityFocusedUIElement),
+                focused.__imp(),
+                FOCUSED_TYPES.as_ptr(),
+            )
+        };
         Some(added.as_bool())
+    }
+
+    /// The content view's focused element (GPUI's focused node), else what AppKit's NSWindow answers.
+    extern "C" fn focused(this: &NSWindow, _cmd: Sel) -> *mut AnyObject {
+        let from_view: *mut AnyObject = this.contentView().map_or(null_mut(), |view| {
+            // SAFETY: `accessibilityFocusedUIElement` takes nothing and returns an autoreleased object or nil (+0).
+            unsafe { msg_send![&*view, accessibilityFocusedUIElement] }
+        });
+        if !from_view.is_null() {
+            return from_view;
+        }
+        // SAFETY: NSWindow implements the method; `this` is an NSWindow subclass instance, and the answer is +0.
+        unsafe {
+            msg_send![
+                super(this, NSWindow::class()),
+                accessibilityFocusedUIElement
+            ]
+        }
     }
 
     /// AppKit calls this on the main thread: the content view's answer, or nil without a content view. `extern "C"`:
@@ -95,6 +128,13 @@ mod macos {
                 <(NSPoint,) as EncodeArguments>::ENCODINGS[0],
             );
             assert_eq!(super::HIT_TEST_TYPES.to_str().expect("ascii"), expected);
+            let focused = format!(
+                "{}{}{}",
+                <*mut AnyObject as EncodeReturn>::ENCODING_RETURN,
+                <*mut AnyObject>::ENCODING,
+                Sel::ENCODING,
+            );
+            assert_eq!(super::FOCUSED_TYPES.to_str().expect("ascii"), focused);
         }
     }
 }

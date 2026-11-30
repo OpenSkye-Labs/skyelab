@@ -1,6 +1,6 @@
 [package]
 name = "skyelab-ax-sys"
-description = "macOS: sends Accessibility hit tests on a GPUI window to its content view, so a screen reader or an AX client finds the element under a point."
+description = "macOS: sends Accessibility hit tests and the focused-element query on a GPUI window to its content view, so a screen reader or an AX client finds the element under a point and the one with focus."
 edition.workspace = true
 rust-version.workspace = true
 version.workspace = true
