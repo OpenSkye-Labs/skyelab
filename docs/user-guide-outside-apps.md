@@ -19,8 +19,8 @@ threads, send to them, read and wait on them, and stop them, through SkyeLab's M
    app's token in its own private data folder.
 4. Start the app. When it first connects, SkyeLab asks **Allow Claude Code to use SkyeLab?**, naming the app, what it
    says it is, and the account. **Allow** works after a second (so a stray keystroke can't approve). Until you allow
-   it, every call the app makes answers that it is waiting for you. Closing the dialog leaves it waiting; allow it
-   later in Settings → Connected apps.
+   it, every call the app makes answers that it is waiting for you. If the Connect dialog is still open, this question
+   takes its place. Closing the dialog leaves it waiting; allow it later in Settings → Connected apps.
 
 Only allow an app you just connected yourself. An app SkyeLab didn't make a connection for can't ask at all.
 
@@ -41,7 +41,8 @@ Only allow an app you just connected yourself. An app SkyeLab didn't make a conn
 
 ## Revoke
 
-**Settings → Connected apps** lists each app with its account and Allowed or Waiting. **Revoke** (or **Deny** for a
+**Settings → Connected apps** lists each app with its account and **Not connected yet** (made, never called),
+**Waiting** (it called and waits for you) or **Allowed**. **Revoke** (or **Deny** for a
 waiting one) removes it at once: its open connection is cut, calls already queued do nothing, and its token is
 deleted. The app's next call says it was revoked. Removing an account also removes its apps.
 
@@ -65,6 +66,8 @@ skyelab thread list --json                        # the threads you started, as 
 skyelab thread stop 12
 ```
 
+- `skyelab --help` (or `-h`, or `skyelab help`) prints the commands; `skyelab thread start --help` (or
+  `skyelab help thread start`) prints one. Help never reaches SkyeLab, running or not.
 - **Which account:** `--account <id>` picks that account's CLI connection. Without it, the folder you are in decides
   (its bound account's connection); in an unbound folder the CLI uses your only CLI connection, and asks for
   `--account` when there are several.
