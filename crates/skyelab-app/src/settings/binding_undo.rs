@@ -42,15 +42,26 @@ impl Settings {
         };
         let name = folder_name(&binding.path);
         let view = cx.entity().downgrade();
-        let toast = ui::toast::Toast::new(format!("Removed binding for {name}")).action(
-            "Undo",
-            move |window, cx| {
+        // Undo applies while this page is open, the folder is still unbound and its account still exists (#67).
+        let live = {
+            let (view, path, account) =
+                (view.clone(), binding.path.clone(), binding.account.clone());
+            move |cx: &gpui::App| {
+                view.upgrade().is_some_and(|v| {
+                    let c = &v.read(cx).config;
+                    !c.bindings.iter().any(|b| b.path == path)
+                        && c.accounts.iter().any(|a| a.id == account)
+                })
+            }
+        };
+        let toast = ui::toast::Toast::new(format!("Removed binding for {name}"))
+            .action("Undo", move |window, cx| {
                 let binding = binding.clone();
                 let _ = view.update(cx, |this, cx| {
                     this.apply(|c| c.restore_binding(at, binding), window, cx);
                 });
-            },
-        );
+            })
+            .live_while(live);
         ui::toast::push(window, toast, cx);
     }
 }

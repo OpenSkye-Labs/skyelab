@@ -1,7 +1,8 @@
 //! Toasts, after Rex: a toast fades in where it lands over [`motion::FADE`] (ease-out quad, no slide) and leaves at
 //! once. gpui-component's notifications slide 96 px over 400 ms with fixed timings, so SkyeLab keeps its own layer;
-//! clippy bans theirs. The stack sits top right under the header, as in T3, newest on top; a toast hides after
-//! [`AUTOHIDE`] unless it has an action or the pointer is on it. [`push_system`] is the OS notification for a window
+//! clippy bans theirs. The stack sits top right under the header, as in T3, newest on top. A toast hides after
+//! [`AUTOHIDE`], or [`ACTION_LIFETIME`] when it has an action, counted only while its window is in front (T3's
+//! visible time) and held while the pointer is on it; [`Toast::live_while`] closes it sooner. [`push_system`] is the OS notification for a window
 //! that isn't in front (no in-app toast).
 
 use super::{Button, HEADER_H, META, RADIUS_LG, SkyeIcon, icon_button, motion};
@@ -20,6 +21,10 @@ use std::time::Duration;
 
 /// How long a toast without an action stays (gpui-component's was 5 s too).
 pub const AUTOHIDE: Duration = Duration::from_secs(5);
+/// How long a toast with an action (Undo, Restart) stays: T3's git action toasts' visible time.
+pub const ACTION_LIFETIME: Duration = Duration::from_secs(10);
+/// How often a shown toast checks its clock, the pointer and [`Toast::live_while`].
+const TICK: Duration = Duration::from_millis(250);
 /// T3's toast width (`max-w-90`).
 const WIDTH: f32 = 360.;
 /// The most toasts shown at once; an older one goes when a newer one would pass it.
@@ -27,6 +32,8 @@ const MAX: usize = 5;
 
 /// A toast's click, action or close handler.
 pub type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
+/// Whether a toast's action still applies.
+type Live = Rc<dyn Fn(&App) -> bool>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -47,6 +54,7 @@ pub struct Toast {
     on_click: Option<Handler>,
     key: Option<SharedString>,
     autohide: bool,
+    live: Option<Live>,
 }
 
 impl Toast {
@@ -59,6 +67,7 @@ impl Toast {
             on_click: None,
             key: None,
             autohide: true,
+            live: None,
         }
     }
     pub fn info(message: impl Into<SharedString>) -> Self {
@@ -81,21 +90,24 @@ impl Toast {
         self.title = Some(title.into());
         self
     }
-    /// A button (Undo, Restart) that runs `f` and closes the toast. A toast with one stays until it is used or closed,
-    /// unless [`Toast::autohide`] turns hiding back on.
+    /// A button (Undo, Restart) that runs `f` and closes the toast. A toast with one stays [`ACTION_LIFETIME`].
     pub fn action(
         mut self,
         label: impl Into<SharedString>,
         f: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
         self.action = Some((label.into(), Rc::new(f)));
-        self.autohide = false;
         self
     }
-    /// Whether it hides after [`AUTOHIDE`]: on by default, off once it has an action (call this after `action`
-    /// to keep it on, as Undo does).
+    /// Whether it hides after its lifetime (on by default); off, it stays until closed or no longer live.
     pub fn autohide(mut self, autohide: bool) -> Self {
         self.autohide = autohide;
+        self
+    }
+    /// Closes the toast once `f` says its action no longer applies (an Undo whose change was overtaken), checked
+    /// every [`TICK`].
+    pub fn live_while(mut self, f: impl Fn(&App) -> bool + 'static) -> Self {
+        self.live = Some(Rc::new(f));
         self
     }
     /// A click anywhere on the toast runs `f` and closes it.
@@ -125,7 +137,7 @@ pub struct ToastList {
 }
 
 impl ToastList {
-    fn push(&mut self, toast: Toast, cx: &mut Context<Self>) {
+    fn push(&mut self, toast: Toast, window: AnyWindowHandle, cx: &mut Context<Self>) {
         let at = toast.key.as_ref().and_then(|k| {
             self.shown
                 .iter()
@@ -139,17 +151,39 @@ impl ToastList {
                 self.next
             }
         };
-        let hide = toast.autohide.then(|| {
+        let lifetime = toast.autohide.then_some(if toast.action.is_some() {
+            ACTION_LIFETIME
+        } else {
+            AUTOHIDE
+        });
+        let live = toast.live.clone();
+        let hide = (lifetime.is_some() || live.is_some()).then(|| {
             cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(AUTOHIDE).await;
-                // The pointer is on it: wait until it leaves.
-                while this
-                    .update(cx, |l, _| l.hovered == Some(id))
-                    .unwrap_or(false)
-                {
-                    cx.background_executor().timer(Duration::from_secs(1)).await;
+                let mut seen = Duration::ZERO;
+                let mut last = cx.background_executor().now();
+                loop {
+                    cx.background_executor().timer(TICK).await;
+                    // By the clock, not by ticks: a wakeup can come late (a busy frame, a test's clock jump).
+                    let now = cx.background_executor().now();
+                    // The app's key window (gpui's test windows never say `is_window_active`). The time since the
+                    // last tick counts only if it is in front now: one tick of slack either way.
+                    if cx.update(|cx| cx.active_window() == Some(window)) {
+                        seen += now - last;
+                    }
+                    last = now;
+                    let Ok(go) = this.update(cx, |l, cx| {
+                        let stale = live.as_ref().is_some_and(|f| !f(cx));
+                        // The pointer on it holds it past its time, never past a stale action.
+                        let over = lifetime.is_some_and(|t| seen >= t) && l.hovered != Some(id);
+                        stale || over
+                    }) else {
+                        return;
+                    };
+                    if go {
+                        let _ = this.update(cx, |l, cx| l.dismiss(id, cx));
+                        return;
+                    }
                 }
-                let _ = this.update(cx, |l, cx| l.dismiss(id, cx));
             })
         });
         self.shown.push(Shown {
@@ -173,11 +207,8 @@ impl ToastList {
 }
 
 impl Render for ToastList {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let list = cx.entity().downgrade();
-        let max_w = (window.viewport_size().width - px(32.))
-            .max(px(200.))
-            .min(px(WIDTH));
         let dark = cx.theme().is_dark();
         v_flex().gap_2().children(self.shown.iter().rev().map(|s| {
             let id = s.id;
@@ -189,7 +220,7 @@ impl Render for ToastList {
             };
             let on_click = s.toast.on_click.clone();
             let hover = list.clone();
-            card_sized(id, &s.toast, max_w, close.clone(), cx)
+            card_sized(id, &s.toast, None, close.clone(), cx)
                 .on_hover(move |on, _, cx| {
                     let _ = hover.update(cx, |l, _| {
                         if *on {
@@ -233,13 +264,14 @@ fn tint(kind: Kind, cx: &App) -> Option<(SkyeIcon, Hsla)> {
 /// The toast's card: the kind's icon, title and message, the action, and a close button. `close` removes it; the
 /// gallery passes a no-op.
 pub fn card(id: u64, toast: &Toast, close: Handler, cx: &App) -> gpui::Stateful<gpui::Div> {
-    card_sized(id, toast, px(WIDTH), close, cx)
+    card_sized(id, toast, Some(px(WIDTH)), close, cx)
 }
 
 fn card_sized(
     id: u64,
     toast: &Toast,
-    width: Pixels,
+    // `None`: the layer's width.
+    width: Option<Pixels>,
     close: Handler,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
@@ -265,7 +297,10 @@ fn card_sized(
         .debug_selector(move || format!("toast-{id}"))
         .group(group.clone())
         .occlude()
-        .w(width)
+        .map(|el| match width {
+            Some(w) => el.w(w),
+            None => el.w_full(),
+        })
         .items_start()
         .gap_2p5()
         .pl_4()
@@ -357,11 +392,18 @@ pub fn push(window: &mut Window, toast: Toast, cx: &mut App) {
             list
         }
     };
-    list.update(cx, |l, cx| l.push(toast, cx));
+    let handle = window.window_handle();
+    list.update(cx, |l, cx| l.push(toast, handle, cx));
 }
 
 /// The window's toast stack, for its root view to draw last. `None` until the window's first toast.
 pub fn layer(window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
+    layer_at(window, px(0.), cx)
+}
+
+/// [`layer`], with the stack's right edge `right` in from the window's (16 px more): the workspace keeps it off its
+/// right dock and the details card, whose controls it would cover.
+pub fn layer_at(window: &Window, right: Pixels, cx: &App) -> Option<impl IntoElement + use<>> {
     let list = cx
         .try_global::<Layers>()?
         .0
@@ -373,7 +415,10 @@ pub fn layer(window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
             div()
                 .absolute()
                 .top(HEADER_H + px(16.))
-                .right(px(16.))
+                .right(right + px(16.))
+                .w((window.viewport_size().width - right - px(32.))
+                    .max(px(200.))
+                    .min(px(WIDTH)))
                 .child(list),
         )
         .with_priority(100),

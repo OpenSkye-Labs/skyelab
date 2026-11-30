@@ -22,6 +22,8 @@ fn host(cx: &mut TestAppContext) -> &mut VisualTestContext {
         cx.set_reduce_motion(false);
     });
     let (_, cx) = cx.add_window_view(|_, _| Host);
+    // In front, as a window the user is looking at: a toast's time counts only then.
+    cx.update(|window, _| window.activate_window());
     cx
 }
 
@@ -84,22 +86,22 @@ fn reduce_motion_shows_it_at_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn autohides_unless_it_has_an_action(cx: &mut TestAppContext) {
+fn an_action_toast_hides_later_than_a_plain_one(cx: &mut TestAppContext) {
     let cx = host(cx);
     push(cx, Toast::new("plain"));
     push(cx, Toast::new("restart").action("Restart", |_, _| {}));
-    push(
-        cx,
-        Toast::new("undo").action("Undo", |_, _| {}).autohide(true),
-    );
-    assert_eq!(shown(cx), ["plain", "restart", "undo"]);
+    push(cx, Toast::new("sticky").autohide(false));
+    assert_eq!(shown(cx), ["plain", "restart", "sticky"]);
     cx.executor()
-        .advance_clock(AUTOHIDE - Duration::from_millis(100));
+        .advance_clock(AUTOHIDE - Duration::from_millis(300));
     cx.run_until_parked();
     assert_eq!(shown(cx).len(), 3, "still up just before the timeout");
-    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.executor().advance_clock(Duration::from_millis(600));
     cx.run_until_parked();
-    assert_eq!(shown(cx), ["restart"]);
+    assert_eq!(shown(cx), ["restart", "sticky"]);
+    cx.executor().advance_clock(toast::ACTION_LIFETIME);
+    cx.run_until_parked();
+    assert_eq!(shown(cx), ["sticky"], "an action toast goes too; one with autohide off stays");
 }
 
 #[gpui::test]

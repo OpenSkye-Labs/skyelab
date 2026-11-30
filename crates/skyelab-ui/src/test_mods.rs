@@ -316,3 +316,5 @@ mod code_editor_settled_test;
 mod code_editor_bounce_test;
 #[cfg(all(test, target_os = "macos"))]
 mod code_editor_cjk_speed_test;
+#[cfg(test)]
+mod toast_lifetime_test;
