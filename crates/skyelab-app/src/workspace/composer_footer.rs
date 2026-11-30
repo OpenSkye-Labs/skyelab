@@ -20,7 +20,8 @@ pub(in crate::workspace) fn machine_chip(
         .id("composer-machine")
         .role(gpui::accesskit::Role::Button)
         .aria_label(format!("Switch machine ({name})"))
-        .flex_shrink_0()
+        // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
+        .min_w_0()
         .gap_1p5()
         .px_1p5()
         .py_0p5()
@@ -37,9 +38,9 @@ pub(in crate::workspace) fn machine_chip(
                 cx,
             )
         })
-        .child(Icon::new(icon).size_3())
-        .child(name)
-        .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3())
+        .child(Icon::new(icon).size_3().flex_shrink_0())
+        .child(div().min_w_0().truncate().child(name))
+        .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
 impl ThreadView {
@@ -128,12 +129,14 @@ impl ThreadView {
         let divider = |i: usize| {
             div()
                 .debug_selector(move || format!("footer-divider-{i}-{view}"))
+                .flex_shrink_0()
                 .w(px(1.))
                 .h(px(14.))
                 .bg(theme.border)
         };
         // Tests find each item by its place and this view (a thread and its side chat each draw a footer).
         let tag = |i: usize, el: AnyElement| {
+            // The machine and the checkout truncate inside their slots; the account's slot never shrinks.
             div()
                 .debug_selector(move || format!("footer-item-{i}-{view}"))
                 .min_w_0()
@@ -194,17 +197,24 @@ impl ThreadView {
                     .children(footer.machine.clone().map(|m| {
                         tag(
                             0,
-                            machine_chip(m, SkyeIcon::Monitor, theme.accent).into_any_element(),
+                            machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                                .debug_selector(move || format!("footer-machine-{view}"))
+                                .into_any_element(),
                         )
                     }))
                     .children(footer.machine.as_ref().map(|_| divider(0)))
-                    .child(tag(
-                        1,
-                        div()
-                            .id("provider-badge")
-                            .child(self.account_badge())
-                            .into_any_element(),
-                    ))
+                    // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
+                    .child(
+                        tag(
+                            1,
+                            div()
+                                .id("provider-badge")
+                                .debug_selector(move || format!("footer-account-{view}"))
+                                .child(self.account_badge())
+                                .into_any_element(),
+                        )
+                        .flex_shrink_0(),
+                    )
                     .child(divider(1))
                     .child(tag(2, checkout)),
             )

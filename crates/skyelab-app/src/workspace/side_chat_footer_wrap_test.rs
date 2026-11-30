@@ -43,6 +43,31 @@ fn a_wrapped_side_chat_footer_leaves_no_divider_dangling(cx: &mut gpui::TestAppC
         .collect::<std::collections::BTreeSet<_>>()
         .len();
     assert!(lines >= 2, "precondition: the side chat's footer wraps (items {items:?})");
+    // Nothing on a line draws over its neighbour (an item squeezed below its content spills its text), and every
+    // divider keeps its 1 px.
+    for (i, a) in items.iter().enumerate() {
+        for b in items.iter().skip(i + 1) {
+            assert!(
+                !same_line(*a, *b) || a.right() <= b.left() + px(0.5) || b.right() <= a.left() + px(0.5),
+                "OVERLAP: {a:?} and {b:?}"
+            );
+        }
+    }
+    for d in &dividers {
+        assert!(d.size.width >= px(0.5), "DIVIDER_GONE: {d:?}");
+    }
+    // The line still fits the window: items give way by truncating, not by running past its edge.
+    for b in items.iter().chain(&dividers) {
+        assert!(b.right() <= px(1200.5), "FOOTER_SPILLS: {b:?} past the window");
+    }
+    // The account chip never gives way (docs/gpui/fitting.md): its slot is never narrower than the chip.
+    let slot = by(cx, "footer-item-1").expect("the account's slot");
+    let chip = by(cx, "footer-account").expect("the account chip");
+    assert!(chip.right() <= slot.right() + px(0.5), "ACCOUNT_SPILLS: {chip:?} past {slot:?}");
+    // Nor does the machine chip (it never shrinks) spill past its slot onto the divider.
+    let slot = by(cx, "footer-item-0").expect("the machine's slot");
+    let machine = by(cx, "footer-machine").expect("the side chat's machine chip");
+    assert!(machine.right() <= slot.right() + px(0.5), "MACHINE_SPILLS: {machine:?} past {slot:?}");
     for d in &dividers {
         let left = items.iter().any(|i| same_line(*d, *i) && i.right() <= d.left() + px(0.5));
         let right = items.iter().any(|i| same_line(*d, *i) && i.left() >= d.right() - px(0.5));
