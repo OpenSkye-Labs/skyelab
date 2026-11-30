@@ -8,9 +8,6 @@ description = "SkyeLab's own UI kit on GPUI: theme, controls, text input, menus,
 
 [dependencies]
 gpui.workspace = true
-gpui-component.workspace = true
-gpui-base.workspace = true
-gpui-kit-assets.workspace = true
 syntect.workspace = true
 memchr.workspace = true
 two-face.workspace = true
@@ -39,8 +36,6 @@ workspace = true
 image.workspace = true
 tempfile.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
-gpui-component = { workspace = true, features = ["test-support"] }
-gpui-base = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_apple.workspace = true

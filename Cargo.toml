@@ -11,35 +11,29 @@ license = "MIT"
 rust-version = "1.100"
 
 [workspace.dependencies]
-# One pin for the whole UI stack: gpui-component 0.11 requires gpui-pre =0.3.14. Bump them together.
+# One pin for the whole UI stack: gpui-webview 0.11 (through gpui-kit) requires gpui-pre =0.3.14. Bump them together.
 gpui = { package = "gpui-pre", version = "=0.3.14" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["font-kit", "x11", "wayland"] }
 # The macOS text system alone (tests lay code out on real fonts; the platform itself needs the main thread).
 gpui_apple = { package = "gpui-pre-apple", version = "=0.3.14", features = ["font-kit"] }
-# syntect: the lighter highlighter (file preview, chat code blocks); tree-sitter costs tens of MB more.
-gpui-component = { version = "=0.11.0", features = ["syntect"] }
 # The system clipboard with an HTML flavor (Copy table as HTML): GPUI's clipboard carries only text, images and paths.
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
-# Its window text selection (`TextSelection`), which gpui-component doesn't re-export; the version it pins.
-gpui-base = "=0.11.0"
 # Line breaks in a code editor's text (a 2 MiB file per edit); already in the tree, and built optimized in dev.
 memchr = "2.8.3"
-# Grapheme clusters and words for ui::TextInput; gpui-base already pulls it in.
+# Grapheme clusters and words for ui::TextInput.
 unicode-segmentation = "1.13.3"
-# `data:` image URLs in markdown (our drawing, ui::markdown::own); gpui-base already pulls it in.
+# `data:` image URLs in markdown (our drawing, ui::markdown::own).
 data-url = "0.3.2"
-# Where ui::TextInput's text areas may wrap (UAX #14), as gpui-base's textarea does; it already pulls it in.
+# Where ui::TextInput's text areas may wrap (UAX #14).
 unicode-linebreak = "0.1.5"
-# The icon SVGs gpui-component draws; same release as gpui-component, so one copy.
-gpui-kit-assets = "=0.11.0"
-# Diff rows' syntax colors (gpui-component keeps its syntect highlighter private): the versions it pins, so the
-# binary holds one syntax set. Move with gpui-component.
-syntect = { version = "=5.3.0", default-features = false, features = ["parsing", "regex-fancy"] }
-two-face = { version = "=0.4.5", default-features = false, features = ["syntect-fancy"] }
+# Syntax colors (ui::syntax: file preview, chat code blocks, diff rows); the lighter highlighter, tree-sitter costs
+# tens of MB more. two-face adds bat's syntaxes and themes; it names the syntect release it needs.
+syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
 # Local time: the sidebar's date sections and the timeline's clock times.
-# Markdown to plain text (the minimap's hover card); the parser gpui-component already pulls in.
+# Markdown to plain text (the minimap's hover card).
 markdown = "1.0.0"
-# HTML in agent replies (skyelab-core's markdown model), as gpui-base converts it; rcdom is html5ever's own DOM.
+# HTML in agent replies (skyelab-core's markdown model); rcdom is html5ever's own DOM.
 html5ever = "0.40.1"
 markup5ever_rcdom = "0.40.1"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }

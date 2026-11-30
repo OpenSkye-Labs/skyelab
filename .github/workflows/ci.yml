@@ -34,6 +34,9 @@ jobs:
               exit 1
             fi
           done
+      # The app draws with its own kit: no gpui-component or gpui-kit-assets, gpui-base only through gpui-webview.
+      - name: No gpui-component in the desktop tree
+        run: scripts/check-kit-crates.sh
 
   check:
     name: ${{ matrix.job }} (${{ matrix.os }}${{ matrix.partition && format(' {0}', matrix.partition) || '' }})
