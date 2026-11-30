@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 #[path = "import_codex.rs"]
 mod codex;
+#[path = "import_t3.rs"]
+pub mod t3;
 
 /// The most of one transcript that is read.
 pub const MAX_TRANSCRIPT_BYTES: u64 = 32 << 20;
@@ -366,6 +368,11 @@ impl Timeline {
         {
             self.at = t.timestamp_millis();
         }
+    }
+
+    /// Sets the time of what is added next (Unix ms), for sources that give it per row.
+    pub(crate) fn at(&mut self, ms: i64) {
+        self.at = ms;
     }
 
     fn push(&mut self, entry: Entry, at: i64) {

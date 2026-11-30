@@ -6,6 +6,7 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+rusqlite.workspace = true
 chrono.workspace = true
 anyhow.workspace = true
 serde.workspace = true
