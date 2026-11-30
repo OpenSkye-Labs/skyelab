@@ -231,6 +231,9 @@ mod macos {
         // An element with a menu id: AXShowMenu listed and answered with a right press and release at its centre.
         let frame = NSRect::new(NSPoint::new(200., 200.), NSSize::new(300., 200.));
         let window = recording_window(frame);
+        // On screen, as the app's windows are: AppKit maps the press back into a window it knows (CI's runner
+        // returned an off-screen window's event in screen coordinates).
+        window.orderFrontRegardless();
         WINDOW.with(|w| *w.borrow_mut() = Some(Retained::into_super(window.clone())));
         set(
             "file, level 1",
