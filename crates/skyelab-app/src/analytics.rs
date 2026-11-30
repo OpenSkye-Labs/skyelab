@@ -58,6 +58,8 @@ struct State {
     log: Option<PathBuf>,
     queue: Queue,
     launched: bool,
+    /// A turn finished this run, so the first-turn mark is settled (checked on disk once).
+    turned: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -68,6 +70,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     log: None,
     queue: Queue::new(),
     launched: false,
+    turned: false,
 });
 
 fn state() -> MutexGuard<'static, State> {
@@ -85,7 +88,8 @@ pub(crate) fn track(event: Event) {
     };
     let event = match event {
         Event::TurnCompleted(mut t) => {
-            t.first_in_install = s.dir.as_deref().is_some_and(first_turn);
+            t.first_in_install =
+                !std::mem::replace(&mut s.turned, true) && s.dir.as_deref().is_some_and(first_turn);
             Event::TurnCompleted(t)
         }
         e => e,
@@ -191,6 +195,7 @@ pub(crate) fn start(start: Start) {
         s.on = false;
         s.id = None;
         s.launched = false;
+        s.turned = false;
         s.queue = Queue::new();
     }
     let dir = state().dir.clone();
