@@ -161,10 +161,13 @@ impl ThreadView {
             .debug_selector(|| "composer-footer".into())
             .w_full()
             .min_w_0()
-            .h(px(28.))
+            // Too narrow for every chip (a side chat in the tools panel): the last ones move to a second line
+            // instead of running past the window (#69).
+            .flex_wrap()
+            .min_h(px(28.))
             .px_2()
             .pt_1()
-            .gap_2()
+            .gap_x_2()
             .text_size(ui::META)
             .text_color(fg)
             .children(

@@ -296,6 +296,10 @@ impl ThreadView {
                 Button::new("model-picker")
                     .ghost()
                     .small()
+                    // In a narrow card (a side chat in the tools panel) the model's name truncates, so Send stays
+                    // inside the card (#69). A kit button doesn't shrink unless asked.
+                    .flex_shrink(1.)
+                    .min_w_0()
                     .accessibility_label(format!("Model: {chip}"))
                     .accessibility_expanded(self.composer.picker.is_some())
                     // The provider's logo is an image in its own colors, so it goes in as a child, not a tinted icon.
