@@ -1,7 +1,7 @@
 # T3 Code design reference
 
 SkyeLab's desktop UI rebuilds T3 Code's design language natively in GPUI. This file records the values we
-match, where they come from, and how each maps to gpui-component. It is reference data: we copy the layout,
+match, where they come from, and how each maps to SkyeLab's theme (`ui::Theme`). It is reference data: we copy the layout,
 density, type and color system, never T3's name, logo or wordmark.
 
 Source: a clone of [T3 Code](https://github.com/pingdotgg/t3code) (main, `6b38ec931a`). Paths below are relative to
@@ -16,7 +16,7 @@ Tailwind units: 1 unit is 4 px; `text-xs` 12 px, `text-sm` 14 px, `text-base` 16
 T3's light theme is a quiet zinc hierarchy; its dark theme is true black with white-alpha borders and fills.
 Selected things are lifted (white in light, a white tint in dark), never colored. Color is spent on status only.
 
-| Token | Light (`W/index.css:1116-1180`) | Dark (`W/index.css:1190-1228`) | gpui-component field |
+| Token | Light (`W/index.css:1116-1180`) | Dark (`W/index.css:1190-1228`) | Theme field |
 |---|---|---|---|
 | canvas | zinc-25 `#fcfcfc` | `#000` | `background` |
 | text | zinc-900 | neutral-100 | `foreground` |
@@ -93,8 +93,8 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
   Details and Stop. SkyeLab: `workspace/subagent_strip.rs`.
 - Hover card (`SidebarThreadTooltip`, 263-403, `ThreadHoverCard.tsx`): to the row's right, max width 320, title
   `text-xs font-medium`, then `text-xs` muted lines with 12 px icons (project, branch, worktree, provider). SkyeLab adds
-  the PR link, the account + provider, the binding folder and the times (`panels/sidebar_card.rs`, gpui-component
-  `HoverCard` anchored `LeftCenter`, 500 ms open delay). Like T3's tooltip, a click closes it and keeps cards closed
+  the PR link, the account + provider, the binding folder and the times (`panels/sidebar_card.rs`, `ui::HoverCard`
+  anchored `LeftCenter`, 500 ms open delay). Like T3's tooltip, a click closes it and keeps cards closed
   until the pointer moves again (`Sidebar::cards_held`), so a row left or moved under a resting pointer opens nothing.
 
 ## 5. Thread header
@@ -122,7 +122,7 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
   16 px muted icons, hover black 3.5% / white 8%. Sections (workspace, version control, lineage, usage) split by a
   hairline. SkyeLab: `workspace/details_panel.rs` and `thread_details*.rs`, radius 16; pickers open as pages inside the card.
 - Modal backdrop (`ui/dialog.tsx`, `ui/sheet.tsx`): `bg-background/60 backdrop-blur`. GPUI has no in-window blur, so
-  SkyeLab's `overlay` theme token is the canvas at 75%, painted by every gpui-component `Dialog`.
+  SkyeLab's `overlay` theme token is the canvas at 75%, painted by every `ui::open_dialog` dialog.
 - No app-wide status bar.
 
 ## 6. Primitives
@@ -154,8 +154,8 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
 
 ## 8. Mapping to GPUI
 
-- **Theme, not views.** All values in §1 live in `crates/skyelab-ui/themes/skyelab.json` (gpui-component's theme
-  format: `background`, `sidebar.background`, `sidebar.accent.background`, `border`, `input.border`, `primary.background`,
+- **Theme, not views.** All values in §1 live in `crates/skyelab-ui/themes/skyelab.json` (our theme
+  format, read by `ui::theme_load`; its keys came from gpui-component's: `background`, `sidebar.background`, `sidebar.accent.background`, `border`, `input.border`, `primary.background`,
   `ring`, `base.*`…), the default of the five families in `themes/*.json` ([brand.md](brand.md#themes)).
   `ui::themes` applies the chosen family, accent and sizes; views read `cx.theme()` only.
 - **Tokens** in `crates/skyelab-ui/src/lib.rs`: radii (`RADIUS_SM` 4, `RADIUS_MD` 6, `RADIUS` 8, `RADIUS_LG` 12,
@@ -167,8 +167,8 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
 - **Controls are SkyeLab's own** ([components.md](components.md)): `Button` (primary/secondary/ghost/outline/danger/
   warning; `Size` xs 24, sm 28, md 32), `icon_button`, `Switch`, `Checkbox`, `SegmentedControl`, `Tabs`, `TextField`,
   `Kbd`, `Tooltip`, `Card`, `Divider` and the dialog shell, each matching §6, shown together in the debug UI Gallery.
-- **gpui-component reused as is:** the popup menu, `Dialog`, `Notification`, `HoverCard`, `IconName` icons (needs `gpui-kit-assets`
-  registered), the dock's tab bar (styled through `tab_bar.*`/`tab.*` theme fields).
+- **Rebuilt like for like from gpui-component** (own UI kit, stage 8): the popup menu, the dialog, notifications, the
+  hover card, the icons (`SkyeIcon`) and the dock's tab bar (styled through `tab_bar.*`/`tab.*` theme fields).
 - **SkyeLab's one addition: the account badge.** T3 has no account concept. Ours follows T3's context chip: inline,
   no box in sidebar rows (6 px dot in the account's color, label `font-medium`), and a 20 px tinted chip (color 12%,
   radius 4, like T3's badge, plus the provider in muted text) where it labels a surface: thread header, composer,
@@ -177,7 +177,7 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
   move to the next free slot in sorted-id order, so it is stable across sessions and distinct until there are more
   accounts than colors.
 - **Where SkyeLab differs on purpose:** a status bar stays (it carries the bound account and sharing state, which T3 has
-  no equivalent for); the right and bottom docks keep gpui-component's tab bars (32 px, so they don't line up with the
+  no equivalent for); the right and bottom docks keep 32 px tab bars (as gpui-component's were, so they don't line up with the
   52 px header row); the center has no tabs (`workspace/center.rs` hosts one page as the dock's only center panel); the parent thread link stays in the header breadcrumb;
   Interrupt and Stop stay in the header (a running session still takes follow-ups, so Send never turns into Stop).
 - **Not matched yet:** the terminal's 12 px font (skyelab-terminal) and a collapsible PR form.

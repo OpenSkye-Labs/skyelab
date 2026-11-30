@@ -6,9 +6,10 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # gpui-pre must stay at the exact version gpui-component pins; bump them together by hand.
+      # gpui-pre must stay at the exact version gpui-webview (through gpui-kit) pins; bump them together by hand.
       - dependency-name: gpui-pre
       - dependency-name: gpui-pre-platform
+      - dependency-name: gpui-webview
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -88,7 +88,8 @@ Each step follows [CONTRIBUTING.md](../CONTRIBUTING.md).
    [`mobile/UPSTREAM.md`](../mobile/UPSTREAM.md), which also says why fetch + patch beats vendoring. Fork and pin by
    rev once our remote is live. The GPUI bump rule in `docs/gpui.md` now includes re-porting it.
 3. **`mobile/` app crate**, outside the desktop workspace like the spike, with its own lockfile. It shares path deps
-   (`skyelab-protocol`, `skyelab-client`) and the exact GPUI and gpui-component pins. CI builds it for
+   (`skyelab-protocol`, `skyelab-client`) and the exact GPUI pins. Mobile still draws with gpui-component (it has no
+   kit of its own yet), at the GPUI Kit release of the desktop's gpui-webview (`mobile/scripts/check-pins.sh`). CI builds it for
    `aarch64-apple-ios-sim` and `aarch64-linux-android` in its own job, so the desktop gate stays fast. *Started
    (2026-11-23):* `mobile/` ran the step 5 screens on a fake `ThreadSource` until `skyelab-client` landed (now only the `demo`
    feature and tests use it), and

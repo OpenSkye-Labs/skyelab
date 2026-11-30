@@ -7,7 +7,7 @@ Part of [kit.md](kit.md).
 - One entity, `ui::dock::DockArea`, for the one shape SkyeLab has: a center plus a left, right and bottom dock, one
   tab group each, nothing dragged between them. `area.rs` holds panels, shown tabs, open docks, zoom and the lock;
   `resize.rs` the sizes; `group.rs` draws the structure and has the renderer traits; `Skin` is the look. The app imports
-  every dock name from `ui::dock`, never from gpui-base or gpui-component (`kit_boundaries_test`).
+  every dock name from `ui::dock`.
 - The resize handle (`handle.rs`) is ours: a 5 px band inside the dock's inner edge (the 1 px hairline is the dock's
   outermost pixel, 4 px of grab room inward), occluding, `ResizeColumn` / `ResizeRow` cursor. Its state (idle,
   hovered, pressed, dragging: the pill) is keyed element state (`window.use_keyed_state`), so it drops with the band
@@ -28,7 +28,7 @@ Part of [kit.md](kit.md).
   (`("tab-panel", placement)`), or two groups share a menu's open state.
 - The "…" menu's Zoom and Close are sent as `ToggleZoom` / `ClosePanel` from the shown panel's focus handle, so a
   panel's own handler (an unsaved preview) runs before the group's. A locked dock (the workspace's) offers no Close.
-- Sizes follow gpui-component's, so the app looks the same: the toolbar buttons are 1.25 rem (the app's rem is under
+- Sizes follow gpui-component's (the dock it replaced), so the app looks the same: the toolbar buttons are 1.25 rem (the app's rem is under
   16 px, so a pixel size moves them), tabs 32 px. `dock_engine_parity_test` checks ours at a 14 px rem
   against the bounds gpui-base's engine under gpui-component's skin produced (frozen records, [kit-frozen.md](kit-frozen.md)).
 - The tab bar (`tabs.rs`) is ours since stage 8f, built on `ui::TabList` ([kit.md](kit.md)). A plain wheel scrolls the strip

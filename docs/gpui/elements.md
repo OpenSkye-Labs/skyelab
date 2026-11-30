@@ -10,24 +10,23 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   and a waiting plan or question streams in below the composer, unseen. Tail mode follows the end, stops when the user
   scrolls up, and starts again once they scroll back down; `scroll_to_end()` on your own send follows again.
 - Controls come from `crate::ui` ([docs/design/components.md](../design/components.md)): `Button`, `icon_button`,
-  `Switch`, `Checkbox`, `SegmentedControl`, `Tabs`, `TextField`, `Kbd`, `Tooltip`, `Card`, `Divider`. Use gpui-component
-  for what `ui` doesn't cover (`List`, `Table`, `Markdown`, the code
-  editor). Only drop to raw `div()` for layout.
+  `Switch`, `Checkbox`, `SegmentedControl`, `Tabs`, `TextField`, `Kbd`, `Tooltip`, `Card`, `Divider`, and the bigger
+  pieces (`PopupMenu`, dialogs, `CodeEditor`, `markdown`, the dock). Long lists are GPUI's own `list` / `uniform_list`.
+  Only drop to raw `div()` for layout.
 - A `ui` component is a `#[derive(IntoElement)]` + `RenderOnce` builder: no entity, no `cx.notify()`, no state across
   frames. Hover and press are GPUI styles (`.hover(..)`, `.active(..)`, `.focus_visible(..)`), never a hovered flag in
   view state. Build ids from the domain (`SharedString`, `(name, ix)` tuples), never `format!` in a row that redraws often.
   Only a tooltip is a view, built when the pointer rests. Colors come from one function per component over theme
   fields, and geometry from `ui::Size`.
-- `ui::Button` is gpui-base's headless `Button` (role, focus, Enter/Space, the disabled click guard) styled by us. It
+- `ui::Button` is our headless `ui::Pressable` (role, focus, Enter/Space, the disabled click guard) styled by us. It
   takes the caller's own style (`.w_full()`, `.rounded(..)`) after its own, so the caller wins, and on mouse down it
   calls `window.prevent_default()` so a press never moves focus off the field being typed in
   (`ui/button_test.rs`). Without that, clicking any composer button blurs the prompt.
-- gpui-component's `DropdownMenu` works for any `Styled + Selectable + InteractiveElement` trigger, so
-  `impl DropdownMenu for ui::Button {}` keeps `.dropdown_menu(..)` on our own button.
+- `ui::Button::dropdown_menu(..)` (`ui/dropdown.rs`) opens a `ui::PopupMenu` below the button, built each time it
+  opens.
 - Colors come from `cx.theme()` (`crate::ui::ActiveTheme`), never hard-coded `rgb(..)` in views. That keeps light/dark themes working.
-- gpui-component's `DialogClose` (0.10 and 0.11) wraps its trigger in a `size_full` div, so in a `DialogFooter` the Cancel button
-  stretches across the footer. Use `ui::dialog_cancel(id)` (a plain `Button` whose `on_click` calls
-  `window.close_dialog(cx)`); `DialogClose` appears nowhere in the app.
+- A dialog footer's Cancel is `ui::dialog_cancel(id)`: a plain `Button` whose `on_click` calls
+  `ui::close_dialog(window, cx)`, which closes the window's top dialog.
 - A click on a `ui::Checkbox` or `ui::Switch` also reaches a clickable row around it, so handlers on both toggle twice
   (no change). Put the handler on the row only and leave the checkbox as its picture.
 - `items_baseline()` puts a box with no text (a status dot) on the line's baseline, so it sits below the text's
@@ -36,7 +35,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   embeds the file and supplies the same path to `AppAssets::load` and `AppAssets::list`.
   GPUI tints the SVG with the element's text color. Check the glyph in a live screenshot.
 - Text input is not built into GPUI ([text-input.md](text-input.md)). One line or a text area: `ui::TextField` over `ui::TextInput`; the
-  composer and the code editor are `gpui_component::input` until stages 6c and 6d.
+  composer is a `TextInput` text area too, and `ui::CodeEditor` is one in code-editor mode.
 - An element laid out as its own root (`prepaint_as_root`) gets taffy's rounded bounds; to match a layout that
   placed it at a fractional origin (an inline flow's pieces), paint it at that origin, not at `bounds.origin`, or
   text and underlines land half a pixel off.
@@ -59,8 +58,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   calls `tooltip::modal_shown` as it opens and closes.
 - A `PopupMenu` centers a left check on a multi-line item (an icon, a name and a description), so it sits beside
   the description; use `.check_side(Side::Right)`.
-- A `ThemeConfig` with no `highlight` keeps the code colors applied before it (gpui-component starts with its light
-  ones), so a dark theme draws code navy on black. `ui::themes::adjust` fills each mode's default.
+- A theme with no `highlight` would keep the code colors applied before it, so a dark theme drew code navy on black.
+  `ui::themes::adjust` fills each mode's default.
 - `ListState::scroll_to_reveal_item` doesn't stop `FollowMode::Tail`: the next layout puts the list back at its end.
   Call `pause_following_tail()` first (find-in-thread, "View output").
 - Hover-only buttons over a row (settle, snooze): `.group(name)` on the row, the buttons `absolute()` with
@@ -91,12 +90,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A dock's empty state is a panel that stays its first tab (the right dock's "Open a surface", the bottom dock's
   `TerminalsEmpty`), so the dock never goes empty. Letter keys bound in its own key context (`Surfaces`) map straight
   to the workspace's actions and fire only while it has focus.
-- gpui-component 0.11 always draws a dock tab bar's "…" menu, and it always holds Zoom In, disabled unless the panel
-  zooms (`BasePanel::zoomable` and a menu-visible `Panel::zoom_control`; `Toolbar` alone disables it too). A disabled
-  item looks enabled and a click on it keeps the menu open, so every dock panel keeps the defaults (zoomable,
-  `PanelControl::Menu`, or `Both` for a toolbar button). A zoomed group fills the window, so on macOS `CenterTabs` pads
-  its bar past the traffic lights. Panel controls in the bar go in `Panel::title_suffix` (it takes any element);
-  `toolbar_buttons` wants gpui-component's banned `Button`.
+- A dock tab bar's "…" menu holds Zoom In when the panel's `Panel::zoom_control` is `Some` (the default `Menu`; `Both`
+  also draws a zoom button in the bar), so every dock panel keeps the defaults. A zoomed group fills the window, so on
+  macOS `CenterTabs` pads its bar past the traffic lights. Panel controls in the bar go in `Panel::title_suffix` (it
+  takes any element).
 - `Panel::on_removed` fires only when a panel leaves the dock for good (its tab closed, `remove_panel`), not when it
   moves between tab groups, so it is where a closed tab records how to come back (`workspace/reopen.rs`). It gets the
   `Window`, so per-window state is keyed by `window.window_handle()`.
@@ -123,7 +120,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   id is fine. Pass a fn that returns `AnyElement`: an `fn(..) -> impl IntoElement` fails the hook's higher-ranked
   bound ("one type is more general than the other").
 - Edition 2024: a `fn(.., cx: &App) -> impl IntoElement` captures `cx`'s lifetime, so a `'static` slot closure that
-  returns it (gpui-component `Command::footer` / `header`) fails with "lifetime may not live long enough". Return the
+  returns it (a slot such as `ui::CommandList`'s footer or header) fails with "lifetime may not live long enough". Return the
   concrete type (`gpui::Div`, `Stateful<Div>`) from such helpers (`palette_view.rs`).
 - GPUI's `ClipboardItem` carries only text, images and paths: no `text/html`. A rich copy (a table as HTML) goes
   through `arboard` (`set().html(html, Some(plain))`), with one `Clipboard` kept for the app's life, since on Linux
@@ -157,13 +154,12 @@ See [selection.md](selection.md).
   reads it itself (`ui::themes::ansi`) into a global.
 - To show a theme that isn't applied (onboarding's theme tiles, `ui::themes::swatch`), resolve it with
   `ui::theme_load::resolve`, which bakes in the accent preset (`themes::adjust`).
-- `apply_config` swaps any theme color it can't parse for the default, with no error. Theme files use hex or a
-  color name gpui-component knows (0.11 has no `zinc`, `slate` or `stone`); `themes_test::every_theme_color_parses`
-  holds every value to our loader's `#` hex (`theme_load::parse_color`), which gpui-component reads the same way.
+- Theme files use `#` hex colors only: `ui::theme_load` refuses a theme with any other value (a color name too), and
+  `themes_test::every_theme_color_parses` holds every bundled file to `theme_load::parse_color`.
 - A hex color loaded into a theme is stored as `Hsla`, and the round trip moves its contrast by a few hundredths
   (`scripts/gen-themes.py` computed 4.50:1, `contrast_test` read 4.48). A generator aiming at a floor aims a little
   over it (the script uses 4.6 for 4.5).
-- `gpui_base::Button` sets `line_height(relative(1.))` for its one-line label, and its children inherit it. A button
+- `ui::Pressable` (under `ui::Button`) sets `line_height(relative(1.))` for its one-line label, and its children inherit it. A button
   holding wrapping text (Appearance's theme cards) sets `line_height(gpui::phi())`, GPUI's default, on that text.
 - `on_focus_out` fires only in an active window (tests: `activate_window()`), and going inactive counts as one:
   check `window.is_window_active()` first.

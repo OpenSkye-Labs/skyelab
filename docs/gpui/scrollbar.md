@@ -13,5 +13,5 @@
   Motion only scroll, and on macOS a trackpad stretches past the ends (0.075 tracking, 36 px limit) and springs back.
 - Colors are `Theme::scrollbar` (the track, the background by default), `scrollbar_thumb` and `scrollbar_thumb_hover`.
 - GPUI snaps each quad edge to device pixels (halves toward zero): a test that reads painted thumbs snaps its
-  expected values the same way. `scrollbar_parity_test` and `scroll_bounce_parity_test` draw gpui-base's beside ours;
+  expected values the same way. `scrollbar_parity_test` and `scroll_bounce_parity_test` check ours against frozen records of gpui-base's;
   `scrollbar_motion_test` steps ours against a frozen copy of their motion (`scrollbar_reference.rs`).

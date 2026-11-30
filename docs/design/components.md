@@ -1,7 +1,7 @@
 # SkyeLab components
 
 SkyeLab draws its controls with its own components in `crates/skyelab-ui/src/` (the `skyelab-ui` crate; the app reaches
-them as `crate::ui::`), not gpui-component's defaults. The UI Gallery lives in the app (its `src/ui/gallery.rs`).
+them as `crate::ui::`); no desktop crate depends on gpui-component, gpui-base or gpui-kit-assets any more. The UI Gallery lives in the app (its `src/ui/gallery.rs`).
 Each looks like its T3 counterpart ([t3-reference.md §6](t3-reference.md#6-primitives)). Each is built the way Zed's
 `crates/ui` builds components: a stateless `RenderOnce` builder with size and variant enums (only a tooltip is a
 view, built when the pointer rests). Colors come from the theme
@@ -56,8 +56,7 @@ The old kit these replaced is out of the code: `kit_boundaries_test` fails on an
   (`small`, `xsmall`, `prefix`, `suffix`, `cleanable`, `disabled`, `invalid`, `accessibility_label`, `accessibility_id`).
   Inside a chrome of its own (the settings search, find-in-thread) it is `.bare()`, in the palette `.bare_large()`.
   Over a `TextInput::new(..).auto_grow(min, max)` it is a text area (commit message, PR body, comments, prompts) in
-  gpui-component's textarea look, which the areas kept. `.bare()` on a text area drops the fill, border and ring
-  (gpui-component's `appearance(false)`): the composer's prompt.
+  a text-area look. `.bare()` on a text area drops the fill, border and ring: the composer's prompt.
 - **`CodeEditor`** (`ui/code_editor.rs`): a code file over a `TextInput::new(..).code_editor()`: line numbers, soft
   wrap, syntax colors (`set_language`), indent guides, find matches (`set_search`, `search_step`), auto-closing pairs,
   brace folding with gutter chevrons (`toggle_fold`), `read_only`. It
@@ -108,11 +107,6 @@ The old kit these replaced is out of the code: `kit_boundaries_test` fails on an
   area or diff, and the macOS stretch past a list's ends. See docs/gpui/kit.md.
 - **`StatusBar`** (`ui/status_bar.rs`): `.left(..)`, `.right(..)` and children for the center, in the theme's
   `status_bar` colors. The workspace's bottom bar.
-
-## Still gpui-component
-
-- **`EditorState`** in the file preview (6d).
-- **The markdown engine** behind `ui::markdown` (gpui-base's parser and drawing, until stages 7c/7d).
 
 ## Restyling
 
