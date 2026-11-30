@@ -153,7 +153,7 @@ impl ThreadView {
         let theme = cx.theme();
         // Where this thread came from: its fork or handoff source.
         let source = source.map(|(id, label)| {
-            branch_row("details-source", label, theme).on_click(on.click(
+            row("details-source", SkyeIcon::GitBranch, label, theme).on_click(on.click(
                 move |this, window, cx| {
                     this.details_home(cx);
                     crate::workspace::dispatch(Box::new(OpenThread { id }), window, cx);
