@@ -49,6 +49,30 @@ impl ThreadView {
         self.prompt.read(cx).focus_handle(cx).focus(window, cx);
     }
 
+    /// Puts `text` (an `@path ` mention) at the prompt's caret, after a space when the caret follows a word, and
+    /// focuses the prompt.
+    pub fn insert_mention(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (value, caret) = {
+            let p = self.prompt.read(cx);
+            (p.value(), p.cursor())
+        };
+        let after_word = value[..caret.min(value.len())]
+            .chars()
+            .next_back()
+            .is_some_and(|c| !c.is_whitespace());
+        let text = if after_word {
+            format!(" {text}")
+        } else {
+            text.to_owned()
+        };
+        self.prompt.update(cx, |p, cx| {
+            p.set_selected_range(caret..caret, cx);
+            p.replace(text, window, cx);
+        });
+        self.focus_prompt(window, cx);
+        cx.notify();
+    }
+
     pub fn title(&self) -> SharedString {
         match &self.thread {
             Some(t) => t.title.clone().into(),

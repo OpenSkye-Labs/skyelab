@@ -219,6 +219,16 @@ impl ThreadView {
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 this.attach_paths(paths.paths().to_vec(), cx)
             }))
+            // A row dragged from the Files tab: a mention, as Add to prompt puts it.
+            .drag_over::<crate::workspace::files::DraggedFile>(|style, _, _, cx| {
+                style.border_color(cx.theme().ring)
+            })
+            .on_drop(cx.listener(
+                |this, d: &crate::workspace::files::DraggedFile, window, cx| {
+                    let text = crate::workspace::files::mention_text(&this.cwd, &d.root, &d.path);
+                    this.insert_mention(&text, window, cx);
+                },
+            ))
             .child(measure)
             .children(menu_el)
             .children(stash_menu)

@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 pub(super) struct Open {
     pub(super) tree: Entity<FileTreePanel>,
-    opened: Rc<RefCell<Vec<PathBuf>>>,
+    pub(super) opened: Rc<RefCell<Vec<PathBuf>>>,
     _sub: gpui::Subscription,
 }
 
@@ -43,7 +43,7 @@ pub(super) fn open(root: PathBuf, cx: &mut TestAppContext) -> (Open, &mut Visual
     )
 }
 
-fn selected(o: &Open, cx: &mut VisualTestContext) -> Option<String> {
+pub(super) fn selected(o: &Open, cx: &mut VisualTestContext) -> Option<String> {
     o.tree.read_with(cx, |t, _| t.selected.clone())
 }
 
