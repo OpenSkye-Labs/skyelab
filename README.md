@@ -130,6 +130,7 @@ cargo packager --release -p skyelab-app -f app,dmg    # writes target/release/Sk
 - [Daily setup, coming from T3 Code](docs/user-guide-daily-setup.md): a short checklist to move your daily work over.
 - [User guide](docs/user-guide.md): every feature, page by page.
 - [Security model](docs/security.md): what SkyeLab guarantees and how.
+- [Privacy and usage data](docs/user-guide-privacy.md): off until you say yes; what is sent and what never is.
 - [Architecture](docs/architecture.md): crates, the in-process daemon, decisions and roadmap.
 - [Mobile](docs/mobile.md): the iOS and Android client.
 - [Changelog](CHANGELOG.md)

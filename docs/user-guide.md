@@ -170,8 +170,7 @@ First-run onboarding (or **Open Onboarding** in the palette), binding folders to
 login per account: see [user-guide-accounts.md](user-guide-accounts.md).
 From T3 Code: a [daily-setup checklist](user-guide-daily-setup.md), and [the import](user-guide-projects.md#import-from-t3-code).
 
-Every agent, git or gh call and terminal SkyeLab starts gets `DO_NOT_TRACK=1`, so tools that honor it (Claude Code,
-gh, Bun) skip their telemetry. SkyeLab itself sends none.
+SkyeLab's usage data is [opt-in](user-guide-privacy.md), and every process it starts gets `DO_NOT_TRACK=1`.
 
 ## Threads
 
