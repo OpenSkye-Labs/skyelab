@@ -2,11 +2,15 @@
 //! while the tab has focus; a surface the shown thread can't have is greyed out.
 
 use super::thread::ThreadView;
-use super::{NewTerminal, OpenBrowser, OpenDevices, Workspace, files::SearchFiles};
+use super::{
+    NewTerminal, OpenBrowser, OpenDevices, Workspace,
+    files::{OpenFileTree, SearchFiles},
+};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Kbd;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::dock::{BasePanel, Panel, PanelControl};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
@@ -32,7 +36,8 @@ pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("b", OpenBrowser, c),
         KeyBinding::new("t", OpenSurfaceTerminal, c),
-        KeyBinding::new("f", SearchFiles, c),
+        KeyBinding::new("f", OpenFileTree, c),
+        KeyBinding::new("/", SearchFiles, c),
         KeyBinding::new("d", OpenThreadChanges, c),
         KeyBinding::new("p", OpenThreadPr, c),
         KeyBinding::new("m", OpenDevices, c),
@@ -139,7 +144,7 @@ impl Render for SurfacesPanel {
         let _render = crate::debug_renders::count("SurfacesPanel");
         let theme = cx.theme();
         let a = self.avail;
-        let rows: [Row; 8] = [
+        let rows: [Row; 9] = [
             (
                 SkyeIcon::Browser,
                 "Browser",
@@ -160,6 +165,14 @@ impl Render for SurfacesPanel {
                 SkyeIcon::Files,
                 "Files",
                 "F",
+                a.thread,
+                "Available from a thread.",
+                Box::new(OpenFileTree),
+            ),
+            (
+                SkyeIcon::Search,
+                "Search",
+                "/",
                 a.thread,
                 "Available from a thread.",
                 Box::new(SearchFiles),
@@ -209,6 +222,7 @@ impl Render for SurfacesPanel {
         let rows = rows.into_iter().map(|(icon, label, key, on, why, action)| {
             h_flex()
                 .id(label)
+                .test_support()
                 .role(gpui::accesskit::Role::Button)
                 .aria_label(label)
                 .when(!on, |row| row.aria_description(why))

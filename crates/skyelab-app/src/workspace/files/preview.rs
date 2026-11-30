@@ -182,6 +182,15 @@ impl PreviewPanel {
         cx.notify();
     }
 
+    /// The note shown instead of the file (a refusal, a binary file), if any.
+    #[cfg(all(test, unix))] // read only by tree_ws_test, which runs the fake agent
+    pub(in crate::workspace) fn note(&self) -> Option<&str> {
+        match &self.body {
+            Body::Note(text) => Some(text),
+            _ => None,
+        }
+    }
+
     /// mod+F: the find bar over the text (none for an image or a note), its query selected.
     fn find_in_file(&mut self, _: &FindInThread, window: &mut Window, cx: &mut Context<Self>) {
         if !matches!(self.body, Body::Text) {

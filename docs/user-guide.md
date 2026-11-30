@@ -29,7 +29,7 @@ Moving between areas, finding text, and rebinding keys (`keybindings.toml`): [us
 
 ## Files
 
-**Go to File** (<kbd>⌘P</kbd>), **Search in Files** (<kbd>⇧⌘F</kbd>) and the **Preview** tab (which can also edit and save a text file): see
+The **Files** tab (a tree of the thread's folder), **Go to File** (<kbd>⌘P</kbd>), **Search in Files** (<kbd>⇧⌘F</kbd>) and the **Preview** tab (which can also edit and save a text file): see
 [Files](user-guide-files.md).
 
 ## Layout
@@ -94,7 +94,7 @@ parent's conversation, SkyeLab's own delegation tools read as actions (**Started
 thread**, **Listed projects**) with the thread they acted on as a link; expanding one shows the prompt it sent.
 Tools open in the right panel beside the
 thread: **Changes**, browsers and **Devices**. The right panel's first tab (**+**) is **Open a surface**: Browser
-(<kbd>B</kbd>), Terminal (<kbd>T</kbd>), Files (<kbd>F</kbd>), Diff (<kbd>D</kbd>), Pull request (<kbd>P</kbd>),
+(<kbd>B</kbd>), Terminal (<kbd>T</kbd>), Files (<kbd>F</kbd>), Search (<kbd>/</kbd>), Diff (<kbd>D</kbd>), Pull request (<kbd>P</kbd>),
 Linked items (<kbd>L</kbd>), Device (<kbd>M</kbd>) and Side chat (<kbd>S</kbd>). Press the letter while the panel has
 focus (<kbd>Esc</kbd> hides the panel), or click the row; a greyed-out surface says why on hover. Terminal opens in the drawer.
 The expand button at the panel's top right fills the window with it; press it again or <kbd>Esc</kbd> to put it back. Every right-panel and terminal tab has **Zoom In** / **Zoom Out** in its **…** menu; a terminal's also holds Split right, Split down, New terminal and Close terminal. **Reopen Closed View** (<kbd>⇧⌘T</kbd>) brings

@@ -329,6 +329,8 @@ impl Workspace {
                 Err(e) => error = Some(e),
             }
         }
+        // An open Files tab never keeps this machine's files on screen for another one.
+        self.files_follow_thread(cx);
         let current = self.env.remote.as_ref().map(|e| e.read(cx).host.clone());
         if let Some(picker) = &self.env.picker {
             let remote = self.env.remote.clone();
