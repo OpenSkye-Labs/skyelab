@@ -307,6 +307,11 @@ impl Workspace {
             };
             groups[at].push(t);
         }
+        // While searching, the plain rows follow the store's ranking: threads holding the phrase first (#79). A
+        // title the live check matches but the store's answer lacks (a thread added since) sorts after them.
+        if let Some((_, Some(hits))) = &self.thread_search {
+            groups[2].sort_by_key(|t| hits.get(&t.id).map_or(usize::MAX, |(rank, _)| *rank));
+        }
         super::compare_sidebar::keep_groups_together(&mut groups);
         groups
     }
@@ -318,10 +323,8 @@ impl Workspace {
         let matches = |t: &&Thread| match &self.thread_search {
             None => true,
             Some((q, hits)) => {
-                let title = t.title.to_lowercase();
-                let terms = skyelab_store::query_terms(q);
-                // A query of only quotes has no terms and, like the store, matches nothing.
-                !terms.is_empty() && terms.iter().all(|w| title.contains(&w.to_lowercase()))
+                // The store's rules (a short word starts a word, #79); a query of only quotes matches nothing.
+                skyelab_store::title_matches(&t.title, q)
                     || hits.as_ref().is_some_and(|hits| hits.contains_key(&t.id))
             }
         };

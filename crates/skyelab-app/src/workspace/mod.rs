@@ -63,6 +63,7 @@ mod mermaid_block;
 pub(crate) mod onboarding;
 mod settings_tab;
 mod setup_flow;
+mod shown_text;
 mod side_chat;
 mod terminal_close;
 mod terminal_launch;
@@ -217,8 +218,9 @@ const CONTEXT: &str = "Workspace";
 pub use keys::init;
 pub(crate) use keys::*;
 
-/// Thread id → the matched line of its message and where the typed words sit in it (none for a title match).
-type SearchHits = std::collections::HashMap<i64, Option<(String, Vec<std::ops::Range<usize>>)>>;
+/// Thread id → its search rank (#79) and matched line with the typed words' ranges (none for a title match).
+type SearchHits =
+    std::collections::HashMap<i64, (usize, Option<(String, Vec<std::ops::Range<usize>>)>)>;
 
 pub struct Workspace {
     /// Debug mode's overlay, while shown (docs/debugging.md).

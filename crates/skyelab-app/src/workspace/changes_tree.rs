@@ -87,6 +87,13 @@ fn walk(
     );
 }
 
+/// A repo-relative path with its parts joined by `/`, as git writes it: a folder's path is built with `join`, which
+/// puts `\` between parts on Windows, so row keys and tooltips read the same on every OS.
+pub fn slash_path(path: &Path) -> String {
+    let parts: Vec<_> = path.iter().map(|p| p.to_string_lossy()).collect();
+    parts.join("/")
+}
+
 /// The tree's order for two repo-relative paths (a folder's contents before the files beside it, each level by
 /// name), so the diff lists files top to bottom as the tree does.
 pub fn tree_order(a: &Path, b: &Path) -> std::cmp::Ordering {

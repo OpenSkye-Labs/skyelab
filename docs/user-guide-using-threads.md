@@ -90,7 +90,9 @@ to a default account: no pick, no thread. Remove the project or its binding like
   only the model.
 - **The strip under the composer** shows this machine's name, the account, **Local checkout** or **Worktree** (click
   it before the first send to run in a new worktree), how many files changed (click it to open Changes, refreshed
-  after each turn) and the current branch.
+  after each turn) and the current branch (cut at its start when there's no room, so the end of the name shows;
+  hover it for the whole name). Where it's too narrow for one line (a side chat in the tools panel), the git
+  state moves to a second line.
 
 The thread header is a breadcrumb (the project's name as the sidebar shows it / parent thread / title; hover it for
 the folder's path) with the provider (**Claude** or **Codex**) and

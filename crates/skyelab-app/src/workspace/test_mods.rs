@@ -504,3 +504,14 @@ mod a11y_gaps_thread_test;
 mod terminal_close_name_test;
 #[cfg(all(test, unix))]
 mod approval_label_tail_test;
+// #78, #83: names cut so they stay distinguishable; the narrow tools panel's Changes header and side chat footer.
+#[cfg(test)]
+mod changes_header_fit_test;
+#[cfg(test)]
+mod changes_names_fit_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod composer_branch_fit_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_footer_wrap_test;
+#[cfg(test)]
+mod sidebar_search_rank_test;
