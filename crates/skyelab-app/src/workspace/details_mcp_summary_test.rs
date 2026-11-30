@@ -58,6 +58,15 @@ fn the_card_folds_mcp_servers_into_one_row(cx: &mut TestAppContext) {
         "FULL_LIST: the summary opens every server"
     );
 
+    // #125: the sub-page's back row says what it does, not only the page's title.
+    let back_names: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .filter(|s| s.path().last() == Some(&"details-back".into()))
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    assert_eq!(back_names, ["Back: MCP servers"], "BACK_NAME");
+
     thread.update_in(cx, |t, window, cx| t.stop(&Stop, window, cx));
     wait_until(cx, "the session to stop", |cx| {
         thread.read_with(cx, |t, _| t.session.is_none())

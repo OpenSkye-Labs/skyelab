@@ -379,6 +379,9 @@ impl ThreadView {
     ) -> AnyElement {
         let theme = cx.theme();
         row("details-back", SkyeIcon::ChevronLeft, title, theme)
+            // It shows the page's title; its name says what it does (#125).
+            .aria_label(format!("Back: {title}"))
+            .test_support()
             .debug_selector(|| "details-back".into())
             .on_click(on.click(move |this, _, cx| back(this, cx)))
             .into_any_element()
