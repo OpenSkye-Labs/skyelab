@@ -15,14 +15,17 @@ pub(super) struct Wrap {
     len: usize,
     wrapped: Vec<Range<usize>>,
     pub indent: Pixels,
+    /// The whole line's width, so a new wrap width measures again only the lines wider than it.
+    full: Pixels,
 }
 
 impl Wrap {
-    fn one(len: usize) -> Self {
+    fn one(len: usize, full: Pixels) -> Self {
         Self {
             len,
             wrapped: Vec::new(),
             indent: px(0.),
+            full,
         }
     }
 
@@ -81,8 +84,17 @@ pub(super) fn line_at(text: &str, start: usize) -> &str {
 }
 
 fn wrap_line(line: &str, width: Pixels, measure: &mut dyn Measure) -> Wrap {
-    if line.is_empty() || measure.width(line, 0..line.len()) <= width {
-        return Wrap::one(line.len());
+    let full = match line {
+        "" => px(0.),
+        _ => measure.width(line, 0..line.len()),
+    };
+    wrap_measured(line, full, width, measure)
+}
+
+/// `wrap_line` for a line `full` wide.
+fn wrap_measured(line: &str, full: Pixels, width: Pixels, measure: &mut dyn Measure) -> Wrap {
+    if full <= width {
+        return Wrap::one(line.len(), full);
     }
     let w = wrap(line, width, &[], |r| measure.width(line, r));
     let indent = if w.rows.len() > 1 && w.indent > 0 {
@@ -91,12 +103,13 @@ fn wrap_line(line: &str, width: Pixels, measure: &mut dyn Measure) -> Wrap {
         px(0.)
     };
     if w.rows.len() < 2 {
-        return Wrap::one(line.len());
+        return Wrap::one(line.len(), full);
     }
     Wrap {
         len: line.len(),
         wrapped: w.rows,
         indent,
+        full,
     }
 }
 
@@ -150,6 +163,8 @@ impl LineMap {
                     self.rewrap(text, span, width, measure);
                 }
             }
+            // Only the width changed (a resize): each frame of a drag must not shape the whole file again.
+            None if !force && self.is_current(buffer) => self.rewidth(text, width, measure),
             None => self.rebuild(text, width, measure),
         }
         (self.version, self.len, self.width) = (Some(buffer.version()), text.len(), Some(width));
@@ -166,6 +181,15 @@ impl LineMap {
             let content = line.strip_suffix('\r').unwrap_or(line);
             self.wraps.push(wrap_line(content, width, measure));
             start = end + 1;
+        }
+        self.count_from(0);
+    }
+
+    fn rewidth(&mut self, text: &str, width: Pixels, measure: &mut dyn Measure) {
+        for (&start, w) in self.starts.iter().zip(&mut self.wraps) {
+            if w.full > width || w.count() > 1 {
+                *w = wrap_measured(line_at(text, start), w.full, width, measure);
+            }
         }
         self.count_from(0);
     }
@@ -429,5 +453,35 @@ mod tests {
                 b.text()
             );
         }
+    }
+
+    /// Counts the measures it makes.
+    struct Counted(usize);
+    impl Measure for Counted {
+        fn width(&mut self, line: &str, range: Range<usize>) -> Pixels {
+            self.0 += 1;
+            Fixed.width(line, range)
+        }
+    }
+
+    #[test]
+    fn a_new_width_measures_only_the_lines_wider_than_it() {
+        let mut b = Buffer::default();
+        b.set_text("aaaa aaaa aaaa\nb\ncc\n\nd d d d d d d d");
+        let mut map = LineMap::default();
+        map.sync(&b, px(20.), false, &mut Counted(0));
+        let mut seen = Counted(0);
+        for width in [6., 10., 30., 6.] {
+            map.sync(&b, px(width), false, &mut seen);
+            let mut fresh = LineMap::default();
+            fresh.sync(&b, px(width), true, &mut Fixed);
+            assert_eq!(rows(&map), rows(&fresh), "at {width}");
+            assert_eq!(row_lines(&map), row_lines(&fresh), "at {width}");
+        }
+        // The two long lines wrap at 6 and 10, and go back to one row at 30; "b" and "cc" are never measured again.
+        let mut wide = Counted(0);
+        map.sync(&b, px(40.), false, &mut wide);
+        assert_eq!(wide.0, 0, "every line fits at 40: nothing shaped");
+        assert!(seen.0 > 0);
     }
 }

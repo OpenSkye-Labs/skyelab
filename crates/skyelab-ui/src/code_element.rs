@@ -7,7 +7,7 @@ use super::ActiveTheme as _;
 use super::code_layout::Measure;
 use super::code_paint::{Frame, Painted, RowStyle, layout_painted, row_pieces};
 use super::text_area::{Lines, RIGHT_MARGIN, Row};
-use super::text_area_element::{plain, shape};
+use super::text_area_element::plain;
 use super::text_input::TextInput;
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, Font, GlobalElementId,
@@ -61,8 +61,11 @@ impl Ascii {
 }
 
 /// Widths by summing advances for printable ASCII (a monospace font's shaping adds them up), by shaping otherwise.
+/// Each shape goes through a text system of its own, not the window's: the window's keeps each frame's layouts until
+/// two frames later, so a load that shapes every line would leave one layout per line for the next frame (the first
+/// scroll) to drop, and a reused view to carry forward (#73).
 struct Widths<'a> {
-    window: &'a mut Window,
+    text_system: &'a std::sync::Arc<gpui::TextSystem>,
     font: &'a Font,
     size: Pixels,
     ascii: &'a Ascii,
@@ -93,7 +96,9 @@ impl Measure for Widths<'_> {
                     .map(|b| self.ascii.advances[(b - 0x20) as usize])
                     .sum::<Pixels>();
             } else if !seg.is_empty() {
-                x += shape(seg, self.size, &[plain(seg.len(), self.font)], self.window).width;
+                let runs = [plain(seg.len(), self.font)];
+                let shaper = gpui::WindowTextSystem::new(self.text_system.clone());
+                x += shaper.layout_line(seg, self.size, &runs, None).width;
             }
         }
         x
@@ -157,7 +162,7 @@ impl Element for CodeElement {
             !super::scroll_bounce::BOUNCES || cx.reduce_motion(),
             cx.background_executor().now(),
         );
-        let mut painted = self.input.update(cx, |input, _| {
+        let mut painted = self.input.update(cx, |input, cx| {
             let Some(mut code) = input.code.take() else {
                 return Painted::default();
             };
@@ -177,7 +182,7 @@ impl Element for CodeElement {
                     point(bounds.right() - PAD_RIGHT, bounds.bottom() - PAD_BOTTOM),
                 );
                 let mut widths = Widths {
-                    window: &mut *window,
+                    text_system: cx.text_system(),
                     font: &font,
                     size: font_size,
                     ascii: &ascii,
