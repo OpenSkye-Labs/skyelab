@@ -317,10 +317,15 @@ pub(super) fn render_plan<V: ItemsView>(
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    if let Some(d) = a.decision {
-        return settled_row(a, "Proposed plan", d, cx);
-    }
     let plan = a.raw["plan"].as_str().unwrap_or_default().to_owned();
+    // Settled, it keeps the plan under its answer (T3's card stays): the call's row that held it is not drawn.
+    if let Some(d) = a.decision {
+        return v_flex()
+            .gap_1()
+            .child(settled_row(a, "Proposed plan", d, cx))
+            .child(div().pl_8().child(plan_body(this, a, &plan, window, cx)))
+            .into_any_element();
+    }
     let answerable = this.can_answer(cx);
     let actions = answerable.then(|| {
         let (yes, no) = (a.id.clone(), a.id.clone());
@@ -388,8 +393,8 @@ fn plan_body<V: ItemsView>(
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    let long = plan.len() > 900 || plan.lines().count() > 20;
-    let key = format!("plan-expand:{}", a.id);
+    let long = plan.chars().count() > 900 || plan.lines().count() > 20;
+    let key = format!("plan-expand:{}", super::ask_detail::ask_key(a));
     let cut = long && !this.is_expanded(&key);
     let md = super::timeline_text::markdown(
         SharedString::from(format!("plan-md-{}", a.id)),
@@ -410,6 +415,7 @@ fn plan_body<V: ItemsView>(
         .when(cut, |d| {
             d.child(
                 div()
+                    .debug_selector(|| "plan-fade".into())
                     .absolute()
                     .bottom_0()
                     .left_0()

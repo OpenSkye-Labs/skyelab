@@ -1,7 +1,7 @@
 //! A Write / Edit / MultiEdit approval's diff: as many rows as its box holds, and when the box or the preview cuts
 //! some off, a fade, "N more lines not shown" and View all, so nothing is allowed unseen without a sign.
 
-use super::super::ask_detail::{PREVIEW_LINES, Preview, file_text, located, whole};
+use super::super::ask_detail::{PREVIEW_LINES, Preview, ask_key, file_text, located, whole};
 use super::super::diff_view;
 use super::super::diff_viewer::DiffViewer;
 use super::super::thread_items::ItemsView;
@@ -52,14 +52,7 @@ pub(super) fn approval_diff<V: ItemsView>(
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    // Keyed by the ask's input too: an id can come round again (a provider counting its requests), and a new ask must
-    // never show or measure an older one's lines.
-    let ask = format!("{}:{:x}", a.id, {
-        use std::hash::{Hash as _, Hasher as _};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        a.input.hash(&mut h);
-        h.finish()
-    });
+    let ask = ask_key(a);
     // How many rows the box cut off at its last layout; every layout measures again and redraws when that changed
     // (the first one, a resize, a wider font), so the card never says less than it hides.
     let cut = window

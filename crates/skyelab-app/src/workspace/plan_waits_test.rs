@@ -119,6 +119,11 @@ fn stopping_a_waiting_plan_reads_no_error(cx: &mut TestAppContext) {
             .any(|i| matches!(i, Item::Approval(a) if a.decision.is_some()))
     });
     assert!(settled, "the card settles in its place");
+    let names = names(cx);
+    assert!(
+        names.iter().any(|n| n.starts_with("Plan: ")),
+        "SETTLED_PLAN_GONE: the settled card still shows the plan it asked about: {names:?}"
+    );
 }
 
 #[gpui::test]
@@ -129,6 +134,7 @@ fn a_long_plan_expands_and_collapses(cx: &mut TestAppContext) {
         names.iter().any(|n| n == "Expand plan"),
         "PLAN_NO_EXPAND: a 30-line plan offers Expand plan: {names:?}"
     );
+    assert!(cx.debug_bounds("plan-fade").is_some(), "a fade marks the cut");
     let collapsed = cx.debug_bounds("plan-card").expect("the card").size.height;
     let expand = cx.debug_bounds("plan-expand").expect("the Expand plan button");
     cx.simulate_click(expand.center(), Modifiers::none());
@@ -136,6 +142,28 @@ fn a_long_plan_expands_and_collapses(cx: &mut TestAppContext) {
     let open = cx.debug_bounds("plan-card").expect("the card").size.height;
     assert!(open > collapsed, "the whole plan shows: {collapsed:?} -> {open:?}");
     assert!(names.iter().any(|n| n == "Collapse plan"), "{names:?}");
+    assert!(cx.debug_bounds("plan-fade").is_none(), "an open plan has no cut");
+}
+
+#[gpui::test]
+fn a_short_plan_shows_whole_with_no_toggle(cx: &mut TestAppContext) {
+    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let (one, cx) = one_view(cx, Provider::Claude, bin, None);
+    one.view
+        .update_in(cx, |v, window, cx| {
+            v.mode = skyelab_agent::Mode::Default;
+            v.submit_remote("plan", window, cx)
+        })
+        .expect("started");
+    wait_until(cx, "the plan's ask", |cx| {
+        one.view.read_with(cx, |v, _| {
+            v.items.iter().any(|i| matches!(i, Item::Approval(a) if a.decision.is_none()))
+        })
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("plan-card").is_some(), "the card is drawn");
+    assert!(cx.debug_bounds("plan-expand").is_none(), "a short plan has no toggle");
+    assert!(cx.debug_bounds("plan-fade").is_none(), "a short plan has no cut");
 }
 
 #[gpui::test]
