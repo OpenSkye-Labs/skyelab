@@ -100,6 +100,16 @@ jobs:
       - if: matrix.job == 'test'
         timeout-minutes: 55
         run: cargo nextest run --workspace --profile ci ${{ matrix.partition && format('--partition {0}', matrix.partition) || '' }}
+      # TEMP (#99): the watch tests 20 times on Windows; removed before merge.
+      - if: ${{ !cancelled() && matrix.job == 'test' && matrix.os == 'windows-latest' }}
+        shell: pwsh
+        run: |
+          for ($i = 1; $i -le 20; $i++) {
+            Write-Output "=== watch stress run $i"
+            cargo nextest run -p skyelab-git --profile ci -E 'binary(watch)'
+            if ($LASTEXITCODE -ne 0) { Write-Output "=== watch stress FAILED at run $i"; exit 1 }
+          }
+          Write-Output "=== watch stress: 20 of 20 passed"
       # nextest doesn't run doc tests; one Linux shard runs them, even after a failed test step.
       - if: ${{ !cancelled() && matrix.job == 'test' && (!matrix.partition || matrix.partition == 'slice:1/3') }}
         run: cargo test --workspace --doc
