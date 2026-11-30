@@ -16,8 +16,7 @@ const MAX_WORDS: usize = 6;
 const MAX_CHARS: usize = 80;
 
 /// The prompt that asks for a title: only this thread's first prompt and first reply, each cut to [`MAX_INPUT`]. The
-/// instruction comes after them and calls them data: a first prompt that sets the reply's form ("Reply in exactly 3
-/// lines") is the last thing the model read otherwise, and it answered in that form, which is no title.
+/// instruction comes last, so a form the quoted prompt asks for ("Reply in exactly 3 lines") doesn't win.
 pub fn title_prompt(first_prompt: &str, reply: &str) -> String {
     format!(
         "Here is the start of a conversation.\n\n<user_message>\n{}\n</user_message>\n\n<assistant_reply>\n{}\n\

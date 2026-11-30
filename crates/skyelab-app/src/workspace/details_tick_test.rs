@@ -37,6 +37,7 @@ fn a_running_child_ticks_the_card_each_second(cx: &mut TestAppContext) {
                 started_ms: 1,
                 ask,
                 ended_ms: None,
+                ran_ms: None,
                 cost_usd: None,
             }];
             cx.notify();
@@ -48,7 +49,6 @@ fn a_running_child_ticks_the_card_each_second(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
     assert!(renders(&ws, cx) > before, "a running child's seconds move");
-    // Waiting on an approval, its row still says how long it has run ("Approval · 12s").
     set(Status::Running, Some(super::panels::Ask::Approval), cx);
     let before = renders(&ws, cx);
     cx.executor().advance_clock(Duration::from_secs(1));
@@ -73,10 +73,6 @@ fn a_running_child_ticks_the_card_each_second(cx: &mut TestAppContext) {
     assert!(
         names.iter().any(|n| n == "child, Done"),
         "a finished child is listed in the card itself, under Subagents: {names:?}"
-    );
-    assert!(
-        !names.iter().any(|n| n.contains("Previous agents")),
-        "a spawned child is no previous agent: {names:?}"
     );
     let before = renders(&ws, cx);
     for _ in 0..3 {

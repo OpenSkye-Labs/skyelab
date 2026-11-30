@@ -338,6 +338,7 @@ impl Workspace {
             started_ms: child.created_at,
             ask: None,
             ended_ms: None,
+            ran_ms: None,
             cost_usd: None,
         };
         parent.update(cx, |p, cx| {

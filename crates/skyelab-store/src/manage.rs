@@ -97,10 +97,10 @@ impl Store {
         Ok(out)
     }
 
-    /// When thread `id`'s last turn ended in success with no prompt after it: that result's time. A turn cut off
-    /// (stored as an error result), a crash mid-turn (a prompt with no result) or no turn at all is `None`.
-    pub fn finished_at(&self, id: i64) -> Result<Option<i64>> {
-        // A prompt row reads as not finished: its is_error is NULL.
+    /// When thread `id`'s last turn ended in success with no prompt after it, and how long all its turns ran (the sum
+    /// of their results' `duration_ms`). A turn cut off (stored as an error result), a crash mid-turn (a prompt with no
+    /// result) or no turn at all is `None`.
+    pub fn finished_at(&self, id: i64) -> Result<Option<(i64, i64)>> {
         let last: Option<(Option<bool>, i64)> = self
             .conn
             .query_row(
@@ -113,7 +113,16 @@ impl Store {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        Ok(last.and_then(|(ok, at)| (ok == Some(true)).then_some(at)))
+        let Some(at) = last.and_then(|(ok, at)| (ok == Some(true)).then_some(at)) else {
+            return Ok(None);
+        };
+        let ran: i64 = self.conn.query_row(
+            "SELECT COALESCE(SUM(json_extract(payload_json, '$.Result.duration_ms')), 0) FROM events
+             WHERE thread_id = ?1 AND kind = 'agent' AND payload_json LIKE '{\"Result\":%'",
+            [id],
+            |r| r.get(0),
+        )?;
+        Ok(Some((at, ran)))
     }
 
     pub fn set_thread_unread(&self, id: i64, unread: bool) -> Result<()> {

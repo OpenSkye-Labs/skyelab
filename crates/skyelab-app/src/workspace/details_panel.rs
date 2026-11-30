@@ -148,7 +148,7 @@ pub struct DetailsPanel {
     pickers: Option<(gpui::EntityId, gpui::EntityId)>,
     _picker_subs: Vec<Subscription>,
     /// "3m" ages and resets move with the clock, not with the thread: one redraw a minute, or each second while a
-    /// child of the shown thread runs (its Lineage row's elapsed time).
+    /// child of the shown thread runs (its Subagents row's elapsed time).
     _tick: gpui::Task<()>,
 }
 
@@ -187,7 +187,7 @@ impl DetailsPanel {
         }
     }
 
-    /// A child of the shown thread runs: its Subagents row shows a moving time, also beside what it waits on you for.
+    /// A child of the shown thread runs: its Subagents row shows a moving time.
     fn child_running(&self, cx: &App) -> bool {
         self.thread
             .as_ref()
