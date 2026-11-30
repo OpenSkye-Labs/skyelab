@@ -202,9 +202,9 @@ pub fn find(rows: &[Row], start: usize, prefix: &str) -> Option<usize> {
         })
 }
 
-/// The first `cap` of `files` (`/` paths) holding every whitespace-separated term of `query`, ignoring case, in their
-/// order; `true` when more matched. Slow on a big list: call it off the UI thread.
-/// Files whose own name holds a term come first, so a cut list keeps the real hits (#127).
+/// The first `cap` of `files` (`/` paths) holding every whitespace-separated term of `query`, ignoring case: those
+/// whose own name holds a term first (so a cut list keeps the real hits), each group in the list's order; `true`
+/// when more matched. Slow on a big list: call it off the UI thread.
 pub fn filter_paths(files: &[String], query: &str, cap: usize) -> (Vec<String>, bool) {
     let terms = terms(query);
     let holds = |text: &str| {

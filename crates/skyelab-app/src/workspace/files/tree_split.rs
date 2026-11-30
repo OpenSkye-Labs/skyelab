@@ -257,7 +257,8 @@ impl Render for FileTreePanel {
             .on_action(cx.listener(Self::close_panel))
             .on_drag_move::<ExplorerDrag>(cx.listener(
                 |this, e: &DragMoveEvent<ExplorerDrag>, _, cx| {
-                    // Never so wide that the file gets less than its minimum (T3 clamps the same).
+                    // A drag stops where the file would get less than its minimum (T3 clamps the same); the layout
+                    // shrinks a wider width set by key.
                     let most = e.bounds.size.width - PREVIEW_MIN_W - DIVIDER_W;
                     this.set_width((e.bounds.right() - e.event.position.x).min(most), cx);
                 },

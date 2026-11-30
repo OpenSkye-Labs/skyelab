@@ -6,7 +6,7 @@ use super::sidebar::{
 };
 use super::sidebar_a11y::{plain_label, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
-use super::sidebar_meta::{meta_width, shares_line};
+use super::sidebar_meta::{branch_icon_width, meta_width, shares_line};
 use super::sidebar_snooze::hover_actions;
 use super::*;
 use crate::ui::SkyeIcon;
@@ -331,10 +331,9 @@ fn thread_row(
                         .rsplit_once('/')
                         .map_or(b.as_ref(), |(_, end)| end)
                         .to_owned();
-                    // The icon (12 px) and its gap (2 px) are its own: only the names split the line.
                     let w = meta_width(&end, window);
                     h_flex()
-                        .map(|el| shares_line(el, gpui::px(14.), w))
+                        .map(|el| shares_line(el, branch_icon_width(window), w))
                         .gap_0p5()
                         .child(Icon::new(SkyeIcon::GitBranch).size_3().flex_shrink_0())
                         .child(

@@ -30,3 +30,8 @@ pub(super) fn shares_line(el: gpui::Div, fixed: gpui::Pixels, text: gpui::Pixels
         .min_w_0()
         .max_w(fixed + text)
 }
+
+/// The branch's icon (`size_3`) and its gap (`gap_0p5`): its own room, so only the names split the line.
+pub(super) fn branch_icon_width(window: &gpui::Window) -> gpui::Pixels {
+    gpui::rems(0.75 + 0.125).to_pixels(window.rem_size())
+}
