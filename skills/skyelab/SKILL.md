@@ -1,6 +1,6 @@
 ---
 name: skyelab
-description: Start and drive SkyeLab threads from outside SkyeLab through its MCP server (`skyelab mcp`). Use when the user asks you to hand work to SkyeLab, run a task in one of their SkyeLab projects, or check on, message or stop a SkyeLab thread you started.
+description: Start and drive SkyeLab threads from outside SkyeLab through its MCP server (`skyelab mcp`) or its `skyelab thread …` command line. Use when the user asks you to hand work to SkyeLab, run a task in one of their SkyeLab projects, or check on, message or stop a SkyeLab thread you started.
 ---
 
 # Using SkyeLab from another agent
@@ -51,6 +51,26 @@ thread's status.
 - Don't ask for or invent a folder path: only `project_id`s from `list_projects` work.
 - Don't put secrets in prompts: thread text is stored in SkyeLab and shown to the user.
 - Don't look for SkyeLab's token or edit its config files; the connection needs nothing from you but the server entry.
+
+## From a shell: the `skyelab` CLI
+
+If you have no `skyelab-<account>` MCP server but can run commands, the same loop works from a shell, under the same
+rules (one account, its projects only, your own threads only):
+
+```sh
+skyelab project list --account work --json
+printf '%s' "$PROMPT" | skyelab thread start --account work --project 3 --request-id my-task-1 -   # prints the id
+skyelab thread wait 12 --account work --timeout 600     # 0 done, 1 turn failed, 7 still working
+skyelab thread show 12 --account work                   # its text; --follow streams until the turn ends
+skyelab thread send 12 --account work "follow-up"
+skyelab thread stop 12 --account work
+```
+
+Pass prompts with `-` on stdin, not as an argument (arguments show in `ps`). Reuse the same `--request-id` if you
+retry a start. Exit codes: 3 waiting for the user's approval in SkyeLab (tell them), 4 not connected or revoked
+(stop), 5 SkyeLab isn't running (ask the user to start it), 6 refused by SkyeLab's account rules (don't work around
+it), 7 timed out. On Windows release builds the output doesn't reach a console; use the MCP server there. The user
+makes the connection in SkyeLab: Settings → Connected apps → Connect an app → Terminal (skyelab CLI).
 
 ## Setup (for the user)
 

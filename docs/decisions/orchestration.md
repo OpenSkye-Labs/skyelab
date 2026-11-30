@@ -47,3 +47,11 @@ the bottom.
   server proves it holds the token hash before the bridge sends the token, so a squatter on a freed socket or pipe
   name gets nothing; this replaces an owner-SID check on Windows that would have needed new unsafe code. Same-user
   processes stay out of reach of any of this; see [security.md](../security-outside-apps.md).
+- **The CLI is an outside client, not a second server (2026-11-30).** T3's `t3` CLI opens the server's database and
+  mints itself a 30-day full-access session; anything that can read `~/.t3` is the owner. `skyelab thread …` instead
+  connects like `skyelab mcp`: a client the user made in SkyeLab for one account and approved, the same token file,
+  proof and tool layer, so every account rule and Revoke applies unchanged and there is no new endpoint to secure.
+  It reads its client from `settings.toml` by `--account` or the folder's binding (never a guess between accounts),
+  takes a prompt from stdin only for an explicit `-`, and cleans everything it prints of terminal controls (thread
+  text and titles come from agents and repos). Windows release builds are GUI-subsystem apps, so the CLI's output and
+  exit code don't reach a console there yet (#115).

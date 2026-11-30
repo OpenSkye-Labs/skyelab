@@ -167,6 +167,15 @@ these differences: no HTTP port, one account per client, only threads the client
   (outside app)". Sends are allowed only while the thread is in Ask or Plan (an allowlist): any looser mode the user picks takes it over. Threads started from outside,
   and their descendants, get only the six local delegation tools (`Host::limited`, read from the store on every call,
   so it holds after a resume).
+- **The `skyelab` CLI** (`skyelab_agent::mcp::cli`) is a client of kind `cli` ("Terminal (skyelab CLI)"), made and
+  approved like the others. `skyelab project|thread …` is dispatched before anything else in `skyelab_app::run`
+  (global flags first: `is_cli`). It picks its client from `settings.toml` (`outside_clients::cli_client`: `--account`,
+  else the current folder's bound account, else the one CLI client in an unbound folder), connects with
+  `bridge::connect` (the same discovery, proof and token), sends `initialize` as `skyelab-cli` and one `tools/call` per
+  step. Tool errors map to exit codes by the shared texts in `mcp::outside` (3 waiting, 4 gone or revoked, 6 any other
+  refusal); a connection that ends mid-call is probed with a fresh handshake (never the call again) to tell 5 (not
+  running) from 4. `--json` prints the tool's answer with sorted keys; every byte printed goes through `cli::clean`
+  (no terminal controls, no bidi overrides). Debug builds read `SKYELAB_CLI_DIRS` for the three files' folder.
 - **In-app agents never load the bridge.** An account MCP server whose command is a `skyelab` binary run with `mcp`
   is left out of Claude's `--mcp-config` merge (user scope and plugins) and switched off for Codex with
   `mcp_servers.<name>.enabled=false` on every launch, side chats (no grant) included; one named `skyelab` is instead
