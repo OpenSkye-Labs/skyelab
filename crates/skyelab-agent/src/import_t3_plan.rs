@@ -130,6 +130,10 @@ pub fn plan(
                 .zip(&ran)
                 .map(|(t, ran)| {
                     let label = match (ran, &t.instance) {
+                        // Its own account, but nothing to continue (no session, or its file is gone).
+                        (Some(a), _) if target.is_some_and(|t| t.id == a.id) => {
+                            format!("{} with no session left to continue", a.label)
+                        }
                         (Some(a), _) => a.label.clone(),
                         _ if t.legacy => "an earlier T3 Code version".to_owned(),
                         (None, Some(i)) => format!("T3 instance {i}"),
