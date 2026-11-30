@@ -358,9 +358,9 @@ impl Sidebar {
             super::sidebar_rows::RowLook {
                 cards: !self.cards_held,
                 searching: self.searching,
+                now,
             },
             &self.snooze,
-            now,
             window,
             theme,
         );

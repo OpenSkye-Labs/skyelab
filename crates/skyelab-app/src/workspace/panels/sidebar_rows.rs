@@ -57,6 +57,8 @@ pub(super) fn section_button(s: &SidebarSection) -> Option<Button> {
 pub(super) struct RowLook {
     pub cards: bool,
     pub searching: bool,
+    /// The sidebar clock's now (ms): times and timers are drawn against it.
+    pub now: i64,
 }
 
 /// Where a thread's title starts, so it lines up under its project's name (T3's `ps-9`): row padding + monogram + gap.
@@ -68,11 +70,14 @@ pub(super) fn sidebar_row(
     indent: bool,
     look: RowLook,
     snooze: &SnoozeMenu,
-    now: i64,
     window: &gpui::Window,
     theme: &crate::ui::Theme,
 ) -> AnyElement {
-    let RowLook { cards, searching } = look;
+    let RowLook {
+        cards,
+        searching,
+        now,
+    } = look;
     let row = if item.project.is_some() {
         thread_row(item, marks, searching, snooze, now, window, theme)
     } else {

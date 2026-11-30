@@ -190,6 +190,9 @@ fn a_rows_matched_letters_are_marked() {
         tree_model::name_matches("check-names.ts", &terms),
         [0..5, 11..14]
     );
-    assert_eq!(tree_model::name_matches("Re-Check", &terms), [3..8]);
+    assert_eq!(
+        tree_model::name_matches("Re-Check", &terms),
+        vec![std::ops::Range { start: 3, end: 8 }]
+    );
     assert!(tree_model::name_matches("build.rs", &terms).is_empty());
 }
