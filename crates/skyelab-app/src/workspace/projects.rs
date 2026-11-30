@@ -81,6 +81,7 @@ impl Workspace {
         self.refresh_sidebar(cx);
         self.scripts.clear();
         self.load_scripts(cx);
+        self.sync_terminals_soon(cx); // with no thread shown, the tabs follow the selected project
         cx.notify();
     }
 
@@ -419,5 +420,6 @@ impl Workspace {
         }
         self.push_side_config(cx);
         self.sync_setup(cx);
+        self.sync_terminals_soon(cx); // a rebind can move a shown shell's folder to another account
     }
 }

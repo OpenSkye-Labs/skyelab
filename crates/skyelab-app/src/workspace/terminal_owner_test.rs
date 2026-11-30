@@ -51,7 +51,7 @@ fn terminals_follow_their_thread(cx: &mut gpui::TestAppContext) {
 }
 
 #[gpui::test]
-fn a_closed_threads_terminals_show_with_every_thread(cx: &mut gpui::TestAppContext) {
+fn a_closed_threads_terminals_show_with_its_projects_other_threads(cx: &mut gpui::TestAppContext) {
     let f = fixture();
     let (ws, first, cx) = open_thread(&f, cx);
     cx.dispatch_action(NewTerminal);

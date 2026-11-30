@@ -36,6 +36,9 @@ fn a_layout_saved_by_main_restores_the_same_docks(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1440.), px(900.)));
     cx.run_until_parked();
     ws.update_in(cx, |ws, window, cx| {
+        // The selected project's tabs show with no thread on screen.
+        ws.folder = f.project_dir.clone();
+        ws.account_id = Some("acme".into());
         ws.restore_layout(Some(path.clone()), Some(&layout), window, cx)
     });
     wait_until(cx, "both saved terminals", |cx| {
