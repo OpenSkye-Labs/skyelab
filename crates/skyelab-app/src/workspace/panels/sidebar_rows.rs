@@ -14,6 +14,30 @@ use crate::workspace::dispatch;
 use gpui::AnyElement;
 use skyelab_core::snooze;
 
+#[cfg(test)]
+#[path = "sidebar_spinner_test.rs"]
+mod spinner_tests;
+
+fn working(status: ui::Status) -> bool {
+    matches!(status, ui::Status::Starting | ui::Status::Running)
+}
+
+/// A status badge's glyph: Working's turns (`ui::Spinner`, which repaints only itself), the others stand still.
+fn status_icon(icon: SkyeIcon, color: gpui::Hsla, working: bool) -> AnyElement {
+    if working {
+        ui::Spinner::new()
+            .icon(icon)
+            .size(gpui::rems(0.75))
+            .color(color)
+            .into_any_element()
+    } else {
+        Icon::new(icon)
+            .size_3()
+            .text_color(color)
+            .into_any_element()
+    }
+}
+
 pub(super) fn section_button(s: &SidebarSection) -> Option<Button> {
     s.button.as_ref().map(|(label, action)| {
         let action = action.boxed_clone();
@@ -95,10 +119,7 @@ fn thread_row(
     let (pinned, unread) = (marks.pinned, marks.unread);
     let project = item.project.clone().unwrap_or_default();
     let snoozed = marks.shelf.as_ref().and_then(|s| s.snoozed_until);
-    let running = matches!(
-        item.status,
-        Some(ui::Status::Starting | ui::Status::Running)
-    );
+    let running = item.status.is_some_and(working);
     let status = if let Some(ask) = marks.ask {
         // T3's colors: amber for a permission, indigo for a question, violet for a plan.
         let (icon, color) = match ask {
@@ -112,18 +133,14 @@ fn thread_row(
                 mix_oklab(theme.magenta, theme.blue, 0.6),
             ),
         };
-        Some((Icon::new(icon), ask.label().into(), color))
+        Some((icon, ask.label().into(), color, false))
     } else if let Some(until) = snoozed.filter(|_| !running) {
         // T3's alarm clock: asleep shows when it wakes; woke (passed, not opened yet) says so.
         if snooze::is_woke(Some(until), now) {
-            Some((
-                Icon::new(SkyeIcon::AlarmClock),
-                "Woke".into(),
-                theme.warning,
-            ))
+            Some((SkyeIcon::AlarmClock, "Woke".into(), theme.warning, false))
         } else {
             let when = snooze::wake_label(until, now).into();
-            Some((Icon::new(SkyeIcon::AlarmClock), when, theme.info))
+            Some((SkyeIcon::AlarmClock, when, theme.info, false))
         }
     } else if let Some((icon, word)) = item.status.and_then(ui::Status::badge) {
         let color = item
@@ -134,22 +151,18 @@ fn thread_row(
             Some(at) => format!("{word} {}", ui::elapsed(now - at)).into(),
             None => word.into(),
         };
-        Some((Icon::new(icon), word, color))
+        Some((icon, word, color, running))
     } else {
         // T3's "Done": a finished turn nobody has looked at yet.
-        unread.then_some((
-            Icon::new(SkyeIcon::CircleCheck),
-            "Done".into(),
-            theme.success,
-        ))
+        unread.then_some((SkyeIcon::CircleCheck, "Done".into(), theme.success, false))
     };
     let right = match status {
-        Some((icon, word, color)) => h_flex()
+        Some((icon, word, color, spin)) => h_flex()
             .flex_shrink_0()
             .gap_1()
             .font_weight(gpui::FontWeight::MEDIUM)
             .text_color(ui::ink(theme, color))
-            .child(icon.size_3().text_color(color))
+            .child(status_icon(icon, color, spin))
             .child(word)
             .into_any_element(),
         // Moved on without a reload by the sidebar's clock (`sidebar_clock.rs`).
@@ -391,7 +404,7 @@ fn plain_row(
                         .text_size(ui::META)
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_color(ui::ink(theme, color))
-                        .child(Icon::new(icon).size_3().text_color(color))
+                        .child(status_icon(icon, color, item.status.is_some_and(working)))
                         .child(word)
                         .into_any_element(),
                 )
