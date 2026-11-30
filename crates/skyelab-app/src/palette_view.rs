@@ -267,6 +267,10 @@ impl Palette {
         self.arrange();
         self.find_more(cx);
         self.state.update(cx, |s, cx| s.select_first(cx));
+        // A query typed and deleted again: the page's own opening highlight, never its first row (#80).
+        if query.is_empty() {
+            self.apply_highlight(cx);
+        }
         cx.notify();
     }
 }
@@ -369,7 +373,9 @@ fn set_field(palette: &Entity<Palette>, query: SharedString, window: &mut Window
 /// Tab: the highlighted row's folder into the field.
 fn complete(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> bool {
     let p = palette.read(cx);
-    let ix = p.state.read(cx).selected().unwrap_or_default();
+    let Some(ix) = p.state.read(cx).selected() else {
+        return false;
+    };
     let Some(query) = p.entry_at(ix).and_then(|e| e.browse.clone()) else {
         return false;
     };
@@ -382,7 +388,6 @@ fn show_page(palette: &Entity<Palette>, page: Option<Page>, window: &mut Window,
     palette.update(cx, |p, cx| {
         p.page = page;
         p.set_query("", cx);
-        p.apply_highlight(cx);
     });
     sync_field(palette, "".into(), window, cx);
 }

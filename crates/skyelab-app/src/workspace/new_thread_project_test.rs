@@ -82,3 +82,31 @@ fn with_no_thread_on_screen_nothing_is_highlighted(cx: &mut TestAppContext) {
     let first = rig.ws.read_with(cx, |ws, _| ws.projects[0].id);
     assert_eq!(shown_draft(&rig, cx).map(|d| d.1), Some(first));
 }
+
+/// The palette root's way in: its New thread row names no project it wouldn't start in, and its "New thread in…"
+/// page highlights the on-screen project as the button's picker does.
+#[gpui::test]
+fn the_palette_roots_new_thread_in_page_highlights_the_project_on_screen(cx: &mut TestAppContext) {
+    let (rig, cx) = two_projects(cx);
+    let (second, name) = rig.ws.read_with(cx, |ws, _| {
+        let p = &ws.projects[1];
+        (p.id, p.name.clone())
+    });
+    cx.dispatch_action(NewThreadIn { id: second });
+    cx.run_until_parked();
+    let focus = rig.ws.read_with(cx, |ws, _| ws.focus.clone());
+    cx.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.dispatch_action(Box::new(crate::palette::OpenCommandPalette), cx);
+    });
+    cx.run_until_parked();
+    let s = shown(cx);
+    assert!(
+        !s.rows.iter().any(|r| r.1.starts_with("New thread in ") && r.1 != "New thread in…"),
+        "New thread asks which project here, so its row names none: {s:?}"
+    );
+    super::add_project_rig::choose("New thread in…", cx);
+    let s = shown(cx);
+    assert_eq!(s.page.as_deref(), Some("New thread in…"));
+    assert_eq!(s.selected, Some(1), "the on-screen project ({name}) is highlighted: {s:?}");
+}

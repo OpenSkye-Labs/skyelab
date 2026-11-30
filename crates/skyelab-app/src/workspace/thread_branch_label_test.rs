@@ -79,4 +79,11 @@ fn rows_name_their_own_threads_branch(cx: &mut TestAppContext) {
     assert_eq!(row_branch(&ws, old, cx).as_deref(), Some("main"));
     let stored = f.store.lock().expect("lock").thread(id).expect("read").expect("row").branch;
     assert_eq!(stored.as_deref(), Some("feature-c"), "recorded, so a reload shows it too");
+
+    // Switched outside SkyeLab (a terminal): the thread's next turn runs there, so its row follows.
+    super::changes_model_test::git(&f.project, &["switch", "-q", "main"]);
+    super::threads_test::resume::send_text(&thread, "turn", cx);
+    wait_until(cx, "the next turn names the branch it ran on", |cx| {
+        row_branch(&ws, id, cx).as_deref() == Some("main")
+    });
 }

@@ -11,6 +11,8 @@ mod add_project_clone_test;
 #[cfg(all(test, unix))]
 mod add_project_account_pick_test;
 #[cfg(all(test, unix))]
+mod add_project_query_clear_test;
+#[cfg(all(test, unix))]
 mod add_project_keys_test;
 #[cfg(all(test, unix))]
 mod add_project_new_test;
