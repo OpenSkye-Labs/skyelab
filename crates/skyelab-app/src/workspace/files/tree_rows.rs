@@ -19,6 +19,15 @@ impl FileTreePanel {
         let theme = cx.theme();
         let now = cx.background_executor().now();
         let filtering = self.filter.tree.is_some();
+        let terms = super::super::tree_model::terms(&self.filter.query);
+        // The filter's matched letters (#127), as the sidebar search marks its words, on a tint: a tree name is
+        // already in the foreground.
+        let hit = gpui::HighlightStyle {
+            color: Some(theme.foreground),
+            font_weight: Some(gpui::FontWeight::SEMIBOLD),
+            background_color: Some(theme.warning.opacity(0.22)),
+            ..Default::default()
+        };
         range
             .filter_map(|ix| self.rows.get(ix).map(|r| (ix, r)))
             .map(|(ix, row)| {
@@ -136,7 +145,14 @@ impl FileTreePanel {
                         .flex_1()
                         .truncate()
                         .when(mark.is_some(), |el| el.text_color(mark_color(mark, theme)))
-                        .child(row.name.clone()),
+                        .child(
+                            gpui::StyledText::new(row.name.clone()).with_highlights(
+                                super::super::tree_model::name_matches(&row.name, &terms)
+                                    .into_iter()
+                                    .filter(|_| filtering)
+                                    .map(|r| (r, hit)),
+                            ),
+                        ),
                 )
                 .children(mark.map(|m| {
                     div()

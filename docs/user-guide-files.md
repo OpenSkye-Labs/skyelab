@@ -20,8 +20,9 @@ and the search never follows a symlink. They aren't available while the window s
   you scrolled, and follows the thread you show. A symlink shows as a link: it never opens as a folder, and opening
   one previews its target only when that is inside the folder.
   The header has **Refresh** (read the open folders again), a **Filter files** field and **Expand all** /
-  **Collapse all**. The filter shows only the files whose path holds every word you type (ignoring case), with their
-  folders open, at most 5,000 ("More matches. Refine the filter." when there are more); clear it to get the tree back
+  **Collapse all**. The filter shows only the files whose path holds every word you type (ignoring case), the matched
+  letters marked. Files whose own name matches show with their folders open; a folder that matches by its own name
+  shows closed, so its other files stay out of the way until you open it. At most 5,000 match, the name matches first ("More matches. Refine the filter." when there are more); clear it to get the tree back
   as it was. Expand all opens every folder as it is read, up to 500 folders, leaving closed a folder too big to list
   in full. A file shown in the Preview tab (from Go to File, Search or a link) is selected in the tree, its folders
   opened and the tree scrolled to it.

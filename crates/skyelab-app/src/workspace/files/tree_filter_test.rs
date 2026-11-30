@@ -148,3 +148,48 @@ fn too_many_matches_are_cut_and_none_says_so(cx: &mut TestAppContext) {
         "NONE_NOTE: {texts:?}"
     );
 }
+
+/// #127: the real hits (files whose own name matches) show with their folders open; a folder matched by its own name
+/// shows closed, so its unrelated files don't bury them.
+#[test]
+fn a_folder_that_matches_by_name_stays_closed_over_its_files() {
+    use skyelab_core::files::EntryKind::File;
+    let files: Vec<String> = [
+        "evals/old-check-case/case.yaml",
+        "evals/old-check-case/prompt.md",
+        "evals/other/notes.md",
+        "scripts/build.ts",
+        "scripts/check-names.ts",
+        "README.md",
+    ]
+    .map(String::from)
+    .into();
+    let terms = tree_model::terms("check");
+    let (hits, _) = tree_model::filter_paths(&files, "check", 10);
+    let mut tree =
+        tree_model::filtered(&hits.iter().map(|h| (h.clone(), File)).collect::<Vec<_>>());
+    tree.open = tree_model::filter_open(&hits, &terms);
+    let rows: Vec<_> = tree.rows().into_iter().map(|r| (r.path, r.kind)).collect();
+    assert_eq!(
+        rows,
+        [
+            ("evals".into(), RowKind::Dir { open: true }),
+            ("evals/old-check-case".into(), RowKind::Dir { open: false }),
+            ("scripts".into(), RowKind::Dir { open: true }),
+            ("scripts/check-names.ts".into(), RowKind::File),
+        ],
+        "MATCHED_FOLDER_OPEN: only real hits and their folders show"
+    );
+}
+
+/// #127: a hit's matched letters, as byte ranges of its name, ignoring case.
+#[test]
+fn a_rows_matched_letters_are_marked() {
+    let terms = tree_model::terms("CHECK .ts");
+    assert_eq!(
+        tree_model::name_matches("check-names.ts", &terms),
+        [0..5, 11..14]
+    );
+    assert_eq!(tree_model::name_matches("Re-Check", &terms), [3..8]);
+    assert!(tree_model::name_matches("build.rs", &terms).is_empty());
+}

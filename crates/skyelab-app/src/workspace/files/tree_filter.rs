@@ -1,6 +1,6 @@
 //! The Files tab's filter: the folder's files (the picker's list, read off the UI thread, never by listing folders)
 //! matched off the UI thread by every term of the query, at most `MAX_ENTRIES`, shown as a tree of their own with
-//! every folder open. Clearing it brings back the folder's tree as it was.
+//! the real hits' folders open (a folder matched by its own name stays closed over its files, #127). Clearing it brings back the folder's tree as it was.
 
 use super::super::picker::list_files;
 use super::super::tree_model::{self, Tree};
@@ -127,18 +127,21 @@ impl FileTreePanel {
             ON_MAIN.with(|m| m.set(Some(executor.is_main_thread())));
             let files = files.unwrap_or_else(|| Arc::new(list_files(&root)));
             let (hits, cut) = matches(&root, &files, &query);
-            (files, hits, cut)
+            let paths: Vec<String> = hits.iter().map(|(p, _)| p.clone()).collect();
+            let open = tree_model::filter_open(&paths, &tree_model::terms(&query));
+            (files, hits, cut, open)
         });
         let asked = self.filter.query.clone();
         // A newer query (or reset) drops this one.
         self.filter._task = Some(cx.spawn(async move |this, cx| {
-            let (files, hits, cut) = found.await;
+            let (files, hits, cut, open) = found.await;
             let _ = this.update(cx, |this, cx| {
                 if this.generation != generation || this.filter.query != asked {
                     return;
                 }
                 this.filter.files = Some(files);
                 let mut tree = tree_model::filtered(&hits);
+                tree.open = open;
                 if let Some(root) = tree.loaded.get_mut("") {
                     root.truncated = cut;
                 }
