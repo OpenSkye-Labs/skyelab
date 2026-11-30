@@ -104,7 +104,8 @@ impl Render for OneSpinner {
     }
 }
 
-/// The frames the spinner asks for once it has turned for 5 s: it never stops by itself.
+/// The view frames the spinner asks for once it has turned for 5 s. It turns in the scene (`spinner::tests`), so
+/// none: a spinner never re-renders the view that drew it.
 fn spinner_frames(cx: &mut TestAppContext, reduce: bool) -> usize {
     super::button_test::setup(cx);
     cx.update(|cx| cx.set_reduce_motion(reduce));
@@ -119,8 +120,8 @@ fn spinner_frames(cx: &mut TestAppContext, reduce: bool) -> usize {
 }
 
 #[gpui::test]
-fn our_spinner_turns(cx: &mut TestAppContext) {
-    assert!(spinner_frames(cx, false) > 0);
+fn our_spinner_turns_without_view_frames(cx: &mut TestAppContext) {
+    assert_eq!(spinner_frames(cx, false), 0);
 }
 
 #[gpui::test]

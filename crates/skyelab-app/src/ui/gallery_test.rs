@@ -52,11 +52,19 @@ fn the_loading_spinner_turns_only_while_hovered(cx: &mut TestAppContext) {
     assert_eq!(frames(cx), 0, "an idle gallery animates nothing");
 
     let mut vcx = gpui::VisualTestContext::from_window(handle.into(), cx);
+    assert!(
+        vcx.debug_bounds("spinner").is_none(),
+        "idle, the glyph stands still"
+    );
     let at = vcx
         .debug_bounds("g-loading")
         .expect("the loading button is drawn")
         .center();
     vcx.simulate_mouse_move(at, None, gpui::Modifiers::none());
     vcx.run_until_parked();
-    assert!(frames(cx) > 0, "the hovered spinner turns");
+    // The spinner turns in the scene, so it asks for no view frames; it is drawn only while hovered.
+    assert!(
+        vcx.debug_bounds("spinner").is_some(),
+        "the hovered spinner turns"
+    );
 }
