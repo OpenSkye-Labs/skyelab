@@ -20,7 +20,7 @@ mod images;
 mod import;
 mod manage;
 mod search;
-pub use search::{SearchHit, query_terms};
+pub use search::{SearchHit, title_matches};
 mod model;
 pub mod project_rules;
 pub mod scheduled;
@@ -158,6 +158,7 @@ impl Store {
 
     fn init(mut conn: Connection) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", true)?;
+        search::register(&conn)?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let latest = MIGRATIONS.len() as i64;
         let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;

@@ -21,7 +21,8 @@ pub(in crate::workspace) fn machine_chip(
         .id("composer-machine")
         .role(gpui::accesskit::Role::Button)
         .aria_label(format!("Switch machine ({name})"))
-        .flex_shrink_0()
+        // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
+        .min_w_0()
         .gap_1p5()
         .px_1p5()
         .py_0p5()
@@ -38,9 +39,9 @@ pub(in crate::workspace) fn machine_chip(
                 cx,
             )
         })
-        .child(Icon::new(icon).size_3())
-        .child(name)
-        .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3())
+        .child(Icon::new(icon).size_3().flex_shrink_0())
+        .child(div().min_w(px(28.)).truncate().child(name))
+        .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
 impl ThreadView {
@@ -125,7 +126,24 @@ impl ThreadView {
             theme.foreground.opacity(0.7)
         };
         let footer = &self.composer.footer;
-        let divider = || div().w(px(1.)).h(px(14.)).bg(theme.border);
+        let view = cx.entity_id();
+        let divider = |i: usize| {
+            div()
+                .debug_selector(move || format!("footer-divider-{i}-{view}"))
+                .flex_shrink_0()
+                .w(px(1.))
+                .h(px(14.))
+                .bg(theme.border)
+        };
+        // Tests find each item by its place and this view (a thread and its side chat each draw a footer).
+        let tag = |i: usize, el: AnyElement| {
+            // The machine and the checkout truncate inside their slots; the account's slot never shrinks.
+            div()
+                .debug_selector(move || format!("footer-item-{i}-{view}"))
+                .min_w_0()
+                .flex()
+                .child(el)
+        };
         let item = |what: &'static str, icon: SkyeIcon, label: SharedString| {
             h_flex()
                 .id(SharedString::from(format!(
@@ -182,62 +200,100 @@ impl ThreadView {
             .gap_x_2()
             .text_size(ui::META)
             .text_color(fg)
-            .children(
-                footer
-                    .machine
-                    .clone()
-                    .map(|m| machine_chip(m, SkyeIcon::Monitor, theme.accent)),
-            )
-            .children(footer.machine.as_ref().map(|_| divider()))
-            .child({
-                let badge = self.account_badge();
-                div()
-                    .id("provider-badge")
-                    .test_support()
-                    .role(gpui::accesskit::Role::Label)
-                    .aria_label(format!("Account: {}", badge.name()))
-                    .child(badge)
-            })
-            .child(divider())
-            .child(checkout)
-            .child(div().flex_1())
-            .children(self.context_meter().map(|m| {
-                let color = super::thread::context_meter::meter_color(&m, theme);
-                let tip = m.tooltip();
+            // Where it runs, one group that never wraps inside (its items truncate), so a divider can't end a line
+            // (#83); the git state is the other group and moves to a second line as a whole.
+            .child(
                 h_flex()
-                    .id("footer-context")
-                    .debug_selector(|| "footer-context".into())
-                    .flex_shrink_0()
-                    .gap_1()
-                    .text_color(color)
-                    .child(m.text())
-                    .when(m.near_full(), |el| el.child("· /compact"))
-                    .tooltip(move |window, cx| {
-                        crate::ui::Tooltip::new(tip.clone()).build(window, cx)
-                    })
-            }))
-            .children(footer.changes.map(|n| {
-                let shown = if n == 0 {
-                    "No changes".to_owned()
-                } else {
-                    format!("{n} changed")
-                };
-                Button::new("footer-changes")
-                    .ghost()
-                    .xsmall()
-                    .icon(Icon::new(SkyeIcon::FileDiff))
-                    .accessibility_label(format!("Open Changes ({shown})"))
-                    .label(shown)
-                    .tooltip("Open Changes")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_changes(&OpenChanges, window, cx)
+                    .min_w_0()
+                    .gap_x_2()
+                    .children(footer.machine.clone().map(|m| {
+                        tag(
+                            0,
+                            machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                                .debug_selector(move || format!("footer-machine-{view}"))
+                                .into_any_element(),
+                        )
                     }))
-            }))
-            .children(
-                footer
-                    .branch
-                    .clone()
-                    .map(|b| item("Branch", SkyeIcon::GitBranch, b)),
+                    .children(footer.machine.as_ref().map(|_| divider(0)))
+                    // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
+                    .child(
+                        tag(1, {
+                            let badge = self.account_badge();
+                            div()
+                                .id("provider-badge")
+                                .debug_selector(move || format!("footer-account-{view}"))
+                                .test_support()
+                                .role(gpui::accesskit::Role::Label)
+                                .aria_label(format!("Account: {}", badge.name()))
+                                .child(badge)
+                                .into_any_element()
+                        })
+                        .flex_shrink_0(),
+                    )
+                    .child(divider(1))
+                    .child(tag(2, checkout).flex_shrink(100.)),
+            )
+            .child(
+                h_flex()
+                    .debug_selector(move || format!("footer-item-3-{view}"))
+                    .ml_auto()
+                    .min_w_0()
+                    .gap_x_2()
+                    .children(self.context_meter().map(|m| {
+                        let color = super::thread::context_meter::meter_color(&m, theme);
+                        let tip = m.tooltip();
+                        h_flex()
+                            .id("footer-context")
+                            .debug_selector(|| "footer-context".into())
+                            .flex_shrink_0()
+                            .gap_1()
+                            .text_color(color)
+                            .child(m.text())
+                            .when(m.near_full(), |el| el.child("· /compact"))
+                            .tooltip(move |window, cx| {
+                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
+                    }))
+                    .children(footer.changes.map(|n| {
+                        let shown = if n == 0 {
+                            "No changes".to_owned()
+                        } else {
+                            format!("{n} changed")
+                        };
+                        Button::new("footer-changes")
+                            .ghost()
+                            .xsmall()
+                            .icon(Icon::new(SkyeIcon::FileDiff))
+                            .accessibility_label(format!("Open Changes ({shown})"))
+                            .label(shown)
+                            .tooltip("Open Changes")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_changes(&OpenChanges, window, cx)
+                            }))
+                    }))
+                    .children(footer.branch.clone().map(|b| {
+                        let tip = b.clone();
+                        h_flex()
+                            .id("footer-branch")
+                            .tooltip(move |window, cx| {
+                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
+                            .test_support()
+                            .role(gpui::accesskit::Role::Label)
+                            .aria_label(format!("Branch: {b}"))
+                            .min_w_0()
+                            .gap_1p5()
+                            .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                            .child(
+                                crate::workspace::shown_text::label(
+                                    format!("footer-branch-{view}"),
+                                    b,
+                                )
+                                .min_w_0()
+                                // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
+                                .text_ellipsis_start(),
+                            )
+                    })),
             )
             .into_any_element()
     }

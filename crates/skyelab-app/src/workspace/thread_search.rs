@@ -40,7 +40,10 @@ impl Workspace {
                             *hits = Some(
                                 found
                                     .into_iter()
-                                    .map(|h| (h.thread.id, h.snippet.map(|s| (s, h.marks))))
+                                    .enumerate()
+                                    .map(|(rank, h)| {
+                                        (h.thread.id, (rank, h.snippet.map(|s| (s, h.marks))))
+                                    })
                                     .collect(),
                             );
                         }
@@ -60,7 +63,7 @@ pub(super) fn row_preview(
     replies: &std::collections::HashMap<i64, String>,
     id: i64,
 ) -> Option<(SharedString, Vec<std::ops::Range<usize>>)> {
-    hits.and_then(|hits| hits.get(&id).cloned().flatten())
+    hits.and_then(|hits| hits.get(&id).and_then(|(_, line)| line.clone()))
         .or_else(|| replies.get(&id).map(|r| (preview_text(r), Vec::new())))
         .filter(|(p, _)| !p.is_empty())
         .map(|(p, marks)| (p.into(), marks))

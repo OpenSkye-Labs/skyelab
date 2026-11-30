@@ -86,3 +86,29 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 - **A row that names accounts wraps rather than truncates** (the details card's usage rows): two names of one
   provider must stay tellable apart, and an ellipsis cut "Claude Home" and "Claude Work" to the same "Cla…".
 
+## Names that must stay distinguishable (#78, #83)
+
+- **Cut a name where it differs, not at its end**: `text_ellipsis_start()` for branches and paths (the end is what
+  differs). GPUI's middle cut counts characters, so it cuts `name-one.ts` and `name-one.test.ts` to the same
+  `name-o….ts`: split the label instead. A file name is its stem (`flex_shrink(100.)`, a 16 px floor, cut in the
+  middle) and its extension chain; a folder chain is its head and its last folder. The second part is
+  `flex_shrink_0()` with `max_w(relative(0.8))`, not merely shrinkable: GPUI cuts a text even a fraction of a pixel
+  short, and with a shrink factor of 1 it took a share of every overflow. Put the full text in a tooltip.
+- **A cut can't save a column that holds no name, nor a pane it starves**: at the file list's old 140 px floor a
+  label got 69 px beside its tick and badge, so `name-one.test.ts` lost its extension; at 180 px the diff beside it
+  in the 288 px tools panel held one character a line. 160 px (T3's 40% share above it) keeps the extension chain
+  whole and leaves the diff 128 px.
+- **A relative `max_w` on the title of a shrinking row** (`max_w(relative(0.6))` inside a `flex_1().min_w_0()`)
+  takes 60% of what's left, which at 288 px cut "Changes" to "Ch…". Let the secondary text give way first
+  (`flex_shrink(100.)`) and make a labelled button icon-only (with a tooltip and an accessible name) before the
+  title shrinks.
+- **In a group that doesn't wrap, say who gives way first and how far**: a slot with `min_w_0` lets its item draw
+  past it (the account chip's "Claude" drew over Local checkout); give the account's slot `flex_shrink_0`, let the
+  machine name truncate but keep `min_w(28)` of it, and give Local checkout `flex_shrink(100.)` so it goes first.
+- **Dividers in a wrapping row go inside a group that doesn't wrap**: `flex_wrap` can break after any child, so a
+  divider ended line one. Make each run of `item | item | item` one `h_flex` whose items truncate, and let the row
+  wrap only between groups (the next group `ml_auto()`).
+- **To test what a label shows, read the text GPUI laid out**: `StyledText::layout().text()` returns the cut text
+  after a draw (`workspace/shown_text.rs` records it per key in tests). Also check its line width against the
+  label's own `debug_bounds`: a label that only clips its overflow records the whole text and passes a text check.
+
