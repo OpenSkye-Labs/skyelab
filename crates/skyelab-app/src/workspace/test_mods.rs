@@ -520,6 +520,8 @@ mod approval_command_once_test;
 #[cfg(all(test, unix))]
 mod approval_hidden_chars_test;
 #[cfg(all(test, unix))]
+mod timeline_hidden_chars_test;
+#[cfg(all(test, unix))]
 mod pending_call_rows_test;
 #[cfg(all(test, unix))]
 mod undelivered_prompt_test;

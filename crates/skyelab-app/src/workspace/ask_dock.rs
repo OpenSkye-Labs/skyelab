@@ -212,7 +212,7 @@ impl ThreadView {
     ) -> AnyElement {
         // The options scroll past a quarter of the window, so the chat above keeps its room (a plan's Approve).
         let options_h = (window.viewport_size().height * 0.25).clamp(px(96.), px(320.));
-        let qs = questions(&a.raw);
+        let qs = super::ask_cards::shown_questions(&a.raw);
         let (step, n) = self.dock_step().unwrap_or((0, 1));
         let Some(q) = qs.get(step) else {
             return div().into_any_element();

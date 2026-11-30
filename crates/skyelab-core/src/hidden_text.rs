@@ -72,6 +72,63 @@ pub fn reveal(s: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// [`reveal`] for markdown source: also a character reference that decodes to a hidden character (`&#x202E;`,
+/// `&#8238;`, `&rlm;`) becomes its token, since the parser would turn it into the raw character.
+pub fn reveal_markdown(s: &str) -> Cow<'_, str> {
+    let revealed = reveal(s);
+    if !revealed.contains('&') {
+        return revealed;
+    }
+    let mut out = String::with_capacity(revealed.len());
+    let mut rest = &*revealed;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        match entity(rest) {
+            Some((c, len)) if token(c).is_some() => {
+                out.push_str(&reveal(&c.to_string()));
+                rest = &rest[len..];
+            }
+            _ => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    if out == *revealed {
+        revealed
+    } else {
+        Cow::Owned(out)
+    }
+}
+
+/// The character a reference at the start of `s` names (only those [`token`] knows by name, or any number) and the
+/// reference's length.
+fn entity(s: &str) -> Option<(char, usize)> {
+    let body = s.strip_prefix('&')?;
+    let end = body.find(';')?;
+    if end > 32 {
+        return None;
+    }
+    let name = &body[..end];
+    let c = if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
+        char::from_u32(u32::from_str_radix(hex, 16).ok()?)?
+    } else if let Some(dec) = name.strip_prefix('#') {
+        char::from_u32(dec.parse().ok()?)?
+    } else {
+        match name {
+            "lrm" => '\u{200E}',
+            "rlm" => '\u{200F}',
+            "shy" => '\u{00AD}',
+            "ZeroWidthSpace" => '\u{200B}',
+            "NoBreak" => '\u{2060}',
+            _ => return None,
+        }
+    };
+    Some((c, end + 2))
+}
+
 /// Whether [`reveal`] would change `s`.
 pub fn has_hidden(s: &str) -> bool {
     s.chars().any(|c| token(c).is_some())

@@ -1,6 +1,6 @@
 //! #129: the one helper that turns hidden bidi and zero-width characters into visible tokens before text is drawn.
 
-use skyelab_core::hidden_text::{has_hidden, invisible, reveal};
+use skyelab_core::hidden_text::{has_hidden, invisible, reveal, reveal_markdown};
 use std::borrow::Cow;
 
 #[test]
@@ -85,5 +85,23 @@ fn invisible_is_the_wider_set_auto_allow_refuses() {
     }
     for c in ['a', 'م', 'ש', ' ', '\n'] {
         assert!(!invisible(c), "{c:?}");
+    }
+}
+
+#[test]
+fn markdown_character_references_to_hidden_characters_become_tokens() {
+    assert_eq!(
+        reveal_markdown("a&#x202E;b &#8238;c &rlm;d"),
+        "a⟪RLO⟫b ⟪RLO⟫c ⟪RLM⟫d"
+    );
+    assert_eq!(reveal_markdown("x\u{2066}y"), "x⟪LRI⟫y");
+    for plain in [
+        "AT&T &amp; &#169; &lt;b&gt;",
+        "&#x200D; joins",
+        "a & b",
+        "&#xZZ;",
+        "&",
+    ] {
+        assert_eq!(reveal_markdown(plain), plain, "{plain}");
     }
 }

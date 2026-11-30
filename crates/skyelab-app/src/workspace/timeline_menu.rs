@@ -50,10 +50,17 @@ impl TimelineMenu {
     ) {
         let return_focus = window.focused(cx);
         let action_ctx = return_focus.clone().unwrap_or(req.fallback_focus);
-        let copy_raw = req.text.clone();
+        // What is copied is what is drawn: hidden bidi and zero-width characters as tokens (#129).
+        let shown = if req.is_markdown {
+            skyelab_core::hidden_text::reveal_markdown(&req.text)
+        } else {
+            skyelab_core::hidden_text::reveal(&req.text)
+        }
+        .into_owned();
         let copy_plain = req
             .is_markdown
-            .then(|| markdown_plain(&req.text).trim_end().to_owned());
+            .then(|| markdown_plain(&shown).trim_end().to_owned());
+        let copy_raw = shown;
         let on_quote = req.on_quote;
         let menu =
             PopupMenu::build(window, cx, move |mut menu, _, _| {

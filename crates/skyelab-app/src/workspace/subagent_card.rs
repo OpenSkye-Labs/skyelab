@@ -8,6 +8,7 @@ use crate::ui::SkyeIcon;
 use crate::ui::{Icon, h_flex, v_flex};
 use crate::workspace::thread_items::{ItemsView, clip, tool_summary};
 use gpui::{AnyElement, Context, FontWeight, SharedString, div, prelude::*, px};
+use skyelab_core::hidden_text::reveal;
 
 /// "Running · 4s", "Done · 1m 02s", "Failed".
 pub fn status_text(s: &SubagentItem) -> String {
@@ -72,7 +73,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
             div()
                 .flex_shrink_0()
                 .font_weight(FontWeight::MEDIUM)
-                .child(format!("Subagent · {}", s.kind)),
+                .child(format!("Subagent · {}", reveal(&s.kind))),
         )
         .child(
             div()
@@ -80,7 +81,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
                 .min_w_0()
                 .truncate()
                 .text_color(theme.muted_foreground)
-                .child(s.description.clone()),
+                .child(reveal(&s.description).into_owned()),
         )
         .child(
             div()
@@ -104,7 +105,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
         );
     // While it runs, what it is doing now; folded, how many calls it made.
     let activity = match (s.status, open) {
-        (SubagentStatus::Running, false) => s.activity.clone(),
+        (SubagentStatus::Running, false) => s.activity.as_deref().map(|a| reveal(a).into_owned()),
         (_, false) if !s.tools.is_empty() => Some(match s.tools.len() {
             1 => "1 tool call".to_owned(),
             n => format!("{n} tool calls"),
