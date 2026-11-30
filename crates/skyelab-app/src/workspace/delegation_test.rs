@@ -252,9 +252,9 @@ fn delegation_runs_under_the_target_account_and_refuses_other_accounts(cx: &mut 
     assert_eq!(child[0].parent_thread_id, Some(parent_id));
     assert_eq!(child[0].title, "write the docs");
     assert!(text.contains(&child[0].id.to_string()), "{text}");
-    // Nothing set, so the user's own thread is in Full access; the agent-started child still runs in Ask.
+    // Nothing set, so the user's own thread is in Ask, as is the agent-started child.
     let parent_row = store.lock().expect("lock").thread(parent_id).expect("read");
-    assert_eq!(parent_row.expect("row").permission_mode, "bypass");
+    assert_eq!(parent_row.expect("row").permission_mode, "default");
     assert_eq!(child[0].permission_mode, "default");
 
     // The parent can read and wait on its child.

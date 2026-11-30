@@ -72,9 +72,9 @@ fn project_overrides_apply_to_its_new_threads(cx: &mut TestAppContext) {
     wait_until(cx, "the app default model", |cx| {
         third.read_with(cx, |t, _| t.composer.pick == choice("haiku", "low"))
     });
-    // Nothing set for this project or the app: Full access, as T3.
+    // Nothing set for this project or the app: Ask, never Full access unpicked (#126).
     third.read_with(cx, |t, _| {
-        assert_eq!(t.mode, Mode::Bypass);
+        assert_eq!(t.mode, Mode::Default);
         assert!(!t.wt.use_worktree);
     });
 

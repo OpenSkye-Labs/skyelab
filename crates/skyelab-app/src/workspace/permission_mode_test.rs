@@ -81,11 +81,15 @@ fn mode_is_passed_and_kept_on_the_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_new_thread_starts_in_full_access(cx: &mut TestAppContext) {
+fn a_new_thread_starts_on_ask_and_full_access_runs_unasked(cx: &mut TestAppContext) {
     let (one, cx) = one_view(cx, Provider::Claude, fake(), None);
     one.view.read_with(cx, |v, _| {
-        assert_eq!(v.mode, Mode::Bypass);
+        assert_eq!(v.mode, Mode::Default, "no pick in Settings: Ask (#126)");
         assert!(!v.confirm_bypass, "a default asks no confirm");
+    });
+    one.view.update(cx, |v, cx| {
+        v.set_mode(Mode::Bypass, cx);
+        v.confirm_mode(true, cx)
     });
     one.view
         .update_in(cx, |v, window, cx| v.submit_remote("permit the deploy", window, cx))
@@ -113,7 +117,6 @@ fn a_new_thread_starts_in_full_access(cx: &mut TestAppContext) {
 #[gpui::test]
 fn full_access_needs_a_confirm(cx: &mut TestAppContext) {
     let (one, cx) = one_view(cx, Provider::Claude, fake(), None);
-    one.view.update(cx, |v, cx| v.set_mode(Mode::Default, cx)); // leaving Full access needs no confirm
     let mode =
         |cx: &mut VisualTestContext| one.view.read_with(cx, |v, _| (v.mode, v.confirm_bypass));
     one.view.update(cx, |v, cx| v.set_mode(Mode::Bypass, cx));

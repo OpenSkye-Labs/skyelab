@@ -191,7 +191,7 @@ The Pull requests and Issues pages, merging and reviewing a PR, and commenting o
 
 ## Worktrees
 
-Click **Local checkout** under the composer (it turns into **New worktree**) before you send the first prompt. The thread then works in its own
+Click **Local checkout** under the composer and pick **New worktree** before you send the first prompt. The thread then works in its own
 git worktree at `<project>/.skyelab/worktrees/<slug>` on a new branch `skyelab/<slug>`, started from the branch the
 thread details card's branch row shows as **From <branch>** (the current branch unless you pick another). The `.skyelab` folder is
 added to the repo's local `info/exclude`, so it never shows up in `git status`.
