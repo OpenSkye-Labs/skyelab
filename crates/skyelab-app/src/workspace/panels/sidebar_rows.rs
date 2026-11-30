@@ -282,7 +282,7 @@ fn thread_row(
                             format!("row-project:{}", item.id),
                             project,
                         )
-                        .map(|l| shares_line(l, w))
+                        .map(|l| shares_line(l, gpui::px(0.), w))
                         .text_ellipsis(),
                     )
                 })
@@ -326,10 +326,10 @@ fn thread_row(
                         .rsplit_once('/')
                         .map_or(b.as_ref(), |(_, end)| end)
                         .to_owned();
-                    // The icon (12 px) and its gap (2 px) are part of what the branch asks for.
-                    let w = meta_width(&end, window) + gpui::px(14.);
+                    // The icon (12 px) and its gap (2 px) are its own: only the names split the line.
+                    let w = meta_width(&end, window);
                     h_flex()
-                        .map(|el| shares_line(el, w))
+                        .map(|el| shares_line(el, gpui::px(14.), w))
                         .gap_0p5()
                         .child(Icon::new(SkyeIcon::GitBranch).size_3().flex_shrink_0())
                         .child(

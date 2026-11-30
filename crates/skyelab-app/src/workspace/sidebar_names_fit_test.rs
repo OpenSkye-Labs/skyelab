@@ -90,8 +90,8 @@ fn a_crowded_line_splits_evenly_between_project_and_branch(cx: &mut TestAppConte
         cx,
     );
     let project = width(cx, format!("row-project:thread-{one}"));
-    // The branch's share also holds its 12 px icon and 2 px gap.
-    let branch = width(cx, format!("row-branch:thread-{one}")) + gpui::px(14.);
+    // The branch's icon is its own: only the names split the line.
+    let branch = width(cx, format!("row-branch:thread-{one}"));
     assert!(
         (project - branch).abs() <= gpui::px(2.),
         "UNEVEN: project {project:?}, branch {branch:?}"

@@ -20,12 +20,13 @@ pub(super) fn meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
 }
 
 /// T3's row layout for the meta line's names (#104): they split a crowded line evenly and give back what they don't
-/// need (a zero basis, an equal grow, capped at their own `width`), so a short branch stays whole beside a long
-/// project and neither is cut to a stub. The grow outweighs the spacer's, which gets only what the names leave.
-pub(super) fn shares_line(el: gpui::Div, width: gpui::Pixels) -> gpui::Div {
-    el.flex_basis(gpui::px(0.))
+/// need (an equal grow from a basis of only their `fixed` part, an icon, capped at that plus their `text`), so a
+/// short branch stays whole beside a long project and neither is cut to a stub. The grow outweighs the spacer's,
+/// which gets only what the names leave.
+pub(super) fn shares_line(el: gpui::Div, fixed: gpui::Pixels, text: gpui::Pixels) -> gpui::Div {
+    el.flex_basis(fixed)
         .flex_grow(100.)
         .flex_shrink(1.)
         .min_w_0()
-        .max_w(width)
+        .max_w(fixed + text)
 }
