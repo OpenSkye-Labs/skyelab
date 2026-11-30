@@ -50,6 +50,7 @@ fn a_streamed_delta_doesnt_redraw_the_details_tab(cx: &mut TestAppContext) {
             title: "child".into(),
             status: crate::ui::Status::Running,
             started_ms: 1,
+            ask: None,
         });
         cx.notify();
     });

@@ -84,7 +84,13 @@ while it has a background command, a subagent or a question open); your next mes
 a restart. A thread that starts on its own (delegated, or from another device) doesn't take
 the page: its row says **Done** until you open it (see **Unread** below). While the agent waits on threads it delegated, or on subagents in its turn, a line over the composer says
 **Waiting on N subagents** with their names: **Details** opens or closes the thread details card (Lineage lists them),
-and **Stop** stops them (a subagent stops with the turn that runs it). Tools open in the right panel beside the
+and **Stop** stops them (a subagent stops with the turn that runs it). When a delegated thread waits on you (an
+approval, a question or a plan), the line says so instead (**Subagent needs approval**, **2 subagents need input**),
+the parent's sidebar row shows **Approval** too, and **Open** shows that thread to answer it there. A delegated
+thread is named as soon as it starts, so its row, the line and Lineage show its title, not its prompt. In the
+parent's conversation, SkyeLab's own delegation tools read as actions (**Started a thread**, **Waiting for a
+thread**, **Listed projects**) with the thread they acted on as a link; expanding one shows the prompt it sent.
+Tools open in the right panel beside the
 thread: **Changes**, browsers and **Devices**. The right panel's first tab (**+**) is **Open a surface**: Browser
 (<kbd>B</kbd>), Terminal (<kbd>T</kbd>), Files (<kbd>F</kbd>), Diff (<kbd>D</kbd>), Pull request (<kbd>P</kbd>),
 Linked items (<kbd>L</kbd>), Device (<kbd>M</kbd>) and Side chat (<kbd>S</kbd>). Press the letter while the panel has

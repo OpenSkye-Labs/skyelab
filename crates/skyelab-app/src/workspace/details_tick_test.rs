@@ -1,0 +1,55 @@
+//! Acceptance (#49): the details card's clock moves a running child's elapsed time every second, and redraws only
+//! once a minute when nothing runs.
+#![cfg(unix)] // the fake agents are shell scripts
+
+use super::Workspace;
+use super::layout::ToggleThreadDetails;
+use super::thread_details::ChildLink;
+use super::threads_test::{
+    fixture, open_workspace, project_thread, setup, type_and_send, wait_done,
+};
+use crate::ui::Status;
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use std::time::Duration;
+
+fn renders(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
+    ws.read_with(cx, |ws, cx| ws.details.read(cx).renders)
+}
+
+#[gpui::test]
+fn a_running_child_ticks_the_card_each_second(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    type_and_send(&thread, cx);
+    wait_done(&thread, cx);
+    cx.dispatch_action(ToggleThreadDetails);
+    cx.run_until_parked();
+    let set = |status, cx: &mut VisualTestContext| {
+        thread.update(cx, |t, cx| {
+            t.children = vec![ChildLink {
+                id: 99,
+                title: "child".into(),
+                status,
+                started_ms: 1,
+                ask: None,
+            }];
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    set(Status::Running, cx);
+    let before = renders(&ws, cx);
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(renders(&ws, cx) > before, "a running child's seconds move");
+
+    set(Status::Idle, cx);
+    let before = renders(&ws, cx);
+    for _ in 0..3 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+    }
+    assert_eq!(renders(&ws, cx), before, "nothing runs: no redraw each second");
+}
