@@ -76,6 +76,7 @@ impl Render for TimelineView {
             .detach();
         }
         let top_fade = top_fade(cx);
+        let bottom_fade = super::floating_stack::fade(stack.1, cx);
         let pill = (!finding
             && away.is_some_and(|at| {
                 now.saturating_duration_since(at) >= super::timeline_list::SCROLL_TO_END_AFTER
@@ -124,6 +125,7 @@ impl Render for TimelineView {
                 |_, _, _, _| {},
             ))
             .child(top_fade)
+            .child(bottom_fade)
             .children(minimap)
             .children(pill)
             .into_any_element()
