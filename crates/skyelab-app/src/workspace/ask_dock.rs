@@ -186,7 +186,7 @@ impl ThreadView {
         let body = if question {
             self.render_question_dock(&a, window, cx)
         } else {
-            ask_cards::render_approval(self, &a, true, cx)
+            ask_cards::render_approval(self, &a, true, window, cx)
         };
         // A question's panel runs under the composer's top edge, so the two read as one piece (T3's top drawer); an
         // approval card keeps its buttons clear of it.

@@ -292,7 +292,7 @@ fn render_row<V: ItemsView>(
         Item::Approval(a) if super::ask_approval::drawn_by_call(this, a) => {
             div().into_any_element()
         }
-        Item::Approval(a) => column(ask_cards::render_approval(this, a, false, cx)),
+        Item::Approval(a) => column(ask_cards::render_approval(this, a, false, window, cx)),
         // A quiet history line (T3's work-log row); the docked banner is the loud one, with the actions.
         Item::Limit { resets_at } => column(
             h_flex()
