@@ -21,6 +21,9 @@ These primitives automatically attach `.id(...)`, semantic AccessKit `.role(...)
 - **Dropdown and popover triggers:** a `ui::Button` with `.dropdown_menu(...)` (no `.on_click`) exposes `aria_expanded(open)` and registers `Action::Click` to dispatch `popover::Toggle` to its keyed `FocusHandle`, which bubbles to the `Popover` root. Custom dropdown triggers (composer or git pickers) must likewise expose `.aria_expanded(open)` and handle click actions cleanly.
 - **Dispatch only to the handle the element actually tracks.** `FocusHandle::dispatch_action` silently does nothing for a handle that isn't in the last frame's dispatch tree, and a wrapper's later `track_focus` replaces an earlier one: `ui::focus_scroll::track_button` tracks its own handle on every `ui::Button` unless given one with `.focus(..)`, which once left the dropdown's AXPress sending `Toggle` nowhere while mouse and keyboard still worked. Pass the handle down instead of making a second one, and test the press through the same closure (`dropdown_keys_test`'s `A11yPress`).
 
+- **Disabled is a look, not only a state:** a disabled `ui::Button` draws `button::disabled_colors` (muted fill on
+  filled variants, a muted ink held at 3:1, no hover) and its node is marked disabled; never fade a control to dim it
+  (gpui/elements.md, #57).
 - **A press with no `on_a11y_action` is a fake mouse click.** GPUI answers an AXPress on a node that registered no
   Click listener with a mouse down and up at the node's centre. That works for a control on top, but a small control
   inside another pressable one (a terminal tab's ✕ inside its dock tab) loses the click to its parent. Such a control

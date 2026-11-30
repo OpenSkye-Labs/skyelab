@@ -417,7 +417,7 @@ impl Render for TerminalView {
         };
         let view = cx.entity();
         let (focus, selected) = (self.focus.clone(), self.terminal.selection_text().is_some());
-        // The visible screen as the node's value, read only while a client can see it: one grid walk a frame (#36).
+        // One grid walk a frame, so only while a client reads it (and in tests, which have no client).
         let screen = (window.is_a11y_active() || cfg!(feature = "test-support"))
             .then(|| self.terminal.text());
         div()

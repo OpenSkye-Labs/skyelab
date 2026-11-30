@@ -1,5 +1,5 @@
-//! A text's links as accessibility nodes (#36): one `Link` per link, named by its text and placed over it, whose
-//! press runs the same link hook a click does. GPUI builds them only while an accessibility client is attached.
+//! A text's links as accessibility nodes: one `Link` per link, named by its text and placed over it, whose press
+//! runs the same link hook a click does. GPUI calls `a11y_synthetic_children` only while a client is attached.
 
 use super::text::{LinkFn, glyph_boxes, range_boxes};
 use gpui::{
@@ -8,10 +8,8 @@ use gpui::{
 };
 use std::ops::Range;
 
-/// A name is the link's visible text, cut to this many characters (agent text can be long).
 const NAME_MAX: usize = 200;
 
-/// Pushes a node per link of `text` under the text's node; returns each node's id with the link's target.
 pub(super) fn push(
     builder: &mut A11ySubtreeBuilder,
     layout: &TextLayout,
@@ -23,22 +21,17 @@ pub(super) fn push(
     let (origin, line_height) = (layout.bounds().origin, layout.line_height());
     let mut out = Vec::with_capacity(links.len());
     for (ix, (range, url)) in links.iter().enumerate() {
-        let Some(shown) = text.get(range.clone()) else {
+        let Some(shown) = text.get(range.clone()).filter(|t| !t.trim().is_empty()) else {
             continue;
         };
         let mut node = accesskit::Node::new(accesskit::Role::Link);
         node.set_label(shown.chars().take(NAME_MAX).collect::<String>());
         node.add_action(accesskit::Action::Click);
-        let boxes = range_boxes(&glyphs, range.clone());
-        if let (Some(first), Some(last)) = (boxes.first(), boxes.last()) {
-            let left = boxes.iter().map(|b| b.1).fold(first.1, Pixels::min);
-            let right = boxes.iter().map(|b| b.2).fold(first.2, Pixels::max);
+        // A wrapped link is placed on its first row, so its box never covers a neighbour's.
+        if let Some(&(row, left, right)) = range_boxes(&glyphs, range.clone()).first() {
             let at = Bounds::from_corners(
-                point(origin.x + left, origin.y + line_height * first.0 as f32),
-                point(
-                    origin.x + right,
-                    origin.y + line_height * (last.0 + 1) as f32,
-                ),
+                point(origin.x + left, origin.y + line_height * row as f32),
+                point(origin.x + right, origin.y + line_height * (row + 1) as f32),
             );
             let px = |p: Pixels| (f32::from(p) * scale) as f64;
             node.set_bounds(accesskit::Rect {
@@ -56,7 +49,6 @@ pub(super) fn push(
     out
 }
 
-/// Opens each pushed link on an accessibility press, as a click on it would.
 pub(super) fn listen(
     window: &mut Window,
     nodes: &[(accesskit::NodeId, SharedString)],

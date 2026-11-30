@@ -200,15 +200,16 @@ impl Element for Flow {
                     style.line_height = piece.height.into();
                     style.white_space = WhiteSpace::Nowrap;
                     let at = bounds.origin + *origin + point(side, Pixels::ZERO);
-                    let mut element = Text::new(text.clone(), runs.clone())
-                        .link_id(SharedString::from(format!(
+                    let links = slice(&t.links, range.start, range.end);
+                    let mut text = Text::new(text.clone(), runs.clone());
+                    if !links.is_empty() {
+                        text = text.link_id(SharedString::from(format!(
                             "own-links-{item}-{}",
                             range.start
-                        )))
-                        .links(
-                            slice(&t.links, range.start, range.end),
-                            self.on_link.clone(),
-                        )
+                        )));
+                    }
+                    let mut element = text
+                        .links(links, self.on_link.clone())
                         .backgrounds(slice(&t.marks, range.start, range.end))
                         .pick(self.pick.as_ref().map(|p| super::select::Pick {
                             offset: p.offset + t.start + range.start,

@@ -34,11 +34,9 @@ pub(super) struct Text {
     /// Where it joins the window's selection, and the run it got this frame.
     pick: Option<super::select::Pick>,
     run: Option<usize>,
-    /// The id its links' accessibility nodes hang under; a text without links has no node.
     link_id: Option<ElementId>,
 }
 
-/// What prepaint hands paint: the hitbox, and the link nodes pushed this frame (empty without a client).
 pub(super) struct Prepainted {
     hitbox: Hitbox,
     scale: f32,

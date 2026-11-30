@@ -68,7 +68,6 @@ pub(super) fn markdown<V: ItemsView>(
     });
     state.update(cx, |s, cx| s.set_text(&text, cx));
     super::find_marks::mark_words(&state, find, window, cx);
-    // Named by what it shows, not its markdown source.
     let name = format!(
         "{what}: {}",
         first_words(state.read(cx).rendered_text().as_str())
@@ -86,7 +85,6 @@ pub(super) fn markdown<V: ItemsView>(
         .into_any_element()
 }
 
-/// The first eight words, which tell one reply from the next (its copy button says the same).
 pub(super) fn first_words(text: &str) -> String {
     text.split_whitespace()
         .take(8)

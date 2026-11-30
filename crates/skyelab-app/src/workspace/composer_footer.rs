@@ -126,7 +126,6 @@ impl ThreadView {
         };
         let footer = &self.composer.footer;
         let divider = || div().w(px(1.)).h(px(14.)).bg(theme.border);
-        // A chip that only shows a fact is a named label, so a screen reader reads it (#36).
         let item = |what: &'static str, icon: SkyeIcon, label: SharedString| {
             h_flex()
                 .id(SharedString::from(format!(

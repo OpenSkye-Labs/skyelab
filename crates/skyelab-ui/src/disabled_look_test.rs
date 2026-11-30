@@ -1,14 +1,15 @@
-//! Acceptance (#57): a disabled `ui::Button` is clearly dimmed in every theme, accent and mode, for every variant,
+//! A disabled `ui::Button` is clearly dimmed in every theme, accent and mode, for every variant,
 //! while its label stays readable. GPUI fades each painted primitive on its own, so a fade dims a filled button's
 //! label and fill together and leaves its contrast as it was: the disabled look is its own colors, checked here.
 
 use super::button::{Colors, Variant, colors, disabled_colors};
 use super::theme_load::resolve;
 use super::themes::{ACCENTS, FAMILIES, ratio};
-use gpui::{Hsla, Rgba};
+use super::color::over;
+use gpui::Hsla;
 use skyelab_core::AppearanceSettings;
 
-/// Readable: the WCAG floor for large text and UI parts. Disabled controls are exempt from 4.5:1, not from being read.
+/// Readable: WCAG exempts disabled controls, but we keep their labels at its 3:1 floor for large text and UI parts.
 const READABLE: f32 = 3.0;
 /// Dimmed: the label's contrast on its fill falls to at most this share of the enabled one...
 const DIMMER: f32 = 0.8;
@@ -23,18 +24,6 @@ const VARIANTS: [Variant; 6] = [
     Variant::Danger,
     Variant::Warning,
 ];
-
-fn over(fg: Hsla, bg: Hsla) -> Hsla {
-    let (f, b) = (Rgba::from(fg), Rgba::from(bg));
-    let a = f.a;
-    Rgba {
-        r: f.r * a + b.r * (1. - a),
-        g: f.g * a + b.g * (1. - a),
-        b: f.b * a + b.b * (1. - a),
-        a: 1.,
-    }
-    .into()
-}
 
 /// The fill as drawn on `surface`, and the label's and icon's contrast on it.
 fn drawn(c: &Colors, surface: Hsla) -> (Hsla, f32, f32) {
@@ -68,7 +57,6 @@ fn every_disabled_variant_is_dimmed_and_readable() {
                                 "{name} on {surface}: label {off_label:.2} / icon {off_icon:.2} < {READABLE}"
                             ));
                         }
-                        // An outline that keeps its full border still reads as a live control.
                         let (on_edge, off_edge) = (over(on.border, bg), over(off.border, bg));
                         if on.border.a > 0. && ratio(off_edge, bg) > ratio(on_edge, bg) {
                             bad.push(format!("{name} on {surface}: the disabled border is stronger"));

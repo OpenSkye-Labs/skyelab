@@ -72,9 +72,10 @@ impl AccountBadge {
 impl RenderOnce for AccountBadge {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let (color, label) = match &self.account {
-            Some((id, label)) => (super::account_color_in(cx, id), label.clone()),
-            None => (theme.warning, SharedString::from("No account")),
+        let label = self.name();
+        let color = match &self.account {
+            Some((id, _)) => super::account_color_in(cx, id),
+            None => theme.warning,
         };
         h_flex()
             .min_w_0()

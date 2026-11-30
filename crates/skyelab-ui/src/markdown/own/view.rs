@@ -48,7 +48,7 @@ impl TextView {
         }
     }
 
-    /// Names the text for a screen reader ("Reply: <first words>"): many clients skip an unnamed document (#36).
+    /// Names the text for a screen reader; agent-desktop and other clients skip an unnamed document.
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
         self
