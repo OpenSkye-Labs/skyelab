@@ -406,6 +406,8 @@ mod approval_diff_resize_test;
 #[cfg(all(test, unix))]
 mod approval_cut_box_test;
 #[cfg(test)]
+mod sidebar_search_width_test;
+#[cfg(test)]
 mod diff_viewer_test;
 #[cfg(test)]
 mod diff_viewer_page_up_test;

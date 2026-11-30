@@ -2,11 +2,10 @@
 //! one flat list (T3's default layout), and Settings at the bottom. Another machine's sidebar shows the same list, then
 //! its projects.
 
-use super::sidebar_rows::{THREAD_INDENT, scope_button, section_button, sidebar_row};
-use super::sidebar_views::views_button;
+use super::sidebar_rows::{THREAD_INDENT, section_button, sidebar_row};
+use super::sidebar_search::search_row;
 use super::*;
 use crate::ui::SkyeIcon;
-use crate::ui::TextField;
 use crate::ui::{TextInput, TextInputEvent};
 use crate::workspace::dispatch;
 use gpui::{AnyElement, ListAlignment, ListOffset, ListState, Subscription, list};
@@ -444,38 +443,12 @@ impl Render for Sidebar {
                     ),
             )
             .when(self.searchable, |this| {
-                this.child(
-                    h_flex()
-                        .px_2()
-                        .pb_2()
-                        .gap_1()
-                        .child(
-                            div().flex_1().min_w_0().child(
-                                TextField::new(&self.search)
-                                    .small()
-                                    .cleanable(true)
-                                    .accessibility_label("Search threads")
-                                    .accessibility_id("sidebar-search")
-                                    .prefix(
-                                        Icon::new(SkyeIcon::Search)
-                                            .size_3p5()
-                                            .text_color(theme.muted_foreground),
-                                    ),
-                            ),
-                        )
-                        .children(self.scope.clone().map(|scope| views_button(scope, &focus)))
-                        .children(self.scope.clone().map(|scope| scope_button(scope, &focus)))
-                        .child(
-                            Button::new("sidebar-new-thread")
-                                .ghost()
-                                .small()
-                                .icon(SkyeIcon::NewThread)
-                                .tooltip("New thread")
-                                .on_click(|_, window, cx| {
-                                    dispatch(Box::new(super::super::NewThread), window, cx)
-                                }),
-                        ),
-                )
+                this.child(search_row(
+                    &self.search,
+                    self.scope.clone(),
+                    &focus,
+                    theme.muted_foreground,
+                ))
             })
             .child(
                 div()
