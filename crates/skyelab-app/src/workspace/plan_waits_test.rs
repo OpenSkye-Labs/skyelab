@@ -188,3 +188,61 @@ fn find_lands_on_the_plan_card_not_its_hidden_call() {
         "HIDDEN_ROW_MATCH: find jumps only to rows that are drawn"
     );
 }
+
+fn plan_tool(id: &str, plan: &str) -> Item {
+    let raw = serde_json::json!({ "plan": plan });
+    Item::Tool(super::thread_model::ToolItem {
+        id: id.into(),
+        name: "ExitPlanMode".into(),
+        input: raw.to_string(),
+        raw,
+        result: None,
+        is_error: false,
+        edit_start: None,
+    })
+}
+
+fn plan_ask(plan: &str, decided: bool) -> Item {
+    let raw = serde_json::json!({ "plan": plan });
+    Item::Approval(super::thread_model::ApprovalItem {
+        id: "p-1".into(),
+        tool: "ExitPlanMode".into(),
+        summary: String::new(),
+        input: raw.to_string(),
+        raw,
+        decision: decided.then_some(skyelab_agent::Decision::AllowOnce),
+        rule: None,
+    })
+}
+
+#[test]
+fn only_the_call_right_before_a_plan_card_is_hidden() {
+    let items = vec![
+        Item::Prompt("plan".into()),
+        plan_tool("toolu_a", "a first plan that failed"),
+        plan_tool("toolu_b", "the plan asked"),
+        plan_ask("the plan asked", false),
+    ];
+    let hidden = |ix: usize| match &items[ix] {
+        Item::Tool(t) => super::shell_card::plan_call(&items, t),
+        _ => unreachable!("a tool row"),
+    };
+    assert!(hidden(2), "the asked plan's call is drawn by its card");
+    assert!(!hidden(1), "EARLIER_PLAN_HIDDEN: an earlier plan call keeps its own row");
+}
+
+#[test]
+fn an_older_turns_open_plan_does_not_hold_the_working_line() {
+    let items = vec![
+        Item::Prompt("plan".into()),
+        plan_ask("a plan left open", false),
+        Item::Prompt("never mind, do this instead".into()),
+    ];
+    assert!(
+        !super::thread_rows::waits_in_turn(&items),
+        "OLD_ASK_HOLDS: the new turn is working, not waiting"
+    );
+    let mut asked = items.clone();
+    asked.push(plan_ask("a new plan", false));
+    assert!(super::thread_rows::waits_in_turn(&asked), "this turn's ask waits");
+}

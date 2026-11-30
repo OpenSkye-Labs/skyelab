@@ -251,7 +251,7 @@ pub(super) fn call_status(items: &[Item], tool: &ToolItem, live: bool) -> String
     }
 }
 
-/// Whether `tool` is an ExitPlanMode call whose plan asks in its turn after it: the plan card is its row, so the call
+/// Whether `tool` is the ExitPlanMode call right before its plan's ask in its turn: the plan card is its row, so the call
 /// draws none (no raw name or escaped plan, no "running" while it waits, no error once the turn is stopped).
 pub(super) fn plan_call(items: &[Item], tool: &ToolItem) -> bool {
     if tool.name != skyelab_agent::PLAN_TOOL {
@@ -263,8 +263,14 @@ pub(super) fn plan_call(items: &[Item], tool: &ToolItem) -> bool {
     else {
         return false;
     };
+    // The next plan row in its turn: a plan card pairs with the call right before it, not an earlier one.
     items[at + 1..]
         .iter()
         .take_while(|i| !matches!(i, Item::Prompt(_)))
-        .any(|i| matches!(i, Item::Approval(a) if a.tool == skyelab_agent::PLAN_TOOL))
+        .find_map(|i| match i {
+            Item::Approval(a) if a.tool == skyelab_agent::PLAN_TOOL => Some(true),
+            Item::Tool(t) if t.name == skyelab_agent::PLAN_TOOL => Some(false),
+            _ => None,
+        })
+        .unwrap_or(false)
 }
