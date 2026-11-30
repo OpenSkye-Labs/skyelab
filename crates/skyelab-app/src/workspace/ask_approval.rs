@@ -21,6 +21,7 @@ use gpui::{
     AnyElement, Context, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
 };
 use skyelab_agent::Decision;
+use skyelab_core::hidden_text::reveal;
 
 /// How tall an approval's diff or JSON gets before it scrolls (T3's `max-h-40`), so the answers stay in view.
 const DETAIL_MAX_H: f32 = 160.;
@@ -97,6 +98,32 @@ pub(super) fn command_title(a: &ApprovalItem) -> Option<String> {
         .then(|| a.raw["command"].as_str().map(str::to_owned))?
 }
 
+/// Whether the card offers the answers that cover more than this one call (for this thread, a command prefix, for
+/// this project): never for an input or tool name holding a hidden bidi or zero-width character (#129), which a
+/// later call could hide differently. Allow once and Deny stay.
+pub(super) fn wide_allows(a: &ApprovalItem) -> bool {
+    use skyelab_core::hidden_text::{has_hidden, json_has_hidden};
+    !json_has_hidden(&a.raw) && !has_hidden(&a.tool)
+}
+
+/// `decision` for ask `id`, with a thread allow made a one-time allow when the ask holds a hidden character, from any
+/// client (a phone or another machine too): the desktop card doesn't offer it, and an agent's thread rule could cover a
+/// later call that reads differently.
+pub(in crate::workspace) fn narrowed(
+    items: &crate::workspace::thread_model::Items,
+    id: &str,
+    decision: Decision,
+) -> Decision {
+    let hidden = items.iter().any(|i| {
+        matches!(i, crate::workspace::thread_model::Item::Approval(a)
+            if a.id == id && !wide_allows(a))
+    });
+    match decision {
+        Decision::AllowThread if hidden => Decision::AllowOnce,
+        d => d,
+    }
+}
+
 /// A permission request, T3's pending-approval row: what the tool wants to do in mono, then the answers. Once
 /// decided it shrinks to one line saying what was decided.
 pub(super) fn render_approval<V: ItemsView>(
@@ -107,10 +134,12 @@ pub(super) fn render_approval<V: ItemsView>(
     cx: &mut Context<V>,
 ) -> AnyElement {
     if a.decision.is_none() && !docked && this.docks_asks(&a.id) {
-        return waiting_row(SkyeIcon::TriangleAlert, &a.tool, cx);
+        return waiting_row(SkyeIcon::TriangleAlert, &reveal(&a.tool), cx);
     }
     let theme = cx.theme();
-    let shown_summary = summary_text(this, a);
+    // Hidden bidi and zero-width characters are drawn as tokens wherever the card shows the agent's text (#129).
+    let tool = reveal(&a.tool).into_owned();
+    let shown_summary = reveal(&summary_text(this, a)).into_owned();
     let summary = div()
         .flex_1()
         .min_w_0()
@@ -146,7 +175,7 @@ pub(super) fn render_approval<V: ItemsView>(
                 div()
                     .flex_shrink_0()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(a.tool.clone()),
+                    .child(tool.clone()),
             )
             .child(summary)
             .child(
@@ -169,21 +198,24 @@ pub(super) fn render_approval<V: ItemsView>(
                 cx.listener(move |this, _, window, cx| this.answer(&id, decision, window, cx)),
             )
     };
-    let prefix = this.thread_prefix(a);
+    let wide = wide_allows(a);
+    let prefix = this.thread_prefix(a).filter(|_| wide);
     let actions = if answerable {
         h_flex()
             .flex_wrap()
             .gap_2()
             .child(button("Allow once", "allow-once", Decision::AllowOnce).primary())
-            .child(
-                button(
-                    "Allow for this thread",
-                    "allow-thread",
-                    Decision::AllowThread,
+            .when(wide, |d| {
+                d.child(
+                    button(
+                        "Allow for this thread",
+                        "allow-thread",
+                        Decision::AllowThread,
+                    )
+                    .outline()
+                    .tooltip(thread_allow_scope(&a.raw)),
                 )
-                .outline()
-                .tooltip(thread_allow_scope(&a.raw)),
-            )
+            })
             .when_some(prefix, |d, prefix| {
                 let id = a.id.clone();
                 d.child(
@@ -200,7 +232,7 @@ pub(super) fn render_approval<V: ItemsView>(
                         })),
                 )
             })
-            .when(this.offers_project_rule(&a.tool), |d| {
+            .when(wide && this.offers_project_rule(&a.tool), |d| {
                 let id = a.id.clone();
                 d.child(
                     Button::new(SharedString::from(format!("allow-project-{}", a.id)))
@@ -240,9 +272,19 @@ pub(super) fn render_approval<V: ItemsView>(
         Detail::Diff(p) => format!(", +{} −{}", p.added, p.removed),
         _ => String::new(),
     };
-    let line = command_title(a).unwrap_or(shown_summary);
+    // A command with hidden characters shows whole, revealed: the one-line summary is clipped and collapses U+2028.
+    let revealed = a.raw["command"]
+        .as_str()
+        .filter(|c| {
+            !wide
+                && !c
+                    .chars()
+                    .any(|ch| ch.is_control() && ch != '\n' && ch != '\t')
+        })
+        .map(|c| reveal(c).into_owned());
+    let line = command_title(a).or(revealed).unwrap_or(shown_summary);
     // Never cut: a screen reader user approves what they heard, so a hidden tail would be a hidden command.
-    let name = format!("{}: {line}{change}", a.tool);
+    let name = format!("{tool}: {line}{change}");
     // A long command scrolls in place, as the JSON does, so the answers stay in view; what it cuts off is said.
     let (command, command_cut) = {
         let cut = cut::cut(
@@ -271,7 +313,7 @@ pub(super) fn render_approval<V: ItemsView>(
                     .children(rows),
             )
             .children(cut.fade("approval-command-fade", fade_bg));
-        let title = format!("{} command", a.tool);
+        let title = format!("{tool} command");
         let note = cut::not_shown(
             &a.id,
             "command",
@@ -294,11 +336,14 @@ pub(super) fn render_approval<V: ItemsView>(
         }
         Detail::Note(note) => (
             Some(
-                div()
-                    .text_size(ui::META)
-                    .text_color(cx.theme().muted_foreground)
-                    .child(note)
-                    .into_any_element(),
+                super::shown_text::label(
+                    format!("approval-note-{}", a.id),
+                    reveal(&note).into_owned(),
+                )
+                .whitespace_normal()
+                .text_size(ui::META)
+                .text_color(cx.theme().muted_foreground)
+                .into_any_element(),
             ),
             None,
         ),
@@ -324,7 +369,7 @@ pub(super) fn render_approval<V: ItemsView>(
                         .size_4()
                         .text_color(ui::ink(theme, theme.warning)),
                 )
-                .child(div().font_weight(FontWeight::MEDIUM).child(a.tool.clone()))
+                .child(div().font_weight(FontWeight::MEDIUM).child(tool.clone()))
                 .child(
                     div()
                         .text_size(ui::META)
@@ -342,6 +387,19 @@ pub(super) fn render_approval<V: ItemsView>(
                 ),
         )
         .child(command)
+        .when(!wide, |d| {
+            d.child(
+                super::shown_text::label(
+                    "approval-hidden-warning",
+                    "This input contains hidden characters (shown as ⟪…⟫) that can make it read as something else. \
+                     Check it before you allow it.",
+                )
+                .whitespace_normal()
+                .text_size(ui::META)
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(ui::ink(theme, theme.warning)),
+            )
+        })
         .children(shown)
         // Right above the answers: what the boxes don't show.
         .children(command_cut)
@@ -386,7 +444,7 @@ fn json_box<V: ItemsView>(
         .children(cut.fade("approval-json-fade", theme.muted))
         .into_any_element();
     let below = cut.below;
-    let (title, input) = (format!("{} input", a.tool), a.input.clone());
+    let (title, input) = (format!("{} input", reveal(&a.tool)), a.input.clone());
     let note = cut::not_shown(
         &a.id,
         "json",

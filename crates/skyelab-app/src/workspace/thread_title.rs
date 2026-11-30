@@ -97,7 +97,8 @@ pub(in crate::workspace) fn generate(
     let title = skyelab_agent::generate_title(bin, config, &account, &thread.cwd, &prompt)?;
     Ok(lock(store)?
         .set_generated_title(id, &title, force)?
-        .then_some(title))
+        // As the store reads it back: hidden characters as tokens.
+        .then(|| skyelab_core::hidden_text::reveal(&title).into_owned()))
 }
 
 impl ThreadView {

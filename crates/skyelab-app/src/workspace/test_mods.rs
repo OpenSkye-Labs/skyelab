@@ -526,6 +526,10 @@ mod lineage_review_test;
 #[cfg(all(test, unix))]
 mod approval_command_once_test;
 #[cfg(all(test, unix))]
+mod approval_hidden_chars_test;
+#[cfg(all(test, unix))]
+mod timeline_hidden_chars_test;
+#[cfg(all(test, unix))]
 mod pending_call_rows_test;
 #[cfg(all(test, unix))]
 mod undelivered_prompt_test;
@@ -555,3 +559,22 @@ mod sidebar_names_fit_test;
 mod tab_title_a11y_test;
 #[cfg(test)]
 mod sidebar_search_rank_test;
+
+#[cfg(all(test, unix))]
+mod whole_reply_fade_test;
+
+#[cfg(all(test, unix))]
+mod floating_composer_test;
+
+#[cfg(test)]
+mod dock_restore_test;
+
+#[cfg(test)]
+mod update_notice_test;
+
+#[cfg(all(test, unix))]
+mod whole_reply_then_result_test;
+#[cfg(all(test, unix))]
+mod floating_minimap_test;
+#[cfg(all(test, unix))]
+mod floating_page_test;

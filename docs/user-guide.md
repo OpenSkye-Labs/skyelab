@@ -103,7 +103,7 @@ tab while its thread is open. Terminals, side chats and agents' browser tabs don
 
 **Thread details** (<kbd>⇧⌘B</kbd>, <kbd>Ctrl+Shift+B</kbd> on Linux and Windows) opens a card at the top right of the
 chat: this machine and the folder, the branch with its git actions and Changes, project scripts,
-side chats, where this thread came from (Lineage) and the agents it delegated (Subagents), every account's usage, the pull request and the editor. It
+side chats, where this thread came from (Lineage) and the agents it delegated (Subagents), its own account's usage, the pull request and the editor. It
 stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. With too
 little room it floats over the chat ([details](user-guide-thread-details.md)).
 

@@ -427,7 +427,7 @@ impl ThreadView {
         let old = self.items.len();
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
-                self.appeared = Some((old, std::time::Instant::now()));
+                self.appeared = Some(answers::arrived_from(self.appeared, old, record));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
             self.pause_while_asked();

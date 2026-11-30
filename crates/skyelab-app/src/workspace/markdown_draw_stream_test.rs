@@ -150,16 +150,16 @@ fn element_state_survives_appends(cx: &mut TestAppContext) {
     }
 }
 
-/// The fade in a drawn view: right after an append the new bold word and link paint differently from their
-/// settled look (they start transparent), as on the engine; once the fade's 280 ms are over the frame equals the settled
-/// one. (Whether the view then stops asking for frames can't be read in a test window, where every draw renders the
+/// The fade in a drawn view: right after an append that starts a block, its bold word and link paint differently from
+/// their settled look (the block starts transparent, T3's stream fade); once the fade's 600 ms are over the frame
+/// equals the settled one. (Whether the view then stops asking for frames can't be read in a test window, where every draw renders the
 /// root: criterion 10's render counts check it live.)
 #[gpui::test]
 fn a_live_append_fades_in_and_then_stops(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let (view, cx) = window(cx, "", false, 640.);
-    let start = "Words first.\n\nThen ";
-    let end = "**bold** and [a link](https://example.com).\n";
+    let start = "Words first.\n\n";
+    let end = "Then **bold** and [a link](https://example.com).\n";
     {
         let who = "ours";
         show(&view, &format!("{start}{end}"), cx);
@@ -173,7 +173,7 @@ fn a_live_append_fades_in_and_then_stops(cx: &mut TestAppContext) {
         set_text(&view, &format!("{start}{end}"), cx);
         let fading = frame(cx);
         assert_ne!(fading, settled, "{who}: the appended link starts faded");
-        std::thread::sleep(std::time::Duration::from_millis(400));
+        cx.executor().advance_clock(std::time::Duration::from_millis(700));
         let done = frame(cx);
         assert_eq!(done, settled, "{who}: after the fade the frame is the settled one");
         view.update(cx, |v, cx| {

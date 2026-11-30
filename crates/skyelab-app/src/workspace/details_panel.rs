@@ -1,5 +1,5 @@
 //! The thread details card (T3's ⌘⇧B card): the shown thread's folder, branch, git actions, scripts, agents and pull
-//! request (see `thread_details.rs`), with every account's usage. It floats over the chat at the top right
+//! request (see `thread_details.rs`), with its own account's usage. It floats over the chat at the top right
 //! (`render::details_card`).
 
 use super::thread::ThreadView;
@@ -275,15 +275,16 @@ impl Render for DetailsPanel {
                 view.read(cx).render_details(usage, &on, cx)
             }
             None => v_flex()
-                .child(caption("Usage", theme))
-                .child(usage)
                 .child(
                     div()
                         .px_2p5()
                         .py_2()
                         .text_size(ui::META)
                         .text_color(theme.muted_foreground)
-                        .child("Open a thread to see its folder, branch and agents here."),
+                        .child(
+                            "Open a thread to see its folder, branch, agents and its account's usage here. \
+                             The Usage page shows every account.",
+                        ),
                 )
                 .into_any_element(),
         };
@@ -322,29 +323,14 @@ impl Render for DetailsPanel {
     }
 }
 
-fn caption(text: &'static str, theme: &Theme) -> impl IntoElement {
-    div()
-        .h(gpui::px(28.))
-        .px_2p5()
-        .flex()
-        .items_center()
-        .text_size(ui::META)
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(theme.muted_foreground)
-        .child(text)
-}
-
-/// One row per account, the shown thread's own first and marked: its color, its whole name (wrapped when long) and
+/// The shown thread's own account's row, marked (none without a thread): its color, its whole name (wrapped when long) and
 /// its provider unless the name says it, whether it is limited (in the warning color), and on the
 /// right a compact bar per window, each dated by its own reading; "No reading yet" when its agents haven't reported
 /// anything (as the Usage page says).
 fn render_usage(usage: &[AccountUsage], own: Option<&str>, theme: &Theme, cx: &App) -> AnyElement {
     let now = ui::now_ms();
-    // The thread's own account first, the rest in the accounts file's order.
-    let rows = usage
-        .iter()
-        .filter(|a| own == Some(a.id.as_str()))
-        .chain(usage.iter().filter(|a| own != Some(a.id.as_str())));
+    // Only the thread's own account (#128): other accounts' usage belongs on the Usage page, never in a thread.
+    let rows = usage.iter().filter(|a| own == Some(a.id.as_str()));
     v_flex()
         .children(rows.map(|a| {
             let limit = limit_text(a.limited, a.limited_ms, now);

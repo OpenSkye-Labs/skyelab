@@ -13,7 +13,7 @@ use gpui::{
 };
 
 impl ThreadView {
-    /// The card's content: a picker page when one is open, else its titled sections with `usage` (every account's,
+    /// The card's content: a picker page when one is open, else its titled sections with `usage` (its own account's,
     /// drawn by the details card) among them.
     /// Every field read here (and in the helpers it calls) is in `DetailsSig`, or the card won't redraw for it.
     pub(in crate::workspace) fn render_details(

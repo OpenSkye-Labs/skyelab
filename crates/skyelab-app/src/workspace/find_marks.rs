@@ -49,8 +49,12 @@ pub(super) fn prompt_text(
     find: Option<(&str, Option<usize>)>,
     warning: Hsla,
 ) -> AnyElement {
+    // The user's own text too: a pasted hidden character would reorder it (#129). Find marks index the drawn text.
+    let text = &*skyelab_core::hidden_text::reveal(text);
     let Some((query, active)) = find else {
-        return text.to_owned().into_any_element();
+        return super::shown_text::label("prompt-text", text.to_owned())
+            .whitespace_normal()
+            .into_any_element();
     };
     let marks = word_ranges(text, query)
         .into_iter()
