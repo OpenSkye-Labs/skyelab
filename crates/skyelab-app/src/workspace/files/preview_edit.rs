@@ -347,7 +347,12 @@ impl PreviewPanel {
         Some(match banner {
             Banner::Error(e) => row.child(text(e)).into_any_element(),
             Banner::Gone => {
-                let note: SharedString = "This file was deleted.".into();
+                // A save never recreates a deleted file (saves write only existing files inside the folder), so
+                // unsaved edits get no Save here: copy them out before closing.
+                let note: SharedString = match self.edit.dirty {
+                    true => "This file was deleted. Copy your edits before you close it.".into(),
+                    false => "This file was deleted.".into(),
+                };
                 row.child(
                     gpui::div()
                         .id("preview-gone")
@@ -356,13 +361,7 @@ impl PreviewPanel {
                         .aria_label(note.clone())
                         .min_w_0()
                         .flex_1()
-                        .child(match self.edit.dirty {
-                            true => {
-                                "This file was deleted. Overwrite saves your edits as a new file."
-                                    .into()
-                            }
-                            false => note,
-                        }),
+                        .child(note),
                 )
                 .child(
                     Button::new("preview-close-gone")
@@ -371,19 +370,6 @@ impl PreviewPanel {
                         .label("Close file")
                         .on_click(cx.listener(|this, _, window, cx| this.close_gone(window, cx))),
                 )
-                .when(self.edit.dirty, |row| {
-                    row.child(
-                        Button::new("preview-overwrite")
-                            .danger()
-                            .xsmall()
-                            .label("Overwrite")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| {
-                                    this.save(true, None, window, cx)
-                                }),
-                            ),
-                    )
-                })
                 .into_any_element()
             }
             Banner::Changed => row

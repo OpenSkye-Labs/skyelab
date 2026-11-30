@@ -53,6 +53,6 @@ and the search never follows a symlink. They aren't available while the window s
   outside it is refused) and keep the file's permissions. When the file changes on disk (the agent or git wrote it)
   and the Preview holds no unsaved edits, it shows the new text by itself, the caret and the scroll where they were.
   With unsaved edits it keeps them and says so: **Reload** shows the file as it is now and drops your edits,
-  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). When the file is deleted, it says **This file was deleted.** with **Close file** (and **Overwrite**, which saves your edits as a new file, when there are any). Images, binary files and files over 2 MB can't be edited.
+  **Overwrite** saves your edits over it (a save over a changed file writes nothing until you pick one). When the file is deleted, it says **This file was deleted.** with **Close file**; a save never recreates it, so copy unsaved edits out first. Images, binary files and files over 2 MB can't be edited.
 
 File paths in the agent's replies open in the Preview tab too; see [What the timeline shows](user-guide-using-threads.md#what-the-timeline-shows).
