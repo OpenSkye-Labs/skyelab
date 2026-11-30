@@ -108,8 +108,9 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
   `border`. See [docs/gpui/kit.md](../gpui/kit.md).
 - **`Popover` / `HoverCard`** (`ui/popover.rs`): content anchored to a trigger, opened by a click or by resting the
   pointer on it.
-- **`Spinner`** (`ui/spinner.rs`): `Spinner::new().size(px).color(..)`, the loader glyph turning; a loading `Button`
-  draws it. Held still under reduce motion.
+- **`Spinner`** (`ui/spinner.rs`): `Spinner::new().size(px).color(..)`, the loader glyph turning (`.icon(..)` turns
+  another glyph: the sidebar's Working badge turns its loader circle); a loading `Button` draws it. It turns in the
+  scene, so no view re-renders for it. Held still under reduce motion.
 - **`CopyButton`** (`ui/copy_button.rs`): `CopyButton::new(id).value(text).tooltip("Copy")`, a 1.25 rem ghost square that
   copies its text and shows a check for 2 s ("Copied" to a screen reader). Name it per item with
   `.accessibility_label("Copy reply: …")`.

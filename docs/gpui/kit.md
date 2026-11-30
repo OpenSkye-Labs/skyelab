@@ -163,8 +163,9 @@ See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, co
   cx)` keeps the stack `right` in from the edge: the workspace passes its right dock and the details card, so a toast
   never covers their controls.
 
-- `ui::Spinner` turns `SkyeIcon::Loader` through `with_animation` and `Icon::transform`; GPUI holds it still under
-  reduce motion, so it needs no check of its own.
+- `ui::Spinner` turns its glyph (`SkyeIcon::Loader`, or `.icon(..)`) as a scene animation through `Icon::timed`
+  (`TimedTransformation::rotation`), so no view re-renders while it turns; GPUI draws it still under reduce motion, so
+  it needs no check of its own (docs/gpui/animation.md).
 - Parity tests render at a 14 px rem (`window.set_rem_size`), as `WindowRoot` does in the app: a fixed
   `px` size can match theirs at the test's default 16 px rem and still be off by 2.5 px on screen.
 - `ui::CopyButton` keeps its copied flag in `window.use_keyed_state` under its id, so give each one an id unique among
