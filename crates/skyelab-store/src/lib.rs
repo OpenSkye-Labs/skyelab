@@ -20,7 +20,7 @@ mod images;
 mod import;
 mod manage;
 mod search;
-pub use search::{SearchHit, query_terms, title_matches};
+pub use search::{SearchHit, title_matches};
 mod model;
 pub mod project_rules;
 pub mod scheduled;

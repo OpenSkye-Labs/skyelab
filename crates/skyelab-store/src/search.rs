@@ -40,7 +40,8 @@ impl Term {
 
 /// The query's terms: text inside double quotes is one term (an unclosed quote runs to the end), the rest is split
 /// on whitespace. Repeats are dropped, and only the first [`MAX_TERMS`], each cut to [`MAX_TERM_CHARS`], are kept.
-pub fn query_terms(query: &str) -> Vec<String> {
+#[cfg(test)]
+fn query_terms(query: &str) -> Vec<String> {
     parse(query).into_iter().map(|t| t.text).collect()
 }
 
@@ -97,7 +98,9 @@ pub(crate) fn register(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
     conn.create_scalar_function(
         "skyelab_word",
         2,
-        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        FunctionFlags::SQLITE_UTF8
+            | FunctionFlags::SQLITE_DETERMINISTIC
+            | FunctionFlags::SQLITE_DIRECTONLY,
         |ctx| {
             let (text, needle) = (ctx.get::<Option<String>>(0)?, ctx.get::<String>(1)?);
             Ok(text.is_some_and(|text| {
@@ -124,9 +127,10 @@ fn like(term: &str) -> Value {
 
 impl Store {
     /// Threads whose title holds every term of `query`, or one of whose messages (prompts, assistant text) does,
-    /// in `project` or in every project: those holding the terms written together (a title or a message) first,
-    /// then the rest, each most recently updated first. Deleted threads, side chats and removed projects are left
-    /// out. When every term is under three characters only titles are searched.
+    /// in `project` or in every project: those holding the terms written together at a word start (a title or a
+    /// message) first, then the rest, each most recently updated first. Deleted threads, side chats and removed
+    /// projects are left out. Messages are found through a trigram index, so a query whose terms are all under
+    /// three characters finds a message only when they are written together and that is three or more.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     #[tracing::instrument(name = "store.search_threads", skip_all)]
     pub fn search_threads(
@@ -152,7 +156,7 @@ impl Store {
             .map(|t| holds(&mut arg, "t.title", t))
             .collect::<Vec<_>>()
             .join(" AND ");
-        // The words written together, as typed: a thread holding it lists first (#79).
+        // The terms joined by single spaces, at a word start: a thread holding them together lists first (#79).
         let phrase = (terms.len() > 1).then(|| Term {
             text: terms
                 .iter()
@@ -164,10 +168,7 @@ impl Store {
         let (title_phrase, phrase_join, phrase_row) = match &phrase {
             Some(p) => {
                 let at = arg(Value::Text(p.text.clone()));
-                let title_phrase = format!(
-                    "(t.title LIKE {} ESCAPE '\\' AND skyelab_word(t.title, {at}))",
-                    arg(like(&p.text))
-                );
+                let title_phrase = format!("skyelab_word(t.title, {at})");
                 if indexed(&p.text) {
                     let m = arg(Value::Text(fts_string(&p.text)));
                     (
@@ -269,14 +270,12 @@ impl Store {
 
 /// The SQL condition that `col` holds `t`, at a word start when it must start one.
 fn holds(arg: &mut impl FnMut(Value) -> String, col: &str, t: &Term) -> String {
-    let mut cond = format!("{col} LIKE {} ESCAPE '\\'", arg(like(&t.text)));
+    // Not `LIKE` too: it folds ASCII case only, so `été` would miss `ÉTÉ`; skyelab_word folds any case.
     if t.starts_word() {
-        cond += &format!(
-            " AND skyelab_word({col}, {})",
-            arg(Value::Text(t.text.clone()))
-        );
+        format!("skyelab_word({col}, {})", arg(Value::Text(t.text.clone())))
+    } else {
+        format!("{col} LIKE {} ESCAPE '\\'", arg(like(&t.text)))
     }
-    cond
 }
 
 fn fts_string(text: &str) -> String {
@@ -288,10 +287,16 @@ const SNIPPET_LEAD: usize = 24;
 /// A snippet's most characters, ellipses included.
 const SNIPPET_LEN: usize = 120;
 
-/// Where the snippet of `body` starts reading: the phrase when it is written there, else the first term.
+/// Where the snippet of `body` starts reading: the phrase where it starts a word (as the SQL ranks it), else the
+/// earliest term.
 fn anchor(body: &str, terms: &[Term], phrase: Option<&Term>) -> Option<usize> {
     phrase
-        .and_then(|p| hits(body, p).first().map(|r| r.start))
+        .and_then(|p| {
+            hits(body, p)
+                .into_iter()
+                .find(|r| at_word_start(body, r.start))
+                .map(|r| r.start)
+        })
         .or_else(|| {
             terms
                 .iter()
