@@ -216,6 +216,15 @@ mod macos {
             // AppKit leaves a made-up mouse event's button at 0, which GPUI reads as the left one: set the right.
             let cg = CGEvent::new_copy(event.CGEvent().as_deref())?;
             CGEvent::set_integer_value_field(Some(&cg), CGEventField::MouseEventButtonNumber, 1);
+            // And name the window, or the event comes back with no window and a screen location where the window
+            // isn't the one AppKit finds under that point (seen on CI).
+            let number = window.windowNumber() as i64;
+            for field in [
+                CGEventField::MouseEventWindowUnderMousePointer,
+                CGEventField::MouseEventWindowUnderMousePointerThatCanHandleThisEvent,
+            ] {
+                CGEvent::set_integer_value_field(Some(&cg), field, number);
+            }
             let right = NSEvent::eventWithCGEvent(&cg)?;
             window.sendEvent(&right);
         }
