@@ -18,6 +18,8 @@ mod preview;
 mod remote_test;
 mod search;
 mod tree;
+#[cfg(test)]
+mod tree_a11y_test;
 mod tree_model;
 #[cfg(test)]
 mod tree_model_test;

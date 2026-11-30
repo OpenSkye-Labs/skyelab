@@ -1,6 +1,7 @@
 //! Acceptance (#36): a command list's rows (the palette, its "New thread in…" and "Add project" pages, the file
-//! picker) are buttons a screen reader can press, not static text. AccessKit on macOS maps `ListBoxOption` to
-//! AXStaticText, so each row is a Button named by its label, marked selected while highlighted.
+//! picker) are controls a screen reader can press, not static text. AccessKit on macOS maps `ListBoxOption` to
+//! AXStaticText, so each row is a menu item named by its label (#106: an item role, so macOS reports it selected
+//! while highlighted; a Button's selection never reached it).
 
 use super::{CommandGroup, CommandItem, CommandList, CommandListState};
 use crate::test_support::snapshots;
@@ -41,7 +42,7 @@ fn rows_are_named_buttons_and_the_highlighted_one_is_selected(cx: &mut TestAppCo
         .filter(|s| s.path().iter().any(|e| format!("{e:?}").contains("command-row")))
         .filter(|s| s.path().last().is_some_and(|e| format!("{e:?}").contains("command-row")))
         .map(|s| {
-            assert_eq!(s.role(), Some(Role::Button), "row {:?} is not a button", s.label());
+            assert_eq!(s.role(), Some(Role::MenuItem), "row {:?} is not a menu item", s.label());
             (s.label().unwrap_or_default().to_owned(), s.selected())
         })
         .collect();

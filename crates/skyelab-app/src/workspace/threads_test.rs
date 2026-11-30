@@ -468,6 +468,10 @@ mod script_form_fit;
 mod details_mcp_summary;
 
 #[cfg(unix)] // the fake agent is a shell script
+#[path = "details_mcp_rows_a11y_test.rs"]
+mod details_mcp_rows_a11y;
+
+#[cfg(unix)] // the fake agent is a shell script
 #[path = "narrow_center_test.rs"]
 mod narrow_center;
 

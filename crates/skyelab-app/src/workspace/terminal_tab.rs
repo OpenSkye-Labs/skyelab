@@ -241,11 +241,7 @@ impl Panel for TerminalPanel {
         Some(self.tab_label())
     }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        super::tab_context_menu::tab_title(
-            cx.entity_id().into(),
-            self.renaming.is_none().then(|| self.tab_label()),
-            self.tab(cx),
-        )
+        super::tab_context_menu::tab_title(cx.entity_id().into(), self.tab(cx))
     }
     fn title_suffix(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         Some(self.controls(cx))
