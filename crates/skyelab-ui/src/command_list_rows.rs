@@ -5,7 +5,7 @@ use crate::ActiveTheme as _;
 use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// One pick per shown set of rows: a double-click or a held Enter must not also pick from the rows the first pick
@@ -35,11 +35,15 @@ pub(super) fn row_element(
 ) -> AnyElement {
     let theme = cx.theme();
     match row {
-        Row::Heading(label) => div()
+        // T3's group label: `px-2 py-1.5 text-xs`, with `pt-1.5` more above all but the first.
+        Row::Heading(label, first) => div()
+            .debug_selector(|| "command-heading".into())
             .w_full()
-            .px_2()
-            .py_1p5()
-            .text_xs()
+            .px(px(8.))
+            .pt(px(if *first { 6. } else { 12. }))
+            .pb(px(6.))
+            .text_size(crate::META)
+            .line_height(px(16.))
             .font_weight(gpui::FontWeight::MEDIUM)
             .text_color(theme.muted_foreground)
             .child(label.clone())
@@ -47,7 +51,9 @@ pub(super) fn row_element(
         Row::Item(ix, item) => {
             let ix = *ix;
             let selected = state.read(cx).selected == Some(ix);
-            let (accent, on_accent, radius) = (theme.accent, theme.accent_foreground, theme.radius);
+            // Foreground at 9% (T3's command-item highlight), not the theme's accent: that is a step of 2-4% on a
+            // popover in most themes, too faint to find the selected row by.
+            let fill = theme.foreground.opacity(0.09);
             let (hover, click, on_confirm) = (state.clone(), state.clone(), on_confirm.clone());
             let (press, pressed, label) = (state.clone(), item.label.clone(), item.label.clone());
             div()
@@ -60,12 +66,12 @@ pub(super) fn row_element(
                 .flex_row()
                 .items_center()
                 .w_full()
-                .gap_2()
-                .px_2()
-                .py_1p5()
-                .text_sm()
-                .rounded(radius)
-                .when(selected, |r| r.bg(accent).text_color(on_accent))
+                .gap(px(8.))
+                .px(px(8.))
+                .py(px(6.))
+                .text_size(crate::BODY)
+                .rounded(crate::RADIUS_SM)
+                .when(selected, |r| r.bg(fill))
                 .cursor_default()
                 .on_hover(move |hovered, _, cx| {
                     if *hovered {

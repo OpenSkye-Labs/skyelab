@@ -102,10 +102,18 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
 
 ## 7. Command palette
 
-- Popup max width 576, max height 420, radius 16, border, 10vh from the top (`c/ui/command.tsx:48,75-78`).
-- Input 34 tall, no border, search icon muted (`command.tsx:112-121`). Items 28 tall, `px-2 py-1.5`, radius 4,
-  `text-sm`; highlighted = foreground 9% fill (`command.tsx:197-199`, `c/ui/autocomplete.tsx:127`). Group heading
-  `text-xs font-medium` muted (`autocomplete.tsx:148`). Shortcut right-aligned `text-xs` (`command.tsx:214-215`).
+- Popup max width 576 (border-box, 1 px border), max height 420 for the whole popup, radius 16, 10vh from the top
+  (`c/ui/command.tsx:48,75-86`). The file picker is the same popup and rows (`c/files/ProjectFilePicker.tsx`): one
+  group headed by the project's name, the file's icon, its name over its path.
+- Input row `px-2 py-1.5` around a 34 px input (46), no line under it; icon at x 19, text at x 40, in line with the
+  rows' titles (`command.tsx:121-130`, `--command-shell-inset` 8). List `p-2` (8). Items `px-2 py-1.5 gap-2`, radius
+  4, `text-sm`: one line 32, with a `text-xs` muted/70 second line 48 (`CommandPaletteResults.tsx:280-320`). The
+  palette's active row is `bg-accent`; the plain command item highlight is foreground 9% (`command.tsx:206-210`),
+  which we use, since our themes' accent is too faint on a popover. Group heading `px-2 py-1.5 text-xs font-medium`
+  muted (`autocomplete.tsx:148`), `pt-1.5` more above all but the first. Shortcut right-aligned `text-xs`. A 24 px fade
+  on an edge with more to scroll (`ui/scroll-area.tsx:5-19`).
+- Footer `px-4 py-2.5`, border-top foreground 7%, fill 2.5%, `text-sm font-medium` muted, hints `gap-x-3`, each a
+  `KbdGroup` (`gap-1`) of caps 20 tall, `px-1`, foreground 8% with foreground text (`command.tsx:233-240`).
 
 ## 8. Settings
 

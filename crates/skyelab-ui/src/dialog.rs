@@ -144,6 +144,12 @@ pub fn has_active_dialog(window: &mut Window, cx: &mut App) -> bool {
     DialogLayer::of(window, cx).is_some_and(|layer| layer.read(cx).is_open())
 }
 
+/// Tests: how the top dialog enters and leaves (from its last drawn build), `None` with no dialog open.
+#[cfg(any(test, feature = "test-support"))]
+pub fn top_dialog_entrance(window: &Window, cx: &App) -> Option<DialogEntrance> {
+    DialogLayer::of(window, cx)?.read(cx).top_entrance()
+}
+
 pub fn heading(title: SharedString) -> gpui::Stateful<Div> {
     div()
         .id(SharedString::from(format!("dialog-title:{title}")))

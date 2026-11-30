@@ -331,7 +331,7 @@ fn the_palettes_search_field_is_t3s_large_one_and_takes_the_keys(cx: &mut TestAp
     cx.simulate_keystrokes(OPEN_PALETTE_KEY);
     cx.run_until_parked();
     let field = cx.debug_bounds("palette-search").expect("our search field is drawn");
-    assert_eq!(field.size.height, gpui::px(48.), "a 48 px row, not the 32 px medium input");
+    assert_eq!(field.size.height, gpui::px(46.), "T3's 46 px row (6 + a 34 px input + 6), not the 32 px medium input");
     // Typing reaches it, and the query still ranks the list: Enter runs the match.
     cx.simulate_input("settings");
     cx.run_until_parked();
