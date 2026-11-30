@@ -54,10 +54,11 @@ thread_local! {
     static REVEALED: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// What Reveal asked the file manager to show: the test platform has no file manager (its `reveal_path` panics).
+/// What Reveal asked the file manager to show since the last call (the test platform has no file manager: its
+/// `reveal_path` panics). Taking them keeps a repeated test run (`ITERATIONS`) on this thread from seeing the last.
 #[cfg(test)]
 pub(in crate::workspace) fn revealed_in_file_manager() -> Vec<PathBuf> {
-    REVEALED.with(|r| r.borrow().clone())
+    REVEALED.with(|r| std::mem::take(&mut *r.borrow_mut()))
 }
 
 fn reveal_in_file_manager(path: &Path, _cx: &gpui::App) {
