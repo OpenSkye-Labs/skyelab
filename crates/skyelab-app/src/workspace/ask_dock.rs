@@ -188,6 +188,9 @@ impl ThreadView {
         } else {
             ask_cards::render_approval(self, &a, true, window, cx)
         };
+        // A new ask settles in once, as new timeline rows do (none under Reduce Motion).
+        let id = SharedString::from(format!("dock-ask-{}", super::ask_detail::ask_key(&a)));
+        let body = crate::ui::motion::appear_row(body, id);
         // A question's panel runs under the composer's top edge, so the two read as one piece (T3's top drawer); an
         // approval card keeps its buttons clear of it.
         Some(
