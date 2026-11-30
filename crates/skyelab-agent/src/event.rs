@@ -205,6 +205,10 @@ pub enum Block {
         content: Value,
         #[serde(default)]
         is_error: bool,
+        /// SkyeLab's: the file line a finished Edit starts at ([`crate::timeline::cards::patch_start`]). Older
+        /// readers skip the unknown field.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        edit_start: Option<u32>,
     },
     /// SkyeLab's mark on a message the turn cut off (Stop, a crash): its text is what had streamed by then.
     Partial,

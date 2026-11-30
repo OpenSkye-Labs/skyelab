@@ -86,6 +86,7 @@ fn background_work_left_by_an_idle_agent_refuses(cx: &mut TestAppContext) {
             raw: serde_json::json!({"command": "npm run dev", "run_in_background": true}),
             result: Some("started".into()),
             is_error: false,
+            edit_start: None,
         }))
     });
     let picker = thread.read_with(cx, |t, _| t.branch_picker.clone());

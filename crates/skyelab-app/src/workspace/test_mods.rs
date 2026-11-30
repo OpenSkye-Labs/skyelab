@@ -9,6 +9,10 @@ mod add_project_bind_test;
 #[cfg(all(test, unix, debug_assertions))]
 mod add_project_clone_test;
 #[cfg(all(test, unix))]
+mod add_project_account_pick_test;
+#[cfg(all(test, unix))]
+mod add_project_query_clear_test;
+#[cfg(all(test, unix))]
 mod add_project_keys_test;
 #[cfg(all(test, unix))]
 mod add_project_new_test;
@@ -326,6 +330,11 @@ mod worktree_thread_test;
 #[cfg(all(test, unix))]
 mod new_thread_no_finder_test;
 #[cfg(all(test, unix))]
+mod new_thread_project_test;
+// Unix: the fake agent is a shell script.
+#[cfg(all(test, unix))]
+mod thread_branch_label_test;
+#[cfg(all(test, unix))]
 mod onboarding_agents_test;
 #[cfg(all(test, unix))]
 mod onboarding_idle_test;
@@ -480,6 +489,14 @@ mod skyelab_tool_link_test;
 mod child_asks_parent_test;
 #[cfg(test)]
 mod lineage_review_test;
+#[cfg(all(test, unix))]
+mod approval_command_once_test;
+#[cfg(all(test, unix))]
+mod pending_call_rows_test;
+#[cfg(all(test, unix))]
+mod undelivered_prompt_test;
+#[cfg(all(test, unix))]
+mod approval_command_cap_test;
 // #78, #83: names cut so they stay distinguishable; the narrow tools panel's Changes header and side chat footer.
 #[cfg(test)]
 mod changes_header_fit_test;

@@ -62,7 +62,7 @@ that impossible: **every folder is bound to exactly one account (Claude, Codex, 
 - **Your machines**: share a machine over your Tailscale tailnet and run threads on it from another one; agents can
   delegate there too, under that machine's own account for each folder. A mobile
   client is in progress.
-- **Onboarding, themes and updates**: a first-run guide that imports your existing agent folders, five themes with
+- **Onboarding, themes and updates**: a first-run guide that imports your existing agent folders, fourteen themes with
   light and dark sides, and in-app updates (a Stable or Nightly channel) checked against the release's SHA-256 list.
 
 The [user guide](docs/user-guide.md) covers each of these in full.

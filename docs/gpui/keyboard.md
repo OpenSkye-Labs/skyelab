@@ -21,7 +21,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A helper that registers listeners from `render` takes `&Context<Self>` (`cx.listener` needs only `&`): a `&mut cx`
   inside a builder `.map` conflicts with the `cx.theme()` borrow the rest of the element still holds.
 - A user keymap is Zed's reload: snapshot `cx.key_bindings()` once every `init` has bound (`KeyBinding` is `Clone`,
-  and the snapshot keeps gpui-component's bindings too), then on each load `clear_key_bindings`, the snapshot, the
+  and the snapshot keeps the kit's bindings too), then on each load `clear_key_bindings`, the snapshot, the
   user's rules last. Later wins at equal context depth, so the rules override. A binding added after the snapshot is
   gone at the first reload (⌘Q was), so every `bind_keys` runs before `keymap::init` (`main.rs`'s `init_keys`).
 - `NoAction` only hides bindings whose `meta` is not smaller than its own, and a binding without a meta counts as 0
@@ -32,7 +32,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A ring drawn inside a dock panel's view (the composer) only changes when that view is notified: panels are cached,
   so whoever moves the ring notifies the view too. A ring over a dock is drawn by the workspace over the `DockArea`
   from `dock_size`, with no bounds bookkeeping.
-- `TextInput::set_value` (and gpui-component's text areas') emits no `Change`. A test of a search field types into it
+- `TextInput::set_value` emits no `Change`. A test of a search field types into it
   (`simulate_input`), and the field must be drawn (its section shown) to take the keys.
 - Focusable views hold a `FocusHandle` (`cx.focus_handle()`), render `.track_focus(&self.focus)` and implement `Focusable`.
 - A modal drawn in the workspace's tree (not a `ui::open_dialog` dialog) wraps its root in `ui::FocusTrapExt`'s
@@ -44,7 +44,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   keystroke hook on the root runs a Tab no binding took, in its own window only (`window_root_keys_test.rs`).
 - A modal that closes on focus-out must not give the focus back on that path: whatever took it (the palette, F6)
   keeps it. Restore the saved focus only when the focus is still inside the modal or nowhere (Esc, ×, backdrop).
-- A binding meant for one of our text fields names its context `… > SkyeTextInput`, never gpui-component's `Input`:
+- A binding meant for one of our text fields names its context `… > SkyeTextInput`:
   a binding in a context the focused field doesn't set never fires, and nothing reports it. Scope it to a context only
   its owner sets (`ComposerMenu`, `ComposerPrompt`, `ComposerDictation` on the composer's prompt wrapper), so a search
   field elsewhere in the same view doesn't get it (`composer_keys_context_test.rs`).
@@ -84,14 +84,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   Our skin's tab click focuses the panel itself (`ui/dock/tabs.rs`), and the tab bar wrapper in `center_skin.rs`
   focuses the group's shown panel on mouse-up when no panel of the group holds focus. Its toolbar occludes, so a menu opened there keeps its focus. Test a tab click with `debug_bounds("dock-tab-N")`
   (the right dock draws last, so its tabs own those selectors).
-- gpui-component's `EditorState::new` is `searchable(true)`: mod+F opens the library's own search panel. For our find
-  bar set `.searchable(false)` (the editor then propagates its `Search` action, and GPUI tries the next binding for the
-  key, ours in an outer context) and drive the editor's matcher with `set_search_query` / `next_search_match`, which
-  highlights only the visible matches (`files/preview.rs`).
-- A gpui-component input's Esc is its `Escape` action, which propagates when the input has nothing to close. A
+- A text field's Esc is its `text_input_keys::Escape` action, which propagates when the field has nothing to close. A
   parent's `on_action(Escape)` (the Preview leaving edit mode) then also gets the Esc pressed in a child input such as
   a find bar, before that bar's own outer-context binding: check for the child (find bar open) and `cx.propagate()`
-  (`files/preview_edit.rs`).
+  (`workspace/files/preview_edit.rs`).
 - To ask before a dock tab closes, return `closable() == false` while it must not close (the tab hides its ×) and
   handle `ui::dock::ClosePanel` (the tab menu's Close) on the panel: ask, then dispatch `ClosePanel` again once it may
   close. There is no close-request hook in the dock.

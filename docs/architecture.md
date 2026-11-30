@@ -38,13 +38,13 @@ personal plan by mistake.
 |---|---|
 | `skyelab-core` | accounts/bindings, app settings, domain types, the markdown model (`markdown`); no GPUI, no async runtime |
 | `skyelab-app` | GPUI desktop client (binary `skyelab`); reaches the kit as `crate::ui::` (`src/ui/mod.rs` re-exports it and adds the UI Gallery) |
-| `skyelab-ui` | SkyeLab's own UI kit on GPUI: theme families, controls, text input, menus, dialogs, dock, markdown, selection, every window's root (`WindowRoot`: Tab, focus traps, the Linux client frame); a `test-support` feature for other crates' tests |
+| `skyelab-ui` | SkyeLab's own UI kit on GPUI alone (no gpui-component; `scripts/check-kit-crates.sh`): theme families, controls, text input, menus, dialogs, dock, markdown, selection, every window's root (`WindowRoot`: Tab, focus traps, the Linux client frame); a `test-support` feature for other crates' tests |
 | `skyelab-ax-sys` | macOS only: gives GPUI's window classes an `accessibilityHitTest:` that asks the content view, so AX clients find the element under a point (the one `unsafe` crate besides the other `-sys` ones) |
 | `skyelab-agent` | launching Claude Code, Codex, and Cursor sessions under the bound account; one event stream for all; resume; SkyeLab's MCP server for orchestration |
 | `skyelab-store` | SQLite persistence: projects, threads, thread events (sync API, no GPUI) |
 | `skyelab-git` | worktrees, status, structured diff (shells out to `git`) |
 | `skyelab-terminal` | PTY + terminal grid model and GPUI view (alacritty_terminal) |
-| `skyelab-browser` | embedded browser preview (gpui-webview); user vs agent navigation |
+| `skyelab-browser` | embedded browser preview (gpui-webview, whose `gpui-kit` sets our `gpui-pre` pin and brings gpui-base in); user vs agent navigation |
 | `skyelab-devices` | device hub core: iOS Simulators and Android emulators (simctl/adb/emulator) |
 | `skyelab-tailnet` | `Tailnet` trait over the Tailscale CLI: `self_node / peers / whois / cert` |
 | `skyelab-protocol` | client↔environment RPC messages (JSON over WebSocket) |

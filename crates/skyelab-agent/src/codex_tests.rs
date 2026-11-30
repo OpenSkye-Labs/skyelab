@@ -252,7 +252,8 @@ fn items_map_to_tool_use_results_and_text() {
             content: vec![Block::ToolResult {
                 tool_use_id: "i1".into(),
                 content: json!("boom"),
-                is_error: true
+                is_error: true,
+                edit_start: None,
             }]
         }]
     );

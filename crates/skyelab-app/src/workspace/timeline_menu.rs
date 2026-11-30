@@ -232,7 +232,43 @@ pub(super) fn prompt_row<V: ItemsView>(
             text,
             cx,
         ))
+        .when(
+            this.resend().is_some()
+                && skyelab_agent::timeline::cards::undelivered(this.items(), ix),
+            |d| d.child(undelivered(key, text, cx)),
+        )
         .into_any_element()
+}
+
+/// How a view sends a prompt again ([`ItemsView::resend`]).
+pub(super) type Resend<V> = fn(&mut V, &str, &mut Window, &mut Context<V>);
+
+/// The line under a prompt that never reached the agent (T3's status pill on the message), with Send again.
+fn undelivered<V: ItemsView>(key: u64, text: &str, cx: &mut Context<V>) -> impl IntoElement {
+    use crate::ui;
+    use crate::ui::ActiveTheme as _;
+    let theme = cx.theme();
+    let text = text.to_owned();
+    ui::h_flex()
+        .debug_selector(|| "prompt-undelivered".into())
+        .gap_1p5()
+        .text_size(ui::META)
+        .text_color(ui::ink(theme, theme.danger))
+        .child(ui::Icon::new(ui::SkyeIcon::CircleAlert).size_3p5())
+        .child("Not delivered")
+        .child(
+            ui::Button::new(gpui::SharedString::from(format!("send-again-{key}")))
+                .debug_selector(|| "prompt-send-again".into())
+                .xsmall()
+                .ghost()
+                .label("Send again")
+                .tooltip("The agent never got this message: its turn was stopped before any reply")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(send) = this.resend() {
+                        send(this, &text, window, cx);
+                    }
+                })),
+        )
 }
 
 /// Renders an assistant reply row with right-click context menu support.

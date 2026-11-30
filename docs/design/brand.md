@@ -40,8 +40,8 @@ The native glyph inherits the T3-grounded [UI theme](t3-reference.md). Account a
 ## Themes
 
 Settings → Appearance switches between fourteen theme families, each with a light and a dark side
-(`crates/skyelab-ui/themes/*.json`, gpui-component's theme format; hex colors only, since gpui-component drops names it
-can't parse). SkyeLab's own:
+(`crates/skyelab-ui/themes/*.json`, read by `ui::theme_load`; hex colors only, since `theme_load::parse_color` takes
+no color names). SkyeLab's own:
 
 | Theme | Light | Dark | Accent |
 | --- | --- | --- | --- |

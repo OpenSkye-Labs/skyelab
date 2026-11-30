@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Writes the generated theme families in crates/skyelab-ui/themes/ from the palettes below.
 
-Each variant names a handful of source colors (scripts/theme_palettes.py); every other key gpui-component reads is derived from them, hex only
-(gpui-component silently drops color names it can't parse). Colors that miss SkyeLab's contrast floor are pulled
+Each variant names a handful of source colors (scripts/theme_palettes.py); every other key the theme reads is derived from them, hex only
+(`theme_load::parse_color` takes no color names). Colors that miss SkyeLab's contrast floor are pulled
 toward black (light) or white (dark) until they pass, and the script prints what it moved.
 Sources and licenses: .agent/research/themes/README.md and the THEMES section of NOTICE.md.
 

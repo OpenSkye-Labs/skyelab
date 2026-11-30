@@ -172,19 +172,51 @@ impl Workspace {
         // Cheap, and a parent's Lineage may have loaded after the child's last change.
         self.sync_lineage(view, cx);
         let sig = row_sig(view.read(cx));
-        let asked = match self.thread_subs.get_mut(&view.entity_id()) {
+        let (asked, turn_began) = match self.thread_subs.get_mut(&view.entity_id()) {
             Some(subs) if subs.sig == sig => return,
             Some(subs) => {
                 let asked = sig.asks() && !subs.sig.asks();
+                let began = sig.state.2.is_some() && sig.state.2 != subs.sig.state.2;
                 subs.sig = sig;
-                asked
+                (asked, began)
             }
-            None => false,
+            None => (false, false),
         };
+        // A turn runs on whatever the folder has checked out now: the row names it from the start (#76).
+        if turn_began {
+            self.record_branch(view, cx);
+        }
         // A background run (a scheduled one has nobody watching) waits on this answer: say so.
         if asked && view.read(cx).owned_by(window) {
             self.approval_needed(view, window, cx);
         }
         self.refresh_sidebar(cx)
+    }
+
+    /// Records the branch `view`'s folder has checked out as its thread's own (the row's label, #76). A worktree
+    /// thread already has its worktree's branch; a folder off any branch (detached, not git) records nothing.
+    pub(super) fn record_branch(&mut self, view: &Entity<ThreadView>, cx: &mut Context<Self>) {
+        let v = view.read(cx);
+        let Some(t) = v.thread.as_ref().filter(|t| t.worktree_path.is_none()) else {
+            return;
+        };
+        let (id, dir, store) = (t.id, v.cwd.clone(), v.backend.store.clone());
+        let task = cx.background_spawn(async move {
+            // Read under the store lock, so reads racing each other store in the order they read git.
+            let store = super::lock(&store)?;
+            let Some(branch) = skyelab_git::current_branch(&dir).ok().flatten() else {
+                return anyhow::Ok(None);
+            };
+            store.set_thread_branch(id, &branch)?;
+            anyhow::Ok(Some(branch))
+        });
+        // shortcut: one finished task per thread stays in the map until the next read; prune if it ever matters.
+        let read = cx.spawn(async move |this, cx| {
+            let Ok(Some(branch)) = task.await else { return };
+            _ = this.update(cx, |this, cx| {
+                this.update_row(id, |t| t.branch = Some(branch), cx)
+            });
+        });
+        self.branch_reads.insert(id, read);
     }
 }

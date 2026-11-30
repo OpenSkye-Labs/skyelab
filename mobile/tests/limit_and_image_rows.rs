@@ -33,6 +33,7 @@ fn a_dropped_image_reads_not_kept() {
                 tool_use_id: "s1".into(),
                 content: json!([{"type": "image", "source": {"type": "base64", "omitted_bytes": 210_039}}]),
                 is_error: false,
+                edit_start: None,
             }],
         }),
     ] {

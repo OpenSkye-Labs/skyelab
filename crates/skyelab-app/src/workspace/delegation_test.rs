@@ -189,6 +189,7 @@ pub(super) fn tool_result(store: &SharedStore, thread: i64, n: usize) -> Option<
                     tool_use_id,
                     content,
                     is_error,
+                    ..
                 } if tool_use_id.starts_with("toolu_mcp") => {
                     Some((is_error, content.as_str().unwrap_or_default().to_owned()))
                 }

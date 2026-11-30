@@ -90,6 +90,7 @@ fn only_a_successful_skyelab_render_is_a_page() {
         raw: json!({}),
         result: result.map(Into::into),
         is_error,
+        edit_start: None,
     };
     assert!(is_rendered_page(&tool(
         "mcp__skyelab__html_render",

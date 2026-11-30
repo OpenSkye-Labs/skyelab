@@ -28,7 +28,8 @@ continue in Full access.
 When the agent asks, a **Waiting for approval** card docks on top of the composer, so it never scrolls out of view
 (in the timeline, the call's own row says **waiting for approval**, and once answered what was decided, so each ask
 is one row; an ask with no call row before it in its turn keeps a one-line **Waiting for your answer below** row). The card shows with the tool and what it wants to do (the
-command, or the file, relative to the thread's folder (`~/…` outside it); for a plain shell command, the agent's own description of it under the command, with
+command, or the file, relative to the thread's folder (`~/…` outside it); for a plain shell command, the whole command
+once, every line of it however long, and the agent's own description of it under the command, with
 its timeout or **runs in the background** in words; for a file
 write its line count and first 20 lines, and for an edit its diff, colored by the file's language with every long
 line wrapped whole (a line between a MultiEdit's edits), its lines numbered where they sit in the file (an edit whose

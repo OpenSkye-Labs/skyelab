@@ -300,6 +300,7 @@ impl CursorState {
                             tool_use_id: id,
                             content,
                             is_error,
+                            edit_start: None,
                         }],
                     },
                 );

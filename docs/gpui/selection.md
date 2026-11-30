@@ -14,9 +14,7 @@ Part of [docs/gpui.md](../gpui.md).
   selection first. A control's mouse-down calls `selection::suppress` so its press starts no selection (`ui::Button`
   and `ui::TextInput` do). Float it with `deferred(anchored().position(window_point))`: the mouse event's position is
   already in window coordinates. `simulate_mouse_down/move/up` over a `TextView` makes a real selection in tests.
-- A press on our text, or anywhere while ours holds text this frame, starts ours. A parity test that draws
-  gpui-base's text (the reference) draws it in a window of its own, and reads and clears it with gpui-base's own
-  calls: the facade no longer reaches it, so a test reading the reference through `ui::selection` passes vacuously.
+- A press on our text, or anywhere while ours holds text this frame, starts ours.
 - Cmd-C reaches a selection's copy only along the focused element's dispatch path, and with nothing focused keys
   reach only the window's outermost node. `WindowRoot` puts its `SkyeSelection` key context on its root div (an
   ancestor of every focused node) and tracks the selection's focus on a zero-size child; a press that starts ours
@@ -32,14 +30,14 @@ Part of [docs/gpui.md](../gpui.md).
 - An item lives while its element keeps a marker in its element state (`selection::drawn_marker`): GPUI carries
   element state through frames that reuse a cached view's prepaint (the timeline is a `cached_view`, and a composer
   redraw reuses it, so `prepaint` doesn't run and nothing re-registers) and drops it once the element isn't drawn.
-  A selection whose end's text departs clears, as gpui-base's `endpoint_departed` does: a keyboard thread switch,
+  A selection whose end's text departs clears, as gpui-base's `endpoint_departed` did: a keyboard thread switch,
   or a long timeline scrolling the anchor's reply away (virtualized rows aren't drawn), leaves nothing to copy from
   text that is gone. Never keep text only because it was drawn once: it may belong to another thread.
 - In a test window a drag selection doesn't survive its list scrolling the anchor's row away (that rule), so a
   test of auto-scroll starts in a row that stays in view, with the top row cut off by the edge first.
 - GPUI's `TextLayout::index_for_position` finds no row for a point exactly on the line between two rows (`Err(0)`):
-  a hit test there probes a hair lower, as gpui-base's row boxes give it the lower row.
+  a hit test there probes a hair lower, as gpui-base's row boxes gave it the lower row.
 - A scroll under a held drag moves its end to the pointer (`layer.rs`, a bubble `ScrollEvent` listener), as
-  gpui-base's does, reading the rows the last frame drew. A test of it turns the wheel twice, a frame apart, and
+  gpui-base's did, reading the rows the last frame drew. A test of it turns the wheel twice, a frame apart, and
   never moves the mouse after: a move re-reads the pointer anyway, so a row that moves after the wheel hides a
   missing listener, and one turn reads the same stale rows on both engines (`diff_viewer_wheel_hold_test`).

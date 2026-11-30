@@ -6,15 +6,17 @@ and how Zed uses it, not blog posts or memory.
 
 GPUI now lives in its own repo, https://github.com/zed-industries/gpui (it used to be `crates/gpui` in Zed), and may
 publish its own crate releases as crates.io `gpui`. Read it there for GPUI itself, and Zed's `crates/ui` for how a
-component crate is built on it. We still follow gpui-component's pin (`gpui-pre`, a snapshot of that code) until
-gpui-component moves to the official `gpui` crate; then we move with it.
+component crate is built on it. We follow the `gpui-pre` pin (a snapshot of that code) that gpui-webview needs, until
+GPUI Kit (gpui-webview's family) moves to the official `gpui` crate; then we move with it.
 
 ## Version pin
 
 - We use **`gpui-pre` =0.3.14** (a snapshot of GPUI main, aliased as `gpui`) + `gpui-pre-platform`, because
-  `gpui-component` 0.11 pins exactly that (with `gpui-base`, `gpui-kit-assets` and `gpui-webview` at the same 0.11).
-  crates.io `gpui` 0.2.x is a year stale; don't use it.
-- All three are pinned in `[workspace.dependencies]`. **Bump them together, in one PR, and nothing else in it.**
+  `gpui-webview` 0.11 (the browser pane) pins exactly that through `gpui-kit` 0.11. The kit is ours (`skyelab-ui`): no
+  desktop crate depends on gpui-component or gpui-kit-assets, and gpui-base comes in only through gpui-webview
+  (`scripts/check-kit-crates.sh`, run in CI and the gate). crates.io `gpui` 0.2.x is a year stale; don't use it.
+- To bump: read the `gpui-pre` requirement in the new gpui-kit release's `Cargo.toml` (gpui-webview's dependency).
+- All three (`gpui-pre`, `gpui-pre-platform`, `gpui-pre-apple`) are pinned in `[workspace.dependencies]`. **Bump them together with gpui-webview, in one PR, and nothing else in it.**
 - The same PR re-ports gpui-mobile: raise the same pins in `mobile/Cargo.toml`, regenerate the patches in
   `mobile/upstream/` against the new `gpui-pre` (see [mobile/UPSTREAM.md](../mobile/UPSTREAM.md)), and build `mobile/` for
   iOS and Android. The mobile CI workflow checks both.
@@ -159,9 +161,9 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
     transient UI state like streaming rows, record it from `cx.observe` on the view (`delta_store_test.rs`).
   - Keystrokes for a `secondary-` binding are `secondary-…` in the test too: `cmd-` is ctrl's binding only on macOS.
     `ui/keystroke_spelling_test.rs` fails on a bare `"cmd-c"`-style edit key in a test outside a macOS branch.
-  - A parity test presses the key both engines bind on that OS, read from the reference's table
-    (`gpui-base input/base/state.rs`), not `cmd(…)` by analogy: off macOS gpui-base redoes on `ctrl-y` only (ours
-    also on `ctrl-shift-z`), and goes to the text's ends on `ctrl-home`/`ctrl-end` (`cmd-up` became `ctrl-up`,
+  - A parity test presses the key both engines bind on that OS, read from the reference's table, not `cmd(…)` by
+    analogy. The text input's parity tests (frozen since stage 8j) learned it: off macOS gpui-base redid on `ctrl-y` only (ours
+    also on `ctrl-shift-z`), and went to the text's ends on `ctrl-home`/`ctrl-end` (`cmd-up` became `ctrl-up`,
     bound by neither, so the test compared two no-ops). Use the harness's `redo()`, `to_start()`, `to_end()`.
 - `fake-claude.sh` replays a canned opening turn, result included, before it reads the first prompt, and SkyeLab
   counts that result as the prompt's turn ending: the thread's store status can go `running`, `idle`, `running`

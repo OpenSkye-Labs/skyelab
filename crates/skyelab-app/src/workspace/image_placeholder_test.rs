@@ -17,6 +17,7 @@ fn screenshot() -> Event {
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png}}
             ]),
             is_error: false,
+            edit_start: None,
         }],
     }
 }

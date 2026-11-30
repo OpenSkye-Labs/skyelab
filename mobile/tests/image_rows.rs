@@ -18,6 +18,7 @@ fn a_dropped_image_reads_not_kept() {
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png}}
             ]),
             is_error: false,
+            edit_start: None,
         }],
     };
     let mut store = Store::open_in_memory().expect("store");

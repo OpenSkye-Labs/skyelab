@@ -102,7 +102,8 @@ fn claude_transcript_replays_as_prompts_and_stream_json_events() {
                 content: vec![Block::ToolResult {
                     tool_use_id: "toolu_1".into(),
                     content: json!("12: fn login()"),
-                    is_error: false
+                    is_error: false,
+                    edit_start: None,
                 }]
             }),
             text("Fixed it."),

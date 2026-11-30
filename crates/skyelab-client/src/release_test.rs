@@ -196,3 +196,14 @@ fn releases_list_drops_drafts_and_unreadable_entries() {
     assert_eq!(got[0].assets.len(), 1);
     assert!(parse_releases(br#"{"tag_name":"v1"}"#).is_err());
 }
+
+/// Update checks and downloads reach GitHub through whatever sits in front of it (a TLS-inspecting proxy may speak only
+/// TLS 1.2), so they offer TLS 1.2 too; our own daemon and client still pin TLS 1.3.
+#[test]
+fn the_update_check_offers_tls12() {
+    let offered: Vec<_> = rustls::DEFAULT_VERSIONS.iter().map(|v| v.version).collect();
+    assert!(
+        offered.contains(&rustls::ProtocolVersion::TLSv1_2),
+        "the update check offers only {offered:?}"
+    );
+}

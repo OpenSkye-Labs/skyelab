@@ -55,14 +55,13 @@ things that switch, get selected or go away change at once.
 | Split pane | spring + ~100 ms fade, new pane scales up from ~0.88 | ~250 ms | same spring | new pane fades 100 ms and its frame shrinks from 0.88 on `spring_ease` (`terminal_split.rs::appear`); the old pane takes its new size at once |
 | Zoom / close pane | rect morph; closing pane shrinks + fades, sibling grows | 150–250 ms | same spring | deferred: SkyeLab has no per-pane zoom, and a close would need the closed pane's last bounds to draw a fading copy |
 | Tab new / switch / close, settings page, hover, focus | none | 0 | — | already instant |
-| Toast | fade in, no slide; leaves at once | 150 ms | ease-out quad | `ui::toast` (our own layer; gpui-component's is banned) |
+| Toast | fade in, no slide; leaves at once | 150 ms | ease-out quad | `ui::toast` (our own layer) |
 | New list row | fade + ~0.97 scale | 80–100 ms | — | `motion::appear_row` (new thread in the sidebar, new timeline rows) |
-| Menus, popovers | native (system) | — | — | already instant: gpui-component's `PopupMenu`, `DropdownMenu`, context menu, and `HoverCard` have no motion; `Select` is banned in clippy in favor of `ui::Button::dropdown_menu`. Floating overlays (`settings_modal`, `details_card`, `env_menu`) fade in over `FADE` / `FADE_FAST` with a `t³` shadow ramp (`motion::overlay_shadow`) and dismiss at once. |
+| Menus, popovers | native (system) | — | — | already instant: `ui::PopupMenu`, `ui::Button::dropdown_menu`, the context menu, `Popover` and `HoverCard` have no motion. Floating overlays (`settings_modal`, `details_card`, `env_menu`) fade in over `FADE` / `FADE_FAST` with a `t³` shadow ramp (`motion::overlay_shadow`) and dismiss at once. |
 | Switch thumb | critically damped spring | ~150 ms to rest | `SPRING_PX` | `ui::Switch` (`ui/toggle.rs`) drives thumb `.ml(...)` via `ui::motion::spring`; 0 idle frames, snaps under `reduce_motion` |
 
-- Put the values into gpui-component's `Theme::motion` (`MotionTokens`) once at `install_theme`; `Theme::change` and
-  a family switch keep the field (`motion_test.rs`), so its dialogs, dock tab bars and resize handles follow them.
-  The toast and dropdown timings are constants in gpui-component, not tokens: changing them means our own layer.
+- The values are constants in `ui::motion` (`FADE`, `FADE_FAST`, `SPRING_PX`, …); dialogs, toasts and the dock's
+  resize handles read them from there, so one edit moves every user.
 - `ui::motion::spring(id, target, Spring, window, cx)` is the retargetable spring (ours, `ui/motion_spring.rs`): it keeps position and velocity in
   keyed element state, asks for frames only while moving, settles within `epsilon` (use `SPRING_PX`, 0.5, over
   pixels or it chases sub-pixels), and adopts the target at once under `reduce_motion`. Its first call adopts the
@@ -74,12 +73,11 @@ things that switch, get selected or go away change at once.
   (`CenterSkin::start_close`), never while the dock is open. That hook has no window, so the
   value is one frame old; a test reads a frame after the one that advanced the clock. Hold the closing content at its
   open size and pin it to the edge beside the center: the frame clips it, and a terminal inside never resizes.
-- Route every dialog through one helper (`ui::open_dialog`, which sets the entrance) and ban gpui-component's
-  `WindowExt::open_dialog` in clippy's `disallowed-methods`: a per-dialog default would drift.
+- Route every dialog through one helper (`ui::open_dialog`, which sets the entrance): a per-dialog default would
+  drift.
 - Toasts are SkyeLab's own (`ui/toast.rs`): one `ToastList` entity per window, kept in a global map by `WindowId`
   (the window being updated is missing from `cx.windows()`, so keep it by id when pruning), drawn by the workspace's
-  render as a `deferred` layer with priority 100 (above gpui-component's dialogs at 10 + index). Clippy bans
-  `WindowExt::push_notification` and `notification::Notification`. `toast::push_system` posts the OS notification for a
+  render as a `deferred` layer with priority 100 (above the dialog layer's 50). `toast::push_system` posts the OS notification for a
   window in the background straight through GPUI (docs/gpui/kit.md, "Small pieces").
 - A fade over something with a shadow ramps the shadow by t³: GPUI has no group compositing, so a half-faded card
   shows its own shadow through as a dark slab.

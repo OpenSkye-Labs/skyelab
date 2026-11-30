@@ -14,6 +14,7 @@ fn call(name: &str, input: Value, result: Option<&str>, is_error: bool) -> ToolI
         raw: input,
         result: result.map(str::to_owned),
         is_error,
+        edit_start: None,
     }
 }
 

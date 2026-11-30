@@ -10,7 +10,7 @@
    **⌘ + Enter always**. While a `@`, `/` or `$` menu is open, Enter picks the highlighted item.
 
 **Scratch threads** are for quick questions outside any project. Run **New Scratch Thread** from the palette and pick
-an account. SkyeLab makes that account's scratch folder (`scratch/<account>` in its data folder) on first use, binds
+an account (none is highlighted, so Enter waits for your pick). SkyeLab makes that account's scratch folder (`scratch/<account>` in its data folder) on first use, binds
 it to the account you picked and lists it as the project **Scratch · <account>**. Like any folder, it never falls back
 to a default account: no pick, no thread. Remove the project or its binding like any other.
 

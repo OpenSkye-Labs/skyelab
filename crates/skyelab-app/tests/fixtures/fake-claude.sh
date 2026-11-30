@@ -169,10 +169,13 @@ while IFS= read -r line; do
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
+    *'"content":"permit heredoc'*) sh "$(dirname "$0")/fake-replies.sh" heredoc ;;
+    *'"content":"permit queue'*) sh "$(dirname "$0")/fake-replies.sh" queue ;;
     *'"content":"permit edit'*)
       printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+      case "$reply" in *'"behavior":"allow"'*) sh "$(dirname "$0")/fake-replies.sh" edit-run ;; esac
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
     *'"content":"permit'*)
       # Like Claude Code under bypassPermissions: the command runs without a can_use_tool ask.
@@ -208,7 +211,7 @@ while IFS= read -r line; do
       printf '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"walks the tree recursively. Play"}},"parent_tool_use_id":null}\n'
       IFS= read -r reply
       printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"walks the tree recursively. Play"}]},"parent_tool_use_id":null}\n'
-      printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0}\n' ;;
+      printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}\n' ;;
     *'"content":"hang'*)
       # Runs until an interrupt (Stop sends one too), then ends the way Claude Code ends an aborted turn: an error
       # result with terminal_reason aborted_*. Other control requests (a mode or model change) are echoed and the turn
@@ -219,7 +222,7 @@ while IFS= read -r line; do
       done
       case "$line" in
         *'"content":"hang fail'*) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"result":"API Error: 500 overloaded","total_cost_usd":0}\n' ;;
-        *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0}\n' ;;
+        *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}\n' ;;
       esac ;;
     *'"content":"turn'*)
       total=$(awk "BEGIN{print $total + 0.0125}") in_total=$((in_total + 1200)) out_total=$((out_total + 80))

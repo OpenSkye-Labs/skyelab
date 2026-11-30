@@ -51,8 +51,8 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
   (`thread_items.rs` `Item::Limit`), with no second line over the composer.
 - Find bar (`chat/ThreadFindBar.tsx`): absolute `top-3 right-3`, popover input group, "i/n" count in `text-xs
   tabular-nums` (destructive when nothing matches), up/down/× xs ghost icon buttons; Enter / Shift-Enter step. SkyeLab:
-  `workspace/thread_find.rs`, 360 wide; matching rows are tinted (warning 8%, current 22%) since gpui-component's
-  markdown can't mark ranges.
+  `workspace/thread_find.rs`, 360 wide; matching rows are tinted (warning 8%, current 22%) (chosen when gpui-component's
+  markdown could not mark ranges).
 
 ## 4. Composer
 
@@ -128,4 +128,4 @@ there). Paths are relative to a T3 Code clone (main, `6b38ec931a`); `c/` means
   the worktree checkbox or the thread's worktree branch.
 - Changes: 40 px header; file rows 28; `+/−` in `success`/`danger`; added/removed line fills at 10–12% alpha.
 - Settings: 896 max width, grouped rows (radius 12, hairline dividers), section titles 16 semibold.
-- Palette: gpui-component's own; only theme fields (`list.*`, `popover`) are ours.
+- Palette: the theme's (from gpui-component's default theme, NOTICE.md); only `list.*` and `popover` were set for this page.
