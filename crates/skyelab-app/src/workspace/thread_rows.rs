@@ -32,20 +32,22 @@ impl Workspace {
                 Some((t.id, state))
             })
             .collect();
-        let asking: Vec<(i64, Ask)> = rows
+        // A thread's own ask wins; among its descendants', an approval does.
+        let own: HashMap<i64, Ask> = rows
             .iter()
             .filter_map(|(id, r)| Some((*id, r.ask?)))
             .collect();
-        for (mut id, ask) in asking {
-            // Depth is at most 2, and the hop cap stops a cycle in a damaged store.
-            for _ in 0..4 {
+        for (&from, &ask) in &own {
+            let mut id = from;
+            // The hop cap also stops a cycle in a damaged store.
+            for _ in 0..=skyelab_core::delegation::MAX_DEPTH {
                 let Some(&parent) = parents.get(&id) else {
                     break;
                 };
                 let Some(row) = rows.get_mut(&parent) else {
                     break;
                 };
-                if row.ask.is_none() || ask == Ask::Approval {
+                if !own.contains_key(&parent) && row.ask != Some(Ask::Approval) {
                     row.ask = Some(ask);
                 }
                 id = parent;
