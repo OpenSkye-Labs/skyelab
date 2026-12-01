@@ -13,6 +13,9 @@ Packaging uses [cargo-packager](https://github.com/crabnebula-dev/cargo-packager
 - **Locally (macOS):** `cargo packager --release -p skyelab-app -f app,dmg` writes `target/release/SkyeLab.app` and the `.dmg`.
   Prefix `CI=true` when the terminal has no Automation permission for Finder; that skips only the dmg window layout.
   `test/acceptance/packaging.sh all` checks the icons, release profile, Info.plist, code signature and workflow.
+- **AppImage:** cargo-packager 0.11.8 caches AppRun as 0764 and appimagetool now rejects it, so `package.yml` first
+  seeds its cache (`~/.cache/.cargo-packager/AppImage/AppRun-x86_64`) with the same file, checked by sha256 and 0755.
+  Do the same before a local Linux `-f appimage` run, and drop the step once a cargo-packager release fixes it.
 - **Icon:** see [the brand guide](design/brand.md). Edit `crates/skyelab-app/icons/icon.svg`, then run `scripts/icons.sh` on macOS (needs `cargo install resvg`).
 - **Re-running** a tag's workflow makes a second draft; delete the stale draft first.
 - **Signing:** without these repository secrets the macOS app is signed ad hoc (`signing-identity = "-"`, so the bundle
