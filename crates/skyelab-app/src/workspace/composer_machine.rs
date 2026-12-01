@@ -1,9 +1,16 @@
 //! The machine name the composer footer shows.
 
+/// The machine name every test sees, as long as CI runners' names get.
+const TEST_MACHINE: &str = "Continuous-Integration-Runner-macOS-arm64-Build-Host-07";
+
 /// This machine's name as people know it (macOS's Computer Name), read once.
 pub(in crate::workspace) fn machine_name() -> Option<String> {
     static NAME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     NAME.get_or_init(|| {
+        // Tests see one long name on every host: a short local name once hid a footer that broke on CI's (#150).
+        if cfg!(test) {
+            return Some(TEST_MACHINE.to_owned());
+        }
         // Debug builds only: a generic name for screenshots, so no real machine name lands in the docs.
         if cfg!(debug_assertions)
             && let Ok(name) = std::env::var("SKYELAB_VERIFY_MACHINE")

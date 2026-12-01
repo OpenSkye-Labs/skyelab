@@ -3,24 +3,10 @@
 
 use super::*;
 use crate::ui::test_support::snapshots;
-use gpui::accesskit::Role;
-use std::collections::BTreeMap;
 
-/// Every (role, name) that more than one control in the window shares.
+/// Every (role, name) that more than one control in the window shares, and other names a reader can't tell apart.
 fn shared_names(cx: &mut VisualTestContext) -> Vec<String> {
-    let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
-    for s in cx.update(|window, _| snapshots(window)) {
-        if let (Some(role), Some(label)) = (s.role(), s.label())
-            && role != Role::Label
-            && !s.hidden()
-        {
-            *seen.entry((format!("{role:?}"), label.to_owned())).or_default() += 1;
-        }
-    }
-    seen.into_iter()
-        .filter(|(_, n)| *n > 1)
-        .map(|((role, label), n)| format!("{n}× {role} {label:?}"))
-        .collect()
+    crate::ui::test_support::name_problems(&cx.update(|window, _| snapshots(window)))
 }
 
 fn labels(cx: &mut VisualTestContext) -> Vec<String> {

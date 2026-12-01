@@ -1,6 +1,7 @@
 //! Static accessibility audit for `crates/skyelab-app/src/`: fails if a custom `.on_click(...)` or left
 //! `.on_mouse_down(...)` outside SkyeLab's accessible primitives lacks `.role(...)` or an accessible label on the
-//! element itself, or if a `ui::row(...)` / `row_surface(...)` caller omits `.aria_label(...)`. Heuristic: it reads
+//! element itself, if a `ui::row(...)` / `row_surface(...)` caller omits `.aria_label(...)`, or if a right-click menu
+//! has no `ui::MENU_ID_PREFIX` accessibility id (no AXShowMenu). Heuristic: it reads
 //! source text, so docs/gpui/accessibility.md §8 says how to teach it a new helper.
 
 use std::{
@@ -46,6 +47,15 @@ fn collect_non_test_rs_files(dir: &Path, root: &Path, out: &mut Vec<(String, Pat
         out.push((rel, path));
     }
 }
+
+/// Files that open a right-click menu without AXShowMenu yet, each waiting on its issue: (path, issue). Remove the
+/// entry with the fix; an entry that no longer matches fails the audit.
+const MENU_GAPS: &[(&str, u32)] = &[
+    ("workspace/timeline_menu.rs", 168),
+    ("workspace/tab_context_menu.rs", 168),
+    ("workspace/tab_hits.rs", 168),
+    ("skyelab-ui/src/text_input.rs", 168),
+];
 
 const BUILTINS: &[&str] = &[
     "Button::",
@@ -205,6 +215,7 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
         })
         .collect();
     let crate_fns = accessible_fns(&sources);
+    let mut menu_gaps_seen: Vec<String> = Vec::new();
 
     for (rel, masked) in &sources {
         let (rel, masked) = (rel.as_str(), masked.as_str());
@@ -338,6 +349,30 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
             }
         }
 
+        // A right-click menu is reachable without a mouse only through AXShowMenu, which needs the element's
+        // accessibility id to start with `ui::MENU_ID_PREFIX` (#125, #157). A file that opens a menu on a right
+        // press must set one; a press that only stops propagation or closes a menu (its own backdrop) is not one.
+        let mut from = 0;
+        while let Some(at) = masked[from..].find(".on_mouse_down(") {
+            let pos = from + at;
+            from = pos + ".on_mouse_down(".len();
+            let arg_end = balanced_paren_arg_end(masked, from);
+            let args = &masked[from..arg_end.saturating_sub(1)];
+            let right = args.trim_start().starts_with("MouseButton::Right")
+                || args.trim_start().starts_with("gpui::MouseButton::Right");
+            let guard = args.contains("stop_propagation")
+                && (!args.contains("menu") || args.contains("close"));
+            if right && !guard && !masked.contains("MENU_ID_PREFIX") {
+                match MENU_GAPS.iter().find(|(file, _)| *file == rel) {
+                    Some(_) => menu_gaps_seen.push(rel.to_owned()),
+                    None => violations.push(format!(
+                        "{rel}:{}: a right-click menu with no `ui::MENU_ID_PREFIX` accessibility id, so no AXShowMenu",
+                        line_number(masked, pos)
+                    )),
+                }
+            }
+        }
+
         for row_call in ["ui::row(", "row_surface("] {
             let mut rscan = 0usize;
             while let Some(offset) = masked[rscan..].find(row_call) {
@@ -356,6 +391,13 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
         }
     }
 
+    for (file, issue) in MENU_GAPS {
+        if !menu_gaps_seen.iter().any(|f| f == file) {
+            violations.push(format!(
+                "{file}: listed in MENU_GAPS (#{issue}) but now sets a menu id or opens no menu: drop the entry"
+            ));
+        }
+    }
     assert!(
         violations.is_empty(),
         "accessibility audit found missing roles/labels:\n{}",
