@@ -64,9 +64,24 @@ pub struct TabGroupContext {
     zoomed: bool,
     collapsed: bool,
     closable: bool,
+    focus_tab: bool,
 }
 
 impl TabGroupContext {
+    /// Whether its shown tab should take the keys this draw; [`Self::tab_focused`] says it did.
+    pub fn wants_tab_focus(&self) -> bool {
+        self.focus_tab
+    }
+
+    pub fn tab_focused(&self, cx: &mut App) {
+        let at = self.placement;
+        _ = self.area.update(cx, |a, _| {
+            if a.tab_focus == Some(at) {
+                a.tab_focus = None;
+            }
+        });
+    }
+
     pub fn placement(&self) -> DockPlacement {
         self.placement
     }
@@ -173,6 +188,7 @@ impl DockArea {
                 zoomed: self.zoomed == Some(at),
                 collapsed: self.is_collapsed(at),
                 closable: self.may_close(at),
+                focus_tab: self.tab_focus == Some(at),
             },
         }
         .into_any_element()

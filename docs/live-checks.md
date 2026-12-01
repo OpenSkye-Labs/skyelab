@@ -12,6 +12,7 @@ and #122, #124, #125 and #127 once each.
 | #124 | Read the state in Settings, not in the Connect dialog the user was watching. |
 | #125 | Read focus with SkyeLab not frontmost: macOS reports no focus then. |
 | #127 | A shallow repo, where the reporter's matching folder sat deep in the tree. |
+| #181 | Floated the sheet only by narrowing a window with the panel open and the sidebar closed, and read focus only after closing it. The reporter opened it from the header button with the sidebar open (#185). |
 
 ## The rules
 
@@ -20,6 +21,9 @@ and #122, #124, #125 and #127 once each.
 - **Match the reporter's conditions**: window size (`SKYELAB_VERIFY_*` and the throwaway HOME's settings.toml),
   name lengths and counts, a quit and relaunch, hover, and the app frontmost when the check reads focus. Use the
   release build (`cargo run --release -p skyelab-app`) when the report came from a nightly or a release.
+- **Open a surface the way the reporter does, from the default layout**: the header button or the key, with the
+  sidebar and panels as a new window has them, not only the state a resize or a test helper leaves. For a modal,
+  read the focused element through Accessibility right after it opens, with the app frontmost (#185).
 - **When a fake can't answer the way the real CLI or model does** (a multi-line reply, a prompt the real CLI
   shows), extend the fake first, then check. Name what the fake still can't do in the PR.
 - **Write it in the PR's "Live check" section**: the build, the window size, frontmost or not, the steps, and the

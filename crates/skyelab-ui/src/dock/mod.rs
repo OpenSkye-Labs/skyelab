@@ -8,6 +8,7 @@ mod handle;
 mod overlay;
 mod resize;
 mod skin;
+mod tab;
 mod tabs;
 mod wheel;
 

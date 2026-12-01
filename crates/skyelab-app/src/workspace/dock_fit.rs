@@ -64,7 +64,8 @@ impl Workspace {
         let room = page - left - MIN_CENTER;
         // Like T3's breakpoint, the window's width alone decides: an open sidebar never makes the panel a sheet over it.
         let float = page - MIN_CENTER < MIN_RIGHT;
-        if room < MIN_RIGHT && opened && left > Pixels::ZERO {
+        // A sheet needs no room beside the page, so the sidebar stays as the user set it (#185).
+        if room < MIN_RIGHT && opened && left > Pixels::ZERO && !float {
             // The toggle fits the panel again, without the sidebar.
             return self.toggle(DockPlacement::Left, window, cx);
         }
@@ -111,6 +112,10 @@ impl Workspace {
             self.layout.fit.return_focus = focused.filter(|_| !inside);
             if let Some((panel, false)) = panel {
                 panel.focus(window, cx);
+                // Then onto its shown tab, a control a screen reader names, once the strip draws (#185).
+                self.dock.update(cx, |dock, cx| {
+                    dock.focus_shown_tab(DockPlacement::Right, cx)
+                });
             }
             return;
         }

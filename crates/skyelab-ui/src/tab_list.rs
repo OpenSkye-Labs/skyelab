@@ -47,6 +47,11 @@ impl TabList {
         }
     }
 
+    /// Tab `ix`'s focus handle.
+    pub fn handle(&self, ix: usize) -> Option<FocusHandle> {
+        self.handles.get(ix).cloned()
+    }
+
     /// The list's root: role `TabList`, and the arrow, Home and End keys while a tab has the focus.
     pub fn root(&self, base: Stateful<Div>) -> ObservedElement<Stateful<Div>> {
         let handles = self.handles.clone();

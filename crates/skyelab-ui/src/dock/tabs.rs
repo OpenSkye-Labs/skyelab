@@ -11,17 +11,17 @@ use crate::{
 use gpui::{
     Anchor, AnyElement, AnyView, App, Div, Empty, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, ScrollHandle, Stateful, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Window, div, prelude::FluentBuilder as _, px, relative, rems,
+    StyleRefinement, Styled as _, Window, div, prelude::FluentBuilder as _, px, rems,
 };
 use std::{cell::Cell, rc::Rc};
 
 /// A tab's height, and its label box's (one pixel under the bar's bottom border).
-const TAB_H: Pixels = px(32.);
-const TAB_INNER_H: Pixels = px(30.);
-const TAB_PAD_X: Pixels = px(12.);
+pub(super) const TAB_H: Pixels = px(32.);
+pub(super) const TAB_INNER_H: Pixels = px(30.);
+pub(super) const TAB_PAD_X: Pixels = px(12.);
 /// How much of a title a tab keeps when the strip is short of room (about five letters and the ellipsis, #104); a
 /// title narrower than this keeps its whole width.
-const TAB_TITLE_FLOOR: Pixels = px(40.);
+pub(super) const TAB_TITLE_FLOOR: Pixels = px(40.);
 /// The widest a strip's edge fade draws over tabs scrolled past that edge (T3's scroll fade, 1.5 rem).
 const EDGE_FADE: Pixels = px(24.);
 
@@ -202,6 +202,17 @@ impl Tabs {
             window,
             cx,
         );
+        if let Some(tab) = shown
+            .filter(|_| group.wants_tab_focus())
+            .and_then(|ix| list.handle(ix))
+        {
+            let group = group.clone();
+            // After this draw, which renders the tab the handle belongs to.
+            window.defer(cx, move |window, cx| {
+                window.focus(&tab, cx);
+                group.tab_focused(cx);
+            });
+        }
         let tabs: Vec<AnyElement> = (0..group.panels().len())
             .map(|ix| self.tab(&list, group, ix, shown == Some(ix), window, cx))
             .collect();
@@ -313,108 +324,6 @@ impl Tabs {
             .children(suffix)
             .into_any_element()
     }
-
-    fn tab(
-        &self,
-        list: &TabList,
-        group: &TabGroupContext,
-        ix: usize,
-        selected: bool,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
-        let panel = &group.panels()[ix];
-        let collapsed = group.is_collapsed();
-        let label = panel
-            .tab_name(cx)
-            .unwrap_or_else(|| panel.panel_name(cx).into());
-        let title = panel.title(window, cx);
-        // The title's own width, from a second copy laid out alone in the tab's text style: a tab shrinks to keep
-        // this or the floor, whichever is narrower.
-        let natural = div()
-            .text_sm()
-            .line_height(relative(1.25))
-            .whitespace_nowrap()
-            .child(panel.title(window, cx))
-            .into_any_element()
-            .layout_as_root(gpui::AvailableSpace::min_size(), window, cx)
-            .width;
-        let theme = cx.theme();
-        // The first tab meets the bar's start edge, so it drops that border.
-        let start_border = if ix == 0 { px(0.) } else { px(1.) };
-        let chrome = TAB_PAD_X * 2. + start_border + px(1.);
-        let (ring, border, hover_fg) = (theme.ring, theme.border, theme.tab_active_foreground);
-        let group_ = group.clone();
-        let focus = panel.focus_handle(cx);
-        list.tab(ix, label)
-            .focus_visible(move |s| {
-                s.shadow(vec![gpui::BoxShadow {
-                    color: ring,
-                    offset: gpui::point(px(0.), px(0.)),
-                    blur_radius: px(0.),
-                    spread_radius: px(2.),
-                    inset: true,
-                }])
-            })
-            .relative()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap_1()
-            .items_center()
-            // Tabs shrink before the strip scrolls one out of sight, never below their floor (#104). They split a
-            // crowded strip evenly, each capped at its own width (a zero basis, an equal grow): a long title gives
-            // way, and a short one beside it stays whole.
-            .min_w(natural.min(TAB_TITLE_FLOOR) + chrome)
-            .max_w(natural + chrome)
-            .flex_basis(px(0.))
-            .flex_grow(100.)
-            .flex_shrink(1.)
-            .h(TAB_H)
-            .overflow_hidden()
-            .text_sm()
-            .border_l(start_border)
-            .border_r(px(1.))
-            .map(|t| {
-                if selected {
-                    t.text_color(theme.tab_active_foreground)
-                        .bg(theme.tab_active)
-                        .border_color(border)
-                } else {
-                    t.text_color(theme.tab_foreground)
-                        .border_color(gpui::transparent_black())
-                        .hover(move |s| s.text_color(hover_fg))
-                }
-            })
-            .debug_selector(move || format!("dock-tab-{ix}"))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .h(TAB_INNER_H)
-                    .line_height(relative(1.25))
-                    .min_w_0()
-                    .whitespace_nowrap()
-                    // Cut in the middle: titles that differ only at the end ("Side chat" / "Side chat 2") stay
-                    // apart (#174), and a file keeps its extension.
-                    .text_ellipsis_middle()
-                    .justify_center()
-                    .overflow_hidden()
-                    .px(TAB_PAD_X)
-                    // A box that can shrink: a text that is itself the flex item keeps its whole width, so it would be
-                    // clipped instead of cut with an ellipsis.
-                    .child(div().min_w_0().overflow_hidden().child(title)),
-            )
-            // The change scrolls the tab fully in (#179): a click can land on the visible part of a cut tab, and a key
-            // can pick one out of view. A whole tab doesn't move.
-            .on_click(move |_, window, cx| {
-                group_.select_tab(ix, window, cx);
-                // The engine moves focus into the panel only when the tab changes; a click on the shown tab focuses it too.
-                if !collapsed {
-                    focus.focus(window, cx);
-                }
-            })
-            .into_any_element()
-    }
 }
 
 impl TabGroupRenderer for Tabs {
@@ -453,6 +362,11 @@ impl TabGroupRenderer for Tabs {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        if group.wants_tab_focus() && group.panels().len() < 2 {
+            // No strip to focus: the panel keeps the keys (its focused root names itself, #185).
+            let group = group.clone();
+            window.defer(cx, move |_, cx| group.tab_focused(cx));
+        }
         match group.panels() {
             [] => Empty.into_any_element(),
             [panel] if !panel.title_bar(cx) => Empty.into_any_element(),

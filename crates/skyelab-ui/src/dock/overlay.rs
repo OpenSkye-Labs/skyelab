@@ -23,6 +23,13 @@ impl DockArea {
         }
     }
 
+    /// Gives the keys to the shown tab of `at`'s strip at its next draw: a named control, where a panel's own handle
+    /// is a bare container a screen reader can't name (#185). Its tabs exist only once the dock draws.
+    pub fn focus_shown_tab(&mut self, at: DockPlacement, cx: &mut Context<Self>) {
+        self.tab_focus = Some(at);
+        cx.notify();
+    }
+
     /// Whether the right dock floats over the page: overlay mode, and open. A zoomed group still draws over everything;
     /// it floats once zoomed out.
     pub fn is_overlay(&self) -> bool {
@@ -59,6 +66,7 @@ impl DockArea {
             .child(
                 div()
                     .id("dock-overlay")
+                    .debug_selector(|| "dock-overlay".into())
                     .key_context(OVERLAY_CONTEXT)
                     .absolute()
                     .top_0()
