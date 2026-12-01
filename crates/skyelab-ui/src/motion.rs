@@ -69,16 +69,34 @@ pub fn appear_row(row: gpui::AnyElement, id: impl Into<gpui::ElementId>) -> gpui
         .into_any_element()
 }
 
-/// [`appear_row`] while the row's appearance at `since` is recent; else the row as it is. The fade gets 3x its length
-/// of room, so a late first draw still finishes it; a row scrolled into view later just shows.
+/// A moment on the animation's clock (the executor's, which `with_animation` runs on and `#[gpui::test]` freezes until
+/// `advance_clock`). Only [`Appeared::now`] builds one, so a fade can't be stamped or checked with `Instant::now()`:
+/// mixed clocks broke fades three times (PR #152, PR #161, #166), each passing every fast local run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Appeared(std::time::Instant);
+
+impl Appeared {
+    pub fn now(cx: &gpui::App) -> Self {
+        Self(cx.background_executor().now())
+    }
+
+    /// How long after `earlier` this is; zero if it isn't later.
+    pub fn since(self, earlier: Appeared) -> Duration {
+        self.0.saturating_duration_since(earlier.0)
+    }
+}
+
+/// [`appear_row`] while the row's appearance at `since` is recent as of `now`; else the row as it is. The fade gets 3x
+/// its length of room, so a late first draw still finishes it; a row scrolled into view later just shows.
 pub fn appear_since(
     row: gpui::AnyElement,
-    since: Option<std::time::Instant>,
+    since: Option<Appeared>,
+    now: Appeared,
     id: impl Into<gpui::ElementId>,
 ) -> gpui::AnyElement {
     appear_while(
         row,
-        since.is_some_and(|at| at.elapsed() < FADE_FAST * 3),
+        since.is_some_and(|at| now.since(at) < FADE_FAST * 3),
         id,
     )
 }

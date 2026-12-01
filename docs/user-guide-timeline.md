@@ -102,6 +102,18 @@ without a result (a crash, a session that had to start over), the turn numbers n
 hidden rather than list another turn's files; the Changes tab's turn chips still work. A side chat's turns never
 show the card: it edits nothing, and the folder's changes while it answers are the main thread's (or yours).
 
+When another thread ran a turn in the same repo at the same time (the same folder or another folder of that repo, but
+not another worktree), the turn's checkpoint also holds that thread's edits. Such a turn lists only the files its own
+edit tools wrote (Edit, Write, MultiEdit, NotebookEdit, a Codex patch). A file the other thread's edit tools also
+wrote says **also edited by another thread** instead of counts, since its diff can hold both threads' changes. The
+rest is one line, **N other files changed while another thread worked in this folder**, and isn't listed: SkyeLab
+can't tell which thread changed them. That includes files this thread changed through a shell command, and every
+file a Cursor or other ACP agent changed. A turn that ran alone lists everything, as before.
+
+Limits: SkyeLab only sees threads running in this copy of the app. Another SkyeLab build, an agent in a terminal, or a
+background command a thread left running can still change files during a turn without the turn noticing, and a
+shell command the other thread ran inside one of this turn's own files isn't flagged.
+
 ## When a turn fails
 
 If the last turn failed (an error result, or the agent exited and wrote why to stderr), a red banner over the composer

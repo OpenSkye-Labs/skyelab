@@ -127,6 +127,14 @@ impl ThreadView {
     /// launch still in progress sees `stop_requested` and ends its own agent.
     pub(in crate::workspace) fn close(&mut self) {
         self.stop_requested = true;
+        // Its agent ends here, so no turn of it runs on in the folder.
+        if let Some(key) = self
+            .thread
+            .as_ref()
+            .and_then(crate::workspace::thread_checkpoints::turn_key)
+        {
+            crate::workspace::thread_checkpoints::shared_turns::ended(&key);
+        }
         let mark = self.mark_flush();
         let _ = std::thread::Builder::new()
             .name("skyelab-scroll-mark".into())

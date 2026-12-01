@@ -56,7 +56,7 @@ impl ThreadView {
                 let picker = self.branch_picker.clone();
                 branch_row(
                     "details-branch",
-                    self.branch_picker.read(cx).label(picks_base),
+                    self.details_branch_label(picks_base, cx),
                     theme,
                 )
                 .children(sync)

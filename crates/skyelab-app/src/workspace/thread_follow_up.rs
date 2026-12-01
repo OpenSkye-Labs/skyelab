@@ -113,6 +113,9 @@ impl ThreadView {
                     });
                     if let Err(e) = sent {
                         turns.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+                        if idle && let Some(key) = &key {
+                            crate::workspace::thread_checkpoints::shared_turns::ended(key);
+                        }
                         // Only if nothing (a result, Stop) has written since.
                         let _ = lock(&store).and_then(|s| match s.thread(id)? {
                             Some(t) if t.status == "running" => s.set_thread_status(id, &was),

@@ -1,4 +1,4 @@
-//! #104: a dock tab narrowed below its title's width cuts the title with an ellipsis ("Cha…"), not mid-glyph.
+//! #104: a dock tab narrowed below its title's width cuts the title with an ellipsis ("Ch…s"), not mid-glyph.
 
 use super::{BasePanel, DockArea, DockLayout, DockPlacement, Panel, Skin, panel_handle};
 use gpui::{
@@ -133,7 +133,7 @@ fn a_shrunk_tab_cuts_its_title_with_an_ellipsis(cx: &mut TestAppContext) {
         .filter_map(|l| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| l.text())).ok())
         .collect();
     assert!(
-        texts.iter().any(|t| t.ends_with('…')),
+        texts.iter().any(|t| t.contains('…')),
         "NOT_ELLIPSIZED: the Changes tab shrank from {natural:?} to {narrow:?}, its title drew {texts:?}"
     );
 }

@@ -30,6 +30,8 @@ mod dock_redraw_test;
 #[cfg(test)]
 mod dock_skin_test;
 #[cfg(test)]
+mod dock_tab_apart_test;
+#[cfg(test)]
 mod dock_tab_fit_test;
 #[cfg(test)]
 mod dock_tab_title_cut_test;

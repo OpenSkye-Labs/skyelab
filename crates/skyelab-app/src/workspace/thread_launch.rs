@@ -279,6 +279,12 @@ impl ThreadView {
                         let current =
                             crate::workspace::accounts_now(accounts_file.as_deref(), &config);
                         let session = skyelab_agent::start_with_bin(&bin, &current, &launch);
+                        if session.is_err()
+                            && let Some(key) =
+                                crate::workspace::thread_checkpoints::turn_key(&thread)
+                        {
+                            crate::workspace::thread_checkpoints::shared_turns::ended(&key);
+                        }
                         let status = if session.is_ok() { "running" } else { "failed" };
                         lock(&store)?.set_thread_status(thread.id, status)?;
                         // From here on, a closed tab can't leave the row running with nothing behind it.

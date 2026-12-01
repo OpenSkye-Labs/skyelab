@@ -14,6 +14,6 @@ fn a_narrow_changes_header_keeps_its_title(cx: &mut TestAppContext) {
         .update(|window, _| snapshots(window))
         .into_iter()
         .filter(|s| s.visible())
-        .any(|s| s.label() == Some("Refresh"));
+        .any(|s| s.label() == Some("Refresh changes"));
     assert!(refresh, "REFRESH_GONE: no button named Refresh");
 }

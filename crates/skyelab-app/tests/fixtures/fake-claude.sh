@@ -1,5 +1,5 @@
 #!/bin/sh
-R="$(dirname "$0")/fake-replies.sh" # the long replies
+R="$(dirname "$0")/fake-replies.sh"
 # `--version` prints a fixed version (the Welcome page's agent list).
 [ "$1" = --version ] && { echo '2.1.0 (Claude Code)'; exit 0; }
 # `auth login` signs the account in: it writes fake-login (fake@example.com) in its config dir. `auth status` answers
@@ -31,7 +31,7 @@ fi
 # turn with every rich row (thinking, text deltas, todos, an edit, bash output, usage), then a usage limit, a proposed
 # plan and a question (left waiting). "cut" streams half a reply until the interrupt. "stream" streams a long answer fast (fake-stream.sh, ~30 s). "subagent" runs two subagents (fake-subagent.sh), and "login" fails the turn
 # the way a signed-out Claude Code does. "context" ends a turn whose last call held 170k tokens of a 200k window
-# (85%: the meter warns and hints /compact). `auth login` prints which config dir it logs in to and exits 0. With a .fake-session-gone file in the folder, a --resume start fails the way
+# (85%: the meter warns and hints /compact). "write" makes real edits (fake-replies.sh). With a .fake-session-gone file in the folder, a --resume start fails the way
 # Claude Code does for a session it doesn't have; a fresh start then reports session fake-sess-new.
 # A `get_usage` control request (the usage poll) answers with the account dir's fake-usage.json (else signed out) and
 # appends the dir to fake-usage.calls there.
@@ -77,16 +77,7 @@ if [ -f .fake-session-gone ]; then
       exit 1 ;;
   esac
 fi
-if [ -f .fake-agent-commits ]; then
-  # An agent that commits its work.
-  printf 'by the agent\n' > agent-commit.txt
-  git add agent-commit.txt >/dev/null 2>&1
-  git -c user.name=fake -c user.email=fake@example.com -c commit.gpgsign=false commit -q -m "agent commit" -- agent-commit.txt >/dev/null 2>&1
-fi
-if [ -f .fake-agent-edits ]; then
-  # An agent that edits a file every turn (one turn per run).
-  printf 'turn\n' >> agent-edit.txt
-fi
+. "$(dirname "$0")/fake-agent-work.sh" # an agent that switches, commits or edits
 # Claude's init reports the MCP servers it connected: with a fake-mcp-status.json (a JSON list of {name, status})
 # in the account dir, the replayed init line carries it as `mcp_servers`. Like Claude Code, a launch without
 # --strict-mcp-config and without ENABLE_CLAUDEAI_MCP_SERVERS=false also lists the account's claude.ai connectors:
@@ -176,6 +167,7 @@ while IFS= read -r line; do
     *'"content":"permit long heredoc'*) sh "$R" long-heredoc ;;
     *'"content":"permit json'*) sh "$R" json ;;
     *'"content":"permit queue'*) sh "$R" queue ;;
+    *'"content":"write '*) sh "$R" write "$line" ;;
     *'"content":"permit edit'*)
       printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"
       IFS= read -r reply

@@ -8,7 +8,6 @@ use crate::ui::test_support::snapshots;
 use crate::workspace::outside_mcp::OutsideLive;
 use gpui::TestAppContext;
 use skyelab_core::outside_clients::{Kind, OutsideClient, OutsideSettings};
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 fn account(id: &str, provider: Provider, dir: &Path) -> Account {
@@ -101,29 +100,20 @@ fn no_settings_control_is_named_only_by_its_value_or_twice(cx: &mut TestAppConte
     for section in Section::ALL {
         show(&view, section, cx);
         let snaps = cx.update(|window, _| snapshots(window));
-        let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
-        for s in &snaps {
-            let (Some(role), Some(label)) = (s.role(), s.label()) else {
-                continue;
-            };
-            // Text nodes may repeat (two rows can share a hint); a control may not.
-            if role != gpui::accesskit::Role::Label {
-                *seen
-                    .entry((format!("{role:?}"), label.to_owned()))
-                    .or_default() += 1;
-            }
-            // A dropdown trigger (it reports open or closed) names what it sets, not only its value.
-            if role == gpui::accesskit::Role::Button
-                && s.expanded().is_some()
-                && !label.contains(':')
-            {
-                problems.push(format!("{section:?}: dropdown named only {label:?}"));
-            }
-        }
+        // A Settings dropdown trigger (it reports open or closed) names what it sets, not only its value.
         problems.extend(
-            seen.into_iter()
-                .filter(|(_, n)| *n > 1)
-                .map(|((role, label), n)| format!("{section:?}: {n}× {role} {label:?}")),
+            snaps
+                .iter()
+                .filter(|s| {
+                    s.role() == Some(gpui::accesskit::Role::Button) && s.expanded().is_some()
+                })
+                .filter_map(|s| s.label().filter(|l| !l.contains(':')))
+                .map(|l| format!("{section:?}: dropdown named only {l:?}")),
+        );
+        problems.extend(
+            crate::ui::test_support::name_problems(&snaps)
+                .into_iter()
+                .map(|p| format!("{section:?}: {p}")),
         );
         if section == Section::ConnectedApps {
             for want in [

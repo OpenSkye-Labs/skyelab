@@ -93,6 +93,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn turn_files(&self, _done: usize) -> Option<(u32, &[super::turn_files::FileStat])> {
         None
     }
+    /// How many changed files of shared checkpoint turn `turn` aren't listed (`shared_turns`).
+    fn turn_hidden(&self, _turn: u32) -> usize {
+        0
+    }
     /// Shows `path` (absolute) in the Changes tab, scoped to checkpoint turn `turn`.
     fn open_turn_file(&mut self, _turn: u32, _path: &std::path::Path, _cx: &mut Context<Self>) {}
     /// The find bar's query for row `ix` when it matches, and which of its matches is the current one.
@@ -100,7 +104,7 @@ pub(super) trait ItemsView: Sized + 'static {
         None
     }
     /// Whether this is the first draw of row `ix`, which a live record just added: its text fades in then, once.
-    fn first_draw_of_new(&self, _ix: usize) -> bool {
+    fn first_draw_of_new(&self, _ix: usize, _cx: &gpui::App) -> bool {
         false
     }
     /// "Fork from here" on reply row `ix` (local threads with a row only).

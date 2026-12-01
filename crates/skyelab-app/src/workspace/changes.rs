@@ -203,8 +203,10 @@ impl ChangesView {
         self.check_github(cx);
         let (dir, base, scope) = (self.dir.clone(), self.base.clone(), self.scope);
         let (key, ws) = (self.checkpoint_key(cx), self.prefs.ignore_whitespace);
+        let who = self.who(cx);
         let task = cx.background_spawn(async move {
-            changes_model::load_scope(&dir, base.as_deref(), scope, key.as_deref(), ws)
+            let who = who.as_ref();
+            changes_model::load_scope(&dir, base.as_deref(), scope, key.as_deref(), ws, who)
         });
         self._load = Some(cx.spawn(async move |this, cx| {
             let loaded = task.await;
@@ -398,8 +400,9 @@ impl Render for ChangesView {
                     .ghost()
                     .xsmall()
                     .icon(SkyeIcon::RefreshCw)
-                    .accessibility_label("Refresh")
-                    .tooltip("Refresh")
+                    // Named by what it reloads: the sidebar has a Refresh too (#157's rule).
+                    .accessibility_label("Refresh changes")
+                    .tooltip("Refresh changes")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_refresh(&RefreshChanges, window, cx)
                     })),

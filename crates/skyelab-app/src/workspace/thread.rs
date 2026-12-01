@@ -6,7 +6,7 @@
 use super::thread_find::FindHost as _;
 use super::thread_model::{Item, Record, apply, limit_after, replay, stamp_done};
 use super::{Backend, SharedStore, lock};
-use crate::ui::TextInput;
+use crate::ui::{TextInput, motion::Appeared};
 use anyhow::Result;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
@@ -53,7 +53,7 @@ mod session;
 mod teardown;
 #[path = "thread_window.rs"]
 mod window_owner;
-pub(in crate::workspace) use window_owner::{PLACEHOLDER, Timeline, new_list, sends};
+pub(in crate::workspace) use window_owner::{Motion, PLACEHOLDER, Timeline, new_list, sends};
 
 #[path = "thread_context.rs"]
 pub(super) mod context_meter;
@@ -91,7 +91,7 @@ pub struct ThreadView {
     /// The timeline's list state, one per window that shows the thread (`window_owner::Lists`).
     pub(super) lists: window_owner::Lists,
     /// Rows a live record just added: from this index on, and when (the insertion fade). Never set by loads.
-    pub(super) appeared: Option<(usize, std::time::Instant)>,
+    pub(super) appeared: Option<(usize, Appeared)>,
     expanded: HashSet<String>,
     /// Turn files, the find bar, a closed failure banner.
     pub(super) timeline: super::turn_files::Timeline,
@@ -401,6 +401,9 @@ impl ThreadView {
     }
 
     pub(super) fn push(&mut self, record: &Record, cx: &mut Context<Self>) {
+        if let Record::Agent(skyelab_agent::Event::Assistant { content }) = record {
+            self.report_edits(content);
+        }
         // A prompt with no turn running starts one (a steer or queued send joins it).
         if matches!(record, Record::Prompt(_) | Record::Steer(_)) {
             self.release.disarm();
@@ -429,15 +432,18 @@ impl ThreadView {
             cx.notify();
         }
         let old = self.items.len();
+        let readers = self.lists.streamed_readers(record, &self.items);
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
-                let now = cx.background_executor().now();
+                let now = Appeared::now(cx);
                 self.appeared = Some(answers::arrived_from(self.appeared, old, record, now));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
             self.pause_while_asked();
             self.find_rows_changed();
-            self.lists.splice(first..old, self.items.len() - first);
+            let rows = (first..old, self.items.len() - first);
+            self.lists
+                .splice_after(&readers, &self.items, rows.0, rows.1);
             self.lists.reveal_ask(record);
             cx.notify();
         }

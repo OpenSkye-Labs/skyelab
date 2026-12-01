@@ -110,7 +110,20 @@ things that switch, get selected or go away change at once.
   (`cx.background_executor().now()`, frozen in `#[gpui::test]` until `advance_clock`), so stamp "appeared" and check
   "still fading" with that same clock, never `Instant::elapsed()`: mixed, a test's row stayed 4 px down at t = 0 until
   real time ended the window between two snapshots on a slow runner (`chat_lane_test`, the timeline's
-  `appear_while`). The sidebar and file tree still use real time.
+  `appear_while`). Stamp a fade with `ui::motion::Appeared`: only `Appeared::now(cx)` builds one, from that clock, so
+  `appear_since` (the sidebar, the gallery), the timeline rows and the reply text's first-draw fade
+  (`first_draw_of_new`) can't be handed an `Instant` from the wall clock. The file tree reads the same clock by hand.
+  A fade test ends the fade with `cx.executor().advance_clock(..)`, never by clearing its stamp, or it skips the
+  clock (`appear_click_test`, `timeline_fade_clock_test`). To test it without sleeping, stamp the row while it isn't drawn (a hidden
+  sidebar), advance the clock past the window, then show it: it must draw settled (`sidebar_fade_clock_test`).
+- **This rule alone did not hold** (PR #152, PR #161, which left one mix behind in `first_draw_of_new`, then #166),
+  so it needs checks, not more care:
+  - A test of a fade ends it with `cx.executor().advance_clock(..)`, never by clearing the state that says it's
+    fading (`since = None`, `dock_advanced = None`). Cleared by hand, the test skips the clock entirely, so a mix of
+    clocks still passes: real time stays frozen in a fast run and only a slow CI runner sees the fade end early.
+  - A fade test advances the test clock past the fade while almost no real time passes, then asserts the row has
+    settled. Motion timed with `Instant` fails it every time instead of only on a slow runner.
+  - `ui::motion::Appeared` (PR #176) can only be built from the executor clock (`Appeared::now(cx)`), so a fade stamped with `Instant::now()` doesn't compile.
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again

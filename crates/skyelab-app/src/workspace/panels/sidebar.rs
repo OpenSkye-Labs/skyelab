@@ -193,7 +193,7 @@ pub struct Sidebar {
     /// a resting pointer (or one the list moved there) opens its card only after the pointer moves and rests again.
     cards_held: bool,
     /// A new thread's row and when it appeared: it fades in once, keyed by its id (used once).
-    pub appeared: Option<(SharedString, std::time::Instant)>,
+    pub appeared: Option<(SharedString, ui::motion::Appeared)>,
     /// The list's lines, rebuilt with the rows (`rows_changed`); only the visible ones are drawn.
     entries: Vec<Entry>,
     list: ListState,
@@ -282,6 +282,7 @@ panel!(Sidebar, "Sidebar", closable: false, title_bar: false, |_this| "Sidebar")
 impl Sidebar {
     /// List line `ix`, spaced as the sections were: 16 px between blocks, 4 under a header, 2 between rows.
     fn render_entry(&self, ix: usize, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let fade_now = ui::motion::Appeared::now(cx);
         let theme = cx.theme();
         let now = (self.clock.now)();
         let (top, el) = match self.entries[ix] {
@@ -301,7 +302,13 @@ impl Sidebar {
             }
             Entry::ShelfRow(k, i) => (
                 2.,
-                self.row(&self.shelves[k].items[i], false, now, window, theme),
+                self.row(
+                    &self.shelves[k].items[i],
+                    false,
+                    (now, fade_now),
+                    window,
+                    theme,
+                ),
             ),
             Entry::ShelfMore(k) => {
                 let more = (self.shelves[k].items.len() - self.shelf_shown(&self.shelves[k]))
@@ -327,7 +334,13 @@ impl Sidebar {
                 (4., empty.into_any_element())
             }
             Entry::Row(s, i) => {
-                let row = self.row(&self.sections[s].items[i], false, now, window, theme);
+                let row = self.row(
+                    &self.sections[s].items[i],
+                    false,
+                    (now, fade_now),
+                    window,
+                    theme,
+                );
                 (if i == 0 { 4. } else { 2. }, row)
             }
             Entry::ArchivedHead => {
@@ -335,7 +348,10 @@ impl Sidebar {
                 (if ix == 0 { 0. } else { 16. }, head)
             }
             Entry::Archived(i) => match &self.archived {
-                Some(a) => (2., self.row(&a.items[i], true, now, window, theme)),
+                Some(a) => (
+                    2.,
+                    self.row(&a.items[i], true, (now, fade_now), window, theme),
+                ),
                 None => (0., div().into_any_element()),
             },
             Entry::End => (12., div().into_any_element()),
@@ -347,7 +363,7 @@ impl Sidebar {
         &self,
         item: &SidebarItem,
         indent: bool,
-        now: i64,
+        (now, fade_now): (i64, ui::motion::Appeared),
         window: &Window,
         theme: &crate::ui::Theme,
     ) -> AnyElement {
@@ -369,7 +385,7 @@ impl Sidebar {
             .as_ref()
             .filter(|a| a.0 == item.id)
             .map(|a| a.1);
-        ui::motion::appear_since(row, since, item.id.clone())
+        ui::motion::appear_since(row, since, fade_now, item.id.clone())
     }
 
     /// The archived threads' toggle row ("Archived 3").

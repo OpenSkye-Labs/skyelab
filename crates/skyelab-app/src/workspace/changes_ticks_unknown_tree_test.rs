@@ -16,7 +16,7 @@ fn an_unknown_tree_never_ticks_pre_thread_edits() {
     let c = Changes {
         files: vec![file("README.md"), file("made.txt")],
         pending: ["README.md", "made.txt"].map(PathBuf::from).into(),
-        checkpoints: vec![skyelab_git::Checkpoint { turn: 0, tree: "x".into() }],
+        checkpoints: vec![skyelab_git::Checkpoint { turn: 0, tree: "x".into(), time: 0 }],
         tree: None,
         thread_paths: None,
         ..Default::default()
@@ -37,7 +37,7 @@ fn an_untracked_file_from_before_the_thread_stays_unticked_when_it_changes() {
         files: vec![file(".env"), file("made.txt")],
         pending: [".env", "made.txt"].map(PathBuf::from).into(),
         untracked: [".env", "made.txt"].map(PathBuf::from).into(),
-        checkpoints: vec![skyelab_git::Checkpoint { turn: 0, tree: "x".into() }],
+        checkpoints: vec![skyelab_git::Checkpoint { turn: 0, tree: "x".into(), time: 0 }],
         // Both differ from checkpoint 0; only made.txt is new since.
         thread_paths: Some([".env", "made.txt"].map(PathBuf::from).into()),
         thread_added: ["made.txt"].map(PathBuf::from).into(),

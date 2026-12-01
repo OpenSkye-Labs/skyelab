@@ -3,9 +3,34 @@
 # `read` (Read calls by absolute path), `mermaid`, `table`,
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
-# call in one step, the Edit asking first) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
+# call in one step, the Edit asking first), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
 # folder.
 case "$1" in
+  write)
+  # "write <items>" ($2 is the prompt's stream-json line): each item in order. `wait:<flag>` waits while the folder
+  # has `.fake-<flag>`, `!<path>` creates <path> through a Bash call, any other item is a path (relative to the
+  # folder) that a Write call appends a line to. Then the turn ends.
+  items=$(printf '%s' "$2" | sed -nE 's/.*"content":"write ([^"\\]*)".*/\1/p')
+    k=0
+    for item in $items; do
+      k=$((k + 1))
+      case "$item" in
+        wait:*)
+          n=0
+          while [ -f ".fake-${item#wait:}" ] && [ $n -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done ;;
+        '!'*)
+          path="${item#!}"
+          printf '{"type":"assistant","message":{"id":"msg_w%s","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_w%s","name":"Bash","input":{"command":"touch %s"}}]},"session_id":"fake-sess-1"}\n' "$k" "$k" "$path"
+          mkdir -p "$(dirname "$path")" && printf 'made by a command\n' > "$path"
+          printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_w%s","content":""}]},"session_id":"fake-sess-1"}\n' "$k" ;;
+        *)
+          printf '{"type":"assistant","message":{"id":"msg_w%s","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_w%s","name":"Write","input":{"file_path":"%s/%s","content":"x"}}]},"session_id":"fake-sess-1"}\n' "$k" "$k" "$PWD" "$item"
+          mkdir -p "$(dirname "$item")" && printf 'written by %s\n' "$$" >> "$item"
+          printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_w%s","content":"written"}]},"session_id":"fake-sess-1"}\n' "$k" ;;
+      esac
+    done
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
   plan-tool)
     # The ExitPlanMode call streams first, then the ask, with a 30-line plan; an interrupt ends the call with an
     # error result, then the aborted turn. #103 saw both from real Claude Code: the raw call row above the card, and

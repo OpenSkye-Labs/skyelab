@@ -6,8 +6,9 @@ use super::{Kbd, META, RADIUS_MD};
 use crate::ActiveTheme as _;
 use crate::h_flex;
 use gpui::{
-    Action, AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, div, prelude::FluentBuilder as _,
+    Action, AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    prelude::FluentBuilder as _,
 };
 
 pub struct Tooltip {
@@ -147,7 +148,14 @@ impl Render for Tooltip {
                 .font_family(theme.font_family.clone())
                 .text_size(META)
                 .text_color(theme.popover_foreground)
-                .child(div().min_w_0().child(self.text.clone()))
+                .child({
+                    let text = self.text.clone();
+                    // Tests find a shown tooltip by its text.
+                    div()
+                        .min_w_0()
+                        .debug_selector(move || format!("tooltip: {text}"))
+                        .child(self.text.clone())
+                })
                 .when_some(key, |this, key| this.child(key)),
         )
     }

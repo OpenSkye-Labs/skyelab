@@ -339,15 +339,19 @@ impl ItemsView for ThreadView {
             super::super::turn_files::turn_of(&self.items, done, f.turns, f.dividers_at_load)?;
         Some((turn, f.by_turn.get(&turn)?))
     }
+    fn turn_hidden(&self, turn: u32) -> usize {
+        self.timeline.files.hidden.get(&turn).copied().unwrap_or(0)
+    }
     fn open_turn_file(&mut self, turn: u32, path: &std::path::Path, cx: &mut Context<Self>) {
         cx.emit(ThreadViewEvent::OpenTurnPath(turn, path.to_owned()));
     }
     fn find_words(&self, ix: usize) -> Option<(&str, Option<usize>)> {
         self.timeline.find.words(ix)
     }
-    fn first_draw_of_new(&self, ix: usize) -> bool {
+    fn first_draw_of_new(&self, ix: usize, cx: &gpui::App) -> bool {
+        let now = crate::ui::motion::Appeared::now(cx);
         self.appeared
-            .is_some_and(|(at, when)| ix >= at && when.elapsed() < ARRIVED)
+            .is_some_and(|(at, when)| ix >= at && now.since(when) < ARRIVED)
             && self.timeline.drawn.borrow_mut().insert(self.items.key(ix))
     }
     fn tool_live(&self, id: &str) -> bool {
@@ -450,17 +454,17 @@ const ARRIVED: std::time::Duration = std::time::Duration::from_secs(1);
 /// The rows that just arrived once `record` added rows from `old` on. A turn's result (its divider) keeps the rows
 /// that arrived just before it new: a whole reply and its result often land in one frame.
 pub(super) fn arrived_from(
-    last: Option<(usize, std::time::Instant)>,
+    last: Option<(usize, crate::ui::motion::Appeared)>,
     old: usize,
     record: &super::Record,
-    now: std::time::Instant,
-) -> (usize, std::time::Instant) {
+    now: crate::ui::motion::Appeared,
+) -> (usize, crate::ui::motion::Appeared) {
     match last {
         Some((at, when))
             if matches!(
                 record,
                 super::Record::Agent(skyelab_agent::Event::Result { .. })
-            ) && now.saturating_duration_since(when) < ARRIVED =>
+            ) && now.since(when) < ARRIVED =>
         {
             (at.min(old), when)
         }

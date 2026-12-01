@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
+use super::thread_checkpoints::shared_claims::{self, Attribution};
+
 /// Untracked files come from the agent, so what is read of them for display is capped per file and in total.
 const MAX_UNTRACKED_FILE: u64 = 1 << 20;
 const MAX_UNTRACKED_TOTAL: u64 = 16 << 20;
@@ -54,6 +56,8 @@ pub struct Changes {
     pub uncommitted: usize,
     /// The thread's checkpoints when the tab loaded, by turn.
     pub checkpoints: Vec<skyelab_git::Checkpoint>,
+    /// Its turn starts ([`skyelab_git::turn_bases`]), by turn.
+    pub bases: Vec<skyelab_git::Checkpoint>,
     /// Working tree only: every path under the folder with a change to commit (a rename's old path too), and the
     /// untracked ones among them.
     pub pending: BTreeSet<PathBuf>,
@@ -62,6 +66,8 @@ pub struct Changes {
     /// which of those are new since.
     pub thread_paths: Option<BTreeSet<PathBuf>>,
     pub thread_added: BTreeSet<PathBuf>,
+    /// Another thread worked in the folder: what this read left out of the thread's diff, or may mix in.
+    pub shared_note: Option<String>,
 }
 
 /// What the Changes tab compares: the working tree (against `HEAD` or the worktree base), or a thread's
@@ -84,10 +90,14 @@ pub fn load_scope(
     scope: Scope,
     key: Option<&str>,
     ignore_ws: bool,
+    who: Option<&Attribution>,
 ) -> Result<Changes> {
-    let checkpoints = match key {
-        Some(key) => skyelab_git::checkpoints(dir, key).unwrap_or_default(),
-        None => Vec::new(),
+    let (checkpoints, bases) = match key {
+        Some(key) => (
+            skyelab_git::checkpoints(dir, key).unwrap_or_default(),
+            skyelab_git::turn_bases(dir, key).unwrap_or_default(),
+        ),
+        None => Default::default(),
     };
     let tree_of = |turn: u32| {
         checkpoints
@@ -95,6 +105,15 @@ pub fn load_scope(
             .find(|c| c.turn == turn)
             .map(|c| c.tree.clone())
             .with_context(|| format!("there is no checkpoint for turn {turn} any more"))
+    };
+    // What the thread may claim when another thread worked in the folder (`shared_claims`).
+    let claim = match (key, who) {
+        (Some(key), Some(who)) => shared_claims::claim(dir, key, scope, &checkpoints, who),
+        _ => None,
+    };
+    let narrow = |diffs| match &claim {
+        Some(s) => shared_claims::keep(diffs, s),
+        None => (diffs, None),
     };
     let mut changes = match scope {
         Scope::Working => {
@@ -107,19 +126,35 @@ pub fn load_scope(
                     .collect();
                 c.thread_paths = Some(changes.into_iter().map(|(p, _)| p).collect());
             }
+            if let (Some(s), Some(paths)) = (&claim, &mut c.thread_paths) {
+                shared_claims::keep_ticks(paths, s);
+                shared_claims::keep_ticks(&mut c.thread_added, s);
+            }
             c
         }
         Scope::SinceStart => {
             let now = skyelab_git::snapshot_tree(dir)?;
             let from = tree_of(0)?;
-            from_diffs(diff_ws(dir, Against::Trees(&from, &now), ignore_ws)?)
+            let (diffs, note) = narrow(diff_ws(dir, Against::Trees(&from, &now), ignore_ws)?);
+            Changes {
+                shared_note: note,
+                ..from_diffs(diffs)
+            }
         }
         Scope::Turn(n) => {
-            let (from, to) = (tree_of(n.saturating_sub(1))?, tree_of(n)?);
-            from_diffs(diff_ws(dir, Against::Trees(&from, &to), ignore_ws)?)
+            let from = turn_start(&checkpoints, &bases, n)
+                .map(|c| c.tree.clone())
+                .with_context(|| format!("there is no checkpoint for turn {n} any more"))?;
+            let to = tree_of(n)?;
+            let (diffs, note) = narrow(diff_ws(dir, Against::Trees(&from, &to), ignore_ws)?);
+            Changes {
+                shared_note: note,
+                ..from_diffs(diffs)
+            }
         }
     };
     changes.checkpoints = checkpoints;
+    changes.bases = bases;
     Ok(changes)
 }
 
@@ -129,6 +164,16 @@ pub(super) fn from_diffs(diffs: Vec<skyelab_git::FileDiff>) -> Changes {
     let mut entries = diff_entries(diffs, &mut lines_left);
     entries.sort_by(|a, b| super::changes_tree::tree_order(&a.0.path, &b.0.path));
     assemble(entries, None)
+}
+
+/// The tree turn `n` started from: its `base-<n>`, else checkpoint `n - 1` (an older build's, or a turn queued
+/// behind the one before).
+pub fn turn_start<'a>(
+    checkpoints: &'a [skyelab_git::Checkpoint],
+    bases: &'a [skyelab_git::Checkpoint],
+    n: u32,
+) -> Option<&'a skyelab_git::Checkpoint> {
+    (bases.iter().find(|b| b.turn == n)).or_else(|| checkpoints.iter().find(|c| c.turn + 1 == n))
 }
 
 /// The turns a thread has (turn `n` needs checkpoints `n - 1` and `n`).
