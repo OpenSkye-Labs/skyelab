@@ -1,6 +1,6 @@
 # @generated frozen test record; DO NOT EDIT (SKYELAB_FREEZE=write rewrites it, see ui::test_support::frozen)
 agent-review.md (dark, 271 px): rendered text	#fnv1a64:a10e079a44a0b8e1 len:830
-agent-review.md (dark, 271 px): frame	483639 bytes, fnv1a dcda98b0ba2b5a24
+agent-review.md (dark, 271 px): frame	487520 bytes, fnv1a 95143fe79c284105
 edge-blocks.md (dark, 271 px): rendered text	#fnv1a64:14debc010d8598e1 len:589
 edge-blocks.md (dark, 271 px): frame	331519 bytes, fnv1a d95485fa72e5009d
 edge-html-in-marks.md (dark, 271 px): rendered text	\"cell\\nPress Ctrl now\\n\\nx  y and see x\\n\"
@@ -10,7 +10,7 @@ fake-table.md (dark, 271 px): frame	60398 bytes, fnv1a 33a804c55e4d731d
 kitchen-sink.md (dark, 271 px): rendered text	#fnv1a64:6975a943e862e99c len:403
 kitchen-sink.md (dark, 271 px): frame	231899 bytes, fnv1a bd14d3791f5141c1
 tables.md (dark, 271 px): rendered text	#fnv1a64:c039f52188bf9fc5 len:1260
-tables.md (dark, 271 px): frame	587212 bytes, fnv1a 3965c692769cefb8
+tables.md (dark, 271 px): frame	594954 bytes, fnv1a bb5cd72e718d9b38
 html-inline.md (dark, 271 px): rendered text	#fnv1a64:836407efe8e7446d len:220
 html-inline.md (dark, 271 px): frame	113911 bytes, fnv1a 20510855aad8c905
 html-malformed.md (dark, 271 px): rendered text	#fnv1a64:3266406fd6b59ec4 len:245
@@ -28,7 +28,7 @@ fake-table.md (dark, 455 px): frame	60381 bytes, fnv1a 8c11c5901f356b6f
 kitchen-sink.md (dark, 455 px): rendered text	#fnv1a64:6975a943e862e99c len:403
 kitchen-sink.md (dark, 455 px): frame	231909 bytes, fnv1a 7b2f52369c44d744
 tables.md (dark, 455 px): rendered text	#fnv1a64:c039f52188bf9fc5 len:1260
-tables.md (dark, 455 px): frame	611868 bytes, fnv1a 551f3ec9774c0d46
+tables.md (dark, 455 px): frame	615746 bytes, fnv1a 5d1ec90f9869b313
 html-inline.md (dark, 455 px): rendered text	#fnv1a64:836407efe8e7446d len:220
 html-inline.md (dark, 455 px): frame	113861 bytes, fnv1a e196fd02bb93fcdd
 html-malformed.md (dark, 455 px): rendered text	#fnv1a64:3266406fd6b59ec4 len:245

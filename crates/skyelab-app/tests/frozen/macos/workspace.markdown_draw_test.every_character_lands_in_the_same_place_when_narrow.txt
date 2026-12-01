@@ -36,7 +36,7 @@ plain-agent.md (dark, 320 px): frame	280942 bytes, fnv1a 581a3ff0844a3007
 plain-blocks.md (dark, 320 px): rendered text	#fnv1a64:cb257ab7c93a296b len:747
 plain-blocks.md (dark, 320 px): frame	393312 bytes, fnv1a 4bbe04b8c22ea784
 tables.md (dark, 320 px): rendered text	#fnv1a64:c039f52188bf9fc5 len:1260
-tables.md (dark, 320 px): frame	596349 bytes, fnv1a 82f6b8a07e177e55
+tables.md (dark, 320 px): frame	600227 bytes, fnv1a 4b58d0cb830b662b
 html-blocks.md (dark, 320 px): rendered text	\"Click\\n\\nInner markdown.\\nInline bold, it, under, gone, marked, yellow, line\\nbreak, span, Cmd.\\n\"
 html-blocks.md (dark, 320 px): frame	46945 bytes, fnv1a c2443dfd2d64ea06
 html-entities.md (dark, 320 px): rendered text	\"& <b> © © 😀 \\u{a0}x &bogus; &\\n\\na\\u{a0}\\u{a0}b — c\\n\\n<tag> & stays\\n  indented\\n\\nInline ♥ and & text.\\n\"

@@ -8,8 +8,8 @@ use crate::ActiveTheme as _;
 use crate::Icon;
 use gpui::{
     Action, AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, Interactivity, IntoElement,
-    ParentElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
-    prelude::*, px,
+    ParentElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled, Window, prelude::*,
+    px,
 };
 use std::rc::Rc;
 
@@ -438,13 +438,12 @@ impl RenderOnce for Button {
         let fg = c.fg;
         let button = base
             .when_some(lead, |b, i| b.child(i))
+            // Recorded for tests, so the stub check sees every button chip's drawn label (#198).
             .when_some(self.label, |b, label| {
                 b.child(
-                    div()
+                    super::shown_text::label(format!("button:{}", self.id), label)
                         .min_w_0()
-                        .text_ellipsis()
-                        .overflow_hidden()
-                        .child(label),
+                        .text_ellipsis(),
                 )
             })
             .children(self.children)

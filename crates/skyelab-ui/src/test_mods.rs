@@ -52,6 +52,8 @@ mod keystroke_spelling_test;
 #[cfg(test)]
 mod kit_boundaries_test;
 #[cfg(test)]
+mod edge_fade_rule_test;
+#[cfg(test)]
 mod menu_keys_test;
 #[cfg(test)]
 mod menu_nested_click_test;

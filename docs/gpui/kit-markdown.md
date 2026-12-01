@@ -129,7 +129,8 @@ Part of [kit.md](kit.md).
   both less the divider and rounded up to device pixels. When the floors add up to more than the frame, the frame
   scrolls sideways (`overflow_hidden` then `overflow_x_scroll`, so its clip stays inside the border as before, and
   `restrict_scroll_to_axis`, so a vertical wheel isn't turned sideways and reaches the timeline) over a
-  `own-table-content` div as wide as the floors (`markdown_table_narrow_test`, `markdown_table_scroll_test`). Each row is a flex row of cells (grow 1e6, min and max from the floor and width, `px_3`, `py 7px`, content
+  `own-table-content` div as wide as the floors, with `ui::edge_fade` fades in the table's fill over each edge that
+  hides columns (#199: without them nothing said the table scrolled; `markdown_table_edge_cue_test`) (`markdown_table_narrow_test`, `markdown_table_scroll_test`). Each row is a flex row of cells (grow 1e6, min and max from the floor and width, `px_3`, `py 7px`, content
   centered or end-aligned for those alignments) and slack (grow by the column's share, placed by its alignment,
   carrying the divider), so narrow columns fit and the widest share the rest. The frame is on `popover` (the
   engine's `surface`) with the border and the theme radius; the header row on `table_head`/`table_head_foreground`,

@@ -56,3 +56,21 @@ fn arrows_after_a_click_move_the_highlight(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_ne!(at(cx), before, "ARROWS_DEAD_AFTER_CLICK");
 }
+
+/// #201.3: the palette's card has no heading, so it carries its own accessible name, not the layer's "Dialog".
+#[gpui::test]
+fn the_palette_dialog_is_named(cx: &mut TestAppContext) {
+    setup(cx);
+    cx.update(|cx| crate::ui::install_theme(cx).expect("themes load"));
+    let (_ws, cx) = open(test_backend(), cx);
+    cx.simulate_keystrokes(crate::palette::OPEN_PALETTE_KEY);
+    cx.run_until_parked();
+    let names: Vec<String> = cx.update(|window, _| {
+        crate::ui::test_support::snapshots(window)
+            .iter()
+            .filter(|s| s.role() == Some(Role::Dialog))
+            .map(|s| s.label().unwrap_or_default().to_owned())
+            .collect()
+    });
+    assert_eq!(names, ["Command palette"], "BARE_NAME: the palette's dialog is named {names:?}");
+}
