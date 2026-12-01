@@ -49,6 +49,25 @@ Only macOS is tested locally. Check the others like this before merging somethin
   in parallel runs out of memory).
 - **Android:** run the Gradle build with an empty `GRADLE_USER_HOME` (see below).
 
+## Green alone, broken after the merge
+
+Three PRs passed their own CI and then broke `main` or another branch: #150's footer met CI's long machine name,
+#161's title test raced on a fast runner, and #162's test module built only on Unix. The gate now covers each:
+
+- **The tree you test is the tree that merges.** CI's `pull_request` run tests GitHub's merge of the branch with
+  `main` as it was when you pushed. It doesn't rerun when `main` moves later. Before marking a PR ready (and again if
+  `main` moved since), `git fetch origin && git merge origin/main`, rerun `/verify` on that tree, and push the merge,
+  so CI tests the combined tree too. The gate's `main-merged` step fails while the branch lacks the fetched
+  `origin/main`. The PR template has a checkbox for it.
+- **Windows, locally:** the gate's `windows` step runs `scripts/check-windows.sh` (x86_64) when a diff since
+  `origin/main` changes a `cfg(unix|windows|target_os…)` line or a `mod` / `#[path]` line. That is about 2 minutes
+  cold and seconds warm. It skips with a note when cargo-xwin or llvm isn't installed; CI's Windows jobs still
+  run. It caught a unix-only helper in the PR that added it.
+- **No test reads a value that differs between machines**: tests see one long machine name
+  (`composer_machine::TEST_MACHINE`), so local runs and CI lay out the same footer.
+- **A test that orders two async results holds the first one** (a `.fake-hold-*` file the test removes), never a
+  sleep or a race it usually wins (#161's title test).
+
 ## Releases and nightlies
 
 `package.yml` is the packaging matrix (macOS .dmg, Windows NSIS, Linux .deb + AppImage, signing when the secrets

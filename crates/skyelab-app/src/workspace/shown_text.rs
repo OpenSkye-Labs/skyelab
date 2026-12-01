@@ -59,7 +59,7 @@ pub(crate) fn shown(key: &str) -> Vec<(String, gpui::Pixels)> {
 }
 
 /// Every key drawn since the last [`clear`], once each.
-#[cfg(test)]
+#[cfg(all(test, unix))] // read only by narrow_stress_fit_test, which runs the unix-only fake agent
 pub(crate) fn keys() -> Vec<String> {
     SHOWN.with(|s| {
         let mut keys: Vec<String> = s.borrow().iter().map(|(k, _)| k.clone()).collect();
