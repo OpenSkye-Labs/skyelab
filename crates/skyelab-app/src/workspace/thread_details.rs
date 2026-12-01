@@ -376,6 +376,17 @@ impl ThreadView {
     }
 }
 
+/// A worktree thread's recorded branch, marked when the footer shows another branch checked out in its folder.
+pub(in crate::workspace) fn worktree_branch_label(
+    branch: String,
+    checked_out: Option<&str>,
+) -> String {
+    match checked_out {
+        Some(now) if now != branch => format!("{branch} (not checked out)"),
+        _ => branch,
+    }
+}
+
 impl Workspace {
     /// The card opened or closed: the shown thread redraws, on its top page when it opens (each thread keeps its own
     /// page, so a card closed while another thread showed would come back on Commit & push).

@@ -93,6 +93,7 @@ impl ThreadView {
                 .text_size(ui::META)
                 .text_color(color)
                 .line_clamp(2)
+                .text_ellipsis()
                 .child(text)
                 .into_any_element()
         };
@@ -246,6 +247,7 @@ impl ThreadView {
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)
                 .line_clamp(2)
+                .text_ellipsis()
                 .child(format!("Fetch failed: {e}"))
                 .into_any_element()
         });

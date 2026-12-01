@@ -642,3 +642,7 @@ mod floating_page_test;
 mod account_chip_settings_test;
 #[cfg(all(test, unix))]
 mod details_card_reset_test;
+#[cfg(test)]
+mod details_branch_checked_out_test;
+#[cfg(test)]
+mod details_title_ellipsis_test;
