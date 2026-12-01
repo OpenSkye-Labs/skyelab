@@ -9,6 +9,8 @@ mod copy;
 pub mod fade;
 mod flow;
 mod flow_layout;
+#[cfg(test)]
+mod flow_links_test;
 mod image;
 mod link_nodes;
 mod list;
