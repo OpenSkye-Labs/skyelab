@@ -98,10 +98,19 @@ In every mode but Full access, a Claude agent asks before any tool call whose in
 command it would run without asking (`echo`, `ls`) or one an earlier **Allow for this thread** covers. SkyeLab adds a
 check that runs before each tool call (its own program, `skyelab --pre-tool-hook`, passed with that agent's launch
 only; your account's settings files are never changed). In **Full access** nothing asks, by your choice, so the check
-stays quiet. If your Claude account's settings turn off all hooks (`disableAllHooks`), this check is off too. Codex and
-Cursor run their own read-only commands without asking; for them, the timeline row is where such a command shows
-([#131](https://github.com/OpenSkye-Labs/skyelab/issues/131)). On Windows the check runs through Git Bash, as Claude
-runs its hooks there; it is not verified on Windows yet.
+stays quiet. If your Claude account's settings turn off all hooks (`disableAllHooks`), this check is off too. On
+Windows the check runs through Git Bash, as Claude runs its hooks there; it is not verified on Windows yet.
+
+A **Codex** agent asks before such a call in **every** mode, Full access included: a command, an `apply_patch` edit or
+an MCP tool call. Codex can't be told to ask, so SkyeLab's check (`skyelab --codex-pre-tool-hook`, passed with that
+launch only) holds the call while the card waits. **Allow once** lets it run; **Deny**, no answer within an hour, or
+the agent stopping blocks it, and Codex tells the model it was blocked. If Codex doesn't list the check as turned on,
+the thread doesn't start: update Codex. An MCP tool's own *name* reaches the check already rewritten by Codex, so a
+hidden character there isn't caught. On Windows the check can't ask yet, so it blocks every such call.
+
+A **Cursor** agent can't be asked before a tool runs. When Cursor starts a call whose input holds a hidden character,
+SkyeLab stops the turn at once, in every mode, and the turn ends with an error that shows the call (escaped) and says
+it **may already have run**: check what it did. See [#131](https://github.com/OpenSkye-Labs/skyelab/issues/131).
 
 ## Questions and plans
 
