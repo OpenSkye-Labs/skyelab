@@ -1,15 +1,19 @@
 //! Side chat tabs follow their thread (#144, T3's per-thread right-panel surfaces): while another thread shows, its
 //! side chats leave the right dock, still running, and come back when their thread shows again.
 
+use crate::ui::dock::{DockPlacement, PanelId, panel_handle};
 use crate::workspace::Workspace;
 use crate::workspace::center::Page;
-use crate::ui::dock::{DockPlacement, PanelId, panel_handle};
 use gpui::{Context, Window};
 
 impl Workspace {
     /// Hides the side chats of threads not shown and brings back the shown thread's. Only tabs this took out come
     /// back: one the user closed stays closed. Pages with no thread (Welcome, Pull requests) leave them as they are.
-    pub(in crate::workspace) fn sync_side_chats(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn sync_side_chats(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let shown = match &self.page {
             Page::Thread(_) => self
                 .current_thread()

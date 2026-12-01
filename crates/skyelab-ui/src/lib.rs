@@ -130,7 +130,7 @@ pub use code_editor::CodeEditor;
 pub use context_menu::{ContextMenu, ContextMenuExt};
 pub use kbd::{Kbd, keys};
 pub use menu::{PopupMenu, PopupMenuItem};
-pub use popover::{HoverCard, Popover};
+pub use popover::{Close as ClosePopover, HoverCard, Popover};
 pub use scroll_bounce::ScrollBounce;
 pub use scrollbar::{Scrollbar, ScrollbarHandle};
 #[cfg(test)]

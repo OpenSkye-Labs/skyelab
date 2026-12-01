@@ -8,9 +8,7 @@ use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
-use gpui::{AnyElement, Context, SharedString, actions, div, prelude::*, px};
-
-actions!(skyelab, [PickBranch]);
+use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 
 /// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector).
 pub(in crate::workspace) fn machine_chip(
@@ -261,7 +259,9 @@ impl ThreadView {
                             }))
                     }))
                     .children(footer.branch.clone().filter(|_| picks).map(|b| {
-                        // Before the first send the branch is picked here (#126): the details card's branch picker.
+                        // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
+                        let (open, shown) =
+                            (self.branch_picker.clone(), self.branch_picker.clone());
                         Button::new("footer-branch-pick")
                             .ghost()
                             .xsmall()
@@ -271,8 +271,12 @@ impl ThreadView {
                             .accessibility_label(format!("Branch: {b}"))
                             .tooltip("Switch or create a branch")
                             .disabled(self.read_only)
-                            .on_click(|_, window, cx| {
-                                crate::workspace::dispatch(Box::new(PickBranch), window, cx)
+                            .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
+                            .on_open_change(move |is_open, window, cx| {
+                                open.update(cx, |p, cx| match is_open {
+                                    true => p.open_anchored(window, cx),
+                                    false => p.popover_closed(cx),
+                                })
                             })
                             .into_any_element()
                     }))
@@ -370,22 +374,5 @@ impl ThreadView {
                 menu
             })
             .into_any_element()
-    }
-}
-
-impl crate::workspace::Workspace {
-    /// The composer footer's branch (#126): the details card, open on the shown thread's branch picker.
-    pub(in crate::workspace) fn pick_branch(
-        &mut self,
-        _: &PickBranch,
-        window: &mut gpui::Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(view) = self.current_thread() else {
-            return;
-        };
-        self.set_details_open(true, cx);
-        let picker = view.read(cx).branch_picker.clone();
-        picker.update(cx, |p, cx| p.open_focused(window, cx));
     }
 }
