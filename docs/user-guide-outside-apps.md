@@ -19,8 +19,10 @@ threads, send to them, read and wait on them, and stop them, through SkyeLab's M
    app's token in its own private data folder.
 4. Start the app. When it first connects, SkyeLab asks **Allow Claude Code to use SkyeLab?**, naming the app, what it
    says it is, and the account. **Allow** works after a second (so a stray keystroke can't approve). Until you allow
-   it, every call the app makes answers that it is waiting for you. If the Connect dialog is still open, this question
-   takes its place. Closing the dialog leaves it waiting; allow it later in Settings → Connected apps.
+   it, every call the app makes answers that it is waiting for you. If the Connect dialog is still open, it asks
+   there instead: its status line goes from **Not connected yet** to **Waiting for your approval**, with **Deny** and
+   **Allow** at the bottom, then **Allowed**. Closing the dialog leaves it waiting; allow it later in Settings →
+   Connected apps, whose rows follow the same states as they change.
 
 Only allow an app you just connected yourself. An app SkyeLab didn't make a connection for can't ask at all.
 
@@ -51,9 +53,10 @@ deleted. The app's next call says it was revoked. Removing an account also remov
 The `skyelab` command line does the same from a shell. It is one more connected app, so it follows every rule above.
 
 1. In **Settings → Connected apps → Connect an app**, pick **Terminal (skyelab CLI)** and the account (any provider).
-   Click **Connect**, then run the command it shows: `<SkyeLab binary> project list --account <account>`. On macOS
+   Click **Connect**, then run the command it shows (**Copy the command** copies it): `<SkyeLab binary> project list --account <account>`. On macOS
    the binary is `/Applications/SkyeLab.app/Contents/MacOS/skyelab`; add an alias (`alias skyelab=…`) to type less.
-2. SkyeLab asks you to allow **Terminal (skyelab CLI)**. Allow it and run the command again.
+2. The Connect dialog (or, once it is closed, a prompt) asks you to allow **Terminal (skyelab CLI)**. Allow it and
+   run the command again.
 
 ```sh
 skyelab project list                              # projects of this account

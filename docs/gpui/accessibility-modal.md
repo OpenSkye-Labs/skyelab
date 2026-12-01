@@ -6,7 +6,14 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   window, and NSWindow names itself, never GPUI's focused node, so `agent-desktop --headed type` timed out on every
   field and the terminal ("did not become focused", #125). `skyelab_ax_sys` gives GPUI's window classes an
   `accessibilityFocusedUIElement` that asks the content view (AccessKit's adapter) first, as it does for hit tests.
-  Check it with an AX client while the app is frontmost: an inactive app has no focused element at all.
+  Check it with an AX client while the app is frontmost: an inactive app has no focused element at all. Round 7 read
+  focus while another app was in front and saw the window and `focused = false` (#125); the release build answers
+  correctly once SkyeLab is frontmost (checked on 0.1.8 nightly 20261130.2314 and a local release build). An
+  inactive Cocoa app still names its first responder (with AXFocused false) where ours names the window; closing that
+  gap needs AccessKit's tree state, so it is left as is. To check: `agent-desktop focus-window --app skyelab` (or
+  `osascript -e 'tell application "System Events" to set frontmost of process "skyelab" to true'`), click the
+  terminal or the composer, then `agent-desktop is focused @<ref>` and, for the app,
+  `osascript -e 'tell application "System Events" to get {role, name} of (value of attribute "AXFocusedUIElement" of process "skyelab")'`.
 
 - **What a modal covers leaves the tree.** GPUI answers an AXPress on any node it built, so Send behind an open
   Settings still pressed (#125). Wrap covered content in `ui::a11y_hidden(id, covered, child)`: one hidden node
