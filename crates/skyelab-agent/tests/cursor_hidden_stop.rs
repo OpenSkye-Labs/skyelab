@@ -1,5 +1,5 @@
 //! Acceptance (#131): Cursor can't be asked before a tool runs, so when it starts a call whose input holds a hidden
-//! character SkyeLab stops the turn at once, in every mode, and ends it with an error that says the command may
+//! character SkyeLab stops the turn at once, in every mode but Full access (which only warns), and ends it with an error that says the command may
 //! already have run and shows it escaped. Nothing runs the real `cursor-agent`.
 #![cfg(unix)]
 
@@ -10,8 +10,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 #[test]
-fn a_hidden_tool_call_stops_the_turn_in_every_mode() {
-    for mode in [Mode::Default, Mode::AcceptEdits, Mode::Plan, Mode::Bypass] {
+fn a_hidden_tool_call_stops_the_turn_outside_full_access() {
+    for mode in [Mode::Default, Mode::AcceptEdits, Mode::Plan] {
         let tmp = tempfile::tempdir().expect("tempdir");
         let dir = std::fs::canonicalize(tmp.path())
             .expect("canonical")
@@ -135,7 +135,7 @@ touch ran
         model: None,
         effort: None,
         attachments: &[],
-        mode: Mode::Bypass,
+        mode: Mode::Default,
     };
     let mut session = start_with_bin(&fake, &config, &launch).expect("start");
     let why = loop {
@@ -157,4 +157,59 @@ touch ran
         std::thread::sleep(Duration::from_millis(50));
     }
     assert!(!dir.join("ran").exists());
+}
+
+/// Full access: nothing stops, by the user's choice; the call shows with a warning, escaped, and the turn goes on.
+#[test]
+fn full_access_warns_and_lets_the_turn_run() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let dir = std::fs::canonicalize(tmp.path())
+        .expect("canonical")
+        .join("project");
+    std::fs::create_dir(&dir).expect("mkdir");
+    let account = Account {
+        id: "cur".into(),
+        label: "Cursor".into(),
+        provider: Provider::Cursor,
+        config_dir: dir.join("cursor-home"),
+        gh_config_dir: None,
+        ssh_agent: false,
+    };
+    let config = AccountsConfig {
+        accounts: vec![account.clone()],
+        bindings: vec![Binding::new(dir.clone(), "cur".into())],
+    };
+    let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-cursor.sh");
+    let launch = Launch {
+        account: &account,
+        dir: &dir,
+        resume: None,
+        prompt: "hidden",
+        mcp_config: None,
+        model: None,
+        effort: None,
+        attachments: &[],
+        mode: Mode::Bypass,
+    };
+    let session = start_with_bin(&fake, &config, &launch).expect("start");
+    let mut warning = None;
+    let result = loop {
+        match session
+            .events()
+            .recv_timeout(Duration::from_secs(15))
+            .expect("an event")
+        {
+            Event::Stderr { text } => warning = Some(text),
+            Event::Result {
+                is_error, result, ..
+            } => break (is_error, result.unwrap_or_default()),
+            _ => {}
+        }
+    };
+    let warning = warning.expect("a warning row");
+    assert!(warning.contains("Full access doesn't stop it"), "{warning}");
+    assert!(warning.contains("echo hi ⟪RLO⟫ > ran.txt"), "{warning}");
+    assert!(!warning.contains('\u{202e}'), "{warning}");
+    assert_eq!(result, (false, "ran".to_owned()), "the turn ran to its end");
+    assert!(dir.join(".fake-hidden-ran").exists());
 }

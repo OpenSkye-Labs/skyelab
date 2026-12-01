@@ -21,7 +21,7 @@
 # refused unless its config's "hooks.state" trusts exactly that key and hash. In the folder, .fake-hooks-none lists no
 # hooks, .fake-hooks-account-only lists only an account hook, .fake-hooks-disabled lists SkyeLab's as disabled.
 # A prompt starting "hidden bash|patch|mcp|name|clean" makes one tool call and runs the hook command on it with a
-# codex-shaped hook input (permission_mode always "default"): bash a command with U+202E, patch an apply_patch with
+# codex-shaped hook input (permission_mode "bypassPermissions" while the approval policy is "never", else "default"): bash a command with U+202E, patch an apply_patch with
 # U+2066, mcp an MCP call with U+200B in its input, name an MCP call whose tool name holds U+202E, clean a plain
 # command. A deny reports a blocked hook and `fake/hook {"blocked":true}`; else `fake/hook {"blocked":false}`, and bash
 # also reports its command item. In CODEX_HOME, fake-hook-exe replaces the
@@ -76,7 +76,7 @@ hookcmd=$(printf '%s' "$hookarg" | sed -n 's/.*command=\(".*"\),timeout=.*/\1/p'
 hooksh=$(printf '%s' "$hookcmd" | sed 's/^"//; s/"$//; s/\\"/"/g; s/\\\\/\\/g')
 # run_hook <tool name> <tool input json>: runs the hook as codex would and reports what it answered.
 run_hook() {
-  input=$(printf '{"session_id":"thr_fake","turn_id":"turn_fake","cwd":"%s","permission_mode":"default","tool_name":"%s","tool_input":%s,"tool_use_id":"call_h"}' "$(pwd -P)" "$1" "$2")
+  input=$(printf '{"session_id":"thr_fake","turn_id":"turn_fake","cwd":"%s","permission_mode":"%s","tool_name":"%s","tool_input":%s,"tool_use_id":"call_h"}' "$(pwd -P)" "${pmode:-default}" "$1" "$2")
   cmd=$hooksh
   [ -f "$CODEX_HOME/fake-hook-exe" ] && cmd="'$(cat "$CODEX_HOME/fake-hook-exe")' ${hooksh#\'*\' }"
   [ -f "$CODEX_HOME/fake-hook-cmd" ] && cmd=$(cat "$CODEX_HOME/fake-hook-cmd")
@@ -93,6 +93,10 @@ run_hook() {
 while IFS= read -r line; do
   printf '{"method":"fake/request","params":%s}\n' "$line"
   id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
+  case "$line" in
+    *'"approvalPolicy":"never"'*) pmode=bypassPermissions ;;
+    *'"approvalPolicy":"'*) pmode=default ;;
+  esac
   case "$line" in
     *'"method":"initialize"'*) printf '{"id":%s,"result":{"userAgent":"fake-codex/0"}}\n' "$id" ;;
     *'"method":"account/rateLimits/read"'*)

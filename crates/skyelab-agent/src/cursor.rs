@@ -95,6 +95,8 @@ pub(crate) struct CursorState {
     open_tools: VecDeque<String>,
     open_tool_set: HashSet<String>,
     pub(crate) pid: Option<u32>,
+    /// Launched in Full access: a hidden-character call only warns, as nothing else asks then.
+    pub(crate) quiet: bool,
 }
 
 impl CursorState {
@@ -113,6 +115,7 @@ impl CursorState {
             open_tools: VecDeque::new(),
             open_tool_set: HashSet::new(),
             pid: None,
+            quiet: false,
         }
     }
 
@@ -148,7 +151,7 @@ impl CursorState {
             return Vec::new();
         }
         let mut out = Vec::new();
-        if line.contains("\"tool_call\"") {
+        if !self.quiet && line.contains("\"tool_call\"") {
             let why = crate::pre_tool_hook::CURSOR_UNREADABLE.to_owned();
             self.stop(&mut out, why);
             return out;
@@ -309,15 +312,17 @@ impl CursorState {
             "started" => {
                 let (name, input) = extract_tool_start(v);
                 self.track_tool(&id);
-                let hidden = crate::pre_tool_hook::cursor_stop(&name, &input);
+                let hidden = crate::pre_tool_hook::cursor_hidden(&name, &input, self.quiet);
                 self.emit(
                     out,
                     Event::Assistant {
                         content: vec![Block::ToolUse { id, name, input }],
                     },
                 );
-                if let Some(why) = hidden {
-                    self.stop(out, why);
+                match hidden {
+                    Some((true, why)) => self.stop(out, why),
+                    Some((false, text)) => _ = self.emit(out, Event::Stderr { text }),
+                    None => {}
                 }
             }
             "completed" | "failed" => {

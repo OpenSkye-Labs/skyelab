@@ -50,8 +50,8 @@ process's request. Other server requests (user input, MCP elicitation, old-style
 
 Every launch adds SkyeLab's PreToolUse hook (`-c hooks=...`, `-c features.hooks=true`), asks `hooks/list` before
 `thread/start` and trusts exactly the listed hash there; without it listed and enabled the thread doesn't open. A call
-whose input holds a hidden bidi, zero-width or tag character asks in every mode, Full access included: the hook holds
-it, SkyeLab shows the card through a per-process socket, and anything but Allow once denies. Why and the limits:
+whose input holds a hidden bidi, zero-width or tag character asks in every mode but Full access (quiet, as for Claude):
+the hook holds it, SkyeLab shows the card through a per-process socket, and anything but Allow once denies. Why and the limits:
 [decisions/hidden-characters.md](decisions/hidden-characters.md) (#131).
 
 ## Orchestration

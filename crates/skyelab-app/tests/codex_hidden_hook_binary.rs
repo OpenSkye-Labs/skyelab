@@ -1,5 +1,5 @@
-//! Acceptance (#131): a Codex tool call holding a hidden character asks before it runs, in every mode, Full access
-//! included: the real `skyelab` hook holds the call while SkyeLab shows the ask, Allow once lets it run, and Deny or
+//! Acceptance (#131): a Codex tool call holding a hidden character asks before it runs in every mode but Full access
+//! (quiet by the user's choice, as Claude's hook): the real `skyelab` hook holds the call while SkyeLab shows the ask, Allow once lets it run, and Deny or
 //! no answer before the hook's deadline blocks it (a withdrawn ask: `codex_hook_tests`). A plain call never asks.
 //! Nothing runs the real `codex`; fake-codex.sh runs the hook as codex does. The hook's socket raises a card only for its own token from
 //! inside its own Codex process tree: a caller outside the tree, a wrong token or another thread's token gets no card,
@@ -129,8 +129,8 @@ fn hook_command(socket: &str, token: &str) -> String {
 }
 
 #[test]
-fn a_hidden_command_asks_in_every_mode_and_allow_once_runs_it() {
-    for mode in [Mode::Default, Mode::AcceptEdits, Mode::Plan, Mode::Bypass] {
+fn a_hidden_command_asks_outside_full_access_and_allow_once_runs_it() {
+    for mode in [Mode::Default, Mode::AcceptEdits, Mode::Plan] {
         let r = rig();
         let mut s = start(&r, "hidden bash", mode);
         let (id, tool, input) = ask_of(&s);
@@ -153,7 +153,7 @@ fn a_hidden_command_asks_in_every_mode_and_allow_once_runs_it() {
 #[test]
 fn a_thread_allow_for_a_hook_ask_runs_it_once_and_says_so() {
     let r = rig();
-    let mut s = start(&r, "hidden bash", Mode::Bypass);
+    let mut s = start(&r, "hidden bash", Mode::Default);
     let (id, _, _) = ask_of(&s);
     s.answer(&id, Decision::AllowThread).expect("answer");
     let (events, hook) = until(&s, "fake/hook");
@@ -171,7 +171,7 @@ fn a_thread_allow_for_a_hook_ask_runs_it_once_and_says_so() {
 fn deny_blocks_a_hidden_command_patch_or_mcp_call() {
     for prompt in ["hidden bash", "hidden patch", "hidden mcp", "hidden name"] {
         let r = rig();
-        let mut s = start(&r, prompt, Mode::Bypass);
+        let mut s = start(&r, prompt, Mode::Default);
         let (id, _, _) = ask_of(&s);
         s.answer(&id, Decision::Deny).expect("answer");
         let (events, hook) = until(&s, "fake/hook");
@@ -181,6 +181,19 @@ fn deny_blocks_a_hidden_command_patch_or_mcp_call() {
             "{prompt}: no command ran: {events:?}"
         );
     }
+}
+
+/// Full access: nothing asks, by the user's choice (as Claude's hook, #129).
+#[test]
+fn full_access_runs_a_hidden_command_without_a_card() {
+    let r = rig();
+    let s = start(&r, "hidden bash", Mode::Bypass);
+    let (events, hook) = until(&s, "fake/hook");
+    assert_eq!(hook["blocked"], false);
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Permission { .. })),
+        "{events:?}"
+    );
 }
 
 #[test]
@@ -199,7 +212,7 @@ fn a_plain_call_never_asks() {
 fn an_unanswered_ask_is_denied_at_the_hooks_deadline() {
     let r = rig();
     std::fs::write(r.home().join("fake-hook-deadline-ms"), "500").expect("deadline");
-    let s = start(&r, "hidden bash", Mode::Bypass);
+    let s = start(&r, "hidden bash", Mode::Default);
     let _ = ask_of(&s);
     let asked = Instant::now();
     let (_, hook) = until(&s, "fake/hook");
@@ -213,7 +226,7 @@ fn an_unanswered_ask_is_denied_at_the_hooks_deadline() {
 
 /// A started thread whose first turn ended, and its hook's socket and token.
 fn opened(r: &Rig) -> (Session, String, String) {
-    let s = start(r, "hi", Mode::Bypass);
+    let s = start(r, "hi", Mode::Default);
     let (_, env) = until(&s, "fake/env");
     let (socket, token) = socket_and_token(&env);
     loop {

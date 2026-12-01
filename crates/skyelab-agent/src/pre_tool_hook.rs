@@ -129,18 +129,32 @@ pub(crate) fn exe_word(exe: &str, windows: bool) -> Option<String> {
 pub(crate) const CURSOR_UNREADABLE: &str = "SkyeLab stopped this turn: Cursor started a tool call too big for SkyeLab \
     to check for hidden characters, and Cursor can't ask first. The command may already have run.";
 
-/// Why a Cursor call holding a hidden character stopped the turn, with the call drawn escaped; `None` for a plain one.
-pub(crate) fn cursor_stop(name: &str, input: &Value) -> Option<String> {
+/// What a Cursor call holding a hidden character means, with the call drawn escaped: `Some((true, why))` stops the
+/// turn; in Full access (`quiet`) `Some((false, warning))` only warns. `None` for a plain call.
+pub(crate) fn cursor_hidden(name: &str, input: &Value, quiet: bool) -> Option<(bool, String)> {
     use skyelab_core::hidden_text::{has_hidden, json_has_hidden, reveal};
     if !has_hidden(name) && !json_has_hidden(input) {
         return None;
     }
     let call = format!("{} {}", reveal(name), reveal(&input.to_string()));
     let call = crate::acp_updates::truncate_utf8(&call, 2000);
-    Some(format!(
-        "SkyeLab stopped this turn: Cursor started a tool call whose input holds hidden characters (bidi or \
-         zero-width), and Cursor can't ask first. The command may already have run. It was: {call}"
-    ))
+    Some(if quiet {
+        (
+            false,
+            format!(
+                "Cursor started a tool call whose input holds hidden characters (bidi or zero-width). Full access \
+             doesn't stop it. Check what it did. It was: {call}"
+            ),
+        )
+    } else {
+        (
+            true,
+            format!(
+                "SkyeLab stopped this turn: Cursor started a tool call whose input holds hidden characters (bidi or \
+             zero-width), and Cursor can't ask first. The command may already have run. It was: {call}"
+            ),
+        )
+    })
 }
 
 /// SkyeLab's own executable, canonicalized: what the hook runs.

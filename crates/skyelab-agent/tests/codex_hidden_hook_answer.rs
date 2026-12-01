@@ -11,7 +11,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 fn event(tool_input: Value) -> Vec<u8> {
-    json!({ "permission_mode": "bypassPermissions", "tool_name": "Bash", "tool_input": tool_input })
+    json!({ "permission_mode": "default", "tool_name": "Bash", "tool_input": tool_input })
         .to_string()
         .into_bytes()
 }
@@ -49,7 +49,7 @@ fn a_plain_call_writes_nothing_and_never_asks() {
 }
 
 #[test]
-fn a_hidden_character_asks_in_full_access_and_only_an_allow_lets_it_run() {
+fn a_hidden_character_asks_and_only_an_allow_lets_it_run() {
     for input in [
         json!({ "command": "echo hi \u{202e} > x" }),
         json!({ "command": "*** Begin Patch\n+\u{2066}\n*** End Patch" }),
@@ -70,6 +70,32 @@ fn a_hidden_character_asks_in_full_access_and_only_an_allow_lets_it_run() {
     // In the tool name (Codex 0.172 rewrites an MCP tool's own name before the hook; another tool's name is checked).
     let named = json!({ "tool_name": "mcp__docs__sa\u{202e}y", "tool_input": {} }).to_string();
     assert!(is_deny(answer(named.as_bytes(), |_| false)));
+}
+
+/// Full access: nothing asks, by the user's choice (as Claude's hook, #129).
+#[test]
+fn full_access_never_asks() {
+    let quiet = json!({
+        "permission_mode": "bypassPermissions",
+        "tool_name": "Bash",
+        "tool_input": { "command": "echo hi \u{202e} > x" },
+    })
+    .to_string();
+    assert_eq!(
+        answer(quiet.as_bytes(), |_| panic!("no ask in Full access")),
+        None
+    );
+    // Any other or missing mode still asks.
+    for mode in [json!("default"), json!("acceptEdits"), json!(null)] {
+        let v = json!({ "permission_mode": mode, "tool_input": { "command": "echo \u{202e}" } })
+            .to_string();
+        let mut asked = false;
+        answer(v.as_bytes(), |_| {
+            asked = true;
+            false
+        });
+        assert!(asked, "{mode}");
+    }
 }
 
 #[test]

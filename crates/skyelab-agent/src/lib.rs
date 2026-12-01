@@ -229,7 +229,7 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
                 model: model.map(str::to_owned),
                 effort: effort.map(str::to_owned),
             };
-            // Every mode, Full access included: a hidden-character call asks (#131).
+            // As Claude's: outside Full access a hidden-character call asks; on every launch for a mode switch.
             let l =
                 codex_hook::launch(dir, resume, mcp, mode, pick, nonce.clone(), tx.downgrade())?;
             cmd.args(l.args);
@@ -282,7 +282,8 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
         hook.agent_started(child.id());
     }
     if let Driver::Cursor(state) = &driver {
-        lock_cursor(state).pid = Some(child.id());
+        let mut c = lock_cursor(state);
+        (c.pid, c.quiet) = (Some(child.id()), mode == Mode::Bypass);
     }
     let _ = tx.send(report); // `events` is held below, so this can't fail
     let (stdin_tx, stdin_rx) = flume::bounded(STDIN_QUEUE);

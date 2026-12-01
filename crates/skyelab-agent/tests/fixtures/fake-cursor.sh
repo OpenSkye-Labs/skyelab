@@ -15,7 +15,7 @@
 #     - prompt containing "flat_tool": emits flat tool_call schema (tool_call_id/tool_name/arguments)
 #     - prompt containing "bad_json": emits non-JSON line then normal result
 #     - prompt containing "hidden": starts a shell tool call whose command holds U+202E, writes .fake-hidden-started,
-#       then holds 20 s (writing .fake-hidden-ran if it gets there) before completing it and the turn
+#       then holds 3 s (writing .fake-hidden-ran if it gets there) before completing it and the turn
 #     - .fake-session-gone with --resume: fails with "No conversation found" error
 #     - default: streams system/init, thinking delta+completed, nested tool_call started+completed,
 #                timestamped assistant deltas, final assistant message, and result.
@@ -158,7 +158,7 @@ case "$prompt" in
   *hidden*)
     printf '{"type":"tool_call","subtype":"started","call_id":"call_h","tool_call":{"shellToolCall":{"args":{"command":"echo hi \\u202e > ran.txt"}}},"timestamp_ms":1001}\n'
     touch .fake-hidden-started
-    sleep 20
+    sleep 3
     touch .fake-hidden-ran
     printf '{"type":"tool_call","subtype":"completed","call_id":"call_h","tool_call":{"shellToolCall":{"args":{"command":"echo"},"result":{"success":{"stdout":"","exitCode":0}}}},"timestamp_ms":1002}\n'
     printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":25,"result":"ran","session_id":"%s"}\n' "$(esc "$session_id")"

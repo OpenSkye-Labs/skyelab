@@ -1,6 +1,6 @@
-//! Codex's PreToolUse hook (#131). Codex runs safe commands, and everything in Full access, without asking SkyeLab,
-//! and its hooks can only deny, never ask (an "ask" answer fails and lets the call run). So for a call whose input
-//! holds a hidden bidi, zero-width or tag character, SkyeLab's hook asks the user itself: it connects to the
+//! Codex's PreToolUse hook (#131). Codex runs commands it deems safe without asking SkyeLab, and its hooks can only
+//! deny, never ask (an "ask" answer fails and lets the call run). So for a call whose input holds a hidden bidi,
+//! zero-width or tag character, outside Full access (quiet there, as Claude's hook), SkyeLab's hook asks the user itself: it connects to the
 //! session's private socket, SkyeLab shows the approval card, and the hook stays silent on Allow once or denies.
 //!
 //! The hook is SkyeLab's own executable run as `<exe> --codex-pre-tool-hook <socket> <token>`. A call without a
@@ -68,6 +68,10 @@ pub fn answer(input: &[u8], ask: impl FnOnce(&Value) -> bool) -> Option<String> 
     };
     if !v.is_object() {
         return Some(deny(UNREADABLE));
+    }
+    // Full access: nothing asks, by the user's choice, as Claude's hook (#129). Any other or missing mode is checked.
+    if v["permission_mode"] == "bypassPermissions" {
+        return None;
     }
     match hidden_in(&v) {
         None => Some(deny(UNREADABLE)),

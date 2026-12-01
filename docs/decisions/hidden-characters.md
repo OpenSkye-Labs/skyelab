@@ -32,12 +32,14 @@ is kept from running unseen, per provider. Each entry is dated; newest at the bo
   that thread's Codex tree (`LOCAL_PEERPID` / `SO_PEERCRED`, then the parent chain). SkyeLab raises the normal
   approval card (Allow once / Deny only); the hook stays silent on allow and denies on anything else: no socket, no
   ack in 5 s, a reply that isn't exactly `allow`, a withdrawn ask, or its own deadline 60 s before Codex's
-  `timeoutSec` (with a watchdog thread, so a stuck socket can't outlast it). Full access asks too, unlike Claude's hook
-  (the user's choice in #129); whether Claude should match is open. Spiked against codex 0.172 with a fake model on
+  `timeoutSec` (with a watchdog thread, so a stuck socket can't outlast it). Full access stays quiet (hook input
+  `permission_mode: bypassPermissions`), as Claude's hook does: the user's choice, first planned the other way and
+  changed before merge. The hook is on every launch so a switch out of Full access mid-thread is covered. Spiked against codex 0.172 with a fake model on
   localhost: the hook runs before `exec_command`, `apply_patch` through it, and MCP calls in all three sandbox modes,
   outside the sandbox. Not covered: an MCP tool's own name (Codex passes it rewritten, `sa\u202Ey` as `sa_y`), and
   Windows, which has no listener yet and denies every hidden call. Cursor's `-p` stream has no permission request and
-  its hooks would need a file in the account dir or the repo, so SkyeLab stops the process group as soon as a
-  hidden-character `tool_call` starts and ends the turn with an error showing the call escaped: best effort, since
-  Cursor may have started it already. A real fix needs an ask channel in Cursor's stream or a hook location SkyeLab may
+  its hooks would need a file in the account dir or the repo, so outside Full access SkyeLab kills the process tree as
+  soon as a hidden-character `tool_call` starts (or one too big to read) and ends the turn with an error showing the
+  call escaped: best effort, since Cursor may have started it already. In Full access it only adds a warning row with
+  the call escaped (Cursor's mode is fixed per process, one turn each). A real fix needs an ask channel in Cursor's stream or a hook location SkyeLab may
   write. (2026-12-02)
