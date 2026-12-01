@@ -121,6 +121,7 @@ pub struct Pill {
     label: SharedString,
     color: Option<Hsla>,
     icon: Option<super::SkyeIcon>,
+    truncate: bool,
 }
 
 impl Pill {
@@ -129,6 +130,7 @@ impl Pill {
             label: label.into(),
             color: None,
             icon: None,
+            truncate: false,
         }
     }
 
@@ -142,6 +144,13 @@ impl Pill {
         self.icon = Some(icon);
         self
     }
+
+    /// Shrinks with its container and cuts its label with "…" instead of running past it (a long status, #156).
+    /// Give it a tooltip and an accessible name with the whole text where it is used.
+    pub fn truncate(mut self) -> Self {
+        self.truncate = true;
+        self
+    }
 }
 
 impl RenderOnce for Pill {
@@ -152,7 +161,10 @@ impl RenderOnce for Pill {
             None => (theme.secondary, theme.muted_foreground),
         };
         h_flex()
-            .flex_shrink_0()
+            .map(|d| match self.truncate {
+                true => d.min_w_0().max_w_full(),
+                false => d.flex_shrink_0(),
+            })
             .gap_1()
             .h(px(18.))
             .px_1p5()
@@ -170,7 +182,10 @@ impl RenderOnce for Pill {
                 (None, Some(c)) => d.child(StatusDot::new(c)),
                 (None, None) => d,
             })
-            .child(self.label)
+            .map(|d| match self.truncate {
+                true => d.child(div().min_w_0().truncate().child(self.label)),
+                false => d.child(self.label),
+            })
     }
 }
 

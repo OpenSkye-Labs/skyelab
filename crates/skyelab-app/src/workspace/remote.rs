@@ -10,7 +10,9 @@ use crate::remote::{
     RevokeDevice, ToggleSharing,
 };
 use crate::ui::ActiveTheme as _;
-use gpui::{AppContext as _, Context, Entity, IntoElement, Subscription, Task, Window};
+use gpui::{
+    AppContext as _, Context, Entity, IntoElement, SharedString, Subscription, Task, Window,
+};
 
 pub(super) struct RemoteHook {
     remote: Entity<Remote>,
@@ -419,7 +421,7 @@ impl Workspace {
     pub(super) fn render_remote_status(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
         let remote = self.remote.as_ref()?.remote.read(cx);
         // A device waiting for approval matters more than the sharing details.
-        let (label, dot) = match remote.requests.first() {
+        let (label, dot): (SharedString, _) = match remote.requests.first() {
             Some(r) => (Remote::request_label(r).into(), cx.theme().warning),
             None => (remote.status.label(), remote.status.color(cx.theme())),
         };
@@ -429,7 +431,7 @@ impl Workspace {
                 "status-remote",
                 &label,
                 full.clone(),
-                format!("{full}. Click for sharing and access."),
+                format!("{full}. Opens Sharing & access."),
                 dot,
             )
             .on_click(|_, window, cx| crate::workspace::dispatch(Box::new(OpenRemote), window, cx)),

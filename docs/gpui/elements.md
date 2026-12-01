@@ -95,7 +95,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A dock's empty state is a panel that stays its first tab (the right dock's "Open a surface", the bottom dock's
   `TerminalsEmpty`), so the dock never goes empty. Letter keys bound in its own key context (`Surfaces`) map straight
   to the workspace's actions and fire only while it has focus.
-- A dock tab bar's "…" menu holds Zoom In when the panel's `Panel::zoom_control` is `Some` (the default `Menu`; `Both`
+- A dock tab bar's "…" menu holds Maximize Panel (Restore Panel while zoomed) when the panel's `Panel::zoom_control` is `Some` (the default `Menu`; `Both`
   also draws a zoom button in the bar), so every dock panel keeps the defaults. A zoomed group fills the window, so on
   macOS `CenterTabs` pads its bar past the traffic lights. Panel controls in the bar go in `Panel::title_suffix` (it
   takes any element).

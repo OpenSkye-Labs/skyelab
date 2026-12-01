@@ -10,6 +10,7 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::TextField;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
@@ -57,6 +58,7 @@ fn settled_row(
         Decision::Withdrawn | Decision::Deny => theme.muted_foreground,
         _ => theme.success,
     };
+    let full = SharedString::from(label.to_owned());
     h_flex()
         .min_h(px(28.))
         .gap_1p5()
@@ -64,12 +66,23 @@ fn settled_row(
         .text_size(ui::BODY)
         .child(slot(SkyeIcon::Check, color))
         .child(
+            // One line cut inside the column (#155); the whole question on hover and as its name.
             div()
+                .id(SharedString::from(format!("settled-{}", a.id)))
+                .role(gpui::accesskit::Role::Label)
+                .aria_label(full.clone())
+                .min_w_0()
                 .font_weight(FontWeight::MEDIUM)
-                .child(label.to_owned()),
+                .tooltip({
+                    let full = full.clone();
+                    move |window, cx| ui::Tooltip::new(full.clone()).build(window, cx)
+                })
+                .child(super::shown_text::label(format!("settled-text-{}", a.id), full).truncate())
+                .test_support(),
         )
         .child(
             div()
+                .flex_shrink_0()
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)
                 .child(settled_label(&a.tool, d)),

@@ -247,7 +247,7 @@ fn the_menu_holds_the_panel_s_items_then_zoom(cx: &mut TestAppContext) {
     click(vcx, "dock-tab-bar-menu");
     assert_eq!(
         menu_items(vcx),
-        ["Fixture item", "Zoom In"],
+        ["Fixture item", "Maximize Panel"],
         "A is not closable: no Close"
     );
     click_label(vcx, "Fixture item");
@@ -256,8 +256,8 @@ fn the_menu_holds_the_panel_s_items_then_zoom(cx: &mut TestAppContext) {
         "the panel's item ran"
     );
     click(vcx, "dock-tab-bar-menu");
-    click_label(vcx, "Zoom In");
-    assert!(zoomed(&area, vcx), "the menu's Zoom In zooms");
+    click_label(vcx, "Maximize Panel");
+    assert!(zoomed(&area, vcx), "the menu's Maximize Panel zooms");
 }
 
 #[gpui::test]
@@ -268,7 +268,7 @@ fn a_locked_dock_offers_no_close(cx: &mut TestAppContext) {
     click(vcx, "dock-tab-bar-menu");
     assert_eq!(
         menu_items(vcx),
-        ["Fixture item", "Zoom In"],
+        ["Fixture item", "Maximize Panel"],
         "B is closable, the dock is locked"
     );
 }
@@ -279,14 +279,14 @@ fn close_in_the_menu_removes_only_that_tab(cx: &mut TestAppContext) {
     click(vcx, "dock-tab-bar-menu");
     assert_eq!(
         menu_items(vcx),
-        ["Fixture item", "Zoom In"],
+        ["Fixture item", "Maximize Panel"],
         "A is not closable"
     );
     vcx.simulate_keystrokes("escape");
     vcx.run_until_parked();
     click(vcx, "dock-tab-1");
     click(vcx, "dock-tab-bar-menu");
-    assert_eq!(menu_items(vcx), ["Fixture item", "Zoom In", "Close"]);
+    assert_eq!(menu_items(vcx), ["Fixture item", "Maximize Panel", "Close"]);
     click_label(vcx, "Close");
     let (has_a, has_b, open) = area.read_with(vcx, |area, _| {
         (

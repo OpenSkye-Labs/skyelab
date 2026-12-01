@@ -153,7 +153,10 @@ impl ThreadView {
     /// an older one.
     pub(super) fn load_turn_files(&mut self, cx: &mut Context<Self>) {
         let Some(t) = &self.thread else { return };
-        let (cwd, key) = (t.cwd.clone(), super::thread_checkpoints::key(t));
+        let Some(key) = super::thread_checkpoints::turn_key(t) else {
+            return;
+        };
+        let cwd = t.cwd.clone();
         let cache = self.timeline.files.cache.clone();
         let task = cx.background_spawn(async move { load(&cwd, &key, cache) });
         self.timeline.files._task = Some(cx.spawn(async move |this, cx| {

@@ -148,7 +148,7 @@ impl Settings {
                 true,
                 "Default permissions",
                 "What a new thread's agent may do without asking. Ask has it ask before anything its rules don't allow; pick Full access to let it run any command or edit unasked.",
-                self.field_choice("threads-mode", ThreadField::PermissionMode, modes, cx),
+                self.field_choice("threads-mode", "Default permissions", ThreadField::PermissionMode, modes, cx),
                 cx,
             )),
             has(Provider::Claude).then(|| setting(
@@ -163,12 +163,14 @@ impl Settings {
                     .gap_2()
                     .child(self.field_choice(
                         "threads-claude-model",
+                        "Claude model",
                         ThreadField::ClaudeModel,
                         claude_models,
                         cx,
                     ))
                     .child(self.field_choice(
                         "threads-claude-effort",
+                        "Claude effort",
                         ThreadField::ClaudeEffort,
                         efforts(CLAUDE_EFFORTS),
                         cx,
@@ -188,6 +190,7 @@ impl Settings {
                     .child(self.codex_model_control(cx))
                     .child(self.field_choice(
                         "threads-codex-effort",
+                        "Codex effort",
                         ThreadField::CodexEffort,
                         efforts(&CODEX_EFFORTS),
                         cx,
@@ -228,6 +231,7 @@ impl Settings {
                     )
                     .child(self.field_choice(
                         "threads-antigravity-effort",
+                        "Antigravity effort",
                         ThreadField::AntigravityEffort,
                         efforts(&ANTIGRAVITY_EFFORTS),
                         cx,
@@ -321,7 +325,8 @@ impl Settings {
                 this.set_threads(move |t| t.send_shortcut = v, cx);
             }
         });
-        self.dropdown("chat-send-shortcut", label, key(now), options, pick, cx)
+        let shown = ("Send shortcut", label);
+        self.dropdown("chat-send-shortcut", shown, key(now), options, pick, cx)
     }
 
     pub(super) fn render_diffs(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -388,6 +393,7 @@ impl Settings {
                  Details can show how far behind it is.",
                 self.choice(
                     "threads-fetch",
+                    "Fetch remote",
                     &Some(t.fetch_minutes.to_string()),
                     FETCH_CHOICES
                         .iter()
@@ -434,6 +440,7 @@ impl Settings {
     fn choice(
         &self,
         id: &'static str,
+        name: &'static str,
         current: &Option<String>,
         options: Vec<(Option<String>, String)>,
         set: fn(&mut ThreadSettings, Option<String>),
@@ -445,6 +452,6 @@ impl Settings {
             .map_or_else(|| current.clone().unwrap_or_default(), |(_, l)| l.clone());
         let pick: super::project_scope::Pick =
             std::rc::Rc::new(move |this, v, cx| this.set_threads(move |t| set(t, v.clone()), cx));
-        self.dropdown(id, label, current.clone(), options, pick, cx)
+        self.dropdown(id, (name, label), current.clone(), options, pick, cx)
     }
 }

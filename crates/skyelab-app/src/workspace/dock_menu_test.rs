@@ -23,10 +23,10 @@ fn the_terminal_zooms_in_and_out(cx: &mut gpui::TestAppContext) {
     cx.run_until_parked();
     cx.dispatch_action(ToggleZoom);
     cx.run_until_parked();
-    assert!(zoomed(&ws, cx), "Zoom In fills the window with the terminal");
+    assert!(zoomed(&ws, cx), "Maximize Panel fills the window with the terminal");
     cx.dispatch_action(ToggleZoom);
     cx.run_until_parked();
-    assert!(!zoomed(&ws, cx), "Zoom Out puts it back");
+    assert!(!zoomed(&ws, cx), "Restore Panel puts it back");
 }
 
 #[gpui::test]
@@ -36,7 +36,7 @@ fn the_devices_tab_zooms(cx: &mut gpui::TestAppContext) {
     cx.run_until_parked();
     cx.dispatch_action(ToggleZoom);
     cx.run_until_parked();
-    assert!(zoomed(&ws, cx), "Zoom In works on the Devices tab");
+    assert!(zoomed(&ws, cx), "Maximize Panel works on the Devices tab");
 }
 
 #[gpui::test]
