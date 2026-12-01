@@ -37,5 +37,15 @@ image.workspace = true
 tempfile.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 
+gpui_platform.workspace = true
+
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_apple.workspace = true
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSWindow"] }
+objc2-foundation = { workspace = true, features = ["NSString"] }
+
+# A real, key GPUI window asked for its focused element (#197): it needs the main thread, so no libtest harness.
+[[test]]
+name = "ax_focus"
+harness = false
