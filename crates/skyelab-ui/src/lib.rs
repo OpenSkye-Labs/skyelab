@@ -113,7 +113,8 @@ pub use components::{
 #[cfg(any(test, feature = "test-support"))]
 pub use dialog::top_dialog_entrance;
 pub use dialog::{
-    DialogEntrance, close_dialog, dialog_cancel, dialog_footer, has_active_dialog, open_dialog,
+    DialogEntrance, close_dialog, dialog_cancel, dialog_drawn, dialog_footer, has_active_dialog,
+    open_dialog,
 };
 pub fn bind_keys(cx: &mut gpui::App) {
     window_root::bind_keys(cx);

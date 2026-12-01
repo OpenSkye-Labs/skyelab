@@ -7,6 +7,10 @@
 #
 #   scripts/perf.sh open        launch on the long thread, scroll up through it, quit
 #   scripts/perf.sh stream      launch on the long thread, send "turn" then "stream" (1,500 deltas), quit when it ends
+#   scripts/perf.sh sidechat    launch on the long thread, send "turn", then "/side stream" (a side chat streams 1,500
+#                               deltas beside it); the main timeline should not redraw while only the side chat streams
+#   scripts/perf.sh palette     open the command palette and type eight keys one at a time, then close it
+#   scripts/perf.sh dialogstream  send "turn" then "stream", open the palette mid-stream for 8 s, close it
 #   scripts/perf.sh timeline    launch on the long thread, send "turn" then "timeline" (every rich row, a turn-end fold,
 #                               a plan and a question left waiting), quit through the quit dialog after 8 s
 #   scripts/perf.sh search      type a query into the sidebar search, a key at a time, then clear it
@@ -26,7 +30,7 @@
 # Everything lands in target/perf/<scenario>-<time>/: home/, trace.json, stderr.txt, profile.json.gz.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scenario="${1:?usage: scripts/perf.sh open|stream|timeline|search|startup|idle|leaks|preview}"
+scenario="${1:?usage: scripts/perf.sh open|stream|sidechat|palette|dialogstream|timeline|search|startup|idle|leaks|preview}"
 here="$PWD"
 fx="$here/crates/skyelab-app/tests/fixtures"
 
@@ -56,6 +60,9 @@ case "$scenario" in
   # arrives inside a running turn, as a real agent's does (the timeline glides only then). A turn still running at
   # the end makes Quit ask, so a second Quit (below) quits.
   stream) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:s t r e a m cmd-enter,$(wait_s 25),skyelab::Quit" ;;
+  sidechat) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:/ s i d e space s t r e a m cmd-enter,$(wait_s 25),skyelab::Quit" ;;
+  palette) actions="$(wait_s 2),keys:cmd-k,wait$(for k in s e t t i n g s; do printf ',keys:%s' "$k"; done),keys:escape,$(wait_s 1)" ;;
+  dialogstream) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:s t r e a m cmd-enter,$(wait_s 3),keys:cmd-k,$(wait_s 8),keys:escape,$(wait_s 14),skyelab::Quit" ;;
   # The turn leaves a question waiting, so the quit dialog asks: the second Quit (below) quits.
   timeline) actions="$(wait_s 2),click:700;722,keys:t u r n cmd-enter,$(wait_s 2),keys:t i m e l i n e cmd-enter,$(wait_s 8),skyelab::Quit" ;;
   search) actions="$(wait_s 2),click:80;66,$(for k in p a r s e r; do printf 'keys:%s,' "$k"; done)keys:backspace backspace backspace backspace backspace backspace,$(wait_s 1)" ;;

@@ -159,10 +159,16 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   they wait on each window's own glyph atlas and layout, which only that window can build (#14,
   [debugging-launch-frames.md](../debugging-launch-frames.md)). Don't add a font warm-up.
 - A dialog lives in `WindowRoot`'s dialog layer, so every notify inside it (each palette keystroke or hover)
-  re-renders `WindowRoot` and, through it, the window's main view. Its content is therefore a tiny shell that
-  returns the workspace as `AnyView::cached` (`windows.rs`, `CachedWorkspace`): the workspace renders only on its own
-  notify or a window refresh. Check with `SKYELAB_DEBUG_RENDERS=1`: typing in the palette prints `Palette` and no
-  `Workspace`.
+  re-renders `WindowRoot` and, through it, the window's main view. Its content is therefore a tiny shell
+  (`cached_workspace.rs`, `CachedWorkspace`) that returns the workspace as a cached view **only while a dialog is
+  drawn** (`ui::dialog_drawn`, a fading one included), and as a plain view otherwise. Cached all the time, it sat
+  above every frequent notifier in the window: a side chat's streamed delta missed its cache, the miss set
+  `refreshing`, and every thread's `TimelineView` and the cached sidebar rebuilt 60 times a second (#144, measured
+  with `scripts/perf.sh sidechat`: `Timeline` 120 to 60 renders/s, `timeline row` about 1,600 to 115/s, `Sidebar` 60
+  to 0, frame p50 4 to 3 ms). Uncached, a notify renders the workspace's uncached views but reuses the cached ones
+  under it. While a dialog is open nothing changed (`scripts/perf.sh palette` and `dialogstream`). Tests:
+  `side_chat_stream_redraw_test.rs`, `palette_redraw_test.rs`; the root-mode test harness builds the window with the
+  shell, as `windows.rs` does, since a window built without it can't show this.
 - To know whether a capped scroll box cuts its content off (the approval diff's "N more lines not shown"), measure in
   `Div::on_children_prepainted` (it hands over the children's laid-out bounds) and keep the count in a
   `window.use_keyed_state` cell. When the count changed, notify the view that rendered it (`window.current_view()`,

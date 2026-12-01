@@ -41,6 +41,9 @@ mod new_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_readonly_test.rs"]
 mod readonly_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_stream_redraw_test.rs"]
+mod stream_redraw_test;
 #[cfg(test)]
 #[path = "side_chat_test.rs"]
 mod tests;

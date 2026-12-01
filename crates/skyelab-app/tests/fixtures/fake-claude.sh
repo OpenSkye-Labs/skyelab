@@ -236,7 +236,7 @@ while IFS= read -r line; do
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":900,"num_turns":1,"result":"Turn done.","session_id":"fake-sess-1","total_cost_usd":%s,"usage":{"input_tokens":3,"cache_creation_input_tokens":200,"cache_read_input_tokens":997,"output_tokens":80},"modelUsage":{"claude-opus-5-5":{"inputTokens":%s,"outputTokens":%s,"costUSD":%s}}}\n' "$total" "$in_total" "$out_total" "$total" ;;
     *'"content":"timeline'*)
       sh "$(dirname "$0")/fake-timeline.sh" ;;
-    *'"content":"stream'*)
+    *'"content":"stream'*|*'Question:\nstream'*) # the second: a side chat's first prompt (`/side stream`)
       sh "$(dirname "$0")/fake-stream.sh" ;;
     *'"content":"mermaid'*)
       sh "$R" mermaid ;;
