@@ -106,6 +106,34 @@ pub(crate) fn end_commands_after(
     }
 }
 
+/// Whether process `pid` is `agent` or runs under it (the Codex hook's caller check). Without the process tree
+/// it can't tell, so no.
+#[cfg(all(unix, not(feature = "process-tree")))]
+pub(crate) fn descends_from(_pid: u32, _agent: u32) -> bool {
+    false
+}
+
+#[cfg(all(unix, feature = "process-tree"))]
+pub(crate) fn descends_from(pid: u32, agent: u32) -> bool {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let Ok(mut sys) = System::new() else {
+        return false;
+    };
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    let (mut p, agent) = (Pid::from_u32(pid), Pid::from_u32(agent));
+    // Bounded: a pid reused mid-walk can't loop it.
+    for _ in 0..256 {
+        if p == agent {
+            return true;
+        }
+        match sys.processes().get(&p).and_then(|p| p.parent()) {
+            Some(up) => p = up,
+            None => return false,
+        }
+    }
+    false
+}
+
 #[cfg(not(feature = "process-tree"))]
 fn kill_started_within(_agent: u32, _window: (u64, u64)) {}
 

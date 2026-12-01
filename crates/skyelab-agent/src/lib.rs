@@ -10,6 +10,7 @@ pub mod antigravity;
 mod attach;
 mod claude;
 mod codex;
+pub mod codex_hook;
 mod cursor;
 mod event;
 mod event_todo;
@@ -100,6 +101,8 @@ pub struct Session {
     events_tx: flume::WeakSender<Event>,
     /// stderr not yet taken by [`Session::take_stderr`], at most [`STDERR_TAIL`] bytes.
     stderr: Arc<Mutex<Vec<u8>>>,
+    /// Codex: the hidden-character hook's listener, closed with the session.
+    _hook: Option<codex_hook::Server>,
     /// Windows: the Job Object the agent runs in. Closing it ends the agent and every process it started (on
     /// Windows `Child::kill` ends only the `claude.cmd` shim's cmd.exe).
     #[cfg(windows)]
@@ -197,6 +200,8 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
         Cursor(Arc<Mutex<cursor::CursorState>>),
         Acp(Arc<Mutex<acp::Acp>>, Vec<String>),
     }
+    let (tx, events) = flume::unbounded();
+    let mut hook = None;
     let driver = match account.provider {
         Provider::Claude => {
             // Outside Full access a call holding a hidden character asks (#129). The hook is on every launch so a switch
@@ -220,18 +225,16 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
         Provider::Codex => {
             cmd.args(codex::args(dir)?);
             let mcp = codex::mcp_servers(mcp_config, &account.config_dir)?;
-            let (mut state, opening) = codex::Codex::new(
-                dir,
-                resume,
-                mcp,
-                mode,
-                codex::Pick {
-                    model: model.map(str::to_owned),
-                    effort: effort.map(str::to_owned),
-                },
-            );
-            state.nonce = nonce.clone();
-            Driver::Codex(Arc::new(Mutex::new(state)), opening)
+            let pick = codex::Pick {
+                model: model.map(str::to_owned),
+                effort: effort.map(str::to_owned),
+            };
+            // As Claude's: outside Full access a hidden-character call asks; on every launch for a mode switch.
+            let l =
+                codex_hook::launch(dir, resume, mcp, mode, pick, nonce.clone(), tx.downgrade())?;
+            cmd.args(l.args);
+            hook = Some(l.server);
+            Driver::Codex(l.state, l.opening)
         }
         Provider::Cursor => {
             cursor::args(&mut cmd, dir, resume, model, mode);
@@ -275,8 +278,13 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
     let stdout = child.stdout.take().context("child stdout was piped")?;
     let stdin = child.stdin.take().context("child stdin was piped")?;
     let stderr = child.stderr.take().context("child stderr was piped")?;
-
-    let (tx, events) = flume::unbounded();
+    if let Some(hook) = &hook {
+        hook.agent_started(child.id());
+    }
+    if let Driver::Cursor(state) = &driver {
+        let mut c = lock_cursor(state);
+        (c.pid, c.quiet) = (Some(child.id()), mode == Mode::Bypass);
+    }
     let _ = tx.send(report); // `events` is held below, so this can't fail
     let (stdin_tx, stdin_rx) = flume::bounded(STDIN_QUEUE);
     let codex_handle = match &driver {
@@ -307,6 +315,7 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
         _live: skyelab_core::debug::Live::new("agent sessions"),
         events_tx: tx.downgrade(),
         stderr: Arc::default(),
+        _hook: hook,
         #[cfg(windows)]
         job: None,
     };

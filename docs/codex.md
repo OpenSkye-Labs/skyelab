@@ -46,6 +46,14 @@ thread with the fields codex sent (`command`, `cwd`, `reason`; `grantRoot` for a
 one. Ask ids are `<nonce>codex-<JSON-RPC id>`, the nonce new per process, so a stored ask can't name a later
 process's request. Other server requests (user input, MCP elicitation, old-style approvals) get a JSON-RPC error.
 
+## Hidden characters
+
+Every launch adds SkyeLab's PreToolUse hook (`-c hooks=...`, `-c features.hooks=true`), asks `hooks/list` before
+`thread/start` and trusts exactly the listed hash there; without it listed and enabled the thread doesn't open. A call
+whose input holds a hidden bidi, zero-width or tag character asks in every mode but Full access (quiet, as for Claude):
+the hook holds it, SkyeLab shows the card through a per-process socket, and anything but Allow once denies. Why and the limits:
+[decisions/hidden-characters.md](decisions/hidden-characters.md) (#131).
+
 ## Orchestration
 
 A Codex session gets SkyeLab's MCP tools from the same grant as `claude`: its command, args and env (socket, one-use

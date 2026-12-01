@@ -4321,6 +4321,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -6680,6 +6681,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "flume",
+ "nix",
  "rustix",
  "serde",
  "serde_json",

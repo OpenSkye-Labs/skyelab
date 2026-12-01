@@ -16,7 +16,7 @@ use std::path::Path;
 pub const PRE_TOOL_HOOK_FLAG: &str = "--pre-tool-hook";
 
 /// The most stdin the hook reads; a larger input asks (a `Write` of a huge file is still read in full below this).
-const MAX_INPUT: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_INPUT: u64 = 64 * 1024 * 1024;
 
 /// The hook's answer to Claude's PreToolUse `input`: `Some(json)` to make Claude ask, `None` for no opinion.
 pub fn answer(input: &[u8]) -> Option<String> {
@@ -42,19 +42,25 @@ pub fn answer(input: &[u8]) -> Option<String> {
     if v["permission_mode"] == "bypassPermissions" {
         return None;
     }
-    if v.get("tool_input").is_none() {
-        return ask("SkyeLab couldn't read this tool call, so it asks.");
-    }
-    let hidden = skyelab_core::hidden_text::json_has_hidden(&v["tool_input"])
-        || v["tool_name"]
-            .as_str()
-            .is_some_and(skyelab_core::hidden_text::has_hidden);
-    if hidden {
-        return ask(
+    match hidden_in(&v) {
+        None => ask("SkyeLab couldn't read this tool call, so it asks."),
+        Some(true) => ask(
             "The input holds hidden characters (bidi or zero-width) that can make it read as something else.",
-        );
+        ),
+        Some(false) => None,
     }
-    None
+}
+
+/// Whether a PreToolUse event's tool call holds a hidden character (`skyelab_core::hidden_text::hidden`) in its
+/// input or tool name; `None` when it has no `tool_input` to check. Claude's hook and Codex's share it.
+pub(crate) fn hidden_in(v: &Value) -> Option<bool> {
+    let input = v.get("tool_input")?;
+    Some(
+        skyelab_core::hidden_text::json_has_hidden(input)
+            || v["tool_name"]
+                .as_str()
+                .is_some_and(skyelab_core::hidden_text::has_hidden),
+    )
 }
 
 /// Runs the hook on this process's stdin and stdout; the exit code. Any read error answers "ask".
@@ -98,6 +104,11 @@ pub fn settings(exe: &Path) -> Option<Value> {
 /// single-quoted word. On Windows the path loses its `\\?\` prefix and takes `/`, and a path of plain characters goes
 /// unquoted, so PowerShell (Claude's fallback without Git Bash) runs it as well.
 pub fn hook_command(exe: &str, windows: bool) -> Option<String> {
+    Some(format!("{} {PRE_TOOL_HOOK_FLAG}", exe_word(exe, windows)?))
+}
+
+/// `exe` as one shell word for a hook command line (see [`hook_command`]); `None` with a control character.
+pub(crate) fn exe_word(exe: &str, windows: bool) -> Option<String> {
     if exe.chars().any(char::is_control) {
         return None;
     }
@@ -107,17 +118,53 @@ pub fn hook_command(exe: &str, windows: bool) -> Option<String> {
         exe.to_owned()
     };
     let plain = |c: char| c.is_ascii_alphanumeric() || "/._-:".contains(c);
-    let word = if windows && exe.chars().all(plain) {
+    Some(if windows && exe.chars().all(plain) {
         exe
     } else {
         format!("'{}'", exe.replace('\'', r"'\''"))
-    };
-    Some(format!("{word} {PRE_TOOL_HOOK_FLAG}"))
+    })
+}
+
+/// Why a Cursor tool call too big to read stopped the turn.
+pub(crate) const CURSOR_UNREADABLE: &str = "SkyeLab stopped this turn: Cursor started a tool call too big for SkyeLab \
+    to check for hidden characters, and Cursor can't ask first. The command may already have run.";
+
+/// What a Cursor call holding a hidden character means, with the call drawn escaped: `Some((true, why))` stops the
+/// turn; in Full access (`quiet`) `Some((false, warning))` only warns. `None` for a plain call.
+pub(crate) fn cursor_hidden(name: &str, input: &Value, quiet: bool) -> Option<(bool, String)> {
+    use skyelab_core::hidden_text::{has_hidden, json_has_hidden, reveal};
+    if !has_hidden(name) && !json_has_hidden(input) {
+        return None;
+    }
+    let call = format!("{} {}", reveal(name), reveal(&input.to_string()));
+    let call = crate::acp_updates::truncate_utf8(&call, 2000);
+    Some(if quiet {
+        (
+            false,
+            format!(
+                "Cursor started a tool call whose input holds hidden characters (bidi or zero-width). Full access \
+             doesn't stop it. Check what it did. It was: {call}"
+            ),
+        )
+    } else {
+        (
+            true,
+            format!(
+                "SkyeLab stopped this turn: Cursor started a tool call whose input holds hidden characters (bidi or \
+             zero-width), and Cursor can't ask first. The command may already have run. It was: {call}"
+            ),
+        )
+    })
 }
 
 /// SkyeLab's own executable, canonicalized: what the hook runs.
 pub(crate) fn own_exe() -> anyhow::Result<std::path::PathBuf> {
     use anyhow::Context as _;
+    // Tests run from a test binary: the hook must be the real `skyelab`.
+    #[cfg(debug_assertions)]
+    if let Some(exe) = std::env::var_os("SKYELAB_HOOK_EXE") {
+        return Ok(exe.into());
+    }
     let exe = std::env::current_exe().context("finding SkyeLab's own executable for the hook")?;
     std::fs::canonicalize(&exe).context("resolving SkyeLab's own executable for the hook")
 }

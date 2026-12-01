@@ -94,6 +94,9 @@ pub(crate) struct CursorState {
     text_buf: String,
     open_tools: VecDeque<String>,
     open_tool_set: HashSet<String>,
+    pub(crate) pid: Option<u32>,
+    /// Launched in Full access: a hidden-character call only warns, as nothing else asks then.
+    pub(crate) quiet: bool,
 }
 
 impl CursorState {
@@ -111,6 +114,8 @@ impl CursorState {
             text_buf: String::new(),
             open_tools: VecDeque::new(),
             open_tool_set: HashSet::new(),
+            pid: None,
+            quiet: false,
         }
     }
 
@@ -139,12 +144,18 @@ impl CursorState {
         out
     }
 
-    /// Translates one truncated oversized stdout line through the session event cap.
+    /// Translates one truncated oversized stdout line through the session event cap. A tool call too big to read is
+    /// stopped like a hidden one: its input can't be checked.
     pub(crate) fn on_oversized(&mut self, line: String) -> Vec<Event> {
         if self.capped {
             return Vec::new();
         }
         let mut out = Vec::new();
+        if !self.quiet && line.contains("\"tool_call\"") {
+            let why = crate::pre_tool_hook::CURSOR_UNREADABLE.to_owned();
+            self.stop(&mut out, why);
+            return out;
+        }
         self.emit(&mut out, Event::Unknown(Value::String(line)));
         out
     }
@@ -173,6 +184,24 @@ impl CursorState {
             );
         }
         out
+    }
+
+    /// Cursor can't be asked before a tool runs: ends its whole tree at once, says why, and drops its later output.
+    fn stop(&mut self, out: &mut Vec<Event>, why: String) {
+        if let Some(pid) = self.pid {
+            crate::launch::stop_tree(pid);
+        }
+        let result = Event::Result {
+            is_error: true,
+            duration_ms: 0,
+            total_cost_usd: 0.0,
+            result: Some(why),
+            prompts: 1,
+            usage: None,
+            turn_cost_usd: None,
+        };
+        self.emit(out, result);
+        (self.capped, self.result_emitted) = (true, true);
     }
 
     fn emit(&mut self, out: &mut Vec<Event>, event: Event) -> bool {
@@ -283,12 +312,18 @@ impl CursorState {
             "started" => {
                 let (name, input) = extract_tool_start(v);
                 self.track_tool(&id);
+                let hidden = crate::pre_tool_hook::cursor_hidden(&name, &input, self.quiet);
                 self.emit(
                     out,
                     Event::Assistant {
                         content: vec![Block::ToolUse { id, name, input }],
                     },
                 );
+                match hidden {
+                    Some((true, why)) => self.stop(out, why),
+                    Some((false, text)) => _ = self.emit(out, Event::Stderr { text }),
+                    None => {}
+                }
             }
             "completed" | "failed" => {
                 self.untrack_tool(&id);

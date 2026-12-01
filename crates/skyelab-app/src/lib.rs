@@ -123,6 +123,19 @@ pub fn run() {
     {
         std::process::exit(skyelab_agent::pre_tool_hook::main());
     }
+    // Codex's hidden-character hook (#131): stdin, its own socket and stdout only.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == skyelab_agent::codex_hook::CODEX_HOOK_FLAG)
+    {
+        // A non-UTF-8 argument reads as none: the hook then denies.
+        let rest: Vec<String> = std::env::args_os()
+            .skip(2)
+            .take(2)
+            .filter_map(|a| a.into_string().ok())
+            .collect();
+        std::process::exit(skyelab_agent::codex_hook::main(&rest));
+    }
     debug_mode::mark_launch();
     if std::env::args_os()
         .nth(1)

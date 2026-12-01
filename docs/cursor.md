@@ -78,6 +78,11 @@ or use per-account API configuration inside each `CURSOR_CONFIG_DIR` if Cursor s
 
 ## Known limits
 
+- **Hidden characters (#131)**: Cursor can't be asked before a tool runs. When a `tool_call` starts whose input holds a
+  hidden bidi, zero-width or tag character, SkyeLab kills the process tree at once (outside Full access), drops the
+  rest of the turn's output and ends it with an error that shows the call escaped and says it may already have run.
+  A tool-call line too big to read is stopped the same way. In Full access the call only gets a warning row.
+
 - **One process per turn**: `cursor-agent -p` exits after each turn. Mid-turn steering and interactive per-tool
   permission prompts are not available on Cursor threads; queued prompts automatically resume on the next turn.
 - **Attachments**: Cursor threads accept UTF-8 text attachments (inlined on stdin) and refuse images and PDFs.
