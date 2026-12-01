@@ -646,3 +646,5 @@ mod details_card_reset_test;
 mod details_branch_checked_out_test;
 #[cfg(test)]
 mod details_title_ellipsis_test;
+#[cfg(all(test, unix))]
+mod branch_picker_create_only_test;
