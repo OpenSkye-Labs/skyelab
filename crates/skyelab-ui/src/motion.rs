@@ -76,12 +76,25 @@ pub fn appear_since(
     since: Option<std::time::Instant>,
     id: impl Into<gpui::ElementId>,
 ) -> gpui::AnyElement {
+    appear_while(
+        row,
+        since.is_some_and(|at| at.elapsed() < FADE_FAST * 3),
+        id,
+    )
+}
+
+/// [`appear_row`] while `fading`, else the row under the same id. The row's element ids stay the same when the fade
+/// ends, so a press under way (GPUI keeps it in the button's element state) still clicks on release.
+pub fn appear_while(
+    row: gpui::AnyElement,
+    fading: bool,
+    id: impl Into<gpui::ElementId>,
+) -> gpui::AnyElement {
     use gpui::{InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _};
-    match since {
-        Some(at) if at.elapsed() < FADE_FAST * 3 => appear_row(row, id),
-        // Under the fade's id, so the row's element ids stay the same when the fade ends: a press under way (GPUI keeps
-        // it in the button's element state) still clicks on release.
-        _ => gpui::div().id(id).relative().child(row).into_any_element(),
+    if fading {
+        appear_row(row, id)
+    } else {
+        gpui::div().id(id).relative().child(row).into_any_element()
     }
 }
 

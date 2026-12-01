@@ -190,19 +190,16 @@ impl FileTreePanel {
                     )
                 })
                 .into_any_element();
-                // Rows a folder's opening added settle in (Reduce Motion: GPUI draws the end state).
-                match since {
-                    Some(at) if now.saturating_duration_since(at) < ui::motion::FADE_FAST * 3 => {
-                        let key = at.saturating_duration_since(self.born).as_nanos();
-                        ui::motion::appear_row(
-                            el,
-                            gpui::ElementId::Name(
-                                format!("file-tree-appear-{}-{key}", row.path).into(),
-                            ),
-                        )
-                    }
-                    _ => el,
-                }
+                // Rows a folder's opening added settle in (Reduce Motion: GPUI draws the end state). The id is the
+                // row's, so a reopened folder's rows (undrawn while it was closed) fade again.
+                let fading = since.is_some_and(|at| {
+                    now.saturating_duration_since(at) < ui::motion::FADE_FAST * 3
+                });
+                ui::motion::appear_while(
+                    el,
+                    fading,
+                    gpui::ElementId::Name(format!("file-tree-appear-{}", row.path).into()),
+                )
             })
             .collect()
     }

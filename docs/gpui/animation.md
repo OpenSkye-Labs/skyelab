@@ -104,7 +104,10 @@ things that switch, get selected or go away change at once.
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again
-  failed on slow CI (`appear_click_test`). `motion::appear_since` puts the row under `div().id(id)` after the fade.
+  failed on slow CI (`appear_click_test`). `motion::appear_while` (and `appear_since`) puts the row under
+  `div().id(id)` after the fade; the id is the row's own, never one per appearance. Where an extra div would change
+  layout (a split's pane, a sized flex child), draw the entrance as a veil over the element instead
+  (`terminal_split.rs::appear`): a background-colored layer fading out composites like the element fading in.
 - No transform, so a "grow" that must not reflow keeps the final layout and hides the difference: a new terminal pane
   has its final size (the grid resizes once) and four background-colored bars of `relative()` width cover its edges
   and shrink to 0; a new list row (`motion::appear_row`) uses `.relative().top(px(4. * (1. - t)))` + `.opacity(t)` so
