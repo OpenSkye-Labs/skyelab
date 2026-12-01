@@ -39,6 +39,12 @@ Part of [docs/gpui.md](../gpui.md).
   known only after layout, so a glide that reaches the end while a turn runs stays armed for the next line. It is
   gated on `ThreadView::working()` (starting or mid-turn). The fake agent replays a canned turn before it reads the
   first prompt, so that prompt's reply streams with no turn counted: a check of the glide sends a plain turn first.
+- **A dropped pixel top is not a scroll up.** The list's pixel top is the heights above its anchor (row, offset)
+  plus the offset, so it drops when a row above lays out shorter, and GPUI clamps it when the rows at the end get
+  shorter (a final reply laid out short until its background parse lands, a fold). Reading either as "the user
+  scrolled up" stopped the glide with the tail follow paused, short of the end with Scroll to end showing (#154). The
+  glide stops only when the anchor moved, the top went up, and the list ended further from its end
+  (`Glide::step`). `timeline_turn_end_follow_test.rs` runs real turn ends at every frame timing.
 - **Keep the reader through a change above.** GPUI anchors on (row, offset): rows below the anchor never move, but
   when the anchor row itself is one that changes (a fold drawing it empty), everything under it moves. Before such a
   splice, note the last changed row on screen and its distance from the view's top; before the next layout (a
