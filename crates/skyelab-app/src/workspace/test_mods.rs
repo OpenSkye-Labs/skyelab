@@ -530,6 +530,10 @@ mod connect_dialog_test;
 #[cfg(all(test, unix))]
 mod connect_flow_test;
 #[cfg(all(test, unix))]
+mod connect_status_test;
+#[cfg(all(test, unix))]
+mod connected_apps_redraw_test;
+#[cfg(all(test, unix))]
 mod connect_other_window_test;
 #[cfg(test)]
 mod lineage_child_title_test;

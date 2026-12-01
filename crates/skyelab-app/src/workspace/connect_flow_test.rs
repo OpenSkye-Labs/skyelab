@@ -1,6 +1,6 @@
 //! Acceptance (#124): the Connect dialog's account choices stay inside it however long their names; a new client reads
-//! "Not connected yet" until its first call; the approval prompt then takes the Connect dialog's place (one dialog,
-//! not three stacked), and both name the account by its label.
+//! "Not connected yet" until its first call; the Connect dialog then asks itself (one dialog, not three stacked), and
+//! the row names the account by its label.
 
 use super::outside_harness::open;
 use super::outside_ui::open_connect;
@@ -10,13 +10,13 @@ use gpui::{Role, VisualTestContext};
 use skyelab_core::outside_clients::Kind;
 use skyelab_core::{Account, Provider};
 
-fn tree(cx: &mut VisualTestContext) -> Vec<ElementSnapshot> {
+pub(super) fn tree(cx: &mut VisualTestContext) -> Vec<ElementSnapshot> {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     cx.update(|window, _| snapshots(window))
 }
 
-fn press(name: &str, cx: &mut VisualTestContext) {
+pub(super) fn press(name: &str, cx: &mut VisualTestContext) {
     let node = tree(cx)
         .into_iter()
         .find(|s| s.label().is_some_and(|l| l.starts_with(name)) && s.visible() && !s.hidden())
@@ -100,25 +100,12 @@ fn the_connect_flow_fits_waits_and_replaces_itself(cx: &mut gpui::TestAppContext
         made.description()
     );
 
-    // Its first call: the approval prompt replaces the Connect dialog over Settings.
+    // Its first call: the Connect dialog asks itself (connect_status_test), with no second dialog over it.
     o.ws.update_in(cx, |ws, window, cx| ws.outside_hello(&id, "skyelab-cli", window, cx));
     cx.run_until_parked();
     cx.executor().advance_clock(crate::ui::motion::FADE_OUT * 2);
     cx.run_until_parked();
-    assert_eq!(
-        dialogs(cx),
-        [format!("Allow {} to use SkyeLab?", Kind::Cli.label())],
-        "STACKED: the prompt must replace the Connect dialog"
-    );
-    let ask = tree(cx)
-        .into_iter()
-        .find(|s| s.path().last() == Some(&"outside-ask-text".into()))
-        .expect("the prompt's text");
-    assert!(
-        ask.label().is_some_and(|l| l.contains("bound to Beta workspace with a long name,")),
-        "PROMPT_LABEL: {:?}",
-        ask.label()
-    );
+    assert_eq!(dialogs(cx), ["Use SkyeLab in another app"], "STACKED: one dialog, not two");
     assert!(
         row(cx).description().is_some_and(|d| d.starts_with("Waiting")),
         "WAITING after the call: {:?}",

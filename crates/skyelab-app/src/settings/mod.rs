@@ -213,6 +213,16 @@ impl Settings {
                 }
             }),
             cx.observe_global::<crate::keymap::Keymap>(Self::refresh_keys),
+            // Connected apps follows its clients (a first call, Allow, a new one): a redraw, as for the login above.
+            cx.observe_global::<crate::workspace::outside_mcp::OutsidePrompt>(|_, cx| {
+                cx.refresh_windows()
+            }),
+            cx.observe_global::<crate::workspace::outside_ui::OutsideError>(|_, cx| {
+                cx.refresh_windows()
+            }),
+            cx.observe_global::<crate::workspace::outside_ui::JustConnected>(|_, cx| {
+                cx.refresh_windows()
+            }),
             // The modal has no focus trap of its own: anything that takes the focus away (F6, the palette, a new
             // terminal) closes it, so nothing opens hidden under it. Not the window going inactive (another app,
             // the folder picker): GPUI reports that as a focus-out too.
@@ -402,47 +412,6 @@ impl Settings {
     }
 }
 
-fn stale_bindings(config: &AccountsConfig) -> Vec<(PathBuf, Option<PathBuf>)> {
-    config
-        .bindings
-        .iter()
-        .filter(|b| b.is_stale())
-        .map(|b| (b.path.clone(), b.current_root()))
-        .collect()
-}
-
-fn account_ids(config: &AccountsConfig) -> Vec<AccountChoice> {
-    let name = |a: &skyelab_core::Account| {
-        if a.label.is_empty() {
-            a.id.clone()
-        } else {
-            a.label.clone()
-        }
-    };
-    config
-        .accounts
-        .iter()
-        .map(|a| {
-            // Two accounts with one label would read the same: the id tells them apart.
-            let shared = config
-                .accounts
-                .iter()
-                .filter(|b| name(b) == name(a))
-                .count()
-                > 1;
-            AccountChoice {
-                id: a.id.clone().into(),
-                label: if shared {
-                    format!("{} ({})", name(a), a.id)
-                } else {
-                    name(a)
-                }
-                .into(),
-            }
-        })
-        .collect()
-}
-
 impl EventEmitter<SettingsEvent> for Settings {}
 
 impl Focusable for Settings {
@@ -463,6 +432,8 @@ use bindings::BindTested;
 #[cfg(all(test, unix))]
 use bindings::ReconfirmBinding;
 pub use bindings::RemoveBinding;
+mod choices;
+use choices::{account_ids, stale_bindings};
 mod codex_models;
 mod connected_apps;
 pub(crate) use codex_models::KnownCodexModels;

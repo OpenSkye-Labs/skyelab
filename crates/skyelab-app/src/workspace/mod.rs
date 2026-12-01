@@ -27,6 +27,7 @@ mod dock_fit;
 mod floating_stack;
 mod gh_account;
 mod local_shell;
+mod outside_connect;
 mod outside_host;
 pub(crate) mod outside_mcp;
 pub(crate) mod outside_ui;
