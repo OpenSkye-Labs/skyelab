@@ -1,5 +1,5 @@
 //! Onboarding's Import projects step (T3's `projectImport.logic`): folders from the agents' own session history,
-//! grouped by repository, and which account each defaults to. None is preselected (#141).
+//! grouped by repository, and which account each defaults to.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -204,7 +204,7 @@ impl Onboarding {
                 .as_ref()
                 .is_some_and(|id| config.accounts.iter().any(|a| &a.id == id))
             {
-                r.checked = false;
+                (r.checked, r.account) = (false, None);
             }
         }
         if opened {

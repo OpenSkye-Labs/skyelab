@@ -161,9 +161,10 @@ fn a_big_import_stays_off_the_ui_thread(cx: &mut TestAppContext) {
     view.update(cx, |v, cx| v.pick(1, "acme", cx)); // a picker change plans again
     cx.run_until_parked();
     view.update(cx, |v, cx| {
-        v.toggle(1, cx); // only the 3,000 go in
+        v.toggle(1, cx);
         v.toggle(0, cx);
     });
+    view.read_with(cx, |v, _| assert_eq!(v.checked, vec![true, false], "only the 3,000 go in"));
     let text = super::import_t3_rig::import(&view, cx);
     view.read_with(cx, |v, _| {
         assert_eq!(v.last_progress, (3000, 3000));

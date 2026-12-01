@@ -1,7 +1,7 @@
 //! Onboarding's Import projects step (T3's project import): the folders each added account's agents ran in, read
-//! from that account's own dir only, grouped by repository. Nothing is ticked until the user chooses. Every row shows
-//! the account it will be bound to: the one whose history has the most sessions there (none for a temp, home, root
-//! or parent folder), changeable, or the binding it already has.
+//! from that account's own dir only, grouped by repository. Every row shows the account it will be bound to: the
+//! one whose history has the most sessions there (unless [`skyelab_core::SuggestionGuard`] blocks the folder),
+//! changeable, or the binding it already has.
 
 use super::render::home_relative;
 use super::{Onboarding, OnboardingEvent};
@@ -18,10 +18,17 @@ use std::path::PathBuf;
 pub(crate) struct Row {
     pub cand: Candidate,
     pub checked: bool,
-    /// The account it will run on; `None` until the user picks one.
+    /// The account it will run on.
     pub account: Option<String>,
     /// Already bound (here or by a parent folder): its account can't change from here.
     pub locked: bool,
+}
+
+impl Row {
+    /// A row with no account waits for a pick, which ticks it.
+    fn tickable(&self) -> bool {
+        self.locked || self.account.is_some()
+    }
 }
 
 #[derive(Default)]
@@ -102,7 +109,6 @@ impl Onboarding {
             let (found, t3_found) = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.import.t3_found = t3_found;
-                // Nothing is ticked until the user chooses; a risky folder gets no account by itself (#141).
                 this.import.rows = found
                     .into_iter()
                     .map(|(cand, blocked)| {
@@ -129,7 +135,7 @@ impl Onboarding {
             .rows
             .iter()
             .filter(|r| r.checked)
-            .filter(|r| r.locked || r.account.is_some())
+            .filter(|r| r.tickable())
             .map(|r| (r.cand.path.clone(), r.account.clone().filter(|_| !r.locked)))
             .collect()
     }
@@ -143,12 +149,11 @@ impl Onboarding {
     }
 
     pub(crate) fn toggle_row(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
-        // A row with no account waits for a pick, which ticks it.
         if let Some(r) = self
             .import
             .rows
             .iter_mut()
-            .find(|r| r.cand.path == path && (r.locked || r.account.is_some()))
+            .find(|r| r.cand.path == path && r.tickable())
         {
             r.checked = !r.checked;
             cx.notify();

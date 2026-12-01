@@ -25,7 +25,7 @@ pub(super) struct T3Paths {
     pub home: PathBuf,
     pub state: PathBuf,
     pub scratch: PathBuf,
-    /// Folders no suggestion may point into: [`skyelab_core::temp_roots`] here, none in tests (their home is a temp dir).
+    /// Folders no suggestion may point into.
     pub temp: Vec<PathBuf>,
 }
 

@@ -27,8 +27,8 @@ fn back_from_done_keeps_import_groups_in_step_with_rows(cx: &mut TestAppContext)
     repo(&a);
     repo(&b);
     let mine = rig.home.join(".claude");
-    sessions(&mine, &a, 3); // ticked below
-    sessions(&mine, &b, 1); // not ticked
+    sessions(&mine, &a, 3);
+    sessions(&mine, &b, 1);
     rig.add("claude", cx);
     cx.run_until_parked();
     rig.setup.update(cx, |o, cx| o.go(Step::Import, cx));

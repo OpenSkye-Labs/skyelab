@@ -1,4 +1,4 @@
-//! Acceptance: Import projects reads only the added accounts' own history. Nothing is ticked by itself (#141); one in
+//! Acceptance: Import projects reads only the added accounts' own history. Nothing is ticked by itself; one in
 //! two histories defaults to the account with more sessions; a folder already bound keeps its account; Import binds
 //! each ticked folder to its shown account and adds it.
 

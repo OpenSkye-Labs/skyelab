@@ -59,7 +59,6 @@ impl T3Import {
         plans: Vec<ProjectPlan>,
         exists: Vec<bool>,
     ) -> Self {
-        // Nothing is ticked until the user chooses (#141).
         let checked = vec![false; plans.len()];
         Self {
             ws,
@@ -108,7 +107,8 @@ impl T3Import {
         }
     }
 
-    /// Picks `account` for row `ix` (not for a folder already bound) and ticks it, then plans again off the UI thread.
+    /// Picks `account` for row `ix` (not for a folder already bound) and ticks it if its folder exists, then plans
+    /// again off the UI thread.
     pub(in crate::workspace) fn pick(&mut self, ix: usize, account: &str, cx: &mut Context<Self>) {
         let Some(plan) = self.plans.get(ix).filter(|p| !p.locked) else {
             return;
@@ -270,14 +270,15 @@ impl T3Import {
             meta.push("folder not found".into());
         }
         if !plan.locked {
-            meta.push(match plan.suggested {
-                Some(_) => format!(
+            match (&plan.suggested, &plan.account) {
+                (Some(s), Some(a)) if s == a => meta.push(format!(
                     "Suggested: {} of {} threads ran under it",
                     plan.ran_suggested,
                     project.threads.len()
-                ),
-                None => "No suggestion; pick an account".to_owned(),
-            });
+                )),
+                (None, None) => meta.push("No suggestion; pick an account".to_owned()),
+                _ => {}
+            }
         }
         let scripts = project
             .scripts
@@ -339,7 +340,6 @@ impl T3Import {
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(name),
                             )
-                            // The path wraps on its own line so the counts after it are never cut off.
                             .child(
                                 div()
                                     .text_size(ui::META)

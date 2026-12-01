@@ -1,4 +1,4 @@
-//! Acceptance (#141): the T3 preview starts with nothing ticked; a pick ticks only its own row; a folder with no
+//! Acceptance: the T3 preview starts with nothing ticked; a pick ticks only its own row; a folder with no
 //! suggestion says so and can't be imported until an account is picked; a suggestion says why.
 
 use super::import_t3::view::T3Import;

@@ -1,4 +1,4 @@
-//! Which folders an import may never suggest an account for (#141): temp and system folders, home, roots, and any
+//! Which folders an import may never suggest an account for: temp and system folders, home, roots, and any
 //! folder above another listed folder or above home.
 
 use super::{SuggestionGuard, temp_roots};

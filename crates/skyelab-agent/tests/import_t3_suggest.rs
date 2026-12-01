@@ -1,4 +1,4 @@
-//! Which T3 folders get a suggested account (#141): never a temp folder, a parent of another listed folder, or an
+//! Which T3 folders get a suggested account: never a temp folder, a parent of another listed folder, or an
 //! account that isn't the instance's own provider; a bound folder keeps its binding whatever is picked.
 
 #[path = "common/t3_fixture.rs"]

@@ -1,4 +1,4 @@
-//! Acceptance (#141, criterion 9): onboarding's Import projects step ticks nothing by itself; a folder above another
+//! Acceptance: onboarding's Import projects step ticks nothing by itself; a folder above another
 //! listed folder gets no account, can't be ticked until one is picked, and a pick ticks it.
 
 use super::onboarding::Step;
