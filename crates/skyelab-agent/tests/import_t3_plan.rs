@@ -183,7 +183,7 @@ fn suggests_the_account_whose_config_dir_ran_the_threads() {
         .add_binding(Binding::new(delta.clone(), "personal".into()))
         .expect("bind delta");
 
-    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new());
+    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new(), &[]);
     let of = |root: &Path| plan.iter().find(|p| p.root == root).expect("planned");
 
     assert_eq!(of(&alpha).suggested.as_deref(), Some("work"));
@@ -285,7 +285,7 @@ fn a_thread_resumes_only_on_its_own_account_with_its_session_file() {
         (codex_dir.clone(), "cx".to_owned()),
     ]);
 
-    let plan = t3::plan(&snap, &r.config(), &r.home, &picks);
+    let plan = t3::plan(&snap, &r.config(), &r.home, &picks, &[]);
     let thread = |id: &str| {
         let (pi, ti) = snap
             .projects
@@ -346,7 +346,7 @@ fn an_unpicked_unsuggested_folder_resumes_nothing() {
     fx::claude_session(&r.home.join(".claude"), &beta, SESSION);
     let snap = t3::read(&r.state, &r.home.join("scratch")).expect("read");
 
-    let plan = t3::plan(&snap, &r.config(), &r.home, &HashMap::new());
+    let plan = t3::plan(&snap, &r.config(), &r.home, &HashMap::new(), &[]);
     assert_eq!(plan[0].account, None);
     assert!(matches!(plan[0].threads[0], ThreadPlan::ReadOnly { .. }));
 }

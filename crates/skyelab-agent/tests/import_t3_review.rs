@@ -66,7 +66,7 @@ impl Rig {
         };
         let snap = self.read().expect("read");
         let picks = HashMap::from([(self.alpha.clone(), "work".to_owned())]);
-        t3::plan(&snap, &config, &self.home, &picks)
+        t3::plan(&snap, &config, &self.home, &picks, &[])
     }
 }
 
@@ -93,7 +93,7 @@ fn a_tilde_or_padded_home_path_finds_its_account() {
         accounts: vec![account("work", Provider::Claude, &r.work)],
         bindings: Vec::new(),
     };
-    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new());
+    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new(), &[]);
     assert_eq!(plan[0].suggested.as_deref(), Some("work"));
 }
 
@@ -122,7 +122,7 @@ fn an_instance_whose_env_sets_its_dir_matches_no_account() {
         accounts: vec![account("default", Provider::Claude, &default)],
         bindings: Vec::new(),
     };
-    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new());
+    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new(), &[]);
     assert_eq!(plan[0].suggested, None, "not the ~/.claude account");
 }
 
@@ -164,7 +164,7 @@ fn a_project_at_the_home_folder_is_never_suggested() {
         accounts: vec![account("work", Provider::Claude, &r.work)],
         bindings: Vec::new(),
     };
-    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new());
+    let plan = t3::plan(&snap, &config, &r.home, &HashMap::new(), &[]);
     let home = plan.iter().find(|p| p.root == r.home).expect("home row");
     assert_eq!(home.suggested, None);
     assert_eq!(home.account, None, "so it isn't ticked for import");

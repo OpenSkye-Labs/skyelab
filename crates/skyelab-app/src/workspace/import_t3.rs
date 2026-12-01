@@ -25,6 +25,8 @@ pub(super) struct T3Paths {
     pub home: PathBuf,
     pub state: PathBuf,
     pub scratch: PathBuf,
+    /// Folders no suggestion may point into.
+    pub temp: Vec<PathBuf>,
 }
 
 impl T3Paths {
@@ -35,6 +37,7 @@ impl T3Paths {
         Some(Self {
             state: t3::state_dir(&home, t3_home.as_deref()),
             scratch: scratch_dir()?,
+            temp: skyelab_core::temp_roots(),
             home,
         })
     }
@@ -62,7 +65,7 @@ pub(super) fn read_and_plan(
     config: &skyelab_core::AccountsConfig,
 ) -> Result<(Snapshot, Vec<t3::ProjectPlan>, Vec<bool>)> {
     let snap = t3::read(&paths.state, &paths.scratch)?;
-    let plans = t3::plan(&snap, config, &paths.home, &Default::default());
+    let plans = t3::plan(&snap, config, &paths.home, &Default::default(), &paths.temp);
     let exists = snap.projects.iter().map(|p| p.root.is_dir()).collect();
     Ok((snap, plans, exists))
 }

@@ -16,15 +16,6 @@ fn c(path: &str, threads: usize, ago_days: i64, git: bool, repo: Option<&str>) -
 }
 
 #[test]
-fn recent_is_a_repo_with_three_threads_this_month() {
-    assert!(c("/r", 3, 2, true, None).recent(NOW));
-    assert!(!c("/r", 2, 2, true, None).recent(NOW), "too few threads");
-    assert!(!c("/r", 5, 31, true, None).recent(NOW), "too old");
-    assert!(!c("/r", 5, 2, false, None).recent(NOW), "not a repo");
-    assert!(!c("/r", 5, -2, true, None).recent(NOW), "in the future");
-}
-
-#[test]
 fn groups_by_repository_newest_first_and_plain_folders_last() {
     let all = [
         c("/a", 1, 9, true, Some("acme/api")),

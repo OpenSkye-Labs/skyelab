@@ -25,6 +25,7 @@ fn an_imported_thread_resumes_on_its_bound_account(cx: &mut TestAppContext) {
         assert!(p.locked, "the rig's folder is already bound");
         assert_eq!((p.account.as_deref(), p.read_only()), (Some("acme"), 0));
     });
+    view.update(cx, |v, cx| v.toggle(0, cx));
     import(&view, cx);
     cx.update(crate::ui::close_dialog);
     let row = {

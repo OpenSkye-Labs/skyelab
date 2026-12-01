@@ -24,6 +24,8 @@ pub struct ProjectPlan {
     pub root: PathBuf,
     /// The account whose config dir ran most of its threads; `None` when none did, or two tie.
     pub suggested: Option<String>,
+    /// How many of its threads ran under `suggested`.
+    pub ran_suggested: usize,
     /// The account it will be bound to: its binding, else the user's pick, else the suggestion.
     pub account: Option<String>,
     /// Already bound (here or by a parent folder): the import can't change it.
@@ -85,13 +87,17 @@ fn account_of<'a>(
 }
 
 /// Decides each folder's account and each thread's fate. Reads the disk (session files, real paths): run it off the UI
-/// thread. `picks` are the user's account choices by folder; a folder that is already bound ignores them.
+/// thread. `picks` are the user's account choices by folder; a folder that is already bound ignores them. No folder
+/// inside `temp` ([`skyelab_core::temp_roots`]) gets a suggestion.
 pub fn plan(
     snap: &Snapshot,
     config: &AccountsConfig,
     home: &Path,
     picks: &HashMap<PathBuf, String>,
+    temp: &[PathBuf],
 ) -> Vec<ProjectPlan> {
+    let roots: Vec<PathBuf> = snap.projects.iter().map(|p| p.root.clone()).collect();
+    let guard = skyelab_core::SuggestionGuard::new(home, &roots, temp);
     let mut dirs: HashMap<PathBuf, Vec<&Account>> = HashMap::new();
     for a in &config.accounts {
         dirs.entry(real(&a.config_dir)).or_default().push(a);
@@ -112,12 +118,11 @@ pub fn plan(
                     account_of(&dirs, inst)
                 })
                 .collect();
-            // The home folder (or one above it) bound to one account would run every unbound folder there on it.
-            let broad = {
-                let (root, home) = (real(&p.root), real(home));
-                root == home || home.starts_with(&root)
-            };
-            let suggested = suggest(&ran).filter(|_| !broad);
+            let suggested = suggest(&ran).filter(|_| !guard.blocks(&p.root));
+            let ran_suggested = ran
+                .iter()
+                .filter(|a| a.is_some_and(|a| Some(&a.id) == suggested.as_ref()))
+                .count();
             let bound = config.resolve(&p.root);
             let (account, locked) = match bound {
                 Some(a) => (Some(a.id.clone()), true),
@@ -184,6 +189,7 @@ pub fn plan(
             ProjectPlan {
                 root: p.root.clone(),
                 suggested,
+                ran_suggested,
                 account,
                 locked,
                 threads,

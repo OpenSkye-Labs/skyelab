@@ -59,7 +59,7 @@ fn nothing_is_bound_without_a_pick_and_nothing_is_hidden(cx: &mut TestAppContext
     view.read_with(cx, |v, _| {
         assert_eq!(v.plans[0].account.as_deref(), Some("acme"));
         assert_eq!(v.plans[1].account, None, "no default account");
-        assert_eq!(v.checked, vec![true, false, false]);
+        assert_eq!(v.checked, vec![false, false, false], "nothing ticked by itself");
         assert_eq!(v.exists, vec![true, true, false]);
     });
     let rows = cx.update(|window, _| snapshots(window));
@@ -70,6 +70,7 @@ fn nothing_is_bound_without_a_pick_and_nothing_is_hidden(cx: &mut TestAppContext
     let about = alpha_row.description().unwrap_or_default();
     assert!(about.contains("Setup: make deps (runs in each new worktree)"), "{about}");
 
+    view.update(cx, |v, cx| v.toggle(0, cx));
     view.update(cx, |v, cx| v.toggle(2, cx));
     view.read_with(cx, |v, _| assert!(!v.checked[2], "a missing folder can't be ticked"));
     view.update(cx, |v, cx| v.toggle(1, cx));
@@ -108,6 +109,7 @@ fn a_binding_changed_after_the_preview_keeps_that_folder_out(cx: &mut TestAppCon
     let alpha = t.home.join("alpha");
     let view = open_dialog(&rig, &t, cx);
     cx.run_until_parked();
+    view.update(cx, |v, cx| v.toggle(0, cx));
 
     // Meanwhile accounts.toml binds alpha to another account.
     let mut config = AccountsConfig::load(&rig.f.accounts_path).expect("load");
@@ -158,7 +160,11 @@ fn a_big_import_stays_off_the_ui_thread(cx: &mut TestAppContext) {
     let view = open_dialog(&rig, &t, cx);
     view.update(cx, |v, cx| v.pick(1, "acme", cx)); // a picker change plans again
     cx.run_until_parked();
-    view.update(cx, |v, cx| v.toggle(1, cx)); // only the 3,000 go in
+    view.update(cx, |v, cx| {
+        v.toggle(1, cx);
+        v.toggle(0, cx);
+    });
+    view.read_with(cx, |v, _| assert_eq!(v.checked, vec![true, false], "only the 3,000 go in"));
     let text = super::import_t3_rig::import(&view, cx);
     view.read_with(cx, |v, _| {
         assert_eq!(v.last_progress, (3000, 3000));

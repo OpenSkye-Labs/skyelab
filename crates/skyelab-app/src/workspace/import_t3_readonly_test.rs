@@ -28,6 +28,7 @@ fn a_history_only_thread_is_never_continued(cx: &mut TestAppContext) {
     fx::claude_session(&other, &f.project_dir, id);
 
     let view = open_dialog(&rig, &t, cx);
+    view.update(cx, |v, cx| v.toggle(0, cx));
     import(&view, cx);
     cx.update(crate::ui::close_dialog);
     let count = || f.store.lock().expect("lock").list_threads(rig.project).expect("threads").len();

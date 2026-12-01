@@ -186,6 +186,8 @@ mod import_t3_readonly_test;
 mod import_t3_dialog_test;
 #[cfg(all(test, unix))]
 mod import_t3_review_test;
+#[cfg(all(test, unix))]
+mod import_t3_ticks_test;
 #[cfg(test)]
 mod layout_test;
 #[cfg(test)]
@@ -382,6 +384,8 @@ mod onboarding_steps_test;
 mod onboarding_theme_test;
 #[cfg(all(test, unix))]
 mod onboarding_import_back_test;
+#[cfg(all(test, unix))]
+mod onboarding_ticks_test;
 #[cfg(all(test, unix))]
 mod add_project_overlap_test;
 #[cfg(all(test, unix))]

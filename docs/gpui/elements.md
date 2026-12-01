@@ -197,3 +197,6 @@ See [selection.md](selection.md).
   blends into that faded fill too, so a faded filled button keeps about the contrast it had (a disabled Primary measured
   1.00× its enabled label contrast) and still reads as live. Dim a control by its colors, checked against contrast
   (`ui::button::disabled_colors`, `disabled_look_test`), not by fading it (#57).
+- **Never truncate a line that carries a number the user decides by.** A `.truncate()` meta line of `path · counts`
+  cut the T3 import's read-only count off on long paths (#141). Put the path on its own line without `truncate`
+  (GPUI wraps it, breaking at `/` and `-`) and keep the short counts on the next line.

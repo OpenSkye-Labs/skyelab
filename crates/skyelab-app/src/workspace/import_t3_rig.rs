@@ -39,6 +39,7 @@ pub(super) fn t3(acme_dir: &Path) -> T3 {
         home: home.clone(),
         state,
         scratch: home.join("scratch"),
+        temp: Vec::new(),
     };
     T3 {
         _tmp: tmp,
