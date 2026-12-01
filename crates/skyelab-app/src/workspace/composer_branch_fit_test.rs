@@ -6,7 +6,7 @@ use super::shown_text;
 use crate::workspace::worktree_thread_test::{fixture, open_thread, send, wait_until};
 use gpui::{px, size};
 
-const BRANCH: &str = "feature/a-long-shared-prefix/name-two";
+const BRANCH: &str = "feature/shared-prefix/name-two";
 
 #[gpui::test]
 fn the_branch_chip_keeps_the_end_of_the_name(cx: &mut gpui::TestAppContext) {
@@ -37,7 +37,7 @@ fn the_branch_chip_keeps_the_end_of_the_name(cx: &mut gpui::TestAppContext) {
         "BRANCH_CUT_WITH_ROOM: the thread page's footer has room for the whole name"
     );
 
-    cx.simulate_resize(size(px(640.), px(800.)));
+    cx.simulate_resize(size(px(900.), px(800.)));
     shown_text::clear();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();

@@ -355,14 +355,6 @@ impl ChangesView {
                 .disabled(self.busy)
         };
         let out = self.gh_out.clone();
-        let gh_button = |id: &'static str, label: String| {
-            Button::new(id)
-                .small()
-                .label(label)
-                .flex_shrink_0()
-                .disabled(self.busy || out.is_some())
-                .when(out.is_some(), |b| b.tooltip(super::changes_signin::WHY))
-        };
         // Push and Open PR run under the thread's account (re-checked when they run); say which, up front.
         let thread = self.thread.as_ref().and_then(|t| t.upgrade());
         let account = thread.as_ref().filter(|_| out.is_none());
@@ -410,7 +402,7 @@ impl ChangesView {
                             .on_click(cx.listener(|this, _, window, cx| this.commit(window, cx))),
                     )
                     .child(
-                        gh_button("push", "Push".into())
+                        self.github_button("push", "Push".into())
                             .outline()
                             .on_click(cx.listener(|this, _, window, cx| this.push(window, cx))),
                     ),
@@ -436,11 +428,13 @@ impl ChangesView {
                 ),
                 None if !self.pr_form => v.child(
                     h_flex().justify_end().child(
-                        gh_button("pr-form-open", "Pull request…".into())
+                        self.github_button("pr-form-open", "Pull request…".into())
                             .debug_selector(|| "pr-form-open".into())
                             .ghost()
                             .icon(crate::ui::SkyeIcon::GitPullRequest)
-                            .tooltip("Write a title and description, then open a pull request")
+                            .when(out.is_none(), |b| {
+                                b.tooltip("Write a title and description, then open a pull request")
+                            })
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.pr_form = true;
                                 this.pr_title.update(cx, |i, cx| i.focus(window, cx));
@@ -460,11 +454,15 @@ impl ChangesView {
                                 ),
                             )
                             .children(self.generate_button(Gen::Pr, cx))
-                            .child(div().debug_selector(|| "open-pr".into()).child(
-                                gh_button("open-pr", "Open PR".into()).outline().on_click(
-                                    cx.listener(|this, _, window, cx| this.open_pr(window, cx)),
+                            .child(
+                                div().debug_selector(|| "open-pr".into()).child(
+                                    self.github_button("open-pr", "Open PR".into())
+                                        .outline()
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_pr(window, cx)
+                                        })),
                                 ),
-                            )),
+                            ),
                     )
                     .child(
                         TextField::new(&self.pr_body)

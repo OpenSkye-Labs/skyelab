@@ -240,7 +240,7 @@ impl ThreadView {
             if !out {
                 return action(id, icon, label, a);
             }
-            let why = "Sign in to GitHub first: this folder's account has no GitHub login";
+            let why = super::super::changes_signin::WHY;
             ui::a11y_disabled(
                 row(id, icon, label, theme)
                     .opacity(0.5)

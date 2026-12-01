@@ -5,6 +5,7 @@
 
 use super::thread::{ThreadView, ThreadViewEvent};
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
@@ -136,6 +137,7 @@ impl BranchPicker {
 
     /// Opens the list with the search focused, so typing narrows it (or names a new branch) at once.
     pub fn open_focused(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.anchored = None;
         self.set_open(true, cx);
         let search = self.query.read(cx).focus_handle(cx);
         let back = window.focused(cx).filter(|h| *h != search).or_else(|| {
@@ -346,6 +348,10 @@ impl Render for BranchPicker {
                 .child(text)
         };
         let list = v_flex()
+            .id("branch-list")
+            .max_h(px(320.))
+            .overflow_y_scroll()
+            .a11y_scroll_area()
             .gap_0p5()
             .children(rows.into_iter().enumerate().map(|(i, name)| {
                 let selected = chosen.as_ref() == Some(&name);

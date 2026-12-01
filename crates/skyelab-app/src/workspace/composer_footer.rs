@@ -121,7 +121,8 @@ impl ThreadView {
     pub(in crate::workspace) fn render_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         // Before the first send only: once sent the thread is starting, and its row lands later (async), so the
         // footer must not keep these until then (it would change size under the timeline mid-click).
-        let picks = self.thread.is_none() && !self.starting && !self.is_side_chat();
+        let side = self.is_side_chat();
+        let picks = self.thread.is_none() && !self.starting && !side;
         let checkout_menu = picks.then(|| self.render_checkout_menu(cx));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
@@ -184,8 +185,7 @@ impl ThreadView {
             .gap_x_2()
             .text_size(ui::META)
             .text_color(fg)
-            // One row, as T3's (#142): where it runs, its items truncating (#69, #83), then the git state. A side
-            // chat leaves the git state out: it is its thread's, shown in the thread's own footer beside it.
+            // A side chat leaves out the changes and the branch: they are its thread's, shown in that footer.
             .children(footer.machine.clone().map(|m| {
                 // The chip keeps a letter or two of the name (#83).
                 tag(
@@ -214,98 +214,93 @@ impl ThreadView {
                 .flex_shrink_0(),
             )
             .child(divider(1))
-            .child(tag(2, checkout).flex_shrink(100.))
-            .when(!self.is_side_chat(), |footer_row| {
-                footer_row.child(
-                    h_flex()
-                        .debug_selector(move || format!("footer-item-3-{view}"))
-                        .ml_auto()
-                        .min_w_0()
-                        // Next to nothing: it shrinks once where it runs is down to its minimum.
-                        .flex_shrink(0.001)
-                        .gap_x_2()
-                        .children(self.context_meter().map(|m| {
-                            let color = super::thread::context_meter::meter_color(&m, theme);
-                            let tip = m.tooltip();
-                            h_flex()
-                                .id("footer-context")
-                                .debug_selector(|| "footer-context".into())
-                                .flex_shrink_0()
-                                .gap_1()
-                                .text_color(color)
-                                .child(m.text())
-                                .when(m.near_full(), |el| el.child("· /compact"))
-                                .tooltip(move |window, cx| {
-                                    crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+            // Only the room left over: it never makes the branch give way.
+            .child(tag(2, checkout).flex_basis(px(0.)).flex_grow(1.))
+            .child(
+                h_flex()
+                    .debug_selector(move || format!("footer-item-3-{view}"))
+                    .ml_auto()
+                    .min_w_0()
+                    .gap_x_2()
+                    .children(self.context_meter().map(|m| {
+                        let color = super::thread::context_meter::meter_color(&m, theme);
+                        let tip = m.tooltip();
+                        h_flex()
+                            .id("footer-context")
+                            .debug_selector(|| "footer-context".into())
+                            .flex_shrink_0()
+                            .gap_1()
+                            .text_color(color)
+                            .child(m.text())
+                            .when(m.near_full(), |el| el.child("· /compact"))
+                            .tooltip(move |window, cx| {
+                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
+                    }))
+                    .children(footer.changes.filter(|_| !side).map(|n| {
+                        let shown = if n == 0 {
+                            "No changes".to_owned()
+                        } else {
+                            format!("{n} changed")
+                        };
+                        Button::new("footer-changes")
+                            .ghost()
+                            .xsmall()
+                            .icon(Icon::new(SkyeIcon::FileDiff))
+                            .accessibility_label(format!("Open Changes ({shown})"))
+                            .label(shown)
+                            .tooltip("Open Changes")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_changes(&OpenChanges, window, cx)
+                            }))
+                    }))
+                    .children(footer.branch.clone().filter(|_| picks).map(|b| {
+                        // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
+                        let (open, shown) =
+                            (self.branch_picker.clone(), self.branch_picker.clone());
+                        Button::new("footer-branch-pick")
+                            .ghost()
+                            .xsmall()
+                            .icon(Icon::new(SkyeIcon::GitBranch))
+                            .label(b.clone())
+                            .dropdown_caret(true)
+                            .accessibility_label(format!("Branch: {b}"))
+                            .tooltip("Switch or create a branch")
+                            .disabled(self.read_only)
+                            .min_w_0()
+                            .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
+                            .on_open_change(move |is_open, window, cx| {
+                                open.update(cx, |p, cx| match is_open {
+                                    true => p.open_anchored(window, cx),
+                                    false => p.popover_closed(cx),
                                 })
-                        }))
-                        .children(footer.changes.map(|n| {
-                            let shown = if n == 0 {
-                                "No changes".to_owned()
-                            } else {
-                                format!("{n} changed")
-                            };
-                            Button::new("footer-changes")
-                                .ghost()
-                                .xsmall()
-                                .icon(Icon::new(SkyeIcon::FileDiff))
-                                .accessibility_label(format!("Open Changes ({shown})"))
-                                .label(shown)
-                                .tooltip("Open Changes")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_changes(&OpenChanges, window, cx)
-                                }))
-                        }))
-                        .children(footer.branch.clone().filter(|_| picks).map(|b| {
-                            // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
-                            let (open, shown) =
-                                (self.branch_picker.clone(), self.branch_picker.clone());
-                            Button::new("footer-branch-pick")
-                                .ghost()
-                                .xsmall()
-                                .icon(Icon::new(SkyeIcon::GitBranch))
-                                .label(b.clone())
-                                .dropdown_caret(true)
-                                .accessibility_label(format!("Branch: {b}"))
-                                .tooltip("Switch or create a branch")
-                                .disabled(self.read_only)
-                                .min_w_0()
-                                .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| {
-                                    shown.clone()
-                                })
-                                .on_open_change(move |is_open, window, cx| {
-                                    open.update(cx, |p, cx| match is_open {
-                                        true => p.open_anchored(window, cx),
-                                        false => p.popover_closed(cx),
-                                    })
-                                })
-                                .into_any_element()
-                        }))
-                        .children(footer.branch.clone().filter(|_| !picks).map(|b| {
-                            let tip = b.clone();
-                            h_flex()
-                                .id("footer-branch")
-                                .tooltip(move |window, cx| {
-                                    crate::ui::Tooltip::new(tip.clone()).build(window, cx)
-                                })
-                                .test_support()
-                                .role(gpui::accesskit::Role::Label)
-                                .aria_label(format!("Branch: {b}"))
-                                .min_w_0()
-                                .gap_1p5()
-                                .child(Icon::new(SkyeIcon::GitBranch).size_3())
-                                .child(
-                                    crate::workspace::shown_text::label(
-                                        format!("footer-branch-{view}"),
-                                        b,
-                                    )
-                                    .min_w_0()
-                                    // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
-                                    .text_ellipsis_start(),
+                            })
+                            .into_any_element()
+                    }))
+                    .children(footer.branch.clone().filter(|_| !picks && !side).map(|b| {
+                        let tip = b.clone();
+                        h_flex()
+                            .id("footer-branch")
+                            .tooltip(move |window, cx| {
+                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                            })
+                            .test_support()
+                            .role(gpui::accesskit::Role::Label)
+                            .aria_label(format!("Branch: {b}"))
+                            .min_w_0()
+                            .gap_1p5()
+                            .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                            .child(
+                                crate::workspace::shown_text::label(
+                                    format!("footer-branch-{view}"),
+                                    b,
                                 )
-                        })),
-                )
-            })
+                                .min_w_0()
+                                // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
+                                .text_ellipsis_start(),
+                            )
+                    })),
+            )
             .into_any_element()
     }
 }

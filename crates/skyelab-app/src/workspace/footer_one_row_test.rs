@@ -22,6 +22,7 @@ fn parts(cx: &mut VisualTestContext, view: gpui::EntityId) -> Vec<Bounds<Pixels>
         .collect()
 }
 
+/// The parts on one row, apart, and none past `right_edge` (the footer's own edge, or the window's for a side chat).
 fn one_row(parts: &[Bounds<Pixels>], right_edge: Pixels) {
     assert!(
         parts.len() >= 4,
@@ -67,11 +68,12 @@ fn a_new_threads_footer_is_one_row_at_the_default_size(cx: &mut gpui::TestAppCon
     });
     cx.run_until_parked();
     let view = thread.entity_id();
-    one_row(&parts(cx, view), px(1940.));
+    let footer = cx.debug_bounds("composer-footer").expect("the footer");
+    one_row(&parts(cx, view), footer.right());
 }
 
-/// A draft's checkout is a menu button, which can't truncate: with a long branch at a narrow window, the machine
-/// name and the branch give way and nothing draws over it.
+/// A draft's checkout and branch are menu buttons: with a long branch in a narrow footer, the machine name and the
+/// checkout ellipsize and nothing draws over another.
 #[gpui::test]
 fn a_drafts_footer_is_one_row_in_a_narrow_window(cx: &mut gpui::TestAppContext) {
     let f = fixture();
@@ -97,7 +99,8 @@ fn a_drafts_footer_is_one_row_in_a_narrow_window(cx: &mut gpui::TestAppContext) 
         thread.read_with(cx, |t, _| t.composer.footer.branch.is_some())
     });
     cx.run_until_parked();
-    one_row(&parts(cx, thread.entity_id()), px(1400.));
+    let footer = cx.debug_bounds("composer-footer").expect("the footer");
+    one_row(&parts(cx, thread.entity_id()), footer.right());
     let checkout = cx.debug_bounds(Box::leak(format!("footer-item-2-{}", thread.entity_id()).into_boxed_str()));
     let menu = cx.debug_bounds("checkout-mode").or_else(|| {
         let s = cx.update(|w, _| crate::ui::test_support::snapshots(w));

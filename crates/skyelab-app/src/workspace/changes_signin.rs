@@ -40,6 +40,17 @@ impl ChangesView {
         }));
     }
 
+    /// A button that needs the account's GitHub login: inert while signed out, saying why.
+    pub(super) fn github_button(&self, id: &'static str, label: String) -> Button {
+        let out = self.gh_out.is_some();
+        Button::new(id)
+            .small()
+            .label(label)
+            .flex_shrink_0()
+            .disabled(self.busy || out)
+            .when(out, |b| b.tooltip(WHY))
+    }
+
     /// The sentence and its Sign in button, in place of "Pushes and opens PRs as".
     pub(super) fn render_signed_out(&self, id: String, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();

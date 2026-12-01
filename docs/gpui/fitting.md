@@ -49,8 +49,12 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   keeps `min_w_0().truncate()` as the last resort. Its hypothetical width is its content, so it wraps before it truncates.
 - **A one-row strip of chips (the composer footer, #142) gives each item its own floor**, directly in the row: two
   nested groups each `min_w_0` let one collapse to 0 under the other, and a group without `min_w_0` takes the
-  min-content of its no-wrap text (the full name) as its floor. Order who gives way with `flex_shrink` weights
-  (100 for what goes first, a tiny weight for what goes last); an item that must keep a letter or two gets `min_w(..)`.
+  min-content of its no-wrap text (the full name) as its floor. An item that must keep a letter or two gets `min_w(..)`.
+- **Shrink weights never make an item "last to give way"**: shrinking is proportional to weight × basis, so the item
+  you protect still loses a few px (a branch lost its first two letters), and a weight under 1 is worse: when the
+  unfrozen items' weights sum below 1, CSS (taffy) removes only that fraction of the overflow, so the row spills. Give
+  the least important slot a zero basis instead (`flex_basis(px(0.)).flex_grow(1.)`, the footer's checkout): it takes
+  only the room left over, so nothing else shrinks while there is room.
 - **A kit `Button` ellipsizes its label only when it can shrink**: give it `.min_w_0()`, and every wrapper between it
   and the row too (the kit popover's trigger host has it). Without that, a menu or popover chip in a shrinking row is
   clipped under its neighbour instead of cut.
