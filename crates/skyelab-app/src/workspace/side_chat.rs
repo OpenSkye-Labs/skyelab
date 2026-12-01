@@ -59,6 +59,9 @@ mod stream_redraw_test;
 #[cfg(test)]
 #[path = "side_chat_test.rs"]
 mod tests;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_turn_line_fit_test.rs"]
+mod turn_line_fit_test;
 
 #[path = "side_chat_copy.rs"]
 mod copy;

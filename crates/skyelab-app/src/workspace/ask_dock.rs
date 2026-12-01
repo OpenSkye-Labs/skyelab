@@ -60,7 +60,8 @@ impl ThreadView {
         Some((step.min(n - 1), n))
     }
 
-    /// The composer's placeholder follows the dock; set only when it changes, so a render never redraws itself.
+    /// The composer's placeholder follows the dock (a side chat's idle one is short); set only when it changes, so a
+    /// render never redraws itself.
     pub(in crate::workspace) fn sync_dock_placeholder(
         &mut self,
         window: &mut Window,
@@ -86,11 +87,11 @@ impl ThreadView {
             self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
         }
         self.focus_new_question(window, cx);
-        if want == self.composer.dock_placeholder {
+        let text = want.unwrap_or(self.idle_placeholder());
+        if Some(text) == self.composer.dock_placeholder {
             return;
         }
-        self.composer.dock_placeholder = want;
-        let text = want.unwrap_or(super::thread::PLACEHOLDER);
+        self.composer.dock_placeholder = Some(text);
         self.prompt
             .update(cx, |p, cx| p.set_placeholder(text, window, cx));
     }
