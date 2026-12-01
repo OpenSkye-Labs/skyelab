@@ -5,6 +5,7 @@
 mod area;
 mod group;
 mod handle;
+mod overlay;
 mod resize;
 mod skin;
 mod tabs;
@@ -23,6 +24,8 @@ mod dock_handle_parity_test;
 #[cfg(test)]
 mod dock_handle_test;
 #[cfg(test)]
+mod dock_overlay_test;
+#[cfg(test)]
 mod dock_redraw_test;
 #[cfg(test)]
 mod dock_skin_test;
@@ -36,6 +39,7 @@ mod dock_tabs_parity_test;
 pub use area::{DockArea, DockEvent, DockLayout};
 pub use group::{DockAreaRenderer, TabGroupContext, TabGroupRenderer};
 pub use handle::HANDLE_DEPTH;
+pub use overlay::OVERLAY_CONTEXT;
 pub use resize::{CLOSED_BOTTOM_STRIP, DockContext, PANEL_MIN_SIZE};
 pub use skin::Skin;
 

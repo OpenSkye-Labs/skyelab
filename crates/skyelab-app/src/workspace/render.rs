@@ -195,7 +195,8 @@ impl Workspace {
     /// right dock when it is open. A deferred layer, so it paints over the dock's content. The card is the
     /// `DetailsPanel` entity drawn as a cached view: a streamed delta that redraws the thread doesn't redraw it.
     fn details_card(&self, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
-        if !self.details_open {
+        // Under the floating tools panel's backdrop, the card would sit outside the modal layer.
+        if !self.details_open || self.dock.read(cx).is_overlay() {
             return None;
         }
         let right = self.dock_width(DockPlacement::Right, cx);

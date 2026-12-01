@@ -210,6 +210,10 @@ mod import_t3_ticks_test;
 mod layout_test;
 #[cfg(test)]
 mod dock_fit_test;
+#[cfg(all(test, unix))]
+mod panel_narrow_test;
+#[cfg(all(test, unix))]
+mod panel_overlay_a11y_test;
 #[cfg(test)]
 mod left_rail_test;
 #[cfg(all(test, unix))] // the fake claude is a shell script

@@ -13,6 +13,12 @@ Part of [kit.md](kit.md).
   hovered, pressed, dragging: the pill) is keyed element state (`window.use_keyed_state`), so it drops with the band
   and a dock closed mid-hover reopens at rest; it is read from the band's own hitbox, so a sheet over the band hides it. The band only starts GPUI's drag; the skin's window listeners resize, and a move
   with no button held ends a drag whose mouse-up the window never got. Mouse-only, as in T3: no role or keyboard.
+- `set_overlay(Some(name))` floats the right dock over the page (`overlay.rs`, T3's right-panel sheet): the page keeps
+  the whole width under a backdrop named `name` (a `Role::Button` with `on_click` and an a11y Click, since its centre
+  can sit under the sheet), the page goes under `ui::a11y_hidden`, and the sheet carries `OVERLAY_CONTEXT` for the
+  app's Esc binding. The app decides when (`workspace/dock_fit.rs`) and moves the focus in and back (`sync_floating`
+  runs on every `LayoutChanged`, because the backdrop closes the dock on its own). The bounds a test or a fit reads
+  (`dock_size`) are the sheet's width too.
 - A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
   `ui::PopupMenu`, `zoom_control`, `title_bar`) and is installed with `ui::dock::panel_handle(entity)`.
 - `set_active` arrives on the next tick, net of everything one update did, because a native webview shown and hidden

@@ -127,7 +127,7 @@ SkyeLab remembers the window's size and position, the right panel's width and wh
 showed, in `settings.toml`. The first launch opens the window over most of the screen; a saved position on a display that is
 no longer connected is ignored.
 
-Several windows, quitting during work, and background mode: [user-guide-windows.md](user-guide-windows.md).
+Narrow windows, several windows, quitting, and background mode: [user-guide-windows.md](user-guide-windows.md).
 
 ## Settings and themes
 

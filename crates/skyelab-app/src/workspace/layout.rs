@@ -51,6 +51,12 @@ pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(TOGGLE_RIGHT_KEY, ToggleRightPanel, Some(CONTEXT)),
         KeyBinding::new(CLOSE_TAB_KEY, CloseTab, Some(CONTEXT)),
+        // The floating panel is modal: Esc closes it (a field or terminal inside keeps its own Esc).
+        KeyBinding::new(
+            "escape",
+            HideRightPanel,
+            Some(crate::ui::dock::OVERLAY_CONTEXT),
+        ),
     ]);
     // Off macOS a ctrl- binding would steal the key from a focused shell (ctrl-w deletes a word).
     if !super::MAC {
@@ -183,6 +189,8 @@ pub(super) struct LayoutStore {
     /// A save is waiting; quitting writes at once instead.
     pending: bool,
     _quit: Option<gpui::Subscription>,
+    /// How the right panel is fitted to the window.
+    pub(super) fit: super::dock_fit::RightFit,
 }
 
 /// Writes `windows` as the list to reopen at launch (replacing an older file's single slot).
@@ -257,7 +265,7 @@ impl Workspace {
             }
         });
         // Opened like the toggle opens it: never narrower than the thread's minimum.
-        self.fit_right_dock(false, window, cx);
+        self.fit_right_dock(true, window, cx);
     }
 
     /// Shows a tool already in the right dock: opens the dock first, or the selection lands on a hidden view.
@@ -273,7 +281,7 @@ impl Workspace {
             }
             dock.select_panel(id, window, cx);
         });
-        self.fit_right_dock(false, window, cx);
+        self.fit_right_dock(true, window, cx);
     }
 
     /// Whether `panel` is the shown tab of the dock at `at`, with that dock open.
@@ -296,6 +304,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if matches!(e, DockEvent::LayoutChanged) {
+            self.sync_floating(window, cx);
             self.sync_toggles(cx);
             self.schedule_layout_save(window, cx);
         }
@@ -335,7 +344,7 @@ impl Workspace {
                     dock.toggle_dock(DockPlacement::Right, window, cx);
                 }
             });
-            self.fit_right_dock(true, window, cx);
+            self.fit_right_dock(false, window, cx);
         }
         self.layout.path = path;
         // A change in the last moments before quitting would otherwise never be written.
@@ -352,7 +361,7 @@ impl Workspace {
             }
         }));
         self._window_bounds = Some(cx.observe_window_bounds(window, |this, window, cx| {
-            this.fit_right_dock(true, window, cx);
+            this.fit_right_dock(false, window, cx);
             this.schedule_layout_save(window, cx)
         }));
         self.sync_toggles(cx);
@@ -374,8 +383,10 @@ impl Workspace {
             ..crate::window_layout::to_layout(
                 window.window_bounds().get_bounds(),
                 dock.is_dock_open(DockPlacement::Right),
-                dock.dock_size(DockPlacement::Right)
-                    .unwrap_or(RIGHT_DEFAULT_W),
+                self.layout.fit.saved_width(
+                    dock.dock_size(DockPlacement::Right)
+                        .unwrap_or(RIGHT_DEFAULT_W),
+                ),
             )
         };
         super::windows::set_layout(self.window_handle, layout, cx);

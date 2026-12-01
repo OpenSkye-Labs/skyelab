@@ -6,6 +6,12 @@ On Windows, minimize, maximize and close sit in the top-right corner of the wind
 own title is; drag the empty part of that row (the SkyeLab name above the sidebar, the page title) to move the window,
 and double-click it to maximize. Shortcut hints read Ctrl, Shift and Enter where macOS shows ⌘, ⇧ and ↩.
 
+## A narrow window
+
+On a narrow window the right panel gives up width so the thread keeps its room. When there is no room for it beside
+the thread, it floats over the thread instead of closing: <kbd>Esc</kbd> or a click on the thread around it closes it,
+and the focus goes back where it was. Once the window is wide again it sits beside the thread at the width you gave it.
+
 ## Several windows
 
 **New Window** (<kbd>⇧⌘N</kbd>, <kbd>Ctrl+Shift+N</kbd> on Linux and Windows, the palette, or the SkyeLab menu on

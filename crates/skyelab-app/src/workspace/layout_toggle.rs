@@ -27,7 +27,8 @@ impl Workspace {
         }
         self.dock
             .update(cx, |dock, cx| dock.toggle_dock(at, window, cx));
-        self.fit_right_dock(false, window, cx);
+        let opened = at == DockPlacement::Right && self.dock.read(cx).is_dock_open(at);
+        self.fit_right_dock(opened, window, cx);
     }
 
     pub(in crate::workspace) fn toggle_sidebar(
