@@ -54,7 +54,6 @@ const MENU_GAPS: &[(&str, u32)] = &[
     ("workspace/timeline_menu.rs", 168),
     ("workspace/tab_context_menu.rs", 168),
     ("workspace/tab_hits.rs", 168),
-    ("skyelab-ui/src/text_input.rs", 168),
 ];
 
 /// Files that build a GPUI `list` / `uniform_list` with no scroll area, each with why it needs none.

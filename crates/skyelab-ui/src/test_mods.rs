@@ -131,6 +131,9 @@ mod text_input_keys_test;
 mod text_input_korean_undo_test;
 #[cfg(test)]
 mod text_input_menu_in_list_test;
+
+#[cfg(test)]
+mod text_input_show_menu_test;
 #[cfg(test)]
 mod text_input_mouse_test;
 #[cfg(test)]
