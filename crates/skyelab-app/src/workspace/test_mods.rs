@@ -680,9 +680,15 @@ mod branch_popover_card_test;
 mod side_chat_turn_files_test;
 #[cfg(all(test, unix))]
 mod timeline_turn_end_follow_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_account_cut_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_account_order_test;
 #[cfg(all(test, unix))]
 mod concurrent_turn_files_test;
 #[cfg(all(test, unix))]
 mod rewind_shared_folder_test;
 #[cfg(all(test, unix))]
 mod turn_attribution_gaps_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod footer_account_branch_order_test;

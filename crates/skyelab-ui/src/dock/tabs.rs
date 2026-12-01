@@ -22,6 +22,21 @@ const TAB_PAD_X: Pixels = px(12.);
 /// How much of a title a tab keeps when the strip is short of room (about five letters and the ellipsis, #104); a
 /// title narrower than this keeps its whole width.
 const TAB_TITLE_FLOOR: Pixels = px(40.);
+/// The widest a strip's edge fade draws over tabs scrolled past that edge (T3's scroll fade, 1.5 rem).
+const EDGE_FADE: Pixels = px(24.);
+
+/// How wide the strip's left and right fades draw: up to [`EDGE_FADE`], no wider than what hides past each edge.
+fn edge_fades(scroll: &ScrollHandle) -> (Pixels, Pixels) {
+    let (gone, max) = (-scroll.offset().x, scroll.max_offset().x);
+    let fade = |hidden: Pixels| {
+        if hidden > px(0.5) {
+            hidden.min(EDGE_FADE)
+        } else {
+            px(0.)
+        }
+    };
+    (fade(gone), fade(max - gone))
+}
 
 /// The toolbar's ghost button at the old kit's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
 /// so the tab bar keeps its look: smaller than our smallest `Size`, and not a tab stop.
@@ -210,6 +225,42 @@ impl Tabs {
                 .child(toolbar)
         });
         let theme = cx.theme();
+        // #179: a fade over each edge that hides tabs. Visual only: no id, role or listener, so the tree keeps every
+        // tab and the mouse reaches them. The offset is the last layout's; a scroll set during layout (a new active
+        // tab, a resize) is seen at paint, which asks for one more frame.
+        let (left, right) = edge_fades(&self.scroll);
+        let placement = group.placement();
+        let (scroll, view, bar) = (self.scroll.clone(), window.current_view(), theme.tab_bar);
+        let fade = |side: &'static str, width: Pixels, at_left: bool| {
+            let (from, to) = if at_left { (1., 0.) } else { (0., 1.) };
+            (width > px(0.)).then(|| {
+                div()
+                    .debug_selector(move || format!("dock-tabs-fade-{side}-{placement:?}"))
+                    .absolute()
+                    .top_0()
+                    // Leaves the bar's bottom border whole.
+                    .h(TAB_H - px(1.))
+                    .w(width)
+                    .map(|d| if at_left { d.left_0() } else { d.right_0() })
+                    .bg(gpui::linear_gradient(
+                        90.,
+                        gpui::linear_color_stop(bar.opacity(from), 0.),
+                        gpui::linear_color_stop(bar.opacity(to), 1.),
+                    ))
+            })
+        };
+        let fades_check = gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                let (l, r) = edge_fades(&scroll);
+                // Within a hair: a sub-pixel wobble must not ask for a frame every frame.
+                if (l - left).abs() > px(0.01) || (r - right).abs() > px(0.01) {
+                    window.on_next_frame(move |_, cx| cx.notify(view));
+                }
+            },
+        )
+        .absolute()
+        .size_0();
         // Room after the tabs: what the tabs, capped at their own widths, leave (#104).
         let empty = div()
             .id("tab-bar-empty-space")
@@ -238,6 +289,8 @@ impl Tabs {
             .child(
                 h_flex()
                     .id("tabs")
+                    .debug_selector(move || format!("dock-tabs-strip-{placement:?}"))
+                    .relative()
                     .flex_1()
                     .min_w_0()
                     .overflow_x_hidden()
@@ -252,7 +305,10 @@ impl Tabs {
                             .children(tabs)
                             .when(suffix.is_some(), |d| d.child(empty)),
                     )
-                    .child(SidewaysWheel::new(&self.scroll)),
+                    .child(SidewaysWheel::new(&self.scroll))
+                    .children(fade("left", left, true))
+                    .children(fade("right", right, false))
+                    .child(fades_check),
             )
             .children(suffix)
             .into_any_element()
@@ -290,7 +346,6 @@ impl Tabs {
         let (ring, border, hover_fg) = (theme.ring, theme.border, theme.tab_active_foreground);
         let group_ = group.clone();
         let focus = panel.focus_handle(cx);
-        let last_active = self.last_active.clone();
         list.tab(ix, label)
             .focus_visible(move |s| {
                 s.shadow(vec![gpui::BoxShadow {
@@ -349,9 +404,9 @@ impl Tabs {
                     // clipped instead of cut with an ellipsis.
                     .child(div().min_w_0().overflow_hidden().child(title)),
             )
+            // The change scrolls the tab fully in (#179): a click can land on the visible part of a cut tab, and a key
+            // can pick one out of view. A whole tab doesn't move.
             .on_click(move |_, window, cx| {
-                // The tab bar shows a clicked tab itself; the change must not scroll it again.
-                last_active.set(Some(ix));
                 group_.select_tab(ix, window, cx);
                 // The engine moves focus into the panel only when the tab changes; a click on the shown tab focuses it too.
                 if !collapsed {

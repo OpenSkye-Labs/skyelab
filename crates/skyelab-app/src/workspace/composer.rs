@@ -5,6 +5,8 @@
 // The composer's parts. Their `super::` paths name the workspace's modules through the imports below.
 #[path = "composer_attach.rs"]
 mod composer_attach;
+#[path = "composer_checkout_menu.rs"]
+mod composer_checkout_menu;
 #[path = "composer_context.rs"]
 pub(crate) mod composer_context;
 #[path = "composer_context_pick.rs"]
@@ -13,6 +15,8 @@ mod composer_context_pick;
 mod composer_draft;
 #[path = "composer_footer.rs"]
 mod composer_footer;
+#[path = "composer_footer_end.rs"]
+mod composer_footer_end;
 #[path = "composer_footer_fit.rs"]
 mod composer_footer_fit;
 #[path = "composer_keys.rs"]
@@ -130,7 +134,7 @@ fn compact(width: gpui::Pixels) -> bool {
 impl ThreadView {
     pub(in crate::workspace) fn render_composer(
         &self,
-        window: &gpui::Window,
+        window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let menu = self.composer.menu.as_ref();

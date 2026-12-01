@@ -242,3 +242,11 @@ fn zoom_control(group: &TabGroupContext, cx: &App) -> Option<PanelControl> {
     let panel = group.active_panel()?;
     panel.zoomable(cx).then(|| panel.zoom_control(cx)).flatten()
 }
+#[cfg(test)]
+mod dock_tab_active_visible_test;
+#[cfg(test)]
+mod dock_tab_fade_a11y_test;
+#[cfg(test)]
+mod dock_tab_fade_test;
+#[cfg(test)]
+mod dock_tab_keyboard_scroll_test;
