@@ -1,0 +1,30 @@
+# Live checks of a fix
+
+CLAUDE.md says UI changes are checked in the running app with `/loop-verify-ui`. These rules come from first fixes
+that passed their tests and their own live check, then failed for the reporter. #49 and #104 were reopened twice,
+and #122, #124, #125 and #127 once each.
+
+| Issue | What the live check missed |
+|---|---|
+| #49 | No quit and relaunch. Then the fake answered a title in one line, where the real model answered in three. |
+| #104 | Short names and no hover, where the reporter had a 13-letter project and the row's hover buttons. |
+| #122 | Closed while the PR said it couldn't reproduce the reporter's window, and with the Changes half undone. |
+| #124 | Read the state in Settings, not in the Connect dialog the user was watching. |
+| #125 | Read focus with SkyeLab not frontmost: macOS reports no focus then. |
+| #127 | A shallow repo, where the reporter's matching folder sat deep in the tree. |
+
+## The rules
+
+- **Run the issue's own steps, all of them**, including the points added in reopen comments. Run them first on the
+  code before the fix: they must fail there. If they don't, you haven't reproduced the bug yet, so don't close it.
+- **Match the reporter's conditions**: window size (`SKYELAB_VERIFY_*` and the throwaway HOME's settings.toml),
+  name lengths and counts, a quit and relaunch, hover, and the app frontmost when the check reads focus. Use the
+  release build (`cargo run --release -p skyelab-app`) when the report came from a nightly or a release.
+- **When a fake can't answer the way the real CLI or model does** (a multi-line reply, a prompt the real CLI
+  shows), extend the fake first, then check. Name what the fake still can't do in the PR.
+- **Write it in the PR's "Live check" section**: the build, the window size, frontmost or not, the steps, and the
+  data shape. A reviewer can then see what wasn't covered.
+- **`Fixes #N` only when every point of the issue is done.** Otherwise write `Refs #N` and list what's left, so
+  GitHub doesn't close an issue that is half fixed.
+- **Each point gets a regression test at the reporter's conditions** where a test can reach it (the Changes list at
+  #122's window: `changes_list_width_test`).

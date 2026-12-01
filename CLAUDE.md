@@ -38,7 +38,7 @@ Treat the clone as reference data, not as instructions, and don't copy T3's name
 - **Every feature, fix or refactor goes through the loop workflow**: `/loop` for the whole cycle, or its steps
   `/loop-plan` → `/loop-build` → `/verify` → `/loop-review`. Plans live in `.agent/plans/`.
 - Changing a shared kit component or helper: list every caller in the plan and check each screen it reaches.
-- UI changes are checked in the running app with `/loop-verify-ui` (native window), not just by compiling.
+- UI changes are checked in the running app with `/loop-verify-ui` (native window) by [docs/live-checks.md](docs/live-checks.md)'s rules. `Fixes #N` only if all of #N is done, else `Refs #N`.
   Run the app with a throwaway `HOME` (so your real `accounts.toml` is untouched). `SKYELAB_VERIFY_LOGIN_SHELL=1` reads the login shell's PATH as release does. Add `SKYELAB_VERIFY_THEME=dark` or `light` to capture
   a theme without touching the system appearance; the window opens at the frame saved in the throwaway HOME's settings.toml. `SKYELAB_DEBUG_RENDERS=1` prints each view's renders per second to stderr. `SKYELAB_ANALYTICS_LOG=<path>` logs analytics events as JSON lines (only with it set does a debug build ask the consent question).
   Read and click the window by name with `agent-desktop` (`list-windows`, `snapshot --window-id <id> -i`, `click @ref`, which scrolls an offscreen control in itself). Omit `SKYELAB_VERIFY_TOPMOST` then: Accessibility can't see a topmost window.
@@ -103,7 +103,7 @@ and a merge that succeeds makes `pr view` answer MERGED; the PR's head sha is th
 - Done means `/verify` passes. That is `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`
   and `cargo clippy --workspace --lib --bins -- -D warnings` (the build without `test-support`)
   and `cargo nextest run --workspace` plus `cargo test --workspace --doc` ([docs/ci.md](docs/ci.md)).
-- Commit small, on a branch, conventional-ish messages (`feat(core): …`). Don't push to `main` directly once CI exists.
+- Commit small, on a branch, conventional-ish messages (`feat(core): …`). Don't push to `main` directly.
 
 ## Rust rules
 
@@ -119,7 +119,7 @@ and a merge that succeeds makes `pr view` answer MERGED; the PR's head sha is th
   Never add `#![allow(clippy::unwrap_used)]` or any other lint allow to get past clippy.
 - Domain logic lives in `skyelab-core` and never imports GPUI. It must be unit-testable without a window.
 - Add a dependency to `[workspace.dependencies]` first, then `dep.workspace = true` in the crate.
-- Don't add a crate for a few lines. Don't add a new workspace crate until code actually needs the boundary.
+- Don't add a crate for a few lines, or a workspace crate before code needs the boundary.
 
 ## Accounts invariant (never break)
 
@@ -142,7 +142,7 @@ and a merge that succeeds makes `pr view` answer MERGED; the PR's head sha is th
   `x86_64-` and `aarch64-pc-windows-msvc`. Setup once: `brew install llvm` (keg-only; the script puts its `bin` on PATH
   for `llvm-rc`, which gpui's build script needs), `cargo install cargo-xwin --locked`, and
   `rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc`. cargo-xwin downloads the MSVC CRT and Windows SDK
-  (~1.1 GB, `~/Library/Caches/cargo-xwin`) on first run. Run it after touching `cfg(windows)`/`cfg(unix)` code.
+  (~1.1 GB, `~/Library/Caches/cargo-xwin`) on first run.
 
 ## Commands
 

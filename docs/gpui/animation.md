@@ -113,6 +113,14 @@ things that switch, get selected or go away change at once.
   `appear_while`). The sidebar (`appear_since` takes `now`), the file tree and the reply text's first-draw fade
   (`first_draw_of_new`) do the same. To test it without sleeping, stamp the row while it isn't drawn (a hidden
   sidebar), advance the clock past the window, then show it: it must draw settled (`sidebar_fade_clock_test`).
+- **This rule alone did not hold** (PR #152, PR #161, which left one mix behind in `first_draw_of_new`, then #166),
+  so it needs checks, not more care:
+  - A test of a fade ends it with `cx.executor().advance_clock(..)`, never by clearing the state that says it's
+    fading (`since = None`, `dock_advanced = None`). Cleared by hand, the test skips the clock entirely, so a mix of
+    clocks still passes: real time stays frozen in a fast run and only a slow CI runner sees the fade end early.
+  - A fade test advances the test clock past the fade while almost no real time passes, then asserts the row has
+    settled. Motion timed with `Instant` fails it every time instead of only on a slow runner.
+  - Planned after #166: an `Appeared` stamp type that only the executor clock can build, so a mix doesn't compile.
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again

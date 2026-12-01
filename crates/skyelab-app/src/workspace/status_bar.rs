@@ -73,6 +73,11 @@ impl Workspace {
             .flex_shrink_0()
             .child(
                 ui::StatusBar::new()
+                    // The path and a store error give way before the account (#69), keeping a few words; a remote
+                    // window's left side holds no path, so it reserves nothing there.
+                    .when(!remote || self.store_error.is_some(), |bar| {
+                        bar.left_floor(gpui::px(120.))
+                    })
                     .left(
                         h_flex()
                             .min_w_0()

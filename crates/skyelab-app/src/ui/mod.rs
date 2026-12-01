@@ -56,6 +56,37 @@ pub mod test_support {
             super::bind_keys(cx);
         });
     }
+
+    /// What a screen reader user can't tell apart (#106, #125, #157), among the shown controls: two controls with
+    /// one role and name, and a control named only by its value ("Opus", "Ask"). Text nodes (`Label`) may repeat.
+    /// A dropdown showing its value without a name is the static audit's (`a11y_audit_test`).
+    pub fn name_problems(snaps: &[ElementSnapshot]) -> Vec<String> {
+        use gpui::accesskit::Role;
+        let mut seen = std::collections::BTreeMap::<(String, String), usize>::new();
+        let mut problems = Vec::new();
+        for s in snaps.iter().filter(|s| !s.hidden()) {
+            let (Some(role), Some(label)) = (s.role(), s.label()) else {
+                continue;
+            };
+            if role == Role::Label {
+                continue;
+            }
+            *seen
+                .entry((format!("{role:?}"), label.to_owned()))
+                .or_default() += 1;
+            if s.value().is_some_and(|v| !v.is_empty() && v == label) {
+                problems.push(format!(
+                    "VALUE_ONLY: {role:?} named only by its value {label:?}"
+                ));
+            }
+        }
+        problems.extend(
+            seen.into_iter()
+                .filter(|(_, n)| *n > 1)
+                .map(|((role, label), n)| format!("SAME_NAME: {n}× {role} {label:?}")),
+        );
+        problems
+    }
 }
 
 #[cfg(test)]
