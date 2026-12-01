@@ -204,6 +204,29 @@ impl DockArea {
         self.changed(window, cx);
     }
 
+    /// Puts `panel` back as tab `ix` at `at` (the last when fewer are there), leaving the tab shown as it was; one
+    /// already docked stays where it is. A tab taken out and put back keeps its place (#188).
+    pub fn insert_panel_view(
+        &mut self,
+        panel: Arc<dyn PanelView>,
+        at: DockPlacement,
+        ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.panel(id_of(&panel)).is_some() {
+            return;
+        }
+        self.ensure_dock(at, None);
+        let group = &mut self.groups[at as usize];
+        let ix = ix.min(group.panels.len());
+        if ix <= group.active_ix && !group.panels.is_empty() {
+            group.active_ix += 1;
+        }
+        group.panels.insert(ix, panel);
+        self.changed(window, cx);
+    }
+
     /// Shows `id`'s tab in its group, without moving the focus.
     pub fn select_panel(&mut self, id: PanelId, window: &mut Window, cx: &mut Context<Self>) {
         let Some((at, ix)) = self.find(id) else {

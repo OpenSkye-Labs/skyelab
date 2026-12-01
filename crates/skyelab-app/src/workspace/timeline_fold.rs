@@ -61,6 +61,9 @@ pub(super) fn headed(items: &super::thread_model::Items, done: usize) -> bool {
             || (turn_start(items, done)..done).any(|j| reply_of(items, j) == Some(done)))
 }
 
+/// The turn line's token and cost items' line height: the line's box is one line tall.
+const META_LINE: gpui::Pixels = gpui::px(18.);
+
 /// T3's turn row: "Worked for 4.2s ›", then the turn's tokens and cost in a fainter tone. With `fold` (open, key) it
 /// opens or folds the turn's work; without it the turn had nothing to fold and the line has no chevron.
 fn header<V: ItemsView>(
@@ -82,15 +85,20 @@ fn header<V: ItemsView>(
     let secs = *duration_ms as f64 / 1000.;
     let label = divider_text("Worked for", secs, None, 0.);
     let full = divider_text("Worked for", secs, *usage, *cost_usd);
-    let meta = full
+    let meta: Vec<String> = full
         .strip_prefix(&label)
-        .map(|m| m.trim_start_matches(" · ").to_owned())
-        .filter(|m| !m.is_empty());
+        .map(|m| m.trim_start_matches(" · "))
+        .unwrap_or_default()
+        .split(" · ")
+        .filter(|m| !m.is_empty())
+        .map(str::to_owned)
+        .collect();
     let toggle = h_flex()
         .id(SharedString::from(match &fold {
             Some((_, key)) => key.clone(),
             None => format!("turn-head-{label}"),
         }))
+        .flex_shrink_0()
         .gap_1()
         .px_1()
         .rounded(ui::RADIUS_MD)
@@ -129,12 +137,31 @@ fn header<V: ItemsView>(
                 .border_b_1()
                 .border_color(border.opacity(0.6))
                 .child(toggle)
-                .children(meta.map(|m| {
-                    div()
-                        .text_size(ui::META)
-                        .text_color(muted.opacity(0.75))
-                        .child(m)
-                })),
+                // One line: an item that doesn't fit wraps out of sight whole, the last first (#188).
+                .when(!meta.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .debug_selector(|| "turn-meta".into())
+                            .flex()
+                            .flex_wrap()
+                            .flex_1()
+                            .min_w_0()
+                            .h(META_LINE)
+                            .line_height(META_LINE)
+                            .overflow_hidden()
+                            .text_size(ui::META)
+                            .text_color(muted.opacity(0.75))
+                            // Holds the first line, so the first item too wraps out of sight when it can't fit.
+                            .child(div().w_0().h(META_LINE))
+                            .children(meta.into_iter().enumerate().map(|(ix, m)| {
+                                div()
+                                    .debug_selector(move || format!("turn-meta-{ix}"))
+                                    .flex_shrink_0()
+                                    .when(ix > 0, |d| d.ml_1())
+                                    .child(if ix == 0 { m } else { format!("· {m}") })
+                            })),
+                    )
+                }),
         )
         .into_any_element()
 }

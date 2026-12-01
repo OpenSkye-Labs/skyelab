@@ -30,9 +30,9 @@ const STORE_ERROR: &str = "could not write the thread store: disk I/O error whil
 const DEEP_FILE: &str = "src/an-unusually-long-folder-name/another-long-folder-name/\
                          a_file_with_a_very_long_name_indeed_for_this_test.rs";
 
-/// Labels the stub rule (#184) doesn't hold yet, with the issue that fixes them: dock tab titles get their floor from
-/// #188. Drop an entry once its fix lands; the rule then holds for it too.
-const STUB_GAPS: &[(&str, u32)] = &[("side-chat-tab ", 188)];
+/// Labels the stub rule (#184) doesn't hold yet, with the issue that fixes them. Drop an entry once its fix lands;
+/// the rule then holds for it too (dock tab titles: #188's 80 px floor).
+const STUB_GAPS: &[(&str, u32)] = &[];
 
 fn slack() -> Pixels {
     px(0.5)
@@ -182,6 +182,27 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
 
     assert_fits(cx, "sidebar + thread + composer", "row-branch:");
 
+    // #187: a table reply naming the long file twice. Each link stays one word, so the table scrolls sideways in its
+    // lane instead of crushing the cells, and the frame stays inside the window.
+    thread.update(cx, |t, cx| {
+        t.items.push(super::thread_model::Item::Text(format!(
+            "| File | Renamed to |\n|---|---|\n| `{DEEP_FILE}:1` | `{DEEP_FILE}:2` |\n"
+        )));
+        t.lists.reset(t.items.len());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_fits(cx, "a table reply", "row-branch:");
+    let (table, content) = (
+        cx.debug_bounds("own-table").expect("the table reply's frame"),
+        cx.debug_bounds("own-table-content").expect("the table's cells"),
+    );
+    assert!(table.right() <= px(900.) + slack(), "WINDOW: the table is {table:?}");
+    assert!(
+        content.size.width > table.size.width,
+        "CRUSHED: the long links fit the lane only by breaking: cells {content:?} in {table:?}"
+    );
+
     cx.dispatch_action(OpenChanges);
     cx.run_until_parked();
     if !ws.read_with(cx, |ws, cx| {
@@ -236,6 +257,49 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
             ws.read_with(cx, |ws, _| ws.side_chats.len() == n)
         });
     }
+    // #188: a finished turn with tokens and cost in the narrow side chat: its turn line drops whole items, never
+    // cuts one at the panel's edge.
+    let side_view = ws
+        .read_with(cx, |ws, cx| ws.side_chats.last().map(|s| s.read(cx).view.clone()))
+        .expect("the side chat's view");
+    side_view.update(cx, |v, cx| {
+        use super::thread_model::Item;
+        v.items = vec![
+            Item::Prompt("go".into()),
+            Item::Thinking {
+                id: "think".into(),
+                text: "hmm".into(),
+            },
+            Item::Text("done".into()),
+            Item::Done {
+                is_error: false,
+                duration_ms: 5900,
+                cost_usd: 0.0421,
+                total_usd: 0.0421,
+                usage: Some(skyelab_agent::Usage {
+                    input: 65_300,
+                    output: 486,
+                }),
+                at_ms: Some(1),
+                error: None,
+                copied: false,
+            },
+        ]
+        .into();
+        v.lists.reset(v.items.len());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let line = cx.debug_bounds("turn-meta").expect("the side chat's turn line");
+    assert!(line.right() <= px(900.) + slack(), "WINDOW: the turn line is {line:?}");
+    for item in ["turn-meta-0", "turn-meta-1", "turn-meta-2"] {
+        let b = cx.debug_bounds(item).unwrap_or_else(|| panic!("precondition: the turn line lays out {item}"));
+        let on_line = b.top() >= line.top() && b.bottom() <= line.bottom() + slack();
+        assert!(!on_line || b.right() <= line.right() + slack(), "CUT_ITEM: {item} is {b:?} in {line:?}");
+    }
+
     // #178/#179: the full check, as every step above. A strip that scrolls (under its edge fade) holds tabs past its
     // edge on purpose, so only those are let through: never the active tab, which must lie inside the strip.
     let (found, drawn) = escapes(cx);

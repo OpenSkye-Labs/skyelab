@@ -326,11 +326,8 @@ fn a_docked_hint_does_not_stick_after_the_prompt_moves(cx: &mut TestAppContext) 
         "B took the prompt"
     );
     let shown = view.read_with(cx, |t, cx| t.prompt.read(cx).placeholder_text());
-    assert_eq!(
-        shown.as_ref(),
-        super::thread::PLACEHOLDER,
-        "STALE_DOCK_HINT"
-    );
+    let idle = view.read_with(cx, |t, _| t.idle_placeholder());
+    assert_eq!(shown.as_ref(), idle, "STALE_DOCK_HINT");
 }
 
 #[gpui::test]

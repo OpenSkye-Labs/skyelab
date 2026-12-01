@@ -121,11 +121,15 @@ Part of [kit.md](kit.md).
 
 ## Markdown tables and HTML blocks (7d-1c-1) (`own/table.rs`, `own/blocks.rs`)
 
-- A table draws as gpui-base's non-scrolling table (our skin sets no `overflow_x`): text at 14/15 of the body; each
+- A table draws as gpui-base's table did: text at 14/15 of the body; each
   column at least 48 px, else its widest cell line (each line trimmed and shaped in its runs, inline code at 0.875
   with 4 px insets each side; a cell holding an image measured by the inline flow, unwrapped) plus 24 px padding and
-  a 1 px divider for all but the last; its floor `min(width, 4 rem)`; both less the divider and rounded up to device
-  pixels. Each row is a flex row of cells (grow 1e6, min and max from the floor and width, `px_3`, `py 7px`, content
+  a 1 px divider for all but the last; its floor `min(width, 4 rem)` raised to its widest word (a run without white
+  space, each CJK character its own word; #187, as T3's `word-break: normal`: a code link never breaks mid-token);
+  both less the divider and rounded up to device pixels. When the floors add up to more than the frame, the frame
+  scrolls sideways (`overflow_hidden` then `overflow_x_scroll`, so its clip stays inside the border as before, and
+  `restrict_scroll_to_axis`, so a vertical wheel isn't turned sideways and reaches the timeline) over a
+  `own-table-content` div as wide as the floors (`markdown_table_narrow_test`, `markdown_table_scroll_test`). Each row is a flex row of cells (grow 1e6, min and max from the floor and width, `px_3`, `py 7px`, content
   centered or end-aligned for those alignments) and slack (grow by the column's share, placed by its alignment,
   carrying the divider), so narrow columns fit and the widest share the rest. The frame is on `popover` (the
   engine's `surface`) with the border and the theme radius; the header row on `table_head`/`table_head_foreground`,

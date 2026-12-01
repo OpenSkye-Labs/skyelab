@@ -40,7 +40,8 @@ fn the_active_tab_is_scrolled_fully_into_view(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_clicked_tab_half_past_the_edge_is_scrolled_fully_into_view(cx: &mut TestAppContext) {
-    let (area, ids, vcx) = strip(cx, &FIVE, px(220.));
+    // Wide enough that the third tab (at its floor since #188) shows more than a sliver before the edge.
+    let (area, ids, vcx) = strip(cx, &FIVE, px(260.));
     select(&area, ids[0], vcx);
     let strip = strip_bounds(vcx);
     let half = (0..FIVE.len())

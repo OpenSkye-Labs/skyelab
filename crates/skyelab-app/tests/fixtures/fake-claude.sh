@@ -236,6 +236,8 @@ while IFS= read -r line; do
       sh "$R" read ;;
     *'"content":"links'*)
       sh "$R" links ;;
+    *'"content":"filetable'*|*'Question:\nfiletable'*)
+      sh "$R" filetable ;;
     *'"content":"table'*)
       sh "$R" table ;;
     *'"content":"subagent'*)

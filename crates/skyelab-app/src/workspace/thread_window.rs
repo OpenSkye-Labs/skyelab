@@ -359,7 +359,7 @@ impl ThreadView {
             .whitespace_normal()
             .when(text.is_empty(), |d| d.text_color(muted))
             .child(if text.is_empty() {
-                PLACEHOLDER.into()
+                self.idle_placeholder().into()
             } else {
                 text
             })

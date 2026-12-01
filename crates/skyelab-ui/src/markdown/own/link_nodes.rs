@@ -1,5 +1,5 @@
-//! A text's links as accessibility nodes: one `Link` per link, named by its text and placed over it, whose press
-//! runs the same link hook a click does. GPUI calls `a11y_synthetic_children` only while a client is attached.
+//! A text's links as accessibility nodes: one `Link` per named link (`flow::piece_links`), placed over its text,
+//! whose press runs the same link hook a click does. GPUI calls `a11y_synthetic_children` only while a client is attached.
 
 use super::text::{LinkFn, glyph_boxes, range_boxes};
 use gpui::{
@@ -13,19 +13,15 @@ const NAME_MAX: usize = 200;
 pub(super) fn push(
     builder: &mut A11ySubtreeBuilder,
     layout: &TextLayout,
-    text: &str,
-    links: &[(Range<usize>, SharedString)],
+    links: &[(Range<usize>, SharedString, SharedString)],
     scale: f32,
 ) -> Vec<(accesskit::NodeId, SharedString)> {
     let glyphs = glyph_boxes(layout);
     let (origin, line_height) = (layout.bounds().origin, layout.line_height());
     let mut out = Vec::with_capacity(links.len());
-    for (ix, (range, url)) in links.iter().enumerate() {
-        let Some(shown) = text.get(range.clone()).filter(|t| !t.trim().is_empty()) else {
-            continue;
-        };
+    for (ix, (range, name, url)) in links.iter().enumerate() {
         let mut node = accesskit::Node::new(accesskit::Role::Link);
-        node.set_label(shown.chars().take(NAME_MAX).collect::<String>());
+        node.set_label(name.chars().take(NAME_MAX).collect::<String>());
         node.add_action(accesskit::Action::Click);
         // A wrapped link is placed on its first row, so its box never covers a neighbour's.
         if let Some(&(row, left, right)) = range_boxes(&glyphs, range.clone()).first() {

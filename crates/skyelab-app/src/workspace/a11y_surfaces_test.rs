@@ -70,6 +70,19 @@ fn every_surface_names_its_controls_apart(cx: &mut TestAppContext) {
     cx.run_until_parked();
     check(cx, "Files panel", "Filter files", &mut found, &mut used);
 
+    // #188: Settings' section nav names Usage and Scheduled tasks too (its rows aren't test nodes, so name_problems
+    // can't see the pair): the rail's copies must be out of the tree while it shows.
+    cx.dispatch_action(OpenSettings);
+    check(cx, "Settings", "Search settings", &mut found, &mut used);
+    let rail_copies: Vec<_> = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .filter(|s| !s.hidden() && matches!(s.label(), Some("Usage" | "Scheduled tasks")))
+        .filter(|s| format!("{:?}", s.path()).contains("Name(\"rail\")"))
+        .map(|s| format!("Settings: the rail's {:?} reads twice under Settings", s.label()))
+        .collect();
+    found.extend(rail_copies);
+
     ws.update_in(cx, |ws, window, cx| {
         ws.open_settings_at(crate::settings::Section::ConnectedApps, window, cx)
     });
