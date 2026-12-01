@@ -12,14 +12,14 @@ use gpui::{VisualTestContext, px, size};
 
 const BRANCH: &str = "feature/orbit-planner-export";
 
-/// Every stub among the labels drawn this frame.
+/// Every stub among the labels drawn this frame: all of them, every chip of both composers' rows and footers (#198:
+/// a filter to the account and folder keys let the model chip's "Op…" through).
 fn stubs(cx: &mut VisualTestContext) -> Vec<String> {
     shown_text::clear();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     shown_text::keys()
         .into_iter()
-        .filter(|k| k.starts_with("account-name:") || k == "changes-folder")
         .flat_map(|k| shown_text::shown_at(&k).into_iter().map(move |(t, at)| (k.clone(), t, at)))
         .filter(|(_, t, _)| is_stub(t))
         .map(|(k, t, at)| format!("{k} drew {t:?} at {at:?}"))
@@ -29,16 +29,23 @@ fn stubs(cx: &mut VisualTestContext) -> Vec<String> {
 /// A real-length name past the chip's cap.
 #[gpui::test]
 fn a_long_account_name_never_draws_a_stub(cx: &mut gpui::TestAppContext) {
-    no_stubs("Claude long-account-name for the platform team", cx);
+    no_stubs("Claude long-account-name for the platform team", None, cx);
 }
 
 /// An everyday name.
 #[gpui::test]
 fn an_everyday_account_name_never_draws_a_stub(cx: &mut gpui::TestAppContext) {
-    no_stubs("Claude (work laptop)", cx);
+    no_stubs("Claude (work laptop)", None, cx);
 }
 
-fn no_stubs(account: &str, cx: &mut gpui::TestAppContext) {
+/// #198: a model name too long for the side chat's chip shows the provider's logo alone, never a cut name.
+#[gpui::test]
+fn a_long_model_name_never_draws_a_stub(cx: &mut gpui::TestAppContext) {
+    no_stubs("Claude (work laptop)", Some("claude-sonnet-5-5-long-context-preview"), cx);
+}
+
+/// `model`: a picked model whose name is drawn as is (else the fixture's "Opus 5.5", a real Claude name's length).
+fn no_stubs(account: &str, model: Option<&str>, cx: &mut gpui::TestAppContext) {
     {
         // A 13-letter project, as the reporter's.
         let mut f = fixture_named("orbit-planner");
@@ -57,6 +64,9 @@ fn no_stubs(account: &str, cx: &mut gpui::TestAppContext) {
         // What real Claude reports after a turn (12% of 200k); the fake reports none unless asked.
         for view in [&thread, &side] {
             view.update(cx, |v, cx| {
+                if let Some(m) = model {
+                    v.composer.pick.model = Some(m.into());
+                }
                 v.context.tokens = Some(24_000);
                 v.context.windows = vec![(None, 200_000)];
                 cx.notify();
@@ -79,6 +89,11 @@ fn no_stubs(account: &str, cx: &mut gpui::TestAppContext) {
             });
             cx.run_until_parked();
             found.extend(stubs(cx).into_iter().map(|s| format!("{w} pt, side chat: {s}")));
+            let names = shown_text::shown("model-name").len();
+            assert!(
+                model.is_none() || w > 900. || names < 2,
+                "precondition: the long model name leaves the side chat's chip its logo alone at {w} pt ({names} drawn)"
+            );
             assert!(
                 w < 1940. || shown_text::keys().iter().any(|k| k.starts_with("row-branch:")),
                 "precondition: the sidebar row shows its branch at {w} pt; drawn: {:?}",

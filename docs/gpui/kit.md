@@ -180,6 +180,19 @@ See [kit-markdown.md](kit-markdown.md): `ui::markdown`, `ui::HighlightTheme`, co
 
 In [command-list.md](command-list.md): `ui::CommandList`, its rows, `ListState` traps, one pick per gesture.
 
+## Sideways scrollers (`ui/edge_fade.rs`)
+
+- **Every sideways scroller draws an edge cue** (#199, T3's `scrollFade`): `ui::edge_fade::edge_fades(handle, past,
+  color, window)` gives a fade for each edge with hidden content and a paint-time check that redraws when they are
+  stale. Track the scroller with a `ScrollHandle` (kept across frames: `window.use_keyed_state` where the element
+  is rebuilt each frame, as a markdown table) and lay the fades in a `relative` box around it, inside any border.
+  `edge_fade_rule_test` fails on a file that calls `overflow_x_scroll`/`overflow_scroll` without `edge_fades`,
+  unless its short exception list names it with the reason (the zoomed image viewer).
+- **A dock tab scrolled out sideways answers ScrollIntoView** by scrolling the strip to it (#201): its clipped AX
+  bounds are zero-wide there, and a client such as agent-desktop scrolls a control in before it presses it. The
+  kit's generic handler turns only a vertical wheel. The strip itself is a TabList named by its side
+  ("Right panel tabs").
+
 ## Scrollbar and bounce (`ui/scrollbar.rs`, `ui/scroll_bounce.rs`)
 
 In [scrollbar.md](scrollbar.md): `ui::Scrollbar`, `ui::ScrollBounce`, the mode, the fade, their tests.
@@ -210,7 +223,8 @@ In [kit-selection.md](kit-selection.md).
 - The window's `DialogLayer` owns the backdrop (a click closes the top dialog), Esc, the focus trap (Tab / Shift-Tab step
   the window's tab stops until focus is back inside), focus moved in on open and given back on close, clearing a text
   selection behind it, and the fade (`motion::FADE` in, `FADE_OUT` out; `DialogEntrance::None` for none).
-- A dialog is a `Role::Dialog` node named by its title, and its ✕ is "Close <title>".
+- A dialog is a `Role::Dialog` node named by its title, and its ✕ is "Close <title>". One with no heading (the palette's
+  card) names itself with `accessibility_label`: the layer's fallback "Dialog" says nothing (#201).
 - Closing never runs the dialog's build closure: it is often closed from inside an update of the entity that closure
   reads. `on_close` and the entrance come from the dialog's last frame, so a dialog closed before it ever drew doesn't
   call its `on_close`.

@@ -539,6 +539,8 @@ mod markdown_draw_table_test;
 mod markdown_table_narrow_test;
 #[cfg(test)]
 mod markdown_table_scroll_test;
+#[cfg(test)]
+mod markdown_table_edge_cue_test;
 #[cfg(all(test, unix))]
 mod markdown_own_table_test;
 #[cfg(test)]
@@ -704,6 +706,8 @@ mod timeline_turn_end_follow_test;
 mod side_chat_account_cut_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod panel_sheet_header_open_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod panel_sheet_modal_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod stub_labels_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script

@@ -9,6 +9,12 @@ impl Render for Workspace {
         // Debug mode's frame timing: from here to the probe's paint (docs/debugging.md).
         let frame_start = skyelab_core::debug::enabled().then(std::time::Instant::now);
         let under_dialog = crate::ui::has_active_dialog(window, cx);
+        if self.layout.fit.held && !self.modal_open(window, cx) {
+            // The modal that held the sheet back closed (#200): float it now.
+            cx.defer_in(window, |this, window, cx| {
+                this.fit_right_dock(false, window, cx)
+            });
+        }
         let ring = self.render_ring(window, cx);
         let settings = self.settings_modal(under_dialog, window, cx);
         let theme = cx.theme();

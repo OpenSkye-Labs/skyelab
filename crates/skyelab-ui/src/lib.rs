@@ -48,6 +48,7 @@ pub mod dialog;
 mod dialog_layer;
 pub mod dock;
 mod dropdown;
+pub mod edge_fade;
 pub mod focus_scroll;
 mod highlight_theme;
 mod kbd;

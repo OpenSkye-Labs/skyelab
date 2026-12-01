@@ -1,6 +1,7 @@
 //! A table: text a step smaller than the body, columns measured from their widest cell line and never narrower than
 //! their widest word (T3's `word-break: normal`, #187), rows of cells and slack on one grid, the header filled, body
-//! rows hovered, and the table actions below. A table whose words can't fit scrolls sideways.
+//! rows hovered, and the table actions below. A table whose words can't fit scrolls sideways, its hiding edges faded
+//! (#199).
 
 use super::blocks::{Draw, Opts, gapped};
 use super::flow::Item;
@@ -72,14 +73,21 @@ impl Draw<'_> {
         // offset); a stable unique key needs spans for HTML children (the parse's node addresses change with every
         // parse).
         let id = table.span.as_ref().map_or(opts.ix, |s| s.start);
+        // #199: the scroll offset outlives the frame, so the edge fades (T3's scroll fade) can read what hides.
+        let scroll = window
+            .use_keyed_state(("own-table-scroll", id), cx, |_, _| {
+                gpui::ScrollHandle::new()
+            })
+            .read(cx)
+            .clone();
+        let (left, right, fades_check) =
+            crate::edge_fade::edge_fades(&scroll, px(0.), self.style.table_background, window);
+        let corner = self.style.radius - px(1.);
+        // The border and fill sit on a box around the scroller, so the fades lie inside the border and stay put.
         let frame = div()
-            .id(("table", id))
             .debug_selector(|| "own-table".into())
+            .relative()
             .w_full()
-            // Clipped inside the border as before; a vertical wheel passes on to the timeline.
-            .overflow_hidden()
-            .overflow_x_scroll()
-            .restrict_scroll_to_axis()
             .text_size(text_size)
             .bg(self.style.table_background)
             .border_1()
@@ -87,11 +95,30 @@ impl Draw<'_> {
             .rounded(self.style.radius)
             .child(
                 div()
-                    .debug_selector(|| "own-table-content".into())
+                    .id(("table", id))
                     .w_full()
-                    .min_w(px(floor))
-                    .children(self.rows(table, &columns, window, cx)),
-            );
+                    // Clipped inside the border as before; a vertical wheel passes on to the timeline.
+                    .overflow_hidden()
+                    .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
+                    .track_scroll(&scroll)
+                    .child(
+                        div()
+                            .debug_selector(|| "own-table-content".into())
+                            .w_full()
+                            .min_w(px(floor))
+                            .children(self.rows(table, &columns, window, cx)),
+                    ),
+            )
+            .children(left.map(|d| {
+                d.debug_selector(|| "own-table-fade-left".into())
+                    .rounded_l(corner)
+            }))
+            .children(right.map(|d| {
+                d.debug_selector(|| "own-table-fade-right".into())
+                    .rounded_r(corner)
+            }))
+            .child(fades_check);
         let actions = self.hooks.table_actions.as_ref().map(|actions| {
             div()
                 .id(("table-actions", id))

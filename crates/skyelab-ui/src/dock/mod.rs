@@ -269,3 +269,5 @@ mod dock_tab_fade_test;
 mod dock_tab_keyboard_scroll_test;
 #[cfg(test)]
 mod dock_tab_menu_id_test;
+#[cfg(test)]
+mod dock_tab_resize_test;

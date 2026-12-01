@@ -38,6 +38,8 @@ mod composer_menu;
 mod composer_menu_test;
 #[path = "composer_model.rs"]
 mod composer_model;
+#[path = "composer_model_chip.rs"]
+mod composer_model_chip;
 #[cfg(all(test, unix))]
 #[path = "composer_paste_test.rs"]
 mod composer_paste_test;
@@ -148,7 +150,7 @@ impl ThreadView {
             .then(|| self.render_picker(window, cx));
         let attachments = self.render_attachments(cx);
         let contexts = self.render_contexts(cx);
-        let controls = self.render_controls(cx);
+        let controls = self.render_controls(window, cx);
         let queue = self.render_queue(cx);
         let footer = self.render_footer(window, cx);
         let view = cx.entity().downgrade();
@@ -313,8 +315,9 @@ impl ThreadView {
     }
 
     /// The row inside the card under the prompt, T3's: attach and the permission chip on the left; the model chip
-    /// and Send on the right. A narrow card (a right panel open) keeps only the chips' icons and the model's name.
-    fn render_controls(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// and Send on the right. A narrow card (a right panel open) keeps only the chips' icons, and the model chip gives
+    /// way by itself (`composer_model_chip.rs`).
+    fn render_controls(&self, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         let width = self.composer.width.get();
         let compact = compact(width);
         let (chip, account_default) = self.chip_label(compact);
@@ -337,36 +340,7 @@ impl ThreadView {
                 crate::workspace::thread_render::mode_picker::icon_only(width),
                 cx,
             ))
-            .child(div().flex_1())
-            .child(
-                Button::new("model-picker")
-                    .ghost()
-                    .small()
-                    // In a narrow card (a side chat in the tools panel) the model's name truncates, so Send stays
-                    // inside the card (#69). A kit button doesn't shrink unless asked.
-                    .flex_shrink(1.)
-                    .min_w_0()
-                    .accessibility_label(format!("Model: {chip}"))
-                    .accessibility_expanded(self.composer.picker.is_some())
-                    // The provider's logo is an image in its own colors, so it goes in as a child, not a tinted icon.
-                    .map(|b| match self.composer_account() {
-                        Some(a) => b.child(ui::provider_logo(a.provider, px(14.), cx)).child(
-                            div()
-                                .min_w_0()
-                                .text_ellipsis()
-                                .overflow_hidden()
-                                .child(chip),
-                        ),
-                        None => b.icon(SkyeIcon::Model).label(chip),
-                    })
-                    .dropdown_caret(true)
-                    .tooltip(if account_default {
-                        "Account default model"
-                    } else {
-                        "Model and effort"
-                    })
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_picker(window, cx))),
-            )
+            .child(self.render_model_chip(chip, account_default, window, cx))
             .children(self.render_voice(cx))
             .child(
                 h_flex()

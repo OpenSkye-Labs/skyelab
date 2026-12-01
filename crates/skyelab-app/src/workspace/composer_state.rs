@@ -137,6 +137,8 @@ pub(crate) struct Composer {
     pub width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
     /// The footer's room for its machine and checkout labels (`composer_footer_fit.rs`).
     pub footer_room: std::rc::Rc<super::composer_footer_fit::FooterRoom>,
+    /// The model chip's slot width at the last paint (0 before the first; `composer_model_chip.rs`).
+    pub chip_room: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
 }
 
 /// The text a prompt is stored and shown as: what the agent got, plus the names of its files.

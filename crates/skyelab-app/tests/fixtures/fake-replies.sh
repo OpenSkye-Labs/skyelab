@@ -1,6 +1,6 @@
 #!/bin/sh
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
-# `read` (Read calls by absolute path), `mermaid`, `table`, `filetable` (#187's file:line table, then 30 lines),
+# `read` (Read calls by absolute path), `mermaid`, `table`, `testtable` (#199's 3-column test table), `filetable` (#187's file:line table, then 30 lines),
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
 # call in one step, the Edit asking first), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
@@ -124,6 +124,12 @@ case "$1" in
   more=$(seq 1 30 | awk '{printf "%d. Line %d of the notes that follow the table, long enough to wrap in a narrow lane.\\n", $1, $1}')
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Four reads of process.argv:\\n\\n%s\\n\\n%s"}]},"parent_tool_use_id":null}\n' "$rows" "$more"
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5900,"total_cost_usd":0.0421,"result":"done","usage":{"input_tokens":65300,"output_tokens":486}}\n'
+    ;;
+  testtable)
+  # #199's reply: a file:line link, a test name and an inline-code assertion per row, too wide for a side chat.
+  rows='| File | Test name | Key assertion |\n|---|---|---|\n| [src/workspace/session_restore.ts:142](src/workspace/session_restore.ts:142) | restores the last open thread after a relaunch | `expect(restored.threadId).toBe(saved.threadId)` |\n| [src/workspace/composer_footer.ts:88](src/workspace/composer_footer.ts:88) | keeps the account chip whole at 900 pt | `expect(chip.width).toBeGreaterThan(60)` |'
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The tests:\\n\\n%s"}]},"parent_tool_use_id":null}\n' "$rows"
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
   table)
   # A reply with a markdown table (the copy menu under it).

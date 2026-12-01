@@ -138,3 +138,46 @@ fn the_rail_shows_only_with_a_gutter() {
     assert!(!super::has_gutter(px(760.)), "the column fills it");
     assert!(!super::has_gutter(px(0.)), "not laid out yet");
 }
+
+/// #201.2: an accessibility press on a tick jumps and leaves no preview card open over the reply.
+#[cfg(unix)]
+#[gpui::test]
+fn an_accessibility_press_jumps_and_closes_the_card(cx: &mut gpui::TestAppContext) {
+    use crate::workspace::claude_folded_turns_test::one_view;
+    let bin =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let (one, cx) = one_view(cx, skyelab_core::Provider::Claude, bin, None);
+    let mut items = Vec::new();
+    for n in 0..3 {
+        items.push(Item::Prompt(format!("prompt {n}")));
+        for k in 0..30 {
+            items.push(Item::Text(format!("reply {n}.{k}")));
+        }
+    }
+    one.view.update(cx, |v, cx| {
+        v.items = items.into();
+        v.lists.reset(v.items.len());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    // GPUI's fallback press hovers the tick first, as a real AXPress without our handler did.
+    let tick = cx.debug_bounds("minimap-tick-1").expect("tick 1");
+    cx.simulate_mouse_move(tick.center(), None, gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("minimap-card").is_some(),
+        "precondition: the card is open"
+    );
+    cx.update(|window, cx| one.view.update(cx, |v, cx| v.press_tick(31, window, cx)));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("minimap-card").is_none(),
+        "STICKY_CARD: the card stays open after the press"
+    );
+    let top = one
+        .view
+        .read_with(cx, |v, _| v.own_list().logical_scroll_top().item_ix);
+    assert_eq!(top, 31, "the press jumped to prompt 1's row");
+}

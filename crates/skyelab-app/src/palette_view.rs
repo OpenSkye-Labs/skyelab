@@ -124,17 +124,24 @@ fn open_with(
     });
     #[cfg(all(test, unix))]
     cx.set_global(OpenPalette(palette.downgrade()));
-    open_card(palette.clone().into(), window, cx);
+    open_card(palette.clone().into(), "Command palette", window, cx);
     sync_field(&palette, "".into(), window, cx);
     field.update(cx, |f, cx| f.focus(window, cx));
 }
 
 /// T3's palette card, which its file picker shares: max-w-xl (576), rounded-2xl, the list and footer reaching its
 /// edges. Rex's palette opens and closes in one frame.
-pub(crate) fn open_card(view: gpui::AnyView, window: &mut Window, cx: &mut App) {
+/// `name` is the card's accessible name: it has no heading (#201: it read "Dialog").
+pub(crate) fn open_card(
+    view: gpui::AnyView,
+    name: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) {
     crate::ui::open_dialog(window, cx, move |dialog, _, _| {
         let view = view.clone();
         dialog
+            .accessibility_label(name)
             .entrance(crate::ui::DialogEntrance::None)
             .w(px(576.))
             .p_0()

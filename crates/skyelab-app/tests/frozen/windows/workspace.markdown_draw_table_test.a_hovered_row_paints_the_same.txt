@@ -1,7 +1,7 @@
 # @generated frozen test record; DO NOT EDIT (SKYELAB_FREEZE=write rewrites it, see ui::test_support::frozen)
-a hovered table: frame	138557 bytes, fnv1a 3db872a20586892d
-a hovered table: frame	135507 bytes, fnv1a d733788a459dd6e4
-a hovered table: frame	138557 bytes, fnv1a 3db872a20586892d
-a hovered table: frame	136101 bytes, fnv1a 7a46683d9f4a6b0a
-a hovered table: frame	138561 bytes, fnv1a 05f6c0660d788114
-a hovered table: frame	138562 bytes, fnv1a 269e0460bb1116ac
+a hovered table: frame	142128 bytes, fnv1a db17bc25a9057fe7
+a hovered table: frame	139078 bytes, fnv1a eb4b36ed5509dda6
+a hovered table: frame	142128 bytes, fnv1a db17bc25a9057fe7
+a hovered table: frame	139672 bytes, fnv1a d05216c4f674019c
+a hovered table: frame	142132 bytes, fnv1a 3f34998652aa5942
+a hovered table: frame	142133 bytes, fnv1a 2cb9c87c0cb7c5ca

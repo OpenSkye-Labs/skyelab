@@ -236,7 +236,11 @@ fn layer(
         pad(padding.left),
         pad(padding.right),
     );
-    let name = dialog.title.clone().unwrap_or_else(|| "Dialog".into());
+    let name = dialog
+        .title
+        .clone()
+        .or_else(|| dialog.name.clone())
+        .unwrap_or_else(|| "Dialog".into());
     let (overlay, background, border, radius) = (
         theme.overlay,
         theme.background,

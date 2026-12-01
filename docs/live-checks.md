@@ -14,8 +14,11 @@ and #122, #124, #125 and #127 once each.
 | #127 | A shallow repo, where the reporter's matching folder sat deep in the tree. |
 | #182 | Topmost window only, at 900 and 1100 pt, with the fake agent, which reports no context meter. It saw the account cut to "Claude l…" and accepted it. At the default window, real Claude's meter left the account "● …" (#184). |
 | #179 | Checked the fade with a tab cut part-way at the edge. The reporter's resting state has the active tab flush with the edge, and the fade there covered only padding. It also didn't read the hidden tabs' on-screen state or press them through Accessibility (#186). |
+| #187 | Checked that a wide table scrolls, not that anything shows it can: no fade, so the hidden columns went unseen (#199). |
+| #184 | Read the account and folder labels at every width, but not the model chip in the same row, cut to "Op…" (#198). Read every chip of the row. |
 | #197 | Every Accessibility focus check since #125 ran a bare binary from a shell. A user's launch (Finder, `open`) makes the window key as it opens, and there AX named the window as focused, never the control. |
 | #181 | Floated the sheet only by narrowing a window with the panel open and the sidebar closed, and read focus only after closing it. The reporter opened it from the header button with the sidebar open (#185). |
+| #181 | Narrowed the window with nothing else open. With Settings open, the sheet's focus closed it (#200). |
 
 ## The rules
 
