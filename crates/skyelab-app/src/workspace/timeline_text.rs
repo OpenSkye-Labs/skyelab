@@ -230,7 +230,11 @@ pub(super) fn streaming_row<V: ItemsView>(
                     ("md", key),
                     ("Reply", text),
                     // A part split off a streaming reply was already on screen.
-                    (true, !before && this.first_draw_of_new(ix), (before, after)),
+                    (
+                        true,
+                        !before && this.first_draw_of_new(ix, cx),
+                        (before, after),
+                    ),
                     root,
                     this.find_words(ix),
                     window,

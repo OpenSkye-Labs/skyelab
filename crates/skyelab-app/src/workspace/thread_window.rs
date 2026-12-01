@@ -110,6 +110,8 @@ pub(in crate::workspace) struct Motion {
     /// Where the glide left the list (row and offset; rows above changing height don't move it): the list elsewhere
     /// next frame means something moved it.
     pub left: Option<gpui::ListOffset>,
+    /// A reader kept through streamed rows merging into one (`timeline_list::Hold`).
+    pub hold: Option<crate::workspace::timeline_list::Hold>,
 }
 
 impl Timeline {
@@ -186,13 +188,69 @@ impl Lists {
 
     pub(in crate::workspace) fn splice(&self, old: std::ops::Range<usize>, count: usize) {
         for (_, t) in &self.0 {
-            if let Some(keep) = (!t.following())
-                .then(|| super::super::timeline_list::reader_to_keep(&t.list, old.clone()))
-                .flatten()
-            {
-                t.update(|m| m.keep = Some(keep));
-            }
+            splice_one(t, old.clone(), count);
+        }
+    }
+
+    /// Before `record` applies: each window's reader away from the end inside a run of streamed rows, as the key of
+    /// the run's first row and the reader's offset below its top. A final message merges the run into that row.
+    pub(in crate::workspace) fn streamed_readers(
+        &self,
+        record: &super::super::thread_model::Record,
+        items: &super::super::thread_model::Items,
+    ) -> Vec<Option<(u64, f32)>> {
+        use super::super::thread_model::Record;
+        use super::super::timeline_list::{live_run_start, within};
+        if !matches!(
+            record,
+            Record::Agent(skyelab_agent::Event::Assistant { .. })
+        ) {
+            return Vec::new();
+        }
+        let away_in_run = |t: &Timeline| {
+            let m = t.motion.get();
+            let top = t.list.logical_scroll_top();
+            // A wheel the glide hasn't seen yet left the list elsewhere than the glide put it.
+            let away = !t.list.is_following_tail()
+                && (!m.glide.follows_end() || m.left.is_some_and(|left| left != top));
+            let start = live_run_start(items, top.item_ix).filter(|_| away)?;
+            Some((
+                items.key(start),
+                f32::from(within(&t.list, start, top).offset_in_item),
+            ))
+        };
+        self.0.iter().map(|(_, t)| away_in_run(t)).collect()
+    }
+
+    /// Rows `old` were replaced by `count` rows. A reader [`Self::streamed_readers`] noted in a run that merged into one
+    /// row stays on the same text there, wherever the merged row lays out short (`timeline_list::Hold`).
+    pub(in crate::workspace) fn splice_after(
+        &self,
+        readers: &[Option<(u64, f32)>],
+        items: &super::super::thread_model::Items,
+        old: std::ops::Range<usize>,
+        count: usize,
+    ) {
+        use super::super::thread_model::Item;
+        use super::super::timeline_list::Hold;
+        for (i, (_, t)) in self.0.iter().enumerate() {
+            let merged = readers.get(i).copied().flatten().and_then(|(key, below)| {
+                let ix = items.position(key)?;
+                (!matches!(items[ix], Item::Live { .. })).then(|| gpui::ListOffset {
+                    item_ix: ix,
+                    offset_in_item: gpui::px(below),
+                })
+            });
+            let Some(want) = merged else {
+                splice_one(t, old.clone(), count);
+                continue;
+            };
             super::super::timeline_list::splice(&t.list, old.clone(), count);
+            t.list.scroll_to(want);
+            t.update(|m| {
+                m.glide.stop();
+                m.hold = Some(Hold::new(want));
+            });
         }
     }
 
@@ -344,4 +402,15 @@ impl ThreadView {
             cx.new(|cx| super::super::scripts::ScriptMenu::new(owner, store, project, window, cx));
         cx.notify();
     }
+}
+
+/// Rows `old` were replaced by `count` rows in `t`'s list, keeping a reader whose rows above changed.
+fn splice_one(t: &Timeline, old: std::ops::Range<usize>, count: usize) {
+    if let Some(keep) = (!t.following())
+        .then(|| super::super::timeline_list::reader_to_keep(&t.list, old.clone()))
+        .flatten()
+    {
+        t.update(|m| m.keep = Some(keep));
+    }
+    super::super::timeline_list::splice(&t.list, old, count);
 }

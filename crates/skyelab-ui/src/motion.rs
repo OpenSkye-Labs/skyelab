@@ -69,16 +69,18 @@ pub fn appear_row(row: gpui::AnyElement, id: impl Into<gpui::ElementId>) -> gpui
         .into_any_element()
 }
 
-/// [`appear_row`] while the row's appearance at `since` is recent; else the row as it is. The fade gets 3x its length
-/// of room, so a late first draw still finishes it; a row scrolled into view later just shows.
+/// [`appear_row`] while the row's appearance at `since` is recent as of `now`; else the row as it is. The fade gets 3x
+/// its length of room, so a late first draw still finishes it; a row scrolled into view later just shows. Stamp
+/// `since` and read `now` on the animation's clock, `cx.background_executor().now()`.
 pub fn appear_since(
     row: gpui::AnyElement,
     since: Option<std::time::Instant>,
+    now: std::time::Instant,
     id: impl Into<gpui::ElementId>,
 ) -> gpui::AnyElement {
     appear_while(
         row,
-        since.is_some_and(|at| at.elapsed() < FADE_FAST * 3),
+        since.is_some_and(|at| now.saturating_duration_since(at) < FADE_FAST * 3),
         id,
     )
 }
