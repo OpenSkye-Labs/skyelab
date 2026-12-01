@@ -151,6 +151,23 @@ fn a_hidden_command_asks_in_every_mode_and_allow_once_runs_it() {
 }
 
 #[test]
+fn a_thread_allow_for_a_hook_ask_runs_it_once_and_says_so() {
+    let r = rig();
+    let mut s = start(&r, "hidden bash", Mode::Bypass);
+    let (id, _, _) = ask_of(&s);
+    s.answer(&id, Decision::AllowThread).expect("answer");
+    let (events, hook) = until(&s, "fake/hook");
+    assert_eq!(hook["blocked"], false);
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            Event::PermissionResolved { id: i, decision: Decision::AllowOnce, .. } if *i == id
+        )),
+        "reported as once: {events:?}"
+    );
+}
+
+#[test]
 fn deny_blocks_a_hidden_command_patch_or_mcp_call() {
     for prompt in ["hidden bash", "hidden patch", "hidden mcp", "hidden name"] {
         let r = rig();

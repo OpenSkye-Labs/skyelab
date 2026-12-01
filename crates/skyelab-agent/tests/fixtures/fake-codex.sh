@@ -20,10 +20,11 @@
 # as sha256(a random per-run salt + that argument), so a client must read the hash from here; thread/start/resume is
 # refused unless its config's "hooks.state" trusts exactly that key and hash. In the folder, .fake-hooks-none lists no
 # hooks, .fake-hooks-account-only lists only an account hook, .fake-hooks-disabled lists SkyeLab's as disabled.
-# A prompt starting "hidden bash|patch|mcp|name|clean" makes one tool call (a command, an apply_patch, an MCP call with
-# U+202E in its input, an MCP call whose tool name holds it, or a plain command) and runs the hook command on it with
-# codex's hook input, as codex does: a deny reports a blocked hook and `fake/hook {"blocked":true}`, else the call runs
-# (`fake/hook {"blocked":false}`, and a command item for bash and clean). In CODEX_HOME, fake-hook-exe replaces the
+# A prompt starting "hidden bash|patch|mcp|name|clean" makes one tool call and runs the hook command on it with a
+# codex-shaped hook input (permission_mode always "default"): bash a command with U+202E, patch an apply_patch with
+# U+2066, mcp an MCP call with U+200B in its input, name an MCP call whose tool name holds U+202E, clean a plain
+# command. A deny reports a blocked hook and `fake/hook {"blocked":true}`; else `fake/hook {"blocked":false}`, and bash
+# also reports its command item. In CODEX_HOME, fake-hook-exe replaces the
 # hook's executable (tests run the real `skyelab`), fake-hook-cmd replaces its whole command line, and
 # fake-hook-deadline-ms runs it with SKYELAB_HOOK_DEADLINE_MS set to that.
 # model/list lists one model (gpt-fake, low/medium/high); turn/steer is accepted.

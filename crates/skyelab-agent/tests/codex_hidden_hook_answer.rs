@@ -67,7 +67,7 @@ fn a_hidden_character_asks_in_full_access_and_only_an_allow_lets_it_run() {
         assert_eq!(seen, Some(input.clone()), "asked with the call's input");
         assert!(is_deny(answer(&event(input), |_| false)));
     }
-    // In the tool name, as Codex passes it.
+    // In the tool name (Codex 0.172 rewrites an MCP tool's own name before the hook; another tool's name is checked).
     let named = json!({ "tool_name": "mcp__docs__sa\u{202e}y", "tool_input": {} }).to_string();
     assert!(is_deny(answer(named.as_bytes(), |_| false)));
 }
@@ -104,6 +104,12 @@ fn server(
         .prefix("hk")
         .tempdir_in("/tmp")
         .expect("tempdir");
+    // Private, as SkyeLab's own socket dir is: the hook asks no other.
+    std::fs::set_permissions(
+        dir.path(),
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    )
+    .expect("chmod");
     let socket = dir.path().join("s");
     let listener = UnixListener::bind(&socket).expect("bind");
     std::thread::spawn(move || {
@@ -183,4 +189,22 @@ fn an_explicit_allow_after_the_ack_allows() {
         w.write_all(b"ack\nallow\n").expect("reply");
     });
     assert!(ask(&socket, "the-token", &hidden(), Duration::from_secs(5)));
+}
+
+#[test]
+fn an_ask_too_big_to_send_denies_without_connecting() {
+    let big = json!({ "tool_name": "Write", "tool_input": { "content": format!("\u{202e}{}", "a".repeat(2 << 20)) } });
+    let (_dir, socket) = server(|_| panic!("no connection for an oversized ask"));
+    assert!(!ask(&socket, "t", &big, Duration::from_secs(5)));
+}
+
+#[test]
+fn a_socket_in_a_dir_others_can_open_is_never_asked() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (dir, socket) = server(|conn| {
+        let mut w = conn;
+        let _ = w.write_all(b"ack\nallow\n");
+    });
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    assert!(!ask(&socket, "t", &hidden(), Duration::from_secs(5)));
 }
