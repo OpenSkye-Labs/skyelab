@@ -221,9 +221,19 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
     // edge on purpose, so only those are let through: never the active tab, which must lie inside the strip.
     let (found, drawn) = escapes(cx);
     let active = "Side chat 2";
+    let strip = cx.debug_bounds("dock-tabs-strip-Right").expect("the right dock's tab strip");
+    // The right strip's tabs, found by lying on its row: only these may sit past its edge, under the fade.
+    let scrolled: Vec<String> = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .filter(|s| s.role() == Some(gpui::Role::Tab) && s.label() != Some(active))
+        .filter(|s| s.bounds().top() < strip.bottom() && s.bounds().bottom() > strip.top())
+        .filter(|s| s.bounds().right() > strip.left() - px(400.) && s.bounds().left() < strip.right() + px(400.))
+        .map(|s| format!("PARENT: Some(Tab) {:?} at", s.label()))
+        .collect();
     let found: Vec<_> = found
         .into_iter()
-        .filter(|f| !(f.starts_with("PARENT: Some(Tab) ") && !f.contains(&format!("Some({active:?})"))))
+        .filter(|f| !(f.contains("outside Some(TabList)") && scrolled.iter().any(|t| f.starts_with(t.as_str()))))
         .collect();
     assert!(
         found.is_empty(),
@@ -245,7 +255,6 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
             .unwrap_or_else(|| panic!("precondition: the side chat footer draws {what}"));
         assert!(b.right() <= px(900.5), "WINDOW: the side chat footer's {what} is {b:?}");
     }
-    let strip = cx.debug_bounds("dock-tabs-strip-Right").expect("the right dock's tab strip");
     let tab = cx
         .update(|window, _| snapshots(window))
         .into_iter()

@@ -72,11 +72,14 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   nested groups each `min_w_0` let one collapse to 0 under the other, and a group without `min_w_0` takes the
   min-content of its no-wrap text (the full name) as its floor. An item that must keep a letter or two gets `min_w(..)`.
 - **To make an item give way strictly last, hand room out by measured widths, not by shrinking** (#178): the
-  composer footer measures the account chip and the machine chip alone (`layout_as_root` at max-content, in the
-  theme's font and the footer's size) and gives each slot its floor as basis, its measured width as `max_w`, no
-  shrink, and grow weights in the order they get room (account 1,000,000, machine 1,000, checkout 1). Taffy freezes a
-  slot at its max and passes the rest on, so the account is whole whenever it can be; before, its `flex_shrink_0`
-  slot ran 26 px past a 900 px window in a side chat.
+  composer footer measures the account chip, the machine chip and the git state on the right alone
+  (`layout_as_root` at max-content, in the theme's font and the footer's size) and gives each slot its floor as basis,
+  its measured width as `max_w`, no shrink, and grow weights in the order they get room (account, git state, machine,
+  checkout; each 1,000× the next). Taffy freezes a slot at its max and passes the rest on, so the account is whole
+  whenever it can be; before, its `flex_shrink_0` slot ran 26 px past a 900 px window in a side chat. Every slot that
+  shares the row must join the order: left on an `auto` basis, the git state took its whole width first and left the
+  account at its floor. A group's floor is built, not measured at min-content: taffy counts a truncating label's
+  whole text there (the branch's floor is a 60 px stand-in in the floor copy).
 - **Shrink weights never make an item "last to give way"**: shrinking is proportional to weight × basis, so the item
   you protect still loses a few px (a branch lost its first two letters), and a weight under 1 is worse: when the
   unfrozen items' weights sum below 1, CSS (taffy) removes only that fraction of the overflow, so the row spills. Give
@@ -177,8 +180,9 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   to transparent, no wider than what hides) over each edge with tabs past it. It has no id, role or listener, so
   the tree keeps every tab and the mouse reaches them. Its width comes from the `ScrollHandle`'s last layout; a scroll
   set during layout (`scroll_to_item` on a new active tab, a resize) is seen by a paint-time `canvas`, which notifies
-  the view from `on_next_frame` when the fade drawn is stale. Only a pointer click skips the scroll to the clicked
-  tab (`ClickEvent::is_keyboard`): a tab picked from the keyboard can sit out of view.
+  the view from `on_next_frame` when the fade drawn is stale (within 0.01 px, so a wobble can't redraw every frame).
+  Every change of the active tab scrolls it fully in, a click too: a click can land on the visible part of a cut tab,
+  and a key can pick one out of view; `scroll_to_item` leaves a whole tab where it is.
 - **A cut keeps what tells a label apart from its neighbours.** Dock tabs cut in the middle (`text_ellipsis_middle`):
   with an end cut, "Side chat" and "Side chat 2" both drew "Side…" at the floor (#174). Fit tests include neighbours
   that differ only at the end (`dock_tab_apart_test`), and a test of the drawn text reads the narrowest layout: the

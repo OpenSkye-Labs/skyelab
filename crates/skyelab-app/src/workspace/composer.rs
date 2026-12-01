@@ -15,6 +15,8 @@ mod composer_context_pick;
 mod composer_draft;
 #[path = "composer_footer.rs"]
 mod composer_footer;
+#[path = "composer_footer_end.rs"]
+mod composer_footer_end;
 #[path = "composer_keys.rs"]
 mod composer_keys;
 #[cfg(test)]

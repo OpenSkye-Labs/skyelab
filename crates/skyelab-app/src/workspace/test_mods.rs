@@ -674,3 +674,5 @@ mod concurrent_turn_files_test;
 mod rewind_shared_folder_test;
 #[cfg(all(test, unix))]
 mod turn_attribution_gaps_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod footer_account_branch_order_test;

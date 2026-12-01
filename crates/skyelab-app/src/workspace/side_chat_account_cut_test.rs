@@ -65,6 +65,13 @@ fn a_narrow_side_chat_cuts_its_account_inside_the_footer(cx: &mut gpui::TestAppC
         "ACCOUNT_SPILLS: the account chip {chip:?} runs past its footer's end {end:?} (window {width:?})"
     );
     assert!(chip.size.width >= px(24.), "ACCOUNT_GONE: the account chip is {chip:?}");
+    // The chip is narrower than its name alone, so the badge's truncating label draws it cut (the live check saw "…").
+    let name = cx.update(|window, _| {
+        let run = window.text_style().to_run(LONG.len());
+        let size = crate::ui::META.to_pixels(window.rem_size());
+        window.text_system().shape_line(LONG.into(), size, &[run], None).width
+    });
+    assert!(chip.size.width < name, "NOT_CUT: the chip {chip:?} has room for the whole name ({name:?})");
 
     // Its whole name stays its accessible name, and shows on hover.
     let named = format!("Account: {LONG}");
