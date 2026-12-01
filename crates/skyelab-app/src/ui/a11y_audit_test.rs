@@ -62,11 +62,22 @@ const MENU_ELSEWHERE: &[(&str, &str)] = &[
     ("workspace/tab_hits.rs", "skyelab-ui/src/dock/tab.rs"),
 ];
 
-/// Files that build a GPUI `list` / `uniform_list` with no scroll area, each with why it needs none.
-const LIST_NO_STOPS: &[(&str, &str)] = &[(
-    "workspace/diff_view.rs",
-    "its list is as tall as its rows, so it never scrolls",
-)];
+/// Whether `src` imports GPUI's `list` (a bare `list(..)` there is GPUI's, not a file's own helper).
+fn imports_gpui_list(src: &str) -> bool {
+    let mut from = 0;
+    while let Some(at) = src[from..].find("use gpui::{") {
+        let start = from + at;
+        let end = src[start..].find('}').map_or(src.len(), |e| start + e);
+        if src[start..end]
+            .split(|c: char| c == ',' || c == '{' || c.is_whitespace())
+            .any(|t| t == "list")
+        {
+            return true;
+        }
+        from = end;
+    }
+    false
+}
 
 /// Whether `src` builds a GPUI `list(..)` or `uniform_list(..)` (not a method, a `fn list` or another module's `list`).
 fn builds_list(src: &str) -> bool {
@@ -82,7 +93,7 @@ fn builds_list(src: &str) -> bool {
         !ident
             && !before.ends_with("fn ")
             && (!before.ends_with("::") || before.ends_with("gpui::"))
-    }) && !src.contains("fn list(") // a file's own `list` helper
+    }) && (src.contains("gpui::list(") || imports_gpui_list(src) || src.contains("uniform_list("))
 }
 
 const BUILTINS: &[&str] = &[
@@ -389,7 +400,6 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
             && builds_list(masked)
             && !masked.contains(".a11y_list_area")
             && !masked.contains(".a11y_uniform_list_area()")
-            && !LIST_NO_STOPS.iter().any(|(file, _)| *file == rel)
         {
             violations.push(format!(
                 "{rel}: builds a `list` / `uniform_list` with no `.a11y_list_area(..)` / `.a11y_uniform_list_area()` on its wrapper"

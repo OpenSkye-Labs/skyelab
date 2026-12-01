@@ -350,3 +350,6 @@ mod disabled_look_controls_test;
 mod command_list_role_test;
 #[cfg(test)]
 mod command_list_name_test;
+
+#[cfg(test)]
+mod focus_reveal_list_header_test;

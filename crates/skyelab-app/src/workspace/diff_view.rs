@@ -5,6 +5,7 @@
 use super::changes_model::LineKind;
 use super::thread_items::ItemsView;
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::SkyeIcon;
 use crate::ui::syntax::{self, Spans};
 use crate::ui::{ActiveTheme as _, Theme};
@@ -370,8 +371,14 @@ pub(super) fn body<V: ItemsView + 'static>(
         },
     )
     .h(px(ROW_H * shown as f32))
-    .w_full()
-    .into_any_element();
+    .w_full();
+    // Past MAX_ROWS the list scrolls inside its card.
+    let list = gpui::div()
+        .id(SharedString::from(format!("diff-area-{id}")))
+        .a11y_uniform_list_area()
+        .w_full()
+        .child(list)
+        .into_any_element();
     (list, count)
 }
 

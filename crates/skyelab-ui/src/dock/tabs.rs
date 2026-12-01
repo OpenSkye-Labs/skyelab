@@ -64,7 +64,7 @@ pub(super) struct Tabs {
     scroll: ScrollHandle,
     /// The shown tab the last frame drew: a change scrolls the new one into view.
     last_active: Rc<Cell<Option<usize>>>,
-    /// The tab that had the focus last frame: the arrow keys moving it scroll the new one into view (#190).
+    /// The tab that had the focus last frame: a focus move along the strip scrolls the new one into view (#190).
     last_focused: Rc<Cell<Option<usize>>>,
 }
 

@@ -60,10 +60,15 @@ fn every_field_node_offers_its_menu(cx: &mut TestAppContext) {
         Some(format!("{prefix}name-field").as_str()),
         "a caller's id keeps its name after the prefix"
     );
-    assert_eq!(
-        field(vcx, "Plain").accessibility_id(),
-        Some(format!("{prefix}text-input").as_str())
+    let (plain, notes) = (field(vcx, "Plain"), field(vcx, "Notes"));
+    assert!(
+        plain
+            .accessibility_id()
+            .is_some_and(|id| id.starts_with(&format!("{prefix}text-input-"))),
+        "a field with no id of its own gets one: {:?}",
+        plain.accessibility_id()
     );
+    assert_ne!(plain.accessibility_id(), notes.accessibility_id(), "two fields share an id");
     assert!(
         field(vcx, "Notes")
             .accessibility_id()

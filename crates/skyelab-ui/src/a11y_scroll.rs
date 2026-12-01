@@ -51,13 +51,13 @@ pub struct Seen {
 /// asks for it).
 pub trait A11yScrollArea: StatefulInteractiveElement + ParentElement + Sized {
     fn a11y_scroll_area(self) -> Self {
-        area_with(self, None, false, (Pixels::ZERO, Pixels::ZERO))
+        area_with(self, None, Shown::Mask, (Pixels::ZERO, Pixels::ZERO))
     }
 
     /// The area around a GPUI `uniform_list`: its box (it doesn't scroll itself, the list inside does), scrolled by a
     /// wheel event over the list.
     fn a11y_uniform_list_area(self) -> Self {
-        area_with(self, None, true, (Pixels::ZERO, Pixels::ZERO))
+        area_with(self, None, Shown::Box, (Pixels::ZERO, Pixels::ZERO))
     }
 
     /// The area around a GPUI `list`: scrolled through `list`'s own API, never a wheel event (a list that follows its
@@ -69,6 +69,7 @@ pub trait A11yScrollArea: StatefulInteractiveElement + ParentElement + Sized {
     /// [`Self::a11y_list_area`] leaving out what floats over its edges (`top`, `bottom`: the timeline's fade and its
     /// composer), so a control under them counts as hidden.
     fn a11y_list_area_inset(self, list: &ListState, top: Pixels, bottom: Pixels) -> Self {
+        let shown = Shown::List(list.clone());
         let list = list.clone();
         let scroll: Scroll = Rc::new(move |dy, window, _| {
             list.scroll_by(-dy);
@@ -76,18 +77,27 @@ pub trait A11yScrollArea: StatefulInteractiveElement + ParentElement + Sized {
             list.scroll_to(list.logical_scroll_top());
             window.refresh();
         });
-        area_with(self, Some(scroll), true, (top, bottom))
+        area_with(self, Some(scroll), shown, (top, bottom))
     }
 }
 
 impl<E: StatefulInteractiveElement + ParentElement> A11yScrollArea for E {}
 
-/// `full`: the container doesn't scroll itself (a list's wrapper), so its own box, cut to what is on screen, is the
-/// area.
+/// Which rect an area records as on screen.
+enum Shown {
+    /// A container that scrolls itself: the clip inside it.
+    Mask,
+    /// A wrapper around a `uniform_list`: its own box, cut to the clip.
+    Box,
+    /// A wrapper around a `list`: the list's viewport, which leaves out whatever else the wrapper holds (a find bar
+    /// above the rows), cut to the clip.
+    List(ListState),
+}
+
 fn area_with<E: StatefulInteractiveElement + ParentElement>(
     el: E,
     scroll: Option<Scroll>,
-    full: bool,
+    shown: Shown,
     (top, bottom): Inset,
 ) -> E {
     let area: Area = Rc::default();
@@ -107,7 +117,7 @@ fn area_with<E: StatefulInteractiveElement + ParentElement>(
         page(area.clone(), scroll.clone(), -1.),
     )
     .on_a11y_action(accesskit::Action::ScrollUp, page(area.clone(), scroll, 1.))
-    .child(recorder(area, full, move |window| {
+    .child(recorder(area, shown, move |window| {
         let id = window.window_handle().window_id();
         AREAS.with_borrow_mut(|areas| {
             // Pruned only when it has doubled since the last prune, so a frame stays linear.
@@ -125,22 +135,31 @@ fn area_with<E: StatefulInteractiveElement + ParentElement>(
 /// the container on screen whatever the scroll offset.
 #[cfg(test)]
 pub fn area_recorder(area: Area, then: impl FnOnce(&mut Window) + 'static) -> Canvas<()> {
-    recorder(area, false, then)
+    recorder(area, Shown::Mask, then)
 }
 
-/// [`area_recorder`], or with `full` one that fills a container that doesn't scroll itself and records its box.
-fn recorder(area: Area, full: bool, then: impl FnOnce(&mut Window) + 'static) -> Canvas<()> {
+/// [`area_recorder`] for any [`Shown`]: a wrapper's recorder fills it, so its bounds are the wrapper's box.
+fn recorder(area: Area, shown: Shown, then: impl FnOnce(&mut Window) + 'static) -> Canvas<()> {
+    let fills = !matches!(shown, Shown::Mask);
     let el = canvas(
         move |bounds, window, _| {
             let mask = window.content_mask().bounds;
-            let shown = if full { bounds.intersect(&mask) } else { mask };
-            area.set(has_room(shown).then_some(shown));
+            let rect = match &shown {
+                Shown::Mask => mask,
+                Shown::Box => bounds.intersect(&mask),
+                // The last layout's viewport (this frame's comes after the rows); before the first, the box.
+                Shown::List(list) => {
+                    let view = list.viewport_bounds();
+                    if has_room(view) { view } else { bounds }.intersect(&mask)
+                }
+            };
+            area.set(has_room(rect).then_some(rect));
             then(window);
         },
         |_, _, _, _| {},
     )
     .absolute();
-    if full {
+    if fills {
         el.top_0().left_0().size_full()
     } else {
         el.size_0()
@@ -199,6 +218,10 @@ pub fn reveal_focused(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App)
         return;
     }
     let id = window.window_handle().window_id();
+    // A focused control draws every frame (a field while the user types): only a focus change costs anything.
+    if !with_focus(id, |f| f.changed) {
+        return;
+    }
     let target = Seen {
         bounds,
         clip: window.content_mask().bounds,
@@ -207,13 +230,10 @@ pub fn reveal_focused(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App)
     let area = area_holding(target, &live_areas(id));
     // A control drawn twice in a frame (a list laying out again) keeps the last place.
     let first = with_focus(id, |f| {
-        if !f.changed {
-            return None;
-        }
         f.pending = Some((target.bounds, area));
-        Some(!std::mem::replace(&mut f.requested, true))
+        !std::mem::replace(&mut f.requested, true)
     });
-    if first == Some(true) {
+    if first {
         let handle = window.window_handle();
         cx.defer(move |cx| {
             let _ = handle.update(cx, |_, window, cx| settle(window, cx));

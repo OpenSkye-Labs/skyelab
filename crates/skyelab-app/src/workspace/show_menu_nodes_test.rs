@@ -1,7 +1,7 @@
 //! #168: every node whose right-click opens a menu offers AXShowMenu (an accessibility id starting with
 //! `ui::MENU_ID_PREFIX`), and the right press AXShowMenu sends at the node's centre opens that node's menu: a reply, a
-//! prompt, terminal tabs and the tools panel's tabs. A dock group the app opens no tab menu in, and a collapsed one,
-//! offers none.
+//! prompt, terminal tabs and the tools panel's tabs. A tab that opens no menu offers none, and one still offering it
+//! once its dock is closed opens it.
 
 use super::layout::ToggleRightPanel;
 use super::surfaces::OpenThreadChanges;

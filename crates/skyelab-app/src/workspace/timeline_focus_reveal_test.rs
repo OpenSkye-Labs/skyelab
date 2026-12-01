@@ -8,7 +8,7 @@ use super::worktree_thread_test::{Fixture, fixture, hold_turn, open_thread_with}
 use gpui::{Bounds, Entity, ListOffset, Pixels, TestAppContext, VisualTestContext, px};
 use skyelab_agent::{Block, Event};
 
-/// A reply with a table, then a code block, then enough text to make the row taller than the timeline.
+/// A reply with a table, then a code block, then `paragraphs` paragraphs (40 make it taller than the timeline).
 pub(super) fn table_reply(paragraphs: usize) -> Record {
     let mut text = String::from(
         "Here is the summary.\n\n| name | count |\n|---|---|\n| alpha | 1 |\n| beta | 2 |\n\n```\nlet x = 1;\n```\n\n",
@@ -100,7 +100,7 @@ pub(super) fn rooted_thread(
     (f, thread, cx)
 }
 
-/// A thread whose second-to-last row is a long table reply, scrolled so the reply's table is above the view.
+/// A thread with a long table reply and 30 rows after it, scrolled so the reply's table is above the view.
 fn scrolled_past_the_table(
     cx: &mut TestAppContext,
 ) -> (Fixture, Entity<ThreadView>, &mut VisualTestContext, usize) {

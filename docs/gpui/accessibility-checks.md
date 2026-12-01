@@ -15,11 +15,13 @@ the basics are in [accessibility.md](accessibility.md).
   Files rows, replies (their markdown Document), prompts (a `Label` named "Prompt: <first words>"), text fields
   (`menu:<their id>`) and dock tabs do. `MENU_GAPS` is empty since #168. When the node is drawn in another file (the
   kit draws dock tabs), list the pair in `MENU_ELSEWHERE`; the audit checks that file sets the id. A dock panel whose
-  tab the app opens a menu on says so with `Panel::tab_menu`, which both the kit's id and `attach_tab_bar` read, so
-  they can't disagree; a closed dock's tabs get none. The rule is per file: a second menu in a file that already sets
-  one id passes, so give each new menu its own id and check it live. AXShowMenu is a right press and release at the
+  tab the app opens a menu on says so with `Panel::tab_menu`: the kit's id reads it, and `attach_tab_bar` needs it as
+  well as its Terminal or Surfaces panel; a closed dock's tabs get none. The rule is per file: a second menu in a file
+  that already sets one id passes, so give each new menu its own id and check it live. AXShowMenu is a right press and release at the
   node's centre: on markdown, only a left or middle release follows a link, so it can't open one (#168).
 - **Every virtualized list registers a scroll area (static audit, #190).** A file that builds a GPUI `list` or
   `uniform_list` puts `.a11y_list_area(&state)` (`_inset` for what floats over its edges) or
   `.a11y_uniform_list_area()` on the list's wrapper, so Tab and AXScrollToVisible can bring a row's control into
-  view; `LIST_NO_STOPS` names the few that never scroll. See keyboard.md for the reveal itself.
+  view. A list area records the list's own viewport, not the wrapper (which may hold a find bar). See keyboard.md for
+  the reveal itself. One level only: a control in an inner scroll box that has itself scrolled out of the timeline
+  gets the inner box scrolled, not the timeline.
