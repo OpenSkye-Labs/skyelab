@@ -340,6 +340,10 @@ impl FileTreePanel {
                 self.tree
                     .open
                     .retain(|o| o != &dir && !o.starts_with(&inner));
+                // The filter's copy too, or it asks for the folder again on every flush.
+                if let Some(f) = self.filter.tree.as_mut() {
+                    f.open.retain(|o| o != &dir && !o.starts_with(&inner));
+                }
                 if dir.is_empty() {
                     self.error = Some(format!("{e:#}").into());
                 }

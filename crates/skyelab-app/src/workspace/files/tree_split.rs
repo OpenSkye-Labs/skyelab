@@ -5,8 +5,8 @@ use super::super::preview::{ClosePreview, OpenInEditor, PreviewPanel, ToggleFile
 use super::{Activate, CONTEXT, FileTreePanel, ROW, SelectNext, SelectPrev};
 use crate::ui::{self, ActiveTheme as _, TestSupportExt as _, v_flex};
 use gpui::{
-    AppContext as _, Context, DragMoveEvent, IntoElement, Pixels, Render, Window, div, prelude::*,
-    px, uniform_list,
+    AppContext as _, Context, DragMoveEvent, Focusable as _, IntoElement, Pixels, Render, Window,
+    div, prelude::*, px, uniform_list,
 };
 
 /// T3's 40% share of the tools panel's 560 px default, so the file is the wider pane (#122).
@@ -205,6 +205,14 @@ impl Render for FileTreePanel {
         let _render = crate::debug_renders::count("FileTreePanel");
         self.show_pending(window, cx);
         let shows = self.shows_tree();
+        // A hidden tree can't keep the keyboard: the open file takes it.
+        if let Some(p) = self
+            .preview
+            .clone()
+            .filter(|_| !shows && self.focus.is_focused(window))
+        {
+            window.focus(&p.focus_handle(cx), cx);
+        }
         if let Some(p) = self
             .preview
             .clone()
