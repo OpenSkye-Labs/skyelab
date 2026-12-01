@@ -240,7 +240,7 @@ impl Drop for Grant {
 }
 
 /// 64 hex chars from the OS's CSPRNG (two v4 uuids: 244 random bits).
-fn random_token() -> String {
+pub(crate) fn random_token() -> String {
     format!(
         "{}{}",
         uuid::Uuid::new_v4().simple(),
@@ -249,7 +249,7 @@ fn random_token() -> String {
 }
 
 /// Equal-time comparison, so response timing doesn't reveal how much of a token matched.
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     a.len() == b.len()
         && a.bytes()
             .zip(b.bytes())

@@ -213,13 +213,12 @@ fn codex_gets_skyelab_as_one_dotted_entry() {
     let f = fixture(Provider::Codex);
     let (events, config, _) = run(&f, "fake-codex.sh");
     // A whole `mcp_servers` table would replace the servers in the account's own config.toml.
+    let mut keys: Vec<_> = config.as_object().expect("config").keys().collect();
+    keys.sort(); // the workspace build keeps insertion order (serde_json preserve_order)
     assert_eq!(
-        config
-            .as_object()
-            .expect("config")
-            .keys()
-            .collect::<Vec<_>>(),
-        ["mcp_servers.skyelab"],
+        keys,
+        // `hooks.state` trusts SkyeLab's hidden-character hook (#131).
+        ["hooks.state", "mcp_servers.skyelab"],
         "{config}"
     );
     assert_eq!(config["mcp_servers.skyelab"]["command"], "/bin/skyelab");

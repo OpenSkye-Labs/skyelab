@@ -94,7 +94,10 @@ impl Session {
         }
         if let Some(state) = &self.codex {
             let mut c = lock(state);
-            self.queue(codex(&mut c).context(gone)?)?;
+            let line = codex(&mut c).context(gone)?;
+            if !line.is_empty() {
+                self.queue(line)?; // empty: a hook ask, answered on its own connection
+            }
             c.forget(id);
             self.report(id, decision, rule, answers);
         } else if let Some(state) = &self.acp {

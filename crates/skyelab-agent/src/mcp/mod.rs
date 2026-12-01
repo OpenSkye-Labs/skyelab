@@ -26,6 +26,8 @@ pub use html::{
 };
 pub use proxy::{proxy_main, run_proxy};
 pub use server::{Grant, Server, remove_stale_runs};
+#[cfg(unix)]
+pub(crate) use server::{random_token, same as same_token};
 pub use tools::Tool;
 pub(crate) use transport::create_private_file;
 

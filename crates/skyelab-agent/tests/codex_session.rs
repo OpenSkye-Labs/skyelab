@@ -301,7 +301,9 @@ fn mcp_tools_go_over_stdin_never_argv() {
     let session = start(&f, None, "hi", None).expect("start");
     let mut reports = Vec::new();
     turn(session.events(), &mut reports);
-    assert!(requests(&reports, "thread/start")[0]["params"]["config"].is_null());
+    assert!(
+        requests(&reports, "thread/start")[0]["params"]["config"]["mcp_servers.skyelab"].is_null()
+    );
 }
 
 #[test]

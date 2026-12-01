@@ -123,6 +123,13 @@ pub fn run() {
     {
         std::process::exit(skyelab_agent::pre_tool_hook::main());
     }
+    // Codex's hidden-character hook (#131): stdin, its own socket and stdout only.
+    let args: Vec<String> = std::env::args().skip(1).take(3).collect();
+    if let [flag, rest @ ..] = args.as_slice()
+        && flag == skyelab_agent::codex_hook::CODEX_HOOK_FLAG
+    {
+        std::process::exit(skyelab_agent::codex_hook::main(rest));
+    }
     debug_mode::mark_launch();
     if std::env::args_os()
         .nth(1)

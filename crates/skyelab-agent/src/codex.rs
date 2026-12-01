@@ -67,6 +67,8 @@ pub(crate) struct Codex {
     model: Option<String>,
     /// A turn asked for Codex's Plan: from then on every turn names its mode, so leaving Plan clears it.
     planned: bool,
+    /// The hidden-character hook: its trust check before the thread opens, and the asks it raised.
+    hook: crate::codex_hook::Asks,
 }
 
 impl Codex {
@@ -106,6 +108,7 @@ impl Codex {
             planned: false,
             resuming: resume.is_some(),
             allow: allow::ThreadAllow::new(dir, mode),
+            hook: Default::default(),
         };
         let init = c.request("initialize", initialize_params());
         let initialized = json!({ "method": "initialized", "params": {} }).to_string();
@@ -228,6 +231,9 @@ impl Codex {
 
     fn on_response(&mut self, id: Option<u64>, v: &Value) -> (Vec<Event>, Vec<String>) {
         let error = v["error"]["message"].as_str().map(str::to_owned);
+        if let Some(reply) = self.on_hooks_list(id, v) {
+            return reply;
+        }
         if id == Some(self.start_id) {
             return match (error, v["result"]["thread"]["id"].as_str()) {
                 (None, Some(thread)) => {
@@ -240,24 +246,7 @@ impl Codex {
                     };
                     (vec![init], self.pump())
                 }
-                (error, _) => {
-                    let why = error.unwrap_or_else(|| "codex opened no thread".into());
-                    // The Result below answers every prompt that was waiting for the thread.
-                    let waiting = self.queue.len().max(1); // the launch's own prompt, at least
-                    self.queue.clear();
-                    self.closed = Some(why.clone());
-                    let gone = self.resuming && crate::event::codex_thread_gone(&why);
-                    let mut result = failed(why);
-                    if let Event::Result { prompts, .. } = &mut result {
-                        *prompts = u32::try_from(waiting).unwrap_or(u32::MAX);
-                    }
-                    let events = if gone {
-                        vec![Event::SessionGone, result]
-                    } else {
-                        vec![result]
-                    };
-                    (events, Vec::new())
-                }
+                (error, _) => self.refuse(error.unwrap_or_else(|| "codex opened no thread".into())),
             };
         }
         if let Some(reply) = self.on_steer_reply(id, error.is_some()) {

@@ -8,12 +8,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Refuses every thread/resume; starts threads and completes turns like the real one.
+/// Refuses every thread/resume; lists SkyeLab's hook, starts threads and completes turns like the real one.
 const REFUSING: &str = r#"#!/bin/sh
+hook=$(for a in "$@"; do case "$a" in (hooks=*) printf '%s' "$a" ;; esac; done | sed -n 's/.*command=\(".*"\),timeout=.*/\1/p')
 while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
   case "$line" in
     *'"method":"initialize"'*) printf '{"id":%s,"result":{}}\n' "$id" ;;
+    *'"method":"hooks/list"'*) printf '{"id":%s,"result":{"data":[{"hooks":[{"key":"k","eventName":"preToolUse","handlerType":"command","command":%s,"matcher":"*","source":"sessionFlags","enabled":true,"currentHash":"sha256:1"}]}]}}\n' "$id" "$hook" ;;
     *'"method":"thread/resume"'*) printf '{"id":%s,"error":{"code":-32600,"message":"no rollout found"}}\n' "$id" ;;
     *'"method":"turn/start"'*)
       printf '{"id":%s,"result":{"turn":{"id":"t1"}}}\n' "$id"

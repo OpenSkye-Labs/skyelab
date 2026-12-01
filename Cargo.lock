@@ -5359,6 +5359,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -7980,6 +7981,7 @@ dependencies = [
  "chrono",
  "flume 0.12.0",
  "hotpath",
+ "nix",
  "rusqlite",
  "rustix",
  "serde",

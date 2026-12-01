@@ -16,6 +16,16 @@
 # With a fake-mcp-status file in CODEX_HOME, thread/start/resume first reports its lines as MCP startup statuses
 # (`name status [error...]`, like `docs failed no such command`).
 # One starting "proposeplan" first ends on a proposed plan (a `plan` item), as Codex's Plan does.
+# hooks/list lists the PreToolUse hook passed with `-c hooks=...` (key and command as codex 0.172 lists them), hashed
+# as sha256(a random per-run salt + that argument), so a client must read the hash from here; thread/start/resume is
+# refused unless its config's "hooks.state" trusts exactly that key and hash. In the folder, .fake-hooks-none lists no
+# hooks, .fake-hooks-account-only lists only an account hook, .fake-hooks-disabled lists SkyeLab's as disabled.
+# A prompt starting "hidden bash|patch|mcp|name|clean" makes one tool call (a command, an apply_patch, an MCP call with
+# U+202E in its input, an MCP call whose tool name holds it, or a plain command) and runs the hook command on it with
+# codex's hook input, as codex does: a deny reports a blocked hook and `fake/hook {"blocked":true}`, else the call runs
+# (`fake/hook {"blocked":false}`, and a command item for bash and clean). In CODEX_HOME, fake-hook-exe replaces the
+# hook's executable (tests run the real `skyelab`), fake-hook-cmd replaces its whole command line, and
+# fake-hook-deadline-ms runs it with SKYELAB_HOOK_DEADLINE_MS set to that.
 # model/list lists one model (gpt-fake, low/medium/high); turn/steer is accepted.
 # `login status` says "Logged in using ChatGPT" (exit 0) while CODEX_HOME has a fake-login file, else "Not logged in"
 # (exit 1), on stderr like codex; `login` writes that file. `mcp login -- <name>` writes the name and its folder to
@@ -55,6 +65,30 @@ if [ "$1" = exec ]; then
   exit 0
 fi
 v() { eval "printf '%s' \"\${$1-<unset>}\""; }
+hookarg=
+for a in "$@"; do case "$a" in hooks=*) hookarg=$a ;; esac; done
+salt="$$-$(date +%s)"
+hookkey='/<session-flags>/config.toml:pre_tool_use:0:0'
+hookhash="sha256:$(printf '%s%s' "$salt" "$hookarg" | shasum -a 256 | cut -c1-64)"
+# The hook's command as a JSON string (quotes included), and as a shell line.
+hookcmd=$(printf '%s' "$hookarg" | sed -n 's/.*command=\(".*"\),timeout=.*/\1/p')
+hooksh=$(printf '%s' "$hookcmd" | sed 's/^"//; s/"$//; s/\\"/"/g; s/\\\\/\\/g')
+# run_hook <tool name> <tool input json>: runs the hook as codex would and reports what it answered.
+run_hook() {
+  input=$(printf '{"session_id":"thr_fake","turn_id":"turn_fake","cwd":"%s","permission_mode":"default","tool_name":"%s","tool_input":%s,"tool_use_id":"call_h"}' "$(pwd -P)" "$1" "$2")
+  cmd=$hooksh
+  [ -f "$CODEX_HOME/fake-hook-exe" ] && cmd="'$(cat "$CODEX_HOME/fake-hook-exe")' ${hooksh#\'*\' }"
+  [ -f "$CODEX_HOME/fake-hook-cmd" ] && cmd=$(cat "$CODEX_HOME/fake-hook-cmd")
+  [ -f "$CODEX_HOME/fake-hook-deadline-ms" ] && cmd="SKYELAB_HOOK_DEADLINE_MS=$(cat "$CODEX_HOME/fake-hook-deadline-ms") $cmd"
+  out=$(printf '%s' "$input" | /bin/sh -c "$cmd" 2>/dev/null)
+  case "$out" in
+    *'"permissionDecision":"deny"'*)
+      printf '{"method":"hook/completed","params":{"threadId":"thr_fake","turnId":"turn_fake","run":{"id":"pre-tool-use:0:%s:call_h","eventName":"preToolUse","handlerType":"command","executionMode":"sync","scope":"turn","source":"sessionFlags","status":"blocked","statusMessage":null,"completedAt":1}}}\n' "$hookkey"
+      printf '{"method":"fake/hook","params":{"tool":"%s","blocked":true}}\n' "$1"
+      return 1 ;;
+  esac
+  printf '{"method":"fake/hook","params":{"tool":"%s","blocked":false}}\n' "$1"
+}
 while IFS= read -r line; do
   printf '{"method":"fake/request","params":%s}\n' "$line"
   id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
@@ -69,6 +103,15 @@ while IFS= read -r line; do
       fi ;;
     *'"method":"model/list"'*)
       printf '{"id":%s,"result":{"data":[{"model":"gpt-fake","displayName":"GPT Fake","isDefault":true,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"medium"},{"reasoningEffort":"high"}]}],"nextCursor":null}}\n' "$id" ;;
+    *'"method":"hooks/list"'*)
+      ours=$(printf '{"key":"%s","eventName":"preToolUse","handlerType":"command","command":%s,"async":false,"matcher":"*","timeoutSec":3600,"source":"sessionFlags","enabled":%s,"isManaged":false,"currentHash":"%s","trustStatus":"untrusted"}' \
+        "$hookkey" "${hookcmd:-null}" "$([ -f .fake-hooks-disabled ] && echo false || echo true)" "$hookhash")
+      account='{"key":"/home/.codex/hooks.json:pre_tool_use:0:0","eventName":"preToolUse","handlerType":"command","command":"/bin/true","matcher":"*","source":"user","enabled":true,"currentHash":"sha256:0","trustStatus":"trusted"}'
+      if [ -f .fake-hooks-none ] || [ -z "$hookarg" ]; then list=
+      elif [ -f .fake-hooks-account-only ]; then list=$account
+      else list="$account,$ours"
+      fi
+      printf '{"id":%s,"result":{"data":[{"cwd":"%s","hooks":[%s],"warnings":[],"errors":[]}]}}\n' "$id" "$(pwd -P)" "$list" ;;
     *'"method":"turn/steer"'*) printf '{"id":%s,"result":{"turnId":"turn_hang"}}\n' "$id" ;;
     *'"method":"thread/start"'*|*'"method":"thread/resume"'*)
       if [ -f .fake-codex-refuse-open ]; then
@@ -80,6 +123,12 @@ while IFS= read -r line; do
       if [ -f .fake-session-gone ] && [ -n "$thread" ]; then
         printf '{"id":%s,"error":{"code":-32600,"message":"no rollout found for thread id %s"}}\n' "$id" "$thread"
         continue
+      fi
+      if [ -n "$hookarg" ]; then
+        case "$line" in
+          *"\"hooks.state\":{\"$hookkey\":{\"trusted_hash\":\"$hookhash\"}}"*) ;;
+          *) printf '{"id":%s,"error":{"code":-32600,"message":"fake codex: the hook is not trusted"}}\n' "$id"; continue ;;
+        esac
       fi
       [ -n "$thread" ] || thread=thr_fake
       if [ -f .fake-helper ]; then sleep 60 >/dev/null 2>&1 & echo $! > .fake-helper-pid; fi
@@ -124,6 +173,16 @@ while IFS= read -r line; do
               n=0
               while [ ! -f .fake-hook-done ] && [ $n -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done
               printf '{"method":"hook/completed","params":{"threadId":"thr_fake","turnId":"turn_fake","run":{"id":"session-start:0:fake-hooks.json","eventName":"sessionStart","handlerType":"command","executionMode":"sync","scope":"thread","source":"user","status":"completed","statusMessage":"Reporting status to Orca","completedAt":1}}}\n' ;;
+            *'"text":"hidden bash'*)
+              run_hook Bash '{"command":"echo hi \u202e > ran.txt"}' && printf '{"method":"item/completed","params":{"threadId":"thr_fake","turnId":"turn_fake","item":{"type":"commandExecution","id":"item_h","command":"echo hi \\u202e > ran.txt","cwd":"%s","status":"completed","exitCode":0,"aggregatedOutput":""}}}\n' "$(pwd -P)" ;;
+            *'"text":"hidden clean'*)
+              run_hook Bash '{"command":"echo hi"}' ;;
+            *'"text":"hidden patch'*)
+              run_hook apply_patch '{"command":"*** Begin Patch\n*** Add File: p.txt\n+x \u2066 y\n*** End Patch\n"}' ;;
+            *'"text":"hidden mcp'*)
+              run_hook mcp__docs__say '{"text":"hi \u200b"}' ;;
+            *'"text":"hidden name'*)
+              run_hook 'mcp__docs__sa\u202ey' '{"text":"plain"}' ;;
             *'"text":"proposeplan'*)
               printf '{"method":"item/completed","params":{"threadId":"thr_fake","turnId":"turn_fake","item":{"type":"plan","id":"item_plan","text":"1. Add subtract\\n2. Test it"}}}\n' ;;
             *'"text":"usage'*)
