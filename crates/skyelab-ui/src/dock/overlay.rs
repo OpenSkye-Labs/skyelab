@@ -3,6 +3,7 @@
 
 use super::{DockArea, DockPlacement};
 use crate::ActiveTheme as _;
+use crate::FocusTrapExt as _;
 use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -69,7 +70,9 @@ impl DockArea {
                     .border_color(theme.border)
                     .bg(theme.background)
                     .shadow(crate::motion::overlay_shadow(1., theme.is_dark()))
-                    .child(dock),
+                    .child(dock)
+                    // A modal: Tab and Shift-Tab cycle inside it, never reaching the page it covers.
+                    .focus_trap("dock-overlay-trap", &self.overlay_focus),
             )
             .into_any_element()
     }

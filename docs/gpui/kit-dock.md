@@ -15,8 +15,8 @@ Part of [kit.md](kit.md).
   with no button held ends a drag whose mouse-up the window never got. Mouse-only, as in T3: no role or keyboard.
 - `set_overlay(Some(name))` floats the right dock over the page (`overlay.rs`, T3's right-panel sheet): the page keeps
   the whole width under a backdrop named `name` (a `Role::Button` with `on_click` and an a11y Click, since its centre
-  can sit under the sheet), the page goes under `ui::a11y_hidden`, and the sheet carries `OVERLAY_CONTEXT` for the
-  app's Esc binding. The app decides when (`workspace/dock_fit.rs`) and moves the focus in and back (`sync_floating`
+  can sit under the sheet), the page goes under `ui::a11y_hidden`, the sheet is a `focus_trap` (Tab and Shift-Tab stay in it, as in Settings)
+  and carries `OVERLAY_CONTEXT` for the app's Esc binding. The app decides when (`workspace/dock_fit.rs`) and moves the focus in and back (`sync_floating`
   runs on every `LayoutChanged`, because the backdrop closes the dock on its own). The bounds a test or a fit reads
   (`dock_size`) are the sheet's width too.
 - A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
