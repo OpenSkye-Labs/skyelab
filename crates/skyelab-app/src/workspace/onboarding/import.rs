@@ -1,6 +1,7 @@
 //! Onboarding's Import projects step (T3's project import): the folders each added account's agents ran in, read
-//! from that account's own dir only, grouped by repository. Recent repos are ticked. Every row shows the account it
-//! will be bound to: the one whose history has the most sessions there, changeable, or the binding it already has.
+//! from that account's own dir only, grouped by repository. Nothing is ticked until the user chooses. Every row shows
+//! the account it will be bound to: the one whose history has the most sessions there (none for a temp, home, root
+//! or parent folder), changeable, or the binding it already has.
 
 use super::render::home_relative;
 use super::{Onboarding, OnboardingEvent};
@@ -17,8 +18,8 @@ use std::path::PathBuf;
 pub(crate) struct Row {
     pub cand: Candidate,
     pub checked: bool,
-    /// The account it will run on.
-    pub account: String,
+    /// The account it will run on; `None` until the user picks one.
+    pub account: Option<String>,
     /// Already bound (here or by a parent folder): its account can't change from here.
     pub locked: bool,
 }
@@ -81,23 +82,35 @@ impl Onboarding {
             .map(|a| (a.id.clone(), a.provider, a.config_dir.clone()))
             .collect();
         let projects = self.projects.clone();
+        let (home, temp) = (self.home.clone(), self.temp.clone());
         let task = cx.background_spawn(async move {
             let t3 = crate::workspace::import_t3::T3Paths::here()
                 .is_some_and(|p| p.state.join("statev2.sqlite").is_file());
-            (scan(accounts, projects), t3)
+            let found = scan(accounts, projects);
+            let paths: Vec<PathBuf> = found.iter().map(|c| c.path.clone()).collect();
+            let guard = home.map(|h| skyelab_core::SuggestionGuard::new(&h, &paths, &temp));
+            let found: Vec<(Candidate, bool)> = found
+                .into_iter()
+                .map(|c| {
+                    let blocked = guard.as_ref().is_none_or(|g| g.blocks(&c.path));
+                    (c, blocked)
+                })
+                .collect();
+            (found, t3)
         });
         self._scan = Some(cx.spawn(async move |this, cx| {
             let (found, t3_found) = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.import.t3_found = t3_found;
-                let now = ui::now_ms();
+                // Nothing is ticked until the user chooses; a risky folder gets no account by itself (#141).
                 this.import.rows = found
                     .into_iter()
-                    .map(|cand| {
+                    .map(|(cand, blocked)| {
                         let bound = this.config.resolve(&cand.path).map(|a| a.id.clone());
+                        let guess = (!blocked).then(|| cand.account.clone());
                         Row {
-                            checked: cand.recent(now),
-                            account: bound.clone().unwrap_or_else(|| cand.account.clone()),
+                            checked: false,
+                            account: bound.clone().or(guess),
                             locked: bound.is_some(),
                             cand,
                         }
@@ -116,7 +129,8 @@ impl Onboarding {
             .rows
             .iter()
             .filter(|r| r.checked)
-            .map(|r| (r.cand.path.clone(), (!r.locked).then(|| r.account.clone())))
+            .filter(|r| r.locked || r.account.is_some())
+            .map(|r| (r.cand.path.clone(), r.account.clone().filter(|_| !r.locked)))
             .collect()
     }
 
@@ -129,7 +143,13 @@ impl Onboarding {
     }
 
     pub(crate) fn toggle_row(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
-        if let Some(r) = self.import.rows.iter_mut().find(|r| r.cand.path == path) {
+        // A row with no account waits for a pick, which ticks it.
+        if let Some(r) = self
+            .import
+            .rows
+            .iter_mut()
+            .find(|r| r.cand.path == path && (r.locked || r.account.is_some()))
+        {
             r.checked = !r.checked;
             cx.notify();
         }
@@ -148,7 +168,8 @@ impl Onboarding {
             .iter_mut()
             .find(|r| r.cand.path == path && !r.locked)
         {
-            r.account = account.to_owned();
+            r.account = Some(account.to_owned());
+            r.checked = true;
             cx.notify();
         }
     }
@@ -175,7 +196,11 @@ impl Onboarding {
             if r.cand.threads == 1 { "" } else { "s" },
             ui::ago(now, r.cand.last_active_ms)
         );
-        let account = self.config.accounts.iter().find(|a| a.id == r.account);
+        let account = self
+            .config
+            .accounts
+            .iter()
+            .find(|a| r.account.as_ref() == Some(&a.id));
         let badge = account.map(|a| ui::AccountBadge::of(a).into_any_element());
         let picker = if r.locked {
             div()
@@ -202,7 +227,7 @@ impl Onboarding {
                 .map(|a| (a.id.clone(), a.label.clone()))
                 .collect();
             let current = r.account.clone();
-            let label = account.map_or_else(|| r.account.clone(), |a| a.label.clone());
+            let label = account.map_or_else(|| "Choose account".to_owned(), |a| a.label.clone());
             let menu_path = path.clone();
             div()
                 .flex_shrink_0()
@@ -224,7 +249,11 @@ impl Onboarding {
                     .dropdown_caret(true)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (id, label) in options.clone() {
-                            let (view, path, on) = (view.clone(), menu_path.clone(), id == current);
+                            let (view, path, on) = (
+                                view.clone(),
+                                menu_path.clone(),
+                                current.as_ref() == Some(&id),
+                            );
                             menu = menu.item(PopupMenuItem::new(label).checked(on).on_click(
                                 move |_, _, cx| {
                                     let _ =

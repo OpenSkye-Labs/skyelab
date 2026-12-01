@@ -30,15 +30,18 @@ on this machine), or with **Import from T3 Code…** in the palette.
   never changes it. While T3 Code runs, its database is read in place, read-only; when T3 Code is closed, SkyeLab
   reads a private copy in its own data folder and deletes the copy when the read ends. The import refuses, and says so,
   while T3 Code is migrating its data or busy writing, and when T3 Code's data has a shape it doesn't know.
-- **The preview.** Each T3 project is a row: its name and folder, how many threads it has, how many of them will be
-  read-only, how many are archived, and the scripts it brings (with their commands; a script that runs in each new
-  worktree says so). A folder that no longer exists can't be ticked.
-- **Accounts.** Each row shows the account its folder will be bound to. It is suggested from the account whose
-  config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`) and provider ran most of that project's threads in T3. When no
-  account matches, or two tie, the row says **Choose account** and **Import** stays off until you pick one or untick
+- **The preview.** Each T3 project is a row: its name, its folder (wrapped, never cut off), how many threads it has,
+  how many of them will be read-only, how many are archived, and the scripts it brings (with their commands; a script
+  that runs in each new worktree says so). No row starts ticked: tick each folder you want, or pick an account for it,
+  which ticks it. A folder that no longer exists can't be ticked.
+- **Accounts.** Each row shows the account its folder will be bound to; ticking a row accepts it. It is suggested
+  from the account whose config folder (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`) and provider ran most of that project's
+  threads in T3, and the row says how many ("Suggested: 143 of 145 threads ran under it"). When no account matches,
+  or two tie, the row says **No suggestion; pick an account**, the picker says **Choose account** and **Import** stays off until you pick one or untick
   the row. Nothing falls back to a default account. A folder already bound keeps its binding (shown with a lock).
-  A project at your home folder (or above it) is never suggested, since binding it would run every unbound folder
-  under it on one account. An instance whose config folder T3 sets through its environment matches no account.
+  No account is ever suggested for a temp folder (the system temp folder, `/tmp`, `/var/folders` and anything in
+  them), your home folder or one above it, a disk or volume root, or a folder that holds another listed project,
+  since binding it would run every unbound folder under it on one account. An instance whose config folder T3 sets through its environment matches no account.
   Nothing is bound until you press **Import**; a folder whose binding changed on disk since the preview is left out,
   and the result says why.
 - **What comes over.** Projects (name, folder, scripts), and each thread's title, start and last-update times,

@@ -98,6 +98,9 @@ pub struct Sync {
 pub struct Onboarding {
     /// Where to look for config dirs; tests point it at a temp dir.
     pub(super) home: Option<PathBuf>,
+    /// Folders no import row may get an account for by itself ([`skyelab_core::temp_roots`]); tests use none, since
+    /// their home is a temp dir.
+    pub(super) temp: Vec<PathBuf>,
     pub(super) shown: bool,
     pub step: Step,
     /// The step before the last change, for the dot that shrinks.
@@ -141,6 +144,11 @@ impl Onboarding {
             login,
             // Tests set it themselves, so no test reads the real home folder.
             home: if cfg!(test) { None } else { dirs::home_dir() },
+            temp: if cfg!(test) {
+                Vec::new()
+            } else {
+                skyelab_core::temp_roots()
+            },
             shown: false,
             step: Step::Welcome,
             from: Step::Welcome,
@@ -191,7 +199,11 @@ impl Onboarding {
             self.import.regroup();
         }
         for r in &mut self.import.rows {
-            if !config.accounts.iter().any(|a| a.id == r.account) {
+            if !r
+                .account
+                .as_ref()
+                .is_some_and(|id| config.accounts.iter().any(|a| &a.id == id))
+            {
                 r.checked = false;
             }
         }

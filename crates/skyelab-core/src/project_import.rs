@@ -1,11 +1,8 @@
 //! Onboarding's Import projects step (T3's `projectImport.logic`): folders from the agents' own session history,
-//! which ones are preselected, grouped by repository, and which account each defaults to.
+//! grouped by repository, and which account each defaults to. None is preselected (#141).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-
-const RECENT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
-const MIN_THREADS: usize = 3;
 
 /// A folder some account's agent sessions ran in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,16 +17,6 @@ pub struct Candidate {
     pub git: bool,
     /// `owner/name` from its origin URL.
     pub repo: Option<String>,
-}
-
-impl Candidate {
-    /// T3's preselection: a git repo with at least 3 sessions, the newest within 30 days.
-    pub fn recent(&self, now_ms: i64) -> bool {
-        self.git
-            && self.threads >= MIN_THREADS
-            && self.last_active_ms <= now_ms
-            && now_ms - self.last_active_ms <= RECENT_MS
-    }
 }
 
 /// Candidates of one repository (or one repo folder without an origin).

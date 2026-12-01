@@ -27,7 +27,7 @@ fn back_from_done_keeps_import_groups_in_step_with_rows(cx: &mut TestAppContext)
     repo(&a);
     repo(&b);
     let mine = rig.home.join(".claude");
-    sessions(&mine, &a, 3); // ticked
+    sessions(&mine, &a, 3); // ticked below
     sessions(&mine, &b, 1); // not ticked
     rig.add("claude", cx);
     cx.run_until_parked();
@@ -36,7 +36,10 @@ fn back_from_done_keeps_import_groups_in_step_with_rows(cx: &mut TestAppContext)
     wait_until(cx, "the scan", |cx| {
         setup.read_with(cx, |o, _| o.import.rows.len() == 2 && !o.import.scanning)
     });
-    rig.setup.update(cx, |o, cx| o.next(cx));
+    rig.setup.update(cx, |o, cx| {
+        o.toggle_row(&a, cx);
+        o.next(cx)
+    });
     let ws = rig.ws.clone();
     wait_until(cx, "imported", |cx| ws.read_with(cx, |ws, _| ws.projects.len() == 1));
     rig.setup.update(cx, |o, cx| o.back(cx));

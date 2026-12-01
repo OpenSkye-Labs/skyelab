@@ -55,7 +55,7 @@ pub(in crate::workspace) fn write(
         .iter()
         .map(|c| (c.dir.clone(), c.account.clone()))
         .collect();
-    let plans = t3::plan(snap, config, home, &picks);
+    let plans = t3::plan(snap, config, home, &picks, &[]);
     let mut out = Outcome::default();
     let chosen: Vec<_> = snap
         .projects

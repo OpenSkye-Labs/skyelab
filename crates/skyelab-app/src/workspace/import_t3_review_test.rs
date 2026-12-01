@@ -160,9 +160,11 @@ fn a_parent_and_its_child_on_different_accounts_both_come_in(cx: &mut TestAppCon
     let view = open_dialog(&rig, &t, cx);
     cx.run_until_parked();
     view.update(cx, |v, cx| {
-        let child_ix = v.plans.iter().position(|p| p.root == child).expect("child row");
+        let ix = |root: &Path| v.plans.iter().position(|p| p.root == root).expect("row");
+        let (parent_ix, child_ix) = (ix(&parent), ix(&child));
+        // A parent of another listed folder gets no suggestion (#141): the user picks its account.
+        v.pick(parent_ix, "acme", cx);
         v.pick(child_ix, "other", cx);
-        v.checked[child_ix] = true;
     });
     cx.run_until_parked();
     let text = import(&view, cx);
