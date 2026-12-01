@@ -4,6 +4,7 @@ use super::{AllowDevice, DenyDevice, DisconnectPeer, Remote, RevokeDevice, Toggl
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Button, Switch};
 use crate::ui::{h_flex, v_flex};
 use gpui::{
@@ -223,14 +224,18 @@ impl Render for RemotePanel {
                                         .min_w_0()
                                         .gap_1()
                                         .child(
+                                            // A long status wraps to its own line and cuts there, never under the
+                                            // switch (#156); its whole text is the tooltip and the node's name.
                                             h_flex()
-                                                .gap_2()
+                                                .flex_wrap()
+                                                .gap_x_2()
+                                                .gap_y_1()
                                                 .child(
                                                     div()
                                                         .font_weight(gpui::FontWeight::MEDIUM)
                                                         .child("Share this machine on my tailnet"),
                                                 )
-                                                .child(ui::Pill::new(status).color(status_color)),
+                                                .child(status_chip(status, status_color)),
                                         )
                                         .child(div().text_size(ui::META).text_color(theme.muted_foreground).child(
                                             "Only your own untagged devices on your tailnet can connect, over TLS with this \
@@ -273,4 +278,22 @@ impl Render for RemotePanel {
                     .child(section("Connected devices", peers)),
             )
     }
+}
+
+/// The sharing status chip: cut with "…" inside its column, the whole status on hover and as its name.
+fn status_chip(status: SharedString, color: gpui::Hsla) -> impl IntoElement {
+    div()
+        .id("sharing-status")
+        .role(gpui::accesskit::Role::Label)
+        .aria_label(status.clone())
+        .min_w_0()
+        .max_w_full()
+        .overflow_hidden()
+        .flex()
+        .tooltip({
+            let status = status.clone();
+            move |window, cx| ui::Tooltip::new(status.clone()).build(window, cx)
+        })
+        .child(ui::Pill::new(status).color(color).truncate())
+        .test_support()
 }

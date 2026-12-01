@@ -404,6 +404,7 @@ mod permissions;
 mod questions;
 mod revoke_queued;
 mod revoke_while_starting;
+mod sharing_a11y;
 mod sharing_state;
 mod shelve;
 mod tls_tests;
