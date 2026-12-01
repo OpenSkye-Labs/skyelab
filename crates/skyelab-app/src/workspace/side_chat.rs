@@ -42,6 +42,12 @@ mod fit_test;
 #[path = "side_chat_follow_test.rs"]
 mod follow_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_names_test.rs"]
+mod names_test;
+#[path = "side_chat_title.rs"]
+mod title;
+use title::title;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_new_test.rs"]
 mod new_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -88,19 +94,6 @@ pub(super) fn side_question(text: &str) -> Option<Option<String>> {
     }
     let q = rest.trim();
     Some((!q.is_empty()).then(|| q.to_owned()))
-}
-
-/// The side chat's title: its question's first line, cut short.
-fn title(question: Option<&str>) -> String {
-    let line = question
-        .and_then(|q| q.lines().next())
-        .unwrap_or_default()
-        .trim();
-    match line.chars().count() {
-        0 => "Side chat".into(),
-        n if n > 48 => format!("Side: {}…", line.chars().take(48).collect::<String>()),
-        _ => format!("Side: {line}"),
-    }
 }
 
 /// Stores a side chat of `parent` in its folder under its account, with the summary of its conversation. Refused,
@@ -320,7 +313,14 @@ impl Workspace {
             SideAsk::New(q) => q,
         };
         let (store, config) = (self.backend.store.clone(), self.accounts_job(cx));
-        let name = title(question.as_deref());
+        let taken: Vec<SharedString> = parent
+            .read(cx)
+            .details
+            .side_chats
+            .iter()
+            .map(|(_, t)| t.clone())
+            .collect();
+        let name = title(question.as_deref(), &taken);
         let task =
             cx.background_spawn(async move { create(&mut *lock(&store)?, &config(), &row, &name) });
         let parent = parent.downgrade();
