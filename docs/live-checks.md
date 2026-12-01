@@ -14,12 +14,18 @@ and #122, #124, #125 and #127 once each.
 | #127 | A shallow repo, where the reporter's matching folder sat deep in the tree. |
 | #182 | Topmost window only, at 900 and 1100 pt, with the fake agent, which reports no context meter. It saw the account cut to "Claude l…" and accepted it. At the default window, real Claude's meter left the account "● …" (#184). |
 | #179 | Checked the fade with a tab cut part-way at the edge. The reporter's resting state has the active tab flush with the edge, and the fade there covered only padding. It also didn't read the hidden tabs' on-screen state or press them through Accessibility (#186). |
+| #197 | Every Accessibility focus check since #125 ran a bare binary from a shell. A user's launch (Finder, `open`) makes the window key as it opens, and there AX named the window as focused, never the control. |
 | #181 | Floated the sheet only by narrowing a window with the panel open and the sidebar closed, and read focus only after closing it. The reporter opened it from the header button with the sidebar open (#185). |
 
 ## The rules
 
 - **Run the issue's own steps, all of them**, including the points added in reopen comments. Run them first on the
   code before the fix: they must fail there. If they don't, you haven't reproduced the bug yet, so don't close it.
+- **Launch the app the way users do, never the bare binary.** Package it (`cargo packager --release -p skyelab-app
+  -f app` for a release build) and start it with `open -n --env HOME=<throwaway> [--env SKYELAB_…=…] <the .app>`, or
+  open the nightly's .app the same way. A binary started from a shell opens its window inactive, and a window that
+  becomes key later than a user's does hides bugs in what happens at launch (#197). For a debug build with the fakes,
+  package it without `--release` and pass the `SKYELAB_*` variables with `--env`.
 - **Match the reporter's conditions**: window size (`SKYELAB_VERIFY_*` and the throwaway HOME's settings.toml),
   name lengths and counts, a quit and relaunch, hover, and the app frontmost when the check reads focus. Use the
   release build (`cargo run --release -p skyelab-app`) when the report came from a nightly or a release.

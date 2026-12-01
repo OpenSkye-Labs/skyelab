@@ -267,6 +267,7 @@ impl Render for ThreadView {
         let strip = self.render_subagent_strip(cx);
         let quote = self.render_quote_button(cx);
         let message_menu = self.render_message_menu(cx);
+        let (stack_focus, _) = self.timeline.entry.handles(cx);
         // The details card's lane (T3's chat canvas): the rows move over for an inline card.
         let card = !self.is_side_chat() && super::layout::docks(window, cx).details;
         let (widths, wid) = (
@@ -373,11 +374,15 @@ impl Render for ThreadView {
             .children(limit)
             .children(dock)
             .child(composer)
+            // Tracked only to know the focus is in here (`timeline_entry`): a press never moves the focus to it.
+            .track_focus(&stack_focus)
+            .on_any_mouse_down(|_, window, _| window.prevent_default())
             .into_any_element();
         v_flex()
             .id("thread")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
+            .on_action(cx.listener(Self::tab_prev_into_timeline))
             .on_action(cx.listener(Self::send_prompt))
             .on_action(cx.listener(Self::schedule_prompt))
             .on_action(cx.listener(Self::steer_prompt))
