@@ -356,12 +356,12 @@ impl ChangesView {
         };
         let out = self.gh_out.clone();
         let gh_button = |id: &'static str, label: String| {
-            let b = button(id, label).disabled(self.busy || out.is_some());
-            if out.is_some() {
-                b.tooltip(super::changes_signin::WHY)
-            } else {
-                b
-            }
+            Button::new(id)
+                .small()
+                .label(label)
+                .flex_shrink_0()
+                .disabled(self.busy || out.is_some())
+                .when(out.is_some(), |b| b.tooltip(super::changes_signin::WHY))
         };
         // Push and Open PR run under the thread's account (re-checked when they run); say which, up front.
         let thread = self.thread.as_ref().and_then(|t| t.upgrade());
