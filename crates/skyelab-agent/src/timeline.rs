@@ -293,7 +293,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                 tool: tool.clone(),
                 summary: crate::summary(input),
                 input: crate::approval_json(input),
-                raw: input.clone(),
+                raw: cards::without_picks(input),
                 decision: None,
                 rule: None,
             }))

@@ -34,6 +34,15 @@ pub fn answers_into_input(input: &mut serde_json::Value, picks: &[Vec<String>]) 
     }
 }
 
+/// The agent's input without a pick it wrote itself: only the user's answer ([`answers_into_input`]) is shown as one.
+pub fn without_picks(input: &serde_json::Value) -> serde_json::Value {
+    let mut input = input.clone();
+    if let Some(obj) = input.as_object_mut() {
+        obj.remove(PICKED);
+    }
+    input
+}
+
 pub fn questions(input: &serde_json::Value) -> Vec<Question> {
     input["questions"]
         .as_array()
