@@ -12,7 +12,7 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   has the focus only from a key change, so a window already key as it opens answered with itself until it lost key
   and got it back (#197).** A bare binary started from a shell opens its window inactive, which hid this from every
   check after #125; `skyelab_ax_sys` now replays GPUI's `windowDidBecomeKey:` once for a window key when patched, and
-  `skyelab-ui`'s `ax_focus` test opens a real window that is key from the start and asks NSApp for its focus. An
+  `skyelab-ax-sys`'s `ax_focus` test opens a real window that is key from the start and asks NSApp for its focus. An
   inactive Cocoa app still names its first responder (with AXFocused false) where ours names the window; closing that
   gap needs AccessKit's tree state, so it is left as is. To check: `agent-desktop focus-window --app skyelab` (or
   `osascript -e 'tell application "System Events" to set frontmost of process "skyelab" to true'`), click the
