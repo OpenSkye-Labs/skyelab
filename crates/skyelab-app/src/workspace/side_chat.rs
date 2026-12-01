@@ -30,6 +30,9 @@ mod blink_test;
 #[path = "side_chat_close_test.rs"]
 mod close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_copy_test.rs"]
+mod copy_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_find_test.rs"]
 mod find_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -52,6 +55,14 @@ mod tests;
 mod follow;
 
 actions!(skyelab, [NewSideChat]);
+
+const PROMPT_HINT: &str =
+    "Write a prompt below. The agent runs in this folder under its bound account.";
+const SIDE_HINT: &str = "Ask a quick question here without interrupting the thread. This chat starts from the \
+thread's recent messages and runs in the same folder and account, reading only. Bring back adds its last answer \
+to the thread's next message.";
+/// Bring back, in plain words: shown as its tooltip and accessible description.
+pub(super) const BRING_BACK: &str = "Adds this side chat's last answer to the main thread's next message, as a chip you can remove before sending.";
 
 /// The window each side chat's pane lives in: one view per side chat, so two windows never run two agents on it.
 #[derive(Default)]
@@ -178,6 +189,15 @@ impl ThreadView {
     }
 
     /// The last reply's text, for "Bring back".
+    /// What an empty timeline says: a side chat explains itself and Bring back (#144); a thread asks for a prompt.
+    pub(in crate::workspace) fn empty_copy(&self, project: &str) -> (String, &'static str) {
+        match &self.thread {
+            Some(_) if self.is_side_chat() => ("A side chat about this thread".into(), SIDE_HINT),
+            None => (format!("New thread in {project}"), PROMPT_HINT),
+            Some(_) => ("Nothing here yet".into(), PROMPT_HINT),
+        }
+    }
+
     pub(in crate::workspace) fn last_answer(&self) -> Option<&str> {
         self.items.iter().rev().find_map(|i| match i {
             Item::Text(t) if !t.trim().is_empty() => Some(t.as_str()),
@@ -269,11 +289,8 @@ impl Render for SideChatPanel {
                     .xsmall()
                     .label("Bring back")
                     .disabled(!answered)
-                    .tooltip(if answered {
-                        "Adds the last answer to the main thread's next message."
-                    } else {
-                        "Available after the first answer."
-                    })
+                    .tooltip(BRING_BACK)
+                    .accessibility_description(BRING_BACK)
                     .on_click(cx.listener(|this, _, _, cx| this.bring_back(cx))),
             );
         v_flex()
