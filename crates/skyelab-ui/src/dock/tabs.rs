@@ -243,7 +243,7 @@ impl Tabs {
                 window.current_view(),
             );
             gpui::canvas(
-                move |bounds, window, _| {
+                move |bounds, _, cx| {
                     let old = width.replace(bounds.size.width);
                     // Not the first paint: picking the tab already scrolled it in.
                     if let Some(tab) = shown
@@ -251,7 +251,8 @@ impl Tabs {
                         && (old - bounds.size.width).abs() > px(0.5)
                     {
                         scroll.scroll_to_item(tab);
-                        window.on_next_frame(move |_, cx| cx.notify(view));
+                        // Deferred: a notify sent mid-draw can be lost (docs/gpui/fitting.md).
+                        cx.defer(move |cx| cx.notify(view));
                     }
                 },
                 |_, _, _, _| {},
