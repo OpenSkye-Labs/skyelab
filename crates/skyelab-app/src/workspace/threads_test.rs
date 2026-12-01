@@ -497,3 +497,6 @@ mod details_own_usage;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "narrow_account_chip_test.rs"]
 mod narrow_account_chip;
+
+#[path = "a11y_row_names_test.rs"]
+mod a11y_row_names;

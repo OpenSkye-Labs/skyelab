@@ -498,3 +498,6 @@ mod undo_toast_rebound_elsewhere_test;
 
 #[cfg(test)]
 mod a11y_names_test;
+
+#[cfg(test)]
+mod a11y_text_test;

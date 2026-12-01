@@ -397,6 +397,7 @@ impl Render for ScriptMenu {
                         .xsmall()
                         .icon(crate::ui::Icon::new(crate::ui::SkyeIcon::Trash))
                         .tooltip("Remove script")
+                        .accessibility_label(format!("Remove script: {}", s.name))
                         .on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))),
                 )
         });
