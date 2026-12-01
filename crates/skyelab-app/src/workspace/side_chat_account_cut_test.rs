@@ -1,5 +1,6 @@
 //! #178: in a narrow side chat (the 280 px right dock of a 900 px window) the footer's account chip is cut inside the
-//! footer instead of running past the window, and still says the whole name on hover and to screen readers.
+//! footer instead of running past the window, and still says the whole name on hover and to screen readers. #184: the
+//! cut keeps a readable name or shows the account's dot alone, never a stub.
 
 use super::side_chat::SideAsk;
 use super::thread::ThreadViewEvent;
@@ -72,6 +73,16 @@ fn a_narrow_side_chat_cuts_its_account_inside_the_footer(cx: &mut gpui::TestAppC
         window.text_system().shape_line(LONG.into(), size, &[run], None).width
     });
     assert!(chip.size.width < name, "NOT_CUT: the chip {chip:?} has room for the whole name ({name:?})");
+    // Cut, never to a stub (#184: the live check saw "…" and passed it): six letters, or the dot alone.
+    crate::ui::shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let drawn = crate::ui::shown_text::shown_at(&format!("account-name:{LONG}"));
+    let in_chip: Vec<_> = drawn.iter().filter(|(_, at)| chip.contains(&at.center())).collect();
+    assert!(
+        in_chip.iter().all(|(t, _)| !crate::ui::shown_text::is_stub(t)),
+        "STUB: the side chat's account chip drew {in_chip:?}"
+    );
 
     // Its whole name stays its accessible name, and shows on hover.
     let named = format!("Account: {LONG}");

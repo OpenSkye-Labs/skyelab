@@ -4,6 +4,9 @@
 //! Spacing stays on gpui's 4 px helpers (`1` = 4 px, `2p5` = 10 px, `6` = 24 px, …). Colors only ever come from the
 //! theme.
 
+mod a11y_clip;
+pub mod shown_text;
+pub use a11y_clip::{Shown as A11yShown, a11y_clipped};
 mod a11y_disabled;
 pub use a11y_disabled::a11y_disabled;
 mod a11y_hidden;

@@ -26,9 +26,10 @@ fn a_narrow_window_keeps_room_for_the_thread(cx: &mut TestAppContext) {
         )
     });
     assert!(right > px(0.), "the panel opened");
-    assert_eq!(left, px(0.), "the sidebar made room");
-    // No room beside it even without the sidebar: it floats over the thread instead of squeezing it (#173).
+    // No room beside it even without the sidebar: it floats over the thread instead of squeezing it (#173), and a
+    // sheet needs no room, so the sidebar stays as the user set it (#185).
     assert!(floating, "a {right:?} panel floats at 760");
+    assert!(left > px(0.), "SIDEBAR_CLOSED: the floating panel hid the sidebar");
 }
 
 #[gpui::test]

@@ -15,6 +15,14 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   terminal or the composer, then `agent-desktop is focused @<ref>` and, for the app,
   `osascript -e 'tell application "System Events" to get {role, name} of (value of attribute "AXFocusedUIElement" of process "skyelab")'`.
 
+- **A modal's focus lands on a control the tree names (#185).** The tools sheet focused its panel's own
+  `FocusHandle`, a container `div` with no role, so GPUI's test said the keys were in the panel while Accessibility
+  saw no focused element, and the first Tab went to a button scrolled out of view. Focus the sheet's shown tab
+  (`DockArea::focus_shown_tab`, drawn by the next frame), or give a container that keeps the keys on purpose (the
+  "Open a surface" panel's letter keys) a role and a name. Don't use `window.focus_next()` for "the first control":
+  it walks the whole window's tab order and left the sheet for the rail. Tests check the focused node's role and
+  name inside the sheet, not `contains_focused`.
+
 - **What a modal covers leaves the tree.** GPUI answers an AXPress on any node it built, so Send behind an open
   Settings still pressed (#125). Wrap covered content in `ui::a11y_hidden(id, covered, child)`: one hidden node
   whose subtree AccessKit drops (no node at all while not covered). The window root hides its content under a dialog,

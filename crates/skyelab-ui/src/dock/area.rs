@@ -73,6 +73,8 @@ pub struct DockArea {
     pub(super) overlay: Option<SharedString>,
     /// The floating dock's focus trap.
     pub(super) overlay_focus: FocusHandle,
+    /// A dock whose shown tab takes the keys at its next draw ([`DockArea::focus_shown_tab`]).
+    pub(super) tab_focus: Option<DockPlacement>,
 }
 
 impl EventEmitter<DockEvent> for DockArea {}
@@ -99,6 +101,7 @@ impl DockArea {
             sync_scheduled: false,
             overlay: None,
             overlay_focus: cx.focus_handle(),
+            tab_focus: None,
         }
     }
 

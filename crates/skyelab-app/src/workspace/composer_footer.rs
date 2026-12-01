@@ -15,8 +15,8 @@ use gpui::{
 const MACHINE_FLOOR: Pixels = px(60.);
 /// The widest it gets: a long Computer Name never takes the row.
 const MACHINE_MAX: Pixels = px(160.);
-/// The account's floor (its dot and a few letters) and its cap, as the chip caps its name (docs/gpui/fitting.md).
-const ACCOUNT_FLOOR: Pixels = px(32.);
+/// The account's cap, as the chip caps its name (docs/gpui/fitting.md). Its floor is measured: the name's readable form,
+/// or its dot alone (#184).
 const ACCOUNT_MAX: Pixels = px(200.);
 
 /// Grow weights in the order the footer's slots get room: account, the git state on the right, machine, checkout.
@@ -174,7 +174,10 @@ impl ThreadView {
         // titles): the slots below hand out room by it, so the account gives way only last (#178).
         let family = cx.theme().font_family.clone();
         let whole = AvailableSpace::MaxContent;
-        let account_w = measure(self.account_badge(), whole, &family, window, cx).min(ACCOUNT_MAX);
+        let badge = self.account_badge();
+        let account_w = measure(badge.clone(), whole, &family, window, cx).min(ACCOUNT_MAX);
+        let account_min = measure(badge.readable(), whole, &family, window, cx).min(account_w);
+        let dot = measure(badge.dot_only(true), whole, &family, window, cx);
         let machine_w = self.composer.footer.machine.clone().map(|m| {
             let chip = machine_chip(
                 m.clone(),
@@ -202,6 +205,8 @@ impl ThreadView {
         let room = self.composer.footer_room.clone();
         let labels = room.labels(super::composer_footer_fit::Widths {
             account: account_w,
+            account_min,
+            dot,
             end_min,
             end_max,
             machine: machine_w,
@@ -284,9 +289,10 @@ impl ThreadView {
             }))
             .children(footer.machine.as_ref().map(|_| divider(0)))
             // The account gives way last, its name capped here, as an inline badge doesn't cap it (fitting.md).
+            // Where its name can't keep a few letters, its dot alone: a stub ("● …") names nothing (#184).
             .child(
                 tag(1, {
-                    let badge = self.account_badge();
+                    let badge = self.account_badge().dot_only(!labels.account);
                     let tip = badge.name();
                     div()
                         .id("provider-badge")
@@ -303,11 +309,17 @@ impl ThreadView {
                         .child(badge)
                         .into_any_element()
                 })
-                .flex_basis(ACCOUNT_FLOOR.min(account_w))
-                .flex_grow(ACCOUNT_GROW)
-                .flex_shrink_0()
-                .min_w(ACCOUNT_FLOOR.min(account_w))
-                .max_w(account_w),
+                .map(|slot| {
+                    let (floor, cap) = match labels.account {
+                        true => (account_min, account_w),
+                        false => (dot, dot),
+                    };
+                    slot.flex_basis(floor)
+                        .flex_grow(ACCOUNT_GROW)
+                        .flex_shrink_0()
+                        .min_w(floor)
+                        .max_w(cap)
+                }),
             )
             .child(divider(1))
             // Only the room left over: it never makes the branch give way.
@@ -315,7 +327,11 @@ impl ThreadView {
                 tag(2, checkout)
                     .flex_basis(px(0.))
                     .flex_grow(1.)
-                    .min_w(super::composer_footer_fit::CHECKOUT_FLOOR),
+                    // Icon only, it needs no more than its icon (#184: a 48 px floor left the account a stub).
+                    .min_w(match labels.checkout {
+                        true => super::composer_footer_fit::CHECKOUT_FLOOR,
+                        false => checkout_w.1,
+                    }),
             )
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(

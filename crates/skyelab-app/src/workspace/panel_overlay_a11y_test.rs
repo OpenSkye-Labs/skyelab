@@ -10,7 +10,8 @@ use crate::ui::test_support::snapshots;
 use gpui::accesskit::Role;
 use gpui::{Entity, Focusable as _, VisualTestContext, px, size};
 
-/// A thread on a 760 px window with the sidebar hidden and its prompt focused, then the tools panel opened: it floats.
+/// A thread on a 760 px window in the default layout (sidebar open, #185) with its prompt focused, then the tools
+/// panel opened: it floats.
 fn floating<'a>(
     f: &Fixture,
     cx: &'a mut gpui::TestAppContext,
@@ -18,10 +19,11 @@ fn floating<'a>(
     let (ws, thread, cx) = open_thread(f, cx);
     cx.simulate_resize(size(px(760.), px(640.)));
     ws.update_in(cx, |ws, window, cx| {
-        for at in [DockPlacement::Left, DockPlacement::Right] {
-            if ws.dock.read(cx).is_dock_open(at) {
-                ws.toggle(at, window, cx);
-            }
+        if !ws.dock.read(cx).is_dock_open(DockPlacement::Left) {
+            ws.toggle(DockPlacement::Left, window, cx);
+        }
+        if ws.dock.read(cx).is_dock_open(DockPlacement::Right) {
+            ws.toggle(DockPlacement::Right, window, cx);
         }
     });
     thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
@@ -29,6 +31,10 @@ fn floating<'a>(
     cx.dispatch_action(ToggleRightPanel);
     cx.run_until_parked();
     assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "the panel floats");
+    assert!(
+        ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Left)),
+        "SIDEBAR_CLOSED: opening the sheet left the sidebar as the user set it (#185)"
+    );
     (ws, thread, cx)
 }
 

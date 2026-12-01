@@ -368,10 +368,12 @@ impl Render for ChangesView {
             .px_4()
             .child(
                 h_flex()
+                    .id("changes-heading")
+                    .debug_selector(|| "changes-heading".into())
                     .flex_1()
                     .min_w_0()
                     .gap_2()
-                    // The folder path gives way first (#83).
+                    // The folder gives way first (#83).
                     .child(
                         crate::workspace::shown_text::label("changes-title", self.title())
                             .min_w_0()
@@ -379,20 +381,18 @@ impl Render for ChangesView {
                             .text_size(ui::BODY)
                             .font_weight(FontWeight::MEDIUM),
                     )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_shrink(100.)
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis_start()
-                            .text_size(ui::META)
-                            .text_color(theme.muted_foreground)
-                            // A PR's title already names its repo.
-                            .when(self.pr.is_none(), |d| {
-                                d.child(ui::short_path(&self.dir, dirs::home_dir().as_deref()))
-                            }),
-                    ),
+                    // A PR names its repo. The folder's whole path shows on hover.
+                    .when(self.pr.is_none(), |d| {
+                        let home = dirs::home_dir();
+                        d.tooltip(ui::Tooltip::text(ui::short_path(
+                            &self.dir,
+                            home.as_deref(),
+                        )))
+                        .child(rows::names::heading_folder(
+                            &self.dir,
+                            theme.muted_foreground,
+                        ))
+                    }),
             )
             .child(div().flex_none().child(toggles))
             .child(

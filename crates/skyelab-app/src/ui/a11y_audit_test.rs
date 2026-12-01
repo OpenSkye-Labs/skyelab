@@ -64,6 +64,7 @@ const BUILTINS: &[&str] = &[
     "Checkbox::",
     "SegmentedControl::",
     "Tabs::",
+    "TabList",
     "PopupMenuItem::",
     "dialog_cancel(",
     "Toast::",

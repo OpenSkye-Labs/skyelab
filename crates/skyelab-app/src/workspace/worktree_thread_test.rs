@@ -1,7 +1,6 @@
 //! A thread started with "Run in a new worktree": the worktree, the account it runs under, the
 //! Changes tab that follows it, its terminal and its discard. Real git, the fake agent.
 
-use super::changes_model_test::repo;
 use super::thread::ThreadView;
 use super::*;
 use gpui::{TestAppContext, VisualTestContext};
@@ -29,7 +28,12 @@ pub(super) struct Fixture {
 
 /// A git repo bound to "acme", plus a second account "other" that nothing is bound to yet.
 pub(super) fn fixture() -> Fixture {
-    let (tmp, project) = repo(&[("README.md", b"# demo\n")]);
+    fixture_named("repo")
+}
+
+/// [`fixture`] with its project in a folder named `name`.
+pub(super) fn fixture_named(name: &str) -> Fixture {
+    let (tmp, project) = super::changes_model_test::repo_named(name, &[("README.md", b"# demo\n")]);
     let root = project.parent().expect("parent").to_path_buf();
     let account_dir = root.join(".claude-acme");
     let mut config = AccountsConfig::default();

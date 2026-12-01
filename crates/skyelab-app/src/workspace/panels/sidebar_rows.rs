@@ -4,7 +4,10 @@
 use super::sidebar::{Ask, RowAccount, RowMarks, SidebarItem, SidebarSection, SnoozeMenu};
 use super::sidebar_a11y::{plain_label, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
-use super::sidebar_meta::{branch_icon_width, meta_width, shares_line};
+use super::sidebar_meta::{
+    MetaWidth, account_named, account_readable, branch_icon_width, meta_floors, meta_width,
+    shares_line,
+};
 use super::sidebar_snooze::hover_actions;
 use super::*;
 use crate::ui::SkyeIcon;
@@ -52,12 +55,14 @@ pub(super) fn section_button(s: &SidebarSection) -> Option<Button> {
 
 /// How the list draws its rows now: whether rows show their hover card, and whether a search is on (rows then show
 /// their matched line).
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct RowLook {
     pub cards: bool,
     pub searching: bool,
     /// The sidebar clock's now (ms): times and timers are drawn against it.
     pub now: i64,
+    /// The meta line's width last frame, which decides whether the account keeps its name (#184).
+    pub meta: MetaWidth,
 }
 
 /// Where a thread's title starts, so it lines up under its project's name (T3's `ps-9`): row padding + monogram + gap.
@@ -76,9 +81,10 @@ pub(super) fn sidebar_row(
         cards,
         searching,
         now,
+        meta,
     } = look;
     let row = if item.project.is_some() {
-        thread_row(item, marks, searching, snooze, now, window, theme)
+        thread_row(item, marks, searching, snooze, (now, &meta), window, theme)
     } else {
         plain_row(item, marks, indent, now, theme)
     };
@@ -121,7 +127,7 @@ fn thread_row(
     marks: Option<&RowMarks>,
     searching: bool,
     snooze: &SnoozeMenu,
-    now: i64,
+    (now, meta): (i64, &MetaWidth),
     window: &gpui::Window,
     theme: &crate::ui::Theme,
 ) -> gpui::Stateful<gpui::Div> {
@@ -192,6 +198,14 @@ fn thread_row(
         Some(RowAccount::Unbound) => Some(ui::AccountBadge::unbound()),
         Some(RowAccount::Hidden) | None => None,
     };
+    // The account keeps a readable name where the line holds it beside the other items at their floors, else its
+    // dot alone (#184); the row's hover card and accessible name keep the whole name.
+    let readable = account
+        .as_ref()
+        .map(|b| account_readable(&b.name(), window));
+    let named = readable
+        .is_none_or(|r| account_named(meta.get(marks.nested), meta_floors(item, marks, window), r));
+    let account = account.map(|b| b.dot_only(!named));
     let muted = theme.muted_foreground;
     let selector = format!("row-{}", item.id);
     let group = SharedString::from(format!("hover-{}", item.id));
@@ -303,6 +317,8 @@ fn thread_row(
                 .h(gpui::px(18.))
                 .min_w_0()
                 .gap_1()
+                .relative()
+                .children(meta.recorder(marks.nested, snooze.sidebar.clone()))
                 .text_size(ui::META)
                 .text_color(muted)
                 // Empty under a one-project filter, and left out under a comparison group's row, which names it:
@@ -327,8 +343,9 @@ fn thread_row(
                         .child(div().min_w_0().truncate().child(m))
                 }))
                 .children(account.map(|badge| {
+                    let floor = readable.filter(|_| named).unwrap_or(gpui::px(6.));
                     div()
-                        .map(super::sidebar_meta::gives_way)
+                        .map(|d| super::sidebar_meta::gives_way(d, floor))
                         .max_w(gpui::px(112.))
                         .truncate()
                         .child(badge)
