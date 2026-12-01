@@ -54,6 +54,8 @@ pub struct Changes {
     pub tree: Option<String>,
     /// How many of `files` have a change to commit. Against a worktree's base the diff also lists committed files.
     pub uncommitted: usize,
+    /// The checkpoint key `checkpoints` and `bases` were read for: they belong to that thread only (#183).
+    pub key: Option<String>,
     /// The thread's checkpoints when the tab loaded, by turn.
     pub checkpoints: Vec<skyelab_git::Checkpoint>,
     /// Its turn starts ([`skyelab_git::turn_bases`]), by turn.
@@ -153,6 +155,7 @@ pub fn load_scope(
             }
         }
     };
+    changes.key = key.map(str::to_owned);
     changes.checkpoints = checkpoints;
     changes.bases = bases;
     Ok(changes)

@@ -8,6 +8,7 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, Checkbox};
 use crate::ui::{h_flex, v_flex};
+use anyhow::Context as _;
 use gpui::{AnyElement, Context, FontWeight, SharedString, Window, div, prelude::*};
 
 /// A rewind asked for while a turn runs: `_watch` asks it again once the turn ends.
@@ -21,9 +22,15 @@ pub(super) struct RewindWait {
 /// A rewind the user was shown and has to confirm.
 pub(super) struct PendingRewind {
     pub turn: u32,
+    /// The checkpoint key of the thread it was planned for; it never runs while the tab follows another (#183).
+    pub key: String,
     pub plan: skyelab_git::RewindPlan,
     pub overwrite_ignored: bool,
 }
+
+/// A rewind planned for one thread, confirmed while the tab follows another.
+pub(super) const WRONG_THREAD: &str =
+    "Can't rewind: it was asked for another thread. Nothing was changed.";
 
 impl ChangesView {
     /// The checkpoint key of the thread this tab follows, if it has a row yet.
@@ -57,6 +64,8 @@ impl ChangesView {
         if self.scope != scope {
             self.scope = scope;
             self.rewind = None;
+            // A refusal or note belongs to the scope that raised it.
+            (self.publish_error, self.publish_note) = (None, None);
             self.refresh(cx);
         }
     }
@@ -108,34 +117,37 @@ impl ChangesView {
             return;
         }
         self.rewind_wait = None;
-        let Some(to) = self
-            .changes
-            .as_ref()
-            .and_then(|c| changes_model::turn_start(&c.checkpoints, &c.bases, turn))
-            .map(|c| c.tree.clone())
-        else {
-            return;
-        };
         let Some((key, store)) = self.rewind_check(cx) else {
             return;
         };
         self.busy = true;
         let dir = self.dir.clone();
+        let for_key = key.clone();
+        // The turn's start is read by the thread's own key, never from what the tab last showed.
         let task = cx.background_spawn(async move {
             if shared_claims::rewind_blocked(&dir, &key, turn, &store) {
                 anyhow::bail!(shared_claims::rewind_refusal(turn));
             }
-            Ok(skyelab_git::plan_rewind(&dir, &to)?)
+            let checkpoints = skyelab_git::checkpoints(&dir, &key)?;
+            let bases = skyelab_git::turn_bases(&dir, &key)?;
+            let to = changes_model::turn_start(&checkpoints, &bases, turn)
+                .with_context(|| format!("there is no checkpoint for turn {turn} any more"))?;
+            Ok(skyelab_git::plan_rewind(&dir, &to.tree)?)
         });
         self._publish = Some(cx.spawn(async move |this, cx| {
             let plan = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
+                // The tab moved to another thread meanwhile: this answer is not for it.
+                if this.checkpoint_key(cx).as_ref() != Some(&for_key) {
+                    return cx.notify();
+                }
                 match plan {
                     Ok(plan) => {
                         this.publish_error = None;
                         this.rewind = Some(PendingRewind {
                             turn,
+                            key: for_key,
                             plan,
                             overwrite_ignored: false,
                         });
@@ -156,6 +168,11 @@ impl ChangesView {
         else {
             return;
         };
+        // Planned for another thread than the one followed now: refused, whatever left it here.
+        if pending.key != key {
+            self.publish_error = Some(WRONG_THREAD.into());
+            return cx.notify();
+        }
         self.busy = true;
         let dir = self.dir.clone();
         let turn = pending.turn;
@@ -190,7 +207,13 @@ impl ChangesView {
 
     /// The scope chips, shown once the thread has a checkpointed turn (or a turn scope is picked).
     pub(super) fn render_scopes(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let turns = changes_model::turns(&self.changes.as_ref()?.checkpoints);
+        let changes = self.changes.as_ref()?;
+        // Only the followed thread's own turns, never ones read for another (#183).
+        let turns = if changes.key == self.checkpoint_key(cx) {
+            changes_model::turns(&changes.checkpoints)
+        } else {
+            Vec::new()
+        };
         if turns.is_empty() && self.scope == Scope::Working {
             return None;
         }
