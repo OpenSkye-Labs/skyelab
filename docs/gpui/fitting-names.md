@@ -37,7 +37,15 @@ Part of [fitting.md](fitting.md); the same rules apply.
   an icon-only checkout kept a 48 px floor and starved the account. `narrow_stress_fit_test` fails on any recorded
   label that is a stub (`STUB_GAPS` lists the known ones, each with its issue), and `stub_labels_test` runs the
   reporter's windows (1940 with the 291 px panel, 1100, 900) with real Claude's context meter, which the fake
-  doesn't report. Test data that leaves out an item the real app draws (the meter) leaves the account room it
+  doesn't report, over **every** recorded label of both composers (#198: it filtered to the account and folder
+  keys, and the model chip's name was a plain div no check could see, so "Op…" shipped). A chip's label must be
+  recorded: a kit `Button` records its `.label()` (`button:<id>`); a label built by hand goes through
+  `shown_text::label`.
+- **The model chip gives way as T3's picker does** (#198, `composer_model_chip.rs`): its slot is a zero-basis
+  `flex_1` box (its width is the room the row's fixed controls leave, whatever the chip draws), and from that the
+  chip drops the provider's logo first, then its name (logo alone, the name in the tooltip and accessible name).
+  It keeps `flex_shrink(1.)`: a kit button doesn't shrink, so a chip whose form is a frame late would draw over the
+  mode chip instead of being cut, and the stub test sees the cut. Test data that leaves out an item the real app draws (the meter) leaves the account room it
   never has.
 - **Dividers in a wrapping row go inside a group that doesn't wrap**: `flex_wrap` can break after any child, so a
   divider ended line one. Make each run of `item | item | item` one `h_flex` whose items truncate, and let the row
@@ -64,12 +72,13 @@ Part of [fitting.md](fitting.md); the same rules apply.
   measures uncut, so a shrinking box only clips it ("Chang"). Put it in a box that can shrink
   (`div().min_w_0().overflow_hidden()`), and test the drawn text, not the box (a tab's box shrank while its title
   stayed whole, #104).
-- **A strip that scrolls says so** (#179, T3's scroll fade): `Tabs::tab_bar` lays a 24 px gradient (the bar's color
+- **A strip that scrolls says so** (#179, T3's scroll fade; the kit's `ui::edge_fade`, which every sideways scroller uses, #199): `Tabs::tab_bar` lays a 24 px gradient (the bar's color
   to transparent, no wider than what hides) over each edge with tabs past it. It has no id, role or listener, so
   the tree keeps every tab and the mouse reaches them. Its width comes from the `ScrollHandle`'s last layout; a scroll
   set during layout (`scroll_to_item` on a new active tab, a resize) is seen by a paint-time `canvas`, which notifies
   the view from `on_next_frame` when the fade drawn is stale (within 0.01 px, so a wobble can't redraw every frame).
-  Every change of the active tab scrolls it fully in, a click too: a click can land on the visible part of a cut tab,
+  Every change of the active tab scrolls it fully in, and so does a change of the strip's width (#201: narrowing left
+  the active tab cut under the fade), a click too: a click can land on the visible part of a cut tab,
   and a key can pick one out of view; `scroll_to_item` leaves a whole tab where it is.
 - **A scroll cue has to cover content, not padding** (#186). At rest the active tab sits flush with the edge, so the
   24 px fade lay over the next tab's 12 px padding and dimmed almost nothing. The fade reaches past that padding
