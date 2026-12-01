@@ -27,6 +27,9 @@ pub(super) struct RightFit {
     /// Whether the panel floated at the last check, and where the keys were when it started to.
     floating: bool,
     return_focus: Option<FocusHandle>,
+    /// The window is narrow enough for a sheet, but Settings or a dialog was open: floating would take its keys and
+    /// close it (#200), so the panel waits beside the page until the modal closes (`Workspace::render` refits).
+    pub(super) held: bool,
 }
 
 impl RightFit {
@@ -55,6 +58,7 @@ impl Workspace {
             (fit.want, fit.set) = (None, None);
         }
         if !open {
+            fit.held = false;
             self.float_right(false, window, cx);
             return;
         }
@@ -63,9 +67,12 @@ impl Workspace {
         let left = self.dock_width(DockPlacement::Left, cx);
         let room = page - left - MIN_CENTER;
         // Like T3's breakpoint, the window's width alone decides: an open sidebar never makes the panel a sheet over it.
-        let float = page - MIN_CENTER < MIN_RIGHT;
+        let narrow = page - MIN_CENTER < MIN_RIGHT;
+        let modal = self.settings_open || crate::ui::has_active_dialog(window, cx);
+        self.layout.fit.held = narrow && modal && !self.layout.fit.floating;
+        let float = narrow && !self.layout.fit.held;
         // A sheet needs no room beside the page, so the sidebar stays as the user set it (#185).
-        if room < MIN_RIGHT && opened && left > Pixels::ZERO && !float {
+        if room < MIN_RIGHT && opened && left > Pixels::ZERO && !narrow {
             // The toggle fits the panel again, without the sidebar.
             return self.toggle(DockPlacement::Left, window, cx);
         }
