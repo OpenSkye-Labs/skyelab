@@ -23,6 +23,13 @@ pub struct OpenSettingsSection {
     pub section: crate::settings::Section,
 }
 
+/// Settings → Source control on account `id`'s GitHub button: a folder's "Sign in to GitHub".
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct SignInGitHub {
+    pub id: String,
+}
+
 #[derive(Clone, PartialEq, gpui::Action)]
 #[action(namespace = skyelab, no_json)]
 pub struct LogInAccount {

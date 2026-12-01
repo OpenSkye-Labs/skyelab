@@ -5,8 +5,10 @@
 
 use super::thread::{ThreadView, ThreadViewEvent};
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
+use crate::ui::TestSupportExt as _;
 use crate::ui::TextField;
 use crate::ui::TextInput;
 use crate::ui::{h_flex, v_flex};
@@ -18,6 +20,9 @@ use gpui::{
 use skyelab_git::{Branches, OnDirty, Status};
 use std::path::PathBuf;
 
+#[path = "branch_picker_anchored.rs"]
+mod anchored;
+
 /// The most rows listed at once; the search narrows a longer list.
 const MAX_ROWS: usize = 50;
 
@@ -25,6 +30,8 @@ pub struct BranchPicker {
     owner: WeakEntity<ThreadView>,
     pub(super) dir: PathBuf,
     pub(super) open: bool,
+    /// Open in the footer chip's popover (`anchored_in`), not the details card: the window it is open in.
+    pub(super) anchored: Option<gpui::AnyWindowHandle>,
     pub(super) branches: Branches,
     pub(super) query: Entity<TextInput>,
     pub(super) error: Option<SharedString>,
@@ -46,6 +53,7 @@ pub struct BranchPicker {
     _switch: Option<Task<()>>,
     /// Redraws the list as the query changes.
     _query: gpui::Subscription,
+    _enter: gpui::Subscription,
 }
 
 /// How a switch or create ended, when git didn't fail.
@@ -65,10 +73,19 @@ impl BranchPicker {
         let query =
             cx.new(|cx| TextInput::new(window, cx).placeholder("Search or create a branch"));
         let _query = cx.observe(&query, |_, _, cx| cx.notify());
+        let _enter = cx.subscribe(
+            &query,
+            |this: &mut Self, _, e: &crate::ui::TextInputEvent, cx| {
+                if let crate::ui::TextInputEvent::PressEnter { .. } = e {
+                    this.enter(cx);
+                }
+            },
+        );
         let mut this = Self {
             owner,
             dir,
             open: false,
+            anchored: None,
             branches: Branches::default(),
             query,
             error: None,
@@ -82,6 +99,7 @@ impl BranchPicker {
             _load: None,
             _switch: None,
             _query,
+            _enter,
         };
         this.reload(cx);
         this
@@ -95,6 +113,14 @@ impl BranchPicker {
             self.reload(cx);
         } else {
             self.dirty = None;
+            if let Some(win) = self.anchored.take() {
+                // Closes the popover from inside it, where the search has the focus; it puts the focus back itself.
+                cx.defer(move |cx| {
+                    let _ = win.update(cx, |_, window, cx| {
+                        window.dispatch_action(Box::new(crate::ui::ClosePopover), cx)
+                    });
+                });
+            }
             if let Some((win, to)) = self.return_focus.take() {
                 let query = self.query.clone();
                 cx.defer(move |cx| {
@@ -111,6 +137,7 @@ impl BranchPicker {
 
     /// Opens the list with the search focused, so typing narrows it (or names a new branch) at once.
     pub fn open_focused(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.anchored = None;
         self.set_open(true, cx);
         let search = self.query.read(cx).focus_handle(cx);
         let back = window.focused(cx).filter(|h| *h != search).or_else(|| {
@@ -321,6 +348,10 @@ impl Render for BranchPicker {
                 .child(text)
         };
         let list = v_flex()
+            .id("branch-list")
+            .max_h(px(320.))
+            .overflow_y_scroll()
+            .a11y_scroll_area()
             .gap_0p5()
             .children(rows.into_iter().enumerate().map(|(i, name)| {
                 let selected = chosen.as_ref() == Some(&name);
@@ -395,6 +426,7 @@ impl Render for BranchPicker {
         });
         v_flex()
             .id("branch-picker")
+            .test_support()
             .w(px(280.))
             .gap_1()
             .child(
@@ -412,8 +444,10 @@ impl Render for BranchPicker {
                 let name = typed.clone();
                 let label = format!("Create branch \"{typed}\"");
                 let busy = self.busy;
+                let only = self.creates(&typed, cx);
                 v.child(
-                    ui::row_surface(h_flex(), "branch-create", false, theme)
+                    ui::row_surface(h_flex(), "branch-create", only, theme)
+                        .test_support()
                         .py_1()
                         .text_size(ui::META)
                         .aria_label(label.clone())

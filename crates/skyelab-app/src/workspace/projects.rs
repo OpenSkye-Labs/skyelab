@@ -419,6 +419,7 @@ impl Workspace {
             view.update(cx, |t, cx| t.set_config(config.clone(), cx));
         }
         self.push_side_config(cx);
+        self.github_login_changed(cx);
         self.sync_setup(cx);
         self.sync_terminals_soon(cx); // a rebind can move a shown shell's folder to another account
     }

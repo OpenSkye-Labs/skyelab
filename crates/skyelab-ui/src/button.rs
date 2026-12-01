@@ -56,6 +56,7 @@ pub struct Button {
     menu_open: Option<bool>,
     key_hint: Option<ActionRef>,
     on_click: Option<OnClick>,
+    focus: Option<gpui::FocusHandle>,
 }
 
 impl Button {
@@ -88,6 +89,7 @@ impl Button {
             menu_open: None,
             key_hint: None,
             on_click: None,
+            focus: None,
         }
     }
 
@@ -177,6 +179,12 @@ impl Button {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Tracks the caller's focus handle, so the caller can focus this button (a link that lands on it).
+    pub fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
         self
     }
 
@@ -482,7 +490,7 @@ impl RenderOnce for Button {
                     })
                 },
             );
-        crate::focus_scroll::track_button(self.id, button).focus(dropdown_focus)
+        crate::focus_scroll::track_button(self.id, button).focus(self.focus.or(dropdown_focus))
     }
 }
 

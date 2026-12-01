@@ -47,6 +47,15 @@ impl Settings {
         }));
     }
 
+    /// Source control, with the keyboard on account `id`'s GitHub button (and scrolled to it): a folder's
+    /// "Sign in to GitHub" lands on its own account, never another.
+    pub(crate) fn focus_github(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(super::Section::SourceControl, window, cx);
+        self.gh_focus.0 = Some(id.to_owned());
+        self.gh_focus.1.focus(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn gh_log_in(&mut self, a: &GhLogIn, window: &mut Window, cx: &mut Context<Self>) {
         let Some(account) = self
             .config
@@ -167,6 +176,9 @@ impl Settings {
                         .tooltip(tip)
                         .small()
                         .outline()
+                        .when(self.gh_focus.0.as_ref() == Some(&a.id), |b| {
+                            b.track_focus(&self.gh_focus.1)
+                        })
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.gh_log_in(&log_in, window, cx)
                         }))

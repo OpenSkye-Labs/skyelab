@@ -67,6 +67,8 @@ pub struct Details {
     pub(in crate::workspace) remote: Vec<skyelab_store::RemoteChild>,
     /// Who the Commit & push menu pushes as: the account's GitHub login, or why there is none.
     pub(in crate::workspace) gh_login: Option<SharedString>,
+    /// The folder's account has no GitHub login: Push, Pull and Open PR wait for its Sign in.
+    pub(in crate::workspace) gh_signed_out: bool,
     /// The "Link pull request…" field and what was wrong with the last link.
     pr_input: Option<Entity<crate::ui::TextInput>>,
     pr_error: Option<SharedString>,
@@ -221,6 +223,7 @@ pub(in crate::workspace) struct DetailsSig {
     /// The folded MCP row says "agent stopped" once the process is gone.
     mcp_ended: bool,
     gh_login: Option<SharedString>,
+    gh_signed_out: bool,
     pr_input: Option<gpui::EntityId>,
     pr_error: Option<SharedString>,
     sync: Option<(u32, u32)>,
@@ -247,6 +250,7 @@ impl ThreadView {
             mcp: d.mcp.clone(),
             mcp_ended: self.mcp_ended(),
             gh_login: d.gh_login.clone(),
+            gh_signed_out: d.gh_signed_out,
             pr_input: d.pr_input.as_ref().map(|i| i.entity_id()),
             pr_error: d.pr_error.clone(),
             sync: d.sync,

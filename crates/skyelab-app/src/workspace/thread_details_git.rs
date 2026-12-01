@@ -178,33 +178,38 @@ impl ThreadView {
     pub(in crate::workspace) fn open_git_menu(&mut self, cx: &mut Context<Self>) {
         self.details.page = Page::Git;
         self.details.gh_login = None;
+        self.details.gh_signed_out = false;
         let (dir, config) = (self.cwd.clone(), self.config.clone());
         let account = self.thread.as_ref().map(|t| t.account_id.clone());
         let accounts_file = cx
             .try_global::<super::super::AccountsFile>()
             .map(|f| f.0.clone());
         let gh_bin = super::super::gh_bin(cx);
+        // `Ok(None)`: the folder's own account has no GitHub login (no folder for it, or nobody in it).
         let task = cx.background_spawn(async move {
             // Push's own checks, against accounts.toml as saved now: a rebind since the thread started refuses.
             let account = account.ok_or("send a prompt first: the thread has no account yet")?;
             let config = super::super::accounts_now(accounts_file.as_deref(), &config);
-            let checked = super::super::worktree::push_account(&config, &dir, &account)
-                .and_then(|()| config.github_config_dir(&dir));
-            let dir = checked.map_err(|e| format!("{e:#}"))?;
+            super::super::worktree::push_account(&config, &dir, &account)
+                .map_err(|e| format!("{e:#}"))?;
+            let Some(gh_dir) = config.resolve(&dir).and_then(|a| a.gh_config_dir.clone()) else {
+                return Ok(None);
+            };
             skyelab_git::gh_login(&skyelab_git::GitHub {
                 gh: &gh_bin,
-                config_dir: &dir,
+                config_dir: &gh_dir,
             })
             .map_err(|e| format!("{e:#}"))
         });
         self.details._gh = Some(cx.spawn(async move |this, cx| {
-            let login = match task.await {
-                Ok(Some(login)) => format!("Pushes as @{login}"),
-                Ok(None) => "No GitHub login for this account; log in from Settings".into(),
-                Err(e) => e,
+            let (login, out) = match task.await {
+                Ok(Some(login)) => (format!("Pushes as @{login}"), false),
+                Ok(None) => (skyelab_core::GITHUB_SIGNED_OUT.to_owned(), true),
+                Err(e) => (e, false),
             };
             let _ = this.update(cx, |this, cx| {
                 this.details.gh_login = Some(login.into());
+                this.details.gh_signed_out = out;
                 cx.notify();
             });
         }));
@@ -220,13 +225,33 @@ impl ThreadView {
             .gh_login
             .clone()
             .unwrap_or_else(|| "Checking the GitHub login…".into());
+        let out = self.details.gh_signed_out;
         let action = |id: &'static str, icon: SkyeIcon, label: &'static str, a: GitAction| {
             row(id, icon, label, theme)
+                .test_support()
                 .on_click(on.click(move |this, _, cx| {
                     this.details_home(cx);
                     cx.emit(ThreadViewEvent::Git(a));
                 }))
                 .into_any_element()
+        };
+        // Needs the account's GitHub login: inert until it signs in, saying why.
+        let github = |id: &'static str, icon: SkyeIcon, label: &'static str, a: GitAction| {
+            if !out {
+                return action(id, icon, label, a);
+            }
+            let why = super::super::changes_signin::WHY;
+            ui::a11y_disabled(
+                row(id, icon, label, theme)
+                    .opacity(0.5)
+                    .cursor_default()
+                    .aria_description(why)
+                    .tooltip(move |window, cx| ui::Tooltip::new(why).build(window, cx))
+                    .on_click(|_, _, cx| cx.stop_propagation()),
+                true,
+            )
+            .test_support()
+            .into_any_element()
         };
         let pr = match self.thread.as_ref().and_then(|t| t.pr_url.clone()) {
             Some(url) => row(
@@ -241,16 +266,35 @@ impl ThreadView {
                 }
             })
             .into_any_element(),
-            None => action(
+            None => github(
                 "details-git-open-pr",
                 SkyeIcon::GitPullRequest,
                 "Open PR",
                 GitAction::OpenPr,
             ),
         };
-        vec![
+        let account = self.thread.as_ref().map(|t| t.account_id.clone());
+        let sign_in = account.filter(|_| out).map(|id| {
+            row(
+                "details-git-sign-in",
+                SkyeIcon::Github,
+                "Sign in to GitHub",
+                theme,
+            )
+            .test_support()
+            .child(chevron(SkyeIcon::ChevronRight, theme))
+            .on_click(move |_, window, cx| {
+                let id = id.clone();
+                crate::workspace::dispatch(Box::new(super::super::SignInGitHub { id }), window, cx);
+            })
+            .into_any_element()
+        });
+        let mut rows = vec![
             div()
                 .id("details-git-login")
+                .test_support()
+                .role(gpui::accesskit::Role::Label)
+                .aria_label(login.clone())
                 .px_2p5()
                 .py_1()
                 .text_size(ui::META)
@@ -263,26 +307,28 @@ impl ThreadView {
                 "Commit",
                 GitAction::Commit,
             ),
-            action(
+            github(
                 "details-git-commit-push",
                 SkyeIcon::CloudUpload,
                 "Commit & push",
                 GitAction::CommitPush,
             ),
-            action(
+            github(
                 "details-git-push",
                 SkyeIcon::ArrowUp,
                 "Push",
                 GitAction::Push,
             ),
-            action(
+            github(
                 "details-git-pull",
                 SkyeIcon::ArrowDown,
                 "Pull",
                 GitAction::Pull,
             ),
             pr,
-        ]
+        ];
+        rows.splice(1..1, sign_in);
+        rows
     }
 
     pub(super) fn open_link_pr(&mut self, window: &mut Window, cx: &mut Context<Self>) {

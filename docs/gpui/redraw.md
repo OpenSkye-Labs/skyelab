@@ -79,6 +79,12 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   `TimelineView`. It observes `ThreadView`, so anything `ThreadView` notifies (an event, a delta, a fold, find)
   still rebuilds the rows, but a blink (`InputBaseState`'s own notify) doesn't. `scripts/perf.sh idle`: 156 to 21
   frames, 4,902 to 266 timeline rows, 0 rows in the seconds the caret blinks. Tests: `blink_redraw_test.rs`, `side_chat_blink_test.rs`.
+- **Known gap: `CachedWorkspace` defeats the timeline caches in the app.** It is a cached view above everything, so a
+  notify anywhere in the workspace (a side chat's streamed delta, a caret blink) misses its cache, which sets
+  `refreshing` for the whole window: every thread's `TimelineView` rebuilds its rows. Measured live (#144): while only
+  a side chat streams, both timelines render 60 times a second (about 2,600 rows/s), and an idle window rebuilds both
+  on each blink phase. Tests build the workspace without `CachedWorkspace`, so they can't see it; check with
+  `SKYELAB_DEBUG_RENDERS=1` in the app.
 - The list inside `TimelineView` notifies `TimelineView` on a wheel scroll (the view that drew it), not `ThreadView`.
   Whatever reads the scroll position each frame (the minimap's current tick) is drawn by `TimelineView` too.
 - `Window::focus` refreshes the window, and a refreshing window misses every cached view. A redraw test that means

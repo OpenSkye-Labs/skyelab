@@ -113,7 +113,7 @@ fn push_uses_a_github_login_added_to_the_file_meanwhile(cx: &mut TestAppContext)
     });
     // The repo has no remote, so the push itself fails, but past the login check.
     let e = error(&changes, cx).unwrap_or_default();
-    assert!(!e.contains("no GitHub login"), "{e}");
+    assert!(!e.contains("isn't signed in to GitHub"), "{e}");
 }
 
 /// The terminal env loads in the background: with no thread shown, a folder switch meanwhile drops the terminal asked

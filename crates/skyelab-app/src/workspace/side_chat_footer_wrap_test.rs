@@ -1,5 +1,5 @@
-//! #83: a side chat in the narrow tools panel wraps its composer footer, and no divider is left at the end (or the
-//! start) of a line: each one sits between two footer items on its own line.
+//! #83: a side chat's composer footer in the narrow tools panel leaves no divider at the end (or the start) of its
+//! row: each one sits between two footer items. Since #142 the row never wraps (`footer_one_row_test.rs`).
 
 use super::side_chat::SideAsk;
 use super::thread::ThreadViewEvent;
@@ -39,10 +39,10 @@ fn a_wrapped_side_chat_footer_leaves_no_divider_dangling(cx: &mut gpui::TestAppC
     assert!(!dividers.is_empty(), "precondition: the footer has dividers");
     let lines = items
         .iter()
-        .map(|b| (b.top() / px(1.)).round() as i64)
+        .map(|b| (b.center().y / px(1.)).round() as i64)
         .collect::<std::collections::BTreeSet<_>>()
         .len();
-    assert!(lines >= 2, "precondition: the side chat's footer wraps (items {items:?})");
+    assert_eq!(lines, 1, "one row (#142): {items:?}");
     // Nothing on a line draws over its neighbour (an item squeezed below its content spills its text), and every
     // divider keeps its 1 px.
     for (i, a) in items.iter().enumerate() {

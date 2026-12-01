@@ -78,6 +78,9 @@ pub struct ChangesView {
     pub(super) reveal_after_load: Option<PathBuf>,
     pub(super) publish_error: Option<SharedString>,
     pub(super) publish_note: Option<SharedString>,
+    /// The folder's account, when it has no GitHub login (`changes_signin`).
+    pub(super) gh_out: Option<String>,
+    pub(super) _gh_check: Option<Task<()>>,
     /// The PR title and body show only once asked for (T3 keeps git actions out of the diff's way).
     pub(super) pr_form: bool,
     /// A commit, push or PR is running; another click is ignored.
@@ -161,6 +164,8 @@ impl ChangesView {
             other_ticks: Default::default(),
             active_file: None,
             reveal_after_load: None,
+            gh_out: None,
+            _gh_check: None,
             publish_error: None,
             publish_note: None,
             pr_form: false,
@@ -195,6 +200,7 @@ impl ChangesView {
         if self.pr.is_some() {
             return self.load_pr(cx);
         }
+        self.check_github(cx);
         let (dir, base, scope) = (self.dir.clone(), self.base.clone(), self.scope);
         let (key, ws) = (self.checkpoint_key(cx), self.prefs.ignore_whitespace);
         let task = cx.background_spawn(async move {

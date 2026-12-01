@@ -105,8 +105,11 @@ fn github_config_dir_refuses_without_identity_or_binding() {
     let (_tmp, work, c) = bound(acct("acme", None));
     let err = c.github_config_dir(&work).expect_err("no identity");
     let msg = format!("{err:#}");
+    // Plain words: never the account's id or a path (#143).
     assert!(
-        msg.contains("no GitHub login") && msg.contains("acme"),
+        msg.starts_with(skyelab_core::GITHUB_SIGNED_OUT)
+            && !msg.contains("acme")
+            && !msg.contains('/'),
         "{msg}"
     );
 
