@@ -195,6 +195,8 @@ impl ThreadView {
                         .into_any_element(),
                 )
                 .min_w(px(60.))
+                // Capped like the account chip's name: a long Computer Name never takes the row.
+                .max_w(px(160.))
                 .flex_shrink(100.)
             }))
             .children(footer.machine.as_ref().map(|_| divider(0)))
@@ -215,7 +217,12 @@ impl ThreadView {
             )
             .child(divider(1))
             // Only the room left over: it never makes the branch give way.
-            .child(tag(2, checkout).flex_basis(px(0.)).flex_grow(1.))
+            .child(
+                tag(2, checkout)
+                    .flex_basis(px(0.))
+                    .flex_grow(1.)
+                    .min_w(px(48.)),
+            )
             .child(
                 h_flex()
                     .debug_selector(move || format!("footer-item-3-{view}"))

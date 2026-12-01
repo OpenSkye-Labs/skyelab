@@ -54,7 +54,10 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   you protect still loses a few px (a branch lost its first two letters), and a weight under 1 is worse: when the
   unfrozen items' weights sum below 1, CSS (taffy) removes only that fraction of the overflow, so the row spills. Give
   the least important slot a zero basis instead (`flex_basis(px(0.)).flex_grow(1.)`, the footer's checkout): it takes
-  only the room left over, so nothing else shrinks while there is room.
+  only the room left over, so nothing else shrinks while there is room. Give that slot a small floor (`min_w`) and cap any
+  item whose text comes from outside (the machine's Computer Name, 160 px like the account chip): CI's long runner
+  name took the whole row and left the checkout 0 px wide, which a short local name never shows. Check such rows
+  with `SKYELAB_VERIFY_MACHINE=<a long name>`.
 - **A kit `Button` ellipsizes its label only when it can shrink**: give it `.min_w_0()`, and every wrapper between it
   and the row too (the kit popover's trigger host has it). Without that, a menu or popover chip in a shrinking row is
   clipped under its neighbour instead of cut.
