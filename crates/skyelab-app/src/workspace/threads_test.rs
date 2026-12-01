@@ -500,3 +500,15 @@ mod narrow_account_chip;
 
 #[path = "a11y_row_names_test.rs"]
 mod a11y_row_names;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "narrow_stress_fit_test.rs"]
+mod narrow_stress_fit;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "a11y_surfaces_test.rs"]
+mod a11y_surfaces;
+
+#[cfg(unix)] // checked on macOS only: its row keys assume `/` paths, which no Windows run has confirmed
+#[path = "changes_list_width_test.rs"]
+mod changes_list_width;

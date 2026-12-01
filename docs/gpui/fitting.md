@@ -2,6 +2,27 @@
 
 Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 
+## The stress test every surface goes into
+
+- **A fix for one surface's overflow is not done until `narrow_stress_fit_test.rs` covers it.** Overflow kept
+  coming back (#104 twice, #122, #155, #156, #163, PR #150) because each fix came with its own fit test using its
+  own short data, so the next surface or the next long name broke the same way. That test opens every main
+  surface (sidebar, thread, composer, status bar, Changes, Files, details card) in a 900 px window (the minimum is
+  800) with every name as long as real ones get. It fails when an observed node leaves its nearest observed ancestor
+  or the window, when a named node is squeezed under 4 px (#150's checkout was drawn 0 px wide, which no "inside"
+  check sees), or when a `shown_text` label draws wider than its box. A new surface or a new kind of name (a
+  status, a label) goes in there, and the text it draws goes through `shown_text::label` or `.test_support()` so
+  the test can see it.
+- **Tests see one long machine name on every host** (`composer_machine::TEST_MACHINE`): a test that read the real
+  Computer Name passed locally on a short one and failed on CI's long one (PR #150). Never let a fit test read a
+  value that differs between machines.
+- **Every item of a one-row strip needs its own floor, the last one too**: the composer footer's branch had
+  `min_w_0` and absorbed every squeeze, so a long account label (an inline `AccountBadge` doesn't cap its name;
+  only `.chip()` does) left it 0 px wide. It keeps 60 px now, and the footer caps the badge at 200 px.
+- **`StatusBar` regions clip, so their automatic minimum width is 0 and they shrink in proportion to their
+  content.** A right item that never shrinks (the account chip) then spills out of a narrow bar. `.left_floor(px)`
+  makes the left side give way first, down to that floor.
+
 - **A layout that depends on a container's width** (the sidebar's update pill: label, short label or icon-only
   circle) reads it from a `canvas(..).absolute().size_full()` child that stores the width in a cell kept by
   `window.use_keyed_state` and calls `cx.defer(move |cx| cx.notify(view))` only when the width crosses the line that changes the layout (a

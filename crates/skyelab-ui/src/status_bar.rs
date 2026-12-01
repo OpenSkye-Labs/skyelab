@@ -3,8 +3,8 @@
 
 use super::{ActiveTheme as _, h_flex};
 use gpui::{
-    AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window,
-    prelude::FluentBuilder as _,
+    AnyElement, App, IntoElement, ParentElement, Pixels, RenderOnce, StyleRefinement, Styled,
+    Window, prelude::FluentBuilder as _,
 };
 
 #[derive(IntoElement, Default)]
@@ -13,6 +13,7 @@ pub struct StatusBar {
     left: Vec<AnyElement>,
     right: Vec<AnyElement>,
     center: Vec<AnyElement>,
+    left_floor: Option<Pixels>,
 }
 
 impl StatusBar {
@@ -27,6 +28,13 @@ impl StatusBar {
 
     pub fn right(mut self, child: impl IntoElement) -> Self {
         self.right.push(child.into_any_element());
+        self
+    }
+
+    /// The left side (a path, an error) gives way before the right's items, down to `floor`. Without it every
+    /// region shrinks alike, so right items that never shrink (an account chip) spill out of a narrow bar.
+    pub fn left_floor(mut self, floor: Pixels) -> Self {
+        self.left_floor = Some(floor);
         self
     }
 }
@@ -59,14 +67,21 @@ impl RenderOnce for StatusBar {
             .text_xs()
             .text_color(theme.muted_foreground);
         gpui::Refineable::refine(bar.style(), &self.style);
-        bar.when(has_left, |bar| bar.child(region().children(self.left)))
-            .child(
+        let left_floor = self.left_floor;
+        bar.when(has_left, |bar| {
+            bar.child(
                 region()
-                    .flex_1()
-                    .when(has_left && has_right, |r| r.justify_center())
-                    .when(has_left && !has_right, |r| r.justify_end())
-                    .children(self.center),
+                    .children(self.left)
+                    .when_some(left_floor, |r, floor| r.flex_shrink(100.).min_w(floor)),
             )
-            .when(has_right, |bar| bar.child(region().children(self.right)))
+        })
+        .child(
+            region()
+                .flex_1()
+                .when(has_left && has_right, |r| r.justify_center())
+                .when(has_left && !has_right, |r| r.justify_end())
+                .children(self.center),
+        )
+        .when(has_right, |bar| bar.child(region().children(self.right)))
     }
 }

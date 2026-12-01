@@ -104,7 +104,7 @@ See [gpui/webview.md](gpui/webview.md).
 
 ## Accessibility
 
-See [gpui/accessibility.md](gpui/accessibility.md).
+See [gpui/accessibility.md](gpui/accessibility.md) and, for the checks that span every surface, [gpui/accessibility-checks.md](gpui/accessibility-checks.md).
 
 ## SkyeLab's own UI kit
 
@@ -189,7 +189,7 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
   `debug_selector` waits for the turn to end, then opens the fold (`toggle_tool(&timeline_fold::fold_key(items,
   done))`), or `debug_bounds` finds nothing (`skyelab_tool_link_test.rs`). A link inside a clickable row calls
   `cx.stop_propagation()` in its `on_click`, or the row's own click (fold or expand) runs too.
-- Visual or behavior check of the real app: `/loop-verify-ui`.
+- Visual or behavior check of the real app: `/loop-verify-ui`, by the rules in [live-checks.md](live-checks.md).
 
 ## Platform notes
 

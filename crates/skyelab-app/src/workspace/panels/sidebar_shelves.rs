@@ -148,7 +148,8 @@ pub(super) fn footer(update: Option<gpui::AnyElement>) -> impl IntoElement {
                 .debug_selector(|| "sidebar-refresh".into())
                 .ghost()
                 .icon(Icon::new(SkyeIcon::RefreshCw))
-                .tooltip("Refresh")
+                .accessibility_label("Refresh threads")
+                .tooltip("Refresh threads")
                 .on_click(|_, window, cx| {
                     crate::workspace::dispatch(Box::new(RefreshThreads), window, cx)
                 }),
