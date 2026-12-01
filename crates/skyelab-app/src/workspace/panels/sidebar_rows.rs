@@ -287,7 +287,7 @@ fn thread_row(
                             format!("row-project:{}", item.id),
                             project,
                         )
-                        .map(|l| shares_line(l, gpui::px(0.), w))
+                        .map(|l| shares_line(l, gpui::px(0.), w, 1., gpui::px(120.)))
                         .text_ellipsis(),
                     )
                 })
@@ -301,7 +301,7 @@ fn thread_row(
                 }))
                 .children(account.map(|badge| {
                     div()
-                        .flex_shrink_0()
+                        .map(super::sidebar_meta::gives_way)
                         .max_w(gpui::px(112.))
                         .truncate()
                         .child(badge)
@@ -333,7 +333,7 @@ fn thread_row(
                         .to_owned();
                     let w = meta_width(&end, window);
                     h_flex()
-                        .map(|el| shares_line(el, branch_icon_width(window), w))
+                        .map(|el| shares_line(el, branch_icon_width(window), w, 4., gpui::px(56.)))
                         .gap_0p5()
                         .child(Icon::new(SkyeIcon::GitBranch).size_3().flex_shrink_0())
                         .child(
