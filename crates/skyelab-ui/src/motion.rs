@@ -76,9 +76,12 @@ pub fn appear_since(
     since: Option<std::time::Instant>,
     id: impl Into<gpui::ElementId>,
 ) -> gpui::AnyElement {
+    use gpui::{InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _};
     match since {
         Some(at) if at.elapsed() < FADE_FAST * 3 => appear_row(row, id),
-        _ => row,
+        // Under the fade's id, so the row's element ids stay the same when the fade ends: a press under way (GPUI keeps
+        // it in the button's element state) still clicks on release.
+        _ => gpui::div().id(id).relative().child(row).into_any_element(),
     }
 }
 

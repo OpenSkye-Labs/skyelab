@@ -55,6 +55,8 @@ mod menu_nested_click_test;
 #[cfg(test)]
 mod menu_parity_test;
 #[cfg(test)]
+mod appear_click_test;
+#[cfg(test)]
 mod motion_own_test;
 #[cfg(test)]
 mod motion_parity_test;
