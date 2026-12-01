@@ -68,8 +68,7 @@ impl Workspace {
         let room = page - left - MIN_CENTER;
         // Like T3's breakpoint, the window's width alone decides: an open sidebar never makes the panel a sheet over it.
         let narrow = page - MIN_CENTER < MIN_RIGHT;
-        let modal = self.settings_open || crate::ui::has_active_dialog(window, cx);
-        self.layout.fit.held = narrow && modal && !self.layout.fit.floating;
+        self.layout.fit.held = narrow && self.modal_open(window, cx) && !self.layout.fit.floating;
         let float = narrow && !self.layout.fit.held;
         // A sheet needs no room beside the page, so the sidebar stays as the user set it (#185).
         if room < MIN_RIGHT && opened && left > Pixels::ZERO && !narrow {
@@ -91,6 +90,11 @@ impl Workspace {
             _ => (None, None),
         };
         self.float_right(float, window, cx);
+    }
+
+    /// Settings or a dialog is open: a sheet that takes the keys would close or leave it (#200).
+    pub(super) fn modal_open(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.settings_open || crate::ui::has_active_dialog(window, cx)
     }
 
     /// Floats the right panel over the page or puts it back beside it, then [`Self::sync_floating`].
