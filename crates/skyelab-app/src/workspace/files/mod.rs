@@ -31,10 +31,14 @@ mod tree_drag_test;
 mod tree_expand_again_test;
 #[cfg(test)]
 mod tree_expand_test;
+#[cfg(all(test, unix))]
+mod tree_filter_gone_test;
 #[cfg(test)]
 mod tree_filter_test;
 #[cfg(test)]
 mod tree_header_a11y_test;
+#[cfg(all(test, unix))]
+mod tree_hidden_focus_test;
 #[cfg(test)]
 mod tree_menu_place_test;
 #[cfg(test)]
@@ -44,6 +48,8 @@ mod tree_model;
 mod tree_model_test;
 #[cfg(test)]
 mod tree_motion_test;
+#[cfg(all(test, unix))]
+mod tree_narrow_test;
 #[cfg(all(test, unix))] // the workspace rig runs the fake agent, a shell script
 mod tree_reveal_test;
 #[cfg(all(test, unix))]

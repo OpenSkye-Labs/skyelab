@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use skyelab_core::AppSettings;
 use skyelab_core::outside_clients::{self as clients, Kind, OutsideClient, OutsideSettings};
 use skyelab_store::DelegatedOrigin;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -32,26 +32,7 @@ pub(crate) struct OutsideLive {
 
 impl Global for OutsideLive {}
 
-/// The approval the front window asks about, and the clients whose dialog the user closed this run.
-#[derive(Default)]
-pub(crate) struct OutsidePrompt {
-    pub asking: Option<Asking>,
-    pub dismissed: HashSet<String>,
-    /// Waiting clients that have called this run (Settings → Connected apps says "Not connected yet" until then).
-    pub seen: HashSet<String>,
-}
-
-#[derive(Clone)]
-pub(crate) struct Asking {
-    pub id: String,
-    pub name: String,
-    pub account: String,
-    /// What the app said about itself (`clientInfo`), cleaned; untrusted.
-    pub reported: String,
-    pub shown_at: std::time::Instant,
-}
-
-impl Global for OutsidePrompt {}
+pub(crate) use super::outside_prompt::OutsidePrompt;
 
 /// Starts in flight by (client id, request id), so a retry gets the same thread.
 #[derive(Default)]
@@ -128,7 +109,7 @@ pub(crate) fn claim_outside(
 pub(super) static BEFORE_SAVE: Mutex<Option<Box<dyn FnOnce() + Send>>> = Mutex::new(None);
 
 impl Workspace {
-    fn outside_live(&self, cx: &App) -> Result<OutsideLive, String> {
+    pub(super) fn outside_live(&self, cx: &App) -> Result<OutsideLive, String> {
         cx.try_global::<OutsideLive>()
             .cloned()
             .ok_or_else(|| "SkyeLab keeps no settings here, so it can't connect apps".to_owned())
@@ -247,40 +228,6 @@ impl Workspace {
     pub(crate) fn outside_calls_queued(&self, cx: &App) -> usize {
         cx.try_global::<super::orchestrate::Orchestration>()
             .map_or(0, |o| o.host.queued())
-    }
-
-    /// A waiting client said hello: ask the user (the dialog in this window), unless they closed its dialog this run.
-    pub(super) fn outside_hello(
-        &mut self,
-        id: &str,
-        reported: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Ok(live) = self.outside_live(cx) else {
-            return;
-        };
-        let Some(client) = lock_clients(&live.clients)
-            .find(id)
-            .filter(|c| !c.approved)
-            .cloned()
-        else {
-            return;
-        };
-        let prompt = cx.default_global::<OutsidePrompt>();
-        prompt.seen.insert(id.to_owned());
-        if prompt.dismissed.contains(id) || prompt.asking.is_some() {
-            return;
-        }
-        prompt.asking = Some(Asking {
-            id: client.id,
-            name: client.name,
-            account: client.account,
-            reported: clients::clean_name(reported),
-            shown_at: std::time::Instant::now(),
-        });
-        self.show_outside_prompt(window, cx);
-        cx.notify();
     }
 
     /// Runs one client op, re-checked against the shared copy first.

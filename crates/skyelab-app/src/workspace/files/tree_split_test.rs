@@ -12,7 +12,7 @@ use crate::ui::dock::DockPlacement;
 use crate::ui::test_support::snapshots;
 use gpui::{Entity, VisualTestContext, px};
 
-fn tree(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<FileTreePanel> {
+pub(super) fn tree(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<FileTreePanel> {
     ws.read_with(cx, |ws, _| ws.files.tree.as_ref().and_then(|t| t.upgrade()))
         .expect("the Files tab")
 }
@@ -25,7 +25,7 @@ fn shown_file(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) -> Option<S
     })
 }
 
-fn open_readme(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) {
+pub(super) fn open_readme(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) {
     wait_until(cx, "root listed", |cx| {
         t.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "README.md"))
     });
@@ -42,6 +42,9 @@ fn a_file_opened_from_the_tree_shows_beside_it(cx: &mut gpui::TestAppContext) {
     cx.dispatch_action(OpenFileTree);
     let t = tree(&ws, cx);
     open_readme(&t, cx);
+    // The default panel gives the file the whole tab (tree_narrow_test); here the user shows the tree.
+    t.update(cx, |t, cx| t.set_tree_shown(true, cx));
+    cx.run_until_parked();
 
     let id = t.entity_id().into();
     assert!(
@@ -153,8 +156,8 @@ fn pane_widths(cx: &mut VisualTestContext) -> (gpui::Pixels, gpui::Pixels) {
     (preview.size.width, tree.size.width)
 }
 
-/// #122 (T3's Files split): the preview is the wider pane at the default panel width, and on a narrower panel the
-/// tree gives way to its 160 px floor before the preview drops under 256 px.
+/// #122 (T3's Files split): with the tree shown, the preview is the wider pane at the default panel width, and on a
+/// narrower panel the tree gives way to its 160 px floor before the preview drops under 256 px.
 #[gpui::test]
 fn the_preview_keeps_a_readable_width_beside_the_tree(cx: &mut gpui::TestAppContext) {
     let f = fixture();
@@ -162,6 +165,7 @@ fn the_preview_keeps_a_readable_width_beside_the_tree(cx: &mut gpui::TestAppCont
     cx.dispatch_action(OpenFileTree);
     let t = tree(&ws, cx);
     open_readme(&t, cx);
+    t.update(cx, |t, cx| t.set_tree_shown(true, cx)); // shown by the user, whatever the width
     let dock = |w: f32, cx: &mut VisualTestContext| {
         ws.update_in(cx, |ws, window, cx| {
             ws.dock.update(cx, |d, cx| {

@@ -107,8 +107,8 @@ pub use button::{Button, Variant, icon_button};
 pub use choice::{SegmentedControl, Tabs};
 pub use command_row::CommandRow;
 pub use components::{
-    AccountBadge, EmptyState, KeyHint, Monogram, Pill, SectionHeader, StatusDot, group, group_row,
-    header, mono, page_title, row, row_surface, section_title, subsection_title,
+    AccountBadge, EmptyState, KeyHint, Monogram, Pill, SectionHeader, StatusDot, body_text, group,
+    group_row, header, mono, page_title, row, row_surface, section_title, subsection_title,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use dialog::top_dialog_entrance;

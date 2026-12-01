@@ -68,6 +68,69 @@ pub(super) fn row(
     })
 }
 
+/// A tool as a person reads it: ours by its action ("Start a thread"), another MCP server's as `tool (server)`, a
+/// built-in by its own name.
+pub(super) fn friendly_name(name: &str) -> String {
+    let Some(rest) = name.strip_prefix("mcp__") else {
+        return name.to_owned();
+    };
+    let Some((server, tool)) = rest.split_once("__") else {
+        return name.to_owned();
+    };
+    match TOOLS
+        .iter()
+        .find(|(n, _)| *n == tool)
+        .filter(|_| server == "skyelab")
+    {
+        Some((_, [base, _, _, object])) => format!("{base} {object}"),
+        None => format!("{tool} ({server})"),
+    }
+}
+
+/// Claude's ToolSearch (it loads deferred tool schemas): the label by state, and what it loaded by friendly name, or
+/// the words a keyword search used (#145). `None` for any other tool.
+pub(super) fn tool_search(tool: &ToolItem, live: bool) -> Option<(String, String)> {
+    if tool.name != "ToolSearch" {
+        return None;
+    }
+    let label = match (&tool.result, tool.is_error) {
+        (_, true) => "Failed to load tools",
+        (Some(_), false) => "Loaded tools",
+        (None, false) if live => "Loading tools",
+        (None, false) => "Stopped loading tools",
+    };
+    let query = tool.raw["query"].as_str().unwrap_or_default().trim();
+    let summary = match query.strip_prefix("select:") {
+        Some(names) => names
+            .split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(friendly_name)
+            .collect::<Vec<_>>()
+            .join(", "),
+        None => query.to_owned(),
+    };
+    // The agent's text: hidden characters shown, cut as every tool summary is.
+    let summary: String = skyelab_core::hidden_text::reveal(&summary)
+        .chars()
+        .take(80)
+        .collect();
+    Some((label.to_owned(), summary))
+}
+
+/// A delegation call's state while the child it names waits on the user ("waiting for approval", matching the strip's
+/// "Subagent needs approval"); `state` itself when the child asks nothing, or when the call already answered (`open`
+/// false) or has no state: a failed call reads "error", never the child's wait.
+pub(super) fn child_state(ask: Option<super::panels::Ask>, state: &str, open: bool) -> String {
+    use super::panels::Ask;
+    match ask {
+        _ if !open || state.is_empty() => state.to_owned(),
+        Some(Ask::Approval) => "waiting for approval".into(),
+        Some(_) => "waiting for input".into(),
+        None => state.to_owned(),
+    }
+}
+
 /// The `thread_id` a `start_thread` answered with: Claude's result is its text, Codex's the MCP result object
 /// (`content[0].text` holds that text).
 fn started_id(result: &str) -> Option<i64> {

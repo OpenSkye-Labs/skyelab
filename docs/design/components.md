@@ -71,6 +71,9 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
   fills its parent; give it a bounded height. The Gallery's Code editor section shows both looks.
 - **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`.
   **`AccountBadge`**, **`StatusDot`**, **`SectionHeader`**, **`EmptyState`**, **`KeyHint`** are in `ui/components.rs`.
+- **`body_text(id, text)`** (`ui/components.rs`): text a screen reader must read, such as a dialog's explanation: a
+  `Label` node named by its text. A bare string makes no accessibility node, so a dialog of plain strings exposed
+  only its title and buttons (#125).
 - **`provider_logo(provider, size, cx)`** (`ui/provider_logo.rs`): a provider's own logo file drawn as an image in
   its official colors (OpenAI's black or white file by theme). Never draw a provider logo any other way, and never put
   an account color on it. **`settings::provider_mark`** puts it on a neutral 32 px tile with the account's color as a

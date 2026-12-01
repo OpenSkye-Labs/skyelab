@@ -434,6 +434,19 @@ pub fn page_title(text: impl Into<SharedString>, theme: &Theme) -> Div {
         )
 }
 
+/// Body text a screen reader must read (a dialog's explanation): a `Label` node named by the text. Plain strings make
+/// no accessibility node, so a dialog of bare text exposed only its title and buttons (#125).
+pub fn body_text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> impl IntoElement {
+    use crate::TestSupportExt as _;
+    let text: SharedString = text.into();
+    div()
+        .id(id)
+        .role(gpui::accesskit::Role::Label)
+        .aria_label(text.clone())
+        .child(text)
+        .test_support()
+}
+
 /// A settings section's title: 16 px semibold.
 pub fn section_title(text: impl Into<SharedString>, theme: &Theme) -> Div {
     let text: SharedString = text.into();

@@ -1,6 +1,6 @@
 //! The sidebar's thread search row: the field, then Saved views, Projects and New thread.
 
-use super::sidebar_rows::scope_button;
+use super::sidebar_scope::scope_button;
 use super::sidebar_views::views_button;
 use super::*;
 use crate::ui::SkyeIcon;
