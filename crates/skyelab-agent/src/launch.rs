@@ -76,6 +76,29 @@ pub(crate) fn kill_group(pid: u32) {
     .and_then(|mut c| c.wait());
 }
 
+/// Ends agent `pid` and everything it started, at once and without a chance to finish what it runs: SIGKILL to its
+/// group on unix (a syscall, as below), `taskkill /T /F` on Windows. For a security stop, not a polite interrupt.
+pub(crate) fn stop_tree(pid: u32) {
+    #[cfg(unix)]
+    if let Some(pid) = i32::try_from(pid)
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+    {
+        let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
+    }
+    #[cfg(windows)]
+    {
+        let _ = skyelab_core::process::spawn(
+            Command::new("taskkill")
+                .args(["/T", "/F", "/PID", &pid.to_string()])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null()),
+        )
+        .and_then(|mut c| c.wait());
+    }
+}
+
 /// SIGINT to process group `pid` (for interrupting a one-turn-per-process agent like Cursor). A syscall, not a
 /// spawned `kill`: a loaded machine can refuse a new process (EAGAIN), and the interrupt was lost.
 #[cfg(unix)]

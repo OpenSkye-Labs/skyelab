@@ -125,6 +125,10 @@ pub(crate) fn exe_word(exe: &str, windows: bool) -> Option<String> {
     })
 }
 
+/// Why a Cursor tool call too big to read stopped the turn.
+pub(crate) const CURSOR_UNREADABLE: &str = "SkyeLab stopped this turn: Cursor started a tool call too big for SkyeLab \
+    to check for hidden characters, and Cursor can't ask first. The command may already have run.";
+
 /// Why a Cursor call holding a hidden character stopped the turn, with the call drawn escaped; `None` for a plain one.
 pub(crate) fn cursor_stop(name: &str, input: &Value) -> Option<String> {
     use skyelab_core::hidden_text::{has_hidden, json_has_hidden, reveal};

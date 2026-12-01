@@ -94,7 +94,6 @@ pub(crate) struct CursorState {
     text_buf: String,
     open_tools: VecDeque<String>,
     open_tool_set: HashSet<String>,
-    /// The agent's pid, once spawned: a hidden-character call stops its group.
     pub(crate) pid: Option<u32>,
 }
 
@@ -142,12 +141,18 @@ impl CursorState {
         out
     }
 
-    /// Translates one truncated oversized stdout line through the session event cap.
+    /// Translates one truncated oversized stdout line through the session event cap. A tool call too big to read is
+    /// stopped like a hidden one: its input can't be checked.
     pub(crate) fn on_oversized(&mut self, line: String) -> Vec<Event> {
         if self.capped {
             return Vec::new();
         }
         let mut out = Vec::new();
+        if line.contains("\"tool_call\"") {
+            let why = crate::pre_tool_hook::CURSOR_UNREADABLE.to_owned();
+            self.stop(&mut out, why);
+            return out;
+        }
         self.emit(&mut out, Event::Unknown(Value::String(line)));
         out
     }
@@ -176,6 +181,24 @@ impl CursorState {
             );
         }
         out
+    }
+
+    /// Cursor can't be asked before a tool runs: ends its whole tree at once, says why, and drops its later output.
+    fn stop(&mut self, out: &mut Vec<Event>, why: String) {
+        if let Some(pid) = self.pid {
+            crate::launch::stop_tree(pid);
+        }
+        let result = Event::Result {
+            is_error: true,
+            duration_ms: 0,
+            total_cost_usd: 0.0,
+            result: Some(why),
+            prompts: 1,
+            usage: None,
+            turn_cost_usd: None,
+        };
+        self.emit(out, result);
+        (self.capped, self.result_emitted) = (true, true);
     }
 
     fn emit(&mut self, out: &mut Vec<Event>, event: Event) -> bool {
@@ -293,23 +316,8 @@ impl CursorState {
                         content: vec![Block::ToolUse { id, name, input }],
                     },
                 );
-                // Cursor can't be asked (#131): stop the turn at once, say so, and drop the rest of its output.
                 if let Some(why) = hidden {
-                    #[cfg(unix)]
-                    if let Some(pid) = self.pid {
-                        crate::launch::interrupt_group(pid);
-                    }
-                    let result = Event::Result {
-                        is_error: true,
-                        duration_ms: 0,
-                        total_cost_usd: 0.0,
-                        result: Some(why),
-                        prompts: 1,
-                        usage: None,
-                        turn_cost_usd: None,
-                    };
-                    self.emit(out, result);
-                    (self.capped, self.result_emitted) = (true, true);
+                    self.stop(out, why);
                 }
             }
             "completed" | "failed" => {

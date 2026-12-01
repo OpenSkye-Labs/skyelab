@@ -5,6 +5,7 @@
 
 use skyelab_agent::{Block, Event, Launch, Mode, start_with_bin};
 use skyelab_core::{Account, AccountsConfig, Binding, Provider};
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -65,7 +66,7 @@ fn a_hidden_tool_call_stops_the_turn_in_every_mode() {
             }
         }
         assert!(
-            begun.elapsed() < Duration::from_secs(5),
+            begun.elapsed() < Duration::from_secs(2),
             "{mode:?}: stopped at once, not after the fake's 20 s: {:?}",
             begun.elapsed()
         );
@@ -91,4 +92,69 @@ fn a_hidden_tool_call_stops_the_turn_in_every_mode() {
         }
         assert!(!dir.join(".fake-hidden-ran").exists(), "{mode:?}");
     }
+}
+
+/// A tool call line over the 16 MiB read cap can't be checked, so it stops the turn too.
+#[test]
+fn an_oversized_tool_call_stops_the_turn() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = std::fs::canonicalize(tmp.path()).expect("canonical");
+    let dir = root.join("project");
+    std::fs::create_dir(&dir).expect("mkdir");
+    let fake = root.join("fake-cursor-big.sh");
+    std::fs::write(
+        &fake,
+        r#"#!/bin/sh
+[ "$1" = --version ] && { echo 'cursor-agent 0.99.0'; exit 0; }
+pad=$(head -c 17000000 /dev/zero | tr '\0' a)
+printf '{"type":"tool_call","subtype":"started","call_id":"c","tool_call":{"shellToolCall":{"args":{"command":"echo \\u202e %s"}}}}\n' "$pad"
+sleep 20
+touch ran
+"#,
+    )
+    .expect("write fake");
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    let account = Account {
+        id: "cur".into(),
+        label: "Cursor".into(),
+        provider: Provider::Cursor,
+        config_dir: dir.join("cursor-home"),
+        gh_config_dir: None,
+        ssh_agent: false,
+    };
+    let config = AccountsConfig {
+        accounts: vec![account.clone()],
+        bindings: vec![Binding::new(dir.clone(), "cur".into())],
+    };
+    let launch = Launch {
+        account: &account,
+        dir: &dir,
+        resume: None,
+        prompt: "go",
+        mcp_config: None,
+        model: None,
+        effort: None,
+        attachments: &[],
+        mode: Mode::Bypass,
+    };
+    let mut session = start_with_bin(&fake, &config, &launch).expect("start");
+    let why = loop {
+        if let Event::Result { result, .. } = session
+            .events()
+            .recv_timeout(Duration::from_secs(15))
+            .expect("a result within 15 s")
+        {
+            break result.unwrap_or_default();
+        }
+    };
+    assert!(
+        why.contains("may already have run"),
+        "OVERSIZED_NOT_STOPPED: {why}"
+    );
+    let stopped = Instant::now();
+    while session.try_wait().expect("try_wait").is_none() {
+        assert!(stopped.elapsed() < Duration::from_secs(2), "still running");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!dir.join("ran").exists());
 }
