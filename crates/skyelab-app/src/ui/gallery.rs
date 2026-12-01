@@ -69,7 +69,7 @@ pub struct UiGallery {
     spinning: bool,
     /// Counter bumped by "Replay row appear" so `appear_row` runs on demand (0 idle frames when untouched).
     appear_seq: u64,
-    appear_at: Option<std::time::Instant>,
+    appear_at: Option<super::motion::Appeared>,
 }
 
 impl UiGallery {
@@ -327,7 +327,7 @@ impl Render for UiGallery {
                             .label("Replay row appear")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.appear_seq += 1;
-                                this.appear_at = Some(cx.background_executor().now());
+                                this.appear_at = Some(super::motion::Appeared::now(cx));
                                 cx.notify();
                             })),
                     )
@@ -341,7 +341,7 @@ impl Render for UiGallery {
             .child(super::motion::appear_since(
                 sample_row,
                 self.appear_at,
-                cx.background_executor().now(),
+                super::motion::Appeared::now(cx),
                 ("g-appear-row", self.appear_seq),
             ));
         let title = div()

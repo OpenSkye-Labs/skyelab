@@ -6,7 +6,7 @@
 use super::thread_find::FindHost as _;
 use super::thread_model::{Item, Record, apply, limit_after, replay, stamp_done};
 use super::{Backend, SharedStore, lock};
-use crate::ui::TextInput;
+use crate::ui::{TextInput, motion::Appeared};
 use anyhow::Result;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
@@ -91,7 +91,7 @@ pub struct ThreadView {
     /// The timeline's list state, one per window that shows the thread (`window_owner::Lists`).
     pub(super) lists: window_owner::Lists,
     /// Rows a live record just added: from this index on, and when (the insertion fade). Never set by loads.
-    pub(super) appeared: Option<(usize, std::time::Instant)>,
+    pub(super) appeared: Option<(usize, Appeared)>,
     expanded: HashSet<String>,
     /// Turn files, the find bar, a closed failure banner.
     pub(super) timeline: super::turn_files::Timeline,
@@ -435,7 +435,7 @@ impl ThreadView {
         let readers = self.lists.streamed_readers(record, &self.items);
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
-                let now = cx.background_executor().now();
+                let now = Appeared::now(cx);
                 self.appeared = Some(answers::arrived_from(self.appeared, old, record, now));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
