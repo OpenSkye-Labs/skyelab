@@ -332,6 +332,7 @@ impl Render for BranchPicker {
             .take(MAX_ROWS)
             .cloned()
             .collect();
+        let any_rows = !rows.is_empty();
         let exists = self.branches.local.contains(&typed);
         let chosen = if picks_base {
             self.base.clone().or(self.branches.current.clone())
@@ -340,6 +341,7 @@ impl Render for BranchPicker {
         };
         let caption = |text: &'static str| {
             div()
+                .debug_selector(|| "branch-caption".into())
                 .px_2p5()
                 .pt_1()
                 .text_size(ui::META)
@@ -434,11 +436,13 @@ impl Render for BranchPicker {
                     .small()
                     .accessibility_label("Filter branches"),
             )
-            .child(caption(if picks_base {
-                "Base for the new worktree"
-            } else {
-                "Branches"
-            }))
+            .when(picks_base || any_rows, |v| {
+                v.child(caption(if picks_base {
+                    "Base for the new worktree"
+                } else {
+                    "Branches"
+                }))
+            })
             .child(list)
             .when(!picks_base && !typed.is_empty() && !exists, |v| {
                 let name = typed.clone();
@@ -457,7 +461,7 @@ impl Render for BranchPicker {
                                 this.create(name.clone(), cx)
                             }
                         }))
-                        .child(div().flex_1().min_w_0().child(label)),
+                        .child(div().flex_1().min_w_0().truncate().child(label)),
                 )
             })
             .children(dirty)

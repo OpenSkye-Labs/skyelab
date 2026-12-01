@@ -639,6 +639,26 @@ mod floating_minimap_test;
 #[cfg(all(test, unix))]
 mod floating_page_test;
 #[cfg(all(test, unix))]
+mod account_chip_settings_test;
+#[cfg(all(test, unix))]
+mod details_card_reset_test;
+#[cfg(test)]
+mod details_branch_checked_out_test;
+#[cfg(test)]
+mod details_title_ellipsis_test;
+#[cfg(all(test, unix))]
+mod branch_picker_create_only_test;
+#[cfg(test)]
+mod settings_scrim_rail_test;
+#[cfg(test)]
+mod toast_fade_measure_test;
+#[cfg(test)]
+mod child_title_prompt_test;
+#[cfg(all(test, unix))]
+mod details_branch_redraw_test;
+#[cfg(all(test, unix))]
+mod branch_popover_card_test;
+#[cfg(all(test, unix))]
 mod side_chat_turn_files_test;
 #[cfg(all(test, unix))]
 mod timeline_turn_end_follow_test;

@@ -54,7 +54,7 @@ const KNOWN_EDITORS: [&str; 5] = ["code", "cursor", "zed", "windsurf", "subl"];
 
 #[derive(Default)]
 pub struct Details {
-    page: Page,
+    pub(super) page: Page,
     machine: Option<SharedString>,
     /// Lines added and removed in the thread's folder since its base (`None` until loaded, or not a repo).
     pub(in crate::workspace) stat: Option<(u64, u64)>,
@@ -90,8 +90,8 @@ pub struct Details {
     pub(in crate::workspace) stack_heights: super::floating_stack::Heights,
 }
 
-#[derive(Default, Clone, Copy, PartialEq)]
-enum Page {
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+pub(super) enum Page {
     #[default]
     Main,
     Editors,
@@ -213,7 +213,7 @@ fn editors() -> Editors {
 /// `render_details` goes here too.
 #[derive(PartialEq)]
 pub(in crate::workspace) struct DetailsSig {
-    page: Page,
+    pub(super) page: Page,
     machine: Option<SharedString>,
     stat: Option<(u64, u64)>,
     editors: Option<Editors>,
@@ -232,6 +232,8 @@ pub(in crate::workspace) struct DetailsSig {
     children: Vec<ChildLink>,
     thread: Option<skyelab_store::Thread>,
     cwd: std::path::PathBuf,
+    /// A worktree's branch row says whether this branch is the one checked out.
+    footer_branch: Option<SharedString>,
     use_worktree: bool,
     status: Status,
     context: Option<super::thread::context_meter::Meter>,
@@ -259,6 +261,7 @@ impl ThreadView {
             children: self.children.clone(),
             thread: self.thread.clone(),
             cwd: self.cwd.clone(),
+            footer_branch: self.composer.footer.branch.clone(),
             use_worktree: self.wt.use_worktree,
             status: self.live_status(),
             context: self.context_meter(),
@@ -301,11 +304,11 @@ impl ThreadView {
         )
     }
 
-    /// Back to the card's main page, its pickers closed.
+    /// Back to the card's main page, its pickers closed (a branch picker open in the footer's popover isn't the card's).
     pub(super) fn details_home(&mut self, cx: &mut Context<Self>) {
         self.details.page = Page::Main;
         self.branch_picker.update(cx, |p, cx| {
-            if p.open {
+            if p.open && p.anchored.is_none() {
                 p.set_open(false, cx)
             }
         });
@@ -376,7 +379,32 @@ impl ThreadView {
     }
 }
 
+/// A worktree thread's recorded branch, marked when the footer shows another branch checked out in its folder.
+pub(in crate::workspace) fn worktree_branch_label(
+    branch: String,
+    checked_out: Option<&str>,
+) -> String {
+    match checked_out {
+        Some(now) if now != branch => format!("{branch} (not checked out)"),
+        _ => branch,
+    }
+}
+
 impl Workspace {
+    /// The card opened or closed: the shown thread redraws, on its top page when it opens (each thread keeps its own
+    /// page, so a card closed while another thread showed would come back on Commit & push).
+    pub(super) fn details_follow(&mut self, open: bool, cx: &mut Context<Self>) {
+        if let Some(view) = self.current_thread() {
+            view.update(cx, |v, cx| {
+                if open {
+                    v.details_home(cx)
+                } else {
+                    cx.notify()
+                }
+            });
+        }
+    }
+
     /// The details card follows the shown thread: its folder's diff size and editors are read again, and every
     /// account's usage too.
     pub(super) fn refresh_details(&mut self, cx: &mut Context<Self>) {

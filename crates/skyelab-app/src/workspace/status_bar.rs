@@ -1,12 +1,12 @@
 //! The workspace's bottom status bar.
 
-use super::{OpenDevices, OpenSettings, Workspace};
+use super::{OpenDevices, Workspace};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
 use crate::ui::h_flex;
-use gpui::{Context, IntoElement, SharedString, div, prelude::*};
+use gpui::{AnimationExt as _, Context, IntoElement, SharedString, div, prelude::*};
 
 impl Workspace {
     pub(super) fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -44,7 +44,10 @@ impl Workspace {
             .accessibility_id("status-account")
             .child(badge.chip())
             .on_click(|_, window, cx| {
-                crate::workspace::dispatch(Box::new(OpenSettings), window, cx)
+                let accounts = super::OpenSettingsSection {
+                    section: crate::settings::Section::Accounts,
+                };
+                crate::workspace::dispatch(Box::new(accounts), window, cx)
             });
         let remote = self.is_remote();
         let devices_shown = self.devices_shown(cx);
@@ -61,9 +64,11 @@ impl Workspace {
         });
         div()
             .id("status-bar")
+            .debug_selector(|| "status-bar".into())
             .role(gpui::accesskit::Role::Toolbar)
             .aria_label("Status bar")
             .accessibility_id("status-bar")
+            .relative()
             .w_full()
             .flex_shrink_0()
             .child(
@@ -144,7 +149,32 @@ impl Workspace {
                             .when(!remote, |el| el.child(div().flex_shrink_0().child(account))),
                     ),
             )
+            .children(self.settings_open.then(|| self.rail_scrim(cx)))
             .test_support()
+    }
+
+    /// Settings' backdrop over the status bar's part under the rail: the modal's own starts right of the rail, which
+    /// stays clickable, but the bar runs under it.
+    fn rail_scrim(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .id("settings-backdrop-rail")
+            .debug_selector(|| "settings-backdrop-rail".into())
+            .absolute()
+            .left_0()
+            .top_0()
+            .bottom_0()
+            .w(ui::RAIL_W)
+            .bg(cx.theme().overlay)
+            .occlude()
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, window, cx| this.close_settings(window, cx)),
+            )
+            .with_animation(
+                "settings-backdrop-rail-in",
+                gpui::Animation::new(ui::motion::FADE_FAST).with_easing(ui::motion::ease_out_quad),
+                |el, t| el.opacity(t),
+            )
     }
 }
 

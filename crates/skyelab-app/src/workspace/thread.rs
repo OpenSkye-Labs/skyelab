@@ -431,7 +431,8 @@ impl ThreadView {
         let old = self.items.len();
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
-                self.appeared = Some(answers::arrived_from(self.appeared, old, record));
+                let now = cx.background_executor().now();
+                self.appeared = Some(answers::arrived_from(self.appeared, old, record, now));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
             self.pause_while_asked();

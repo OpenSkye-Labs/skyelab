@@ -358,6 +358,7 @@ impl Workspace {
                     let account = v.thread.as_ref().map(|t| t.account_id.clone());
                     let cwd = v.cwd.clone();
                     this.run_script(script, cwd, account, window, cx);
+                    this.close_details(window, cx);
                 }
                 ThreadViewEvent::PrActed => {
                     if let Some(id) = view.read(cx).thread.as_ref().map(|t| t.id) {

@@ -92,6 +92,11 @@ things that switch, get selected or go away change at once.
   (the window being updated is missing from `cx.windows()`, so keep it by id when pruning), drawn by the workspace's
   render as a `deferred` layer with priority 100 (above the dialog layer's 50). `toast::push_system` posts the OS notification for a
   window in the background straight through GPUI (docs/gpui/kit.md, "Small pieces").
+- A leaving toast fades unless Reduce Motion is on: every path that drops a live toast (its timer, ✕, the oldest past
+  `MAX`) goes through `dismiss`; only a same-key replacement swaps at once. To measure a fade, sample `window.painted_quads()` alpha every
+  10 ms (`workspace/toast_fade_measure_test.rs`), not screenshots. `with_animation`'s clock starts at the element's
+  first layout, and a `#[gpui::test]` window lays out as soon as it is notified, so a late first frame can't be
+  reproduced there.
 - A fade over something with a shadow ramps the shadow by t³: GPUI has no group compositing, so a half-faded card
   shows its own shadow through as a dark slab.
 - One curve source: `motion::ease_out_quad` (a `fn(f32) -> f32` for `with_easing`) and `motion::spring_ease`, the
@@ -101,6 +106,11 @@ things that switch, get selected or go away change at once.
   by row or pane alone would replay. Record what appeared and when (`Sidebar::appeared`, `ThreadView::appeared`,
   `TerminalPanel::appearing`) and wrap only while that is recent (a timer clears the pane's). Rows give a late
   first draw 3× the fade before they just show.
+- **Time a fade's window on the animation's clock.** `with_animation` runs on the executor's clock
+  (`cx.background_executor().now()`, frozen in `#[gpui::test]` until `advance_clock`), so stamp "appeared" and check
+  "still fading" with that same clock, never `Instant::elapsed()`: mixed, a test's row stayed 4 px down at t = 0 until
+  real time ended the window between two snapshots on a slow runner (`chat_lane_test`, the timeline's
+  `appear_while`). The sidebar and file tree still use real time.
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again

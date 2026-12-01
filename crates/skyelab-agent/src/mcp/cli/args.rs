@@ -13,6 +13,8 @@ pub struct Cli {
 pub enum Command {
     /// `--help`, `-h` or `help`, with the command words given (`thread start`), empty for the top level.
     Help(Vec<String>),
+    /// `--version`, `-V` or `version`.
+    Version,
     ProjectList,
     ThreadList {
         project: Option<i64>,
@@ -70,11 +72,19 @@ pub(super) const VALUE_FLAGS: [&str; 5] = [
     "--since",
     "--timeout",
 ];
-pub(super) const SWITCHES: [&str; 5] = ["--json", "-h", "--help", "--worktree", "--follow"];
+pub(super) const SWITCHES: [&str; 7] = [
+    "--json",
+    "-h",
+    "--help",
+    "-V",
+    "--version",
+    "--worktree",
+    "--follow",
+];
 /// The longest `--timeout`: 30 days.
 const MAX_TIMEOUT_S: u64 = 30 * 24 * 3600;
 
-const HEAD: &str = "Usage: skyelab [--account <id>] [--json] <command>";
+const HEAD: &str = "Usage: skyelab [--account <id>] [--json] <command>\n       skyelab --version";
 
 /// Each command: its words, its arguments and what it does.
 const COMMANDS: [(&str, &str, &str); 8] = [
@@ -145,6 +155,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
     let mut account = None;
     let mut json = false;
     let mut help = false;
+    let mut version = false;
     let mut flags: Vec<(&str, Option<&str>)> = Vec::new();
     let mut words: Vec<&str> = Vec::new();
     let mut it = args.iter().map(String::as_str);
@@ -155,6 +166,7 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
             }
             "--json" => json = true,
             "-h" | "--help" => help = true,
+            "-V" | "--version" => version = true,
             "--account" => account = Some(value(arg, it.next())?.to_owned()),
             "--project" | "--request-id" | "--since" | "--timeout" => {
                 flags.push((arg, Some(value(arg, it.next())?)));
@@ -168,6 +180,16 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
     if let Some(("help", rest)) = words.split_first().map(|(w, rest)| (*w, rest)) {
         help = true;
         words = rest.to_vec();
+    }
+    if version || words.first() == Some(&"version") {
+        if words.len() > usize::from(!version) || !flags.is_empty() {
+            return Err("--version takes nothing else".into());
+        }
+        return Ok(Cli {
+            account,
+            json,
+            command: Command::Version,
+        });
     }
     if help {
         let words: Vec<String> = words.into_iter().map(str::to_owned).collect();

@@ -463,6 +463,8 @@ mod editor_blur_save_test;
 #[cfg(test)]
 mod outside_edit_test;
 #[cfg(test)]
+mod permission_order_test;
+#[cfg(test)]
 mod project_scope_test;
 #[cfg(test)]
 mod tests;

@@ -58,7 +58,7 @@ case " $* " in
           *"<template>"*) printf '## Summary\nFilled from the template.\n' ;;
           *) printf 'Fake PR body.\n' ;;
         esac ;;
-      *"Reply in exactly 3 lines"*"</assistant_reply>") printf 'one\ntwo\nthree\n' ;;
+      *"Reply in exactly 3 lines"*"</assistant_reply>" | *"Reply in exactly 3 lines"*"</user_message>") printf 'one\ntwo\nthree\n' ;;
       *) printf 'Fake title from %s\n' "$who" ;;
     esac
     # An account whose hooks add instructions (a SessionStart hook's context) makes the model add a line, unless the

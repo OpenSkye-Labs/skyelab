@@ -71,6 +71,7 @@ skyelab thread stop 12
 
 - `skyelab --help` (or `-h`, or `skyelab help`) prints the commands; `skyelab thread start --help` (or
   `skyelab help thread start`) prints one. Help never reaches SkyeLab, running or not.
+- `skyelab --version` (or `-V`, or `skyelab version`) prints the version and exits, without starting or asking SkyeLab.
 - **Which account:** `--account <id>` picks that account's CLI connection. Without it, the folder you are in decides
   (its bound account's connection); in an unbound folder the CLI uses your only CLI connection, and asks for
   `--account` when there are several.

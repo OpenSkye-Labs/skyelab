@@ -41,10 +41,17 @@ impl ThreadView {
         });
         let branch_row = match worktree_branch {
             // A worktree thread's branch is its own; it doesn't switch.
-            Some(branch) => branch_row("details-branch", branch, theme)
+            Some(branch) => {
+                let shown = self.composer.footer.branch.as_deref();
+                branch_row(
+                    "details-branch",
+                    super::worktree_branch_label(branch, shown),
+                    theme,
+                )
                 .role(gpui::accesskit::Role::Group)
                 .children(sync)
-                .cursor_default(),
+                .cursor_default()
+            }
             None => {
                 let picker = self.branch_picker.clone();
                 branch_row(
@@ -462,12 +469,15 @@ impl ThreadView {
                     .child(ui::StatusDot::new(c.status.color(theme))),
             )
             .child(
-                div()
-                    .debug_selector(move || format!("details-agent-title-{id}"))
-                    .flex_1()
-                    .min_w_0()
-                    .line_clamp(2)
-                    .child(c.title.clone()),
+                crate::workspace::shown_text::label(
+                    format!("details-agent-title-{id}"),
+                    c.title.clone(),
+                )
+                .flex_1()
+                .min_w_0()
+                .whitespace_normal()
+                .line_clamp(2)
+                .text_ellipsis(),
             )
             .child(
                 div()
