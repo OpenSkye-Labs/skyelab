@@ -648,3 +648,5 @@ mod details_branch_checked_out_test;
 mod details_title_ellipsis_test;
 #[cfg(all(test, unix))]
 mod branch_picker_create_only_test;
+#[cfg(test)]
+mod settings_scrim_rail_test;
