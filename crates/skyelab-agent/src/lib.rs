@@ -281,6 +281,9 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
     if let Some(hook) = &hook {
         hook.agent_started(child.id());
     }
+    if let Driver::Cursor(state) = &driver {
+        lock_cursor(state).pid = Some(child.id());
+    }
     let _ = tx.send(report); // `events` is held below, so this can't fail
     let (stdin_tx, stdin_rx) = flume::bounded(STDIN_QUEUE);
     let codex_handle = match &driver {

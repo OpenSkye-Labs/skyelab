@@ -94,6 +94,8 @@ pub(crate) struct CursorState {
     text_buf: String,
     open_tools: VecDeque<String>,
     open_tool_set: HashSet<String>,
+    /// The agent's pid, once spawned: a hidden-character call stops its group.
+    pub(crate) pid: Option<u32>,
 }
 
 impl CursorState {
@@ -111,6 +113,7 @@ impl CursorState {
             text_buf: String::new(),
             open_tools: VecDeque::new(),
             open_tool_set: HashSet::new(),
+            pid: None,
         }
     }
 
@@ -283,12 +286,31 @@ impl CursorState {
             "started" => {
                 let (name, input) = extract_tool_start(v);
                 self.track_tool(&id);
+                let hidden = crate::pre_tool_hook::cursor_stop(&name, &input);
                 self.emit(
                     out,
                     Event::Assistant {
                         content: vec![Block::ToolUse { id, name, input }],
                     },
                 );
+                // Cursor can't be asked (#131): stop the turn at once, say so, and drop the rest of its output.
+                if let Some(why) = hidden {
+                    #[cfg(unix)]
+                    if let Some(pid) = self.pid {
+                        crate::launch::interrupt_group(pid);
+                    }
+                    let result = Event::Result {
+                        is_error: true,
+                        duration_ms: 0,
+                        total_cost_usd: 0.0,
+                        result: Some(why),
+                        prompts: 1,
+                        usage: None,
+                        turn_cost_usd: None,
+                    };
+                    self.emit(out, result);
+                    (self.capped, self.result_emitted) = (true, true);
+                }
             }
             "completed" | "failed" => {
                 self.untrack_tool(&id);
