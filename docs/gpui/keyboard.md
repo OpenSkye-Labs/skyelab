@@ -105,5 +105,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   to end pill shows; a control already in view moves nothing. Settings' body keeps its own reveal with row padding
   (`BodyScroll`); the new one stands aside there. A dock strip scrolls the focused tab in (`dock/tabs.rs`). A kit
   control in a row scrolled wholly out of a list loses its focus (its handle lives in element state), so GPUI's
-  made-up spot for an off-screen focused row never reaches a reveal. In a test, a direct `ListState` scroll needs a
+  made-up spot for an off-screen focused row never reaches a reveal. **Undrawn rows have no tab stops**: a GPUI
+  `list` paints only the rows in view (its overdraw is measured, not painted), and tab stops are registered at paint.
+  So while a reply streams in taller than the view, with no controls yet, Shift-Tab from the composer passed the
+  whole timeline (#190). `timeline_entry` notices a Shift-Tab that leaves the composer stack past the rows while
+  rows sit above the view, scrolls the list up just far enough for the row above to draw, puts the focus back and
+  runs Shift-Tab again (up to four rows, one a frame); the reveal then shows the control it lands on. In a test, a direct `ListState` scroll needs a
   `window.refresh()` to redraw the cached timeline before reading bounds.

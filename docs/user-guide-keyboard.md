@@ -10,8 +10,9 @@ goes back to the message input; in a terminal, Esc stays the shell's. F6 doesn't
 **Tab** and **Shift+Tab** move between controls; one that sat scrolled out of view (in the conversation, a list, a
 Settings page or a panel) scrolls into view with its ring, and the arrow keys do the same along a row of tabs. In a
 conversation that follows its newest message, that scroll stops following and **Scroll to end** brings you back.
-With VoiceOver or another screen reader, **Show menu** (VO+Shift+M) on a message, a terminal or panel tab, or a text
-field opens the same menu as a right-click.
+**Shift+Tab** from the message box goes into the conversation even while a reply is still arriving, to the nearest
+control above. With VoiceOver or another screen reader, **Show menu** (VO+Shift+M) on a message (a long one too), a
+terminal or panel tab, or a text field opens the same menu as a right-click.
 
 **⌘F** (Ctrl+F) finds in whatever has the keyboard: a thread or a side chat, the Changes diff, a file preview or a
 browser tab. **Enter** / **Shift+Enter** step through the matches and **Esc** closes the bar.

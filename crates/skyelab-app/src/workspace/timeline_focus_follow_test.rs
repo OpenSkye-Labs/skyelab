@@ -76,3 +76,42 @@ fn tab_onto_a_control_out_of_view_reveals_it_and_stops_following(cx: &mut TestAp
     cx.run_until_parked();
     assert!(cx.debug_bounds("scroll-to-end").is_some(), "no Scroll to end pill");
 }
+
+/// The reporter's streaming case: a reply streams in taller than the timeline, following the end. It has no controls
+/// yet and the replies above it aren't drawn (a GPUI list paints only the rows in view), so Shift-Tab from the
+/// composer went past the whole timeline to the header. It now lands on the last control above, revealed, the list
+/// stops following and the Scroll to end pill shows.
+#[cfg(unix)]
+#[gpui::test]
+fn shift_tab_from_the_composer_enters_a_streaming_timeline(cx: &mut TestAppContext) {
+    use skyelab_agent::{DeltaKind, Event};
+    let (_f, view, cx) = rooted_thread(true, cx);
+    view.update(cx, |v, cx| v.push(&table_reply(0), cx));
+    view.update(cx, |v, cx| v.push(&Record::Prompt("go on".into()), cx));
+    let long: String = (0..80)
+        .map(|p| format!("Streaming paragraph {p}, which goes on for a while.\n\n"))
+        .collect();
+    view.update(cx, |v, cx| {
+        v.push(&Record::Agent(Event::Delta { kind: DeltaKind::Text, text: long }), cx)
+    });
+    cx.run_until_parked();
+    settle(cx);
+    assert!(view.read_with(cx, |v, _| v.own_list().is_following_tail()), "precondition: following");
+    assert!(bounds_of(cx, "Copy code").is_none(), "precondition: the earlier reply isn't drawn");
+    tab_to(cx, "Message prompt", false);
+    cx.simulate_keystrokes("shift-tab");
+    cx.run_until_parked();
+    settle(cx);
+    let label = focused(cx).expect("something has the focus");
+    let at = bounds_of(cx, &label).expect("drawn");
+    let in_reply = view.read_with(cx, |v, _| {
+        let list = v.own_list();
+        (0..list.item_count()).filter_map(|ix| list.bounds_for_item(ix)).any(|b| b.contains(&at.center()))
+    });
+    assert!(in_reply, "Shift-Tab went to {label:?}, outside the timeline's rows");
+    assert!(shown(at, seen_rect(&view, cx)), "{label} {at:?} is not in view");
+    assert!(!view.read_with(cx, |v, _| v.own_list().is_following_tail()), "it still follows the end");
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("scroll-to-end").is_some(), "no Scroll to end pill");
+}

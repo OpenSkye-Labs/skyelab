@@ -3,7 +3,10 @@
 //! [`forward_hit_tests`] gives GPUI's window classes an `accessibilityHitTest:` that asks the window's content view,
 //! where GPUI's tree answers. The focused element (`AXFocusedUIElement`) has the same gap: AppKit answers with the
 //! window, so a client never sees which control has keyboard focus (#125); the window's `accessibilityFocusedUIElement`
-//! asks the content view too, falling back to AppKit's answer when the view has none. Off macOS it does nothing.
+//! asks the content view too, falling back to AppKit's answer when the view has none. That view answers nil while
+//! AccessKit thinks it unfocused, which it does from the start when the window was already key as GPUI made the
+//! adapter (a launch from Finder or `open`, #197): a window key at patch time replays GPUI's own `windowDidBecomeKey:`
+//! once to tell it. Off macOS it does nothing.
 #![allow(unsafe_code)]
 
 use raw_window_handle::HasWindowHandle;
@@ -48,6 +51,8 @@ mod macos {
     pub(crate) const HIT_TEST_TYPES: &CStr = c"@@:{CGPoint=dd}";
     /// `accessibilityFocusedUIElement`'s type: an object returned, the receiver, the selector.
     pub(crate) const FOCUSED_TYPES: &CStr = c"@@:";
+    /// `skyelabSyncKey:`'s type: nothing returned, the receiver, the selector, an object.
+    pub(crate) const SYNC_TYPES: &CStr = c"v@:@";
 
     pub(super) fn forward(window: &impl HasWindowHandle) -> Option<bool> {
         let _main = MainThreadMarker::new()?;
@@ -84,7 +89,39 @@ mod macos {
                 FOCUSED_TYPES.as_ptr(),
             )
         };
+        let sync = sync_key as extern "C" fn(_, _, _);
+        // SAFETY: as above, with `SYNC_TYPES` naming `sync_key`'s signature (checked by the same unit test).
+        unsafe {
+            class_addMethod(
+                (class as *const AnyClass).cast_mut(),
+                sel!(skyelabSyncKey:),
+                sync.__imp(),
+                SYNC_TYPES.as_ptr(),
+            )
+        };
+        if ns_window.isKeyWindow() {
+            // GPUI makes AccessKit's adapter after the window is shown, and the adapter learns its view is focused
+            // only from a key change: tell it once, on the next run-loop pass (outside GPUI's update).
+            // SAFETY: NSObject's method; the class has `skyelabSyncKey:` (just added, or by an earlier window).
+            let _: () = unsafe {
+                msg_send![
+                    &*ns_window,
+                    performSelector: sel!(skyelabSyncKey:),
+                    withObject: null_mut::<AnyObject>(),
+                    afterDelay: 0.0_f64
+                ]
+            };
+        }
         Some(added.as_bool())
+    }
+
+    /// Replays GPUI's `windowDidBecomeKey:` while the window is still key (GPUI resigns a window that gets it
+    /// unkeyed), so AccessKit learns its view has the focus (#197).
+    extern "C" fn sync_key(this: &NSWindow, _cmd: Sel, _arg: *mut AnyObject) {
+        if this.isKeyWindow() {
+            // SAFETY: GPUI's window class implements it, taking the notification (unused) and returning nothing.
+            let _: () = unsafe { msg_send![this, windowDidBecomeKey: null_mut::<AnyObject>()] };
+        }
     }
 
     /// The content view's focused element (GPUI's focused node), else what AppKit's NSWindow answers.
@@ -138,6 +175,14 @@ mod macos {
                 Sel::ENCODING,
             );
             assert_eq!(super::FOCUSED_TYPES.to_str().expect("ascii"), focused);
+            let sync = format!(
+                "{}{}{}{}",
+                <() as EncodeReturn>::ENCODING_RETURN,
+                <*mut AnyObject>::ENCODING,
+                Sel::ENCODING,
+                <*mut AnyObject>::ENCODING,
+            );
+            assert_eq!(super::SYNC_TYPES.to_str().expect("ascii"), sync);
         }
     }
 }

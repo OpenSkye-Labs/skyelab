@@ -4,6 +4,9 @@
 //! a wheel scroll of its list (the list notifies the view that drew it), which moves the minimap's current tick.
 //! The dock draws the center uncached for this to hold (`center_skin.rs`, docs/gpui/redraw.md).
 
+#[path = "timeline_entry.rs"]
+pub(in crate::workspace) mod entry;
+
 use super::thread::ThreadView;
 use super::thread_items::render_item;
 use crate::ui::A11yScrollArea as _;
@@ -45,21 +48,23 @@ impl Render for TimelineView {
             return div().into_any_element();
         };
         let wid = window.window_handle().window_id();
-        let (timeline, running, finding, minimap, stack) = thread.update(cx, |v, cx| {
-            let timeline = v.lists.timeline(window.window_handle()).clone();
-            let finding = v.timeline.find.input.is_some();
-            let stack = (
-                super::floating_stack::inset(&v.details.stack_heights, wid),
-                super::floating_stack::height(&v.details.stack_heights, wid),
-            );
-            (
-                timeline,
-                v.working(),
-                finding,
-                v.render_minimap(window, cx),
-                stack,
-            )
-        });
+        let (timeline, running, finding, minimap, stack, rows_focus) =
+            thread.update(cx, |v, cx| {
+                let timeline = v.lists.timeline(window.window_handle()).clone();
+                let finding = v.timeline.find.input.is_some();
+                let stack = (
+                    super::floating_stack::inset(&v.details.stack_heights, wid),
+                    super::floating_stack::height(&v.details.stack_heights, wid),
+                );
+                (
+                    timeline,
+                    v.working(),
+                    finding,
+                    v.render_minimap(window, cx),
+                    stack,
+                    v.timeline.entry.handles(cx).1,
+                )
+            });
         let rows = timeline.list.clone();
         super::timeline_list::settle_rows_above(&rows);
         // The list's padding, top (`pt_3` below) and bottom (the floating stack's room) together.
@@ -90,6 +95,8 @@ impl Render for TimelineView {
         let fade_h = window.rem_size() * 1.5;
         div()
             .id("timeline")
+            // Where the focus is, for Shift-Tab into rows not drawn (`timeline_entry`).
+            .track_focus(&rows_focus)
             .a11y_list_area_inset(&rows, fade_h, stack.0)
             .size_full()
             .relative()
