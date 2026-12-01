@@ -304,11 +304,11 @@ impl ThreadView {
         )
     }
 
-    /// Back to the card's main page, its pickers closed.
+    /// Back to the card's main page, its pickers closed (a branch picker open in the footer's popover isn't the card's).
     pub(super) fn details_home(&mut self, cx: &mut Context<Self>) {
         self.details.page = Page::Main;
         self.branch_picker.update(cx, |p, cx| {
-            if p.open {
+            if p.open && p.anchored.is_none() {
                 p.set_open(false, cx)
             }
         });
