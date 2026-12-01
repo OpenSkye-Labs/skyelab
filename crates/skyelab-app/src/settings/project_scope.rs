@@ -161,8 +161,8 @@ impl Settings {
         self.dropdown("threads-worktree", shown, current, options, pick, cx)
     }
 
-    /// A dropdown of `options` (value, label), `current` checked. `shown` is the setting's name and the value the
-    /// button shows; it is named "<name>: <value>" so it reads as the setting it changes (#157).
+    /// A dropdown of `options` (value, label), `current` checked. The pair is the setting's name and the value the
+    /// button shows; the button is named "<name>: <value>" so it reads as the setting it changes (#157).
     pub(super) fn dropdown(
         &self,
         id: &'static str,

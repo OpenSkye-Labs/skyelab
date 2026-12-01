@@ -69,6 +69,10 @@ impl Render for RemotePanel {
                                 .small()
                                 .ghost()
                                 .label("Disconnect")
+                                .accessibility_label(format!(
+                                    "Disconnect: {} at {}",
+                                    p.device, p.addr
+                                ))
                                 .on_click(move |_, window, cx| {
                                     crate::workspace::dispatch(
                                         Box::new(DisconnectPeer { id }),
@@ -118,6 +122,8 @@ impl Render for RemotePanel {
                         .small()
                         .primary()
                         .label("Allow")
+                        // A device asking twice (a new key) shows twice: its code tells the rows apart.
+                        .accessibility_label(format!("Allow: {} (code {})", r.device, r.code))
                         .on_click(move |_, window, cx| {
                             crate::workspace::dispatch(Box::new(allow.clone()), window, cx)
                         }),
@@ -129,6 +135,7 @@ impl Render for RemotePanel {
                         )))
                         .small()
                         .label("Deny")
+                        .accessibility_label(format!("Deny: {} (code {})", r.device, r.code))
                         .on_click(move |_, window, cx| {
                             crate::workspace::dispatch(Box::new(deny.clone()), window, cx)
                         }),

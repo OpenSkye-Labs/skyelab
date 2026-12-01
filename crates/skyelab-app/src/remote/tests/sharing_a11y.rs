@@ -28,7 +28,7 @@ fn the_remote_button_says_what_it_shows(cx: &mut TestAppContext) {
             Some(format!("Remote: {shown}").as_str()),
             "the Remote button's name doesn't match what it shows"
         );
-        f.remote.update(cx, |r, cx| r.toggle(cx)); // and again with sharing off
+        f.remote.update(cx, |r, cx| r.toggle(cx));
     }
 }
 

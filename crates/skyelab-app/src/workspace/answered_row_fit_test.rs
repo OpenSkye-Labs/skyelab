@@ -39,8 +39,17 @@ fn a_long_answered_question_stays_inside_the_chat_column(cx: &mut TestAppContext
         v.lists.reset(v.items.len());
         cx.notify();
     });
+    super::shown_text::clear();
+    cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let column = cx.debug_bounds("reply-text").expect("the reply is drawn");
+    // What is drawn: the question cut with "…", no wider than the column.
+    let (drawn, width) = super::shown_text::shown("settled-text-q-long")
+        .into_iter()
+        .next()
+        .expect("the answered question's text is drawn");
+    assert!(drawn.ends_with('…'), "the long question isn't cut: {drawn:?}");
+    assert!(width <= column.size.width, "the drawn question ({width:?}) is wider than the column {column:?}");
     let row = cx
         .update(|window, _| snapshots(window))
         .into_iter()

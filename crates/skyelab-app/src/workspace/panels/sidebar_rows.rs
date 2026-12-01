@@ -83,7 +83,7 @@ pub(super) fn sidebar_row(
         plain_row(item, marks, indent, now, theme)
     };
     let card = marks.and_then(|m| m.card.clone()).filter(|_| cards);
-    let Some(menu) = marks.filter(|m| !m.menu.is_empty() || m.shelf.is_some()) else {
+    let Some(menu) = marks.filter(|m| has_menu(m)) else {
         return super::sidebar_card::with_card(&item.id, row.test_support(), card);
     };
     let entries: Vec<(SharedString, Box<dyn Action>)> = menu
@@ -105,6 +105,11 @@ pub(super) fn sidebar_row(
         });
     });
     super::sidebar_card::with_card(&item.id, row.test_support(), card)
+}
+
+/// Whether a right press on the row opens a menu.
+fn has_menu(marks: &RowMarks) -> bool {
+    !marks.menu.is_empty() || marks.shelf.is_some()
 }
 
 /// A flat list's thread row, after T3's: the title with its status or time, then a meta line with the project, the
@@ -238,8 +243,17 @@ fn thread_row(
     let a11y_label = thread_label(item, &project, marks, unread);
     ui::row_surface(v_flex(), item.id.clone(), item.selected, theme)
         .aria_label(a11y_label)
-        // macOS: AXShowMenu opens the row menu (skyelab_ax_sys::patch_nodes), as on Files rows (#157).
-        .accessibility_id(format!("{}thread-row-{}", ui::MENU_ID_PREFIX, item.id))
+        // macOS: AXShowMenu opens the row menu (skyelab_ax_sys::patch_nodes), as on Files rows (#157); offered only
+        // when the row has the menu `sidebar_row` opens on a right press.
+        .accessibility_id(format!(
+            "{}thread-row-{}",
+            if has_menu(marks) {
+                ui::MENU_ID_PREFIX
+            } else {
+                ""
+            },
+            item.id
+        ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
         .py_1p5()

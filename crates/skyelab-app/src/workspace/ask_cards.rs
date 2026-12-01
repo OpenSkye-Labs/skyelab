@@ -72,13 +72,12 @@ fn settled_row(
                 .role(gpui::accesskit::Role::Label)
                 .aria_label(full.clone())
                 .min_w_0()
-                .truncate()
                 .font_weight(FontWeight::MEDIUM)
                 .tooltip({
                     let full = full.clone();
                     move |window, cx| ui::Tooltip::new(full.clone()).build(window, cx)
                 })
-                .child(full)
+                .child(super::shown_text::label(format!("settled-text-{}", a.id), full).truncate())
                 .test_support(),
         )
         .child(

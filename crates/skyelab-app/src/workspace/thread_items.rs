@@ -248,7 +248,11 @@ fn render_row<V: ItemsView>(
         && a.tool == skyelab_agent::QUESTION_TOOL
     {
         let a = a.clone();
-        return column(ask_cards::render_questions(this, &a, window, cx));
+        // Scoped by the row's key: ask ids aren't promised unique in a thread, and a repeated node id panics GPUI.
+        let row = div()
+            .id(("ask-row", key))
+            .child(ask_cards::render_questions(this, &a, window, cx));
+        return column(row.into_any_element());
     }
     let this: &V = this;
     let Some(item) = this.items().get(ix) else {
