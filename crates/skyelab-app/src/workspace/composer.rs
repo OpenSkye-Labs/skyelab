@@ -11,6 +11,8 @@ pub(crate) mod composer_context;
 mod composer_context_pick;
 #[path = "composer_draft.rs"]
 mod composer_draft;
+#[path = "composer_checkout_menu.rs"]
+mod composer_checkout_menu;
 #[path = "composer_footer.rs"]
 mod composer_footer;
 #[path = "composer_keys.rs"]
@@ -128,7 +130,7 @@ fn compact(width: gpui::Pixels) -> bool {
 impl ThreadView {
     pub(in crate::workspace) fn render_composer(
         &self,
-        window: &gpui::Window,
+        window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let menu = self.composer.menu.as_ref();
@@ -144,7 +146,7 @@ impl ThreadView {
         let contexts = self.render_contexts(cx);
         let controls = self.render_controls(cx);
         let queue = self.render_queue(cx);
-        let footer = self.render_footer(cx);
+        let footer = self.render_footer(window, cx);
         let view = cx.entity().downgrade();
         let (width, view_id) = (self.composer.width.clone(), cx.entity_id());
         let owned = self.owned_by(window);

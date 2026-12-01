@@ -664,3 +664,7 @@ mod branch_popover_card_test;
 mod side_chat_turn_files_test;
 #[cfg(all(test, unix))]
 mod timeline_turn_end_follow_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_account_cut_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_account_order_test;
