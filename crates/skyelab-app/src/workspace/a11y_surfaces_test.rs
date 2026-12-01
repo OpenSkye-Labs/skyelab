@@ -49,6 +49,10 @@ fn every_surface_names_its_controls_apart(cx: &mut TestAppContext) {
 
     ws.update(cx, |ws, cx| ws.set_details_open(true, cx));
     cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("thread-details-card").is_some(),
+        "precondition: the details card opened"
+    );
     check(cx, "thread details card", "Message prompt", &mut found, &mut used);
     ws.update(cx, |ws, cx| ws.set_details_open(false, cx));
 

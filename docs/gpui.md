@@ -104,7 +104,7 @@ See [gpui/webview.md](gpui/webview.md).
 
 ## Accessibility
 
-See [gpui/accessibility.md](gpui/accessibility.md).
+See [gpui/accessibility.md](gpui/accessibility.md) and, for the checks that span every surface, [gpui/accessibility-checks.md](gpui/accessibility-checks.md).
 
 ## SkyeLab's own UI kit
 

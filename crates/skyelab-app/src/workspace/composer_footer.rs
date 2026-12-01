@@ -200,7 +200,7 @@ impl ThreadView {
                 .flex_shrink(100.)
             }))
             .children(footer.machine.as_ref().map(|_| divider(0)))
-            // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
+            // The account gives way last, its name capped here, as an inline badge doesn't cap it (fitting.md).
             .child(
                 tag(1, {
                     let badge = self.account_badge();
@@ -210,7 +210,6 @@ impl ThreadView {
                         .test_support()
                         .role(gpui::accesskit::Role::Label)
                         .aria_label(format!("Account: {}", badge.name()))
-                        // Inline badges don't cap their name like chips do: a long label took the branch's room.
                         .max_w(px(200.))
                         .child(badge)
                         .into_any_element()
