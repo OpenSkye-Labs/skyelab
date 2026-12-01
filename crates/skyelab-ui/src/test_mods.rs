@@ -21,6 +21,9 @@ mod window_border_test;
 mod window_border_rules_test;
 
 #[cfg(test)]
+mod focus_reveal_test;
+
+#[cfg(test)]
 mod focus_trap_test;
 
 #[cfg(test)]

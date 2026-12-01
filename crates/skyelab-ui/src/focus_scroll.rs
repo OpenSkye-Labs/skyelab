@@ -1,5 +1,5 @@
-//! Keeps the focused control inside `settings-body` scrolled into view when keyboard focus moves (Tab / Shift-Tab),
-//! without making non-interactive rows focusable or inserting extra Tab stops.
+//! Every kit control reports its bounds while it has the focus. Inside `settings-body` ([`BodyScroll`]) the body
+//! scrolls it into view with room for its setting row; anywhere else `a11y_scroll::reveal_focused` does (#190).
 
 use gpui::{
     AnyWindowHandle, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId,
@@ -21,16 +21,18 @@ struct FocusedBounds {
 
 impl Global for FocusedBounds {}
 
-/// Records `bounds` as the focused control's window-coordinate rectangle if a scroll container in `window` is
-/// currently collecting it on this prepaint pass.
-fn record_focused_bounds(bounds: Bounds<Pixels>, window: &Window, cx: &mut App) {
-    if !cx.has_global::<FocusedBounds>() {
-        return;
+/// Records `bounds` as the focused control's window-coordinate rectangle if a [`BodyScroll`] in `window` is
+/// collecting it on this prepaint pass; otherwise the control is revealed in whatever scroll area holds it (#190).
+fn record_focused_bounds(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    if cx.has_global::<FocusedBounds>() {
+        let slot = cx.global_mut::<FocusedBounds>();
+        if slot.window == Some(window.window_handle()) {
+            // Settings' body keeps its own reveal (with room for the whole setting row): no second scroll.
+            slot.bounds = Some(bounds);
+            return;
+        }
     }
-    let slot = cx.global_mut::<FocusedBounds>();
-    if slot.window == Some(window.window_handle()) {
-        slot.bounds = Some(bounds);
-    }
+    crate::a11y_scroll::reveal_focused(bounds, window, cx);
 }
 
 /// Wraps `child` so that when `focused` is true its prepaint bounds are reported to any enclosing [`BodyScroll`].
