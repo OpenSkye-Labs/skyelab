@@ -212,7 +212,11 @@ mod macos {
                 break;
             };
             // SAFETY: as above, on the ancestor node.
-            shown = intersect(shown, unsafe { msg_send![&*node, accessibilityFrame] })?;
+            let frame: NSRect = unsafe { msg_send![&*node, accessibilityFrame] };
+            // AccessKit answers a node with no bounds with an empty frame: it clips nothing.
+            if frame.size.width > 0. && frame.size.height > 0. {
+                shown = intersect(shown, frame)?;
+            }
             // SAFETY: as above.
             up = unsafe { msg_send![&*node, accessibilityParent] };
         }

@@ -61,7 +61,10 @@ impl ThreadView {
             list.scroll_to(list.logical_scroll_top());
             this.timeline.entry.steps = replayed + 1;
             window.focus(&from, cx);
-            window.on_next_frame(|window, cx| window.dispatch_action(Box::new(TabPrev), cx));
+            // Next-frame callbacks run before that frame's draw: wait one more, so the row above has its stops.
+            window.on_next_frame(|window, _| {
+                window.on_next_frame(|window, cx| window.dispatch_action(Box::new(TabPrev), cx))
+            });
             window.refresh();
         });
     }
