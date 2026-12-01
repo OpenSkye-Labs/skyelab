@@ -144,6 +144,15 @@ impl Tabs {
             .on_a11y_action(gpui::accesskit::Action::Click, move |_, window, cx| {
                 press(window, cx)
             })
+            // AXScrollToVisible (#201): the kit's handler turns only a vertical wheel, so a tab scrolled out sideways
+            // stayed out (zero-wide on screen) and a client that scrolls before it presses gave up on it.
+            .on_a11y_action(gpui::accesskit::Action::ScrollIntoView, {
+                let scroll = self.scroll.clone();
+                move |_, window, _| {
+                    scroll.scroll_to_item(ix);
+                    window.refresh();
+                }
+            })
             .map(|t| {
                 #[cfg(test)]
                 let t =

@@ -44,11 +44,13 @@ fn tool_button(id: &'static str, icon: SkyeIcon, cx: &App) -> Button {
 /// One group's renderer; the engine asks for one per group, so the tab bar's scroll position is that group's.
 #[derive(Default)]
 pub(super) struct Tabs {
-    scroll: ScrollHandle,
+    pub(super) scroll: ScrollHandle,
     /// The shown tab the last frame drew: a change scrolls the new one into view.
     last_active: Rc<Cell<Option<usize>>>,
     /// The tab that had the focus last frame: a focus move along the strip scrolls the new one into view (#190).
     last_focused: Rc<Cell<Option<usize>>>,
+    /// The strip's width at the last paint: a resize scrolls the shown tab back into view (#201).
+    last_width: Rc<Cell<Pixels>>,
 }
 
 impl Tabs {
@@ -233,6 +235,30 @@ impl Tabs {
         let (left, right, fades_check) =
             crate::edge_fade::edge_fades(&self.scroll, TAB_PAD_X, theme.tab_bar, window);
         let placement = group.placement();
+        // A resize scrolls the shown tab in, as picking it does: narrowing left the active tab cut (#201).
+        let resized = {
+            let (scroll, width, view) = (
+                self.scroll.clone(),
+                self.last_width.clone(),
+                window.current_view(),
+            );
+            gpui::canvas(
+                move |bounds, window, _| {
+                    let old = width.replace(bounds.size.width);
+                    // Not the first paint: picking the tab already scrolled it in.
+                    if let Some(tab) = shown
+                        && old > px(0.)
+                        && (old - bounds.size.width).abs() > px(0.5)
+                    {
+                        scroll.scroll_to_item(tab);
+                        window.on_next_frame(move |_, cx| cx.notify(view));
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full()
+        };
         let fade = |side: &'static str, fade: Option<Div>| {
             fade.map(|d| {
                 d.debug_selector(move || format!("dock-tabs-fade-{side}-{placement:?}"))
@@ -247,50 +273,61 @@ impl Tabs {
             .flex_grow(1.)
             .flex_basis(px(0.))
             .min_w_0();
-        list.root(div().id("tab-bar"))
-            .group("tab-bar")
-            .relative()
-            .flex()
-            .flex_row()
-            .items_center()
-            .bg(theme.tab_bar)
-            .text_color(theme.tab_foreground)
-            .child(
-                div()
-                    .id("border-b")
-                    .absolute()
-                    .left_0()
-                    .bottom_0()
-                    .size_full()
-                    .border_b_1()
-                    .border_color(theme.border),
-            )
-            .child(
-                h_flex()
-                    .id("tabs")
-                    .debug_selector(move || format!("dock-tabs-strip-{placement:?}"))
-                    .relative()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_x_hidden()
-                    .child(
-                        h_flex()
-                            .id("tabs-inner")
-                            .flex_1()
-                            .relative()
-                            .overflow_x_scroll()
-                            .restrict_scroll_to_axis()
-                            .track_scroll(&self.scroll)
-                            .children(tabs)
-                            .when(suffix.is_some(), |d| d.child(empty)),
-                    )
-                    .child(SidewaysWheel::new(&self.scroll))
-                    .children(fade("left", left))
-                    .children(fade("right", right))
-                    .child(fades_check),
-            )
-            .children(suffix)
-            .into_any_element()
+        list.root(
+            div()
+                .id("tab-bar")
+                // A named list (#201: an unnamed `tablist`): the app's tools panel is the right one.
+                .aria_label(match placement {
+                    super::DockPlacement::Right => "Right panel tabs",
+                    super::DockPlacement::Left => "Left panel tabs",
+                    super::DockPlacement::Bottom => "Bottom panel tabs",
+                    super::DockPlacement::Center => "Center tabs",
+                }),
+        )
+        .group("tab-bar")
+        .relative()
+        .flex()
+        .flex_row()
+        .items_center()
+        .bg(theme.tab_bar)
+        .text_color(theme.tab_foreground)
+        .child(
+            div()
+                .id("border-b")
+                .absolute()
+                .left_0()
+                .bottom_0()
+                .size_full()
+                .border_b_1()
+                .border_color(theme.border),
+        )
+        .child(
+            h_flex()
+                .id("tabs")
+                .debug_selector(move || format!("dock-tabs-strip-{placement:?}"))
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .overflow_x_hidden()
+                .child(
+                    h_flex()
+                        .id("tabs-inner")
+                        .flex_1()
+                        .relative()
+                        .overflow_x_scroll()
+                        .restrict_scroll_to_axis()
+                        .track_scroll(&self.scroll)
+                        .children(tabs)
+                        .when(suffix.is_some(), |d| d.child(empty)),
+                )
+                .child(resized)
+                .child(SidewaysWheel::new(&self.scroll))
+                .children(fade("left", left))
+                .children(fade("right", right))
+                .child(fades_check),
+        )
+        .children(suffix)
+        .into_any_element()
     }
 }
 

@@ -193,6 +193,18 @@ fn reply(items: &[Item], prompt: usize) -> Option<&str> {
 
 impl ThreadView {
     /// Scrolls prompt row `row` to the top of the timeline.
+    /// An accessibility press on a tick: the jump, with no hover card left behind.
+    pub(in crate::workspace) fn press_tick(
+        &mut self,
+        row: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.timeline.minimap_hover = None;
+        self.jump_to_prompt(row, window, cx);
+        cx.notify();
+    }
+
     pub(in crate::workspace) fn jump_to_prompt(
         &mut self,
         row: usize,
@@ -279,6 +291,14 @@ impl ThreadView {
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.jump_to_prompt(row, window, cx)),
                 )
+                // Its own press: GPUI's fallback clicks the tick's centre, which also hovers it and left the card
+                // open over the reply until the mouse came by (#201).
+                .on_a11y_action(gpui::accesskit::Action::Click, {
+                    let view = cx.entity().downgrade();
+                    move |_, window, cx| {
+                        let _ = view.update(cx, |this, cx| this.press_tick(row, window, cx));
+                    }
+                })
                 .child(
                     div()
                         .h(px(2.))

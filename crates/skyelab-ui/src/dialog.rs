@@ -30,6 +30,8 @@ type Content = Rc<dyn Fn(Div, &mut Window, &mut App) -> Div>;
 /// What a dialog shows, rebuilt every frame from the closure given to [`open_dialog`].
 pub struct Dialog {
     pub(super) title: Option<SharedString>,
+    /// The accessible name of a dialog with no heading (the palette's card).
+    pub(super) name: Option<SharedString>,
     pub(super) width: Pixels,
     pub(super) margin_top: Option<Pixels>,
     pub(super) content: Option<Content>,
@@ -45,6 +47,7 @@ impl Dialog {
     pub(super) fn new() -> Self {
         Self {
             title: None,
+            name: None,
             width: px(448.),
             margin_top: None,
             content: None,
@@ -60,6 +63,12 @@ impl Dialog {
     /// The heading, and the dialog's accessible name.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
+        self
+    }
+
+    /// The accessible name of a dialog without a heading; a titled dialog is named by its title.
+    pub fn accessibility_label(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
         self
     }
 

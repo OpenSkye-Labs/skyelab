@@ -145,7 +145,7 @@ pub(in crate::workspace) fn open(
         })
         .detach();
     // T3's file picker is its palette: the same card, field, rows and footer.
-    crate::palette::open_card(picker.clone().into(), window, cx);
+    crate::palette::open_card(picker.clone().into(), "Open file", window, cx);
     field.update(cx, |f, cx| f.focus(window, cx));
     picker
 }
