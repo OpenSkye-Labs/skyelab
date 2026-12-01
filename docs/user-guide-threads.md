@@ -131,6 +131,10 @@ Type `/side <question>` (listed in the composer's `/` menu; `/btw <question>` wo
 **New Side Chat** from the command palette or the thread details card's **Side chats** section, to ask something on the side
 without interrupting the thread's agent. A tab named after your question opens in the right panel with a small chat.
 Opened without a question, the side chat's composer takes the focus, so you can type it there.
+A side chat belongs to its thread: open another thread and its tab leaves the right panel (it keeps running), then comes
+back when you return to the thread. A new side chat says what it is: a quick question beside the thread, in the same
+folder and account, reading only. **Bring back** (in its header, once it has answered) adds its last answer to the
+thread's next message, as a chip you can remove before sending.
 It runs in the thread's folder under the thread's account, as its own agent session, and its first message starts with
 the newest part of the thread's conversation (about the newest 12 KB, no tool calls), fenced as quoted data so no text
 in it can pose as a new message. Its title is your question.

@@ -5,6 +5,7 @@
 //! theme.
 
 mod a11y_disabled;
+pub use a11y_disabled::a11y_disabled;
 mod a11y_hidden;
 mod a11y_scroll;
 pub use a11y_scroll::A11yScrollArea;
@@ -113,7 +114,8 @@ pub use components::{
 #[cfg(any(test, feature = "test-support"))]
 pub use dialog::top_dialog_entrance;
 pub use dialog::{
-    DialogEntrance, close_dialog, dialog_cancel, dialog_footer, has_active_dialog, open_dialog,
+    DialogEntrance, close_dialog, dialog_cancel, dialog_drawn, dialog_footer, has_active_dialog,
+    open_dialog,
 };
 pub fn bind_keys(cx: &mut gpui::App) {
     window_root::bind_keys(cx);
@@ -129,7 +131,7 @@ pub use code_editor::CodeEditor;
 pub use context_menu::{ContextMenu, ContextMenuExt};
 pub use kbd::{Kbd, keys};
 pub use menu::{PopupMenu, PopupMenuItem};
-pub use popover::{HoverCard, Popover};
+pub use popover::{Close as ClosePopover, HoverCard, Popover};
 pub use scroll_bounce::ScrollBounce;
 pub use scrollbar::{Scrollbar, ScrollbarHandle};
 #[cfg(test)]

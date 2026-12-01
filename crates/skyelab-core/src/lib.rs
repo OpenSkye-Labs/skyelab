@@ -19,7 +19,7 @@ mod editor;
 pub mod schedule;
 pub use editor::editor_argv;
 mod pr_url;
-pub use pr_url::github_pr_url;
+pub use pr_url::{GITHUB_SIGNED_OUT, github_pr_url};
 pub mod env;
 pub mod files;
 pub mod hidden_text;
@@ -447,12 +447,10 @@ impl AccountsConfig {
             .resolve(dir)
             .with_context(|| format!("{} is not bound to an account", dir.display()))?;
         check_account(account)?;
-        account.gh_config_dir.clone().with_context(|| {
-            format!(
-                "account '{}' has no GitHub login; set its GitHub config dir in Settings and log in",
-                account.id
-            )
-        })
+        account
+            .gh_config_dir
+            .clone()
+            .with_context(|| format!("{GITHUB_SIGNED_OUT} Sign in under Settings, Source control."))
     }
 }
 

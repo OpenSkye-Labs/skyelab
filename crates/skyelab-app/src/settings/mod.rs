@@ -101,6 +101,7 @@ pub struct Settings {
     /// Why checking an account's GitHub login failed.
     pub(super) gh_errors: HashMap<String, String>,
     pub(super) _gh_check: Option<Task<()>>,
+    pub(super) gh_focus: (Option<String>, gpui::FocusHandle),
     /// Cached so render does no filesystem work (`resolve` canonicalizes).
     pub(super) test_result: Option<Option<Account>>,
     /// The path `test_result` was computed for: Bind to… binds this one, never a later keystroke.
@@ -309,6 +310,7 @@ impl Settings {
             gh_logins: HashMap::new(),
             gh_errors: HashMap::new(),
             _gh_check: None,
+            gh_focus: (None, cx.focus_handle()),
             test_result: None,
             binding_account,
             test_path: None,

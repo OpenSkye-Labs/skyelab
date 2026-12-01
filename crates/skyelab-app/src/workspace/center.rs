@@ -230,6 +230,7 @@ impl Workspace {
             Page::Compare(group) => self.compare_page(group, window, cx).into(),
         };
         self.sync_terminals(window, cx);
+        self.sync_side_chats(window, cx);
         self.load_scripts(cx); // the palette's scripts are the shown thread's project's
         self.fit_docks_to_page(window, cx);
         self.refresh_details(cx);

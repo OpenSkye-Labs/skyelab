@@ -23,7 +23,7 @@ impl ThreadView {
         cx: &App,
     ) -> AnyElement {
         let page = v_flex().w_full();
-        if self.branch_picker.read(cx).open {
+        if self.branch_picker.read(cx).open && self.branch_picker.read(cx).anchored.is_none() {
             let picker = self.branch_picker.clone();
             return page
                 .child(self.back_row("Branch", on, cx, move |_, cx| {

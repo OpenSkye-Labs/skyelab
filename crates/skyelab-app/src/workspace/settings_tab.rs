@@ -15,6 +15,17 @@ impl Workspace {
         self.open_settings_at(section, window, cx);
     }
 
+    pub(super) fn sign_in_github(
+        &mut self,
+        a: &super::SignInGitHub,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_at(crate::settings::Section::SourceControl, window, cx);
+        let settings = self.ensure_settings(window, cx);
+        settings.update(cx, |s, cx| s.focus_github(&a.id, window, cx));
+    }
+
     /// Settings → Usage, read from the store again each time it opens (T3's Usage entry).
     pub(super) fn open_usage(
         &mut self,

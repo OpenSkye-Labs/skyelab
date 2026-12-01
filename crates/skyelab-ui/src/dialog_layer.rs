@@ -88,6 +88,10 @@ impl DialogLayer {
         self.stack.iter().any(|open| !open.closing)
     }
 
+    pub(super) fn is_drawn(&self) -> bool {
+        !self.stack.is_empty()
+    }
+
     pub(super) fn open(&mut self, build: Build, window: &mut Window, cx: &mut Context<Self>) {
         // What was selected behind the dialog must not be what cmd-c in the dialog copies.
         super::selection::clear(window, cx);

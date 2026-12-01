@@ -20,7 +20,11 @@ bound account.
     then fast-forwards the branch to its upstream; it refuses when the folder has uncommitted changes to tracked files,
     when the branch has no upstream yet, and when the branch has commits the upstream doesn't (merge or rebase by hand). Each runs in the
     Changes tab with the same checks as its buttons there: the folder must still be bound to the thread's account,
-    and Push and Open PR need that account's GitHub login. Commit and Open PR use the message and title typed in
+    and Push and Open PR need that account's GitHub login. Without one, the menu says **This folder's account isn't
+    signed in to GitHub.**, **Commit & push**, **Push**, **Pull** and **Open PR** are dimmed and say why, and
+    **Sign in to GitHub** opens Settings → Source control on that account's own **Set up** or **Log in** button (never
+    another account's). The Changes tab says the same, with its own **Sign in to GitHub** button, and keeps **Push** and
+    **Pull request…** off until then. Commit and Open PR use the message and title typed in
     Changes (its **Pull request…** button shows the title field); with none typed, the field is focused and nothing runs.
   - **Changes vs <base>** shows the lines added and removed since the worktree's base commit, or since `HEAD`
     (untracked files aren't counted), and opens Changes.

@@ -35,7 +35,10 @@ fn footer_branch_opens_the_picker(cx: &mut TestAppContext) {
         thread.read_with(cx, |t, cx| t.branch_picker.read(cx).open),
         "NO_BRANCH_PICKER: the footer's branch opened nothing"
     );
-    assert!(ws.read_with(cx, |ws, _| ws.details_open), "the picker shows in the details card");
+    assert!(
+        !ws.read_with(cx, |ws, _| ws.details_open),
+        "the picker opens on its chip, not in the details card (#142)"
+    );
 }
 
 #[gpui::test]

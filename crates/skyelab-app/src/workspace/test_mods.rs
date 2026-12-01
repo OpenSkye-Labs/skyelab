@@ -61,7 +61,25 @@ mod codex_thread_test;
 #[cfg(all(test, unix))]
 mod commit_hook_env_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+mod git_menu_signin_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_signin_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_signin_stale_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_switch_race_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_meter_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod gh_login_text_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 mod branch_picker_turn_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod branch_picker_anchor_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod branch_picker_enter_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod footer_one_row_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_default_ticks_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -228,6 +246,8 @@ mod palette_search_test;
 mod palette_gallery_test;
 #[cfg(test)]
 mod palette_test;
+#[cfg(test)]
+mod palette_redraw_test;
 #[cfg(test)]
 mod palette_pages_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
