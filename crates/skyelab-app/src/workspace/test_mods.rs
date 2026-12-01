@@ -658,3 +658,7 @@ mod child_title_prompt_test;
 mod details_branch_redraw_test;
 #[cfg(all(test, unix))]
 mod branch_popover_card_test;
+#[cfg(all(test, unix))]
+mod side_chat_turn_files_test;
+#[cfg(all(test, unix))]
+mod timeline_turn_end_follow_test;

@@ -9,6 +9,7 @@ fn frame(top: f32, rest: f32, at: Instant) -> Frame {
         now: at,
         reduce_motion: false,
         keep_following: false,
+        moved: true,
     }
 }
 
@@ -96,6 +97,39 @@ fn the_list_moving_up_from_where_the_glide_left_it_stops_the_glide() {
         Step::Idle
     );
     assert!(!g.is_active());
+}
+
+#[test]
+fn rows_getting_shorter_under_the_glide_are_no_scroll_up() {
+    let t0 = Instant::now();
+    let start = || {
+        let mut g = Glide::default();
+        g.start(Target::End);
+        let Step::Move(d) = g.step(frame(0., 300., t0)) else {
+            panic!("no move")
+        };
+        (g, d)
+    };
+    let next = t0 + Duration::from_millis(16);
+    // A tall row above the reader laid out 200 px shorter while the reply grew 50: the list's row and offset are
+    // where the glide left them.
+    let (mut g, d) = start();
+    let above = Frame {
+        moved: false,
+        ..frame(d - 200., 150., next)
+    };
+    assert_ne!(g.step(above), Step::Idle, "a row above read as a scroll up");
+    // The reply laid out shorter than the list's top: the list is clamped to its nearer end.
+    let (mut g, d) = start();
+    assert_ne!(
+        g.step(frame(d - 40., d - 40., next)),
+        Step::Idle,
+        "a clamp read as a scroll up"
+    );
+    assert!(
+        !g.is_active(),
+        "the glide ends there, handing the end to the tail follow"
+    );
 }
 
 #[test]

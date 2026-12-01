@@ -40,7 +40,7 @@ impl ThreadView {
         let turns = self.turns.clone();
         let (cwd, key) = (
             thread.cwd.clone(),
-            crate::workspace::thread_checkpoints::key(thread),
+            crate::workspace::thread_checkpoints::turn_key(thread),
         );
         let on_sent = self.on_sent.take();
         let unsaved = self.unsaved.clone();
@@ -100,8 +100,8 @@ impl ThreadView {
                     };
                     // Before the agent gets it: what "before this turn" rewinds to. A prompt queued behind a running
                     // turn takes none, or it would overwrite that turn's own starting point.
-                    if idle {
-                        crate::workspace::thread_checkpoints::before_turn(&cwd, &key);
+                    if idle && let Some(key) = &key {
+                        crate::workspace::thread_checkpoints::before_turn(&cwd, key);
                     }
                     // Queued first, so a full queue stores no prompt claude never got.
                     let sent = lock(&session).and_then(|mut s| {

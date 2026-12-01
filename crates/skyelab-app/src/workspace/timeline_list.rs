@@ -94,8 +94,8 @@ pub(in crate::workspace) fn glide(
         now,
         reduce_motion,
         keep_following: turn_running,
+        moved: m.left.is_some_and(|left| left != list.logical_scroll_top()),
     });
-    timeline.motion.set(m);
     match step {
         Step::Idle => {}
         Step::Move(d) => list.scroll_by(gpui::px(d)),
@@ -103,6 +103,8 @@ pub(in crate::workspace) fn glide(
         Step::Rest(_) if follows_end && !m.glide.is_active() => list.scroll_to_end(),
         Step::Rest(d) => list.scroll_by(gpui::px(d)),
     }
+    m.left = m.glide.is_active().then(|| list.logical_scroll_top());
+    timeline.motion.set(m);
 }
 
 /// After the list laid out: asks for the next frame while a glide still has a way to go, and turns a row that just
