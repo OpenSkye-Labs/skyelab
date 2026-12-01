@@ -107,6 +107,9 @@ pub(in crate::workspace) struct Motion {
     pub left_end_at: Option<std::time::Instant>,
     /// A row to keep where the reader sees it (row, px below the view's top) through a change of the rows above it.
     pub keep: Option<(usize, f32)>,
+    /// Where the glide left the list (row and offset; rows above changing height don't move it): the list elsewhere
+    /// next frame means something moved it.
+    pub left: Option<gpui::ListOffset>,
 }
 
 impl Timeline {

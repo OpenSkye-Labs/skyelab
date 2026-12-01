@@ -10,6 +10,12 @@ pub(super) fn key(thread: &Thread) -> String {
     format!("{}-{}", thread.id, thread.created_at)
 }
 
+/// The key `thread`'s turns are checkpointed under: none for a side chat. It is read-only and shares its parent's
+/// folder, so a diff over its turn would only show edits the parent (or the user) made meanwhile (#153; T3 takes none).
+pub(super) fn turn_key(thread: &Thread) -> Option<String> {
+    thread.side_of.is_none().then(|| key(thread))
+}
+
 /// Right before a turn: the last checkpoint is rewritten to the tree now (checkpoint 0 for a thread's first turn).
 pub(super) fn before_turn(cwd: &Path, key: &str) {
     let last = latest(cwd, key).unwrap_or(0);
@@ -61,7 +67,8 @@ impl crate::workspace::thread::ThreadView {
     /// tabs refresh once it is taken.
     pub(in crate::workspace) fn checkpoint_turn_end(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(t) = &self.thread else { return };
-        let (cwd, key) = (t.cwd.clone(), key(t));
+        let Some(key) = turn_key(t) else { return };
+        let cwd = t.cwd.clone();
         let prev = self.send_chain.take();
         let work = cx.background_executor().clone();
         self.send_chain = Some(cx.spawn(async move |this, cx| {

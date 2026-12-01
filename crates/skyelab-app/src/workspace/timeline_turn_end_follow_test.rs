@@ -1,0 +1,140 @@
+//! Acceptance (#154): a side chat that follows a streamed reply still follows its end once the turn ends, whatever
+//! frames land between the last delta, the final message (which merges the streamed rows, laid out shorter until
+//! its parse lands) and the result (which folds the turn). The side chat draws the same timeline as the main thread,
+//! so this is the main timeline's follow too.
+
+use super::thread::ThreadView;
+use super::thread_model::Record;
+use super::timeline_smooth_follow_test::{frame, settle};
+use super::worktree_thread_test::Fixture;
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use skyelab_agent::{Block, Event};
+use std::time::Duration;
+
+/// Deltas shaped like the fake agent's `stream` reply (headings, list items, code blocks), with longer words.
+fn delta(i: usize) -> String {
+    if i.is_multiple_of(100) {
+        format!("\n\n## Part {}\n\n", i / 100)
+    } else if i.is_multiple_of(50) {
+        "\n\n```rust\nfn tail(c: &mut Cursor) -> Field {\n    c.rest()\n}\n```\n\n".to_string()
+    } else if i.is_multiple_of(10) {
+        format!("\n- step {i} keeps the tail")
+    } else {
+        format!(" word{i} lorem ipsum")
+    }
+}
+
+/// A side chat that answered its first question, settled at its end with motion on.
+fn side_chat(cx: &mut TestAppContext) -> (Fixture, Entity<ThreadView>, &mut VisualTestContext) {
+    use crate::workspace::thread::composer::Submit;
+    use crate::workspace::worktree_thread_test::{fixture, open_thread_with, send, wait_until};
+    let f = fixture();
+    let (ws, thread, cx) = open_thread_with(&f, true, cx);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    send(cx);
+    wait_until(cx, "the parent's turn ends", |cx| {
+        thread.read_with(cx, |t, _| t.thread.is_some() && !t.turn_running())
+    });
+    thread.update_in(cx, |t, window, cx| {
+        t.prompt
+            .update(cx, |p, cx| p.set_value("/side why is it slow?", window, cx));
+        t.submit(Submit::Send, window, cx);
+    });
+    wait_until(cx, "the side chat pane", |cx| {
+        ws.read_with(cx, |ws, _| ws.side_chats.len() == 1)
+    });
+    let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
+    wait_until(cx, "the side chat's answer", |cx| {
+        side.read_with(cx, |v, _| v.last_answer().is_some() && !v.turn_running())
+    });
+    cx.run_until_parked();
+    settle(cx);
+    (f, side, cx)
+}
+
+/// A turn of `deltas` streamed deltas with a frame after each but the last `lead`; returns the whole reply.
+fn stream(side: &Entity<ThreadView>, deltas: usize, lead: usize, cx: &mut VisualTestContext) -> String {
+    side.update(cx, |v, cx| {
+        v.turns.store(1, std::sync::atomic::Ordering::SeqCst);
+        v.push(&Record::Prompt("tell me more".into()), cx);
+    });
+    settle(cx);
+    let mut full = String::new();
+    for i in 0..deltas {
+        let text = delta(i);
+        full.push_str(&text);
+        side.update(cx, |v, cx| {
+            v.push(
+                &Record::Agent(Event::Delta {
+                    kind: skyelab_agent::DeltaKind::Text,
+                    text,
+                }),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        if i + lead < deltas {
+            frame(cx);
+        }
+    }
+    full
+}
+
+fn reply(full: String) -> Record {
+    Record::Agent(Event::Assistant {
+        content: vec![Block::Text { text: full }],
+    })
+}
+
+fn end_turn(side: &Entity<ThreadView>, cx: &mut VisualTestContext) {
+    side.update(cx, |v, cx| {
+        v.turns.store(0, std::sync::atomic::Ordering::SeqCst);
+        v.push(
+            &Record::Agent(Event::Result {
+                is_error: false,
+                duration_ms: 4200,
+                total_cost_usd: 0.1,
+                result: None,
+                prompts: 1,
+                usage: None,
+                turn_cost_usd: None,
+            }),
+            cx,
+        );
+    });
+}
+
+/// Following the end, and Scroll to end shown, once the list has settled and the pill's 150 ms have passed.
+fn settled(side: &Entity<ThreadView>, cx: &mut VisualTestContext) -> (bool, bool) {
+    cx.run_until_parked();
+    settle(cx);
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    frame(cx);
+    let following = side.read_with(cx, |v, _| v.lists.timeline(v.window).following());
+    (following, cx.debug_bounds("scroll-to-end").is_some())
+}
+
+#[cfg(unix)] // the fake agent is a shell script
+#[gpui::test]
+fn a_side_chat_follows_its_end_through_the_turns_end(cx: &mut TestAppContext) {
+    let (_f, side, cx) = side_chat(cx);
+    let mut failures = Vec::new();
+    // `lead`: deltas with no frame before the end; `gap`: frames between the final message and the result.
+    for (lead, gap) in (0..6).flat_map(|l| (0..3).map(move |g| (l, g))) {
+        let full = stream(&side, 120 + 37 * lead, lead, cx);
+        side.update(cx, |v, cx| v.push(&reply(full), cx));
+        for _ in 0..gap {
+            frame(cx);
+        }
+        end_turn(&side, cx);
+        let (following, pill) = settled(&side, cx);
+        if !following || pill {
+            failures.push((lead, gap, following, pill));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "STOPPED_SHORT (lead, gap, following, pill): {failures:?}"
+    );
+}

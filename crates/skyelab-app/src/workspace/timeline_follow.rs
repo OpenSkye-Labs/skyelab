@@ -15,8 +15,9 @@ pub(in crate::workspace) enum Target {
 #[derive(Clone, Copy, Debug, Default)]
 pub(in crate::workspace) struct Glide {
     target: Option<Target>,
-    /// Where the glide left the list's top last frame: the list above it means the user scrolled up.
-    left_at: Option<f32>,
+    /// Where the glide left the list's top last frame, and how far above its end that was. Above both means the user
+    /// scrolled up; rows above changing height, or getting shorter at the end, move the top but not away from the end.
+    left_at: Option<(f32, f32)>,
     velocity: f32,
     at: Option<Instant>,
 }
@@ -33,6 +34,9 @@ pub(in crate::workspace) struct Frame {
     pub reduce_motion: bool,
     /// A turn runs: a glide that reaches the end stays on it, ready for the next line.
     pub keep_following: bool,
+    /// Something moved the list since the last step (a wheel, a jump, a clamp to a shorter end), rather than only rows
+    /// above changing height.
+    pub moved: bool,
 }
 
 /// What the list does this frame.
@@ -75,7 +79,7 @@ impl Glide {
         *self = Self::default();
         if target == Target::End && f.keep_following && !f.reduce_motion {
             self.target = Some(Target::End);
-            self.left_at = Some(to);
+            self.left_at = Some((to, below_end(to, f.rest)));
         }
     }
 
@@ -88,7 +92,14 @@ impl Glide {
         let Some(target) = self.target else {
             return Step::Idle;
         };
-        if self.left_at.is_some_and(|left| f.top < left - ARRIVE) {
+        // Moved, up from where it was left and further from the end: the user scrolled up. A top that only dropped (a
+        // tall row above laid out shorter, a clamp to a reply shorter until its parse lands) stopped the follow short
+        // of the end (#154).
+        if f.moved
+            && self.left_at.is_some_and(|(left, below)| {
+                f.top < left - ARRIVE && below_end(f.top, f.rest) > below + ARRIVE
+            })
+        {
             self.stop(); // the user scrolled up
             return Step::Idle;
         }
@@ -131,10 +142,15 @@ impl Glide {
             return Step::Rest(gap);
         }
         self.velocity = state.velocity;
-        self.left_at = Some(next);
+        self.left_at = Some((next, below_end(next, f.rest)));
         self.at = Some(f.now);
         Step::Move(next - f.top)
     }
+}
+
+/// How far `top` is above the list's end at `rest`: none past it (the end is short while new rows aren't measured).
+fn below_end(top: f32, rest: f32) -> f32 {
+    (rest - top).max(0.)
 }
 
 /// How far to scroll so a row that opened at `row` (top, bottom) shows: its bottom into the viewport (`view`, top

@@ -99,7 +99,8 @@ Under a finished turn's reply, a card says **3 changed files +12 −4**. Click i
 **Open turn N diff**, to open the Changes tab on that turn, scrolled to the file. The list comes from the turn's
 checkpoint (the same diff as the Changes tab's **Turn N** chip), so it needs a folder in a git repo. If a turn ended
 without a result (a crash, a session that had to start over), the turn numbers no longer line up and the cards stay
-hidden rather than list another turn's files; the Changes tab's turn chips still work.
+hidden rather than list another turn's files; the Changes tab's turn chips still work. A side chat's turns never
+show the card: it edits nothing, and the folder's changes while it answers are the main thread's (or yours).
 
 ## When a turn fails
 
