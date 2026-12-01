@@ -214,9 +214,9 @@ impl ToastList {
             leaving: false,
         });
         if self.shown.iter().filter(|s| !s.leaving).count() > MAX
-            && let Some(oldest) = self.shown.iter().position(|s| !s.leaving)
+            && let Some(oldest) = self.shown.iter().find(|s| !s.leaving).map(|s| s.id)
         {
-            self.shown.remove(oldest);
+            self.dismiss(oldest, cx);
         }
         cx.notify();
     }
