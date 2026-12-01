@@ -5,14 +5,14 @@
 // The composer's parts. Their `super::` paths name the workspace's modules through the imports below.
 #[path = "composer_attach.rs"]
 mod composer_attach;
+#[path = "composer_checkout_menu.rs"]
+mod composer_checkout_menu;
 #[path = "composer_context.rs"]
 pub(crate) mod composer_context;
 #[path = "composer_context_pick.rs"]
 mod composer_context_pick;
 #[path = "composer_draft.rs"]
 mod composer_draft;
-#[path = "composer_checkout_menu.rs"]
-mod composer_checkout_menu;
 #[path = "composer_footer.rs"]
 mod composer_footer;
 #[path = "composer_keys.rs"]
