@@ -123,7 +123,7 @@ things that switch, get selected or go away change at once.
     clocks still passes: real time stays frozen in a fast run and only a slow CI runner sees the fade end early.
   - A fade test advances the test clock past the fade while almost no real time passes, then asserts the row has
     settled. Motion timed with `Instant` fails it every time instead of only on a slow runner.
-  - Planned after #166: an `Appeared` stamp type that only the executor clock can build, so a mix doesn't compile.
+  - `ui::motion::Appeared` (PR #176) can only be built from the executor clock (`Appeared::now(cx)`), so a fade stamped with `Instant::now()` doesn't compile.
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again
