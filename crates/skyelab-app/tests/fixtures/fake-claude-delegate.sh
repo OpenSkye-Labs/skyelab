@@ -3,7 +3,7 @@
 # Stand-in for `claude` that calls SkyeLab's MCP tools (tests and SKYELAB_CLAUDE_BIN). A prompt
 # `mcp:<tool>:<json args>` makes one tools/call through the proxy named in --mcp-config, shown as a
 # tool_use + tool_result pair; `delegate <project id>` is short for a start_thread there (easy to type
-# in /loop-verify-ui; `delegate <project id> hold` starts a child that never finishes, `delegate <project id> permit` one that asks to run `make deploy` and waits for the answer), `browse <url>` for a browser_open, `title` for a browser_eval of document.title and `shot` for a browser_screenshot (echoed as text plus a base64 image block, as real claude does), `chart` for an html_render of a small bar chart (`chart cdn`: plus a script from a host off the allowlist), `peek` for an html_preview of it (light), `device <id>` for a device_open and `tap <id>` for a device_tap at 50,100; `hold` never finishes its turn; `permit` asks to run `make deploy` (a can_use_tool control request) and ends its turn once answered; `usage` reports two usage windows (rate_limit_event); `limit` ends its turn, then reports the account limited; any other prompt gets a short answer. Never contacts a real account.
+# in /loop-verify-ui; `delegate <project id> hold` starts a child that never finishes, `delegate <project id> permit` one that asks to run `make deploy` and waits for the answer), `browse <url>` for a browser_open, `title` for a browser_eval of document.title and `shot` for a browser_screenshot (echoed as text plus a base64 image block, as real claude does), `chart` for an html_render of a small bar chart (`chart cdn`: plus a script from a host off the allowlist), `peek` for an html_preview of it (light), `device <id>` for a device_open and `tap <id>` for a device_tap at 50,100; `hold` never finishes its turn; `permit` asks to run `make deploy` (a can_use_tool control request) and ends its turn once answered; `usage` reports two usage windows (rate_limit_event); `limit` ends its turn, then reports the account limited; `toolsearch` streams a finished ToolSearch call; any other prompt gets a short answer. Never contacts a real account.
 # A title, commit or PR call (`-p ... --no-session-persistence`) answers as fake-claude.sh does, not with the session.
 case " $* " in *" --no-session-persistence "*) exec sh "$(dirname "$0")/fake-claude.sh" "$@" ;; esac
 head -n 1 "$(dirname "$0")/session.jsonl"
@@ -71,6 +71,13 @@ while IFS= read -r line; do
     printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"seven_day","utilization":0.62}}' \
       '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","rateLimitType":"five_hour","utilization":0.91}}'
     done_turn "usage"
+    continue ;;
+  esac
+  # Claude loading deferred tool schemas before it calls them (#145): a finished ToolSearch row.
+  case $line in *'"content":"toolsearch"'*)
+    printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_search","name":"ToolSearch","input":{"query":"select:mcp__skyelab__start_thread,mcp__skyelab__wait_thread,ExitPlanMode"}}]}}' \
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_search","content":"Loaded 3 tools","is_error":false}]}}'
+    done_turn "toolsearch"
     continue ;;
   esac
   call=$(printf '%s' "$line" | sed -nE 's/.*"content":"mcp:([a-z_]+):(([^"\\]|\\.)*)".*/\1 \2/p')

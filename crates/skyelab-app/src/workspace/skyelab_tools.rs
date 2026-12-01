@@ -114,11 +114,12 @@ pub(super) fn tool_search(tool: &ToolItem, live: bool) -> Option<(String, String
 }
 
 /// A delegation call's state while the child it names waits on the user, in the strip's words ("Subagent needs
-/// approval"); `state` itself when the child asks nothing or the call already finished (empty state).
-pub(super) fn child_state(ask: Option<super::panels::Ask>, state: &str) -> String {
+/// approval"); `state` itself when the child asks nothing or the call already answered (`open` false: a failed call
+/// reads "error", never the child's wait).
+pub(super) fn child_state(ask: Option<super::panels::Ask>, state: &str, open: bool) -> String {
     use super::panels::Ask;
     match ask {
-        _ if state.is_empty() => String::new(),
+        _ if !open || state.is_empty() => state.to_owned(),
         Some(Ask::Approval) => "waiting for approval".into(),
         Some(_) => "waiting for input".into(),
         None => state.to_owned(),

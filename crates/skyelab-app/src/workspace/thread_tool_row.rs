@@ -43,9 +43,11 @@ pub(super) fn render_tool<V: ItemsView>(
     };
     // A child waiting on the user makes the call that waits on it say so, as the strip does (#145).
     let state = match ours.as_ref().and_then(|r| r.child.as_ref()) {
-        Some((child, _)) => {
-            super::super::skyelab_tools::child_state(this.child_ask(*child), &state)
-        }
+        Some((child, _)) => super::super::skyelab_tools::child_state(
+            this.child_ask(*child),
+            &state,
+            tool.result.is_none(),
+        ),
         None => state,
     };
     let id = tool.id.clone();
