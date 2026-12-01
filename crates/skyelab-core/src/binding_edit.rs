@@ -77,3 +77,69 @@ impl AccountsConfig {
         notes
     }
 }
+
+/// Folders an import must never suggest an account for: inside a temp root, home or above it, a filesystem or volume
+/// root, or above another listed folder. One bound there would run every unbound folder under it on that account.
+/// Paths are resolved once here, so checking many folders reads the disk once per folder.
+pub struct SuggestionGuard {
+    home: Option<PathBuf>,
+    listed: Vec<PathBuf>,
+    temp: Vec<PathBuf>,
+}
+
+/// Folders that hold mounted volumes: a folder right inside one is a volume root.
+// shortcut: a fixed list misses custom mount points and Windows UNC share roots; read the mount table if one shows up.
+const MOUNT_PARENTS: [&str; 4] = ["/Volumes", "/mnt", "/media", "/run/media"];
+
+impl SuggestionGuard {
+    /// `listed` are every folder the import shows; `temp` is [`temp_roots`] (tests pass their own).
+    pub fn new(home: &Path, listed: &[PathBuf], temp: &[PathBuf]) -> Self {
+        Self {
+            home: canonical(home),
+            listed: listed.iter().filter_map(|p| canonical(p)).collect(),
+            temp: temp.iter().filter_map(|p| canonical(p)).collect(),
+        }
+    }
+
+    pub fn blocks(&self, folder: &Path) -> bool {
+        // A folder that can't be resolved (a broken link) is a question for the user, never a pick.
+        let Some(f) = canonical(folder) else {
+            return true;
+        };
+        let mounts = MOUNT_PARENTS.map(Path::new);
+        let volume = f.parent().is_none()
+            || mounts.contains(&f.as_path())
+            || f.parent().is_some_and(|p| mounts.contains(&p))
+            || f.parent()
+                .and_then(Path::parent)
+                .is_some_and(|p| p == Path::new("/media") || p == Path::new("/run/media"));
+        volume
+            || self.home.as_ref().is_none_or(|h| h.starts_with(&f))
+            || self.temp.iter().any(|t| f.starts_with(t))
+            || self.listed.iter().any(|l| *l != f && l.starts_with(&f))
+    }
+}
+
+/// The OS temp dir and, on Unix, the system temp folders; [`SuggestionGuard`] resolves each (`/tmp` →
+/// `/private/tmp` on macOS).
+pub fn temp_roots() -> Vec<PathBuf> {
+    let mut roots = vec![std::env::temp_dir()];
+    if cfg!(unix) {
+        roots.extend(
+            [
+                "/tmp",
+                "/private/tmp",
+                "/var/tmp",
+                "/private/var/tmp",
+                "/var/folders",
+                "/private/var/folders",
+            ]
+            .map(PathBuf::from),
+        );
+    }
+    roots
+}
+
+#[cfg(test)]
+#[path = "suggest_guard_test.rs"]
+mod suggest_guard_test;
