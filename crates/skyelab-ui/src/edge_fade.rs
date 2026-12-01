@@ -1,0 +1,69 @@
+//! The cue every sideways scroller draws (#179, #199; T3's `scrollFade`): a gradient over each edge that hides content,
+//! from the scroller's background to transparent, no wider than what hides there. Visual only: no id, role or
+//! listener, so the accessibility tree and the mouse see the content under it. The widths are the `ScrollHandle`'s
+//! last layout; a scroll set during layout (a new active tab, a resize) is seen by a paint-time check, which asks for
+//! one more frame when the fades drawn are stale.
+
+use gpui::{
+    AnyElement, Div, Hsla, IntoElement as _, Pixels, ScrollHandle, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
+};
+
+/// The widest a fade draws over hidden content (T3's 1.5 rem).
+pub const EDGE_FADE: Pixels = px(24.);
+
+/// How wide the left and right fades draw: up to [`EDGE_FADE`] of what hides past each edge, plus `past` (an edge
+/// item's padding, which a fade must reach beyond to dim anything, #186); 0 where nothing hides.
+pub fn widths(scroll: &ScrollHandle, past: Pixels) -> (Pixels, Pixels) {
+    let (gone, max) = (-scroll.offset().x, scroll.max_offset().x);
+    let fade = |hidden: Pixels| {
+        if hidden > px(0.5) {
+            hidden.min(EDGE_FADE) + past
+        } else {
+            px(0.)
+        }
+    };
+    (fade(gone), fade(max - gone))
+}
+
+/// The left and right fades over a scroller `scroll` tracks (absolute, full height, at each edge: place them in a
+/// `relative` box around it), in `color`, and the paint-time check that redraws the current view when they are stale.
+pub fn edge_fades(
+    scroll: &ScrollHandle,
+    past: Pixels,
+    color: Hsla,
+    window: &Window,
+) -> (Option<Div>, Option<Div>, AnyElement) {
+    let (left, right) = widths(scroll, past);
+    let fade = |width: Pixels, at_left: bool| {
+        let (from, to) = if at_left { (1., 0.) } else { (0., 1.) };
+        (width > px(0.)).then(|| {
+            div()
+                .absolute()
+                .top_0()
+                .h_full()
+                .w(width)
+                .map(|d| if at_left { d.left_0() } else { d.right_0() })
+                .bg(gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(color.opacity(from), 0.),
+                    gpui::linear_color_stop(color.opacity(to), 1.),
+                ))
+        })
+    };
+    let (scroll, view) = (scroll.clone(), window.current_view());
+    let check = gpui::canvas(
+        |_, _, _| {},
+        move |_, _, window, _| {
+            let (l, r) = widths(&scroll, past);
+            // Within a hair: a sub-pixel wobble must not ask for a frame every frame.
+            if (l - left).abs() > px(0.01) || (r - right).abs() > px(0.01) {
+                window.on_next_frame(move |_, cx| cx.notify(view));
+            }
+        },
+    )
+    .absolute()
+    .size_0()
+    .into_any_element();
+    (fade(left, true), fade(right, false), check)
+}
