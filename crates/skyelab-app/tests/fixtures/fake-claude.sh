@@ -77,16 +77,7 @@ if [ -f .fake-session-gone ]; then
       exit 1 ;;
   esac
 fi
-if [ -f .fake-agent-commits ]; then
-  # An agent that commits its work.
-  printf 'by the agent\n' > agent-commit.txt
-  git add agent-commit.txt >/dev/null 2>&1
-  git -c user.name=fake -c user.email=fake@example.com -c commit.gpgsign=false commit -q -m "agent commit" -- agent-commit.txt >/dev/null 2>&1
-fi
-if [ -f .fake-agent-edits ]; then
-  # An agent that edits a file every turn (one turn per run).
-  printf 'turn\n' >> agent-edit.txt
-fi
+. "$(dirname "$0")/fake-agent-work.sh" # an agent that switches, commits or edits
 # Claude's init reports the MCP servers it connected: with a fake-mcp-status.json (a JSON list of {name, status})
 # in the account dir, the replayed init line carries it as `mcp_servers`. Like Claude Code, a launch without
 # --strict-mcp-config and without ENABLE_CLAUDEAI_MCP_SERVERS=false also lists the account's claude.ai connectors:

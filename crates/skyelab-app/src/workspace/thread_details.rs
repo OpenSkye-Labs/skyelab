@@ -7,7 +7,7 @@
 use super::Workspace;
 use super::thread::ThreadView;
 use crate::ui::Status;
-use gpui::{Action, AppContext as _, Context, Entity, SharedString, Task};
+use gpui::{Action, App, AppContext as _, Context, Entity, SharedString, Task};
 use std::path::Path;
 
 /// Click handlers that update the thread view, like `cx.listener`, for a card drawn from a read borrow: the Details
@@ -302,6 +302,15 @@ impl ThreadView {
             self.live_status(),
             crate::ui::Status::Starting | crate::ui::Status::Running
         )
+    }
+
+    /// A plain thread's branch row: the footer's live read, which follows an agent's own `git switch` (#172); the
+    /// picker's list loads only when it opens. A new worktree thread's "From <base>" comes from the picker.
+    pub(in crate::workspace) fn details_branch_label(&self, picks_base: bool, cx: &App) -> String {
+        match &self.composer.footer.branch {
+            Some(branch) if !picks_base => branch.to_string(),
+            _ => self.branch_picker.read(cx).label(picks_base),
+        }
     }
 
     /// Back to the card's main page, its pickers closed (a branch picker open in the footer's popover isn't the card's).
