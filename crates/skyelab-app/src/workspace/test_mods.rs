@@ -63,6 +63,10 @@ mod commit_hook_env_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod git_menu_signin_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_signin_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod gh_login_text_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 mod branch_picker_turn_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_default_ticks_test;

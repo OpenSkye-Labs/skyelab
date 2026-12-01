@@ -88,6 +88,8 @@ fn commit_then_open_pr_stores_the_link_on_the_thread(cx: &mut TestAppContext) {
     let mut f = fixture();
     let gh_dir = f.project.parent().expect("parent").join("gh-acme");
     std::fs::create_dir_all(&gh_dir).expect("mkdir");
+    // Signed in as gh leaves it: the Changes tab reads `hosts.yml` for the login.
+    std::fs::write(gh_dir.join("hosts.yml"), "github.com:\n").expect("hosts");
     f.config.accounts[0].gh_config_dir = Some(gh_dir.clone());
     let (thread, changes, cx) = thread_and_changes(&f, cx);
     for (k, v) in [

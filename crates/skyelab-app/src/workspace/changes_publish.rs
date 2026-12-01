@@ -354,9 +354,20 @@ impl ChangesView {
                 .flex_shrink_0()
                 .disabled(self.busy)
         };
+        let out = self.gh_out.clone();
+        let gh_button = |id: &'static str, label: String| {
+            let b = button(id, label).disabled(self.busy || out.is_some());
+            if out.is_some() {
+                b.tooltip(super::changes_signin::WHY)
+            } else {
+                b
+            }
+        };
         // Push and Open PR run under the thread's account (re-checked when they run); say which, up front.
         let thread = self.thread.as_ref().and_then(|t| t.upgrade());
-        let account = thread.as_ref().map(|t| t.read(cx).account_badge().chip());
+        let account = thread.as_ref().filter(|_| out.is_none());
+        let account = account.map(|t| t.read(cx).account_badge().chip());
+        let signed_out = out.clone().map(|id| self.render_signed_out(id, cx));
         // Once the thread has a PR, the PR row opens it instead (as the details card's menu does).
         let pr_url = thread.and_then(|t| t.read(cx).thread.as_ref()?.pr_url.clone());
         let theme = cx.theme();
@@ -366,6 +377,7 @@ impl ChangesView {
             .gap_2()
             .border_b_1()
             .border_color(theme.border)
+            .children(signed_out)
             .children(account.map(|badge| {
                 h_flex()
                     .gap_2()
@@ -398,7 +410,7 @@ impl ChangesView {
                             .on_click(cx.listener(|this, _, window, cx| this.commit(window, cx))),
                     )
                     .child(
-                        button("push", "Push".into())
+                        gh_button("push", "Push".into())
                             .outline()
                             .on_click(cx.listener(|this, _, window, cx| this.push(window, cx))),
                     ),
@@ -424,7 +436,7 @@ impl ChangesView {
                 ),
                 None if !self.pr_form => v.child(
                     h_flex().justify_end().child(
-                        button("pr-form-open", "Pull request…".into())
+                        gh_button("pr-form-open", "Pull request…".into())
                             .debug_selector(|| "pr-form-open".into())
                             .ghost()
                             .icon(crate::ui::SkyeIcon::GitPullRequest)
@@ -449,7 +461,7 @@ impl ChangesView {
                             )
                             .children(self.generate_button(Gen::Pr, cx))
                             .child(div().debug_selector(|| "open-pr".into()).child(
-                                button("open-pr", "Open PR".into()).outline().on_click(
+                                gh_button("open-pr", "Open PR".into()).outline().on_click(
                                     cx.listener(|this, _, window, cx| this.open_pr(window, cx)),
                                 ),
                             )),
