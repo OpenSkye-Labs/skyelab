@@ -11,7 +11,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use skyelab_agent::{Block, Event};
 use std::time::Duration;
 
-/// The fake agent's `stream` reply shape (fake-stream.sh): headings, list items and code blocks.
+/// Deltas shaped like the fake agent's `stream` reply (headings, list items, code blocks), with longer words.
 fn delta(i: usize) -> String {
     if i.is_multiple_of(100) {
         format!("\n\n## Part {}\n\n", i / 100)
