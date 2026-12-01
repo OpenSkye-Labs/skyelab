@@ -70,10 +70,9 @@ fn numbered_side_chat_tabs_stay_apart_at_a_narrow_panel(cx: &mut gpui::TestAppCo
     cx.run_until_parked();
 
     let drawn = |title: &str| {
-        // The dock also lays out a copy alone to measure the title's natural width: the narrowest draw is the tab's.
         crate::workspace::shown_text::shown(&format!("side-chat-tab {title}"))
             .into_iter()
-            .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+            .next()
             .map(|(text, _)| text)
             .unwrap_or_else(|| panic!("the {title:?} tab drew no title"))
     };

@@ -35,7 +35,7 @@ pub(crate) fn clear() {
 }
 
 /// The text each label under `key` was drawn with (cut included) and its widest line, newest draw first; labels
-/// built but never laid out are skipped.
+/// built but never painted are skipped (a dock tab's title is also laid out alone, uncut, only to measure it).
 #[cfg(test)]
 pub(crate) fn shown(key: &str) -> Vec<(String, gpui::Pixels)> {
     SHOWN.with(|s| {
@@ -45,6 +45,7 @@ pub(crate) fn shown(key: &str) -> Vec<(String, gpui::Pixels)> {
             .filter(|(k, _)| k == key)
             .filter_map(|(_, l)| {
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    l.bounds(); // panics for a layout that was never painted
                     let width = l
                         .line_layouts()
                         .iter()
