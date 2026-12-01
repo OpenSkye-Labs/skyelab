@@ -654,3 +654,5 @@ mod settings_scrim_rail_test;
 mod toast_fade_measure_test;
 #[cfg(test)]
 mod child_title_prompt_test;
+#[cfg(all(test, unix))]
+mod details_branch_redraw_test;

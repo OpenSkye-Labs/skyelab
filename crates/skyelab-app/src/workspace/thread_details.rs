@@ -232,6 +232,8 @@ pub(in crate::workspace) struct DetailsSig {
     children: Vec<ChildLink>,
     thread: Option<skyelab_store::Thread>,
     cwd: std::path::PathBuf,
+    /// A worktree's branch row says whether this branch is the one checked out.
+    footer_branch: Option<SharedString>,
     use_worktree: bool,
     status: Status,
     context: Option<super::thread::context_meter::Meter>,
@@ -259,6 +261,7 @@ impl ThreadView {
             children: self.children.clone(),
             thread: self.thread.clone(),
             cwd: self.cwd.clone(),
+            footer_branch: self.composer.footer.branch.clone(),
             use_worktree: self.wt.use_worktree,
             status: self.live_status(),
             context: self.context_meter(),
