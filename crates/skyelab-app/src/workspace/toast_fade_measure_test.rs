@@ -65,11 +65,11 @@ fn fade(cx: &mut TestAppContext) -> Vec<f32> {
         frame(cx, 10);
         let i = ink(cx) / shown;
         if i == 0. {
-            break;
+            return inks;
         }
         inks.push(i);
     }
-    inks
+    panic!("STILL_DRAWN: the toast never went {inks:?}");
 }
 
 fn assert_fades(inks: &[f32]) {

@@ -57,9 +57,9 @@ pub(crate) fn visible(raw: &str) -> String {
         .collect()
 }
 
-/// The title in an agent's answer: its one non-empty line, quotes and markdown stripped, cut to eight words and 80
-/// characters. `None` when nothing is left, or when the answer isn't a title: more than one line, JSON or code. The
-/// caller then keeps the prompt-based title.
+/// The title in an agent's answer: its one non-empty line, quotes and markdown stripped, cut to [`MAX_WORDS`] words
+/// and [`MAX_CHARS`] characters. `None` when nothing is left, or when the answer isn't a title: more than one line,
+/// JSON or code. The caller then keeps the prompt-based title.
 pub fn clean_title(raw: &str) -> Option<String> {
     let raw = visible(raw);
     let mut lines = raw.lines().map(str::trim).filter(|l| !l.is_empty());

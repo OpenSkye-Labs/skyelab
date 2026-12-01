@@ -3,7 +3,7 @@
 ## Titles
 
 A new thread is named after the first line of your prompt. Once its first turn ends, the thread's own agent writes a
-short title (six words at most) from your first prompt and its first reply, and the sidebar shows it.
+short title (eight words at most) from your first prompt and its first reply (a delegated thread is named from its prompt alone, when it starts), and the sidebar shows it.
 
 - The call runs under **the account the thread is bound to**, like every agent process: the folder is resolved again,
   the env is cleared and only that account's `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`) is set. Claude runs

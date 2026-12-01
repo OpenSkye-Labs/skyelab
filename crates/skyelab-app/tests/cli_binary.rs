@@ -374,7 +374,6 @@ fn version_prints_and_never_reaches_skyelab() {
     // No HOME and no data-dir override: still the version, never "no data or config folder".
     let mut bare = std::process::Command::new(env!("CARGO_BIN_EXE_skyelab"));
     bare.arg("--version").env_clear();
-    // A deadline: before the fix this line started the app.
     let out =
         skyelab_core::process::output_within(&mut bare, None, std::time::Duration::from_secs(60))
             .expect("ran");

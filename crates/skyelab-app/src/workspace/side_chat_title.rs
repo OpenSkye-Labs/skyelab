@@ -2,8 +2,8 @@
 
 use gpui::SharedString;
 
-/// The side chat's title: its question's first line, cut short. One opened empty is "Side chat", numbered past the
-/// names its thread's side chats in `taken` already use.
+/// The side chat's title: its question's first line, cut short. One opened empty takes the first of "Side chat",
+/// "Side chat 2", … that no name in `taken` (its thread's side chats) uses.
 pub(super) fn title(question: Option<&str>, taken: &[SharedString]) -> String {
     let line = question
         .and_then(|q| q.lines().next())

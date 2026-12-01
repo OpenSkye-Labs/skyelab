@@ -92,8 +92,8 @@ things that switch, get selected or go away change at once.
   (the window being updated is missing from `cx.windows()`, so keep it by id when pruning), drawn by the workspace's
   render as a `deferred` layer with priority 100 (above the dialog layer's 50). `toast::push_system` posts the OS notification for a
   window in the background straight through GPUI (docs/gpui/kit.md, "Small pieces").
-- A leaving copy always fades: every path that drops a live toast (its timer, ✕, the oldest past `MAX`) goes through
-  `dismiss`; only a same-key replacement swaps at once. To measure a fade, sample `window.painted_quads()` alpha every
+- A leaving toast fades unless Reduce Motion is on: every path that drops a live toast (its timer, ✕, the oldest past
+  `MAX`) goes through `dismiss`; only a same-key replacement swaps at once. To measure a fade, sample `window.painted_quads()` alpha every
   10 ms (`workspace/toast_fade_measure_test.rs`), not screenshots. `with_animation`'s clock starts at the element's
   first layout, and a `#[gpui::test]` window lays out as soon as it is notified, so a late first frame can't be
   reproduced there.
