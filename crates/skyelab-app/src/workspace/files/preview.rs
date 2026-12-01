@@ -59,6 +59,9 @@ pub(in crate::workspace) struct OpenInEditor {
 /// A preview shown inside the Files tab was closed (its edits saved or dropped first).
 pub(in crate::workspace) struct ClosePreview;
 
+/// The Files tab preview's Show/Hide file tree (T3's "Hide file explorer", #122).
+pub(in crate::workspace) struct ToggleFileTree;
+
 enum Body {
     Loading,
     Text,
@@ -81,6 +84,8 @@ pub(in crate::workspace) struct PreviewPanel {
     window: Option<gpui::AnyWindowHandle>,
     /// Shown inside the Files tab: its header gets a Close preview button, and a loaded file leaves the focus on the tree.
     pub(in crate::workspace) in_files_tab: bool,
+    /// In the Files tab: whether the tree shows beside it (its toggle's state).
+    pub(in crate::workspace) tree_shown: bool,
     _load: Option<Task<()>>,
 }
 
@@ -100,6 +105,7 @@ impl PreviewPanel {
             edit,
             window: None,
             in_files_tab: false,
+            tree_shown: true,
             _load: None,
         }
     }
@@ -329,6 +335,7 @@ pub(in crate::workspace) fn image(full: &Path) -> anyhow::Result<Arc<gpui::Image
 }
 impl EventEmitter<OpenInEditor> for PreviewPanel {}
 impl EventEmitter<ClosePreview> for PreviewPanel {}
+impl EventEmitter<ToggleFileTree> for PreviewPanel {}
 
 impl PreviewPanel {
     /// Closes a preview shown inside the Files tab, asking first about unsaved edits (Cancel keeps it).
@@ -399,8 +406,11 @@ impl Render for PreviewPanel {
             .border_b_1()
             .border_color(theme.border)
             .text_size(ui::META)
+            // The name gives way before the buttons, so the ✕ never runs under the tree's divider (#122).
             .child(
                 div()
+                    .min_w_0()
+                    .truncate()
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .child(self.title_text()),
             )
@@ -437,7 +447,21 @@ impl Render for PreviewPanel {
                     })),
             )
             .when(self.in_files_tab, |row| {
+                let shown = self.tree_shown;
                 row.child(
+                    Button::new("preview-tree-toggle")
+                        .ghost()
+                        .xsmall()
+                        .icon(SkyeIcon::PanelRight)
+                        .selected(shown)
+                        .tooltip(if shown {
+                            "Hide file tree"
+                        } else {
+                            "Show file tree"
+                        })
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(ToggleFileTree))),
+                )
+                .child(
                     Button::new("preview-close")
                         .ghost()
                         .xsmall()

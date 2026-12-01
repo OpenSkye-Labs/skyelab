@@ -28,8 +28,10 @@ mod dock_fit;
 mod floating_stack;
 mod gh_account;
 mod local_shell;
+mod outside_connect;
 mod outside_host;
 pub(crate) mod outside_mcp;
+mod outside_prompt;
 pub(crate) mod outside_ui;
 pub(crate) use debug_hud::ToggleDebugOverlay;
 mod details_panel;
@@ -330,7 +332,7 @@ pub struct Workspace {
     starts: remote::StartQueue,
     /// Archived threads are listed under their toggle row.
     show_archived: bool,
-    /// Which docks (right, bottom) a full-width page (Pull requests, Issues, Bots) put away, to bring back on leaving.
+    /// Which docks (right, bottom) a full-width page (Pull requests, Issues, Bots) put away, to bring back.
     page_docks: Option<(bool, bool)>,
     compare: compare::State,
     /// A project whose removal waits for the user's OK (it has running agents).

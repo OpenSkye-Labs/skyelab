@@ -106,9 +106,15 @@ pub(crate) fn ask_if_needed(window: &mut Window, cx: &mut App) {
         dialog
             .w(px(480.))
             .title("Help improve SkyeLab?")
-            .child(ui::v_flex().gap_2().child(WHAT_IS_SENT).child(
-                "Nothing is sent unless you say yes. Change it any time in Settings → Privacy.",
-            ))
+            .child(
+                ui::v_flex()
+                    .gap_2()
+                    .child(ui::body_text("analytics-consent-what", WHAT_IS_SENT))
+                    .child(ui::body_text(
+                        "analytics-consent-nothing",
+                        "Nothing is sent unless you say yes. Change it any time in Settings → Privacy.",
+                    )),
+            )
             // Escape or the ✕ count as Not now: the question is asked once.
             .on_close(|_, _, cx| {
                 if cx
@@ -167,3 +173,6 @@ fn only_a_build_that_can_send_or_logs_asks() {
     );
     assert!(asks(true, true, Some(Sink::Log)));
 }
+
+#[cfg(test)]
+mod consent_body_a11y_test;

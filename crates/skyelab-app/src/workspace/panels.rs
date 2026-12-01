@@ -59,6 +59,7 @@ mod sidebar_card;
 mod sidebar_meta;
 pub(super) mod sidebar_preview;
 mod sidebar_rows;
+mod sidebar_scope;
 mod sidebar_search;
 mod sidebar_snooze;
 mod sidebar_undo;

@@ -130,6 +130,10 @@ pub(in crate::workspace) struct FileTreePanel {
     pub(in crate::workspace) preview: Option<Entity<PreviewPanel>>,
     /// The tree column's width while a file is shown beside it.
     pub(in crate::workspace) explorer_w: Pixels,
+    /// The user's Show/Hide file tree beside an open file; `None`: shown only when the panel has room (#122).
+    pub(in crate::workspace) tree_shown: Option<bool>,
+    /// The tab's width as last drawn, which decides that.
+    panel_w: std::rc::Rc<std::cell::Cell<Pixels>>,
     divider_focus: FocusHandle,
     _preview: Vec<Subscription>,
     _watch: Option<Task<()>>,
@@ -170,6 +174,8 @@ impl FileTreePanel {
             pending_open: None,
             preview: None,
             explorer_w: split::DEFAULT_W,
+            tree_shown: None,
+            panel_w: Default::default(),
             divider_focus: cx.focus_handle(),
             _preview: Vec::new(),
             _watch: None,
@@ -258,8 +264,8 @@ impl FileTreePanel {
     }
 
     /// Reads the shown folders not listed yet (and not being read).
-    fn read_shown(&mut self, cx: &mut Context<Self>) {
-        let mut todo = self.tree.to_read();
+    pub(super) fn read_shown(&mut self, cx: &mut Context<Self>) {
+        let mut todo = self.active().to_read();
         todo.retain(|d| !self.reading.contains(d));
         for dir in todo {
             self.read(dir, cx);
@@ -299,6 +305,15 @@ impl FileTreePanel {
         self.reading.remove(&dir);
         match listing {
             Ok(listing) => {
+                // A folder the user opened under the filter shows what is in it (#127).
+                // Only one it hasn't listed: the filter's own folders hold just their hits.
+                let filled = match self.filter.tree.as_mut() {
+                    Some(f) if f.open.contains(&dir) && !f.loaded.contains_key(&dir) => {
+                        f.loaded.insert(dir.clone(), listing.clone());
+                        true
+                    }
+                    _ => false,
+                };
                 let first = !self.tree.loaded.contains_key(&dir);
                 let same = self.tree.loaded.get(&dir) == Some(&listing);
                 // Expand all leaves a folder cut at the cap closed: its listing is only the first part.
@@ -314,7 +329,7 @@ impl FileTreePanel {
                         .insert(dir.clone(), cx.background_executor().now());
                 }
                 // Nothing changed here (a refresh of an untouched folder): no rebuild, no redraw.
-                if same && !self.again.contains(&dir) {
+                if same && !filled && !self.again.contains(&dir) {
                     return;
                 }
             }
@@ -325,6 +340,10 @@ impl FileTreePanel {
                 self.tree
                     .open
                     .retain(|o| o != &dir && !o.starts_with(&inner));
+                // The filter's copy too, or it asks for the folder again on every flush.
+                if let Some(f) = self.filter.tree.as_mut() {
+                    f.open.retain(|o| o != &dir && !o.starts_with(&inner));
+                }
                 if dir.is_empty() {
                     self.error = Some(format!("{e:#}").into());
                 }

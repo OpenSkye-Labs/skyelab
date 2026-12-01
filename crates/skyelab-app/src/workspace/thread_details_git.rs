@@ -441,9 +441,10 @@ impl ThreadView {
             .test_support()
             .role(gpui::accesskit::Role::Button)
             .aria_label(format!("{}, {trailing}", c.title))
-            // The row truncates the title; T3 shows the whole one on hover.
+            // A long title wraps to a second line (#104); past that it's cut, and the tooltip has it whole.
             .tooltip(ui::Tooltip::text(c.title.clone()))
-            .h(ui::ROW_H)
+            .min_h(ui::ROW_H)
+            .py_1()
             .px_2p5()
             .gap_2p5()
             .rounded(ui::RADIUS)
@@ -460,7 +461,14 @@ impl ThreadView {
                     .justify_center()
                     .child(ui::StatusDot::new(c.status.color(theme))),
             )
-            .child(div().flex_1().min_w_0().truncate().child(c.title.clone()))
+            .child(
+                div()
+                    .debug_selector(move || format!("details-agent-title-{id}"))
+                    .flex_1()
+                    .min_w_0()
+                    .line_clamp(2)
+                    .child(c.title.clone()),
+            )
             .child(
                 div()
                     .flex_shrink_0()
