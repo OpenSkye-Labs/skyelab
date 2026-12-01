@@ -1,4 +1,4 @@
-//! #179: picking a tab from the keyboard (Tab into the strip, arrows to it, then Space) scrolls it fully into view, as a click does.
+//! #179: picking a tab from the keyboard (Tab into the strip, arrows to it, then Enter) scrolls it fully into view, as a click does.
 
 use super::dock_tab_fade_test::{FIVE, select, strip, strip_bounds};
 use gpui::{TestAppContext, VisualTestContext, px};
@@ -30,7 +30,7 @@ fn a_tab_picked_from_the_keyboard_is_scrolled_into_view(cx: &mut TestAppContext)
         "precondition: the last tab starts out of view"
     );
 
-    for key in ["right", "right", "right", "right", "space"] {
+    for key in ["right", "right", "right", "right", "enter"] {
         press(vcx, key);
     }
     for _ in 0..2 {
@@ -43,7 +43,7 @@ fn a_tab_picked_from_the_keyboard_is_scrolled_into_view(cx: &mut TestAppContext)
     assert_eq!(
         active,
         Some(4),
-        "precondition: arrows and Space picked the last tab"
+        "precondition: arrows and Enter picked the last tab"
     );
     let strip = strip_bounds(vcx);
     let last = vcx.debug_bounds("dock-tab-4").expect("the last tab");

@@ -223,8 +223,8 @@ impl Tabs {
         let (left, right) = edge_fades(&self.scroll);
         let placement = group.placement();
         let (scroll, view, bar) = (self.scroll.clone(), window.current_view(), theme.tab_bar);
-        let fade = |side: &'static str, width: Pixels, to_right: bool| {
-            let (from, to) = if to_right { (1., 0.) } else { (0., 1.) };
+        let fade = |side: &'static str, width: Pixels, at_left: bool| {
+            let (from, to) = if at_left { (1., 0.) } else { (0., 1.) };
             (width > px(0.)).then(|| {
                 div()
                     .debug_selector(move || format!("dock-tabs-fade-{side}-{placement:?}"))
@@ -233,7 +233,7 @@ impl Tabs {
                     // Leaves the bar's bottom border whole.
                     .h(TAB_H - px(1.))
                     .w(width)
-                    .map(|d| if to_right { d.left_0() } else { d.right_0() })
+                    .map(|d| if at_left { d.left_0() } else { d.right_0() })
                     .bg(gpui::linear_gradient(
                         90.,
                         gpui::linear_color_stop(bar.opacity(from), 0.),
@@ -244,7 +244,9 @@ impl Tabs {
         let fades_check = gpui::canvas(
             |_, _, _| {},
             move |_, _, window, _| {
-                if edge_fades(&scroll) != (left, right) {
+                let (l, r) = edge_fades(&scroll);
+                // Within a hair: a sub-pixel wobble must not ask for a frame every frame.
+                if (l - left).abs() > px(0.01) || (r - right).abs() > px(0.01) {
                     window.on_next_frame(move |_, cx| cx.notify(view));
                 }
             },
@@ -336,7 +338,6 @@ impl Tabs {
         let (ring, border, hover_fg) = (theme.ring, theme.border, theme.tab_active_foreground);
         let group_ = group.clone();
         let focus = panel.focus_handle(cx);
-        let last_active = self.last_active.clone();
         list.tab(ix, label)
             .focus_visible(move |s| {
                 s.shadow(vec![gpui::BoxShadow {
@@ -395,12 +396,9 @@ impl Tabs {
                     // clipped instead of cut with an ellipsis.
                     .child(div().min_w_0().overflow_hidden().child(title)),
             )
-            .on_click(move |event, window, cx| {
-                // The pointer showed a clicked tab itself; the change must not scroll it again. A tab picked from the
-                // keyboard may sit out of view, so that change scrolls it in (#179).
-                if !event.is_keyboard() {
-                    last_active.set(Some(ix));
-                }
+            // The change scrolls the tab fully in (#179): a click can land on the visible part of a cut tab, and a key
+            // can pick one out of view. A whole tab doesn't move.
+            .on_click(move |_, window, cx| {
                 group_.select_tab(ix, window, cx);
                 // The engine moves focus into the panel only when the tab changes; a click on the shown tab focuses it too.
                 if !collapsed {

@@ -37,3 +37,25 @@ fn the_active_tab_is_scrolled_fully_into_view(cx: &mut TestAppContext) {
     }
     assert_whole(vcx, 5, "a new tab opened");
 }
+
+#[gpui::test]
+fn a_clicked_tab_half_past_the_edge_is_scrolled_fully_into_view(cx: &mut TestAppContext) {
+    let (area, ids, vcx) = strip(cx, &FIVE, px(220.));
+    select(&area, ids[0], vcx);
+    let strip = strip_bounds(vcx);
+    let half = (0..FIVE.len())
+        .filter_map(|ix| {
+            let b = vcx.debug_bounds(Box::leak(format!("dock-tab-{ix}").into_boxed_str()))?;
+            (b.left() < strip.right() - px(4.) && b.right() > strip.right() + px(0.5))
+                .then_some((ix, b))
+        })
+        .next();
+    let (ix, b) = half.expect("precondition: a tab sits half past the strip's right edge");
+    let visible = gpui::point((b.left() + strip.right()) / 2., b.center().y);
+    vcx.simulate_click(visible, gpui::Modifiers::none());
+    for _ in 0..2 {
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+    }
+    assert_whole(vcx, ix, "a half-hidden tab clicked");
+}
