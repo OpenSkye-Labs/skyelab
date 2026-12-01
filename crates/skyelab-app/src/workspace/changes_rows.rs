@@ -13,7 +13,7 @@ use crate::workspace::changes_tree::{SplitRow, TreeRow, slash_path};
 use names::{file_label, folder_label};
 
 #[path = "changes_names.rs"]
-mod names;
+pub(super) mod names;
 use gpui::{
     AnyElement, App, Context, FontWeight, Hsla, SharedString, Window, div, prelude::*, px,
     uniform_list,
@@ -262,7 +262,7 @@ impl ChangesView {
                 uniform_list(
                     "changed-files",
                     self.tree.len(),
-                    cx.processor(|this, range, _, cx| this.render_files(range, cx)),
+                    cx.processor(|this, range, window, cx| this.render_files(range, window, cx)),
                 )
                 .size_full()
                 .py_1(),
@@ -274,6 +274,7 @@ impl ChangesView {
     pub(super) fn render_files(
         &mut self,
         range: Range<usize>,
+        window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let theme = cx.theme();
@@ -319,7 +320,7 @@ impl ChangesView {
                                 })
                                 .size_3(),
                             )
-                            .child(folder_label(&path, label))
+                            .child(folder_label(&path, label, window))
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.toggle_folder(&path, cx)),
                             )

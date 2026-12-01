@@ -192,6 +192,8 @@ pub struct Sidebar {
     /// A click happened and the pointer hasn't moved since: rows show no hover card, so a row the click left under
     /// a resting pointer (or one the list moved there) opens its card only after the pointer moves and rests again.
     cards_held: bool,
+    /// The thread rows' meta line width, last frame (#184).
+    meta: super::sidebar_meta::MetaWidth,
     /// A new thread's row and when it appeared: it fades in once, keyed by its id (used once).
     pub appeared: Option<(SharedString, ui::motion::Appeared)>,
     /// The list's lines, rebuilt with the rows (`rows_changed`); only the visible ones are drawn.
@@ -241,6 +243,7 @@ impl Sidebar {
             scope: None,
             focus: focus.clone(),
             cards_held: false,
+            meta: Default::default(),
             appeared: None,
             entries: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, gpui::px(200.)),
@@ -375,6 +378,7 @@ impl Sidebar {
                 cards: !self.cards_held,
                 searching: self.searching,
                 now,
+                meta: self.meta.clone(),
             },
             &self.snooze,
             window,

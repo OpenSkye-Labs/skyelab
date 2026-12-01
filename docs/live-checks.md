@@ -12,6 +12,7 @@ and #122, #124, #125 and #127 once each.
 | #124 | Read the state in Settings, not in the Connect dialog the user was watching. |
 | #125 | Read focus with SkyeLab not frontmost: macOS reports no focus then. |
 | #127 | A shallow repo, where the reporter's matching folder sat deep in the tree. |
+| #182 | Topmost window only, at 900 and 1100 pt, with the fake agent, which reports no context meter. It saw the account cut to "Claude l…" and accepted it. At the default window, real Claude's meter left the account "● …" (#184). |
 | #179 | Checked the fade with a tab cut part-way at the edge. The reporter's resting state has the active tab flush with the edge, and the fade there covered only padding. It also didn't read the hidden tabs' on-screen state or press them through Accessibility (#186). |
 | #181 | Floated the sheet only by narrowing a window with the panel open and the sidebar closed, and read focus only after closing it. The reporter opened it from the header button with the sidebar open (#185). |
 
@@ -25,6 +26,9 @@ and #122, #124, #125 and #127 once each.
 - **Open a surface the way the reporter does, from the default layout**: the header button or the key, with the
   sidebar and panels as a new window has them, not only the state a resize or a test helper leaves. For a modal,
   read the focused element through Accessibility right after it opens, with the app frontmost (#185).
+- **Read every label the change touches at the default window as well as the narrow ones**, with the data a real
+  session has (`context` for the meter, real-length names). A cut label must keep six letters or show its short
+  form (docs/gpui/fitting.md, the stub rule), so "it stays inside the window" isn't the pass condition (#184).
 - **When a fake can't answer the way the real CLI or model does** (a multi-line reply, a prompt the real CLI
   shows), extend the fake first, then check. Name what the fake still can't do in the PR.
 - **Write it in the PR's "Live check" section**: the build, the window size, frontmost or not, the steps, and the
