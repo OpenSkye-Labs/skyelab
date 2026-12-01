@@ -47,6 +47,15 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   `flex_1().min_w(px(160.))` text group (the min is what decides the wrap; `flex_1`'s zero basis alone never wraps).
 - **A meta line that can't fit moves its last item to a second line**: `flex_wrap()` with `gap_x_*`, and the item
   keeps `min_w_0().truncate()` as the last resort. Its hypothetical width is its content, so it wraps before it truncates.
+- **A one-row strip of chips (the composer footer, #142) gives each item its own floor**, directly in the row: two
+  nested groups each `min_w_0` let one collapse to 0 under the other, and a group without `min_w_0` takes the
+  min-content of its no-wrap text (the full name) as its floor. Order who gives way with `flex_shrink` weights
+  (100 for what goes first, a tiny weight for what goes last); an item that must keep a letter or two gets `min_w(..)`.
+- **A kit `Button` ellipsizes its label only when it can shrink**: give it `.min_w_0()`, and every wrapper between it
+  and the row too (the kit popover's trigger host has it). Without that, a menu or popover chip in a shrinking row is
+  clipped under its neighbour instead of cut.
+- **Size a narrow-layout test from a real window**: at 1,000 px with the sidebar and tools panel open the thread's
+  composer footer is only 88 px wide, which proves nothing. Use the live check's window (1,400 × 900).
 - **Tiles that should span a fixed-width card**: `div().grid().grid_cols(n)` spreads them evenly; `flex_wrap` leaves a
   ragged gap on the right.
 
