@@ -466,7 +466,7 @@ fn plan_body<V: ItemsView>(
     let cut = long && !this.is_expanded(&key);
     let md = super::timeline_text::markdown(
         SharedString::from(format!("plan-md-{}", a.id)),
-        ("Plan", plan),
+        ("Plan", plan, false),
         (false, false, (false, false)),
         this.files_root(),
         None,

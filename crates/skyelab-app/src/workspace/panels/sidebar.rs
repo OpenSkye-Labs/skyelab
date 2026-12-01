@@ -5,6 +5,7 @@
 use super::sidebar_rows::{THREAD_INDENT, section_button, sidebar_row};
 use super::sidebar_search::search_row;
 use super::*;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::SkyeIcon;
 use crate::ui::{TextInput, TextInputEvent};
 use crate::workspace::dispatch;
@@ -478,6 +479,7 @@ impl Render for Sidebar {
             .child(
                 div()
                     .id("sidebar-threads")
+                    .a11y_list_area(&self.list)
                     .role(gpui::accesskit::Role::List)
                     .aria_label("Threads")
                     .flex_1()

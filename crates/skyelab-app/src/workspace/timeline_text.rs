@@ -14,10 +14,10 @@ pub(crate) use skyelab_agent::timeline::cards::{count, divider_text, limited_tex
 /// the Preview tab (agent text is untrusted, so nothing else opens). Paths in `root` become links, file links outside
 /// it plain text (see `files::linkify`). `live` fades streamed words in. `find` (the find bar's query, and which of
 /// this text's matches is the current one) marks the matched words. `what` ("Reply", "Plan") and its first words name
-/// it for a screen reader.
+/// it for a screen reader; `menu` says it has a right-click menu, which AXShowMenu then opens (#168).
 pub(super) fn markdown<V: ItemsView>(
     id: impl Into<gpui::ElementId>,
-    (what, text): (&str, &str),
+    (what, text, menu): (&str, &str, bool),
     (live, fresh, joined): (bool, bool, (bool, bool)),
     root: Option<&std::path::Path>,
     find: Option<(&str, Option<usize>)>,
@@ -88,6 +88,9 @@ pub(super) fn markdown<V: ItemsView>(
         .table_actions(super::table_copy::actions)
         .on_link_click(on_link)
         .accessibility_label(name)
+        .when(menu, |t| {
+            t.accessibility_id(format!("{}{what}-{id}", crate::ui::MENU_ID_PREFIX))
+        })
         .into_any_element()
 }
 
@@ -228,7 +231,8 @@ pub(super) fn streaming_row<V: ItemsView>(
                 .text_size(crate::ui::BODY)
                 .child(markdown(
                     ("md", key),
-                    ("Reply", text),
+                    // A part still streaming has no menu yet.
+                    ("Reply", text, false),
                     // A part split off a streaming reply was already on screen.
                     (
                         true,

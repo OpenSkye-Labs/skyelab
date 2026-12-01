@@ -41,6 +41,10 @@ impl Panel for Tab {
     fn title_bar(&self, _: &App) -> bool {
         self.name != "Center"
     }
+    // `dock_tab_menu_id_test`: a panel named "Menu …" stands for one the app opens a tab menu on.
+    fn tab_menu(&self, _: &App) -> bool {
+        self.name.starts_with("Menu")
+    }
 }
 
 struct Host(Entity<DockArea>);

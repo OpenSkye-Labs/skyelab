@@ -2,6 +2,7 @@
 //! project content search). The search runs off the UI thread; a newer query cancels the one before it.
 
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
 use crate::ui::TextField;
@@ -303,6 +304,7 @@ impl Render for SearchPanel {
         .py_1();
         v_flex()
             .id("file-search")
+            .a11y_uniform_list_area()
             .track_focus(&self.focus)
             .size_full()
             .bg(theme.background)

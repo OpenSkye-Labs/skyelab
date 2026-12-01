@@ -130,6 +130,10 @@ impl Panel for SurfacesPanel {
     fn zoom_control(&self, _: &App) -> Option<PanelControl> {
         Some(PanelControl::Both)
     }
+    // The tools panel's tabs open `tab_context_menu`'s menu.
+    fn tab_menu(&self, _: &App) -> bool {
+        true
+    }
 }
 
 impl Focusable for SurfacesPanel {

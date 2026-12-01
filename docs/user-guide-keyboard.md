@@ -7,6 +7,12 @@ input, the right panel and the terminal (with no thread open, the page takes the
 are skipped and it wraps around. The area you land on gets a ring until your next click. **Esc** outside a text field
 goes back to the message input; in a terminal, Esc stays the shell's. F6 doesn't reach into a browser tab's page.
 
+**Tab** and **Shift+Tab** move between controls; one that sat scrolled out of view (in the conversation, a list, a
+Settings page or a panel) scrolls into view with its ring, and the arrow keys do the same along a row of tabs. In a
+conversation that follows its newest message, that scroll stops following and **Scroll to end** brings you back.
+With VoiceOver or another screen reader, **Show menu** (VO+Shift+M) on a message, a terminal or panel tab, or a text
+field opens the same menu as a right-click.
+
 **⌘F** (Ctrl+F) finds in whatever has the keyboard: a thread or a side chat, the Changes diff, a file preview or a
 browser tab. **Enter** / **Shift+Enter** step through the matches and **Esc** closes the bar.
 

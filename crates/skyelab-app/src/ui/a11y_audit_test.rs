@@ -50,12 +50,51 @@ fn collect_non_test_rs_files(dir: &Path, root: &Path, out: &mut Vec<(String, Pat
 
 /// Files that open a right-click menu without AXShowMenu yet, each waiting on its issue: (path, issue). Remove the
 /// entry with the fix; an entry that no longer matches fails the audit.
-const MENU_GAPS: &[(&str, u32)] = &[
-    ("workspace/timeline_menu.rs", 168),
-    ("workspace/tab_context_menu.rs", 168),
-    ("workspace/tab_hits.rs", 168),
-    ("skyelab-ui/src/text_input.rs", 168),
+const MENU_GAPS: &[(&str, u32)] = &[];
+
+/// Files whose right-click menu opens on a node another file draws: (path, the file that gives that node its
+/// `MENU_ID_PREFIX` id). The dock's tabs are the kit's; `Panel::tab_menu` ties the id to the app's handler (#168).
+const MENU_ELSEWHERE: &[(&str, &str)] = &[
+    (
+        "workspace/tab_context_menu.rs",
+        "skyelab-ui/src/dock/tab.rs",
+    ),
+    ("workspace/tab_hits.rs", "skyelab-ui/src/dock/tab.rs"),
 ];
+
+/// Whether `src` imports GPUI's `list` (a bare `list(..)` there is GPUI's, not a file's own helper).
+fn imports_gpui_list(src: &str) -> bool {
+    let mut from = 0;
+    while let Some(at) = src[from..].find("use gpui::{") {
+        let start = from + at;
+        let end = src[start..].find('}').map_or(src.len(), |e| start + e);
+        if src[start..end]
+            .split(|c: char| c == ',' || c == '{' || c.is_whitespace())
+            .any(|t| t == "list")
+        {
+            return true;
+        }
+        from = end;
+    }
+    false
+}
+
+/// Whether `src` builds a GPUI `list(..)` or `uniform_list(..)` (not a method, a `fn list` or another module's `list`).
+fn builds_list(src: &str) -> bool {
+    src.match_indices("list(").any(|(i, _)| {
+        let before = &src[..i];
+        if before.ends_with("uniform_") {
+            return true;
+        }
+        let ident = before
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
+        !ident
+            && !before.ends_with("fn ")
+            && (!before.ends_with("::") || before.ends_with("gpui::"))
+    }) && (src.contains("gpui::list(") || imports_gpui_list(src) || src.contains("uniform_list("))
+}
 
 const BUILTINS: &[&str] = &[
     "Button::",
@@ -355,6 +394,18 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
             }
         }
 
+        // A virtualized list scrolls by itself: its wrapper registers it as a scroll area, so a Tab stop in a row is
+        // scrolled into view (#190).
+        if !rel.starts_with("skyelab-browser/")
+            && builds_list(masked)
+            && !masked.contains(".a11y_list_area")
+            && !masked.contains(".a11y_uniform_list_area()")
+        {
+            violations.push(format!(
+                "{rel}: builds a `list` / `uniform_list` with no `.a11y_list_area(..)` / `.a11y_uniform_list_area()` on its wrapper"
+            ));
+        }
+
         // A right-click menu is reachable without a mouse only through AXShowMenu, which needs the element's
         // accessibility id to start with `ui::MENU_ID_PREFIX` (#125, #157). A file that opens a menu on a right
         // press must set one; a press that only stops propagation or closes a menu (its own backdrop) is not one.
@@ -368,7 +419,15 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
                 || args.trim_start().starts_with("gpui::MouseButton::Right");
             let guard = args.contains("stop_propagation")
                 && (!args.contains("menu") || args.contains("close"));
-            if right && !guard && !masked.contains("MENU_ID_PREFIX") {
+            let elsewhere = MENU_ELSEWHERE
+                .iter()
+                .find(|(file, _)| *file == rel)
+                .map(|(_, by)| {
+                    sources
+                        .iter()
+                        .any(|(f, src)| f == by && src.contains("MENU_ID_PREFIX"))
+                });
+            if right && !guard && !masked.contains("MENU_ID_PREFIX") && elsewhere != Some(true) {
                 match MENU_GAPS.iter().find(|(file, _)| *file == rel) {
                     Some(_) => menu_gaps_seen.push(rel.to_owned()),
                     None => violations.push(format!(

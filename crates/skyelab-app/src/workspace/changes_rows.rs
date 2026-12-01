@@ -3,6 +3,7 @@
 
 use super::ChangesView;
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Checkbox;
 use crate::ui::SkyeIcon;
@@ -31,6 +32,14 @@ const FILE_ROW_HEIGHT: f32 = 28.;
 const TREE_INDENT: f32 = 12.;
 
 impl ChangesView {
+    pub(super) fn toggle_folder(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        if !self.collapsed.remove(path) {
+            self.collapsed.insert(path.to_path_buf());
+        }
+        self.rebuild_tree();
+        cx.notify();
+    }
+
     /// Item `ix` of the diff list: a unified row, or a side-by-side one in split mode.
     pub(super) fn render_item(
         &mut self,
@@ -248,6 +257,7 @@ impl ChangesView {
     pub(super) fn files_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .id("changed-files-tree")
+            .a11y_uniform_list_area()
             .role(gpui::accesskit::Role::Tree)
             .aria_label("Changed files")
             // T3's 40% share; the floor keeps a name's extension whole and leaves a narrow panel's diff 128 px.

@@ -426,8 +426,11 @@ impl TextInput {
             })
             .when_some(label, |d, label| d.aria_label(label))
             .when_some(placeholder, |d, p| d.aria_placeholder(p))
-            .when_some(self.frame.accessibility_id.clone(), |d, id| {
-                d.accessibility_id(id)
+            // AXShowMenu opens the Cut/Copy/Paste menu a right press opens (`skyelab_ax_sys`, #168).
+            .accessibility_id(match self.frame.accessibility_id.as_deref() {
+                Some(id) => format!("{}{id}", super::MENU_ID_PREFIX),
+                // Unique per field, so a client can tell two fields apart.
+                None => format!("{}text-input-{}", super::MENU_ID_PREFIX, cx.entity_id()),
             })
             .when(exposed, |d| d.aria_value(self.value()))
             .when_some(runs, |d, runs| {

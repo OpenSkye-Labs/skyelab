@@ -36,7 +36,8 @@ pub(super) fn attach_tab_bar(
         .panels()
         .iter()
         .any(|p| p.panel_name(cx) == "Surfaces");
-    if !is_terminal_bar && !is_right_bar {
+    // The kit names these tabs for AXShowMenu by the same flag (#168).
+    if !(is_terminal_bar || is_right_bar) || !group.panels().iter().any(|p| p.tab_menu(cx)) {
         return el;
     }
     let group = group.clone();

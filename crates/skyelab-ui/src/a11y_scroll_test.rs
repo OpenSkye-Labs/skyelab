@@ -169,3 +169,12 @@ fn the_area_is_the_frontmost_one_spanning_the_controls_columns() {
     assert_eq!(area_for(target, &[page, dialog, popover]), Some(dialog));
     assert_eq!(area_for(seen(control, page), &[page]), Some(page));
 }
+
+#[test]
+fn an_earlier_scroll_box_in_the_same_column_is_passed_over() {
+    let page = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(600.)));
+    // A code block's own scroll box above the control, drawn after the page started (so later in the list).
+    let code = Bounds::new(point(px(0.), px(40.)), size(px(800.), px(120.)));
+    let control = Bounds::new(point(px(20.), px(300.)), size(px(100.), px(24.)));
+    assert_eq!(area_for(seen(control, page), &[page, code]), Some(page));
+}

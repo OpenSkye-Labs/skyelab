@@ -11,6 +11,17 @@ the basics are in [accessibility.md](accessibility.md).
   both read "Refresh") and on a control named only by its value. A new surface goes in there. A problem that waits
   on an issue goes in its `KNOWN` list with the issue number, and an entry that no longer matches fails the test.
 - **A right-click menu needs AXShowMenu (static audit).** A file whose `.on_mouse_down(MouseButton::Right, ..)` opens
-  a menu must give the pressed node an accessibility id starting with `ui::MENU_ID_PREFIX`, as sidebar thread rows
-  and Files rows do. Files still waiting are in the audit's `MENU_GAPS`, each with its issue (#168). The rule is per
-  file: a second menu in a file that already sets one id passes, so give each new menu its own id and check it live.
+  a menu must give the pressed node an accessibility id starting with `ui::MENU_ID_PREFIX`, as sidebar thread rows,
+  Files rows, replies (their markdown Document), prompts (a `Label` named "Prompt: <first words>"), text fields
+  (`menu:<their id>`) and dock tabs do. `MENU_GAPS` is empty since #168. When the node is drawn in another file (the
+  kit draws dock tabs), list the pair in `MENU_ELSEWHERE`; the audit checks that file sets the id. A dock panel whose
+  tab the app opens a menu on says so with `Panel::tab_menu`: the kit's id reads it, and `attach_tab_bar` needs it as
+  well as its Terminal or Surfaces panel; a closed dock's tabs get none. The rule is per file: a second menu in a file
+  that already sets one id passes, so give each new menu its own id and check it live. AXShowMenu is a right press and release at the
+  node's centre: on markdown, only a left or middle release follows a link, so it can't open one (#168).
+- **Every virtualized list registers a scroll area (static audit, #190).** A file that builds a GPUI `list` or
+  `uniform_list` puts `.a11y_list_area(&state)` (`_inset` for what floats over its edges) or
+  `.a11y_uniform_list_area()` on the list's wrapper, so Tab and AXScrollToVisible can bring a row's control into
+  view. A list area records the list's own viewport, not the wrapper (which may hold a find bar). See keyboard.md for
+  the reveal itself. One level only: a control in an inner scroll box that has itself scrolled out of the timeline
+  gets the inner box scrolled, not the timeline.

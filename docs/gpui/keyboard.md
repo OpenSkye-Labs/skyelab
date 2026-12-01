@@ -94,3 +94,16 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A test window built with `ui::window_root` after `ui::bind_keys` (`test_support::setup`) walks the stops on a
   simulated `tab`; one without either moves no focus on it: step the tab stops with `window.focus_next` /
   `focus_prev` there (as `toggle_keys_test` and `tab_list_test` do).
+- **Tab shows what it focuses (#190).** On the frame a keyboard move (Tab, Shift-Tab, arrows) focuses a kit control,
+  it reports where it was drawn (`ui::focus_scroll`) and `ui::a11y_scroll::reveal_focused` scrolls its area after the
+  frame, as a browser does; a mouse focus never scrolls. The window root records each frame's focus to tell a change
+  (any focus change, mouse ones too), so only windows built with `ui::window_root` reveal: thread tests opened with
+  `open_thread` (no root) see no Tab at all, use `open_thread_with(&f, true, cx)`. Areas: `.a11y_scroll_area()` scrolls
+  by one wheel event; a `list` wrapper's `.a11y_list_area(&state)` scrolls through the `ListState`, never a wheel (the
+  timeline reads a wheel as the user scrolling away, #154); its `_inset` form leaves out what floats over its edges
+  (the timeline's top fade and composer). A reveal in a timeline that follows its end stops following and the Scroll
+  to end pill shows; a control already in view moves nothing. Settings' body keeps its own reveal with row padding
+  (`BodyScroll`); the new one stands aside there. A dock strip scrolls the focused tab in (`dock/tabs.rs`). A kit
+  control in a row scrolled wholly out of a list loses its focus (its handle lives in element state), so GPUI's
+  made-up spot for an off-screen focused row never reaches a reveal. In a test, a direct `ListState` scroll needs a
+  `window.refresh()` to redraw the cached timeline before reading bounds.

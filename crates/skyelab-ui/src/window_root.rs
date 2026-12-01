@@ -58,6 +58,15 @@ impl Render for WindowRoot {
             .bg(theme.background)
             .text_color(theme.foreground)
             .when(is_rtl(cx), |d| d.text_right())
+            // First, before any control: whether the focus moved since the last frame (`a11y_scroll`'s reveal).
+            .child(
+                gpui::canvas(
+                    |_, window, cx| super::a11y_scroll::note_frame_focus(window, cx),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_0(),
+            )
             .child(
                 div()
                     .key_context(selection::CONTEXT)

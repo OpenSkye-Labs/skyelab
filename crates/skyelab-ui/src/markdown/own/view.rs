@@ -38,6 +38,7 @@ pub struct TextView {
     motion: Option<Motion>,
     hooks: Hooks,
     aria_label: Option<SharedString>,
+    aria_id: Option<SharedString>,
 }
 
 impl TextView {
@@ -48,12 +49,19 @@ impl TextView {
             motion: None,
             hooks: Hooks::default(),
             aria_label: None,
+            aria_id: None,
         }
     }
 
     /// Names the text for a screen reader; agent-desktop and other clients skip an unnamed document.
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// A stable accessibility id for its node (one starting with `MENU_ID_PREFIX` offers AXShowMenu).
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.aria_id = Some(id.into());
         self
     }
 
@@ -139,6 +147,7 @@ impl RenderOnce for TextView {
             motion,
             mut hooks,
             aria_label,
+            aria_id,
         } = self;
         let hooks_selectable = hooks.selectable;
         state.update(cx, |s, cx| {
@@ -166,6 +175,7 @@ impl RenderOnce for TextView {
             .test_support()
             .role(Role::Document)
             .when_some(aria_label, |d, l| d.aria_label(l))
+            .when_some(aria_id, |d, id| d.accessibility_id(id))
             .when_some(runs, |d, runs| {
                 d.a11y_synthetic_children(move |builder| runs.push(builder))
             })

@@ -6,6 +6,7 @@
 use super::ActiveTheme as _;
 use super::v_flex;
 use super::{ScrollBounce, Scrollbar, ScrollbarHandle};
+use crate::A11yScrollArea as _;
 use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, App, Context, DefiniteLength, Entity, FocusHandle, Hsla, InteractiveElement as _,
@@ -505,6 +506,7 @@ impl RenderOnce for CommandList {
             .child(
                 v_flex()
                     .id("command-list-container")
+                    .a11y_list_area(&list_state)
                     .test_support()
                     .role(Role::ListBox)
                     .when_some(self.label, |el, label| el.aria_label(label))

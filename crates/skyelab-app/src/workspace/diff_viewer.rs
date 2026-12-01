@@ -7,6 +7,7 @@ use super::diff_view::{self, Line, ROW_H};
 use super::diff_viewer_select::{
     Code, Geometry, Layer, OVERDRAW, expand_tabs, key, lines_between, selected_on, source_byte,
 };
+use crate::ui::A11yScrollArea as _;
 use crate::ui::syntax::{self, Spans};
 use crate::ui::{ActiveTheme as _, v_flex};
 use crate::ui::{Scrollbar, selection};
@@ -242,6 +243,7 @@ impl Render for DiffViewer {
         let theme = cx.theme();
         div()
             .id("diff-viewer")
+            .a11y_list_area(&self.list)
             .relative()
             .size_full()
             .border_1()

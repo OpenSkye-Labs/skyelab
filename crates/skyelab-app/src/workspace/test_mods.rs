@@ -387,6 +387,12 @@ mod scroll_to_end_backing_test;
 #[cfg(all(test, unix))]
 mod turn_line_first_item_cut_test;
 
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod timeline_focus_reveal_test;
+
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod timeline_focus_follow_test;
+
 #[cfg(all(test, unix))]
 mod timeline_keep_reader_test;
 #[cfg(all(test, unix))]
@@ -465,6 +471,8 @@ mod resume_after_restart_test;
 mod tab_context_menu_test;
 #[cfg(all(test, unix))]
 mod timeline_menu_test;
+#[cfg(all(test, unix))]
+mod show_menu_nodes_test;
 #[cfg(all(test, unix))]
 mod remote_delegation_tests;
 

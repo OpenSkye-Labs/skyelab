@@ -261,7 +261,11 @@ impl Element for Text {
         }
         let (links, hitbox, on_link) = (self.links.clone(), hitbox.clone(), self.on_link.clone());
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-            if !phase.bubble() || !hitbox.is_hovered(window) {
+            // A right press opens the text's context menu (and is what AXShowMenu sends): it never follows a link.
+            if !phase.bubble()
+                || !hitbox.is_hovered(window)
+                || !matches!(event.button, MouseButton::Left | MouseButton::Middle)
+            {
                 return;
             }
             let Some(url) = link_at(&layout, &links, event.position) else {
@@ -286,10 +290,7 @@ impl Element for Text {
             });
             match &on_link {
                 Some(on_link) => on_link(&url, &click, window, cx),
-                None if matches!(event.button, MouseButton::Left | MouseButton::Middle) => {
-                    cx.open_url(&url)
-                }
-                None => {}
+                None => cx.open_url(&url),
             }
         });
     }

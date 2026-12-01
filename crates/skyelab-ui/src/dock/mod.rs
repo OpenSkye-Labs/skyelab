@@ -164,6 +164,12 @@ pub trait Panel: BasePanel {
     fn title_bar(&self, _: &App) -> bool {
         true
     }
+
+    /// `true` when the app opens a right-click menu on this panel's tab: every tab of its group then offers
+    /// AXShowMenu, answered by that right press (#168).
+    fn tab_menu(&self, _: &App) -> bool {
+        false
+    }
 }
 
 /// The object-safe side of [`BasePanel`] and [`Panel`].
@@ -183,6 +189,7 @@ pub trait PanelView: 'static + Send + Sync {
     fn dropdown_menu(&self, menu: PopupMenu, window: &mut Window, cx: &mut App) -> PopupMenu;
     fn zoom_control(&self, cx: &App) -> Option<PanelControl>;
     fn title_bar(&self, cx: &App) -> bool;
+    fn tab_menu(&self, cx: &App) -> bool;
 }
 
 impl<T: Panel> PanelView for Entity<T> {
@@ -234,6 +241,9 @@ impl<T: Panel> PanelView for Entity<T> {
     fn title_bar(&self, cx: &App) -> bool {
         self.read(cx).title_bar(cx)
     }
+    fn tab_menu(&self, cx: &App) -> bool {
+        self.read(cx).tab_menu(cx)
+    }
 }
 
 /// Wraps `panel` for [`DockLayout::panel_view`] and [`DockArea::add_panel_view`].
@@ -248,6 +258,8 @@ fn zoom_control(group: &TabGroupContext, cx: &App) -> Option<PanelControl> {
 #[cfg(test)]
 mod dock_tab_active_visible_test;
 #[cfg(test)]
+mod dock_tab_arrow_reveal_test;
+#[cfg(test)]
 mod dock_tab_edge_cue_test;
 #[cfg(test)]
 mod dock_tab_fade_a11y_test;
@@ -255,3 +267,5 @@ mod dock_tab_fade_a11y_test;
 mod dock_tab_fade_test;
 #[cfg(test)]
 mod dock_tab_keyboard_scroll_test;
+#[cfg(test)]
+mod dock_tab_menu_id_test;

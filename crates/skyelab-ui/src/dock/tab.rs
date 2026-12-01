@@ -62,6 +62,15 @@ impl Tabs {
             }
         });
         let (click, press) = (pick.clone(), pick.clone());
+        // The app opens a menu on a right press over an expanded group with a tab menu (`Panel::tab_menu`):
+        // AXShowMenu then opens it (#168).
+        let menu_id = (!collapsed && group.panels().iter().any(|p| p.tab_menu(cx))).then(|| {
+            format!(
+                "{}dock-tab-{}",
+                crate::MENU_ID_PREFIX,
+                panel.panel_id(cx).as_u64()
+            )
+        });
         list.tab(ix, label)
             .focus_visible(move |s| {
                 s.shadow(vec![gpui::BoxShadow {
@@ -103,6 +112,7 @@ impl Tabs {
                 }
             })
             .debug_selector(move || format!("dock-tab-{ix}"))
+            .when_some(menu_id, |t, id| t.accessibility_id(id))
             .child(
                 h_flex()
                     .flex_1()
