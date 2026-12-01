@@ -205,6 +205,13 @@ impl super::Workspace {
         LoginStatus::shared(cx).update(cx, |l, cx| l.refresh(&accounts, &bins, cx));
     }
 
+    /// A GitHub login may have changed (a login ended, accounts.toml saved): the open Changes tabs read it again.
+    pub(super) fn github_login_changed(&self, cx: &mut Context<Self>) {
+        for changes in self.changes_views.iter().filter_map(|c| c.upgrade()) {
+            changes.update(cx, |c, cx| c.check_github(cx));
+        }
+    }
+
     /// Asks again once the Log in terminal `tab` for `account` ends (or is closed): its agent sign-in, and Settings'
     /// GitHub logins (the tab may have been a `gh auth login`).
     pub(super) fn recheck_after_login(
@@ -224,6 +231,7 @@ impl super::Workspace {
                 if let Some(settings) = &ws.settings {
                     settings.update(cx, |s, cx| s.check_gh_logins(cx));
                 }
+                ws.github_login_changed(cx);
             });
         })
         .detach();

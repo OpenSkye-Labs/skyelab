@@ -51,18 +51,13 @@ mod readonly_test;
 #[path = "side_chat_test.rs"]
 mod tests;
 
+#[path = "side_chat_copy.rs"]
+mod copy;
 #[path = "side_chat_follow.rs"]
 mod follow;
+use copy::BRING_BACK;
 
 actions!(skyelab, [NewSideChat]);
-
-const PROMPT_HINT: &str =
-    "Write a prompt below. The agent runs in this folder under its bound account.";
-const SIDE_HINT: &str = "Ask a quick question here without interrupting the thread. This chat starts from the \
-thread's recent messages and runs in the same folder and account, reading only. Bring back adds its last answer \
-to the thread's next message.";
-/// Bring back, in plain words: shown as its tooltip and accessible description.
-pub(super) const BRING_BACK: &str = "Adds this side chat's last answer to the main thread's next message, as a chip you can remove before sending.";
 
 /// The window each side chat's pane lives in: one view per side chat, so two windows never run two agents on it.
 #[derive(Default)]
@@ -189,15 +184,6 @@ impl ThreadView {
     }
 
     /// The last reply's text, for "Bring back".
-    /// What an empty timeline says: a side chat explains itself and Bring back (#144); a thread asks for a prompt.
-    pub(in crate::workspace) fn empty_copy(&self, project: &str) -> (String, &'static str) {
-        match &self.thread {
-            Some(_) if self.is_side_chat() => ("A side chat about this thread".into(), SIDE_HINT),
-            None => (format!("New thread in {project}"), PROMPT_HINT),
-            Some(_) => ("Nothing here yet".into(), PROMPT_HINT),
-        }
-    }
-
     pub(in crate::workspace) fn last_answer(&self) -> Option<&str> {
         self.items.iter().rev().find_map(|i| match i {
             Item::Text(t) if !t.trim().is_empty() => Some(t.as_str()),
@@ -350,12 +336,12 @@ impl Workspace {
                         (Some(q), Some(panel)) => {
                             ws.ask_when_ready(&panel.read(cx).view.clone(), q, window, cx)
                         }
-                        // Opened empty: what you type next is for it.
-                        (None, Some(panel)) => {
+                        // Opened empty: what you type next is for it, once it shows.
+                        (None, Some(panel)) if panel.read(cx).away.is_none() => {
                             let view = panel.read(cx).view.clone();
                             view.update(cx, |v, cx| v.focus_prompt(window, cx));
                         }
-                        (_, None) => {}
+                        _ => {}
                     }
                 }
                 (Ok(_), None) => {}
@@ -437,6 +423,14 @@ impl Workspace {
                 panel
             }
         };
+        // Made after its thread was left (the store write is async): it waits, and shows with its thread.
+        let shown = self
+            .current_thread()
+            .and_then(|v| v.read(cx).thread.as_ref().map(|t| t.id));
+        if shown != Some(panel.read(cx).parent_id) {
+            panel.update(cx, |p, _| p.away = Some(true));
+            return Some(panel);
+        }
         // A closed pane left the dock but stays here, so it goes back in.
         let id = panel.entity_id().into();
         if self.dock.read(cx).panel(id).is_none() {

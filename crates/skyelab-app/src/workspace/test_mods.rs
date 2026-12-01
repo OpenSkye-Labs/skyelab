@@ -65,6 +65,10 @@ mod git_menu_signin_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_signin_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_signin_stale_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_switch_race_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 mod gh_login_text_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod branch_picker_turn_test;
