@@ -122,7 +122,7 @@ fn a_folder_in_the_temp_dir_gets_no_suggestion() {
         "control: suggested when temp isn't blocked"
     );
 
-    let guarded = r.plan(&home, &skyelab_core::temp_roots(), &HashMap::new());
+    let guarded = r.plan(&home, &skyelab_core::temp_roots(None), &HashMap::new());
     assert_eq!(of(&guarded, &alpha).suggested, None);
     assert_eq!(of(&guarded, &alpha).account, None);
 }
@@ -168,6 +168,28 @@ fn a_bound_folder_keeps_its_account_whatever_is_picked() {
     let p = of(&plans, &alpha);
     assert!(p.locked);
     assert_eq!(p.account.as_deref(), Some("other"));
+}
+
+#[test]
+fn a_folder_above_a_bound_folder_gets_no_suggestion_even_when_that_folder_is_not_listed() {
+    let mut r = rig();
+    let code = r.folder("code");
+    let beta = r.folder("code/beta");
+    r.project("p-code", &code, &[A]);
+    let home = outside_home();
+    let open = r.plan(&home, &[], &HashMap::new());
+    assert_eq!(
+        of(&open, &code).suggested.as_deref(),
+        Some("work"),
+        "control: suggested with nothing bound below it"
+    );
+
+    r.config
+        .add_binding(Binding::new(beta, "other".into()))
+        .expect("bind");
+    let plans = r.plan(&home, &[], &HashMap::new());
+    assert_eq!(of(&plans, &code).suggested, None);
+    assert_eq!(of(&plans, &code).account, None);
 }
 
 #[test]

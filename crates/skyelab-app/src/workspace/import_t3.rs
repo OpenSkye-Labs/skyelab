@@ -37,7 +37,7 @@ impl T3Paths {
         Some(Self {
             state: t3::state_dir(&home, t3_home.as_deref()),
             scratch: scratch_dir()?,
-            temp: skyelab_core::temp_roots(),
+            temp: skyelab_core::temp_roots(std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)),
             home,
         })
     }
