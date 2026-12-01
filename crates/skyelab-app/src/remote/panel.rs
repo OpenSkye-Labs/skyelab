@@ -175,6 +175,7 @@ impl Render for RemotePanel {
                             .small()
                             .ghost()
                             .label("Revoke")
+                            .accessibility_label(format!("Revoke: {}", d.name))
                             .on_click(move |_, window, cx| {
                                 crate::workspace::dispatch(Box::new(revoke.clone()), window, cx)
                             }),

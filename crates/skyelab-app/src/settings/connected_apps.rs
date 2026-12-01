@@ -52,6 +52,9 @@ impl Settings {
             .unwrap_or_default();
         for c in &clients {
             let account = account_label(&c.account, &self.config.accounts);
+            // Each row's buttons name its app and account (#157): two apps' Revoke never read alike.
+            let who = format!("{} for {account}", c.name);
+            let revoke = if c.approved { "Revoke" } else { "Deny" };
             let added = format!("Added {}", ui::ago(ui::now_ms(), c.created_ms));
             // Never "connected" before the app's first call (#124).
             let (badge, color, status) = if c.approved {
@@ -65,7 +68,7 @@ impl Settings {
                 .id(SharedString::from(format!("outside-app-{}", c.id)))
                 .test_support()
                 .role(gpui::accesskit::Role::Group)
-                .aria_label(format!("{} for {account}", c.name))
+                .aria_label(who.clone())
                 .aria_description(format!("{badge} · {status}"))
                 .gap_3()
                 .child(widgets::label(
@@ -89,15 +92,17 @@ impl Settings {
                             "Allow",
                             Box::new(AllowOutsideApp { id: c.id.clone() }),
                         )
+                        .accessibility_label(format!("Allow: {who}"))
                         .primary(),
                     )
                 })
                 .child(
                     act(
                         format!("outside-revoke-{}", c.id),
-                        if c.approved { "Revoke" } else { "Deny" },
+                        revoke,
                         Box::new(RevokeOutsideApp { id: c.id.clone() }),
                     )
+                    .accessibility_label(format!("{revoke}: {who}"))
                     .ghost(),
                 );
             rows.push(row.into_any_element());

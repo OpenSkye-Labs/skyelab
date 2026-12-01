@@ -13,7 +13,8 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::h_flex;
 use gpui::{
-    AppContext as _, Context, Entity, IntoElement, Subscription, Task, Window, div, prelude::*, px,
+    AppContext as _, Context, Entity, IntoElement, SharedString, Subscription, Task, Window, div,
+    prelude::*, px,
 };
 
 pub(super) struct RemoteHook {
@@ -423,7 +424,7 @@ impl Workspace {
     pub(super) fn render_remote_status(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
         let remote = self.remote.as_ref()?.remote.read(cx);
         // A device waiting for approval matters more than the sharing details.
-        let (label, dot) = match remote.requests.first() {
+        let (label, dot): (SharedString, _) = match remote.requests.first() {
             Some(r) => (Remote::request_label(r).into(), cx.theme().warning),
             None => (remote.status.label(), remote.status.color(cx.theme())),
         };
@@ -431,7 +432,9 @@ impl Workspace {
             Button::new("status-remote")
                 .ghost()
                 .xsmall()
-                .tooltip("Remote: sharing this machine on your tailnet")
+                // Named by what it shows (#157); the tooltip says where it goes.
+                .accessibility_label(format!("Remote: {label}"))
+                .tooltip("Sharing & access")
                 .child(
                     h_flex()
                         .gap_1p5()

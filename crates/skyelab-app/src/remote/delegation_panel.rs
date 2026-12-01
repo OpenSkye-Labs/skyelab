@@ -163,6 +163,11 @@ fn links(remote: &Remote, theme: &Theme) -> Vec<AnyElement> {
                         "Revoke",
                         Box::new(revoke),
                     )
+                    .accessibility_label(format!(
+                        "Revoke: {} under {}",
+                        short(&l.machine),
+                        l.origin_account
+                    ))
                     .ghost(),
                 )
                 .into_any_element()
