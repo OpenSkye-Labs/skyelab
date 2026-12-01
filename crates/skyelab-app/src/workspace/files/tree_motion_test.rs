@@ -99,3 +99,45 @@ fn reduce_motion_reveals_at_once(cx: &mut TestAppContext) {
     assert!(at < -1000., "REDUCE_NOT_SCROLLED: {at}");
     assert_eq!(frames(cx), 0, "REDUCE_GLIDE: no frames under Reduce Motion");
 }
+
+/// A press on a row during its fade-in opens it on release after the fade: the row keeps its element ids (and with
+/// them GPUI's pending press) when the fade ends.
+#[gpui::test]
+fn a_press_during_the_fade_opens_the_row_on_release(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent};
+    cx.executor().allow_parking();
+    let (_tmp, root) = project();
+    let (o, cx) = open(root, cx);
+    o.tree.update(cx, |t, cx| t.toggle("src", cx));
+    wait_until(cx, "src listed", |cx| paths(&o, cx).len() == 7);
+    cx.run_until_parked();
+    let at = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .find(|s| s.label() == Some("src/main.rs, modified"))
+        .expect("main.rs row")
+        .bounds()
+        .center();
+    let (button, modifiers) = (MouseButton::Left, Modifiers::none());
+    cx.simulate_event(MouseDownEvent {
+        position: at,
+        modifiers,
+        button,
+        click_count: 1,
+        first_mouse: false,
+    });
+    cx.executor().advance_clock(Duration::from_millis(500));
+    o.tree.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    cx.simulate_event(MouseUpEvent {
+        position: at,
+        modifiers,
+        button,
+        click_count: 1,
+    });
+    assert_eq!(
+        *o.opened.borrow(),
+        [std::path::PathBuf::from("src/main.rs")],
+        "BUG: the fade ending between press and release dropped the click"
+    );
+}
