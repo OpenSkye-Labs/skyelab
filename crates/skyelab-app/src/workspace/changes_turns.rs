@@ -3,6 +3,7 @@
 
 use super::changes::ChangesView;
 use super::changes_model::{self, Scope};
+use super::thread_checkpoints::shared_claims;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, Checkbox};
@@ -30,6 +31,26 @@ impl ChangesView {
         let view = self.thread.as_ref()?.upgrade()?;
         let thread = view.read(cx).thread.as_ref()?;
         Some(super::thread_checkpoints::key(thread))
+    }
+
+    /// The followed thread's own edits and store, so a read can keep to what it may claim (#160).
+    pub(super) fn who(&self, cx: &gpui::App) -> Option<shared_claims::Attribution> {
+        let view = self.thread.as_ref()?.upgrade()?;
+        let view = view.read(cx);
+        Some(shared_claims::Attribution {
+            cwd: view.thread.as_ref()?.cwd.clone(),
+            own: super::thread_checkpoints::shared_turns::own_paths(&view.items),
+            store: view.backend.store.clone(),
+        })
+    }
+
+    /// What rewinding is refused over: the thread's checkpoint key and the store.
+    fn rewind_check(&self, cx: &gpui::App) -> Option<(String, super::SharedStore)> {
+        let view = self.thread.as_ref()?.upgrade()?;
+        Some((
+            self.checkpoint_key(cx)?,
+            view.read(cx).backend.store.clone(),
+        ))
     }
 
     pub(super) fn set_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
@@ -95,9 +116,17 @@ impl ChangesView {
         else {
             return;
         };
+        let Some((key, store)) = self.rewind_check(cx) else {
+            return;
+        };
         self.busy = true;
         let dir = self.dir.clone();
-        let task = cx.background_spawn(async move { skyelab_git::plan_rewind(&dir, &to) });
+        let task = cx.background_spawn(async move {
+            if shared_claims::rewind_blocked(&dir, &key, turn, &store) {
+                anyhow::bail!(shared_claims::rewind_refusal(turn));
+            }
+            Ok(skyelab_git::plan_rewind(&dir, &to)?)
+        });
         self._publish = Some(cx.spawn(async move |this, cx| {
             let plan = task.await;
             let _ = this.update(cx, |this, cx| {
@@ -123,14 +152,23 @@ impl ChangesView {
         if self.busy || self.turn_busy(cx) {
             return;
         }
-        let Some(pending) = self.rewind.take() else {
+        let (Some(pending), Some((key, store))) = (self.rewind.take(), self.rewind_check(cx))
+        else {
             return;
         };
         self.busy = true;
         let dir = self.dir.clone();
         let turn = pending.turn;
+        // Asked again right before writing: another thread may have started since the confirm was shown.
         let task = cx.background_spawn(async move {
-            skyelab_git::rewind(&dir, &pending.plan, pending.overwrite_ignored)
+            if shared_claims::rewind_blocked(&dir, &key, turn, &store) {
+                anyhow::bail!(shared_claims::rewind_refusal(turn));
+            }
+            Ok(skyelab_git::rewind(
+                &dir,
+                &pending.plan,
+                pending.overwrite_ignored,
+            )?)
         });
         self._publish = Some(cx.spawn(async move |this, cx| {
             let done = task.await;
@@ -209,6 +247,25 @@ impl ChangesView {
                 .children(rewind)
                 .into_any_element(),
         )
+        .map(|scopes| {
+            let note = self.changes.as_ref().and_then(|c| c.shared_note.clone());
+            let theme = cx.theme();
+            v_flex()
+                .child(scopes)
+                .children(note.map(|n| {
+                    div()
+                        .id("shared-note")
+                        .debug_selector(|| "changes-shared-note".into())
+                        .px_4()
+                        .py_1p5()
+                        .border_b_1()
+                        .border_color(theme.border)
+                        .text_size(ui::META)
+                        .text_color(theme.muted_foreground)
+                        .child(n)
+                }))
+                .into_any_element()
+        })
     }
 
     /// The confirm row for a rewind: every file it touches, and whether ignored ones are overwritten.

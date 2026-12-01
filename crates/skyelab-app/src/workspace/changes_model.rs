@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
+use super::thread_checkpoints::shared_claims::{self, Attribution};
+
 /// Untracked files come from the agent, so what is read of them for display is capped per file and in total.
 const MAX_UNTRACKED_FILE: u64 = 1 << 20;
 const MAX_UNTRACKED_TOTAL: u64 = 16 << 20;
@@ -62,6 +64,8 @@ pub struct Changes {
     /// which of those are new since.
     pub thread_paths: Option<BTreeSet<PathBuf>>,
     pub thread_added: BTreeSet<PathBuf>,
+    /// Another thread worked in the folder: what this read left out of the thread's diff, or may mix in (#160).
+    pub shared_note: Option<String>,
 }
 
 /// What the Changes tab compares: the working tree (against `HEAD` or the worktree base), or a thread's
@@ -84,6 +88,7 @@ pub fn load_scope(
     scope: Scope,
     key: Option<&str>,
     ignore_ws: bool,
+    who: Option<&Attribution>,
 ) -> Result<Changes> {
     let checkpoints = match key {
         Some(key) => skyelab_git::checkpoints(dir, key).unwrap_or_default(),
@@ -96,6 +101,15 @@ pub fn load_scope(
             .map(|c| c.tree.clone())
             .with_context(|| format!("there is no checkpoint for turn {turn} any more"))
     };
+    // What the thread may claim when another thread worked in the folder (`shared_claims`).
+    let claim = match (key, who) {
+        (Some(key), Some(who)) => shared_claims::claim(dir, key, scope, &checkpoints, who),
+        _ => None,
+    };
+    let narrow = |diffs| match &claim {
+        Some(s) => shared_claims::keep(diffs, s),
+        None => (diffs, None),
+    };
     let mut changes = match scope {
         Scope::Working => {
             let mut c = load_with(dir, base, ignore_ws)?;
@@ -107,16 +121,28 @@ pub fn load_scope(
                     .collect();
                 c.thread_paths = Some(changes.into_iter().map(|(p, _)| p).collect());
             }
+            if let (Some(s), Some(paths)) = (&claim, &mut c.thread_paths) {
+                shared_claims::keep_ticks(paths, s);
+                shared_claims::keep_ticks(&mut c.thread_added, s);
+            }
             c
         }
         Scope::SinceStart => {
             let now = skyelab_git::snapshot_tree(dir)?;
             let from = tree_of(0)?;
-            from_diffs(diff_ws(dir, Against::Trees(&from, &now), ignore_ws)?)
+            let (diffs, note) = narrow(diff_ws(dir, Against::Trees(&from, &now), ignore_ws)?);
+            Changes {
+                shared_note: note,
+                ..from_diffs(diffs)
+            }
         }
         Scope::Turn(n) => {
             let (from, to) = (tree_of(n.saturating_sub(1))?, tree_of(n)?);
-            from_diffs(diff_ws(dir, Against::Trees(&from, &to), ignore_ws)?)
+            let (diffs, note) = narrow(diff_ws(dir, Against::Trees(&from, &to), ignore_ws)?);
+            Changes {
+                shared_note: note,
+                ..from_diffs(diffs)
+            }
         }
     };
     changes.checkpoints = checkpoints;

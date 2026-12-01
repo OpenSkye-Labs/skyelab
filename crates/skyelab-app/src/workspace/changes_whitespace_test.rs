@@ -10,7 +10,7 @@ fn whitespace_only_file_stays_listed_when_hidden() {
     let (_tmp, root) = repo(&[("a.rs", b"fn a() {}\n"), ("b.rs", b"fn b() {}\n")]);
     std::fs::write(root.join("a.rs"), "fn a() {}   \n").expect("write");
     std::fs::write(root.join("b.rs"), "fn c() {}\n").expect("write");
-    let c = changes_model::load_scope(&root, None, Scope::Working, None, true).expect("load");
+    let c = changes_model::load_scope(&root, None, Scope::Working, None, true, None).expect("load");
     let paths: Vec<&Path> = c.files.iter().map(|f| f.path.as_path()).collect();
     assert_eq!(
         paths,

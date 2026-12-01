@@ -4,6 +4,8 @@
 
 use skyelab_store::Thread;
 
+#[path = "shared_claims.rs"]
+pub(crate) mod shared_claims;
 #[path = "shared_turns.rs"]
 pub(crate) mod shared_turns;
 use std::path::Path;

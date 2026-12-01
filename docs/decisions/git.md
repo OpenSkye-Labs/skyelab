@@ -65,6 +65,18 @@ dated; newest at the bottom.
   folder (T3 refuses file restore outside an isolated worktree); the confirm lists every file instead. Limit: with a
   prompt queued, the agent starts the next turn before the end checkpoint is taken, so it can include early edits
   of that turn.
+- **Shared turns (2026-12-01, #160):** checkpoints cover the whole repo, so a turn that ran while another thread
+  worked in the same repo (same `repo_root`; another worktree is separate) holds that thread's edits too. Running
+  turns are tracked in memory (`shared_turns`): a start marks every turn running in its repo as shared, and each edit
+  tool call (`handoff::edited_paths`) adds its paths to the other running turns. A shared turn's end writes
+  `refs/skyelab/checkpoints/<key>/shared-<n>`, a commit of the empty tree whose body is a JSON list of the other
+  threads' paths, so it survives a restart and goes with `delete_checkpoints`. Such a turn, its Changes diff and,
+  once another thread worked since the first checkpoint, Since thread start and the default ticks keep to the
+  thread's own edit-tool files. Rewind is refused when another thread's checkpoint (committer time) is at or after
+  the turn's starting checkpoint, or one runs a turn in the repo now; a key this data dir doesn't know counts. T3
+  refuses every file restore outside an isolated worktree. Limits: other processes and background commands aren't
+  seen; command-made changes can't be attributed, so a shared turn counts them without listing them; a clock stepped
+  back can hide a newer checkpoint.
 - **Project scripts live in the store, not the repo (2026-11-23):** an agent can write the repo, and a script runs
   in a terminal, which gets the user's `SSH_AUTH_SOCK` (agents don't). The command is typed into the folder's login
   shell with a leading space; the env is the terminal's for the bound account plus `SKYELAB_PROJECT_ROOT` /

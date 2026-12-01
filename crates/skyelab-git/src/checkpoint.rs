@@ -47,7 +47,7 @@ pub fn capture_checkpoint(dir: &Path, key: &str, turn: u32) -> Result<String> {
 
 /// A commit of `tree` by SkyeLab's fixed identity, never signed, with one paragraph per `message` entry.
 fn commit_tree(root: &Path, tree: &str, message: &[&str]) -> Result<String> {
-    let mut cmd = crate::command(Path::new("git"), &root)?;
+    let mut cmd = crate::command(Path::new("git"), root)?;
     // Fixed identity: a repo without user.name must still checkpoint, and nothing here is the user's commit.
     for (k, v) in [
         ("GIT_AUTHOR_NAME", "SkyeLab"),

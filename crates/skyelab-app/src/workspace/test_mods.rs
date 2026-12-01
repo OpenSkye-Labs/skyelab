@@ -664,3 +664,5 @@ mod side_chat_turn_files_test;
 mod timeline_turn_end_follow_test;
 #[cfg(all(test, unix))]
 mod concurrent_turn_files_test;
+#[cfg(all(test, unix))]
+mod rewind_shared_folder_test;
