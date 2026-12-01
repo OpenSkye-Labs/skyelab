@@ -102,3 +102,6 @@ mod timeline_keys_test;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "pending_dock_test.rs"]
 mod pending_dock_test;
+
+#[path = "answered_row_fit_test.rs"]
+mod answered_row_fit_test;
