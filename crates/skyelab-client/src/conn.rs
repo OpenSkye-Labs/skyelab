@@ -291,7 +291,8 @@ impl Live {
                     if keepalive::gone(now, heard_at, ping_every) {
                         Err(lost("the environment stopped answering"))
                     } else {
-                        self.expire(cx, now);
+                        // The real time: after a pause the tick carries the one it missed.
+                        self.expire(cx, Instant::now());
                         self.write(Message::Ping(Default::default()), ping_every).await
                     }
                 }
