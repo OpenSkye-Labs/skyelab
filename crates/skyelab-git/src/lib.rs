@@ -27,8 +27,8 @@ use std::process::{Command, Output};
 
 pub use branch::{Branches, OnDirty, branches, create_branch, switch_branch};
 pub use checkpoint::{
-    Checkpoint, RewindPlan, capture_checkpoint, checkpoints, delete_checkpoints, plan_rewind,
-    rewind,
+    Checkpoint, RewindPlan, all_checkpoints, capture_checkpoint, checkpoints, delete_checkpoints,
+    mark_shared, plan_rewind, rewind, shared_turns,
 };
 pub use clone::{clone, clone_config_args, init};
 pub use commit::{commit, operation_in_progress, snapshot_tree, tree_changes};

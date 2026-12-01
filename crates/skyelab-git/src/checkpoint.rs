@@ -18,6 +18,8 @@ pub struct Checkpoint {
     pub turn: u32,
     /// The working tree's tree id (as [`snapshot_tree`] records it).
     pub tree: String,
+    /// When it was last taken, in Unix seconds (its commit's committer time).
+    pub time: i64,
 }
 
 /// `key` names one thread; it must be a single ref component (letters, digits, `-`, `_`).
@@ -38,6 +40,13 @@ pub fn capture_checkpoint(dir: &Path, key: &str, turn: u32) -> Result<String> {
     let name = format!("{}{turn}", prefix(key)?);
     let root = repo_root(dir)?;
     let tree = snapshot_tree(&root)?;
+    let commit = commit_tree(&root, &tree, &["skyelab checkpoint"])?;
+    git(&root, &["update-ref", &name, &commit])?;
+    Ok(tree)
+}
+
+/// A commit of `tree` by SkyeLab's fixed identity, never signed, with one paragraph per `message` entry.
+fn commit_tree(root: &Path, tree: &str, message: &[&str]) -> Result<String> {
     let mut cmd = crate::command(Path::new("git"), &root)?;
     // Fixed identity: a repo without user.name must still checkpoint, and nothing here is the user's commit.
     for (k, v) in [
@@ -48,42 +57,108 @@ pub fn capture_checkpoint(dir: &Path, key: &str, turn: u32) -> Result<String> {
     ] {
         cmd.env(k, v);
     }
-    let args = [
-        "-c",
-        "commit.gpgSign=false",
-        "commit-tree",
-        "-m",
-        "skyelab checkpoint",
-        &tree,
-    ];
-    cmd.args(args);
-    let out = crate::finish(&root, &args, skyelab_core::process::output(&mut cmd, None)?)?;
-    let commit = lossy(&out).trim().to_owned();
-    git(&root, &["update-ref", &name, &commit])?;
-    Ok(tree)
+    let mut args = vec!["-c", "commit.gpgSign=false", "commit-tree"];
+    for m in message {
+        args.extend(["-m", m]);
+    }
+    args.push(tree);
+    cmd.args(&args);
+    let out = crate::finish(root, &args, skyelab_core::process::output(&mut cmd, None)?)?;
+    Ok(lossy(&out).trim().to_owned())
 }
 
 /// Thread `key`'s checkpoints, by turn.
 pub fn checkpoints(dir: &Path, key: &str) -> Result<Vec<Checkpoint>> {
     let prefix = prefix(key)?;
+    let mut list: Vec<Checkpoint> = listed(dir, &prefix)?.into_iter().map(|(_, c)| c).collect();
+    list.sort_by_key(|c| c.turn);
+    Ok(list)
+}
+
+/// Every thread's checkpoints in `dir`'s repo, each with its thread key.
+pub fn all_checkpoints(dir: &Path) -> Result<Vec<(String, Checkpoint)>> {
+    listed(dir, &format!("{NAMESPACE}/"))
+}
+
+/// The numbered checkpoint refs under `prefix`, each with the part of its name between `prefix` and the turn.
+fn listed(dir: &Path, prefix: &str) -> Result<Vec<(String, Checkpoint)>> {
     // `%(tree)` is empty for a ref that isn't a commit: such a ref (not ours) is skipped, not fatal.
     let out = git(
         dir,
-        &["for-each-ref", "--format=%(refname) %(tree)", &prefix],
+        &[
+            "for-each-ref",
+            "--format=%(refname) %(tree) %(committerdate:unix)",
+            prefix,
+        ],
     )?;
-    let mut list: Vec<Checkpoint> = lossy(&out)
+    Ok(lossy(&out)
         .lines()
         .filter_map(|line| {
-            let (name, tree) = line.split_once(' ')?;
-            let turn = name.strip_prefix(&prefix)?.parse().ok()?;
-            is_object_id(tree).then(|| Checkpoint {
-                turn,
-                tree: tree.to_owned(),
+            let mut parts = line.split(' ');
+            let (name, tree, time) = (parts.next()?, parts.next()?, parts.next()?);
+            let rest = name.strip_prefix(prefix)?;
+            let (key, turn) = rest.rsplit_once('/').unwrap_or(("", rest));
+            let turn = turn.parse().ok()?;
+            is_object_id(tree).then(|| {
+                (
+                    key.to_owned(),
+                    Checkpoint {
+                        turn,
+                        tree: tree.to_owned(),
+                        time: time.parse().unwrap_or(0),
+                    },
+                )
             })
         })
-        .collect();
-    list.sort_by_key(|c| c.turn);
-    Ok(list)
+        .collect())
+}
+
+/// Records that turn `turn` of thread `key` was shared: another thread worked in the same repo while it ran.
+/// `others` are the repo-relative paths the other threads' edit tools named meanwhile. Kept next to the
+/// checkpoints (`shared-<turn>`), so [`delete_checkpoints`] drops it with them.
+pub fn mark_shared(dir: &Path, key: &str, turn: u32, others: &[String]) -> Result<()> {
+    let name = format!("{}shared-{turn}", prefix(key)?);
+    let root = repo_root(dir)?;
+    let empty = git_input(&root, &["mktree"], b"")?;
+    // JSON on one line: a path may hold a newline.
+    let list = serde_json::to_string(others).map_err(|e| Error::Invalid(e.to_string()))?;
+    let commit = commit_tree(&root, lossy(&empty).trim(), &["skyelab shared turn", &list])?;
+    git(&root, &["update-ref", &name, &commit])?;
+    Ok(())
+}
+
+/// Thread `key`'s shared turns ([`mark_shared`]), each with the paths other threads' edit tools named during it.
+pub fn shared_turns(dir: &Path, key: &str) -> Result<std::collections::BTreeMap<u32, Vec<String>>> {
+    let refs = prefix(key)?;
+    // for-each-ref matches whole name components, so `shared-` is matched here, not by git.
+    let prefix = format!("{refs}shared-");
+    let out = git(
+        dir,
+        &[
+            "for-each-ref",
+            "--format=%(refname) %(contents:body)",
+            &refs,
+        ],
+    )?;
+    Ok(lossy(&out)
+        .lines()
+        .filter_map(|line| {
+            let (name, body) = line.split_once(' ').unwrap_or((line, ""));
+            let turn = name.strip_prefix(&prefix)?.parse().ok()?;
+            // A body that doesn't read lists nothing, but the turn still counts as shared.
+            Some((turn, serde_json::from_str(body.trim()).unwrap_or_default()))
+        })
+        .collect())
+}
+
+fn git_input(root: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+    let mut cmd = crate::command(Path::new("git"), root)?;
+    cmd.args(args);
+    crate::finish(
+        root,
+        args,
+        skyelab_core::process::output(&mut cmd, Some(input))?,
+    )
 }
 
 /// A full hex object id (SHA-1 or SHA-256), so it can't be read as an option or a revision expression.
