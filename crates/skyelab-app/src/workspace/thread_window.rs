@@ -110,6 +110,8 @@ pub(in crate::workspace) struct Motion {
     /// Where the glide left the list (row and offset; rows above changing height don't move it): the list elsewhere
     /// next frame means something moved it.
     pub left: Option<gpui::ListOffset>,
+    /// A reader kept through streamed rows merging into one (`timeline_list::Hold`).
+    pub hold: Option<crate::workspace::timeline_list::Hold>,
 }
 
 impl Timeline {
@@ -193,6 +195,43 @@ impl Lists {
                 t.update(|m| m.keep = Some(keep));
             }
             super::super::timeline_list::splice(&t.list, old.clone(), count);
+        }
+    }
+
+    /// Rows `old` were replaced by `count` rows when `record` was applied.
+    pub(in crate::workspace) fn splice_after(
+        &self,
+        record: &super::super::thread_model::Record,
+        old: std::ops::Range<usize>,
+        count: usize,
+    ) {
+        if super::super::timeline_list::merges_one_run(record) {
+            self.splice_merged(old, count);
+        } else {
+            self.splice(old, count);
+        }
+    }
+
+    /// Rows `old` were replaced by `count` rows that start with the streamed rows' text merged into one row: a
+    /// reader away from the end inside them stays on the same text, wherever the merged row lays out short.
+    fn splice_merged(&self, old: std::ops::Range<usize>, count: usize) {
+        use super::super::timeline_list::{Hold, splice, within};
+        for (_, t) in &self.0 {
+            let m = t.motion.get();
+            let top = t.list.logical_scroll_top();
+            // A wheel the glide hasn't seen yet left the list elsewhere than the glide put it.
+            let away = !t.list.is_following_tail()
+                && (!m.glide.follows_end() || m.left.is_some_and(|left| left != top));
+            let want =
+                (away && old.contains(&top.item_ix)).then(|| within(&t.list, old.start, top));
+            splice(&t.list, old.clone(), count);
+            if let Some(want) = want {
+                t.list.scroll_to(want);
+                t.update(|m| {
+                    m.glide.stop();
+                    m.hold = Some(Hold::new(want));
+                });
+            }
         }
     }
 

@@ -179,3 +179,35 @@ fn a_wheel_up_as_the_turn_ends_keeps_the_readers_place(cx: &mut TestAppContext) 
         "the reader moved from {before} to {after} px"
     );
 }
+
+/// The first streamed row of the running reply.
+fn first_part(side: &Entity<ThreadView>, cx: &mut VisualTestContext) -> usize {
+    side.read_with(cx, |v, _| {
+        v.items
+            .iter()
+            .position(|i| matches!(i, super::thread_model::Item::Live { .. }))
+            .expect("a streamed row")
+    })
+}
+
+/// Acceptance (#165): a reader in a later streamed part (the reply was split while it streamed) lands on the same
+/// text inside the merged row, not at its top.
+#[cfg(unix)]
+#[gpui::test]
+fn a_wheel_up_into_a_later_part_keeps_the_readers_place(cx: &mut TestAppContext) {
+    let (_f, side, cx) = side_chat(cx);
+    let full = stream(&side, 600, 2, cx);
+    wheel(&side, 80., cx);
+    let first = first_part(&side, cx);
+    let reader = side.read_with(cx, |v, _| v.own_list().logical_scroll_top().item_ix);
+    assert!(reader > first, "the reader ({reader}) is in a later part than {first}");
+    let before = px_top(&side, cx);
+    side.update(cx, |v, cx| v.push(&reply(full), cx));
+    end_turn(&side, cx);
+    let (following, pill) = settled(&side, cx);
+    let after = px_top(&side, cx);
+    assert!(
+        (after - before).abs() <= 2. && !following && pill,
+        "the reader moved from {before} to {after} px (following {following}, pill {pill})"
+    );
+}

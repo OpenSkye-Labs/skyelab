@@ -50,6 +50,14 @@ Part of [docs/gpui.md](../gpui.md).
   splice, note the last changed row on screen and its distance from the view's top; before the next layout (a
   `canvas` placed before the list: its prepaint runs first) lay out the rows above it with `layout_as_root`, as the
   list does, and `scroll_to` the offset that keeps it there (`timeline_list::keep_reader`).
+- **A row that lays out short turns GPUI's tail follow back on.** When a layout finds the rows below the anchor too
+  short to fill the view, GPUI moves the anchor up to the end and, seeing the end, follows it again. The final reply
+  that merges a turn's streamed rows lays out short until its background parse lands, so a reader who had scrolled up
+  in that frame was put back at the end and followed (#165). `Lists::splice_merged` maps the reader into the
+  merged row (`timeline_list::within`: a streamed part's offset plus the parts above it) and keeps a
+  `timeline_list::Hold`: each frame the layout clamped, the glide pauses the tail follow and puts the reader back,
+  until a layout keeps them, the user moves the list, or 500 ms pass. GPUI's own fix,
+  `set_item_measurement_readiness`, would need each row's parse state in the list's predicate.
 - **One big wheel turn stops at the end GPUI last measured**: a row added below the overdraw has no height yet, so
   the clamp falls short of it. A test that scrolls "to the end" turns the wheel in steps until the list follows.
 - **A list under a floating overlay** (`floating_stack.rs`, the composer): the overlay is `absolute().bottom_0()` over
