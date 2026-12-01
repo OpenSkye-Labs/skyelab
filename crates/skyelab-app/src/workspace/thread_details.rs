@@ -307,9 +307,13 @@ impl ThreadView {
     /// A plain thread's branch row: the footer's live read, which follows an agent's own `git switch` (#172); the
     /// picker's list loads only when it opens. A new worktree thread's "From <base>" comes from the picker.
     pub(in crate::workspace) fn details_branch_label(&self, picks_base: bool, cx: &App) -> String {
-        match &self.composer.footer.branch {
-            Some(branch) if !picks_base => branch.to_string(),
-            _ => self.branch_picker.read(cx).label(picks_base),
+        let footer = &self.composer.footer;
+        match (&footer.branch, footer.changes) {
+            _ if picks_base => self.branch_picker.read(cx).label(true),
+            (Some(branch), _) => branch.to_string(),
+            // The footer read the repo and found no branch.
+            (None, Some(_)) => "detached HEAD".to_owned(),
+            (None, None) => self.branch_picker.read(cx).label(false),
         }
     }
 

@@ -31,3 +31,20 @@ fn an_agents_branch_switch_reaches_the_details_card(cx: &mut TestAppContext) {
         "STALE_BRANCH_ROW: the footer follows the agent's switch but the card still reads {first:?}"
     );
 }
+
+/// A detached HEAD made outside the app reads as such, not as the branch the picker loaded at open.
+#[gpui::test]
+fn a_detached_head_reaches_the_details_card(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = open_thread(&f, cx);
+    wait_until(cx, "the footer's first branch", |cx| {
+        thread.read_with(cx, |t, _| t.composer.footer.branch.is_some())
+    });
+    git(&f.project, &["switch", "-q", "--detach"]);
+    thread.update(cx, |t, cx| t.refresh_footer(cx));
+    wait_until(cx, "the footer reads no branch", |cx| {
+        thread.read_with(cx, |t, _| t.composer.footer.branch.is_none())
+    });
+    let card = thread.read_with(cx, |t, cx| t.details_branch_label(false, cx));
+    assert_eq!(card, "detached HEAD", "STALE_BRANCH_ROW after a detach");
+}

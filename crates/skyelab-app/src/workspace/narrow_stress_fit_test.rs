@@ -227,10 +227,11 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
             .into_iter()
             .next()
             .map(|(text, _)| text)
+            .unwrap_or_else(|| panic!("NOT_DRAWN: the {title:?} tab drew no title"))
     };
     let (one, two) = (cut("Side chat"), cut("Side chat 2"));
     assert!(
-        [&one, &two].iter().any(|t| t.as_ref().is_some_and(|t| t.contains('…'))),
+        one.contains('…') || two.contains('…'),
         "precondition: the strip cuts a side chat tab ({one:?}, {two:?})"
     );
     assert_ne!(one, two, "SAME_CUT: both side chat tabs draw {one:?}");
