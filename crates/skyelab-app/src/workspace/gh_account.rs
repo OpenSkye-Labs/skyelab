@@ -15,7 +15,10 @@ pub(super) fn account_gh_dir(
     resolves_to(config, dir, account)?;
     let gh_dir = config.github_config_dir(dir)?;
     if !skyelab_git::gh_logged_in(&gh_dir) {
-        bail!("{account} isn't signed in to GitHub. Sign in under Settings, Source control.");
+        bail!(
+            "{} Sign in under Settings, Source control.",
+            skyelab_core::GITHUB_SIGNED_OUT
+        );
     }
     Ok(gh_dir)
 }

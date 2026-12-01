@@ -5,6 +5,7 @@
 //! theme.
 
 mod a11y_disabled;
+pub use a11y_disabled::a11y_disabled;
 mod a11y_hidden;
 mod a11y_scroll;
 pub use a11y_scroll::A11yScrollArea;
