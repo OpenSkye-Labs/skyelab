@@ -345,9 +345,9 @@ impl ItemsView for ThreadView {
     fn find_words(&self, ix: usize) -> Option<(&str, Option<usize>)> {
         self.timeline.find.words(ix)
     }
-    fn first_draw_of_new(&self, ix: usize) -> bool {
+    fn first_draw_of_new(&self, ix: usize, now: std::time::Instant) -> bool {
         self.appeared
-            .is_some_and(|(at, when)| ix >= at && when.elapsed() < ARRIVED)
+            .is_some_and(|(at, when)| ix >= at && now.saturating_duration_since(when) < ARRIVED)
             && self.timeline.drawn.borrow_mut().insert(self.items.key(ix))
     }
     fn tool_live(&self, id: &str) -> bool {

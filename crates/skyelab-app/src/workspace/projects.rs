@@ -397,7 +397,7 @@ impl Workspace {
                 None => {
                     self.threads.insert(0, thread.clone());
                     let id = format!("thread-{}", thread.id).into();
-                    let now = std::time::Instant::now();
+                    let now = cx.background_executor().now();
                     self.sidebar.update(cx, |s, _| s.appeared = Some((id, now)));
                 }
             }

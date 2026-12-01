@@ -99,8 +99,9 @@ pub(super) trait ItemsView: Sized + 'static {
     fn find_words(&self, _ix: usize) -> Option<(&str, Option<usize>)> {
         None
     }
-    /// Whether this is the first draw of row `ix`, which a live record just added: its text fades in then, once.
-    fn first_draw_of_new(&self, _ix: usize) -> bool {
+    /// Whether this is the first draw of row `ix`, which a live record just added: its text fades in then, once. `now` is
+    /// the animation's clock, `cx.background_executor().now()`.
+    fn first_draw_of_new(&self, _ix: usize, _now: std::time::Instant) -> bool {
         false
     }
     /// "Fork from here" on reply row `ix` (local threads with a row only).

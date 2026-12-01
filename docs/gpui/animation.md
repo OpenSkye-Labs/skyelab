@@ -110,7 +110,9 @@ things that switch, get selected or go away change at once.
   (`cx.background_executor().now()`, frozen in `#[gpui::test]` until `advance_clock`), so stamp "appeared" and check
   "still fading" with that same clock, never `Instant::elapsed()`: mixed, a test's row stayed 4 px down at t = 0 until
   real time ended the window between two snapshots on a slow runner (`chat_lane_test`, the timeline's
-  `appear_while`). The sidebar and file tree still use real time.
+  `appear_while`). The sidebar (`appear_since` takes `now`), the file tree and the reply text's first-draw fade
+  (`first_draw_of_new`) do the same. To test it without sleeping, stamp the row while it isn't drawn (a hidden
+  sidebar), advance the clock past the window, then show it: it must draw settled (`sidebar_fade_clock_test`).
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again
