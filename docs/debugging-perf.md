@@ -24,6 +24,9 @@ frames are timed without the overlay's tick), drives the app with `SKYELAB_VERIF
 |---|---|
 | `open` | launch on the long thread, wheel-scroll down through it |
 | `stream` | send `turn`, then the fake agent's `stream` prompt (1,500 deltas, inside a running turn), wait for it |
+| `sidechat` | send `turn`, then `/side stream`: a side chat streams beside the long thread; the main `Timeline` should not render (stderr's `renders/s` lines) |
+| `palette` | open the command palette and type a key at a time: `Workspace` should not render while it is open |
+| `dialogstream` | `stream` in the main thread with the palette open for 8 s of it |
 | `timeline` | send `turn`, then `timeline` (every rich row, a turn-end fold, a plan and a question left waiting); quits through the quit dialog |
 | `search` | type into the sidebar search a key at a time, then clear it |
 | `startup` | launch and quit twice on one HOME (cold, then warm), no thread open |

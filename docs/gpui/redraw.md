@@ -79,12 +79,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   `TimelineView`. It observes `ThreadView`, so anything `ThreadView` notifies (an event, a delta, a fold, find)
   still rebuilds the rows, but a blink (`InputBaseState`'s own notify) doesn't. `scripts/perf.sh idle`: 156 to 21
   frames, 4,902 to 266 timeline rows, 0 rows in the seconds the caret blinks. Tests: `blink_redraw_test.rs`, `side_chat_blink_test.rs`.
-- **Known gap: `CachedWorkspace` defeats the timeline caches in the app.** It is a cached view above everything, so a
-  notify anywhere in the workspace (a side chat's streamed delta, a caret blink) misses its cache, which sets
-  `refreshing` for the whole window: every thread's `TimelineView` rebuilds its rows. Measured live (#144): while only
-  a side chat streams, both timelines render 60 times a second (about 2,600 rows/s), and an idle window rebuilds both
-  on each blink phase. Tests build the workspace without `CachedWorkspace`, so they can't see it; check with
-  `SKYELAB_DEBUG_RENDERS=1` in the app.
+- `CachedWorkspace` once cached the workspace all the time, which defeated these timeline caches (#144). It now
+  caches only while a dialog is drawn; see the `CachedWorkspace` rule below.
 - The list inside `TimelineView` notifies `TimelineView` on a wheel scroll (the view that drew it), not `ThreadView`.
   Whatever reads the scroll position each frame (the minimap's current tick) is drawn by `TimelineView` too.
 - `Window::focus` refreshes the window, and a refreshing window misses every cached view. A redraw test that means
@@ -165,10 +161,16 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   they wait on each window's own glyph atlas and layout, which only that window can build (#14,
   [debugging-launch-frames.md](../debugging-launch-frames.md)). Don't add a font warm-up.
 - A dialog lives in `WindowRoot`'s dialog layer, so every notify inside it (each palette keystroke or hover)
-  re-renders `WindowRoot` and, through it, the window's main view. Its content is therefore a tiny shell that
-  returns the workspace as `AnyView::cached` (`windows.rs`, `CachedWorkspace`): the workspace renders only on its own
-  notify or a window refresh. Check with `SKYELAB_DEBUG_RENDERS=1`: typing in the palette prints `Palette` and no
-  `Workspace`.
+  re-renders `WindowRoot` and, through it, the window's main view. Its content is therefore a tiny shell
+  (`cached_workspace.rs`, `CachedWorkspace`) that returns the workspace as a cached view **only while a dialog is
+  drawn** (`ui::dialog_drawn`, a fading one included), and as a plain view otherwise. Cached all the time, it sat
+  above every frequent notifier in the window: a side chat's streamed delta missed its cache, the miss set
+  `refreshing`, and every thread's `TimelineView` and the cached sidebar rebuilt 60 times a second (#144, measured
+  with `scripts/perf.sh sidechat`: `Timeline` 120 to 60 renders/s, `timeline row` about 1,600 to 115/s, `Sidebar` 60
+  to 0, frame p50 4 to 3 ms). Uncached, a notify renders the workspace's uncached views but reuses the cached ones
+  under it. While a dialog is open nothing changed (`scripts/perf.sh palette` and `dialogstream`). Tests:
+  `side_chat_stream_redraw_test.rs`, `palette_redraw_test.rs` (a fading dialog too). Test windows are built with
+  `workspace_root`, as `windows.rs` builds them: a window without the shell can't show this.
 - To know whether a capped scroll box cuts its content off (the approval diff's "N more lines not shown"), measure in
   `Div::on_children_prepainted` (it hands over the children's laid-out bounds) and keep the count in a
   `window.use_keyed_state` cell. When the count changed, notify the view that rendered it (`window.current_view()`,

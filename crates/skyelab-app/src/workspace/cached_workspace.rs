@@ -1,22 +1,34 @@
-//! The window's workspace view, cached, and kept whole in the accessibility tree.
+use gpui::{AppContext as _, Entity, IntoElement, ParentElement as _, Styled as _, Window, div};
 
-use gpui::{IntoElement, ParentElement as _, Styled as _, Window, div};
-
-/// Root's child: the workspace as a cached view. A dialog in Root (the command palette) re-renders Root on every
-/// keystroke and hover, which would re-render the workspace too; cached, it renders only on its own notify or a
-/// window refresh (docs/gpui/redraw.md). The bool flips every frame while an accessibility client is attached.
+/// Root's child: the workspace, cached only while a dialog is drawn, since a dialog's keystrokes re-render Root. Never
+/// cached otherwise: a miss rebuilds every cached view under it, and anything in the workspace notifying misses it
+/// (docs/gpui/redraw.md). The bool flips every frame while an accessibility client is attached.
 pub(super) struct CachedWorkspace(pub(super) gpui::AnyView, pub(super) bool);
+
+/// A workspace window's root view, as `windows.rs` builds every one (tests too).
+pub(super) fn workspace_root(
+    ws: Entity<super::Workspace>,
+    window: &mut Window,
+    cx: &mut gpui::Context<crate::ui::window_root::WindowRoot>,
+) -> crate::ui::window_root::WindowRoot {
+    let shell = cx.new(|_| CachedWorkspace(ws.into(), false));
+    crate::ui::window_root(shell.into(), window, cx)
+}
 
 /// The largest f32 below 1: times any 8-bit channel it still rounds to that channel.
 const NEXT_BELOW_ONE: f32 = 1.0 - f32::EPSILON / 2.0;
 
 impl gpui::Render for CachedWorkspace {
-    fn render(&mut self, window: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        let workspace = crate::ui::cached_view(
-            self.0.clone(),
-            gpui::StyleRefinement::default().size_full(),
-            window,
-        );
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let workspace = if crate::ui::dialog_drawn(window, cx) {
+            crate::ui::cached_view(
+                self.0.clone(),
+                gpui::StyleRefinement::default().size_full(),
+                window,
+            )
+        } else {
+            self.0.clone().into_any_element()
+        };
         if !window.is_a11y_active() {
             return workspace;
         }

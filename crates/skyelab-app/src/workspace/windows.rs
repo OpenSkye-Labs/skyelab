@@ -3,7 +3,7 @@
 //! The registry here also owns the views, so an agent keeps running when its window closes (macOS keeps the app
 //! running without windows), and it hands the app-wide call queues (sharing, orchestration) to one window at a time.
 
-use super::cached_workspace::CachedWorkspace;
+use super::cached_workspace::workspace_root;
 use super::orchestrate::OrchCall;
 use super::thread::ThreadView;
 use super::{SharedStore, Workspace};
@@ -221,8 +221,7 @@ pub(super) fn open_with(
         let focus = view.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         made = Some(view.clone());
-        let shell = cx.new(|_| CachedWorkspace(view.into(), false));
-        cx.new(|cx| crate::ui::window_root(shell.into(), window, cx))
+        cx.new(|cx| workspace_root(view, window, cx))
     });
     cx.default_global::<Windows>().opening_hidden = false;
     opened?;

@@ -144,6 +144,11 @@ pub fn has_active_dialog(window: &mut Window, cx: &mut App) -> bool {
     DialogLayer::of(window, cx).is_some_and(|layer| layer.read(cx).is_open())
 }
 
+/// Whether `window` draws a dialog, one fading out included: the root redraws on its every frame until it is gone.
+pub fn dialog_drawn(window: &Window, cx: &App) -> bool {
+    DialogLayer::of(window, cx).is_some_and(|layer| layer.read(cx).is_drawn())
+}
+
 /// Tests: how the top dialog enters and leaves (from its last drawn build), `None` with no dialog open.
 #[cfg(any(test, feature = "test-support"))]
 pub fn top_dialog_entrance(window: &Window, cx: &App) -> Option<DialogEntrance> {
