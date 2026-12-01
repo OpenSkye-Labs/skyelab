@@ -27,4 +27,9 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   `folder, expanded` / `folder, collapsed` (`ui::tree_item`) gets AXDisclosing (setting it presses the row), a file row
   none; an element whose `accessibility_id` starts with `ui::MENU_ID_PREFIX` lists AXShowMenu and gets a right press
   at its centre (with the right button number: AppKit's made-up mouse events say button 0, which GPUI reads as left).
-  agent-desktop still lists Expand/Collapse on every tree item by role; on a file row they now fail undelivered.
+  agent-desktop still lists Expand/Collapse on every tree item; on a file row they do nothing. Checked live (round 7,
+  with an AXUIElement probe): a file row's AXActionNames are only AXShowMenu, AXPick and AXPress, and its attribute
+  names have no AXDisclosing (a folder's do). `AXUIElementIsAttributeSettable(AXDisclosing)` still says yes on a file
+  row, because AppKit answers it from the class-wide setter; an `accessibilityIsAttributeSettable:` override on
+  AccessKit's class didn't change that answer, so it wasn't kept. So the Expand/Collapse that agent-desktop shows
+  come from the row's role (AXOutlineRow) or that settable answer, not from an action we list.
