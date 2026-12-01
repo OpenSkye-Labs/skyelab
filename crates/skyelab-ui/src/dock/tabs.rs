@@ -63,7 +63,12 @@ impl Tabs {
         let closable = group.is_closable();
         let panel = group.active_panel().cloned();
         let focus = group.active_panel().map(|p| p.focus_handle(cx));
-        let zoom_label = if zoomed { "Zoom Out" } else { "Zoom In" };
+        // It fills the window with the panel; "Zoom In" also names a browser tab's page zoom (#157).
+        let zoom_label = if zoomed {
+            "Restore Panel"
+        } else {
+            "Maximize Panel"
+        };
         let zoom = match (zoomed, toolbar_zoom) {
             (true, _) => Some(("zoom-out", SkyeIcon::Collapse)),
             (false, true) => Some(("zoom-in", SkyeIcon::Expand)),

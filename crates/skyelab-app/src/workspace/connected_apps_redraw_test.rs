@@ -21,9 +21,11 @@ fn row_state(id: &str, cx: &mut VisualTestContext) -> (Option<String>, Vec<Strin
         .iter()
         .find(|s| s.path().last() == Some(&row.clone().into()))
         .and_then(|s| s.description().map(str::to_owned));
+    // The pill's own node: the row's description is a Label node too (#157).
+    let pill = format!("outside-app-state-{id}");
     let pills = snaps
         .iter()
-        .filter(|s| s.role() == Some(Role::Label) && s.path().iter().any(|p| *p == row.clone().into()))
+        .filter(|s| s.role() == Some(Role::Label) && s.path().last() == Some(&pill.clone().into()))
         .filter_map(|s| s.label().map(str::to_owned))
         .collect();
     (desc, pills)

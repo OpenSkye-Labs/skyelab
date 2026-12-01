@@ -127,6 +127,7 @@ impl Render for MachinesPage {
                     .small()
                     .ghost()
                     .label(label)
+                    .accessibility_label(format!("{label}: {}", m.label))
             };
             let switch_to = |target: Option<String>| {
                 move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut gpui::App| {
@@ -216,6 +217,7 @@ impl Render for MachinesPage {
                                 Button::new("machines-connect-typed")
                                     .primary()
                                     .label("Connect")
+                                    .accessibility_label("Connect to typed hostname")
                                     .on_click(|_, window, cx| {
                                         crate::workspace::dispatch(Box::new(ConnectTyped), window, cx)
                                     }),

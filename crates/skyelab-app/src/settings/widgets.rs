@@ -5,6 +5,7 @@
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Button, Tooltip};
 use crate::ui::{h_flex, v_flex};
 use gpui::{AnyElement, App, ClipboardItem, SharedString, div, prelude::*};
@@ -30,13 +31,20 @@ pub(crate) fn heading(title: &str, about: &str, cx: &App) -> gpui::Div {
                 .child(title.to_string()),
         )
         .when(!about.is_empty(), |d| {
-            d.child(
-                div()
-                    .text_size(DESC)
-                    .text_color(theme.muted_foreground)
-                    .child(about.to_string()),
-            )
+            d.child(about_text(title, about, theme.muted_foreground))
         })
+}
+
+/// A description as a named text node, so a screen reader reads it (Privacy's consent text, #157).
+fn about_text(title: &str, about: &str, color: gpui::Hsla) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("about:{title}")))
+        .role(gpui::accesskit::Role::Label)
+        .aria_label(about.to_string())
+        .text_size(DESC)
+        .text_color(color)
+        .child(about.to_string())
+        .test_support()
 }
 
 /// A settings section: its heading, then its rows in one rounded card.
@@ -91,12 +99,7 @@ pub(super) fn label(title: &str, about: &str, cx: &App) -> gpui::Div {
                 .child(title.to_string()),
         )
         .when(!about.is_empty(), |d| {
-            d.child(
-                div()
-                    .text_size(DESC)
-                    .text_color(cx.theme().muted_foreground)
-                    .child(about.to_string()),
-            )
+            d.child(about_text(title, about, cx.theme().muted_foreground))
         })
 }
 

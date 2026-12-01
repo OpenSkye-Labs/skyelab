@@ -78,18 +78,20 @@ impl Settings {
     pub(super) fn field_choice(
         &self,
         id: &'static str,
+        name: &'static str,
         f: ThreadField,
         options: Vec<(Option<String>, String)>,
         cx: &Context<Self>,
     ) -> AnyElement {
         let pick: Pick = Rc::new(move |this, v, cx| this.set_shown_field(f, v, cx));
-        self.field_choice_with(id, f, options, pick, cx)
+        self.field_choice_with(id, name, f, options, pick, cx)
     }
 
     /// [`Self::field_choice`] with its own `pick` (a menu entry that saves nothing).
     pub(super) fn field_choice_with(
         &self,
         id: &'static str,
+        name: &'static str,
         f: ThreadField,
         options: Vec<(Option<String>, String)>,
         pick: Pick,
@@ -110,7 +112,7 @@ impl Settings {
                 .filter(|v| v.is_some() || options.iter().any(|(o, _)| o.is_none()))
                 .unwrap_or_else(|| options.first().and_then(|(o, _)| o.clone()));
             let label = label_of(&current);
-            return self.dropdown(id, label, current, options, pick, cx);
+            return self.dropdown(id, (name, label), current, options, pick, cx);
         }
         let inherit = (None, format!("Inherit: {}", label_of(app.field(f))));
         let current = self.shown_field(f, cx);
@@ -121,7 +123,7 @@ impl Settings {
         let options = std::iter::once(inherit)
             .chain(options.into_iter().filter(|(v, _)| v.is_some()))
             .collect();
-        self.dropdown(id, label, current, options, pick, cx)
+        self.dropdown(id, (name, label), current, options, pick, cx)
     }
 
     /// "New threads start in a worktree": a switch app-wide, Inherit / On / Off for a project.
@@ -155,14 +157,16 @@ impl Settings {
             let dir = dir.clone();
             this.set_threads(move |t| t.set_project_worktree(&dir, on), cx)
         });
-        self.dropdown("threads-worktree", label, current, options, pick, cx)
+        let shown = ("New threads start in a worktree", label);
+        self.dropdown("threads-worktree", shown, current, options, pick, cx)
     }
 
-    /// A dropdown of `options` (value, label), `current` checked.
+    /// A dropdown of `options` (value, label), `current` checked. The pair is the setting's name and the value the
+    /// button shows; the button is named "<name>: <value>" so it reads as the setting it changes (#157).
     pub(super) fn dropdown(
         &self,
         id: &'static str,
-        label: String,
+        (name, label): (&'static str, String),
         current: Option<String>,
         options: Vec<(Option<String>, String)>,
         pick: Pick,
@@ -172,6 +176,7 @@ impl Settings {
         Button::new(id)
             .outline()
             .small()
+            .accessibility_label(format!("{name}: {label}"))
             .label(SharedString::from(label))
             .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, _| {
