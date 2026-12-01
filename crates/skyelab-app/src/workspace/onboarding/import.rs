@@ -90,11 +90,18 @@ impl Onboarding {
             .collect();
         let projects = self.projects.clone();
         let (home, temp) = (self.home.clone(), self.temp.clone());
+        let bound: Vec<PathBuf> = self
+            .config
+            .bindings
+            .iter()
+            .map(|b| b.path.clone())
+            .collect();
         let task = cx.background_spawn(async move {
             let t3 = crate::workspace::import_t3::T3Paths::here()
                 .is_some_and(|p| p.state.join("statev2.sqlite").is_file());
             let found = scan(accounts, projects);
-            let paths: Vec<PathBuf> = found.iter().map(|c| c.path.clone()).collect();
+            // Bound folders count as listed, so a folder above a SkyeLab project is never suggested.
+            let paths: Vec<PathBuf> = found.iter().map(|c| c.path.clone()).chain(bound).collect();
             let guard = home.map(|h| skyelab_core::SuggestionGuard::new(&h, &paths, &temp));
             let found: Vec<(Candidate, bool)> = found
                 .into_iter()

@@ -39,8 +39,9 @@ on this machine), or with **Import from T3 Code…** in the palette.
   threads in T3, and the row says how many ("Suggested: 143 of 145 threads ran under it"). When no account matches,
   or two tie, the row says **No suggestion; pick an account**, the picker says **Choose account** and **Import** stays off until you pick one or untick
   the row. Nothing falls back to a default account. A folder already bound keeps its binding (shown with a lock).
-  No account is ever suggested for a temp folder (the system temp folder, `/tmp`, `/var/folders` and anything in
-  them), your home folder or one above it, a disk or volume root, or a folder that holds another listed project,
+  No account is ever suggested for a temp folder (the system temp folder, `/tmp`, `/var/folders`, `/dev/shm`, `$XDG_RUNTIME_DIR`
+  and anything in them), `/opt` or `/srv` or anything in them, your home folder or one above it, another user's home,
+  a disk, volume or mount root, or a folder that holds another listed project or a folder already bound in SkyeLab,
   since binding it would run every unbound folder under it on one account. An instance whose config folder T3 sets through its environment matches no account.
   Nothing is bound until you press **Import**; a folder whose binding changed on disk since the preview is left out,
   and the result says why.

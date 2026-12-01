@@ -78,27 +78,54 @@ impl AccountsConfig {
     }
 }
 
-/// Folders an import must never suggest an account for: inside a temp root, home or above it, a filesystem or volume
-/// root, or above another listed folder. One bound there would run every unbound folder under it on that account.
-/// Paths are resolved once here, so checking many folders reads the disk once per folder.
+/// Folders an import must never suggest an account for: inside a temp root or a system folder, home or above it,
+/// another user's home, a filesystem, volume or mount root, or above another listed folder. One bound there would run
+/// every unbound folder under it on that account. Paths are resolved once here, so checking many folders reads the
+/// disk once per folder.
 pub struct SuggestionGuard {
     home: Option<PathBuf>,
     listed: Vec<PathBuf>,
+    /// Temp roots and [`SYSTEM_ROOTS`], resolved: nothing inside one gets a suggestion.
     temp: Vec<PathBuf>,
+    /// Where every user's home sits, resolved; any folder in one but outside `home` is someone else's.
+    homes: Vec<PathBuf>,
+    /// Linux mount points from `/proc/self/mountinfo`; empty elsewhere.
+    mounts: Vec<PathBuf>,
 }
 
-// shortcut: fixed lists miss custom mount points; read the mount table if one shows up.
 const MOUNT_PARENTS: [&str; 4] = ["/Volumes", "/mnt", "/media", "/run/media"];
 /// Per-user mount folders: a volume is `<this>/<user>/<volume>`.
 const USER_MOUNT_PARENTS: [&str; 2] = ["/media", "/run/media"];
+/// Shared system folders, blocked with everything inside them.
+const SYSTEM_ROOTS: [&str; 3] = ["/opt", "/srv", "/dev/shm"];
+const HOME_PARENTS: [&str; 2] = ["/Users", "/home"];
 
 impl SuggestionGuard {
-    /// `listed` are every folder the import shows; `temp` is [`temp_roots`] (tests pass their own).
+    /// `listed` are every folder the import shows plus every folder already bound, so no folder above a SkyeLab
+    /// project gets a suggestion; `temp` is [`temp_roots`] (tests pass their own).
     pub fn new(home: &Path, listed: &[PathBuf], temp: &[PathBuf]) -> Self {
+        let mounts = if cfg!(target_os = "linux") {
+            std::fs::read_to_string("/proc/self/mountinfo")
+                .map(|s| mount_points(&s))
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         Self {
             home: canonical(home),
             listed: listed.iter().filter_map(|p| resolve_listed(p)).collect(),
-            temp: temp.iter().filter_map(|p| canonical(p)).collect(),
+            temp: temp
+                .iter()
+                .map(PathBuf::as_path)
+                .chain(SYSTEM_ROOTS.map(Path::new))
+                .filter_map(canonical)
+                .collect(),
+            homes: HOME_PARENTS
+                .map(Path::new)
+                .into_iter()
+                .filter_map(canonical)
+                .collect(),
+            mounts,
         }
     }
 
@@ -114,12 +141,43 @@ impl SuggestionGuard {
             || f.parent().is_some_and(|p| mounts.contains(&p))
             || f.parent()
                 .and_then(Path::parent)
-                .is_some_and(|p| USER_MOUNT_PARENTS.map(Path::new).contains(&p));
+                .is_some_and(|p| USER_MOUNT_PARENTS.map(Path::new).contains(&p))
+            || self.mounts.contains(&f);
+        let own = self.home.as_ref().is_some_and(|h| f.starts_with(h));
         volume
             || self.home.as_ref().is_none_or(|h| h.starts_with(&f))
             || self.temp.iter().any(|t| f.starts_with(t))
+            || (!own && self.homes.iter().any(|h| f.starts_with(h)))
             || self.listed.iter().any(|l| *l != f && l.starts_with(&f))
     }
+}
+
+/// The mount point (fifth field) of each `/proc/self/mountinfo` line, with its octal escapes (`\040` for a space)
+/// decoded.
+fn mount_points(info: &str) -> Vec<PathBuf> {
+    info.lines()
+        .filter_map(|l| l.split(' ').nth(4))
+        .map(|m| {
+            let (b, mut out) = (m.as_bytes(), Vec::with_capacity(m.len()));
+            let mut i = 0;
+            while i < b.len() {
+                let oct = b
+                    .get(i + 1..i + 4)
+                    .and_then(|d| std::str::from_utf8(d).ok());
+                match oct.and_then(|d| u8::from_str_radix(d, 8).ok()) {
+                    Some(c) if b[i] == b'\\' => {
+                        out.push(c);
+                        i += 4;
+                    }
+                    _ => {
+                        out.push(b[i]);
+                        i += 1;
+                    }
+                }
+            }
+            PathBuf::from(String::from_utf8_lossy(&out).into_owned())
+        })
+        .collect()
 }
 
 /// A listed folder as resolved; a broken link keeps its name under its resolved parent, so it still counts as a child.
@@ -127,10 +185,11 @@ fn resolve_listed(p: &Path) -> Option<PathBuf> {
     canonical(p).or_else(|| Some(canonical(p.parent()?)?.join(p.file_name()?)))
 }
 
-/// The OS temp dir and, on Unix, the system temp folders; [`SuggestionGuard`] resolves each (`/tmp` →
-/// `/private/tmp` on macOS).
-pub fn temp_roots() -> Vec<PathBuf> {
+/// The OS temp dir, `xdg_runtime` (the caller's `$XDG_RUNTIME_DIR`, when set) and, on Unix, the system temp folders;
+/// [`SuggestionGuard`] resolves each (`/tmp` → `/private/tmp` on macOS).
+pub fn temp_roots(xdg_runtime: Option<PathBuf>) -> Vec<PathBuf> {
     let mut roots = vec![std::env::temp_dir()];
+    roots.extend(xdg_runtime);
     if cfg!(unix) {
         roots.extend(
             [

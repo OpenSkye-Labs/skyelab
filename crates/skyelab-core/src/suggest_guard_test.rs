@@ -1,7 +1,7 @@
 //! Which folders an import may never suggest an account for: temp and system folders, home, roots, and any
 //! folder above another listed folder or above home.
 
-use super::{SuggestionGuard, temp_roots};
+use super::{SuggestionGuard, mount_points, temp_roots};
 use std::path::{Path, PathBuf};
 
 /// A home that doesn't exist and sits outside every temp root, so only the rule under test can block a folder.
@@ -16,7 +16,7 @@ fn home() -> PathBuf {
 }
 
 fn blocked(folder: &Path, listed: &[PathBuf]) -> bool {
-    SuggestionGuard::new(&home(), listed, &temp_roots()).blocks(folder)
+    SuggestionGuard::new(&home(), listed, &temp_roots(None)).blocks(folder)
 }
 
 #[test]
@@ -94,4 +94,78 @@ fn a_folder_above_another_listed_folder_is_blocked() {
         !blocked(&sibling, &[sibling.clone(), child]),
         "a shared name prefix is not an ancestor"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn opt_srv_and_dev_shm_and_everything_inside_them_are_blocked() {
+    for f in [
+        "/opt",
+        "/opt/tool",
+        "/srv",
+        "/srv/site/app",
+        "/dev/shm",
+        "/dev/shm/x",
+    ] {
+        assert!(blocked(Path::new(f), &[]), "{f} must get no suggestion");
+    }
+    assert!(
+        !blocked(Path::new("/optional/code"), &[]),
+        "a shared name prefix is not inside /opt"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn another_users_home_is_blocked_but_your_own_is_not() {
+    for f in [
+        "/Users",
+        "/Users/other",
+        "/Users/other/code",
+        "/home",
+        "/home/other/code",
+    ] {
+        assert!(blocked(Path::new(f), &[]), "{f} must get no suggestion");
+    }
+    // The same rule with home itself under /home: only that user's folders may be suggested.
+    let guard = SuggestionGuard::new(Path::new("/home/me"), &[], &[]);
+    assert!(!guard.blocks(Path::new("/home/me/code/alpha")));
+    assert!(guard.blocks(Path::new("/home/someone/code/alpha")));
+    assert!(
+        guard.blocks(Path::new("/home/me-too/code")),
+        "a shared name prefix is another home"
+    );
+}
+
+#[test]
+fn the_xdg_runtime_dir_passed_in_and_everything_inside_it_is_blocked() {
+    let runtime = home().parent().expect("parent").join("run-user-1000");
+    let roots = temp_roots(Some(runtime.clone()));
+    assert!(roots.contains(&runtime));
+    let guard = SuggestionGuard::new(&home(), &[], &roots);
+    assert!(guard.blocks(&runtime));
+    assert!(guard.blocks(&runtime.join("app").join("x")));
+    let without = SuggestionGuard::new(&home(), &[], &temp_roots(None));
+    assert!(
+        !without.blocks(&runtime.join("app")),
+        "control: only the passed-in dir blocks it"
+    );
+}
+
+#[test]
+fn mountinfo_lines_give_their_mount_points_decoded() {
+    let info = "22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n\
+                40 22 8:3 / /data/My\\040Disk rw - ext4 /dev/sdb1 rw\n\
+                41 22 0:5 / /srv/back\\134slash rw - tmpfs tmpfs rw\n";
+    assert_eq!(
+        mount_points(info),
+        ["/", "/data/My Disk", "/srv/back\\slash"].map(std::path::PathBuf::from)
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_mount_point_from_the_mount_table_is_blocked() {
+    // /proc is always mounted on Linux and no other rule blocks it.
+    assert!(blocked(Path::new("/proc"), &[]));
 }
