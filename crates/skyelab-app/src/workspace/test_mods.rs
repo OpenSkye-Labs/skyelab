@@ -638,3 +638,7 @@ mod whole_reply_then_result_test;
 mod floating_minimap_test;
 #[cfg(all(test, unix))]
 mod floating_page_test;
+#[cfg(all(test, unix))]
+mod side_chat_turn_files_test;
+#[cfg(all(test, unix))]
+mod timeline_turn_end_follow_test;
