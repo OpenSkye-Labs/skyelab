@@ -209,6 +209,12 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
     assert_fits(cx, "thread details card", "Status bar");
 
     // #174: two side chats beside Files and Changes. Tabs whose titles differ only at the end draw apart when cut.
+    // At 900 the panel floats at its own width (#173) instead of being squeezed, so narrow it as a drag would.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.dock.update(cx, |dock, cx| {
+            dock.set_dock_size(DockPlacement::Right, px(280.), window, cx)
+        })
+    });
     for n in 1..=2 {
         thread.update(cx, |_, cx| {
             cx.emit(super::thread::ThreadViewEvent::Side(super::side_chat::SideAsk::New(None)))
