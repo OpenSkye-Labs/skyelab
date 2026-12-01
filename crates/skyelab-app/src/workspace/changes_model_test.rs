@@ -26,10 +26,15 @@ pub(super) fn git(dir: &Path, args: &[&str]) {
 
 /// A canonical temp dir holding `repo/`: a repo on `main` with one commit.
 pub(super) fn repo(files: &[(&str, &[u8])]) -> (tempfile::TempDir, PathBuf) {
+    repo_named("repo", files)
+}
+
+/// [`repo`] in a folder named `name`.
+pub(super) fn repo_named(name: &str, files: &[(&str, &[u8])]) -> (tempfile::TempDir, PathBuf) {
     let tmp = tempfile::tempdir().expect("tempdir");
     let root = std::fs::canonicalize(tmp.path())
         .expect("canonicalize")
-        .join("repo");
+        .join(name);
     std::fs::create_dir(&root).expect("mkdir");
     git(&root, &["init", "-q", "-b", "main"]);
     for (name, body) in files {

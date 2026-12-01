@@ -250,6 +250,10 @@ impl Render for SurfacesPanel {
         });
         v_flex()
             .id("surfaces")
+            // The keys rest here (its letters open a surface): a named group, so a screen reader says where (#185).
+            .test_support()
+            .role(gpui::accesskit::Role::Group)
+            .aria_label("Open a surface")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .size_full()

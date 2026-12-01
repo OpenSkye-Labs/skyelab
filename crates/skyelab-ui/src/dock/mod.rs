@@ -8,6 +8,7 @@ mod handle;
 mod overlay;
 mod resize;
 mod skin;
+mod tab;
 mod tabs;
 mod wheel;
 
@@ -244,6 +245,8 @@ fn zoom_control(group: &TabGroupContext, cx: &App) -> Option<PanelControl> {
 }
 #[cfg(test)]
 mod dock_tab_active_visible_test;
+#[cfg(test)]
+mod dock_tab_edge_cue_test;
 #[cfg(test)]
 mod dock_tab_fade_a11y_test;
 #[cfg(test)]

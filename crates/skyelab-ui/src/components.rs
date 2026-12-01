@@ -15,12 +15,13 @@ const CHIP_LABEL_MAX: f32 = 160.;
 
 /// The account identity, SkyeLab's one addition to T3's language: a dot in the account's own color, its label, and its
 /// provider. Inline (like T3's context chip) in dense rows; a tinted chip (like T3's badge) where it labels a surface.
-#[derive(IntoElement)]
+#[derive(IntoElement, Clone)]
 pub struct AccountBadge {
     /// `None`: the folder is unbound, shown in the warning color.
     account: Option<(SharedString, SharedString)>,
     provider: Option<Provider>,
     chip: bool,
+    dot_only: bool,
 }
 
 impl AccountBadge {
@@ -29,6 +30,7 @@ impl AccountBadge {
             account: Some((id.into(), label.into())),
             provider: None,
             chip: false,
+            dot_only: false,
         }
     }
 
@@ -41,6 +43,7 @@ impl AccountBadge {
             account: None,
             provider: None,
             chip: false,
+            dot_only: false,
         }
     }
 
@@ -60,6 +63,24 @@ impl AccountBadge {
             || SharedString::from("No account"),
             |(_, label)| label.clone(),
         )
+    }
+
+    /// Its short form (#184): the account's colored dot alone, where its name can't keep
+    /// [`super::shown_text::MIN_SHOWN`] letters. The caller keeps the whole name in a tooltip and the accessible name.
+    pub fn dot_only(mut self, on: bool) -> Self {
+        self.dot_only = on;
+        self
+    }
+
+    /// The narrowest readable form, to measure: the name's first [`super::shown_text::MIN_SHOWN`] letters and "…",
+    /// without the provider (it gives way first).
+    pub fn readable(&self) -> Self {
+        let mut short = self.clone();
+        if let Some((_, label)) = &mut short.account {
+            *label = super::shown_text::readable_prefix(label).into();
+        }
+        short.provider = None;
+        short
     }
 
     /// A tinted 20 px chip instead of inline text.
@@ -82,27 +103,33 @@ impl RenderOnce for AccountBadge {
             .gap_1p5()
             .text_size(META)
             .child(StatusDot::new(color))
-            .child(
-                div()
-                    .min_w_0()
-                    // A chip's name is capped at `CHIP_LABEL_MAX` (longer ones truncate), so a wrapper that won't
-                    // shrink (the thread header, #69) still has a bounded width.
-                    .when(self.chip, |d| d.max_w(px(CHIP_LABEL_MAX)))
-                    .truncate()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(theme.foreground)
-                    .child(label.clone()),
-            )
+            .when(!self.dot_only, |row| {
+                row.child(
+                    // Recorded under `account-name:<label>`, so tests read the name as drawn (cut included).
+                    super::shown_text::label(format!("account-name:{label}"), label.clone())
+                        .min_w_0()
+                        // A chip's name is capped at `CHIP_LABEL_MAX` (longer ones truncate), so a wrapper that won't
+                        // shrink (the thread header, #69) still has a bounded width.
+                        .when(self.chip, |d| d.max_w(px(CHIP_LABEL_MAX)))
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.foreground),
+                )
+            })
             // Said once: "Claude Work" needs no "Claude" after it (#68). Squeezed, the provider truncates before the
             // account's name: the name says which binding runs here.
-            .children(self.provider.filter(|p| !p.named_in(&label)).map(|p| {
-                div()
-                    .min_w_0()
-                    .flex_shrink(100.)
-                    .truncate()
-                    .text_color(theme.muted_foreground)
-                    .child(p.label())
-            }))
+            .children(
+                self.provider
+                    .filter(|p| !self.dot_only && !p.named_in(&label))
+                    .map(|p| {
+                        div()
+                            .min_w_0()
+                            .flex_shrink(100.)
+                            .truncate()
+                            .text_color(theme.muted_foreground)
+                            .child(p.label())
+                    }),
+            )
             // A chip truncates its name rather than overflow its row (a narrow panel's "Pushes as"); where the
             // account must stay whole (the thread header, the status bar) its wrapper doesn't shrink (#69).
             .when(self.chip, |this| {

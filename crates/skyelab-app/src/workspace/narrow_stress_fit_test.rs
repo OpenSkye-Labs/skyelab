@@ -6,7 +6,9 @@
 //! - every observed node (`.test_support()`: kit controls, labelled nodes) lies inside its nearest observed
 //!   ancestor and inside the window;
 //! - no named node is squeezed under 4 px wide;
-//! - every `shown_text` label draws its text no wider than its own box, and that box is inside the window.
+//! - every `shown_text` label draws its text no wider than its own box, and that box is inside the window;
+//! - no `shown_text` label (the account badge's name among them) is cut to a stub: fewer than `MIN_SHOWN` letters
+//!   ("● …", "…tics", #184). A label that can't keep them shows its short form.
 
 use super::changes_model_test::git;
 use super::changes_names_fit_test::shown_fitting;
@@ -27,6 +29,10 @@ const STORE_ERROR: &str = "could not write the thread store: disk I/O error whil
                            the conversation, so the next send retries it";
 const DEEP_FILE: &str = "src/an-unusually-long-folder-name/another-long-folder-name/\
                          a_file_with_a_very_long_name_indeed_for_this_test.rs";
+
+/// Labels the stub rule (#184) doesn't hold yet, with the issue that fixes them: dock tab titles get their floor from
+/// #188. Drop an entry once its fix lands; the rule then holds for it too.
+const STUB_GAPS: &[(&str, u32)] = &[("side-chat-tab ", 188)];
 
 fn slack() -> Pixels {
     px(0.5)
@@ -95,7 +101,8 @@ fn escapes(cx: &mut VisualTestContext) -> (Vec<String>, Vec<String>) {
         let Some(own) = cx.debug_bounds(Box::leak(key.clone().into_boxed_str())) else {
             continue;
         };
-        if own.size.width <= px(0.) {
+        // A label hidden on purpose (a folder head that wrapped out of its one-line box, #184) shows nothing.
+        if own.size.width <= px(0.) || shown_text::shown(&key).is_empty() {
             continue;
         }
         if outside(own, window) {
@@ -103,6 +110,12 @@ fn escapes(cx: &mut VisualTestContext) -> (Vec<String>, Vec<String>) {
         }
         // Panics with OVERFLOWS when the drawn text is wider than the label's box.
         shown_fitting(cx, &key);
+        for (text, _) in shown_text::shown(&key) {
+            let pending = STUB_GAPS.iter().any(|(prefix, _)| key.starts_with(prefix));
+            if crate::ui::shown_text::is_stub(&text) && !pending {
+                found.push(format!("STUB: label {key} drew {text:?}"));
+            }
+        }
         drawn.push(key);
     }
     (found, drawn)

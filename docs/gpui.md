@@ -77,7 +77,8 @@ GPUI Kit (gpui-webview's family) moves to the official `gpui` crate; then we mov
 ## Elements
 
 See [gpui/elements.md](gpui/elements.md), and [gpui/fitting.md](gpui/fitting.md) for layout that depends on a
-container's width (measuring it, fitting a label, a popover trigger of our own).
+container's width (measuring it, fitting a label, a popover trigger of our own), and
+[gpui/fitting-names.md](gpui/fitting-names.md) for cut names, scroll cues and the stub rule (#184).
 Menus inside list rows and hover-only overlays: [gpui/overlays.md](gpui/overlays.md).
 Code and diff rows (syntax colors, wrapped rows in a scroll box, render-time entity access):
 [gpui/code.md](gpui/code.md).
