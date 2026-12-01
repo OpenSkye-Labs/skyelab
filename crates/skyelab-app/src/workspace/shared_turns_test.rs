@@ -186,6 +186,7 @@ fn a_thread_in_a_subfolder_shares_the_repo_and_a_worktree_does_not() {
     assert!(ended("root-1").is_some());
 }
 
+#[cfg(unix)] // std::os::unix symlink
 #[test]
 fn rel_never_follows_a_link_the_agent_names() {
     let tmp = tempfile::tempdir().expect("tmp");
