@@ -111,3 +111,20 @@ fn a_resolved_row_stored_before_answers_existed_still_loads() {
         "no answers: the row is written as before ({text})"
     );
 }
+
+/// An older build reads a newer row the way this one reads a row with a field it doesn't know: it skips it. So a
+/// stored or relayed `answers` never breaks a reader that predates it.
+#[test]
+fn a_reader_skips_a_field_it_does_not_know() {
+    let newer = json!({ "PermissionResolved": {
+        "id": "q-1", "decision": "allow_once", "answers": [["SQLite"]], "added_later": true
+    } });
+    let e: Event = serde_json::from_value(newer).expect("an unknown field is skipped");
+    assert!(matches!(
+        e,
+        Event::PermissionResolved {
+            answers: Some(_),
+            ..
+        }
+    ));
+}
