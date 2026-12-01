@@ -21,6 +21,10 @@ All notable changes to SkyeLab are listed here. The format follows
   name (#178).
 - A dock tab strip with more tabs than fit fades the edge that hides them, and a tab picked from the keyboard scrolls
   into view (#179).
+- Screen readers and Accessibility clients see the focused control again when SkyeLab is opened from Finder or the
+  Dock, not the window (#197).
+- Shift+Tab from the message box reaches the conversation while a reply streams in (#190).
+- Show menu on a message taller than the conversation opens its menu (#194).
 
 ## [0.1.7]
 

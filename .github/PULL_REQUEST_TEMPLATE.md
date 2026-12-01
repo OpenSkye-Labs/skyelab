@@ -15,7 +15,7 @@ Does this fully fix every point in the issue? If not, use `Refs #N` and list wha
 for the reporter: no relaunch, short names, no hover, the wrong screen, the app not frontmost, or a fake that can't
 answer the way the real CLI does. Say what yours covered. -->
 
-- Build: debug / release, and how it was started:
+- Build: debug / release, and how it was started (as users launch it: `open` on the packaged .app, not the bare binary):
 - Window size, theme, app frontmost (yes/no):
 - The issue's own steps: failed before the fix (yes / couldn't reproduce), pass after (yes/no):
 - Data shape compared with the reporter's (name lengths, item counts, relaunch, hover):

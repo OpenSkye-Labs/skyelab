@@ -50,6 +50,8 @@ pub struct Timeline {
     /// Row keys of new rows that have drawn: their text faded in on that first draw, and a row drawn again (scrolled
     /// back into view, its element state gone) shows at once.
     pub drawn: std::cell::RefCell<std::collections::HashSet<u64>>,
+    /// Shift-Tab from the composer into rows not drawn (`timeline_entry`).
+    pub entry: super::timeline_view::entry::Entry,
 }
 
 #[derive(Default)]

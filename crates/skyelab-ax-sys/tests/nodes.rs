@@ -54,6 +54,18 @@ mod macos {
         static LEGACY: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
         static SENT: RefCell<Vec<(usize, isize, Option<NSPoint>)>> = const { RefCell::new(Vec::new()) };
         static WINDOW: RefCell<Option<Retained<NSWindow>>> = const { RefCell::new(None) };
+        /// The node's frame and its parent's (the part of a list on screen), from the window's origin.
+        static FRAME: Cell<(f64, f64, f64, f64)> = const { Cell::new((20., 30., 100., 20.)) };
+        static PARENT_FRAME: Cell<(f64, f64, f64, f64)> = const { Cell::new((0., 0., 300., 200.)) };
+        static PARENT: RefCell<Option<Retained<Parent>>> = const { RefCell::new(None) };
+    }
+
+    /// A frame from the window's origin, in screen coordinates.
+    fn on_window((x, y, w, h): (f64, f64, f64, f64)) -> NSRect {
+        let origin = WINDOW
+            .with(|w| w.borrow().as_ref().map(|w| w.frame().origin))
+            .unwrap_or(NSPoint::new(0., 0.));
+        NSRect::new(NSPoint::new(origin.x + x, origin.y + y), NSSize::new(w, h))
     }
 
     fn set(help: &str, id: &str) {
@@ -107,8 +119,32 @@ mod macos {
 
             #[unsafe(method(accessibilityFrame))]
             fn frame(&self) -> NSRect {
-                let origin = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.frame().origin)).unwrap_or(NSPoint::new(0., 0.));
-                NSRect::new(NSPoint::new(origin.x + 20., origin.y + 30.), NSSize::new(100., 20.))
+                on_window(FRAME.get())
+            }
+
+            #[unsafe(method_id(accessibilityParent))]
+            fn parent(&self) -> Option<Retained<AnyObject>> {
+                PARENT.with(|p| p.borrow().clone().map(Retained::into_super).map(Retained::into_super))
+            }
+        }
+    );
+
+    define_class!(
+        // The node's parent: a scroll area whose frame is the part of the list on screen; its parent is the window.
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "SkyeParentNode"]
+        struct Parent;
+
+        impl Parent {
+            #[unsafe(method(accessibilityFrame))]
+            fn frame(&self) -> NSRect {
+                on_window(PARENT_FRAME.get())
+            }
+
+            #[unsafe(method_id(accessibilityParent))]
+            fn parent(&self) -> Option<Retained<AnyObject>> {
+                WINDOW.with(|w| w.borrow().clone().map(Retained::into_super).map(Retained::into_super).map(Retained::into_super))
             }
         }
     );
@@ -239,6 +275,10 @@ mod macos {
         objc2_foundation::NSRunLoop::currentRunLoop()
             .runUntilDate(&objc2_foundation::NSDate::dateWithTimeIntervalSinceNow(0.5));
         WINDOW.with(|w| *w.borrow_mut() = Some(Retained::into_super(window.clone())));
+        // SAFETY: NSObject's init on a fresh instance of the stand-in class, on the main thread.
+        let parent: Retained<Parent> =
+            unsafe { msg_send![super(Parent::alloc(mtm).set_ivars(())), init] };
+        PARENT.with(|p| *p.borrow_mut() = Some(parent));
         set(
             "file, level 1",
             &format!("{}file-tree:README.md", skyelab_ax_sys::MENU_ID_PREFIX),
@@ -264,6 +304,31 @@ mod macos {
                 "at the element's centre: {at:?}"
             );
         }
+        // A reply taller than the list (#194): its centre is far below the window, so the press goes to the centre of
+        // the part the list shows.
+        SENT.with(|s| s.borrow_mut().clear());
+        FRAME.set((20., -1000., 100., 1150.));
+        PARENT_FRAME.set((0., 50., 300., 100.));
+        assert!(show_menu(&node));
+        let sent = SENT.with(|s| s.borrow().clone());
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        for at in sent.iter().filter_map(|(_, _, at)| *at) {
+            assert!(
+                (at.x - 70.).abs() < 0.5 && (at.y - 100.).abs() < 0.5,
+                "at the centre of the shown part: {at:?}"
+            );
+        }
+        // Nothing of it shown: no press.
+        SENT.with(|s| s.borrow_mut().clear());
+        FRAME.set((20., -1000., 100., 500.));
+        assert!(
+            !show_menu(&node),
+            "an element out of view has no place to press"
+        );
+        assert!(SENT.with(|s| s.borrow().is_empty()));
+        FRAME.set((20., 30., 100., 20.));
+        PARENT_FRAME.set((0., 0., 300., 200.));
+
         // Another action still reaches AccessKit.
         perform(&node, "AXScrollToVisible");
         assert_eq!(LEGACY.with(|l| l.borrow().clone()), ["AXScrollToVisible"]);

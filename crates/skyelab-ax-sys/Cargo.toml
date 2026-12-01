@@ -15,8 +15,14 @@ objc2-app-kit = { workspace = true, features = ["NSEvent", "NSGraphicsContext", 
 objc2-core-graphics.workspace = true
 objc2-foundation = { workspace = true, features = ["NSArray", "NSGeometry", "NSString"] }
 
+[dev-dependencies]
+anyhow.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+skyelab-ui.workspace = true
+
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-objc2-app-kit = { workspace = true, features = ["NSApplication", "NSEvent", "NSGraphics", "NSPanel", "NSResponder", "NSView", "NSWindow"] }
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSEvent", "NSGraphics", "NSPanel", "NSResponder", "NSRunningApplication", "NSView", "NSWindow"] }
 objc2-foundation = { workspace = true, features = ["NSArray", "NSDate", "NSGeometry", "NSRunLoop", "NSString"] }
 
 [[test]]
@@ -25,6 +31,11 @@ harness = false
 
 [[test]]
 name = "nodes"
+harness = false
+
+# A real GPUI window, key from the moment it opens, asked for its focused element (#197): main thread too.
+[[test]]
+name = "ax_focus"
 harness = false
 
 [lints]

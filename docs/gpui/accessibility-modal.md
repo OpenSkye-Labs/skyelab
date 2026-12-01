@@ -7,8 +7,12 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   field and the terminal ("did not become focused", #125). `skyelab_ax_sys` gives GPUI's window classes an
   `accessibilityFocusedUIElement` that asks the content view (AccessKit's adapter) first, as it does for hit tests.
   Check it with an AX client while the app is frontmost: an inactive app has no focused element at all. Round 7 read
-  focus while another app was in front and saw the window and `focused = false` (#125); the release build answers
-  correctly once SkyeLab is frontmost (checked on 0.1.8 nightly 20261130.2314 and a local release build). An
+  focus while another app was in front and saw the window and `focused = false` (#125). **And launch it as users do
+  (`open`, Finder): GPUI makes AccessKit's adapter after the window is shown, and the adapter learns that its view
+  has the focus only from a key change, so a window already key as it opens answered with itself until it lost key
+  and got it back (#197).** A bare binary started from a shell opens its window inactive, which hid this from every
+  check after #125; `skyelab_ax_sys` now replays GPUI's `windowDidBecomeKey:` once for a window key when patched, and
+  `skyelab-ax-sys`'s `ax_focus` test opens a real window that is key from the start and asks NSApp for its focus. An
   inactive Cocoa app still names its first responder (with AXFocused false) where ours names the window; closing that
   gap needs AccessKit's tree state, so it is left as is. To check: `agent-desktop focus-window --app skyelab` (or
   `osascript -e 'tell application "System Events" to set frontmost of process "skyelab" to true'`), click the
@@ -40,7 +44,7 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   so the window root patches AccessKit's node class once a client attaches: a row whose description starts
   `folder, expanded` / `folder, collapsed` (`ui::tree_item`) gets AXDisclosing (setting it presses the row), a file row
   none; an element whose `accessibility_id` starts with `ui::MENU_ID_PREFIX` lists AXShowMenu and gets a right press
-  at its centre (with the right button number: AppKit's made-up mouse events say button 0, which GPUI reads as left).
+  at the centre of its part on screen (#194) (with the right button number: AppKit's made-up mouse events say button 0, which GPUI reads as left).
   agent-desktop still lists Expand/Collapse on every tree item; on a file row they do nothing. Checked live (round 7,
   with an AXUIElement probe): a file row's AXActionNames are only AXShowMenu, AXPick and AXPress, and its attribute
   names have no AXDisclosing (a folder's do). `AXUIElementIsAttributeSettable(AXDisclosing)` still says yes on a file
