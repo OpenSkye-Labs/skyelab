@@ -110,12 +110,17 @@ pub(super) fn tool_search(tool: &ToolItem, live: bool) -> Option<(String, String
             .join(", "),
         None => query.to_owned(),
     };
+    // The agent's text: hidden characters shown, cut as every tool summary is.
+    let summary: String = skyelab_core::hidden_text::reveal(&summary)
+        .chars()
+        .take(80)
+        .collect();
     Some((label.to_owned(), summary))
 }
 
-/// A delegation call's state while the child it names waits on the user, in the strip's words ("Subagent needs
-/// approval"); `state` itself when the child asks nothing or the call already answered (`open` false: a failed call
-/// reads "error", never the child's wait).
+/// A delegation call's state while the child it names waits on the user ("waiting for approval", matching the strip's
+/// "Subagent needs approval"); `state` itself when the child asks nothing, or when the call already answered (`open`
+/// false) or has no state: a failed call reads "error", never the child's wait.
 pub(super) fn child_state(ask: Option<super::panels::Ask>, state: &str, open: bool) -> String {
     use super::panels::Ask;
     match ask {

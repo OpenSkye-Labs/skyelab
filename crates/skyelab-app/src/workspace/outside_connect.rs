@@ -3,15 +3,16 @@
 
 use super::outside_mcp::{OutsideLive, OutsidePrompt};
 use super::outside_ui::{
-    ARM, AllowOutsideApp, ClientState, ConnectOpen, ConnectOutsideApp, JustConnected,
-    RevokeOutsideApp, account_label, client_state, close_prompt, dispatch,
+    AllowOutsideApp, ClientState, ConnectOpen, ConnectOutsideApp, JustConnected, RevokeOutsideApp,
+    account_label, client_state, close_prompt, connect_armed, dispatch,
 };
 use crate::ui::{self, ActiveTheme as _, Button, SegmentedControl, TestSupportExt as _};
 use gpui::{App, SharedString, Window, div, prelude::*};
 use skyelab_core::outside_clients::{self as clients, Kind};
 
-/// The Connect dialog: pick the app and its one account, then copy the config it shows. Each row has a label, the
-/// account row lists only the accounts the chosen app runs on, and a signed-out one says so (#72).
+/// The Connect dialog: pick the app and its one account, then copy the config or command it shows and follow the client
+/// it made. Each row has a label, the account row lists only the accounts the chosen app runs on, and a signed-out one
+/// says so (#72).
 pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
     cx.set_global(JustConnected(None));
     cx.set_global(ConnectOpen(Some(window.window_handle())));
@@ -53,20 +54,22 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
         let body = match &made {
             Some((id, kind)) => snippet_body(id, *kind, &all, cx),
             None if all.is_empty() => ui::v_flex()
-                .child(
-                    div()
-                        .text_color(muted)
-                        .child("Add an account in Settings → Accounts first."),
-                )
+                .child(div().text_color(muted).child(ui::body_text(
+                    "outside-no-accounts",
+                    "Add an account in Settings → Accounts first.",
+                )))
                 .into_any_element(),
             None => {
                 let (set_kind, set_account) = (picked.clone(), picked.clone());
                 let account_row = if accounts.is_empty() {
                     div()
                         .text_color(muted)
-                        .child(format!(
-                            "No account runs {}. Add one in Settings → Accounts.",
-                            kind.label()
+                        .child(ui::body_text(
+                            "outside-no-account",
+                            format!(
+                                "No account runs {}. Add one in Settings → Accounts.",
+                                kind.label()
+                            ),
                         ))
                         .into_any_element()
                 } else {
@@ -85,7 +88,10 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                 };
                 ui::v_flex()
                     .gap_3()
-                    .child("Which app, and the one account it may use. It reaches only projects bound to that account.")
+                    .child(ui::body_text(
+                        "outside-connect-intro",
+                        "Which app, and the one account it may use. It reaches only projects bound to that account.",
+                    ))
                     .child(
                         ui::v_flex()
                             .gap_1p5()
@@ -127,11 +133,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                         }))),
                 ),
             Some((id, _)) if client_state(id, cx) == Some(ClientState::Waiting) => {
-                let armed = cx
-                    .try_global::<OutsidePrompt>()
-                    .and_then(|p| p.asking.as_ref())
-                    .filter(|a| a.id == *id)
-                    .is_none_or(|a| a.shown_at.elapsed() >= ARM);
+                let armed = connect_armed(id, cx);
                 ui::dialog_footer()
                     .child(
                         Button::new("outside-connect-deny")
@@ -236,11 +238,23 @@ fn snippet_body(
             "Not connected yet. SkyeLab asks you here when the app first connects.".into(),
             theme.muted_foreground,
         ),
-        ClientState::Waiting => (
-            format!("Waiting for your approval: {name} is asking to use SkyeLab. Only allow an app you just connected yourself.")
+        ClientState::Waiting => {
+            // What the app says it is, as the approval prompt shows it (untrusted, cleaned).
+            let reported = cx
+                .try_global::<OutsidePrompt>()
+                .and_then(|p| p.asking.as_ref())
+                .filter(|a| a.id == id && !a.reported.is_empty())
+                .map(|a| format!(" It says it is: {}.", a.reported))
+                .unwrap_or_default();
+            (
+                format!(
+                    "Waiting for your approval: {name} is asking to use SkyeLab.{reported} Only allow an app you just \
+                     connected yourself."
+                )
                 .into(),
-            theme.warning,
-        ),
+                theme.warning,
+            )
+        }
         ClientState::Allowed => (
             format!("Allowed. {name} can use SkyeLab now.").into(),
             theme.success,
@@ -285,10 +299,13 @@ fn snippet_body(
         }))
         .when(matches!(kind, Kind::ClaudeCode | Kind::Codex), |d| {
             let tool = if kind == Kind::Codex { "codex" } else { "claude" };
-            d.child(div().text_color(theme.muted_foreground).child(format!(
-                "Connected this app for {} before? Remove the old entry first: {tool} mcp remove {}",
-                account_label(&account, accounts),
-                clients::shell_word(&server)
+            d.child(div().text_color(theme.muted_foreground).child(ui::body_text(
+                "outside-remove-old",
+                format!(
+                    "Connected this app for {} before? Remove the old entry first: {tool} mcp remove {}",
+                    account_label(&account, accounts),
+                    clients::shell_word(&server)
+                ),
             )))
         })
         .into_any_element()

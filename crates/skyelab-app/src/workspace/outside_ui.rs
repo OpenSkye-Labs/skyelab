@@ -1,6 +1,6 @@
-//! What the user sees of apps outside SkyeLab: the approval dialog a waiting client's first connection raises, the
-//! Connect dialog that makes a client and shows its config, and the actions behind their buttons (and Settings →
-//! Connected apps), so SKYELAB_VERIFY_ACTIONS can drive them.
+//! What the user sees of apps outside SkyeLab: the approval dialog a waiting client's first connection raises, where a
+//! client stands (not connected, waiting, allowed), and the actions behind their buttons (and Settings → Connected
+//! apps), so SKYELAB_VERIFY_ACTIONS can drive them. The Connect dialog itself is in `outside_connect`.
 
 use super::Workspace;
 use super::outside_mcp::{OutsideLive, OutsidePrompt};
@@ -52,8 +52,8 @@ pub(crate) struct JustConnected(pub Option<(String, Kind)>);
 
 impl Global for JustConnected {}
 
-/// The window whose Connect dialog is open: the approval prompt for the client it just made takes its place instead of
-/// stacking on it (#124).
+/// The window whose Connect dialog is open: that dialog asks about the client it just made itself, so no approval
+/// prompt stacks on it (#124).
 #[derive(Default)]
 pub(crate) struct ConnectOpen(pub Option<gpui::AnyWindowHandle>);
 
@@ -92,6 +92,34 @@ pub(crate) fn client_state(id: &str, cx: &App) -> Option<ClientState> {
 }
 
 /// The window whose open Connect dialog made client `id`: it asks about that client itself.
+/// When the open Connect dialog made client `id` (and its window is still there): redraws it once its Allow arms
+/// (ARM after the client's first call), and says so, so the caller asks there instead of opening the prompt.
+pub(super) fn rearm_connect(id: &str, window: &mut Window, cx: &mut App) -> bool {
+    let Some(connect) = connect_window_for(id, cx) else {
+        return false;
+    };
+    // This window is mid-update, so it can't be updated by handle: refresh it directly.
+    if connect == window.window_handle() {
+        window.refresh();
+    } else if connect.update(cx, |_, window, _| window.refresh()).is_err() {
+        cx.set_global(ConnectOpen(None)); // its window closed without closing the dialog
+        return false;
+    }
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(ARM).await;
+        let _ = connect.update(cx, |_, window, _| window.refresh());
+    })
+    .detach();
+    true
+}
+
+/// Whether the Connect dialog's Allow for `id` may be pressed: ARM after that client's first call.
+pub(super) fn connect_armed(id: &str, cx: &App) -> bool {
+    cx.try_global::<OutsidePrompt>()
+        .and_then(|p| p.first_seen.get(id))
+        .is_some_and(|at| at.elapsed() >= ARM)
+}
+
 pub(super) fn connect_window_for(id: &str, cx: &App) -> Option<gpui::AnyWindowHandle> {
     let made = cx
         .try_global::<JustConnected>()
@@ -181,14 +209,6 @@ impl Workspace {
         let account = account_label(&asking.account, &configured_accounts(cx));
         // One dialog at a time: the Connect dialog that made this app asks about it itself, where the user is
         // looking (#124); its Allow arms as the prompt's does. Another client's call gets the prompt.
-        if let Some(connect) = connect_window_for(&id, cx) {
-            cx.spawn(async move |_, cx| {
-                cx.background_executor().timer(ARM).await;
-                let _ = connect.update(cx, |_, window, _| window.refresh());
-            })
-            .detach();
-            return;
-        }
         let rearm = window.window_handle();
         cx.spawn(async move |_, cx| {
             cx.background_executor().timer(ARM).await;

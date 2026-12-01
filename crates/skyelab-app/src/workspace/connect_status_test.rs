@@ -72,3 +72,27 @@ fn cli_copy_button_names_a_command(cx: &mut TestAppContext) {
     assert!(names.iter().any(|n| n == "Command"), "SNIPPET_COMMAND: {names:?}");
     assert!(!names.iter().any(|n| n == "Copy the config"), "{names:?}");
 }
+
+/// #125/#124: the dialog's explanations are named text nodes, not bare strings a screen reader skips.
+#[gpui::test]
+fn the_dialogs_text_is_read_out(cx: &mut TestAppContext) {
+    let (o, cx) = open("fake-claude.sh", cx);
+    let path = o.ws.read_with(cx, |ws, _| ws.accounts_path.clone()).expect("accounts.toml");
+    cx.update(|_, cx| cx.set_global(super::AccountsFile(path)));
+    cx.update(open_connect);
+    let read = |cx: &mut VisualTestContext| -> Vec<String> {
+        tree(cx)
+            .into_iter()
+            .filter(|s| s.role() == Some(gpui::Role::Label))
+            .filter_map(|s| s.label().map(str::to_owned))
+            .collect()
+    };
+    let names = read(cx);
+    assert!(names.iter().any(|n| n.starts_with("Which app, and the one account")), "INTRO: {names:?}");
+    press("Claude Code", cx);
+    press("work account", cx);
+    press("Connect", cx);
+    let names = read(cx);
+    assert!(names.iter().any(|n| n.starts_with("Run this in a terminal")), "HOW: {names:?}");
+    assert!(names.iter().any(|n| n.starts_with("Connected this app for")), "REMOVE_OLD: {names:?}");
+}

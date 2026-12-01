@@ -532,6 +532,10 @@ mod connect_flow_test;
 #[cfg(all(test, unix))]
 mod connect_status_test;
 #[cfg(all(test, unix))]
+mod connect_arm_test;
+#[cfg(test)]
+mod tool_search_reveal_test;
+#[cfg(all(test, unix))]
 mod connected_apps_redraw_test;
 #[cfg(all(test, unix))]
 mod connect_other_window_test;
