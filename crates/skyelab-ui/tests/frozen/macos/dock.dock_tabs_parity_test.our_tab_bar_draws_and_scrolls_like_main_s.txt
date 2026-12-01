@@ -115,20 +115,23 @@ c 3 lines down 46	#fnv1a64:a961d306f692ff91 len:588
 c 3 lines down 47	#fnv1a64:eeb0d67cafca007f len:598
 c 3 lines down 48	#fnv1a64:7f17127a707d1a39 len:596
 c 3 lines down 49	#fnv1a64:198aab5f33e983bc len:596
-c 3 lines down 50	#fnv1a64:03797b915e9b6d27 len:589
-c 3 lines down 51	#fnv1a64:c560869c6e9a74d5 len:600
-c 3 lines down 52	#fnv1a64:58c8e2bcfecaf274 len:599
-c 3 lines down 53	#fnv1a64:a0d520b6968c7117 len:599
-c 3 lines down 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-c 3 lines down 55	#fnv1a64:8f9ef11a0241305e len:585
-c 3 lines down 56	#fnv1a64:0e9ad0445b16fb18 len:595
-c 3 lines down 57	#fnv1a64:d0c6f8df944b83fd len:585
-c 3 lines down 58	#fnv1a64:e00810eee912eb9a len:595
-c 3 lines down 59	#fnv1a64:c61b3e8ef72e6b40 len:593
-c 3 lines down 60	#fnv1a64:855edb1265fff069 len:597
-c 3 lines down 61	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-c 3 lines down 62	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-c 3 lines down 63	wheels let through 0
+c 3 lines down 50	#fnv1a64:af0308b68dd985e0 len:744
+c 3 lines down 51	#fnv1a64:03797b915e9b6d27 len:589
+c 3 lines down 52	#fnv1a64:c560869c6e9a74d5 len:600
+c 3 lines down 53	#fnv1a64:58c8e2bcfecaf274 len:599
+c 3 lines down 54	#fnv1a64:a0d520b6968c7117 len:599
+c 3 lines down 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+c 3 lines down 56	#fnv1a64:8f9ef11a0241305e len:585
+c 3 lines down 57	#fnv1a64:0e9ad0445b16fb18 len:595
+c 3 lines down 58	#fnv1a64:45c48afdf55fe96d len:739
+c 3 lines down 59	#fnv1a64:54b64c6dabf295d8 len:739
+c 3 lines down 60	#fnv1a64:d0c6f8df944b83fd len:585
+c 3 lines down 61	#fnv1a64:e00810eee912eb9a len:595
+c 3 lines down 62	#fnv1a64:c61b3e8ef72e6b40 len:593
+c 3 lines down 63	#fnv1a64:855edb1265fff069 len:597
+c 3 lines down 64	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+c 3 lines down 65	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+c 3 lines down 66	wheels let through 0
 c 3 lines up 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 c 3 lines up 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 c 3 lines up 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -179,22 +182,24 @@ c 3 lines up 46	#fnv1a64:a961d306f692ff91 len:588
 c 3 lines up 47	#fnv1a64:eeb0d67cafca007f len:598
 c 3 lines up 48	#fnv1a64:7f17127a707d1a39 len:596
 c 3 lines up 49	#fnv1a64:198aab5f33e983bc len:596
-c 3 lines up 50	#fnv1a64:03797b915e9b6d27 len:589
-c 3 lines up 51	#fnv1a64:c560869c6e9a74d5 len:600
-c 3 lines up 52	#fnv1a64:58c8e2bcfecaf274 len:599
-c 3 lines up 53	#fnv1a64:a0d520b6968c7117 len:599
-c 3 lines up 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-c 3 lines up 55	#fnv1a64:8f9ef11a0241305e len:585
-c 3 lines up 56	#fnv1a64:0e9ad0445b16fb18 len:595
-c 3 lines up 57	#fnv1a64:30fc3a3319503c0f len:592
-c 3 lines up 58	#fnv1a64:a81f0f610cfb083b len:592
-c 3 lines up 59	#fnv1a64:d0c6f8df944b83fd len:585
-c 3 lines up 60	#fnv1a64:e00810eee912eb9a len:595
-c 3 lines up 61	#fnv1a64:c61b3e8ef72e6b40 len:593
-c 3 lines up 62	#fnv1a64:855edb1265fff069 len:597
-c 3 lines up 63	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-c 3 lines up 64	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-c 3 lines up 65	wheels let through 0
+c 3 lines up 50	#fnv1a64:af0308b68dd985e0 len:744
+c 3 lines up 51	#fnv1a64:03797b915e9b6d27 len:589
+c 3 lines up 52	#fnv1a64:c560869c6e9a74d5 len:600
+c 3 lines up 53	#fnv1a64:58c8e2bcfecaf274 len:599
+c 3 lines up 54	#fnv1a64:a0d520b6968c7117 len:599
+c 3 lines up 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+c 3 lines up 56	#fnv1a64:8f9ef11a0241305e len:585
+c 3 lines up 57	#fnv1a64:0e9ad0445b16fb18 len:595
+c 3 lines up 58	#fnv1a64:30fc3a3319503c0f len:592
+c 3 lines up 59	#fnv1a64:a81f0f610cfb083b len:592
+c 3 lines up 60	#fnv1a64:77fdac3021458032 len:739
+c 3 lines up 61	#fnv1a64:d0c6f8df944b83fd len:585
+c 3 lines up 62	#fnv1a64:e00810eee912eb9a len:595
+c 3 lines up 63	#fnv1a64:c61b3e8ef72e6b40 len:593
+c 3 lines up 64	#fnv1a64:855edb1265fff069 len:597
+c 3 lines up 65	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+c 3 lines up 66	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+c 3 lines up 67	wheels let through 0
 b the off-screen last tab shown 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 b the off-screen last tab shown 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 b the off-screen last tab shown 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -245,23 +250,25 @@ b the off-screen last tab shown 46	#fnv1a64:a961d306f692ff91 len:588
 b the off-screen last tab shown 47	#fnv1a64:eeb0d67cafca007f len:598
 b the off-screen last tab shown 48	#fnv1a64:7f17127a707d1a39 len:596
 b the off-screen last tab shown 49	#fnv1a64:198aab5f33e983bc len:596
-b the off-screen last tab shown 50	#fnv1a64:03797b915e9b6d27 len:589
-b the off-screen last tab shown 51	#fnv1a64:c560869c6e9a74d5 len:600
-b the off-screen last tab shown 52	#fnv1a64:58c8e2bcfecaf274 len:599
-b the off-screen last tab shown 53	#fnv1a64:a0d520b6968c7117 len:599
-b the off-screen last tab shown 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-b the off-screen last tab shown 55	#fnv1a64:8f9ef11a0241305e len:585
-b the off-screen last tab shown 56	#fnv1a64:0e9ad0445b16fb18 len:595
-b the off-screen last tab shown 57	#fnv1a64:6ac7ed5e23429d16 len:592
-b the off-screen last tab shown 58	#fnv1a64:63bd998ea38d85e8 len:592
-b the off-screen last tab shown 59	#fnv1a64:46489ca548cd9680 len:592
-b the off-screen last tab shown 60	#fnv1a64:d0c6f8df944b83fd len:585
-b the off-screen last tab shown 61	#fnv1a64:e00810eee912eb9a len:595
-b the off-screen last tab shown 62	#fnv1a64:c61b3e8ef72e6b40 len:593
-b the off-screen last tab shown 63	#fnv1a64:855edb1265fff069 len:597
-b the off-screen last tab shown 64	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-b the off-screen last tab shown 65	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-b the off-screen last tab shown 66	wheels let through 0
+b the off-screen last tab shown 50	#fnv1a64:af0308b68dd985e0 len:744
+b the off-screen last tab shown 51	#fnv1a64:03797b915e9b6d27 len:589
+b the off-screen last tab shown 52	#fnv1a64:c560869c6e9a74d5 len:600
+b the off-screen last tab shown 53	#fnv1a64:58c8e2bcfecaf274 len:599
+b the off-screen last tab shown 54	#fnv1a64:a0d520b6968c7117 len:599
+b the off-screen last tab shown 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+b the off-screen last tab shown 56	#fnv1a64:8f9ef11a0241305e len:585
+b the off-screen last tab shown 57	#fnv1a64:0e9ad0445b16fb18 len:595
+b the off-screen last tab shown 58	#fnv1a64:6ac7ed5e23429d16 len:592
+b the off-screen last tab shown 59	#fnv1a64:63bd998ea38d85e8 len:592
+b the off-screen last tab shown 60	#fnv1a64:46489ca548cd9680 len:592
+b the off-screen last tab shown 61	#fnv1a64:77fdac3021458032 len:739
+b the off-screen last tab shown 62	#fnv1a64:d0c6f8df944b83fd len:585
+b the off-screen last tab shown 63	#fnv1a64:e00810eee912eb9a len:595
+b the off-screen last tab shown 64	#fnv1a64:c61b3e8ef72e6b40 len:593
+b the off-screen last tab shown 65	#fnv1a64:855edb1265fff069 len:597
+b the off-screen last tab shown 66	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+b the off-screen last tab shown 67	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+b the off-screen last tab shown 68	wheels let through 0
 d a wheel past the end 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 d a wheel past the end 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 d a wheel past the end 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -312,23 +319,25 @@ d a wheel past the end 46	#fnv1a64:a961d306f692ff91 len:588
 d a wheel past the end 47	#fnv1a64:eeb0d67cafca007f len:598
 d a wheel past the end 48	#fnv1a64:7f17127a707d1a39 len:596
 d a wheel past the end 49	#fnv1a64:198aab5f33e983bc len:596
-d a wheel past the end 50	#fnv1a64:03797b915e9b6d27 len:589
-d a wheel past the end 51	#fnv1a64:c560869c6e9a74d5 len:600
-d a wheel past the end 52	#fnv1a64:58c8e2bcfecaf274 len:599
-d a wheel past the end 53	#fnv1a64:a0d520b6968c7117 len:599
-d a wheel past the end 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-d a wheel past the end 55	#fnv1a64:8f9ef11a0241305e len:585
-d a wheel past the end 56	#fnv1a64:0e9ad0445b16fb18 len:595
-d a wheel past the end 57	#fnv1a64:6ac7ed5e23429d16 len:592
-d a wheel past the end 58	#fnv1a64:63bd998ea38d85e8 len:592
-d a wheel past the end 59	#fnv1a64:46489ca548cd9680 len:592
-d a wheel past the end 60	#fnv1a64:d0c6f8df944b83fd len:585
-d a wheel past the end 61	#fnv1a64:e00810eee912eb9a len:595
-d a wheel past the end 62	#fnv1a64:c61b3e8ef72e6b40 len:593
-d a wheel past the end 63	#fnv1a64:855edb1265fff069 len:597
-d a wheel past the end 64	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-d a wheel past the end 65	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-d a wheel past the end 66	wheels let through 1
+d a wheel past the end 50	#fnv1a64:af0308b68dd985e0 len:744
+d a wheel past the end 51	#fnv1a64:03797b915e9b6d27 len:589
+d a wheel past the end 52	#fnv1a64:c560869c6e9a74d5 len:600
+d a wheel past the end 53	#fnv1a64:58c8e2bcfecaf274 len:599
+d a wheel past the end 54	#fnv1a64:a0d520b6968c7117 len:599
+d a wheel past the end 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+d a wheel past the end 56	#fnv1a64:8f9ef11a0241305e len:585
+d a wheel past the end 57	#fnv1a64:0e9ad0445b16fb18 len:595
+d a wheel past the end 58	#fnv1a64:6ac7ed5e23429d16 len:592
+d a wheel past the end 59	#fnv1a64:63bd998ea38d85e8 len:592
+d a wheel past the end 60	#fnv1a64:46489ca548cd9680 len:592
+d a wheel past the end 61	#fnv1a64:77fdac3021458032 len:739
+d a wheel past the end 62	#fnv1a64:d0c6f8df944b83fd len:585
+d a wheel past the end 63	#fnv1a64:e00810eee912eb9a len:595
+d a wheel past the end 64	#fnv1a64:c61b3e8ef72e6b40 len:593
+d a wheel past the end 65	#fnv1a64:855edb1265fff069 len:597
+d a wheel past the end 66	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+d a wheel past the end 67	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+d a wheel past the end 68	wheels let through 1
 d a wheel past the start 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 d a wheel past the start 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 d a wheel past the start 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -379,20 +388,22 @@ d a wheel past the start 46	#fnv1a64:a961d306f692ff91 len:588
 d a wheel past the start 47	#fnv1a64:eeb0d67cafca007f len:598
 d a wheel past the start 48	#fnv1a64:7f17127a707d1a39 len:596
 d a wheel past the start 49	#fnv1a64:198aab5f33e983bc len:596
-d a wheel past the start 50	#fnv1a64:03797b915e9b6d27 len:589
-d a wheel past the start 51	#fnv1a64:c560869c6e9a74d5 len:600
-d a wheel past the start 52	#fnv1a64:58c8e2bcfecaf274 len:599
-d a wheel past the start 53	#fnv1a64:a0d520b6968c7117 len:599
-d a wheel past the start 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-d a wheel past the start 55	#fnv1a64:8f9ef11a0241305e len:585
-d a wheel past the start 56	#fnv1a64:0e9ad0445b16fb18 len:595
-d a wheel past the start 57	#fnv1a64:d0c6f8df944b83fd len:585
-d a wheel past the start 58	#fnv1a64:e00810eee912eb9a len:595
-d a wheel past the start 59	#fnv1a64:c61b3e8ef72e6b40 len:593
-d a wheel past the start 60	#fnv1a64:855edb1265fff069 len:597
-d a wheel past the start 61	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-d a wheel past the start 62	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-d a wheel past the start 63	wheels let through 1
+d a wheel past the start 50	#fnv1a64:af0308b68dd985e0 len:744
+d a wheel past the start 51	#fnv1a64:03797b915e9b6d27 len:589
+d a wheel past the start 52	#fnv1a64:c560869c6e9a74d5 len:600
+d a wheel past the start 53	#fnv1a64:58c8e2bcfecaf274 len:599
+d a wheel past the start 54	#fnv1a64:a0d520b6968c7117 len:599
+d a wheel past the start 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+d a wheel past the start 56	#fnv1a64:8f9ef11a0241305e len:585
+d a wheel past the start 57	#fnv1a64:0e9ad0445b16fb18 len:595
+d a wheel past the start 58	#fnv1a64:77fdac3021458032 len:739
+d a wheel past the start 59	#fnv1a64:d0c6f8df944b83fd len:585
+d a wheel past the start 60	#fnv1a64:e00810eee912eb9a len:595
+d a wheel past the start 61	#fnv1a64:c61b3e8ef72e6b40 len:593
+d a wheel past the start 62	#fnv1a64:855edb1265fff069 len:597
+d a wheel past the start 63	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+d a wheel past the start 64	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+d a wheel past the start 65	wheels let through 1
 e a trackpad swipe 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 e a trackpad swipe 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 e a trackpad swipe 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -443,22 +454,25 @@ e a trackpad swipe 46	#fnv1a64:a961d306f692ff91 len:588
 e a trackpad swipe 47	#fnv1a64:eeb0d67cafca007f len:598
 e a trackpad swipe 48	#fnv1a64:7f17127a707d1a39 len:596
 e a trackpad swipe 49	#fnv1a64:198aab5f33e983bc len:596
-e a trackpad swipe 50	#fnv1a64:03797b915e9b6d27 len:589
-e a trackpad swipe 51	#fnv1a64:c560869c6e9a74d5 len:600
-e a trackpad swipe 52	#fnv1a64:58c8e2bcfecaf274 len:599
-e a trackpad swipe 53	#fnv1a64:a0d520b6968c7117 len:599
-e a trackpad swipe 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-e a trackpad swipe 55	#fnv1a64:8f9ef11a0241305e len:585
-e a trackpad swipe 56	#fnv1a64:0e9ad0445b16fb18 len:595
-e a trackpad swipe 57	#fnv1a64:1b13cdb0aee73429 len:592
-e a trackpad swipe 58	#fnv1a64:456fab291eb722c8 len:592
-e a trackpad swipe 59	#fnv1a64:d0c6f8df944b83fd len:585
-e a trackpad swipe 60	#fnv1a64:e00810eee912eb9a len:595
-e a trackpad swipe 61	#fnv1a64:c61b3e8ef72e6b40 len:593
-e a trackpad swipe 62	#fnv1a64:855edb1265fff069 len:597
-e a trackpad swipe 63	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-e a trackpad swipe 64	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-e a trackpad swipe 65	wheels let through 2
+e a trackpad swipe 50	#fnv1a64:af0308b68dd985e0 len:744
+e a trackpad swipe 51	#fnv1a64:03797b915e9b6d27 len:589
+e a trackpad swipe 52	#fnv1a64:c560869c6e9a74d5 len:600
+e a trackpad swipe 53	#fnv1a64:58c8e2bcfecaf274 len:599
+e a trackpad swipe 54	#fnv1a64:a0d520b6968c7117 len:599
+e a trackpad swipe 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+e a trackpad swipe 56	#fnv1a64:8f9ef11a0241305e len:585
+e a trackpad swipe 57	#fnv1a64:0e9ad0445b16fb18 len:595
+e a trackpad swipe 58	#fnv1a64:1b13cdb0aee73429 len:592
+e a trackpad swipe 59	#fnv1a64:456fab291eb722c8 len:592
+e a trackpad swipe 60	#fnv1a64:45c48afdf55fe96d len:739
+e a trackpad swipe 61	#fnv1a64:8e7be63507e5539c len:739
+e a trackpad swipe 62	#fnv1a64:d0c6f8df944b83fd len:585
+e a trackpad swipe 63	#fnv1a64:e00810eee912eb9a len:595
+e a trackpad swipe 64	#fnv1a64:c61b3e8ef72e6b40 len:593
+e a trackpad swipe 65	#fnv1a64:855edb1265fff069 len:597
+e a trackpad swipe 66	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+e a trackpad swipe 67	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+e a trackpad swipe 68	wheels let through 2
 e a horizontal wheel 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 e a horizontal wheel 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 e a horizontal wheel 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -509,23 +523,25 @@ e a horizontal wheel 46	#fnv1a64:a961d306f692ff91 len:588
 e a horizontal wheel 47	#fnv1a64:eeb0d67cafca007f len:598
 e a horizontal wheel 48	#fnv1a64:7f17127a707d1a39 len:596
 e a horizontal wheel 49	#fnv1a64:198aab5f33e983bc len:596
-e a horizontal wheel 50	#fnv1a64:03797b915e9b6d27 len:589
-e a horizontal wheel 51	#fnv1a64:c560869c6e9a74d5 len:600
-e a horizontal wheel 52	#fnv1a64:58c8e2bcfecaf274 len:599
-e a horizontal wheel 53	#fnv1a64:a0d520b6968c7117 len:599
-e a horizontal wheel 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-e a horizontal wheel 55	#fnv1a64:8f9ef11a0241305e len:585
-e a horizontal wheel 56	#fnv1a64:0e9ad0445b16fb18 len:595
-e a horizontal wheel 57	#fnv1a64:6ac7ed5e23429d16 len:592
-e a horizontal wheel 58	#fnv1a64:63bd998ea38d85e8 len:592
-e a horizontal wheel 59	#fnv1a64:46489ca548cd9680 len:592
-e a horizontal wheel 60	#fnv1a64:d0c6f8df944b83fd len:585
-e a horizontal wheel 61	#fnv1a64:e00810eee912eb9a len:595
-e a horizontal wheel 62	#fnv1a64:c61b3e8ef72e6b40 len:593
-e a horizontal wheel 63	#fnv1a64:855edb1265fff069 len:597
-e a horizontal wheel 64	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-e a horizontal wheel 65	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-e a horizontal wheel 66	wheels let through 3
+e a horizontal wheel 50	#fnv1a64:af0308b68dd985e0 len:744
+e a horizontal wheel 51	#fnv1a64:03797b915e9b6d27 len:589
+e a horizontal wheel 52	#fnv1a64:c560869c6e9a74d5 len:600
+e a horizontal wheel 53	#fnv1a64:58c8e2bcfecaf274 len:599
+e a horizontal wheel 54	#fnv1a64:a0d520b6968c7117 len:599
+e a horizontal wheel 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+e a horizontal wheel 56	#fnv1a64:8f9ef11a0241305e len:585
+e a horizontal wheel 57	#fnv1a64:0e9ad0445b16fb18 len:595
+e a horizontal wheel 58	#fnv1a64:6ac7ed5e23429d16 len:592
+e a horizontal wheel 59	#fnv1a64:63bd998ea38d85e8 len:592
+e a horizontal wheel 60	#fnv1a64:46489ca548cd9680 len:592
+e a horizontal wheel 61	#fnv1a64:45c48afdf55fe96d len:739
+e a horizontal wheel 62	#fnv1a64:d0c6f8df944b83fd len:585
+e a horizontal wheel 63	#fnv1a64:e00810eee912eb9a len:595
+e a horizontal wheel 64	#fnv1a64:c61b3e8ef72e6b40 len:593
+e a horizontal wheel 65	#fnv1a64:855edb1265fff069 len:597
+e a horizontal wheel 66	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+e a horizontal wheel 67	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+e a horizontal wheel 68	wheels let through 3
 e a diagonal wheel 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 e a diagonal wheel 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 e a diagonal wheel 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -576,23 +592,25 @@ e a diagonal wheel 46	#fnv1a64:a961d306f692ff91 len:588
 e a diagonal wheel 47	#fnv1a64:eeb0d67cafca007f len:598
 e a diagonal wheel 48	#fnv1a64:7f17127a707d1a39 len:596
 e a diagonal wheel 49	#fnv1a64:198aab5f33e983bc len:596
-e a diagonal wheel 50	#fnv1a64:03797b915e9b6d27 len:589
-e a diagonal wheel 51	#fnv1a64:c560869c6e9a74d5 len:600
-e a diagonal wheel 52	#fnv1a64:58c8e2bcfecaf274 len:599
-e a diagonal wheel 53	#fnv1a64:a0d520b6968c7117 len:599
-e a diagonal wheel 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-e a diagonal wheel 55	#fnv1a64:8f9ef11a0241305e len:585
-e a diagonal wheel 56	#fnv1a64:0e9ad0445b16fb18 len:595
-e a diagonal wheel 57	#fnv1a64:6ac7ed5e23429d16 len:592
-e a diagonal wheel 58	#fnv1a64:63bd998ea38d85e8 len:592
-e a diagonal wheel 59	#fnv1a64:46489ca548cd9680 len:592
-e a diagonal wheel 60	#fnv1a64:d0c6f8df944b83fd len:585
-e a diagonal wheel 61	#fnv1a64:e00810eee912eb9a len:595
-e a diagonal wheel 62	#fnv1a64:c61b3e8ef72e6b40 len:593
-e a diagonal wheel 63	#fnv1a64:855edb1265fff069 len:597
-e a diagonal wheel 64	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-e a diagonal wheel 65	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-e a diagonal wheel 66	wheels let through 4
+e a diagonal wheel 50	#fnv1a64:af0308b68dd985e0 len:744
+e a diagonal wheel 51	#fnv1a64:03797b915e9b6d27 len:589
+e a diagonal wheel 52	#fnv1a64:c560869c6e9a74d5 len:600
+e a diagonal wheel 53	#fnv1a64:58c8e2bcfecaf274 len:599
+e a diagonal wheel 54	#fnv1a64:a0d520b6968c7117 len:599
+e a diagonal wheel 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+e a diagonal wheel 56	#fnv1a64:8f9ef11a0241305e len:585
+e a diagonal wheel 57	#fnv1a64:0e9ad0445b16fb18 len:595
+e a diagonal wheel 58	#fnv1a64:6ac7ed5e23429d16 len:592
+e a diagonal wheel 59	#fnv1a64:63bd998ea38d85e8 len:592
+e a diagonal wheel 60	#fnv1a64:46489ca548cd9680 len:592
+e a diagonal wheel 61	#fnv1a64:45c48afdf55fe96d len:739
+e a diagonal wheel 62	#fnv1a64:d0c6f8df944b83fd len:585
+e a diagonal wheel 63	#fnv1a64:e00810eee912eb9a len:595
+e a diagonal wheel 64	#fnv1a64:c61b3e8ef72e6b40 len:593
+e a diagonal wheel 65	#fnv1a64:855edb1265fff069 len:597
+e a diagonal wheel 66	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+e a diagonal wheel 67	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+e a diagonal wheel 68	wheels let through 4
 f the right bar wheeled 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible true at Bounds { origin: Point { x: 256px, y: 532px }, size: Size { 40px × 32px } }
 f the right bar wheeled 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 296px, y: 532px }, size: Size { 41px × 32px } }
 f the right bar wheeled 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 665px, y: 532px }, size: Size { 49px × 32px } }
@@ -643,23 +661,25 @@ f the right bar wheeled 46	#fnv1a64:a961d306f692ff91 len:588
 f the right bar wheeled 47	#fnv1a64:eeb0d67cafca007f len:598
 f the right bar wheeled 48	#fnv1a64:7f17127a707d1a39 len:596
 f the right bar wheeled 49	#fnv1a64:198aab5f33e983bc len:596
-f the right bar wheeled 50	#fnv1a64:03797b915e9b6d27 len:589
-f the right bar wheeled 51	#fnv1a64:c560869c6e9a74d5 len:600
-f the right bar wheeled 52	#fnv1a64:58c8e2bcfecaf274 len:599
-f the right bar wheeled 53	#fnv1a64:a0d520b6968c7117 len:599
-f the right bar wheeled 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
-f the right bar wheeled 55	#fnv1a64:8f9ef11a0241305e len:585
-f the right bar wheeled 56	#fnv1a64:0e9ad0445b16fb18 len:595
-f the right bar wheeled 57	#fnv1a64:6ac7ed5e23429d16 len:592
-f the right bar wheeled 58	#fnv1a64:63bd998ea38d85e8 len:592
-f the right bar wheeled 59	#fnv1a64:46489ca548cd9680 len:592
-f the right bar wheeled 60	#fnv1a64:d0c6f8df944b83fd len:585
-f the right bar wheeled 61	#fnv1a64:e00810eee912eb9a len:595
-f the right bar wheeled 62	#fnv1a64:c61b3e8ef72e6b40 len:593
-f the right bar wheeled 63	#fnv1a64:855edb1265fff069 len:597
-f the right bar wheeled 64	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-f the right bar wheeled 65	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-f the right bar wheeled 66	wheels let through 5
+f the right bar wheeled 50	#fnv1a64:af0308b68dd985e0 len:744
+f the right bar wheeled 51	#fnv1a64:03797b915e9b6d27 len:589
+f the right bar wheeled 52	#fnv1a64:c560869c6e9a74d5 len:600
+f the right bar wheeled 53	#fnv1a64:58c8e2bcfecaf274 len:599
+f the right bar wheeled 54	#fnv1a64:a0d520b6968c7117 len:599
+f the right bar wheeled 55	#fnv1a64:80d5a1dd7a7f6e5d len:597
+f the right bar wheeled 56	#fnv1a64:8f9ef11a0241305e len:585
+f the right bar wheeled 57	#fnv1a64:0e9ad0445b16fb18 len:595
+f the right bar wheeled 58	#fnv1a64:6ac7ed5e23429d16 len:592
+f the right bar wheeled 59	#fnv1a64:63bd998ea38d85e8 len:592
+f the right bar wheeled 60	#fnv1a64:46489ca548cd9680 len:592
+f the right bar wheeled 61	#fnv1a64:45c48afdf55fe96d len:739
+f the right bar wheeled 62	#fnv1a64:d0c6f8df944b83fd len:585
+f the right bar wheeled 63	#fnv1a64:e00810eee912eb9a len:595
+f the right bar wheeled 64	#fnv1a64:c61b3e8ef72e6b40 len:593
+f the right bar wheeled 65	#fnv1a64:855edb1265fff069 len:597
+f the right bar wheeled 66	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+f the right bar wheeled 67	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+f the right bar wheeled 68	wheels let through 5
 f the bottom bar wheeled 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible false at Bounds { origin: Point { x: 187px, y: 532px }, size: Size { 40px × 32px } }
 f the bottom bar wheeled 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 227px, y: 532px }, size: Size { 41px × 32px } }
 f the bottom bar wheeled 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 596px, y: 532px }, size: Size { 49px × 32px } }
@@ -708,23 +728,26 @@ f the bottom bar wheeled 44	#fnv1a64:adefd217b6ba36e1 len:595
 f the bottom bar wheeled 45	#fnv1a64:6b3be4ddcf4cefd5 len:599
 f the bottom bar wheeled 46	#fnv1a64:a961d306f692ff91 len:588
 f the bottom bar wheeled 47	#fnv1a64:eeb0d67cafca007f len:598
-f the bottom bar wheeled 48	#fnv1a64:03797b915e9b6d27 len:589
-f the bottom bar wheeled 49	#fnv1a64:c560869c6e9a74d5 len:600
-f the bottom bar wheeled 50	#fnv1a64:58c8e2bcfecaf274 len:599
-f the bottom bar wheeled 51	#fnv1a64:a0d520b6968c7117 len:599
-f the bottom bar wheeled 52	#fnv1a64:80d5a1dd7a7f6e5d len:597
-f the bottom bar wheeled 53	#fnv1a64:8f9ef11a0241305e len:585
-f the bottom bar wheeled 54	#fnv1a64:0e9ad0445b16fb18 len:595
-f the bottom bar wheeled 55	#fnv1a64:6ac7ed5e23429d16 len:592
-f the bottom bar wheeled 56	#fnv1a64:63bd998ea38d85e8 len:592
-f the bottom bar wheeled 57	#fnv1a64:46489ca548cd9680 len:592
-f the bottom bar wheeled 58	#fnv1a64:d0c6f8df944b83fd len:585
-f the bottom bar wheeled 59	#fnv1a64:e00810eee912eb9a len:595
-f the bottom bar wheeled 60	#fnv1a64:c61b3e8ef72e6b40 len:593
-f the bottom bar wheeled 61	#fnv1a64:855edb1265fff069 len:597
-f the bottom bar wheeled 62	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-f the bottom bar wheeled 63	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-f the bottom bar wheeled 64	wheels let through 5
+f the bottom bar wheeled 48	#fnv1a64:006d5c72042c4cd7 len:743
+f the bottom bar wheeled 49	#fnv1a64:af0308b68dd985e0 len:744
+f the bottom bar wheeled 50	#fnv1a64:03797b915e9b6d27 len:589
+f the bottom bar wheeled 51	#fnv1a64:c560869c6e9a74d5 len:600
+f the bottom bar wheeled 52	#fnv1a64:58c8e2bcfecaf274 len:599
+f the bottom bar wheeled 53	#fnv1a64:a0d520b6968c7117 len:599
+f the bottom bar wheeled 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
+f the bottom bar wheeled 55	#fnv1a64:8f9ef11a0241305e len:585
+f the bottom bar wheeled 56	#fnv1a64:0e9ad0445b16fb18 len:595
+f the bottom bar wheeled 57	#fnv1a64:6ac7ed5e23429d16 len:592
+f the bottom bar wheeled 58	#fnv1a64:63bd998ea38d85e8 len:592
+f the bottom bar wheeled 59	#fnv1a64:46489ca548cd9680 len:592
+f the bottom bar wheeled 60	#fnv1a64:45c48afdf55fe96d len:739
+f the bottom bar wheeled 61	#fnv1a64:d0c6f8df944b83fd len:585
+f the bottom bar wheeled 62	#fnv1a64:e00810eee912eb9a len:595
+f the bottom bar wheeled 63	#fnv1a64:c61b3e8ef72e6b40 len:593
+f the bottom bar wheeled 64	#fnv1a64:855edb1265fff069 len:597
+f the bottom bar wheeled 65	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+f the bottom bar wheeled 66	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+f the bottom bar wheeled 67	wheels let through 5
 g hovering R1 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible false at Bounds { origin: Point { x: 187px, y: 532px }, size: Size { 40px × 32px } }
 g hovering R1 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 227px, y: 532px }, size: Size { 41px × 32px } }
 g hovering R1 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 596px, y: 532px }, size: Size { 49px × 32px } }
@@ -773,23 +796,26 @@ g hovering R1 44	#fnv1a64:adefd217b6ba36e1 len:595
 g hovering R1 45	#fnv1a64:6b3be4ddcf4cefd5 len:599
 g hovering R1 46	#fnv1a64:a961d306f692ff91 len:588
 g hovering R1 47	#fnv1a64:eeb0d67cafca007f len:598
-g hovering R1 48	#fnv1a64:03797b915e9b6d27 len:589
-g hovering R1 49	#fnv1a64:c560869c6e9a74d5 len:600
-g hovering R1 50	#fnv1a64:58c8e2bcfecaf274 len:599
-g hovering R1 51	#fnv1a64:a0d520b6968c7117 len:599
-g hovering R1 52	#fnv1a64:80d5a1dd7a7f6e5d len:597
-g hovering R1 53	#fnv1a64:8f9ef11a0241305e len:585
-g hovering R1 54	#fnv1a64:0e9ad0445b16fb18 len:595
-g hovering R1 55	#fnv1a64:6ac7ed5e23429d16 len:592
-g hovering R1 56	#fnv1a64:63bd998ea38d85e8 len:592
-g hovering R1 57	#fnv1a64:46489ca548cd9680 len:592
-g hovering R1 58	#fnv1a64:d0c6f8df944b83fd len:585
-g hovering R1 59	#fnv1a64:e00810eee912eb9a len:595
-g hovering R1 60	#fnv1a64:c61b3e8ef72e6b40 len:593
-g hovering R1 61	#fnv1a64:855edb1265fff069 len:597
-g hovering R1 62	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-g hovering R1 63	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-g hovering R1 64	wheels let through 5
+g hovering R1 48	#fnv1a64:006d5c72042c4cd7 len:743
+g hovering R1 49	#fnv1a64:af0308b68dd985e0 len:744
+g hovering R1 50	#fnv1a64:03797b915e9b6d27 len:589
+g hovering R1 51	#fnv1a64:c560869c6e9a74d5 len:600
+g hovering R1 52	#fnv1a64:58c8e2bcfecaf274 len:599
+g hovering R1 53	#fnv1a64:a0d520b6968c7117 len:599
+g hovering R1 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
+g hovering R1 55	#fnv1a64:8f9ef11a0241305e len:585
+g hovering R1 56	#fnv1a64:0e9ad0445b16fb18 len:595
+g hovering R1 57	#fnv1a64:6ac7ed5e23429d16 len:592
+g hovering R1 58	#fnv1a64:63bd998ea38d85e8 len:592
+g hovering R1 59	#fnv1a64:46489ca548cd9680 len:592
+g hovering R1 60	#fnv1a64:45c48afdf55fe96d len:739
+g hovering R1 61	#fnv1a64:d0c6f8df944b83fd len:585
+g hovering R1 62	#fnv1a64:e00810eee912eb9a len:595
+g hovering R1 63	#fnv1a64:c61b3e8ef72e6b40 len:593
+g hovering R1 64	#fnv1a64:855edb1265fff069 len:597
+g hovering R1 65	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+g hovering R1 66	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+g hovering R1 67	wheels let through 5
 h a wheel over a bar that fits 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible false at Bounds { origin: Point { x: 187px, y: 532px }, size: Size { 40px × 32px } }
 h a wheel over a bar that fits 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 227px, y: 532px }, size: Size { 41px × 32px } }
 h a wheel over a bar that fits 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 596px, y: 532px }, size: Size { 49px × 32px } }
@@ -838,23 +864,26 @@ h a wheel over a bar that fits 44	#fnv1a64:adefd217b6ba36e1 len:595
 h a wheel over a bar that fits 45	#fnv1a64:6b3be4ddcf4cefd5 len:599
 h a wheel over a bar that fits 46	#fnv1a64:a961d306f692ff91 len:588
 h a wheel over a bar that fits 47	#fnv1a64:eeb0d67cafca007f len:598
-h a wheel over a bar that fits 48	#fnv1a64:03797b915e9b6d27 len:589
-h a wheel over a bar that fits 49	#fnv1a64:c560869c6e9a74d5 len:600
-h a wheel over a bar that fits 50	#fnv1a64:58c8e2bcfecaf274 len:599
-h a wheel over a bar that fits 51	#fnv1a64:a0d520b6968c7117 len:599
-h a wheel over a bar that fits 52	#fnv1a64:80d5a1dd7a7f6e5d len:597
-h a wheel over a bar that fits 53	#fnv1a64:8f9ef11a0241305e len:585
-h a wheel over a bar that fits 54	#fnv1a64:0e9ad0445b16fb18 len:595
-h a wheel over a bar that fits 55	#fnv1a64:6ac7ed5e23429d16 len:592
-h a wheel over a bar that fits 56	#fnv1a64:63bd998ea38d85e8 len:592
-h a wheel over a bar that fits 57	#fnv1a64:46489ca548cd9680 len:592
-h a wheel over a bar that fits 58	#fnv1a64:d0c6f8df944b83fd len:585
-h a wheel over a bar that fits 59	#fnv1a64:e00810eee912eb9a len:595
-h a wheel over a bar that fits 60	#fnv1a64:c61b3e8ef72e6b40 len:593
-h a wheel over a bar that fits 61	#fnv1a64:855edb1265fff069 len:597
-h a wheel over a bar that fits 62	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-h a wheel over a bar that fits 63	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-h a wheel over a bar that fits 64	wheels let through 6
+h a wheel over a bar that fits 48	#fnv1a64:006d5c72042c4cd7 len:743
+h a wheel over a bar that fits 49	#fnv1a64:af0308b68dd985e0 len:744
+h a wheel over a bar that fits 50	#fnv1a64:03797b915e9b6d27 len:589
+h a wheel over a bar that fits 51	#fnv1a64:c560869c6e9a74d5 len:600
+h a wheel over a bar that fits 52	#fnv1a64:58c8e2bcfecaf274 len:599
+h a wheel over a bar that fits 53	#fnv1a64:a0d520b6968c7117 len:599
+h a wheel over a bar that fits 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
+h a wheel over a bar that fits 55	#fnv1a64:8f9ef11a0241305e len:585
+h a wheel over a bar that fits 56	#fnv1a64:0e9ad0445b16fb18 len:595
+h a wheel over a bar that fits 57	#fnv1a64:6ac7ed5e23429d16 len:592
+h a wheel over a bar that fits 58	#fnv1a64:63bd998ea38d85e8 len:592
+h a wheel over a bar that fits 59	#fnv1a64:46489ca548cd9680 len:592
+h a wheel over a bar that fits 60	#fnv1a64:45c48afdf55fe96d len:739
+h a wheel over a bar that fits 61	#fnv1a64:d0c6f8df944b83fd len:585
+h a wheel over a bar that fits 62	#fnv1a64:e00810eee912eb9a len:595
+h a wheel over a bar that fits 63	#fnv1a64:c61b3e8ef72e6b40 len:593
+h a wheel over a bar that fits 64	#fnv1a64:855edb1265fff069 len:597
+h a wheel over a bar that fits 65	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+h a wheel over a bar that fits 66	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+h a wheel over a bar that fits 67	wheels let through 6
 i a wheel under an occluding overlay 0	tab Some(\"B0\") selected Some(true) focused Some(false) visible false at Bounds { origin: Point { x: 187px, y: 532px }, size: Size { 40px × 32px } }
 i a wheel under an occluding overlay 1	tab Some(\"B1\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 227px, y: 532px }, size: Size { 41px × 32px } }
 i a wheel under an occluding overlay 2	tab Some(\"B10\") selected Some(false) focused Some(false) visible true at Bounds { origin: Point { x: 596px, y: 532px }, size: Size { 49px × 32px } }
@@ -903,20 +932,23 @@ i a wheel under an occluding overlay 44	#fnv1a64:adefd217b6ba36e1 len:595
 i a wheel under an occluding overlay 45	#fnv1a64:6b3be4ddcf4cefd5 len:599
 i a wheel under an occluding overlay 46	#fnv1a64:a961d306f692ff91 len:588
 i a wheel under an occluding overlay 47	#fnv1a64:eeb0d67cafca007f len:598
-i a wheel under an occluding overlay 48	#fnv1a64:03797b915e9b6d27 len:589
-i a wheel under an occluding overlay 49	#fnv1a64:c560869c6e9a74d5 len:600
-i a wheel under an occluding overlay 50	#fnv1a64:58c8e2bcfecaf274 len:599
-i a wheel under an occluding overlay 51	#fnv1a64:a0d520b6968c7117 len:599
-i a wheel under an occluding overlay 52	#fnv1a64:80d5a1dd7a7f6e5d len:597
-i a wheel under an occluding overlay 53	#fnv1a64:8f9ef11a0241305e len:585
-i a wheel under an occluding overlay 54	#fnv1a64:0e9ad0445b16fb18 len:595
-i a wheel under an occluding overlay 55	#fnv1a64:6ac7ed5e23429d16 len:592
-i a wheel under an occluding overlay 56	#fnv1a64:63bd998ea38d85e8 len:592
-i a wheel under an occluding overlay 57	#fnv1a64:46489ca548cd9680 len:592
-i a wheel under an occluding overlay 58	#fnv1a64:d0c6f8df944b83fd len:585
-i a wheel under an occluding overlay 59	#fnv1a64:e00810eee912eb9a len:595
-i a wheel under an occluding overlay 60	#fnv1a64:c61b3e8ef72e6b40 len:593
-i a wheel under an occluding overlay 61	#fnv1a64:855edb1265fff069 len:597
-i a wheel under an occluding overlay 62	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-i a wheel under an occluding overlay 63	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
-i a wheel under an occluding overlay 64	wheels let through 8
+i a wheel under an occluding overlay 48	#fnv1a64:006d5c72042c4cd7 len:743
+i a wheel under an occluding overlay 49	#fnv1a64:af0308b68dd985e0 len:744
+i a wheel under an occluding overlay 50	#fnv1a64:03797b915e9b6d27 len:589
+i a wheel under an occluding overlay 51	#fnv1a64:c560869c6e9a74d5 len:600
+i a wheel under an occluding overlay 52	#fnv1a64:58c8e2bcfecaf274 len:599
+i a wheel under an occluding overlay 53	#fnv1a64:a0d520b6968c7117 len:599
+i a wheel under an occluding overlay 54	#fnv1a64:80d5a1dd7a7f6e5d len:597
+i a wheel under an occluding overlay 55	#fnv1a64:8f9ef11a0241305e len:585
+i a wheel under an occluding overlay 56	#fnv1a64:0e9ad0445b16fb18 len:595
+i a wheel under an occluding overlay 57	#fnv1a64:6ac7ed5e23429d16 len:592
+i a wheel under an occluding overlay 58	#fnv1a64:63bd998ea38d85e8 len:592
+i a wheel under an occluding overlay 59	#fnv1a64:46489ca548cd9680 len:592
+i a wheel under an occluding overlay 60	#fnv1a64:45c48afdf55fe96d len:739
+i a wheel under an occluding overlay 61	#fnv1a64:d0c6f8df944b83fd len:585
+i a wheel under an occluding overlay 62	#fnv1a64:e00810eee912eb9a len:595
+i a wheel under an occluding overlay 63	#fnv1a64:c61b3e8ef72e6b40 len:593
+i a wheel under an occluding overlay 64	#fnv1a64:855edb1265fff069 len:597
+i a wheel under an occluding overlay 65	dock-tab-bar-menu Some(Bounds { origin: Point { x: 1023.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+i a wheel under an occluding overlay 66	dock-tab-bar-zoom-control Some(Bounds { origin: Point { x: 1002.5px, y: 6.5px }, size: Size { 17.5px × 17.5px } })
+i a wheel under an occluding overlay 67	wheels let through 8
