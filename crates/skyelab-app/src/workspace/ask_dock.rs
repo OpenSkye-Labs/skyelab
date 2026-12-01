@@ -60,6 +60,16 @@ impl ThreadView {
         Some((step.min(n - 1), n))
     }
 
+    /// The composer's placeholder with no question docked: a side chat's is short, since the tools panel's lane cut
+    /// the full one mid-phrase (#188).
+    pub(in crate::workspace) fn idle_placeholder(&self) -> &'static str {
+        if self.is_side_chat() {
+            "Ask anything"
+        } else {
+            super::thread::PLACEHOLDER
+        }
+    }
+
     /// The composer's placeholder follows the dock (a side chat's idle one is short); set only when it changes, so a
     /// render never redraws itself.
     pub(in crate::workspace) fn sync_dock_placeholder(

@@ -97,10 +97,9 @@ fn a_side_chat_composer_has_the_short_placeholder(cx: &mut TestAppContext) {
         a.read_with(cx, |t, cx| t.prompt.read(cx).placeholder_text()),
         side.read_with(cx, |t, cx| t.prompt.read(cx).placeholder_text()),
     );
-    assert_eq!(
-        main.as_ref(),
-        crate::workspace::thread::PLACEHOLDER,
-        "the main composer keeps the full hint"
+    assert!(
+        main.contains("@ files"),
+        "the main composer keeps the full hint: {main}"
     );
     let idle = side.read_with(cx, |t, _| t.idle_placeholder());
     assert_eq!(

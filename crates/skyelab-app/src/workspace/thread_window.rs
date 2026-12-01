@@ -17,8 +17,6 @@ use std::rc::Rc;
 
 pub(in crate::workspace) const PLACEHOLDER: &str =
     "Ask anything. @ files, $ skills, / commands, # threads";
-/// A side chat's: the tools panel's lane cut the full one mid-phrase (#188).
-pub(in crate::workspace) const SIDE_PLACEHOLDER: &str = "Ask anything";
 
 /// The composer's text field, made in `window`: its focus and caret-blink hooks live in that window.
 pub(super) fn new_prompt(window: &mut Window, cx: &mut Context<ThreadView>) -> Entity<TextInput> {
@@ -336,15 +334,6 @@ impl ThreadView {
     /// The prompt as another window draws it while this view's owner has the live input: its draft as text, and a
     /// click takes the prompt here. Both windows drawing the one input would redraw each other forever (it notifies
     /// whenever its drawn size changes, and two windows give it two sizes).
-    /// The composer's placeholder with no question docked: a side chat's is the short one.
-    pub(in crate::workspace) fn idle_placeholder(&self) -> &'static str {
-        if self.is_side_chat() {
-            SIDE_PLACEHOLDER
-        } else {
-            PLACEHOLDER
-        }
-    }
-
     pub(in crate::workspace) fn render_borrowed_prompt(
         &self,
         cx: &mut Context<Self>,
