@@ -106,6 +106,11 @@ things that switch, get selected or go away change at once.
   by row or pane alone would replay. Record what appeared and when (`Sidebar::appeared`, `ThreadView::appeared`,
   `TerminalPanel::appearing`) and wrap only while that is recent (a timer clears the pane's). Rows give a late
   first draw 3× the fade before they just show.
+- **Time a fade's window on the animation's clock.** `with_animation` runs on the executor's clock
+  (`cx.background_executor().now()`, frozen in `#[gpui::test]` until `advance_clock`), so stamp "appeared" and check
+  "still fading" with that same clock, never `Instant::elapsed()`: mixed, a test's row stayed 4 px down at t = 0 until
+  real time ended the window between two snapshots on a slow runner (`chat_lane_test`, the timeline's
+  `appear_while`). The sidebar and file tree still use real time.
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
   wrapper when the fade is over moved the path, so a press made during the fade did nothing on release: Send again

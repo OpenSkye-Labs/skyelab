@@ -100,11 +100,17 @@ impl Render for TimelineView {
                     thread
                         .update(cx, |v, cx| {
                             let row = render_item(v, ix, window, cx);
-                            // Rows a live record just added fade in once (Rex's list insertion).
-                            let since = v.appeared.filter(|a| ix >= a.0).map(|a| a.1);
+                            // Rows a live record just added fade in once (Rex's list insertion), timed on the
+                            // animation's own clock (the executor's), as `appeared` is stamped.
+                            let now = cx.background_executor().now();
+                            let fading = v.appeared.is_some_and(|(at, when)| {
+                                ix >= at
+                                    && now.saturating_duration_since(when)
+                                        < crate::ui::motion::FADE_FAST * 3
+                            });
                             let key = super::thread_items::ItemsView::items(v).key(ix);
                             let id = gpui::ElementId::NamedInteger("appear".into(), key);
-                            crate::ui::motion::appear_since(row, since, id)
+                            crate::ui::motion::appear_while(row, fading, id)
                         })
                         .unwrap_or_else(|_| div().into_any_element())
                 })

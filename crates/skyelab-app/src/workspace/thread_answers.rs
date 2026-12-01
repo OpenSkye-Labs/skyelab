@@ -453,16 +453,17 @@ pub(super) fn arrived_from(
     last: Option<(usize, std::time::Instant)>,
     old: usize,
     record: &super::Record,
+    now: std::time::Instant,
 ) -> (usize, std::time::Instant) {
     match last {
         Some((at, when))
             if matches!(
                 record,
                 super::Record::Agent(skyelab_agent::Event::Result { .. })
-            ) && when.elapsed() < ARRIVED =>
+            ) && now.saturating_duration_since(when) < ARRIVED =>
         {
             (at.min(old), when)
         }
-        _ => (old, std::time::Instant::now()),
+        _ => (old, now),
     }
 }
