@@ -274,6 +274,12 @@ impl ItemsView for ThreadView {
             .find(|c| c.id == id)
             .map(|c| c.title.clone())
     }
+    fn child_ask(&self, id: i64) -> Option<crate::workspace::panels::Ask> {
+        self.children
+            .iter()
+            .find(|c| c.id == id)
+            .and_then(|c| c.ask)
+    }
     fn toggle_tool(&mut self, tool_id: &str, cx: &mut Context<Self>) {
         ThreadView::toggle_tool(self, tool_id, cx)
     }

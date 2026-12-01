@@ -8,11 +8,13 @@ and the search never follows a symlink. They aren't available while the window s
 
 - **Files**: the right panel's **Open a surface** → Files (<kbd>F</kbd>), or **Files** in the palette. A tab with
   the folder as a tree: folders first, then files, each sorted by name. Click a folder (or <kbd>→</kbd> /
-  <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it beside the tree, in the same tab (the
-  tree stays on screen as a column on the right, 224 pt wide at first, narrowing to 160 pt so the file keeps at least
-  256 pt on a narrow panel; drag the line between them, or focus it and press <kbd>←</kbd> /
-  <kbd>→</kbd>, to resize the column, and **Close preview** in the file's header returns to the tree alone; unsaved
-  edits there ask first, as in the Preview tab). <kbd>↑</kbd> /
+  <kbd>←</kbd>) to open or close it; click a file (or <kbd>↩</kbd>) to open it in the same tab. On a panel too
+  narrow for both (under about 645 pt, the default included) the file takes the whole tab, so its lines don't wrap;
+  **Show file tree** in the file's header (the panel button) brings the tree back as a column on the right, and
+  **Hide file tree** puts it away again. On a wider panel the tree shows beside the file by itself, 224 pt wide at
+  first, narrowing to 160 pt so the file keeps at least 256 pt; drag the line between them, or focus it and press
+  <kbd>←</kbd> / <kbd>→</kbd>, to resize the column. **Close preview** in the file's header returns to the tree
+  alone; unsaved edits there ask first, as in the Preview tab. <kbd>↑</kbd> /
   <kbd>↓</kbd> move, and typing the start of a name jumps to it. The `.git` folder and files git ignores aren't
   listed; dotfiles are. Files git sees as changed are marked **M** (modified), **A** (added), **U** (untracked) or a
   red **!** (a merge conflict), and a dot marks a folder holding changes. A folder is read only when you open it, and
@@ -20,9 +22,10 @@ and the search never follows a symlink. They aren't available while the window s
   you scrolled, and follows the thread you show. A symlink shows as a link: it never opens as a folder, and opening
   one previews its target only when that is inside the folder.
   The header has **Refresh** (read the open folders again), a **Filter files** field and **Expand all** /
-  **Collapse all**. The filter shows only the files whose path holds every word you type (ignoring case), the matched
-  letters marked. Files whose own name matches show with their folders open; a folder that matches by its own name
-  shows closed, so its other files stay out of the way until you open it. At most 5,000 match, the name matches first ("More matches. Refine the filter." when there are more); clear it to get the tree back
+  **Collapse all**. The filter shows only the rows whose own name matches (ignoring case; with several words, every
+  word must be somewhere in the path), the matched letters marked, plus the folders above them. Matching files come
+  first, with their folders open; a folder that matches by its own name shows closed and lists none of its other
+  files, and opening it under the filter shows what is in it. At most 5,000 match, the files first ("More matches. Refine the filter." when there are more); clear it to get the tree back
   as it was. Expand all opens every folder as it is read, up to 500 folders, leaving closed a folder too big to list
   in full. A file shown in the Preview tab (from Go to File, Search or a link) is selected in the tree, its folders
   opened and the tree scrolled to it.
