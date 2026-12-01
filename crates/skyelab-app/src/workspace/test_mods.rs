@@ -429,6 +429,8 @@ mod terminal_controls_test;
 mod onboarding_docks_test;
 #[cfg(all(test, unix))]
 mod drawer_review_test;
+#[cfg(all(test, unix))]
+mod round9_names_test;
 #[cfg(all(test, unix))] // the fake claude is a shell script
 mod background_hub_test;
 #[cfg(all(test, unix))]

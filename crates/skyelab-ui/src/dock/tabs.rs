@@ -62,6 +62,14 @@ impl Tabs {
         let menu_zoom = control.is_some();
         let closable = group.is_closable();
         let panel = group.active_panel().cloned();
+        // Named by the shown tab: the terminal drawer and the tools panel each draw one (#175).
+        let menu_name = match &panel {
+            Some(p) => format!(
+                "More actions: {}",
+                p.tab_name(cx).unwrap_or_else(|| p.panel_name(cx).into())
+            ),
+            None => "More actions".to_owned(),
+        };
         let focus = group.active_panel().map(|p| p.focus_handle(cx));
         // It fills the window with the panel; "Zoom In" also names a browser tab's page zoom (#157).
         let zoom_label = if zoomed {
@@ -89,7 +97,7 @@ impl Tabs {
             })
             .child(
                 tool_button("menu", SkyeIcon::Ellipsis, cx)
-                    .accessibility_label("More actions")
+                    .accessibility_label(menu_name)
                     .debug_selector(|| "dock-tab-bar-menu".into())
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
                         let menu = match &panel {
