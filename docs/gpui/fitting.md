@@ -188,6 +188,14 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   the view from `on_next_frame` when the fade drawn is stale (within 0.01 px, so a wobble can't redraw every frame).
   Every change of the active tab scrolls it fully in, a click too: a click can land on the visible part of a cut tab,
   and a key can pick one out of view; `scroll_to_item` leaves a whole tab where it is.
+- **A scroll cue has to cover content, not padding** (#186). At rest the active tab sits flush with the edge, so the
+  24 px fade lay over the next tab's 12 px padding and dimmed almost nothing. The fade reaches past that padding
+  (`EDGE_FADE + TAB_PAD_X`). `dock_tab_edge_cue_test` checks how much of the edge tab's *title* the fade covers, at
+  the reporter's 291 px strip, not just that a fade exists.
+- **Accessibility bounds are layout bounds** (`element.rs`), so a tab scrolled under the header buttons read as
+  on-screen. `ui::a11y_clipped` reports only the part the clip shows, using last frame's clip.
+- **GPUI's AXPress falls back to a click at the node's centre**, so a tab scrolled out of the strip couldn't be
+  pressed. A control that can be scrolled out gets its own `on_a11y_action(Click)`, plus `A11yPress` in tests.
 - **A cut keeps what tells a label apart from its neighbours.** Dock tabs cut in the middle (`text_ellipsis_middle`):
   with an end cut, "Side chat" and "Side chat 2" both drew "Side…" at the floor (#174). Fit tests include neighbours
   that differ only at the end (`dock_tab_apart_test`), and a test of the drawn text reads the narrowest layout: the

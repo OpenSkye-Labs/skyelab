@@ -4,7 +4,7 @@ use super::TabGroupContext;
 use super::tabs::{TAB_H, TAB_INNER_H, TAB_PAD_X, TAB_TITLE_FLOOR, Tabs};
 use crate::{ActiveTheme as _, TabList, h_flex};
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
     relative,
 };
@@ -35,6 +35,18 @@ impl Tabs {
             .into_any_element()
             .layout_as_root(gpui::AvailableSpace::min_size(), window, cx)
             .width;
+        // Where the tab showed last frame, so a tab scrolled past the strip reads as off-screen (#186).
+        let shown = window
+            .use_keyed_state(
+                ElementId::NamedInteger(
+                    "dock-tab-shown".into(),
+                    (group.placement() as u64) << 32 | ix as u64,
+                ),
+                cx,
+                |_, _| crate::A11yShown::default(),
+            )
+            .read(cx)
+            .clone();
         let theme = cx.theme();
         // The first tab meets the bar's start edge, so it drops that border.
         let start_border = if ix == 0 { px(0.) } else { px(1.) };
@@ -42,6 +54,14 @@ impl Tabs {
         let (ring, border, hover_fg) = (theme.ring, theme.border, theme.tab_active_foreground);
         let group_ = group.clone();
         let focus = panel.focus_handle(cx);
+        let pick = std::rc::Rc::new(move |window: &mut Window, cx: &mut App| {
+            group_.select_tab(ix, window, cx);
+            // The engine moves focus into the panel only when the tab changes; a pick of the shown tab focuses it too.
+            if !collapsed {
+                focus.focus(window, cx);
+            }
+        });
+        let (click, press) = (pick.clone(), pick.clone());
         list.tab(ix, label)
             .focus_visible(move |s| {
                 s.shadow(vec![gpui::BoxShadow {
@@ -98,17 +118,29 @@ impl Tabs {
                     .px(TAB_PAD_X)
                     // A box that can shrink: a text that is itself the flex item keeps its whole width, so it would be
                     // clipped instead of cut with an ellipsis.
-                    .child(div().min_w_0().overflow_hidden().child(title)),
+                    .child(
+                        div()
+                            .debug_selector(move || format!("dock-tab-title-{ix}"))
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(title),
+                    ),
             )
             // The change scrolls the tab fully in (#179): a click can land on the visible part of a cut tab, and a key
             // can pick one out of view. A whole tab doesn't move.
-            .on_click(move |_, window, cx| {
-                group_.select_tab(ix, window, cx);
-                // The engine moves focus into the panel only when the tab changes; a click on the shown tab focuses it too.
-                if !collapsed {
-                    focus.focus(window, cx);
-                }
+            .on_click(move |_, window, cx| click(window, cx))
+            // GPUI's fallback for an AXPress clicks the node's centre, which for a tab scrolled out of the strip lands
+            // on whatever is drawn there (#186): the press picks the tab itself.
+            .on_a11y_action(gpui::accesskit::Action::Click, move |_, window, cx| {
+                press(window, cx)
             })
+            .map(|t| {
+                #[cfg(test)]
+                let t =
+                    t.on_action(move |_: &crate::button::A11yPress, window, cx| pick(window, cx));
+                t
+            })
+            .map(|t| crate::a11y_clipped(t, shown))
             .into_any_element()
     }
 }

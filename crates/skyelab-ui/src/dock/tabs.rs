@@ -28,9 +28,10 @@ const EDGE_FADE: Pixels = px(24.);
 /// How wide the strip's left and right fades draw: up to [`EDGE_FADE`], no wider than what hides past each edge.
 fn edge_fades(scroll: &ScrollHandle) -> (Pixels, Pixels) {
     let (gone, max) = (-scroll.offset().x, scroll.max_offset().x);
+    // Past the edge tab's padding too: a fade over padding alone dims nothing (#186).
     let fade = |hidden: Pixels| {
         if hidden > px(0.5) {
-            hidden.min(EDGE_FADE)
+            hidden.min(EDGE_FADE) + TAB_PAD_X
         } else {
             px(0.)
         }
