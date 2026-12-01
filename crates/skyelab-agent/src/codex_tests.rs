@@ -142,6 +142,7 @@ fn resolved_elsewhere_or_turn_end_withdraws_requests() {
         id: id.into(),
         decision: Decision::Withdrawn,
         rule: None,
+        answers: None,
     };
     assert_eq!(events, vec![withdrawn("codex-3")]);
     let (events, _) = c.on_line(

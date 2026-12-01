@@ -33,6 +33,7 @@ fn pending_until_resolved() {
         id: "p1".into(),
         decision: Decision::AllowThread,
         rule: None,
+        answers: None,
     });
     apply(&mut items, &resolved);
     assert_eq!(pending(&items), ["p2"]);

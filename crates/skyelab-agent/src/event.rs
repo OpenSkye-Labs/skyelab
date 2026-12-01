@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use crate::event_todo::{TODO_TOOL, Todo, TodoStatus, todos};
+
 /// One line of `claude --output-format stream-json`. Serializes so callers can store and replay it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Event {
@@ -47,6 +49,9 @@ pub enum Event {
         /// The project rule SkyeLab allowed it by ("Allow for this project"), in words; `None` otherwise.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<String>,
+        /// An AskUserQuestion's picks, per question in order, when the user answered it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        answers: Option<Vec<Vec<String>>>,
     },
     /// What the agent wrote to stderr, stored when a turn failed or the agent exited with an error.
     Stderr {
@@ -215,43 +220,6 @@ pub enum Block {
     /// Any block type added later (redacted thinking, images).
     #[serde(other)]
     Other,
-}
-
-/// One TodoWrite item (Codex's plan steps map onto it).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Todo {
-    pub content: String,
-    pub status: TodoStatus,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TodoStatus {
-    Pending,
-    InProgress,
-    Completed,
-}
-
-/// The tool name a todo list arrives under.
-pub const TODO_TOOL: &str = "TodoWrite";
-
-/// A TodoWrite input's items (`{"todos":[{"content","status"}]}`); items without text are skipped.
-pub fn todos(input: &Value) -> Vec<Todo> {
-    input["todos"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|t| {
-            let content = t["content"].as_str()?.trim();
-            (!content.is_empty()).then(|| Todo {
-                content: content.to_owned(),
-                status: match t["status"].as_str() {
-                    Some("completed") => TodoStatus::Completed,
-                    Some("in_progress" | "inProgress") => TodoStatus::InProgress,
-                    _ => TodoStatus::Pending,
-                },
-            })
-        })
-        .collect()
 }
 
 /// What Claude Code says, in a result's errors or on stderr, when `--resume` names a session it doesn't have.

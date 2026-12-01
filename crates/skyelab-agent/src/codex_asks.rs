@@ -52,6 +52,7 @@ impl Codex {
                 id,
                 decision: Decision::Withdrawn,
                 rule: None,
+                answers: None,
             })
             .collect()
     }
@@ -109,6 +110,7 @@ impl Codex {
                     id: id.clone(),
                     decision: Decision::AllowThread,
                     rule: Some(rule),
+                    answers: None,
                 };
                 let ask = Event::Permission {
                     id,

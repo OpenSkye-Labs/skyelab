@@ -190,6 +190,7 @@ impl FakeSource {
                 id,
                 decision,
                 rule: None,
+                answers: None,
             }),
         );
     }

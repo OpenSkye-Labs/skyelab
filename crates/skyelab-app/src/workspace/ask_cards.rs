@@ -17,6 +17,7 @@ use gpui::{
     AnyElement, Context, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
 };
 use skyelab_agent::Decision;
+use skyelab_agent::timeline::cards::Question;
 pub(super) use skyelab_agent::timeline::cards::questions;
 use std::collections::BTreeSet;
 
@@ -47,9 +48,29 @@ fn settled_label(tool: &str, d: Decision) -> &'static str {
     }
 }
 
+/// An answered question row's text: the title drawn, the full text (every question and its pick) for the hover and
+/// the name, and the label after it (`Answered: SQLite`; with several questions, how many).
+fn answered_text(qs: &[Question], settled: &str) -> (String, String, String) {
+    let pair = |q: &Question| format!("{} → {}", q.question, q.picked.join(", "));
+    let title = match qs {
+        [one] => one.question.clone(),
+        _ => format!("{} questions", qs.len()),
+    };
+    if qs.iter().all(|q| q.picked.is_empty()) {
+        return (title.clone(), title, settled.to_owned());
+    }
+    let meta = match qs {
+        [one] => format!("{settled}: {}", one.picked.join(", ")),
+        _ => settled.to_owned(),
+    };
+    let full = qs.iter().map(pair).collect::<Vec<_>>().join("\n");
+    (title, full, meta)
+}
+
 fn settled_row(
     a: &ApprovalItem,
-    label: &str,
+    (title, full): (&str, &str),
+    meta: &str,
     d: Decision,
     cx: &Context<impl ItemsView>,
 ) -> AnyElement {
@@ -58,7 +79,7 @@ fn settled_row(
         Decision::Withdrawn | Decision::Deny => theme.muted_foreground,
         _ => theme.success,
     };
-    let full = SharedString::from(label.to_owned());
+    let full = SharedString::from(full.to_owned());
     h_flex()
         .min_h(px(28.))
         .gap_1p5()
@@ -77,15 +98,23 @@ fn settled_row(
                     let full = full.clone();
                     move |window, cx| ui::Tooltip::new(full.clone()).build(window, cx)
                 })
-                .child(super::shown_text::label(format!("settled-text-{}", a.id), full).truncate())
+                .child(
+                    super::shown_text::label(format!("settled-text-{}", a.id), title.to_owned())
+                        .truncate(),
+                )
                 .test_support(),
         )
         .child(
             div()
                 .flex_shrink_0()
+                .max_w(gpui::relative(0.5))
+                .overflow_hidden()
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)
-                .child(settled_label(&a.tool, d)),
+                .child(
+                    super::shown_text::label(format!("settled-meta-{}", a.id), meta.to_owned())
+                        .truncate(),
+                ),
         )
         .into_any_element()
 }
@@ -143,6 +172,7 @@ pub(super) fn shown_questions(
                 .into_iter()
                 .map(|(l, d)| (shown(l), shown(d)))
                 .collect();
+            q.picked = q.picked.into_iter().map(shown).collect();
             q
         })
         .collect()
@@ -158,11 +188,8 @@ pub(super) fn render_questions<V: ItemsView>(
 ) -> AnyElement {
     let qs = shown_questions(&a.raw);
     if let Some(d) = a.decision {
-        let title = match qs.as_slice() {
-            [one] => one.question.clone(),
-            _ => format!("{} questions", qs.len()),
-        };
-        return settled_row(a, &title, d, cx);
+        let (title, full, meta) = answered_text(&qs, settled_label(&a.tool, d));
+        return settled_row(a, (&title, &full), &meta, d, cx);
     }
     if this.docks_asks(&a.id) {
         return waiting_row(SkyeIcon::Info, "Question", cx);
@@ -357,7 +384,13 @@ pub(super) fn render_plan<V: ItemsView>(
     if let Some(d) = a.decision {
         return v_flex()
             .gap_1()
-            .child(settled_row(a, "Proposed plan", d, cx))
+            .child(settled_row(
+                a,
+                ("Proposed plan", "Proposed plan"),
+                settled_label(&a.tool, d),
+                d,
+                cx,
+            ))
             .child(div().pl_8().child(plan_body(this, a, &plan, window, cx)))
             .into_any_element();
     }

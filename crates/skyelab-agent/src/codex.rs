@@ -342,6 +342,7 @@ impl Codex {
                     id,
                     decision: Decision::Withdrawn,
                     rule: None,
+                    answers: None,
                 });
                 (events.into_iter().collect(), Vec::new())
             }

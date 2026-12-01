@@ -11,6 +11,7 @@ mod live;
 mod record;
 pub mod subagent;
 
+pub use cards::result_text;
 pub use keys::Items;
 pub use live::settle_live;
 use live::{live_run_start, live_text, split_extra, split_live};
@@ -297,7 +298,12 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
                 rule: None,
             }))
         }
-        Record::Agent(Event::PermissionResolved { id, decision, rule }) => {
+        Record::Agent(Event::PermissionResolved {
+            id,
+            decision,
+            rule,
+            answers,
+        }) => {
             if let Some((ix, a)) = items
                 .iter_mut()
                 .enumerate()
@@ -309,6 +315,9 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
             {
                 a.decision = Some(*decision);
                 a.rule = rule.clone();
+                if let Some(picks) = answers {
+                    cards::answers_into_input(&mut a.raw, picks);
+                }
                 first_changed = Some(ix);
             }
         }
@@ -497,22 +506,5 @@ fn todo(items: &mut Items, todos: Vec<Todo>) -> Option<usize> {
             items.push(Item::Todo(todos));
             None
         }
-    }
-}
-
-/// A tool result's content is a string or an array of blocks; keep the text.
-pub fn result_text(content: &Value) -> String {
-    match content {
-        Value::String(s) => s.clone(),
-        Value::Array(blocks) => blocks
-            .iter()
-            .filter_map(|b| match b["type"].as_str() {
-                Some("image") => Some(skyelab_protocol::image_label(b)),
-                _ => b["text"].as_str().map(str::to_owned),
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
-        Value::Null => String::new(),
-        other => other.to_string(),
     }
 }

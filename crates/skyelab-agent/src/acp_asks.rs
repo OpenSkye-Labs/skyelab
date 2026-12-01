@@ -163,6 +163,7 @@ impl Asks {
                 id,
                 decision: Decision::Withdrawn,
                 rule: None,
+                answers: None,
             })
             .collect()
     }

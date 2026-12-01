@@ -30,7 +30,7 @@ impl Session {
         let (line, rule) = codex.allow_prefix(id, prefix).map_err(anyhow::Error::msg)?;
         self.queue(line)?;
         codex.forget(id);
-        self.report(id, Decision::AllowThread, Some(rule));
+        self.report(id, Decision::AllowThread, Some(rule), None);
         Ok(())
     }
 
@@ -42,7 +42,7 @@ impl Session {
         if !review || decision == Decision::Withdrawn {
             bail!("that isn't a plan waiting for review");
         }
-        self.report(id, decision, None);
+        self.report(id, decision, None, None);
         Ok(())
     }
 
@@ -52,7 +52,7 @@ impl Session {
         }
         self.settle(
             id,
-            (decision, rule),
+            (decision, rule, None),
             |c| c.answer(id, decision),
             |a| a.answer(id, decision),
             |b| claude::answer(b, id, decision),
@@ -66,7 +66,7 @@ impl Session {
     pub fn answer_questions(&mut self, id: &str, answers: &[Vec<String>]) -> Result<()> {
         self.settle(
             id,
-            (Decision::AllowOnce, None),
+            (Decision::AllowOnce, None, Some(answers.to_vec())),
             |c| c.answer_questions(id, answers),
             |a| a.answer_questions(id, answers),
             |b| claude::answer_questions(b, id, answers),
@@ -83,7 +83,7 @@ impl Session {
     fn settle(
         &self,
         id: &str,
-        (decision, rule): (Decision, Option<String>),
+        (decision, rule, answers): (Decision, Option<String>, Option<Vec<Vec<String>>>),
         codex: impl FnOnce(&mut codex::Codex) -> Option<String>,
         acp: impl FnOnce(&acp::Acp) -> Option<String>,
         claude: impl FnOnce(&claude::Book) -> Option<Value>,
@@ -96,28 +96,35 @@ impl Session {
             let mut c = lock(state);
             self.queue(codex(&mut c).context(gone)?)?;
             c.forget(id);
-            self.report(id, decision, rule);
+            self.report(id, decision, rule, answers);
         } else if let Some(state) = &self.acp {
             let mut a = lock_acp(state);
             self.queue(acp(&a).context(gone)?)?;
             a.forget(id);
-            self.report(id, decision, rule);
+            self.report(id, decision, rule, answers);
         } else {
             let mut book = claude::asks(&self.asks);
             self.queue(claude(&book).context(gone)?.to_string())?;
             claude::forget(&mut book, id);
-            self.report(id, decision, rule);
+            self.report(id, decision, rule, answers);
         }
         Ok(())
     }
 
     /// Tells the session's events that ask `id` was answered.
-    fn report(&self, id: &str, decision: Decision, rule: Option<String>) {
+    fn report(
+        &self,
+        id: &str,
+        decision: Decision,
+        rule: Option<String>,
+        answers: Option<Vec<Vec<String>>>,
+    ) {
         if let Some(tx) = self.events_tx.upgrade() {
             let _ = tx.send(Event::PermissionResolved {
                 id: id.to_owned(),
                 decision,
                 rule,
+                answers,
             });
         }
     }

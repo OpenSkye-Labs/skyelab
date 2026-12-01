@@ -106,3 +106,7 @@ mod pending_dock_test;
 #[cfg(unix)] // uses claude_folded_turns_test, unix-only
 #[path = "answered_row_fit_test.rs"]
 mod answered_row_fit_test;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "ask_answer_shown_test.rs"]
+mod ask_answer_shown_test;

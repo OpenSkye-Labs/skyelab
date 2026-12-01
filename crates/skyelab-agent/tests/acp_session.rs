@@ -257,6 +257,14 @@ fn acp_permissions_questions_interrupt_modes_and_resume() {
             .any(|r| r["result"]["outcome"]["optionId"] == "pg"),
         "question optionId sent: {q_reqs:?}"
     );
+    assert!(
+        q_rest.iter().any(|e| matches!(
+            e,
+            Event::PermissionResolved { id, answers: Some(a), .. }
+                if *id == q_id && *a == [vec!["PostgreSQL".to_owned()]]
+        )),
+        "the resolved event keeps the pick: {q_rest:?}"
+    );
 
     // 3. Interrupt sends session/cancel and ends turn as interrupted.
     session.send_user_message("hang").expect("hang");
