@@ -181,16 +181,6 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
         help = true;
         words = rest.to_vec();
     }
-    if help {
-        let words: Vec<String> = words.into_iter().map(str::to_owned).collect();
-        // Checked here, so `skyelab help fly` is a usage error like `skyelab fly`.
-        self::help(&words)?;
-        return Ok(Cli {
-            account,
-            json,
-            command: Command::Help(words),
-        });
-    }
     if version || words.first() == Some(&"version") {
         if words.len() > usize::from(!version) || !flags.is_empty() {
             return Err("--version takes nothing else".into());
@@ -199,6 +189,16 @@ pub fn parse(args: &[String]) -> Result<Cli, String> {
             account,
             json,
             command: Command::Version,
+        });
+    }
+    if help {
+        let words: Vec<String> = words.into_iter().map(str::to_owned).collect();
+        // Checked here, so `skyelab help fly` is a usage error like `skyelab fly`.
+        self::help(&words)?;
+        return Ok(Cli {
+            account,
+            json,
+            command: Command::Help(words),
         });
     }
     let command = command(&words, &flags)?;

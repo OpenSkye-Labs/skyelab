@@ -88,3 +88,12 @@ fn every_command_has_its_own_usage() {
         "an unknown topic is a usage error"
     );
 }
+
+#[test]
+fn help_about_version_is_the_version() {
+    for line in ["version --help", "help version", "-h --version"] {
+        assert!(is_cli(&os(line)), "{line} reached the app");
+        let cli = parse(&words(line)).unwrap_or_else(|e| panic!("{line}: {e}"));
+        assert_eq!(cli.command, Command::Version, "{line}");
+    }
+}
