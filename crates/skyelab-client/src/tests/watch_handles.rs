@@ -49,6 +49,9 @@ fn the_same_handle_twice_is_harmless() {
     let client = Client::connect(HOST, options(port(&daemon))).expect("client");
     connected(&client);
     let a = client.watch(env.thread_id, 0);
+    assert_eq!(seqs(&client, 1), [1]);
+    // Watching again replays from after_seq. Take a's 1 first: if a's fill answered after b was sent there would be
+    // one 1, if before, two, and the second would land where 2 is expected.
     let b = client.watch(env.thread_id, 0);
     assert_ne!(a, b, "every watch gets its own handle");
     assert_eq!(seqs(&client, 1), [1]);

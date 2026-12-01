@@ -11,7 +11,9 @@ pub struct Options {
     pub port: u16,
     /// Largest message or frame the server may send; a bigger one closes the connection.
     pub max_message_bytes: usize,
-    /// A ping goes out this often. A server silent for two intervals is treated as gone.
+    /// A ping goes out this often. A server silent for two intervals is treated as gone. Pings missed while the client
+    /// itself was paused (a laptop asleep, a busy machine) collapse into one on resume, which the server must answer
+    /// within an interval.
     pub ping_interval: Duration,
     /// Bound on resolve, TCP connect, TLS and WebSocket handshakes and hello together.
     pub connect_timeout: Duration,

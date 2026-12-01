@@ -47,7 +47,9 @@ impl TerminalPanel {
                 if self.appearing != Some(*id) {
                     return leaf.into_any_element();
                 }
-                return appear(leaf, *id, cx.theme().background);
+                return leaf
+                    .child(appear(*id, cx.theme().background))
+                    .into_any_element();
             }
             PaneTree::Split {
                 axis,
@@ -117,24 +119,30 @@ impl TerminalPanel {
 /// Rex's new pane: it fades in over [`motion::FADE_FAST`] and grows from [`APPEAR_FROM`] of its slot on the spring.
 /// The terminal grid never changes size mid-way: the pane has its final size from the first frame, and a frame in
 /// the terminal's background, [`APPEAR_FROM`] of the slot inside it, shrinks to nothing (GPUI has no transform).
-fn appear(leaf: gpui::Stateful<gpui::Div>, id: EntityId, background: gpui::Hsla) -> AnyElement {
+/// Drawn as a veil over the pane, never a wrapper around it: the pane's element ids stay the same when it settles, so
+/// a press on it then still clicks. A veil of the background fading out composites as the pane fading in.
+fn appear(id: EntityId, background: gpui::Hsla) -> AnyElement {
     use crate::ui::motion;
     use gpui::{Animation, AnimationExt as _};
     let fade_share = motion::FADE_FAST.as_secs_f32() / motion::SETTLE.as_secs_f32();
-    leaf.with_animation(
-        ("pane-appear", id),
-        Animation::new(motion::SETTLE),
-        move |el, t| {
-            let edge = (1. - motion::spring_ease(t)) * (1. - APPEAR_FROM) / 2.;
-            let bar = || div().absolute().bg(background);
-            el.opacity(motion::ease_out_quad((t / fade_share).min(1.)))
-                .child(bar().top_0().left_0().w_full().h(relative(edge)))
-                .child(bar().bottom_0().left_0().w_full().h(relative(edge)))
-                .child(bar().top_0().left_0().h_full().w(relative(edge)))
-                .child(bar().top_0().right_0().h_full().w(relative(edge)))
-        },
-    )
-    .into_any_element()
+    div()
+        .absolute()
+        .inset_0()
+        .with_animation(
+            ("pane-appear", id),
+            Animation::new(motion::SETTLE),
+            move |el, t| {
+                let edge = (1. - motion::spring_ease(t)) * (1. - APPEAR_FROM) / 2.;
+                let shown = motion::ease_out_quad((t / fade_share).min(1.));
+                let bar = || div().absolute().bg(background);
+                el.bg(background.opacity(1. - shown))
+                    .child(bar().top_0().left_0().w_full().h(relative(edge)))
+                    .child(bar().bottom_0().left_0().w_full().h(relative(edge)))
+                    .child(bar().top_0().left_0().h_full().w(relative(edge)))
+                    .child(bar().top_0().right_0().h_full().w(relative(edge)))
+            },
+        )
+        .into_any_element()
 }
 
 /// Rex's new pane starts at about 0.88 of its slot.
