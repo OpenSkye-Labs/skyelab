@@ -57,3 +57,14 @@ pub(crate) fn shown(key: &str) -> Vec<(String, gpui::Pixels)> {
             .collect()
     })
 }
+
+/// Every key drawn since the last [`clear`], once each.
+#[cfg(test)]
+pub(crate) fn keys() -> Vec<String> {
+    SHOWN.with(|s| {
+        let mut keys: Vec<String> = s.borrow().iter().map(|(k, _)| k.clone()).collect();
+        keys.sort();
+        keys.dedup();
+        keys
+    })
+}

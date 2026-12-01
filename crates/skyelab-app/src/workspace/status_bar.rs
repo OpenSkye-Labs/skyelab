@@ -73,6 +73,8 @@ impl Workspace {
             .flex_shrink_0()
             .child(
                 ui::StatusBar::new()
+                    // The path and a store error give way before the account (#69), keeping a few words.
+                    .left_floor(gpui::px(120.))
                     .left(
                         h_flex()
                             .min_w_0()

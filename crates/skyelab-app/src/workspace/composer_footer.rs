@@ -210,6 +210,8 @@ impl ThreadView {
                         .test_support()
                         .role(gpui::accesskit::Role::Label)
                         .aria_label(format!("Account: {}", badge.name()))
+                        // Inline badges don't cap their name like chips do: a long label took the branch's room.
+                        .max_w(px(200.))
                         .child(badge)
                         .into_any_element()
                 })
@@ -294,7 +296,8 @@ impl ThreadView {
                             .test_support()
                             .role(gpui::accesskit::Role::Label)
                             .aria_label(format!("Branch: {b}"))
-                            .min_w_0()
+                            // Keeps the end of its name in a full footer, like the machine chip (#83).
+                            .min_w(px(60.))
                             .gap_1p5()
                             .child(Icon::new(SkyeIcon::GitBranch).size_3())
                             .child(
