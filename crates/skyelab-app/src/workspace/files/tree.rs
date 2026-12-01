@@ -119,8 +119,6 @@ pub(in crate::workspace) struct FileTreePanel {
     glide: Option<Glide>,
     /// When each folder's rows appeared, for their fade.
     appeared: HashMap<String, Instant>,
-    /// When the tab was made: a fade's id counts from it, so each appearance gets its own.
-    born: Instant,
     /// The window shows a thread, so Add to prompt has a composer to go to.
     mention_ok: bool,
     menu: Option<(Point<Pixels>, Entity<crate::ui::PopupMenu>)>,
@@ -168,7 +166,6 @@ impl FileTreePanel {
             pending_reveal: None,
             glide: None,
             appeared: HashMap::new(),
-            born: cx.background_executor().now(),
             mention_ok: false,
             menu: None,
             pending_open: None,

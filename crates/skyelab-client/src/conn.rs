@@ -22,6 +22,7 @@ mod shell;
 use shell::ShellStream;
 pub(crate) mod forward;
 mod forward_calls;
+mod keepalive;
 mod watched;
 use connect::connect;
 use forward::{Forward, Forwarding};
@@ -257,7 +258,7 @@ impl Live {
             return end;
         }
         let ping_every = cx.options.ping_interval;
-        let mut ping = tokio::time::interval_at(Instant::now() + ping_every, ping_every);
+        let mut ping = keepalive::pinger(ping_every);
         let mut heard_at = Instant::now();
         loop {
             let step = tokio::select! {
@@ -287,10 +288,11 @@ impl Live {
                     self.retry_stale(cx).await
                 }
                 now = ping.tick() => {
-                    if now.duration_since(heard_at) > ping_every.saturating_mul(2) {
+                    if keepalive::gone(now, heard_at, ping_every) {
                         Err(lost("the environment stopped answering"))
                     } else {
-                        self.expire(cx, now);
+                        // The real time: after a pause the tick carries the one it missed.
+                        self.expire(cx, Instant::now());
                         self.write(Message::Ping(Default::default()), ping_every).await
                     }
                 }
