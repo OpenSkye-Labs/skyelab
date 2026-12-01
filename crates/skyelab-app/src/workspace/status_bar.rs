@@ -6,7 +6,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
 use crate::ui::h_flex;
-use gpui::{Context, IntoElement, div, prelude::*};
+use gpui::{Context, IntoElement, SharedString, div, prelude::*};
 
 impl Workspace {
     pub(super) fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -92,7 +92,15 @@ impl Workspace {
                                     .id("store-error")
                                     .role(gpui::accesskit::Role::Alert)
                                     .aria_label(msg.clone())
+                                    .min_w_0()
+                                    .truncate()
                                     .text_color(crate::ui::ink(theme, theme.danger))
+                                    .tooltip({
+                                        let msg = SharedString::from(msg.clone());
+                                        move |window, cx| {
+                                            ui::Tooltip::new(msg.clone()).build(window, cx)
+                                        }
+                                    })
                                     .child(msg)
                             })),
                     )
@@ -114,13 +122,59 @@ impl Workspace {
                             }),
                     )
                     .right(
+                        // Shrinks so a long Remote status cuts itself (#163); the account inside never does.
                         h_flex()
-                            .flex_shrink_0()
+                            .min_w_0()
                             .gap_2()
                             .children(self.render_remote_status(cx))
                             // The account never gives way (#69): the path on the left truncates first.
                             .when(!remote, |el| el.child(div().flex_shrink_0().child(account))),
                     ),
             )
+            .test_support()
+    }
+}
+
+/// A status bar button with a dot and `text` of any length: it shrinks and cuts the text with "…" inside the bar
+/// (#163), named `name`. The caller adds a tooltip holding the whole text, and the click.
+pub(super) fn status_item(
+    id: &'static str,
+    text: impl Into<SharedString>,
+    name: String,
+    dot: gpui::Hsla,
+) -> Button {
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .flex_shrink(1.)
+        .min_w_0()
+        .accessibility_label(name)
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap_1p5()
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .size(gpui::px(6.))
+                        .rounded_full()
+                        .bg(dot),
+                )
+                .child(super::shown_text::label(format!("{id}-text"), text).text_ellipsis()),
+        )
+}
+
+#[cfg(test)]
+impl Workspace {
+    /// Forgets the labels drawn so far, so [`Self::shown_status_text`] reads only the next frame's.
+    pub(crate) fn clear_shown_text() {
+        super::shown_text::clear();
+    }
+
+    /// The text status bar item `id` was last drawn with (its "…" included) and its width.
+    pub(crate) fn shown_status_text(id: &str) -> Option<(String, gpui::Pixels)> {
+        super::shown_text::shown(&format!("{id}-text"))
+            .into_iter()
+            .next()
     }
 }

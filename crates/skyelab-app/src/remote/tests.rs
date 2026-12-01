@@ -406,4 +406,5 @@ mod revoke_queued;
 mod revoke_while_starting;
 mod sharing_state;
 mod shelve;
+mod status_bar_fit;
 mod tls_tests;

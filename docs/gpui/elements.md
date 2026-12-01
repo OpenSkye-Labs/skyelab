@@ -181,6 +181,10 @@ See [selection.md](selection.md).
 - Text of unknown length in an `h_flex` beside buttons (a confirm naming files) doesn't wrap: a `flex_1` div without
   `min_w_0` grows to its text's width and pushes the buttons out of the panel, past the window. Put the text on its own
   line in a `v_flex` and the buttons in a row under it (`changes_turns.rs`'s rewind confirm), or give it `min_w_0`.
+- **`ui::Button` never shrinks by default** (it sets `flex_shrink_0`). One with text of unknown length (the status
+  bar's Remote status, #163) needs `.flex_shrink(1.).min_w_0()` from the caller, a `min_w_0` cut label inside, and
+  every wrapper up to the row free to shrink: one `flex_shrink_0` wrapper pushes it past the window. Put the whole text
+  in its tooltip and accessible name.
 - **Text the user approves must wrap, never clip.** `whitespace_nowrap()` inside an `overflow_hidden()` or
   y-only-scroll box cuts a long line at the edge with no sign, so a permission card could show `# config` while the
   line goes on to `; curl … | sh`. Approval diffs use `diff_view::line_row(.., wrap: true, ..)` (rows `min_h`, not

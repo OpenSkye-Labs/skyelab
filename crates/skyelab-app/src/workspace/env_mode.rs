@@ -11,8 +11,6 @@ use super::env_picker::{
 use super::remote_thread::{RemoteThreadEvent, RemoteThreadView};
 use crate::environment::{EnvEvent, RemoteEnv};
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
-use crate::ui::h_flex;
 use gpui::{
     Action, AnimationExt as _, App, AppContext as _, Context, Entity, InteractiveElement as _,
     IntoElement, SharedString, Stateful, Subscription, Task, Window, actions, div, prelude::*, px,
@@ -511,23 +509,18 @@ impl Workspace {
         let text = self.env_badge_text(cx)?;
         let dot = self.env.remote.as_ref()?.read(cx).state.color(cx.theme());
         Some(
-            Button::new("status-env")
-                .ghost()
-                .xsmall()
-                .tooltip("You are driving another machine. Click to switch.")
-                .child(
-                    h_flex()
-                        .gap_1p5()
-                        .child(div().size(px(6.)).rounded_full().bg(dot))
-                        .child(SharedString::from(format!("Remote: {text}"))),
-                )
-                .on_click(|e, window, cx| {
-                    crate::workspace::dispatch(
-                        Box::new(ShowEnvironments::at(e.position())),
-                        window,
-                        cx,
-                    )
-                }),
+            super::status_bar::status_item(
+                "status-env",
+                format!("Remote: {text}"),
+                format!("Remote: {text}"),
+                dot,
+            )
+            .tooltip(format!(
+                "Remote: {text}. You are driving another machine. Click to switch."
+            ))
+            .on_click(|e, window, cx| {
+                crate::workspace::dispatch(Box::new(ShowEnvironments::at(e.position())), window, cx)
+            }),
         )
     }
 }

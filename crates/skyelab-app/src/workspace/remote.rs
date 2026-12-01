@@ -10,11 +10,7 @@ use crate::remote::{
     RevokeDevice, ToggleSharing,
 };
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
-use crate::ui::h_flex;
-use gpui::{
-    AppContext as _, Context, Entity, IntoElement, Subscription, Task, Window, div, prelude::*, px,
-};
+use gpui::{AppContext as _, Context, Entity, IntoElement, Subscription, Task, Window};
 
 pub(super) struct RemoteHook {
     remote: Entity<Remote>,
@@ -427,17 +423,10 @@ impl Workspace {
             Some(r) => (Remote::request_label(r).into(), cx.theme().warning),
             None => (remote.status.label(), remote.status.color(cx.theme())),
         };
+        let full = format!("Remote: {label}");
         Some(
-            Button::new("status-remote")
-                .ghost()
-                .xsmall()
-                .tooltip("Remote: sharing this machine on your tailnet")
-                .child(
-                    h_flex()
-                        .gap_1p5()
-                        .child(div().size(px(6.)).rounded_full().bg(dot))
-                        .child(label),
-                )
+            super::status_bar::status_item("status-remote", label, full.clone(), dot)
+                .tooltip(full)
                 .on_click(|_, window, cx| {
                     crate::workspace::dispatch(Box::new(OpenRemote), window, cx)
                 }),
