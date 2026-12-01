@@ -130,6 +130,10 @@ pub(in crate::workspace) struct FileTreePanel {
     pub(in crate::workspace) preview: Option<Entity<PreviewPanel>>,
     /// The tree column's width while a file is shown beside it.
     pub(in crate::workspace) explorer_w: Pixels,
+    /// The user's Show/Hide file tree beside an open file; `None`: shown only when the panel has room (#122).
+    pub(in crate::workspace) tree_shown: Option<bool>,
+    /// The tab's width as last drawn, which decides that.
+    panel_w: std::rc::Rc<std::cell::Cell<Pixels>>,
     divider_focus: FocusHandle,
     _preview: Vec<Subscription>,
     _watch: Option<Task<()>>,
@@ -170,6 +174,8 @@ impl FileTreePanel {
             pending_open: None,
             preview: None,
             explorer_w: split::DEFAULT_W,
+            tree_shown: None,
+            panel_w: Default::default(),
             divider_focus: cx.focus_handle(),
             _preview: Vec::new(),
             _watch: None,

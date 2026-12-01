@@ -1,7 +1,7 @@
 //! The Files tab's layout, as T3's Files surface: the tree alone, or a file opened from it on the left and the tree
 //! as a column on the right, a divider between them that resizes the column by drag or by Left/Right, Home/End.
 
-use super::super::preview::{ClosePreview, OpenInEditor, PreviewPanel};
+use super::super::preview::{ClosePreview, OpenInEditor, PreviewPanel, ToggleFileTree};
 use super::{Activate, CONTEXT, FileTreePanel, ROW, SelectNext, SelectPrev};
 use crate::ui::{self, ActiveTheme as _, TestSupportExt as _, v_flex};
 use gpui::{
@@ -16,6 +16,8 @@ const MIN_W: Pixels = px(160.);
 const PREVIEW_MIN_W: Pixels = px(256.);
 /// The divider's own width.
 const DIVIDER_W: Pixels = px(5.);
+/// An open file gets this much before the tree shows beside it unasked: about 70 columns of code (#122).
+const PREVIEW_ROOM: Pixels = px(480.);
 const MAX_W: Pixels = px(560.);
 /// The keyboard's step (T3's).
 const KEY_STEP: Pixels = px(16.);
@@ -34,6 +36,37 @@ impl Render for NoPreview {
 }
 
 impl FileTreePanel {
+    /// Whether the tree shows: always without an open file; beside one, as the user chose, else when the tab is wide
+    /// enough for both (T3 lets its explorer be hidden while a file is open).
+    pub(in crate::workspace) fn shows_tree(&self) -> bool {
+        self.preview.is_none()
+            || self
+                .tree_shown
+                .unwrap_or(self.panel_w.get() >= MIN_W + DIVIDER_W + PREVIEW_ROOM)
+    }
+
+    pub(in crate::workspace) fn set_tree_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.tree_shown = Some(shown);
+        cx.notify();
+    }
+
+    /// Records the tab's width as drawn; a width that changes whether the tree fits redraws the tab once.
+    fn measure(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (cell, view, chosen) = (self.panel_w.clone(), cx.entity_id(), self.tree_shown);
+        let fits = |w: Pixels| w >= MIN_W + DIVIDER_W + PREVIEW_ROOM;
+        gpui::canvas(
+            move |bounds, _, cx| {
+                let old = cell.replace(bounds.size.width);
+                if chosen.is_none() && fits(old) != fits(bounds.size.width) {
+                    cx.defer(move |cx| cx.notify(view));
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
     fn set_width(&mut self, w: Pixels, cx: &mut Context<Self>) {
         let w = w.clamp(MIN_W, MAX_W);
         if w != self.explorer_w {
@@ -57,6 +90,10 @@ impl FileTreePanel {
                     p
                 });
                 self._preview = vec![
+                    cx.subscribe(&p, |this, _, _: &ToggleFileTree, cx| {
+                        let shown = this.shows_tree();
+                        this.set_tree_shown(!shown, cx);
+                    }),
                     cx.subscribe(&p, |this, _, _: &ClosePreview, cx| {
                         (this.preview, this._preview) = (None, Vec::new());
                         cx.notify();
@@ -167,6 +204,17 @@ impl Render for FileTreePanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("FileTreePanel");
         self.show_pending(window, cx);
+        let shows = self.shows_tree();
+        if let Some(p) = self
+            .preview
+            .clone()
+            .filter(|p| p.read(cx).tree_shown != shows)
+        {
+            p.update(cx, |p, cx| {
+                p.tree_shown = shows;
+                cx.notify();
+            });
+        }
         self.step_glide(window, cx);
         let now = cx.background_executor().now();
         self.appeared
@@ -264,8 +312,10 @@ impl Render for FileTreePanel {
                 },
             ))
             .flex()
+            .relative()
             .size_full()
             .bg(theme.background)
+            .child(self.measure(cx))
             .when_some(self.preview.clone(), |el, p| {
                 el.child(
                     div()
@@ -274,11 +324,12 @@ impl Render for FileTreePanel {
                         .flex_grow(1.)
                         .flex_shrink(1.)
                         .min_w_0()
+                        .overflow_hidden()
                         .h_full()
                         .child(p),
                 )
-                .child(self.divider(window, cx))
+                .when(shows, |el| el.child(self.divider(window, cx)))
             })
-            .child(column)
+            .when(shows, |el| el.child(column))
     }
 }
