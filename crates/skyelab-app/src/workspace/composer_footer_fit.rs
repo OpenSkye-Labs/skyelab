@@ -118,7 +118,8 @@ impl FooterRoom {
         };
         cell.set(width);
         if self.shown.get().is_some_and(|shown| shown != self.choose()) {
-            cx.notify(view);
+            // Deferred: a notify sent mid-draw (from prepaint) can be lost (docs/gpui/fitting.md).
+            cx.defer(move |cx| cx.notify(view));
         }
     }
 }

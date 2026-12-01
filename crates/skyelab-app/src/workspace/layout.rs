@@ -361,6 +361,9 @@ impl Workspace {
             }
         }));
         self._window_bounds = Some(cx.observe_window_bounds(window, |this, window, cx| {
+            // GPUI checks a shown tooltip against the frame before: after a resize's last frame, one more draw hides
+            // a tooltip whose element moved from under the mouse (#175).
+            cx.on_next_frame(window, |_, window, _| window.refresh());
             this.fit_right_dock(false, window, cx);
             this.schedule_layout_save(window, cx)
         }));
