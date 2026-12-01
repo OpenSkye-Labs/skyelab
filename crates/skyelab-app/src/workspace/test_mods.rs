@@ -638,3 +638,5 @@ mod whole_reply_then_result_test;
 mod floating_minimap_test;
 #[cfg(all(test, unix))]
 mod floating_page_test;
+#[cfg(all(test, unix))]
+mod account_chip_settings_test;

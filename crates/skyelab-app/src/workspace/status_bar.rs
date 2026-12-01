@@ -1,6 +1,6 @@
 //! The workspace's bottom status bar.
 
-use super::{OpenDevices, OpenSettings, Workspace};
+use super::{OpenDevices, Workspace};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
@@ -43,7 +43,10 @@ impl Workspace {
             .tooltip("Accounts and folder bindings")
             .child(badge.chip())
             .on_click(|_, window, cx| {
-                crate::workspace::dispatch(Box::new(OpenSettings), window, cx)
+                let accounts = super::OpenSettingsSection {
+                    section: crate::settings::Section::Accounts,
+                };
+                crate::workspace::dispatch(Box::new(accounts), window, cx)
             });
         let remote = self.is_remote();
         let devices_shown = self.devices_shown(cx);
