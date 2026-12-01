@@ -280,8 +280,14 @@ mod tests {
         let p = title_prompt("run lint and report", "");
         let (_, instruction) = p.split_once("</assistant_reply>").expect("quoted");
         assert!(instruction.contains("sentence case"), "{instruction}");
-        assert!(instruction.contains("not a list of keywords"), "{instruction}");
-        assert!(instruction.contains("Run lint and report warnings"), "an example: {instruction}");
+        assert!(
+            instruction.contains("not a list of keywords"),
+            "{instruction}"
+        );
+        assert!(
+            instruction.contains("Run lint and report warnings"),
+            "an example: {instruction}"
+        );
         assert!(p.ends_with("Reply with the title only."), "{p}");
     }
 

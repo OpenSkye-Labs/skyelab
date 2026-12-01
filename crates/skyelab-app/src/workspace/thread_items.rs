@@ -124,6 +124,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn child_title(&self, _id: i64) -> Option<SharedString> {
         None
     }
+    /// What this thread's child `id` waits on the user for, if anything.
+    fn child_ask(&self, _id: i64) -> Option<super::panels::Ask> {
+        None
+    }
     /// Whether an agent process runs: a subagent can outlive its turn (Claude's background tasks), not its agent.
     fn agent_alive(&self) -> bool {
         true

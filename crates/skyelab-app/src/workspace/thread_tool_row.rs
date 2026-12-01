@@ -19,22 +19,34 @@ pub(super) fn render_tool<V: ItemsView>(
     // SkyeLab's delegation tools read as actions, linking the child (as T3's own tools do).
     let ours =
         super::super::skyelab_tools::row(tool, this.tool_live(&tool.id), |id| this.child_title(id));
-    let summary = match &ours {
-        Some(r) => r
+    // Claude's ToolSearch reads as the tools it loaded, by friendly name (#145).
+    let search = super::super::skyelab_tools::tool_search(tool, this.tool_live(&tool.id));
+    let summary = match (&ours, &search) {
+        (Some(r), _) => r
             .child
             .as_ref()
             .map(|c| c.1.to_string())
             .unwrap_or_default(),
-        None => tool_summary(tool, this.files_root(), dirs::home_dir().as_deref()),
+        (None, Some((_, loaded))) => loaded.clone(),
+        (None, None) => tool_summary(tool, this.files_root(), dirs::home_dir().as_deref()),
     };
-    let name: SharedString =
-        skyelab_core::hidden_text::reveal(ours.as_ref().map_or(&tool.name, |r| &r.label))
-            .into_owned()
-            .into();
+    let label = match (&ours, &search) {
+        (Some(r), _) => &r.label,
+        (None, Some((label, _))) => label,
+        (None, None) => &tool.name,
+    };
+    let name: SharedString = skyelab_core::hidden_text::reveal(label).into_owned().into();
     let full_path = tool_path(tool).map(|p| skyelab_core::hidden_text::reveal(&p).into_owned());
     let state = match super::super::shell_card::call_status(this.items(), tool, live) {
         s if s.is_empty() && tool.is_error => "error".to_owned(),
         s => s,
+    };
+    // A child waiting on the user makes the call that waits on it say so, as the strip does (#145).
+    let state = match ours.as_ref().and_then(|r| r.child.as_ref()) {
+        Some((child, _)) => {
+            super::super::skyelab_tools::child_state(this.child_ask(*child), &state)
+        }
+        None => state,
     };
     let id = tool.id.clone();
     let (icon, icon_color) = match (&tool.result, tool.is_error) {

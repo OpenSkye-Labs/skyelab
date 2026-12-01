@@ -540,6 +540,10 @@ mod details_tick_test;
 #[cfg(test)]
 mod skyelab_tool_rows_test;
 #[cfg(test)]
+mod tool_search_row_test;
+#[cfg(test)]
+mod child_waiting_row_test;
+#[cfg(test)]
 mod skyelab_tool_link_test;
 #[cfg(test)]
 mod child_asks_parent_test;
