@@ -8,10 +8,9 @@ use gpui::{
 };
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Instant;
 
 struct Row {
-    since: Option<Instant>,
+    since: Option<motion::Appeared>,
     clicks: Rc<Cell<usize>>,
 }
 
@@ -25,7 +24,7 @@ impl gpui::Render for Row {
         );
         div()
             .size_full()
-            .child(motion::appear_since(button.into_any_element(), self.since, cx.background_executor().now(), "appear"))
+            .child(motion::appear_since(button.into_any_element(), self.since, motion::Appeared::now(cx), "appear"))
     }
 }
 
@@ -37,20 +36,29 @@ fn a_press_during_the_fade_clicks_when_released_after_it(cx: &mut TestAppContext
     });
     let clicks = Rc::new(Cell::new(0));
     let (row, cx) = cx.add_window_view(|_, cx| Row {
-        since: Some(cx.background_executor().now()),
+        since: Some(motion::Appeared::now(cx)),
         clicks: clicks.clone(),
     });
     cx.run_until_parked();
     let at = cx.debug_bounds("send").expect("the button is drawn").center();
     let (button, modifiers) = (MouseButton::Left, Modifiers::none());
     cx.simulate_event(MouseDownEvent { position: at, modifiers, button, click_count: 1, first_mouse: false });
-    // The fade is over by the release.
-    row.update(cx, |r, cx| {
-        r.since = None;
-        cx.notify();
-    });
+    // The fade ends on its own clock by the release: the test clock moves, real time barely does.
+    cx.executor().advance_clock(motion::FADE_FAST * 4);
+    row.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();
     cx.simulate_event(MouseUpEvent { position: at, modifiers, button, click_count: 1 });
     cx.run_until_parked();
     assert_eq!(clicks.get(), 1, "BUG: the fade ending between press and release dropped the click");
+}
+
+/// The stamp reads the animation's clock: it ages when the test clock moves, though almost no real time passes. One
+/// read from `Instant::now()` would stay at zero here and only age on a slow machine.
+#[gpui::test]
+fn a_stamp_ages_with_the_animation_clock(cx: &mut TestAppContext) {
+    let at = cx.update(|cx| motion::Appeared::now(cx));
+    cx.executor().advance_clock(std::time::Duration::from_secs(5));
+    let later = cx.update(|cx| motion::Appeared::now(cx));
+    assert!(later.since(at) >= std::time::Duration::from_secs(5), "{:?}", later.since(at));
+    assert_eq!(at.since(later), std::time::Duration::ZERO);
 }

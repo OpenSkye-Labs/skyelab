@@ -193,7 +193,7 @@ pub struct Sidebar {
     /// a resting pointer (or one the list moved there) opens its card only after the pointer moves and rests again.
     cards_held: bool,
     /// A new thread's row and when it appeared: it fades in once, keyed by its id (used once).
-    pub appeared: Option<(SharedString, std::time::Instant)>,
+    pub appeared: Option<(SharedString, ui::motion::Appeared)>,
     /// The list's lines, rebuilt with the rows (`rows_changed`); only the visible ones are drawn.
     entries: Vec<Entry>,
     list: ListState,
@@ -282,7 +282,7 @@ panel!(Sidebar, "Sidebar", closable: false, title_bar: false, |_this| "Sidebar")
 impl Sidebar {
     /// List line `ix`, spaced as the sections were: 16 px between blocks, 4 under a header, 2 between rows.
     fn render_entry(&self, ix: usize, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let fade_now = cx.background_executor().now();
+        let fade_now = ui::motion::Appeared::now(cx);
         let theme = cx.theme();
         let now = (self.clock.now)();
         let (top, el) = match self.entries[ix] {
@@ -363,7 +363,7 @@ impl Sidebar {
         &self,
         item: &SidebarItem,
         indent: bool,
-        (now, fade_now): (i64, std::time::Instant),
+        (now, fade_now): (i64, ui::motion::Appeared),
         window: &Window,
         theme: &crate::ui::Theme,
     ) -> AnyElement {
