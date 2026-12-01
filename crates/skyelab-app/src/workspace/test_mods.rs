@@ -657,6 +657,8 @@ mod child_title_prompt_test;
 #[cfg(all(test, unix))]
 mod details_branch_redraw_test;
 #[cfg(all(test, unix))]
+mod details_branch_agent_switch_test;
+#[cfg(all(test, unix))]
 mod branch_popover_card_test;
 #[cfg(all(test, unix))]
 mod side_chat_turn_files_test;

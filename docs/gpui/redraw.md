@@ -54,6 +54,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 - A view drawn from another entity (the thread details card reads the thread view) observes it but compares a signature
   of what it draws (`DetailsSig`: every field `render_details` reads, plus the minute for "3m" labels) and notifies
   only when it differs. GPUI coalesces notifies per flush, so the observer runs once per frame at most.
+  The row must draw the very field the signature compares: #172's branch row drew the branch picker's list while
+  the sig held the footer's branch, so its sig test passed and the row stayed stale. Test the drawn value after the
+  real change (the fake agent's own `git switch`, `.fake-agent-switches`), not only that the sig moved.
 - Element ids and keyed element state of list rows use a key the row keeps (`thread_model::Items` gives each row one
   from a global counter), never the row's index: the timeline is spliced, and an index id hands a row's markdown
   cache, selection or open fold to its neighbour. A list built again gets new keys, so stale state never attaches.

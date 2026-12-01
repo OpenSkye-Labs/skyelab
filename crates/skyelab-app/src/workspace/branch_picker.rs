@@ -298,7 +298,11 @@ impl BranchPicker {
                         this.set_open(false, cx);
                         this.reload(cx);
                         if let Some(owner) = this.owner.upgrade() {
-                            owner.update(cx, |_, cx| cx.emit(ThreadViewEvent::FilesChanged));
+                            owner.update(cx, |t, cx| {
+                                // The details card's branch row reads the footer.
+                                t.refresh_footer(cx);
+                                cx.emit(ThreadViewEvent::FilesChanged)
+                            });
                         }
                     }
                     Ok(Outcome::HeldBack(status, tree)) => {

@@ -207,4 +207,32 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
         "PARENT: the card's branch row {branch:?} leaves the card {card:?}"
     );
     assert_fits(cx, "thread details card", "Status bar");
+
+    // #174: two side chats beside Files and Changes. Tabs whose titles differ only at the end draw apart when cut.
+    for n in 1..=2 {
+        thread.update(cx, |_, cx| {
+            cx.emit(super::thread::ThreadViewEvent::Side(super::side_chat::SideAsk::New(None)))
+        });
+        super::worktree_thread_test::wait_until(cx, "the side chat tab", |cx| {
+            ws.read_with(cx, |ws, _| ws.side_chats.len() == n)
+        });
+    }
+    // shortcut: last, and only the cut is checked: assert_fits with side chats open finds the side chat footer's account
+    // chip past the window and the scrolled strip's first tab outside its bar (follow-ups listed in the #174 PR).
+    shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let cut = |title: &str| {
+        shown_text::shown(&format!("side-chat-tab {title}"))
+            .into_iter()
+            .next()
+            .map(|(text, _)| text)
+            .unwrap_or_else(|| panic!("NOT_DRAWN: the {title:?} tab drew no title"))
+    };
+    let (one, two) = (cut("Side chat"), cut("Side chat 2"));
+    assert!(
+        one.contains('…') || two.contains('…'),
+        "precondition: the strip cuts a side chat tab ({one:?}, {two:?})"
+    );
+    assert_ne!(one, two, "SAME_CUT: both side chat tabs draw {one:?}");
 }

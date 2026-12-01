@@ -331,7 +331,9 @@ impl Tabs {
                     .line_height(relative(1.25))
                     .min_w_0()
                     .whitespace_nowrap()
-                    .text_ellipsis()
+                    // Cut in the middle: titles that differ only at the end ("Side chat" / "Side chat 2") stay
+                    // apart (#174), and a file keeps its extension.
+                    .text_ellipsis_middle()
                     .justify_center()
                     .overflow_hidden()
                     .px(TAB_PAD_X)

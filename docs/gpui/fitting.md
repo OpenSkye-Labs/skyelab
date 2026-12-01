@@ -167,3 +167,7 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   measures uncut, so a shrinking box only clips it ("Chang"). Put it in a box that can shrink
   (`div().min_w_0().overflow_hidden()`), and test the drawn text, not the box (a tab's box shrank while its title
   stayed whole, #104).
+- **A cut keeps what tells a label apart from its neighbours.** Dock tabs cut in the middle (`text_ellipsis_middle`):
+  with an end cut, "Side chat" and "Side chat 2" both drew "Side…" at the floor (#174). Fit tests include neighbours
+  that differ only at the end (`dock_tab_apart_test`), and a test of the drawn text reads the narrowest layout: the
+  tab also lays its title out alone, uncut, to measure it.

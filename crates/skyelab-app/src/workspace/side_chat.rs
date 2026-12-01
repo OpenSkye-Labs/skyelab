@@ -236,7 +236,12 @@ impl Panel for SideChatPanel {
     }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.view.read(cx).title();
-        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), title)
+        // A narrow strip cuts the title (#174): the hover keeps it whole, as the accessible name does.
+        let inner =
+            crate::workspace::shown_text::label(format!("side-chat-tab {title}"), title.clone())
+                .id("side-chat-tab-title")
+                .tooltip(crate::ui::Tooltip::text(title));
+        crate::workspace::tab_context_menu::tab_title(cx.entity_id().into(), inner)
     }
     fn zoom_control(&self, _: &App) -> Option<crate::ui::dock::PanelControl> {
         None
