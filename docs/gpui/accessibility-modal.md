@@ -27,6 +27,12 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   it walks the whole window's tab order and left the sheet for the rail. Tests check the focused node's role and
   name inside the sheet, not `contains_focused`.
 
+- **Something that takes the keys on its own never fires under another modal (#200).** Narrowing the window floats
+  the tools panel as a sheet, which focuses its tab; with Settings open, that focus-out closed Settings, and under a
+  dialog it took the dialog's keys. `fit_right_dock` holds the sheet back (`RightFit::held`) while Settings or a
+  dialog is open, and `Workspace::render` refits once neither is. Test such a path with the modal open and the window
+  active: GPUI reports focus-out only in the active window.
+
 - **What a modal covers leaves the tree.** GPUI answers an AXPress on any node it built, so Send behind an open
   Settings still pressed (#125). Wrap covered content in `ui::a11y_hidden(id, covered, child)`: one hidden node
   whose subtree AccessKit drops (no node at all while not covered). The window root hides its content under a dialog,
