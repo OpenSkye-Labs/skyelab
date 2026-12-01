@@ -28,7 +28,8 @@ pub struct FileStat {
     pub rel: String,
     pub added: usize,
     pub removed: usize,
-    /// Shown instead of "+0 −0" for a file with no lines counted: "binary", "too large to show", or "new file" (empty).
+    /// Shown instead of "+0 −0" for a file with no lines counted: "binary", "too large to show", "new file" (empty),
+    /// or, in a shared turn, `shared_turns::ALSO_EDITED`.
     pub note: Option<&'static str>,
 }
 
@@ -100,6 +101,7 @@ fn load(
     mut cache: HashMap<(String, String), Vec<FileStat>>,
 ) -> Option<Loaded> {
     let checkpoints = skyelab_git::checkpoints(cwd, key).ok()?;
+    let bases = skyelab_git::turn_bases(cwd, key).unwrap_or_default();
     let root = skyelab_git::repo_root(cwd).ok()?;
     let tree = |turn: u32| {
         checkpoints
@@ -113,7 +115,9 @@ fn load(
     let mut by_turn = HashMap::new();
     let mut hidden = HashMap::new();
     for &n in &turns {
-        let (Some(from), Some(to)) = (tree(n - 1), tree(n)) else {
+        let from =
+            super::changes_model::turn_start(&checkpoints, &bases, n).map(|c| c.tree.clone());
+        let (Some(from), Some(to)) = (from, tree(n)) else {
             continue;
         };
         let pair = (from, to);

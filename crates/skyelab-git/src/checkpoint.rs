@@ -37,16 +37,26 @@ fn prefix(key: &str) -> Result<String> {
 /// Records the working tree of `dir`'s repo as checkpoint `turn` of thread `key` (replacing one of that number),
 /// and returns its tree id.
 pub fn capture_checkpoint(dir: &Path, key: &str, turn: u32) -> Result<String> {
-    let name = format!("{}{turn}", prefix(key)?);
+    capture(dir, &format!("{}{turn}", prefix(key)?))
+}
+
+/// Records the working tree of `dir`'s repo as the start of turn `turn` of thread `key` (`base-<turn>`, replacing
+/// one of that number): turn `turn` diffs it against checkpoint `turn`, so edits made between two turns (by the
+/// user or another thread) belong to neither. Returns its tree id.
+pub fn capture_base(dir: &Path, key: &str, turn: u32) -> Result<String> {
+    capture(dir, &format!("{}base-{turn}", prefix(key)?))
+}
+
+fn capture(dir: &Path, name: &str) -> Result<String> {
     let root = repo_root(dir)?;
     let tree = snapshot_tree(&root)?;
-    let commit = commit_tree(&root, &tree, &["skyelab checkpoint"])?;
-    git(&root, &["update-ref", &name, &commit])?;
+    let commit = commit_tree(&root, &tree, "skyelab checkpoint")?;
+    git(&root, &["update-ref", name, &commit])?;
     Ok(tree)
 }
 
-/// A commit of `tree` by SkyeLab's fixed identity, never signed, with one paragraph per `message` entry.
-fn commit_tree(root: &Path, tree: &str, message: &[&str]) -> Result<String> {
+/// A commit of `tree` by SkyeLab's fixed identity, never signed, with `message` (read from stdin: it may be long).
+fn commit_tree(root: &Path, tree: &str, message: &str) -> Result<String> {
     let mut cmd = crate::command(Path::new("git"), root)?;
     // Fixed identity: a repo without user.name must still checkpoint, and nothing here is the user's commit.
     for (k, v) in [
@@ -57,31 +67,47 @@ fn commit_tree(root: &Path, tree: &str, message: &[&str]) -> Result<String> {
     ] {
         cmd.env(k, v);
     }
-    let mut args = vec!["-c", "commit.gpgSign=false", "commit-tree"];
-    for m in message {
-        args.extend(["-m", m]);
-    }
-    args.push(tree);
-    cmd.args(&args);
-    let out = crate::finish(root, &args, skyelab_core::process::output(&mut cmd, None)?)?;
+    let args = ["-c", "commit.gpgSign=false", "commit-tree", "-F", "-", tree];
+    cmd.args(args);
+    let out = crate::finish(
+        root,
+        &args,
+        skyelab_core::process::output(&mut cmd, Some(message.as_bytes()))?,
+    )?;
     Ok(lossy(&out).trim().to_owned())
 }
 
 /// Thread `key`'s checkpoints, by turn.
 pub fn checkpoints(dir: &Path, key: &str) -> Result<Vec<Checkpoint>> {
     let prefix = prefix(key)?;
-    let mut list: Vec<Checkpoint> = listed(dir, &prefix)?.into_iter().map(|(_, c)| c).collect();
+    let mut list: Vec<Checkpoint> = (listed(dir, &prefix, "")?.into_iter())
+        .map(|(_, c)| c)
+        .collect();
     list.sort_by_key(|c| c.turn);
     Ok(list)
 }
 
-/// Every thread's checkpoints in `dir`'s repo, each with its thread key.
-pub fn all_checkpoints(dir: &Path) -> Result<Vec<(String, Checkpoint)>> {
-    listed(dir, &format!("{NAMESPACE}/"))
+/// Thread `key`'s turn starts ([`capture_base`]), by turn. A turn without one (taken by an older build, or queued
+/// behind another) starts at checkpoint `turn - 1`.
+pub fn turn_bases(dir: &Path, key: &str) -> Result<Vec<Checkpoint>> {
+    let prefix = prefix(key)?;
+    let mut list: Vec<Checkpoint> = (listed(dir, &prefix, "base-")?.into_iter())
+        .map(|(_, c)| c)
+        .collect();
+    list.sort_by_key(|c| c.turn);
+    Ok(list)
 }
 
-/// The numbered checkpoint refs under `prefix`, each with the part of its name between `prefix` and the turn.
-fn listed(dir: &Path, prefix: &str) -> Result<Vec<(String, Checkpoint)>> {
+/// Every thread's checkpoints and turn starts in `dir`'s repo, each with its thread key.
+pub fn all_checkpoints(dir: &Path) -> Result<Vec<(String, Checkpoint)>> {
+    let ns = format!("{NAMESPACE}/");
+    let mut all = listed(dir, &ns, "")?;
+    all.extend(listed(dir, &ns, "base-")?);
+    Ok(all)
+}
+
+/// The refs under `prefix` named `<mark><turn>`, each with the part of its name between `prefix` and that.
+fn listed(dir: &Path, prefix: &str, mark: &str) -> Result<Vec<(String, Checkpoint)>> {
     // `%(tree)` is empty for a ref that isn't a commit: such a ref (not ours) is skipped, not fatal.
     let out = git(
         dir,
@@ -98,14 +124,15 @@ fn listed(dir: &Path, prefix: &str) -> Result<Vec<(String, Checkpoint)>> {
             let (name, tree, time) = (parts.next()?, parts.next()?, parts.next()?);
             let rest = name.strip_prefix(prefix)?;
             let (key, turn) = rest.rsplit_once('/').unwrap_or(("", rest));
-            let turn = turn.parse().ok()?;
+            let turn = turn.strip_prefix(mark)?.parse().ok()?;
             is_object_id(tree).then(|| {
                 (
                     key.to_owned(),
                     Checkpoint {
                         turn,
                         tree: tree.to_owned(),
-                        time: time.parse().unwrap_or(0),
+                        // Unreadable: the newest possible, so it can only make a rewind refuse.
+                        time: time.parse().unwrap_or(i64::MAX),
                     },
                 )
             })
@@ -120,9 +147,10 @@ pub fn mark_shared(dir: &Path, key: &str, turn: u32, others: &[String]) -> Resul
     let name = format!("{}shared-{turn}", prefix(key)?);
     let root = repo_root(dir)?;
     let empty = git_input(&root, &["mktree"], b"")?;
-    // JSON on one line: a path may hold a newline.
+    // JSON on one line, as `shared_turns` reads the body line by line.
     let list = serde_json::to_string(others).map_err(|e| Error::Invalid(e.to_string()))?;
-    let commit = commit_tree(&root, lossy(&empty).trim(), &["skyelab shared turn", &list])?;
+    let message = format!("skyelab shared turn\n\n{list}\n");
+    let commit = commit_tree(&root, lossy(&empty).trim(), &message)?;
     git(&root, &["update-ref", &name, &commit])?;
     Ok(())
 }
@@ -145,7 +173,6 @@ pub fn shared_turns(dir: &Path, key: &str) -> Result<std::collections::BTreeMap<
         .filter_map(|line| {
             let (name, body) = line.split_once(' ').unwrap_or((line, ""));
             let turn = name.strip_prefix(&prefix)?.parse().ok()?;
-            // A body that doesn't read lists nothing, but the turn still counts as shared.
             Some((turn, serde_json::from_str(body.trim()).unwrap_or_default()))
         })
         .collect())

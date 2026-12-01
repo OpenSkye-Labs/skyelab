@@ -33,7 +33,7 @@ impl ChangesView {
         Some(super::thread_checkpoints::key(thread))
     }
 
-    /// The followed thread's own edits and store, so a read can keep to what it may claim (#160).
+    /// The followed thread's own edits and store, so a read can keep to what it may claim.
     pub(super) fn who(&self, cx: &gpui::App) -> Option<shared_claims::Attribution> {
         let view = self.thread.as_ref()?.upgrade()?;
         let view = view.read(cx);
@@ -111,7 +111,7 @@ impl ChangesView {
         let Some(to) = self
             .changes
             .as_ref()
-            .and_then(|c| c.checkpoints.iter().find(|c| c.turn + 1 == turn))
+            .and_then(|c| changes_model::turn_start(&c.checkpoints, &c.bases, turn))
             .map(|c| c.tree.clone())
         else {
             return;

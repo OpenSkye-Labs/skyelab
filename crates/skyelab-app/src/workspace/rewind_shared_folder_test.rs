@@ -1,4 +1,4 @@
-//! Acceptance (#160): "Rewind to before turn N" never undoes another thread's edits. Once another thread worked in
+//! Acceptance: "Rewind to before turn N" never undoes another thread's edits. Once another thread worked in
 //! the same repo since turn N started (in the same folder or a sibling subfolder), or runs a turn there now, the
 //! rewind is refused and nothing changes. A thread in another worktree of the repo doesn't block it.
 

@@ -141,3 +141,57 @@ fn a_shared_turn_keeps_its_own_files_and_flags_common_ones() {
         ("both.rs", 0, Some(ALSO_EDITED))
     );
 }
+
+#[test]
+fn a_thread_in_a_subfolder_shares_the_repo_and_a_worktree_does_not() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let repo = std::fs::canonicalize(tmp.path())
+        .expect("canon")
+        .join("repo");
+    std::fs::create_dir_all(repo.join("api")).expect("api");
+    let git = |dir: &Path, args: &[&str]| {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .status()
+            .expect("git");
+        assert!(ok.success(), "git {args:?}");
+    };
+    git(&repo, &["init", "-q", "-b", "main"]);
+    git(
+        &repo,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "i",
+        ],
+    );
+    let wt = repo.with_file_name("wt");
+    git(
+        &repo,
+        &["worktree", "add", "-q", "-b", "side", &wt.to_string_lossy()],
+    );
+    started(&repo, "root-1");
+    started(&wt, "wt-1");
+    assert_eq!(ended("wt-1"), None, "another worktree is its own repo");
+    started(&repo.join("api"), "api-1");
+    assert!(ended("api-1").is_some(), "a subfolder shares the repo");
+    assert!(ended("root-1").is_some());
+}
+
+#[test]
+fn rel_never_follows_a_link_the_agent_names() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = std::fs::canonicalize(tmp.path()).expect("canon");
+    let outside = tempfile::tempdir().expect("outside");
+    std::os::unix::fs::symlink(outside.path(), root.join("link")).expect("link");
+    // Read as text: a link inside the repo stays a path inside it, never resolved to where it points.
+    assert_eq!(rel(&root, &root, "link/x.rs").as_deref(), Some("link/x.rs"));
+}

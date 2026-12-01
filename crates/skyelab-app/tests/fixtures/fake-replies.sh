@@ -7,10 +7,9 @@
 # folder.
 case "$1" in
   write)
-  # "write <items>" ($2 is the prompt's stream-json line): each item in order. `wait:<flag>` waits while the folder has `.fake-<flag>`
-  # (at most 2 minutes), `!<path>` creates <path> through a Bash call, any other item is a path (relative to the
-  # folder) that a Write call appends a line to. Then the turn ends. Tests use it for threads editing one folder at
-  # once.
+  # "write <items>" ($2 is the prompt's stream-json line): each item in order. `wait:<flag>` waits while the folder
+  # has `.fake-<flag>`, `!<path>` creates <path> through a Bash call, any other item is a path (relative to the
+  # folder) that a Write call appends a line to. Then the turn ends.
   items=$(printf '%s' "$2" | sed -nE 's/.*"content":"write ([^"\\]*)".*/\1/p')
     k=0
     for item in $items; do

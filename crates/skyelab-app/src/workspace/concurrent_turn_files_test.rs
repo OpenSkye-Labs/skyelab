@@ -1,4 +1,4 @@
-//! Acceptance (#160): two threads whose turns overlap in one repo each list only the files their own edit tools
+//! Acceptance: two threads whose turns overlap in one repo each list only the files their own edit tools
 //! wrote. A file both wrote carries "also edited by another thread" instead of counts, and the rest of the turn's
 //! diff (the other thread's files, files made through Bash) is only counted. A turn that ran alone still lists its
 //! Bash-made files. Both turns start through the real send path, with the fake agent's `write` prompt.

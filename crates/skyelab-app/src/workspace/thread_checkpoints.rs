@@ -21,23 +21,39 @@ pub(super) fn turn_key(thread: &Thread) -> Option<String> {
     thread.side_of.is_none().then(|| key(thread))
 }
 
-/// Right before a turn: the last checkpoint is rewritten to the tree now (checkpoint 0 for a thread's first turn).
+/// Right before a turn: its start, `base-<n>` (checkpoint 0 for a thread's first turn), so edits made since the last
+/// turn ended, by the user or another thread, belong to neither turn.
 pub(super) fn before_turn(cwd: &Path, key: &str) {
     shared_turns::started(cwd, key);
-    let last = latest(cwd, key).unwrap_or(0);
-    if let Err(e) = skyelab_git::capture_checkpoint(cwd, key, last) {
+    let taken = match latest(cwd, key) {
+        Some(last) => skyelab_git::capture_base(cwd, key, last + 1),
+        None => skyelab_git::capture_checkpoint(cwd, key, 0),
+    };
+    if let Err(e) = taken {
         note(cwd, &e);
     }
 }
 
 /// At a turn's end: the next checkpoint, or none if the turn had no starting one. A turn another thread worked
-/// beside also gets its shared marker, with the paths the other threads' edit tools named.
-pub(super) fn after_turn(cwd: &Path, key: &str) {
+/// beside also gets its shared marker, with the paths the other threads' edit tools named. `next` says another turn
+/// (a prompt queued behind this one) runs on at once: it counts as running from here.
+pub(super) fn after_turn(cwd: &Path, key: &str, next: bool) {
+    // Taken before the turn stops counting as running, so a rewind check never finds neither.
+    let taken = latest(cwd, key).map(|last| {
+        (
+            last + 1,
+            skyelab_git::capture_checkpoint(cwd, key, last + 1),
+        )
+    });
     let others = shared_turns::ended(key);
-    let Some(last) = latest(cwd, key) else { return };
-    if let Err(e) = skyelab_git::capture_checkpoint(cwd, key, last + 1) {
-        return note(cwd, &e);
+    if next {
+        shared_turns::started(cwd, key);
     }
+    let turn = match taken {
+        Some((turn, Ok(_))) => turn,
+        Some((_, Err(e))) => return note(cwd, &e),
+        None => return,
+    };
     let Some(others) = others else { return };
     let Some(root) = shared_turns::repo_root(cwd) else {
         return;
@@ -46,7 +62,7 @@ pub(super) fn after_turn(cwd: &Path, key: &str) {
         .iter()
         .filter_map(|p| shared_turns::rel(&root, cwd, &p.to_string_lossy()))
         .collect();
-    if let Err(e) = skyelab_git::mark_shared(cwd, key, last + 1, &others) {
+    if let Err(e) = skyelab_git::mark_shared(cwd, key, turn, &others) {
         note(cwd, &e);
     }
 }
@@ -88,13 +104,15 @@ impl crate::workspace::thread::ThreadView {
         let Some(t) = &self.thread else { return };
         let Some(key) = turn_key(t) else { return };
         let cwd = t.cwd.clone();
+        let next = self.turns.load(std::sync::atomic::Ordering::SeqCst) > 0;
         let prev = self.send_chain.take();
         let work = cx.background_executor().clone();
         self.send_chain = Some(cx.spawn(async move |this, cx| {
             if let Some(prev) = prev {
                 prev.await;
             }
-            work.spawn(async move { after_turn(&cwd, &key) }).await;
+            work.spawn(async move { after_turn(&cwd, &key, next) })
+                .await;
             let _ = this.update(cx, |this, cx| {
                 this.load_turn_files(cx);
                 cx.emit(crate::workspace::thread::ThreadViewEvent::FilesChanged)
@@ -102,7 +120,7 @@ impl crate::workspace::thread::ThreadView {
         }));
     }
 
-    /// The files this turn's edit tools name count as the others' edits of every turn running beside it (#160).
+    /// The files this turn's edit tools name count as the others' edits of every turn running beside it.
     pub(in crate::workspace) fn report_edits(&self, content: &[skyelab_agent::Block]) {
         let Some(t) = &self.thread else { return };
         let Some(key) = turn_key(t) else {

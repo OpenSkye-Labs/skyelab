@@ -1,4 +1,4 @@
-//! Turns that ran while another thread worked in the same repo (#160). Checkpoints cover the whole repo, so such a
+//! Turns that ran while another thread worked in the same repo. Checkpoints cover the whole repo, so such a
 //! turn's diff also holds the other thread's edits. For a shared turn SkyeLab lists only the files this thread's own
 //! edit tools named, counts the rest without showing them, and refuses a rewind that would undo the other's work.
 //!
@@ -33,8 +33,7 @@ fn running() -> std::sync::MutexGuard<'static, Vec<Running>> {
 
 /// The canonical root of `dir`'s repo. Blocking (git).
 pub(crate) fn repo_root(dir: &Path) -> Option<PathBuf> {
-    let root = skyelab_git::repo_root(dir).ok()?;
-    std::fs::canonicalize(&root).ok().or(Some(root))
+    std::fs::canonicalize(skyelab_git::repo_root(dir).ok()?).ok()
 }
 
 /// Thread `key`'s turn started in `dir`. Blocking (git): called with its starting checkpoint.
@@ -88,9 +87,8 @@ pub(crate) fn running_elsewhere(root: &Path, key: &str) -> bool {
     running().iter().any(|r| r.key != key && r.root == root)
 }
 
-/// The paths each turn's edit tools named (Edit, Write, MultiEdit, NotebookEdit, Codex `apply_patch`; a subagent's
-/// calls too), as the agent wrote them: index k is the turn ended by the (k+1)th divider, and the last entry is
-/// the turn after the last divider.
+/// The paths each turn's edit tools named (`edited_paths`; a subagent's calls too), as the agent wrote them: index k
+/// is the turn ended by the (k+1)th divider, and the last entry is the turn after the last divider.
 pub(crate) fn own_paths(items: &[Item]) -> Vec<Vec<String>> {
     let mut turns = vec![Vec::new()];
     let add = |turns: &mut Vec<Vec<String>>, t: &skyelab_agent::timeline::ToolItem| {
@@ -113,26 +111,26 @@ pub(crate) fn own_paths(items: &[Item]) -> Vec<Vec<String>> {
 }
 
 /// `path` (absolute, or relative to `cwd`) relative to repo root `root` (canonical), with `/` between parts as git
-/// writes it. Blocking: may resolve the folder it is in.
+/// writes it. The agent names `path`, so it is read as text only, never looked up on disk (a path on a network mount
+/// could hang or reach out); only `cwd`, the thread's own folder, is resolved.
 pub(crate) fn rel(root: &Path, cwd: &Path, path: &str) -> Option<String> {
     use std::path::Component;
+    let real_cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_owned());
     let abs = cwd.join(path);
-    let plain = |p: &Path| p.components().all(|c| matches!(c, Component::Normal(_)));
-    let inside = match abs.strip_prefix(root) {
-        Ok(p) if plain(p) => p.to_owned(),
-        // Another spelling of the root (`/var` for `/private/var`) or a `..`: resolve the folder it is in.
-        _ => {
-            let real = std::fs::canonicalize(abs.parent()?)
-                .ok()?
-                .join(abs.file_name()?);
-            real.strip_prefix(root)
-                .ok()
-                .filter(|p| plain(p))?
-                .to_owned()
+    let abs = abs
+        .strip_prefix(cwd)
+        .map_or(abs.clone(), |r| real_cwd.join(r));
+    let mut plain = PathBuf::new();
+    for c in abs.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                plain.pop();
+            }
+            c => plain.push(c),
         }
-    };
-    let parts: Vec<_> = inside
-        .components()
+    }
+    let parts: Vec<_> = (plain.strip_prefix(root).ok()?.components())
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .collect();
     (!parts.is_empty()).then(|| parts.join("/"))

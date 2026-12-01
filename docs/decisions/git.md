@@ -51,8 +51,10 @@ dated; newest at the bottom.
   allows it) and `GIT_TERMINAL_PROMPT=0`. Limit: each snapshot writes blobs for changed and untracked files into the
   object store, which `git gc` prunes. (2026-11-23)
 - **Checkpoints and rewind (2026-11-23):** a checkpoint is a commit (fixed SkyeLab identity, signing off) of the
-  snapshot tree, at `refs/skyelab/checkpoints/<thread id>-<created at>/<n>`: `n` is rewritten right before turn
-  `n + 1` starts, and `n + 1` is taken when it ends, so Turn N diffs `n - 1` against `n`. The refs keep the snapshots
+  snapshot tree, at `refs/skyelab/checkpoints/<thread id>-<created at>/<n>`: `n + 1` is taken when turn `n + 1`
+  ends, and its start goes to `base-<n + 1>` (2026-12-01, #160; before that, `n` was rewritten instead), so Turn N
+  diffs `base-<N>` (else `n - 1`, for an older thread or a queued turn) against `n`, and edits made between turns, by
+  the user or another thread, belong to neither. The refs keep the snapshots
   from `git gc` until the thread is purged (its delete outlives the undo window): then `delete_checkpoints` drops
   them, off the UI thread. Archive and an undone delete keep them. A prompt queued behind a running turn takes no starting checkpoint, and a turn
   stopped before its result still gets its end one. Rewind
@@ -72,8 +74,10 @@ dated; newest at the bottom.
   `refs/skyelab/checkpoints/<key>/shared-<n>`, a commit of the empty tree whose body is a JSON list of the other
   threads' paths, so it survives a restart and goes with `delete_checkpoints`. Such a turn, its Changes diff and,
   once another thread worked since the first checkpoint, Since thread start and the default ticks keep to the
-  thread's own edit-tool files. Rewind is refused when another thread's checkpoint (committer time) is at or after
-  the turn's starting checkpoint, or one runs a turn in the repo now; a key this data dir doesn't know counts. T3
+  thread's own edit-tool files. A prompt queued behind a running turn counts as running from that turn's end. Agent
+  paths are compared as text, never looked up on disk. Rewind is refused when another thread's checkpoint or turn
+  start (committer time) is at or after the turn's start, or one runs a turn in the repo now; a key this data dir
+  doesn't know counts. T3
   refuses every file restore outside an isolated worktree. Limits: other processes and background commands aren't
   seen; command-made changes can't be attributed, so a shared turn counts them without listing them; a clock stepped
   back can hide a newer checkpoint.

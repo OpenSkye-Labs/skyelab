@@ -1,4 +1,4 @@
-//! What the Changes tab may claim for a thread whose folder another thread worked in (#160, `shared_turns`): a
+//! What the Changes tab may claim for a thread whose folder another thread worked in (`shared_turns`): a
 //! shared turn's diff, the whole thread's diff and the default commit ticks keep to the thread's own files.
 
 use super::shared_turns::{self, Shared};
@@ -110,10 +110,10 @@ pub(crate) fn rewind_blocked(
     turn: u32,
     store: &crate::workspace::SharedStore,
 ) -> bool {
-    let start = skyelab_git::checkpoints(dir, key)
-        .ok()
-        .and_then(|c| c.into_iter().find(|c| c.turn + 1 == turn))
-        .map(|c| c.time);
+    let checkpoints = skyelab_git::checkpoints(dir, key).unwrap_or_default();
+    let bases = skyelab_git::turn_bases(dir, key).unwrap_or_default();
+    let start =
+        crate::workspace::changes_model::turn_start(&checkpoints, &bases, turn).map(|c| c.time);
     // No starting checkpoint to compare with: can't tell, so it is refused.
     start.is_none_or(|since| shared_turns::others_since(dir, key, since, store))
 }
