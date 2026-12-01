@@ -472,6 +472,8 @@ mod tab_context_menu_test;
 #[cfg(all(test, unix))]
 mod timeline_menu_test;
 #[cfg(all(test, unix))]
+mod show_menu_nodes_test;
+#[cfg(all(test, unix))]
 mod remote_delegation_tests;
 
 #[cfg(all(test, unix))]

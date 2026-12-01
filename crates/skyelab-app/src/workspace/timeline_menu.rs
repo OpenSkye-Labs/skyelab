@@ -204,6 +204,7 @@ pub(super) fn prompt_row<V: ItemsView>(
 ) -> AnyElement {
     use crate::ui;
     use crate::ui::ActiveTheme as _;
+    use crate::ui::TestSupportExt as _;
     use crate::ui::v_flex;
     use gpui::relative;
     let theme = cx.theme();
@@ -217,6 +218,15 @@ pub(super) fn prompt_row<V: ItemsView>(
         )
         .child(on_message(
             div()
+                // Named for a screen reader, and AXShowMenu opens its menu (#168), as on the reply.
+                .id(("prompt", key))
+                .role(gpui::accesskit::Role::Label)
+                // From the text as drawn: a hidden character shows as its token (#129).
+                .aria_label(format!(
+                    "Prompt: {}",
+                    super::timeline_text::first_words(&skyelab_core::hidden_text::reveal(text))
+                ))
+                .accessibility_id(format!("{}prompt-{key}", ui::MENU_ID_PREFIX))
                 .debug_selector(|| "prompt-text".into())
                 .max_w(relative(0.8))
                 .p_3()
@@ -227,7 +237,8 @@ pub(super) fn prompt_row<V: ItemsView>(
                     text,
                     this.find_words(ix),
                     theme.warning,
-                )),
+                ))
+                .test_support(),
             false,
             text,
             cx,
@@ -294,7 +305,7 @@ pub(super) fn reply_row<V: ItemsView>(
             .text_size(ui::BODY)
             .child(super::timeline_text::markdown(
                 ("md", key),
-                ("Reply", text),
+                ("Reply", text, true),
                 {
                     let new = this.first_draw_of_new(ix, cx);
                     (new, new, (false, false))

@@ -247,6 +247,10 @@ impl BasePanel for TerminalPanel {
 }
 
 impl Panel for TerminalPanel {
+    // A terminal tab opens `tab_context_menu`'s menu.
+    fn tab_menu(&self, _: &App) -> bool {
+        true
+    }
     fn tab_name(&self, _: &App) -> Option<SharedString> {
         Some(self.tab_label())
     }

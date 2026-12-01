@@ -13,6 +13,8 @@ mod flow_layout;
 mod flow_links_test;
 mod image;
 mod link_nodes;
+#[cfg(test)]
+mod link_right_click_test;
 mod list;
 mod paragraph;
 mod select;

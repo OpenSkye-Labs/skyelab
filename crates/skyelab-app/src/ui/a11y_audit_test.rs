@@ -50,10 +50,16 @@ fn collect_non_test_rs_files(dir: &Path, root: &Path, out: &mut Vec<(String, Pat
 
 /// Files that open a right-click menu without AXShowMenu yet, each waiting on its issue: (path, issue). Remove the
 /// entry with the fix; an entry that no longer matches fails the audit.
-const MENU_GAPS: &[(&str, u32)] = &[
-    ("workspace/timeline_menu.rs", 168),
-    ("workspace/tab_context_menu.rs", 168),
-    ("workspace/tab_hits.rs", 168),
+const MENU_GAPS: &[(&str, u32)] = &[];
+
+/// Files whose right-click menu opens on a node another file draws: (path, the file that gives that node its
+/// `MENU_ID_PREFIX` id). The dock's tabs are the kit's; `Panel::tab_menu` ties the id to the app's handler (#168).
+const MENU_ELSEWHERE: &[(&str, &str)] = &[
+    (
+        "workspace/tab_context_menu.rs",
+        "skyelab-ui/src/dock/tab.rs",
+    ),
+    ("workspace/tab_hits.rs", "skyelab-ui/src/dock/tab.rs"),
 ];
 
 /// Files that build a GPUI `list` / `uniform_list` with no scroll area, each with why it needs none.
@@ -403,7 +409,15 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
                 || args.trim_start().starts_with("gpui::MouseButton::Right");
             let guard = args.contains("stop_propagation")
                 && (!args.contains("menu") || args.contains("close"));
-            if right && !guard && !masked.contains("MENU_ID_PREFIX") {
+            let elsewhere = MENU_ELSEWHERE
+                .iter()
+                .find(|(file, _)| *file == rel)
+                .map(|(_, by)| {
+                    sources
+                        .iter()
+                        .any(|(f, src)| f == by && src.contains("MENU_ID_PREFIX"))
+                });
+            if right && !guard && !masked.contains("MENU_ID_PREFIX") && elsewhere != Some(true) {
                 match MENU_GAPS.iter().find(|(file, _)| *file == rel) {
                     Some(_) => menu_gaps_seen.push(rel.to_owned()),
                     None => violations.push(format!(
