@@ -3,8 +3,10 @@
 //! class, from facts the node already carries:
 //! - a tree row whose description starts with [`FOLDER_EXPANDED`] or [`FOLDER_COLLAPSED`] (`ui::tree_item`) gets
 //!   `AXDisclosing` (its state; setting it presses the row, which opens or closes a folder); a file row gets none;
-//! - an element whose accessibility id starts with [`MENU_ID_PREFIX`] gets AXShowMenu: a right press at its centre,
-//!   sent to its window as a real one would be, so the element's own right-click menu opens.
+//! - an element whose accessibility id starts with [`MENU_ID_PREFIX`] gets AXShowMenu: a right press at the centre of
+//!   the part of it on screen (its frame cut by its ancestors' and its window's), sent to its window as a real one
+//!   would be, so the element's own right-click menu opens. A reply taller than the timeline has its centre off
+//!   screen, where a press opens nothing (#194).
 //!
 //! Everything else keeps AccessKit's answers.
 
@@ -48,7 +50,7 @@ mod macos {
     use objc2::{MainThreadMarker, msg_send, sel};
     use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType, NSWindow};
     use objc2_core_graphics::{CGEvent, CGEventField};
-    use objc2_foundation::{NSArray, NSPoint, NSRect, NSString};
+    use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString};
     use std::ffi::CString;
     use std::sync::OnceLock;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -185,17 +187,45 @@ mod macos {
         Bool::new(right_press(this).is_some())
     }
 
-    /// Sends a right press and release at the element's centre to its window.
+    /// `a` cut to `b`, or `None` when they don't overlap.
+    fn intersect(a: NSRect, b: NSRect) -> Option<NSRect> {
+        let (x0, y0) = (a.origin.x.max(b.origin.x), a.origin.y.max(b.origin.y));
+        let x1 = (a.origin.x + a.size.width).min(b.origin.x + b.size.width);
+        let y1 = (a.origin.y + a.size.height).min(b.origin.y + b.size.height);
+        (x1 > x0 && y1 > y0)
+            .then(|| NSRect::new(NSPoint::new(x0, y0), NSSize::new(x1 - x0, y1 - y0)))
+    }
+
+    /// The part of the element on screen: its frame cut by each AX ancestor's (a scroll area's is the part it shows)
+    /// and by its window's.
+    fn shown_frame(this: &AnyObject, window: &NSWindow) -> Option<NSRect> {
+        // SAFETY: AccessKit's frame, in screen coordinates.
+        let mut shown = intersect(
+            unsafe { msg_send![this, accessibilityFrame] },
+            window.frame(),
+        )?;
+        // SAFETY: AccessKit answers with the node's AX parent (another node, or the window at the top), +0.
+        let mut up: Option<Retained<AnyObject>> = unsafe { msg_send![this, accessibilityParent] };
+        // Bounded: a tree deeper than this is cut by its nearest ancestors anyway.
+        for _ in 0..64 {
+            let Some(node) = up.filter(|n| n.downcast_ref::<NSWindow>().is_none()) else {
+                break;
+            };
+            // SAFETY: as above, on the ancestor node.
+            shown = intersect(shown, unsafe { msg_send![&*node, accessibilityFrame] })?;
+            // SAFETY: as above.
+            up = unsafe { msg_send![&*node, accessibilityParent] };
+        }
+        Some(shown)
+    }
+
+    /// Sends a right press and release at the centre of the element's part on screen to its window.
     fn right_press(this: &AnyObject) -> Option<()> {
         MainThreadMarker::new()?;
         // SAFETY: AccessKit answers with its view's AX parent (the window) or nil, +0.
         let window: Option<Retained<AnyObject>> = unsafe { msg_send![this, accessibilityWindow] };
         let window = window?.downcast::<NSWindow>().ok()?;
-        // SAFETY: AccessKit's frame, in screen coordinates.
-        let frame: NSRect = unsafe { msg_send![this, accessibilityFrame] };
-        if frame.size.width <= 0. || frame.size.height <= 0. {
-            return None;
-        }
+        let frame = shown_frame(this, &window)?;
         let centre = NSPoint::new(
             frame.origin.x + frame.size.width / 2.,
             frame.origin.y + frame.size.height / 2.,
