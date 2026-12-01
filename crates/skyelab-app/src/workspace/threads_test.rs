@@ -508,3 +508,7 @@ mod narrow_stress_fit;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "a11y_surfaces_test.rs"]
 mod a11y_surfaces;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "changes_list_width_test.rs"]
+mod changes_list_width;
