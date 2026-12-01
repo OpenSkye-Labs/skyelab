@@ -141,8 +141,19 @@ fn drawn(
 #[gpui::test]
 fn tabs_that_differ_only_at_the_end_draw_apart_when_narrow(cx: &mut TestAppContext) {
     for names in [
-        ["+", "Side chat", "Side chat 2", "Files"],
-        ["+", "Terminal", "Terminal 2", "Terminal 3"],
+        // Longer than a tab's floor (#188), so the narrow strip cuts them.
+        [
+            "+",
+            "Side chat on parsing",
+            "Side chat on parsing 2",
+            "Files",
+        ],
+        [
+            "+",
+            "Terminal: cargo test",
+            "Terminal: cargo test 2",
+            "Terminal: cargo test 3",
+        ],
     ] {
         let (texts, labels) = drawn(cx, &names, px(260.));
         assert!(

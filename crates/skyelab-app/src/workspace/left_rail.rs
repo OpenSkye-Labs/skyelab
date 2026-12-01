@@ -199,19 +199,28 @@ impl Workspace {
                 )
                 .disabled(remote),
             )
-            .child(rail_button(
-                "rail-scheduled",
-                SkyeIcon::Clock,
-                "Scheduled tasks".into(),
-                Box::new(OpenSettingsSection {
-                    section: Section::Scheduled,
-                }),
-                active == RailItem::Scheduled,
-                close(RailItem::Scheduled),
-                theme,
+            // Settings' own section nav names these two, so under Settings the rail's leave the tree (#188).
+            .child(ui::a11y_hidden(
+                "rail-scheduled-under-settings",
+                self.settings_open,
+                rail_button(
+                    "rail-scheduled",
+                    SkyeIcon::Clock,
+                    "Scheduled tasks".into(),
+                    Box::new(OpenSettingsSection {
+                        section: Section::Scheduled,
+                    }),
+                    active == RailItem::Scheduled,
+                    close(RailItem::Scheduled),
+                    theme,
+                ),
             ))
             .child(div().flex_1())
-            .child(usage_btn)
+            .child(ui::a11y_hidden(
+                "rail-usage-under-settings",
+                self.settings_open,
+                usage_btn,
+            ))
             .child(
                 rail_button(
                     "rail-settings",

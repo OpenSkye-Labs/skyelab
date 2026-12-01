@@ -47,6 +47,25 @@ impl Item {
     }
 }
 
+/// The links a piece of `text` (its `piece` range) names for accessibility: each that starts in it, over its part of
+/// the piece (in the piece's offsets) and named by its whole text, so a link the flow wraps over several pieces is one
+/// node (#187). A blank link names nothing.
+pub(super) fn piece_links(
+    links: &[(Range<usize>, SharedString)],
+    text: &str,
+    piece: Range<usize>,
+) -> Vec<(Range<usize>, SharedString, SharedString)> {
+    links
+        .iter()
+        .filter(|(r, _)| piece.contains(&r.start))
+        .filter_map(|(r, url)| {
+            let name = text.get(r.clone()).filter(|t| !t.trim().is_empty())?;
+            let local = r.start - piece.start..r.end.min(piece.end) - piece.start;
+            Some((local, SharedString::from(name.to_owned()), url.clone()))
+        })
+        .collect()
+}
+
 pub(super) struct Flow {
     id: ElementId,
     items: Rc<Vec<Item>>,
@@ -210,6 +229,7 @@ impl Element for Flow {
                     }
                     let mut element = text
                         .links(links, self.on_link.clone())
+                        .a11y_links(piece_links(&t.links, &t.text, range.clone()))
                         .backgrounds(slice(&t.marks, range.start, range.end))
                         .pick(self.pick.as_ref().map(|p| super::select::Pick {
                             offset: p.offset + t.start + range.start,

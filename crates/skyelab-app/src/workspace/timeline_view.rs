@@ -191,7 +191,8 @@ fn top_fade(cx: &Context<TimelineView>) -> gpui::Div {
         ))
 }
 
-/// T3's Scroll to end pill, centered 4 px above the floating stack (`stack` tall): it glides the list back to its end.
+/// T3's Scroll to end pill, centered 4 px above the floating stack (`stack` tall) on a fading band: it glides the
+/// list back to its end.
 fn scroll_to_end(
     thread: WeakEntity<ThreadView>,
     stack: gpui::Pixels,
@@ -200,14 +201,29 @@ fn scroll_to_end(
     use crate::ui::ActiveTheme as _;
     let me = cx.entity().downgrade();
     let theme = cx.theme();
-    let (border, popover, dark) = (theme.border, theme.popover, theme.is_dark());
+    let (border, popover, dark, page) = (
+        theme.border,
+        theme.popover,
+        theme.is_dark(),
+        theme.background,
+    );
     div()
         .absolute()
-        .bottom(stack + gpui::px(4.))
+        .bottom(stack)
         .left_0()
         .right_0()
+        .pt_6()
+        .pb_1()
         .flex()
         .justify_center()
+        // Across the lane, the text beside the pill dissolves into the page instead of running into it (#188): solid
+        // from the pill's middle down, fading out above it. It takes no pointer.
+        .debug_selector(|| "scroll-to-end-backing".into())
+        .bg(gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(page.opacity(0.), 0.),
+            gpui::linear_color_stop(page, 0.6),
+        ))
         .child(
             // Raised over the text it floats on, as T3's glass pill.
             div()

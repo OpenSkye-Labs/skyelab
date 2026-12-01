@@ -9,7 +9,7 @@ use crate::workspace::{NewThread, OpenThread, Workspace};
 use gpui::{Entity, VisualTestContext};
 
 /// Sends a first message on `thread`, then asks it for a side chat; returns the side chat's row id.
-fn with_side_chat(
+pub(super) fn with_side_chat(
     ws: &Entity<Workspace>,
     thread: &Entity<ThreadView>,
     cx: &mut VisualTestContext,
@@ -31,7 +31,7 @@ fn with_side_chat(
 }
 
 /// The side chats (by row id) docked on the right now.
-fn docked(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<i64> {
+pub(super) fn docked(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<i64> {
     ws.read_with(cx, |ws, cx| {
         let tabs = ws
             .dock
@@ -47,7 +47,7 @@ fn docked(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<i64> {
     })
 }
 
-fn row(thread: &Entity<ThreadView>, cx: &mut VisualTestContext) -> i64 {
+pub(super) fn row(thread: &Entity<ThreadView>, cx: &mut VisualTestContext) -> i64 {
     thread
         .read_with(cx, |t, _| t.thread.as_ref().map(|t| t.id))
         .expect("row")

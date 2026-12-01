@@ -108,7 +108,7 @@ pub(crate) struct Composer {
     pub footer_read: Option<gpui::Task<()>>,
     /// Why the last attach or send was refused.
     pub notice: Option<SharedString>,
-    /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set for the dock.
+    /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set (the dock's or the idle one).
     pub dock_collapsed: Option<String>,
     pub dock_placeholder: Option<&'static str>,
     /// The docked question whose answers were sent (a second Submit waits).

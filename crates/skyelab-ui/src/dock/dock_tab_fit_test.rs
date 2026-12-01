@@ -8,10 +8,16 @@ use gpui::{
     div, px, size,
 };
 
-/// The tools panel's tabs at 1200×800 (#104): a `+`, then three titles.
-const TABS: [&str; 4] = ["+", "Files", "Search", "Changes"];
+/// A `+`, then three titles longer than a tab's floor (#104; since #188 a title of up to about ten letters never
+/// shrinks, so the strip scrolls instead).
+const TABS: [&str; 4] = [
+    "+",
+    "Files in the project",
+    "Search results",
+    "Changes in the parser",
+];
 /// A shrunk tab keeps this much of its title box (its whole title when that is narrower), plus its padding.
-const FLOOR: Pixels = px(40. + 24.);
+const FLOOR: Pixels = px(80. + 24.);
 
 struct Tab {
     name: &'static str,
@@ -121,10 +127,9 @@ fn tabs_shrink_to_a_readable_floor_before_the_strip_clips_one(cx: &mut TestAppCo
     let (area, vcx) = strip(cx, &TABS, px(600.));
     let natural = tab_widths(vcx);
 
-    // Narrower than the tools panel's 288 px (#83), as the issue's 1200×800 window is at the app's larger rem: too
-    // narrow for the full titles, wide enough for their floors.
+    // Too narrow for the full titles, wide enough for their floors.
     area.update_in(vcx, |area, window, cx| {
-        area.set_dock_size(DockPlacement::Right, px(260.), window, cx)
+        area.set_dock_size(DockPlacement::Right, px(420.), window, cx)
     });
     vcx.run_until_parked();
     let menu = vcx

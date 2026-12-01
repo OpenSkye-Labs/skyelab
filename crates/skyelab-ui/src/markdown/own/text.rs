@@ -35,6 +35,8 @@ pub(super) struct Text {
     pick: Option<super::select::Pick>,
     run: Option<usize>,
     link_id: Option<ElementId>,
+    /// The link nodes it pushes (range, name, URL) when not one per link over its own text (a flow piece's).
+    a11y_links: Option<Vec<(Range<usize>, SharedString, SharedString)>>,
 }
 
 pub(super) struct Prepainted {
@@ -56,6 +58,7 @@ impl Text {
             pick: None,
             run: None,
             link_id: None,
+            a11y_links: None,
         }
     }
 
@@ -72,6 +75,12 @@ impl Text {
     /// Gives its links accessibility nodes under `id`, unique among the text's siblings.
     pub fn link_id(mut self, id: impl Into<ElementId>) -> Self {
         self.link_id = Some(id.into());
+        self
+    }
+
+    /// Pushes these link nodes instead of one per link over its text.
+    pub fn a11y_links(mut self, links: Vec<(Range<usize>, SharedString, SharedString)>) -> Self {
+        self.a11y_links = Some(links);
         self
     }
 
@@ -167,13 +176,11 @@ impl Element for Text {
         prepaint: &mut Prepainted,
         builder: &mut gpui::A11ySubtreeBuilder,
     ) {
-        prepaint.link_nodes = super::link_nodes::push(
-            builder,
-            self.styled.layout(),
-            &self.text,
-            &self.links,
-            prepaint.scale,
-        );
+        let named = self.a11y_links.clone().unwrap_or_else(|| {
+            super::flow::piece_links(&self.links, &self.text, 0..self.text.len())
+        });
+        prepaint.link_nodes =
+            super::link_nodes::push(builder, self.styled.layout(), &named, prepaint.scale);
     }
 
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {

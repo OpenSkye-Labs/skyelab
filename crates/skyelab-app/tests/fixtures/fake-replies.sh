@@ -1,6 +1,6 @@
 #!/bin/sh
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
-# `read` (Read calls by absolute path), `mermaid`, `table`,
+# `read` (Read calls by absolute path), `mermaid`, `table`, `filetable` (#187's file:line table, then 30 lines),
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
 # call in one step, the Edit asking first), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
@@ -116,6 +116,14 @@ case "$1" in
   # A reply with a mermaid diagram, a broken one and a plain code block (the card next to a normal one).
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here is the flow:\\n\\n```mermaid\\nflowchart LR\\n    A[User prompt] --> B{Bound account?}\\n    B -- yes --> C[Start agent]\\n    B -- no --> D[Ask the user]\\n    C --> E[(Thread store)]\\n```\\n\\nAnd one that does not parse:\\n\\n```mermaid\\nnot a diagram ->->\\n```\\n\\nA plain block:\\n\\n```rust\\nfn main() {}\\n```"}]},"parent_tool_use_id":null}\n'
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
+  filetable)
+  # #187's reply: a table of file:line links, lines and code (four process.argv reads), then 30 more lines so the
+  # timeline scrolls (the Scroll to end pill); the turn line reads "Worked for 5.9s · 65.3k in · 486 out · $0.0421".
+  rows='| File | Line | Code |\n|---|---|---|\n| `scripts/check-intents.ts:13` | 13 | `if (process.argv[2] === '"'"'--hash'"'"')` |\n| `scripts/sites-matrix.ts:4` | 4 | `const all = process.argv.slice(2)` |\n| `scripts/build-docs.ts:21` | 21 | `const out = process.argv[3] ?? '"'"'dist'"'"'` |\n| `scripts/release-notes.ts:8` | 8 | `const tag = process.argv.at(-1)` |'
+  more=$(seq 1 30 | awk '{printf "%d. Line %d of the notes that follow the table, long enough to wrap in a narrow lane.\\n", $1, $1}')
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Four reads of process.argv:\\n\\n%s\\n\\n%s"}]},"parent_tool_use_id":null}\n' "$rows" "$more"
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5900,"total_cost_usd":0.0421,"result":"done","usage":{"input_tokens":65300,"output_tokens":486}}\n'
     ;;
   table)
   # A reply with a markdown table (the copy menu under it).

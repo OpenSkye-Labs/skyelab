@@ -8,7 +8,8 @@ use gpui::{
 };
 use std::{cell::RefCell, rc::Rc};
 
-const TABS: [&str; 4] = ["+", "Files", "Search", "Changes"];
+// The last title is longer than a tab's floor (#188), so the narrow strip cuts it.
+const TABS: [&str; 4] = ["+", "Files", "Search", "Changes in the parser"];
 
 struct Tab {
     name: &'static str,
@@ -85,7 +86,7 @@ fn a_shrunk_tab_cuts_its_title_with_an_ellipsis(cx: &mut TestAppContext) {
     let panels: Vec<_> = TABS
         .iter()
         .map(|n| {
-            let shown = if *n == "Changes" {
+            let shown = if *n == "Changes in the parser" {
                 changes.clone()
             } else {
                 Rc::default()

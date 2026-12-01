@@ -316,6 +316,8 @@ mod settings_modal_test;
 #[cfg(test)]
 mod behind_modal_a11y_test;
 #[cfg(test)]
+mod settings_rail_a11y_test;
+#[cfg(test)]
 mod sidebar_tests;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod single_view_merge_test;
@@ -380,6 +382,10 @@ mod timeline_scroll_jump_test;
 
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod timeline_smooth_follow_test;
+#[cfg(all(test, unix))]
+mod scroll_to_end_backing_test;
+#[cfg(all(test, unix))]
+mod turn_line_first_item_cut_test;
 
 #[cfg(all(test, unix))]
 mod timeline_keep_reader_test;
@@ -521,6 +527,10 @@ mod markdown_own_flow_hang_test;
 mod markdown_draw_img_size_test;
 #[cfg(test)]
 mod markdown_draw_table_test;
+#[cfg(test)]
+mod markdown_table_narrow_test;
+#[cfg(test)]
+mod markdown_table_scroll_test;
 #[cfg(all(test, unix))]
 mod markdown_own_table_test;
 #[cfg(test)]
