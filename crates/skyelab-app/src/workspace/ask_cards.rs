@@ -48,8 +48,8 @@ fn settled_label(tool: &str, d: Decision) -> &'static str {
     }
 }
 
-/// An answered question row's text: the title drawn, the full text (every question and its pick) for the hover and
-/// the name, and the label after it (`Answered: SQLite`; with several questions, how many).
+/// An answered question row's text: the title drawn (with several questions, how many), the full text (every question
+/// and its pick) for the hover and the name, and the label after it (`Answered: SQLite` for one question).
 fn answered_text(qs: &[Question], settled: &str) -> (String, String, String) {
     let pair = |q: &Question| format!("{} → {}", q.question, q.picked.join(", "));
     let title = match qs {

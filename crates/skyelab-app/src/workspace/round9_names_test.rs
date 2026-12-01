@@ -1,5 +1,5 @@
-//! Acceptance (#175): no two controls share a role and a name on the thread page (terminal drawer and tools panel
-//! open) or on Settings → Accounts, and each of the formerly shared names says what it acts on.
+//! Acceptance (#175): the buttons that shared a name (the dock menus, the drawer's close, an account's edit) each
+//! have a name of their own on the thread page (terminal drawer and tools panel open) and on Settings → Accounts.
 
 use super::worktree_thread_test::{fixture, open_thread, wait_until};
 use super::*;

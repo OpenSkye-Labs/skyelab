@@ -40,13 +40,13 @@ impl TerminalPanel {
             .into()
     }
 
-    /// The tab's title: its given name, else the focused pane's, numbered after the first unnamed tab in its folder
-    /// (T3's "Terminal 2"), so two shells in one folder read differently.
     fn active_pane_title(&self) -> SharedString {
         let pane = self.panes.get(self.active).or(self.panes.first());
         pane.map_or_else(|| "Terminal".into(), |p| self.pane_title(p))
     }
 
+    /// The tab's title: its given name, else the focused pane's, numbered after the first unnamed tab in its folder
+    /// (T3's "Terminal 2"), so two shells in one folder read differently.
     pub fn tab_label(&self) -> SharedString {
         self.name.clone().unwrap_or_else(|| {
             let title = self.active_pane_title();

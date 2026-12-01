@@ -135,7 +135,7 @@ impl ThreadView {
         let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
         let checkout_label = match (&worktree, picks) {
             (Some(_), _) => "Worktree",
-            (None, true) => self.checkout_choice().1,
+            (None, true) => self.checkout_label(),
             (None, false) => "Local checkout",
         };
         let room = self.composer.footer_room.clone();
@@ -183,6 +183,9 @@ impl ThreadView {
                 .min_w_0()
                 .gap_1p5()
                 .child(Icon::new(icon).size_3())
+                .when(!shown, |d| {
+                    d.tooltip(ui::Tooltip::text(format!("{what}: {label}")))
+                })
                 .when(shown, |d| {
                     d.child(
                         crate::workspace::shown_text::label("footer-checkout-text", label)
@@ -368,20 +371,15 @@ impl ThreadView {
 }
 
 impl ThreadView {
-    /// A new thread's checkout: where its agent will run, picked from a menu with one line on each choice.
-    /// The draft's checkout choice: whether it is a new worktree, and its label.
-    fn checkout_choice(&self) -> (bool, &'static str) {
-        let worktree = self.wt.use_worktree;
-        (
-            worktree,
-            if worktree {
-                "New worktree"
-            } else {
-                "Local checkout"
-            },
-        )
+    fn checkout_label(&self) -> &'static str {
+        if self.wt.use_worktree {
+            "New worktree"
+        } else {
+            "Local checkout"
+        }
     }
 
+    /// A new thread's checkout: where its agent will run, picked from a menu with one line on each choice.
     fn render_checkout_menu(&self, label_shown: bool, cx: &mut Context<Self>) -> AnyElement {
         const CHOICES: [(bool, SkyeIcon, &str, &str); 2] = [
             (
@@ -407,7 +405,11 @@ impl ThreadView {
             .when(label_shown, |b| b.label(label))
             .dropdown_caret(true)
             .accessibility_label(format!("Checkout: {label}"))
-            .tooltip("Where this thread runs: here, or in a new git worktree")
+            .tooltip(if label_shown {
+                "Where this thread runs: here, or in a new git worktree".to_owned()
+            } else {
+                format!("Checkout: {label}. Where this thread runs: here, or in a new git worktree")
+            })
             .disabled(self.read_only)
             .min_w_0()
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {

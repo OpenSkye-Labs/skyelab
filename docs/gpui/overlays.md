@@ -22,6 +22,6 @@ Rules for popups and hover-only controls, each with the bug that taught it.
 - **A tooltip is checked against the frame before.** `Window::draw` decides whether a shown tooltip stays
   (`prepaint_tooltip`) before it updates the hit test, so after a resize's last frame a tooltip whose element moved
   away stays drawn until the mouse moves (#175). The workspace's bounds observer asks for one more frame
-  (`cx.on_next_frame(window, |_, window, _| window.refresh())`). Not reproduced live: `SKYELAB_VERIFY_ACTIONS`'
+  from inside a next-frame callback, since those run before that tick's own draw. Not reproduced live: `SKYELAB_VERIFY_ACTIONS`'
   `hover:` leaves the real cursor outside the window, and a resize then hides the tooltip on both builds; it needs the
   real cursor resting on the element.
