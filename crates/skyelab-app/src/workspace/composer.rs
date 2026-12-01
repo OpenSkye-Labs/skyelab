@@ -13,6 +13,8 @@ mod composer_context_pick;
 mod composer_draft;
 #[path = "composer_footer.rs"]
 mod composer_footer;
+#[path = "composer_footer_fit.rs"]
+mod composer_footer_fit;
 #[path = "composer_keys.rs"]
 mod composer_keys;
 #[cfg(test)]
@@ -144,7 +146,7 @@ impl ThreadView {
         let contexts = self.render_contexts(cx);
         let controls = self.render_controls(cx);
         let queue = self.render_queue(cx);
-        let footer = self.render_footer(cx);
+        let footer = self.render_footer(window, cx);
         let view = cx.entity().downgrade();
         let (width, view_id) = (self.composer.width.clone(), cx.entity_id());
         let owned = self.owned_by(window);

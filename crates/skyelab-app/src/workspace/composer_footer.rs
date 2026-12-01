@@ -15,10 +15,13 @@ pub(in crate::workspace) fn machine_chip(
     name: SharedString,
     icon: SkyeIcon,
     hover: gpui::Hsla,
-) -> gpui::Stateful<gpui::Div> {
+    // Without room for the whole name, only the icon: the name stays in the tooltip and the accessible name.
+    name_shown: bool,
+) -> crate::ui::ObservedElement<gpui::Stateful<gpui::Div>> {
     let tip: SharedString = format!("Runs on {name}. Click to switch machine").into();
     h_flex()
         .id("composer-machine")
+        .test_support()
         .role(gpui::accesskit::Role::Button)
         .aria_label(format!("Switch machine ({name})"))
         // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
@@ -40,7 +43,9 @@ pub(in crate::workspace) fn machine_chip(
             )
         })
         .child(Icon::new(icon).size_3().flex_shrink_0())
-        .child(div().min_w(px(28.)).truncate().child(name))
+        .when(name_shown, |d| {
+            d.child(crate::workspace::shown_text::label("footer-machine-text", name).truncate())
+        })
         .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
@@ -118,12 +123,29 @@ impl ThreadView {
     }
 
     /// The strip under the card: where it runs (machine, account, checkout) on the left, the git state on the right.
-    pub(in crate::workspace) fn render_footer(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::workspace) fn render_footer(
+        &self,
+        window: &gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         // Before the first send only: once sent the thread is starting, and its row lands later (async), so the
         // footer must not keep these until then (it would change size under the timeline mid-click).
         let side = self.is_side_chat();
         let picks = self.thread.is_none() && !self.starting && !side;
-        let checkout_menu = picks.then(|| self.render_checkout_menu(cx));
+        let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
+        let checkout_label = match (&worktree, picks) {
+            (Some(_), _) => "Worktree",
+            (None, true) => self.checkout_choice().1,
+            (None, false) => "Local checkout",
+        };
+        let room = self.composer.footer_room.clone();
+        let labels = room.labels(
+            self.composer.footer.machine.as_ref(),
+            checkout_label,
+            picks && worktree.is_none(),
+            window,
+        );
+        let checkout_menu = picks.then(|| self.render_checkout_menu(labels.checkout, cx));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
@@ -149,7 +171,7 @@ impl ThreadView {
                 .flex()
                 .child(el)
         };
-        let item = |what: &'static str, icon: SkyeIcon, label: SharedString| {
+        let item = |what: &'static str, icon: SkyeIcon, label: SharedString, shown: bool| {
             h_flex()
                 .id(SharedString::from(format!(
                     "footer-{}",
@@ -161,22 +183,52 @@ impl ThreadView {
                 .min_w_0()
                 .gap_1p5()
                 .child(Icon::new(icon).size_3())
-                .child(div().min_w_0().truncate().child(label))
+                .when(shown, |d| {
+                    d.child(
+                        crate::workspace::shown_text::label("footer-checkout-text", label)
+                            .truncate(),
+                    )
+                })
         };
-        let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
         let checkout: AnyElement = match (worktree, checkout_menu) {
-            (Some(_), _) => {
-                item("Checkout", SkyeIcon::FolderGit2, "Worktree".into()).into_any_element()
-            }
+            (Some(_), _) => item(
+                "Checkout",
+                SkyeIcon::FolderGit2,
+                "Worktree".into(),
+                labels.checkout,
+            )
+            .into_any_element(),
             // Before the first send: a menu of this checkout and a new worktree, each saying what it does (#126).
             (None, Some(menu)) => menu,
-            (None, None) => {
-                item("Checkout", SkyeIcon::Folder, "Local checkout".into()).into_any_element()
-            }
+            (None, None) => item(
+                "Checkout",
+                SkyeIcon::Folder,
+                "Local checkout".into(),
+                labels.checkout,
+            )
+            .into_any_element(),
         };
+        let owned = self.owned_by(window);
+        let measure = |part: super::composer_footer_fit::Part| {
+            let room = room.clone();
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    // Only the owner window: two windows of different widths would redraw each other forever.
+                    if owned {
+                        room.measured(part, bounds.size.width, view, cx);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full()
+        };
+        use super::composer_footer_fit::Part;
         h_flex()
             .id("composer-footer")
             .debug_selector(|| "composer-footer".into())
+            .relative()
+            .child(measure(Part::Row))
             .w_full()
             .min_w_0()
             .min_h(px(28.))
@@ -187,15 +239,14 @@ impl ThreadView {
             .text_color(fg)
             // A side chat leaves out the changes and the branch: they are its thread's, shown in that footer.
             .children(footer.machine.clone().map(|m| {
-                // The chip keeps a letter or two of the name (#83).
                 tag(
                     0,
-                    machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                    machine_chip(m, SkyeIcon::Monitor, theme.accent, labels.machine)
                         .debug_selector(move || format!("footer-machine-{view}"))
                         .into_any_element(),
                 )
-                .min_w(px(60.))
-                // Capped like the account chip's name: a long Computer Name never takes the row.
+                // Its name shows only with room for all of it, up to the cap (`composer_footer_fit.rs`).
+                .min_w(px(42.))
                 .max_w(px(160.))
                 .flex_shrink(100.)
             }))
@@ -213,6 +264,8 @@ impl ThreadView {
                         .child(badge)
                         .into_any_element()
                 })
+                .relative()
+                .child(measure(Part::Account))
                 .flex_shrink_0(),
             )
             .child(divider(1))
@@ -226,6 +279,8 @@ impl ThreadView {
             .child(
                 h_flex()
                     .debug_selector(move || format!("footer-item-3-{view}"))
+                    .relative()
+                    .child(measure(Part::Right))
                     .ml_auto()
                     .min_w_0()
                     .gap_x_2()
@@ -314,7 +369,20 @@ impl ThreadView {
 
 impl ThreadView {
     /// A new thread's checkout: where its agent will run, picked from a menu with one line on each choice.
-    fn render_checkout_menu(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// The draft's checkout choice: whether it is a new worktree, and its label.
+    fn checkout_choice(&self) -> (bool, &'static str) {
+        let worktree = self.wt.use_worktree;
+        (
+            worktree,
+            if worktree {
+                "New worktree"
+            } else {
+                "Local checkout"
+            },
+        )
+    }
+
+    fn render_checkout_menu(&self, label_shown: bool, cx: &mut Context<Self>) -> AnyElement {
         const CHOICES: [(bool, SkyeIcon, &str, &str); 2] = [
             (
                 false,
@@ -336,7 +404,7 @@ impl ThreadView {
             .ghost()
             .xsmall()
             .icon(Icon::new(icon))
-            .label(label)
+            .when(label_shown, |b| b.label(label))
             .dropdown_caret(true)
             .accessibility_label(format!("Checkout: {label}"))
             .tooltip("Where this thread runs: here, or in a new git worktree")

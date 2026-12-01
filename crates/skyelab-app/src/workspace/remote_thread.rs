@@ -497,6 +497,7 @@ impl Render for RemoteThreadView {
                         host.into(),
                         crate::ui::SkyeIcon::Remote,
                         theme.accent,
+                        true,
                     ))
                     .children(self.account.clone().map(|a| format!("· {a}"))),
             )

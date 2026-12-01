@@ -135,6 +135,8 @@ pub(crate) struct Composer {
     pub voice: super::composer_voice::VoiceRun,
     /// The card's width at the last paint (0 before the first), for the compact control row.
     pub width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
+    /// The footer's room for its machine and checkout labels (`composer_footer_fit.rs`).
+    pub footer_room: std::rc::Rc<super::composer_footer_fit::FooterRoom>,
 }
 
 /// The text a prompt is stored and shown as: what the agent got, plus the names of its files.

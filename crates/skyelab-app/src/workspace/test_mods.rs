@@ -80,6 +80,8 @@ mod branch_picker_anchor_test;
 mod branch_picker_enter_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod footer_one_row_test;
+#[cfg(all(test, unix))]
+mod composer_footer_fit_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_default_ticks_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
