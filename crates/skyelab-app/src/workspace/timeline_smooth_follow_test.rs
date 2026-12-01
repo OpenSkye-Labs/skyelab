@@ -99,7 +99,7 @@ pub(super) fn tall(n: usize) -> Record {
 }
 
 /// One wheel turn of `dy` pixels (positive scrolls up) over the middle of the timeline.
-fn wheel(view: &Entity<ThreadView>, dy: f32, cx: &mut VisualTestContext) {
+pub(super) fn wheel(view: &Entity<ThreadView>, dy: f32, cx: &mut VisualTestContext) {
     let position = view.read_with(cx, |v, _| v.own_list().viewport_bounds().center());
     cx.simulate_event(ScrollEvent {
         position,

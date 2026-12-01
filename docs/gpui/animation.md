@@ -110,7 +110,9 @@ things that switch, get selected or go away change at once.
   (`cx.background_executor().now()`, frozen in `#[gpui::test]` until `advance_clock`), so stamp "appeared" and check
   "still fading" with that same clock, never `Instant::elapsed()`: mixed, a test's row stayed 4 px down at t = 0 until
   real time ended the window between two snapshots on a slow runner (`chat_lane_test`, the timeline's
-  `appear_while`). The sidebar and file tree still use real time.
+  `appear_while`). The sidebar (`appear_since` takes `now`), the file tree and the reply text's first-draw fade
+  (`first_draw_of_new`) do the same. To test it without sleeping, stamp the row while it isn't drawn (a hidden
+  sidebar), advance the clock past the window, then show it: it must draw settled (`sidebar_fade_clock_test`).
 - **This rule alone did not hold** (PR #152, PR #161, which left one mix behind in `first_draw_of_new`, then #166),
   so it needs checks, not more care:
   - A test of a fade ends it with `cx.executor().advance_clock(..)`, never by clearing the state that says it's

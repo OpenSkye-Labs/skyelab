@@ -327,7 +327,7 @@ impl Render for UiGallery {
                             .label("Replay row appear")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.appear_seq += 1;
-                                this.appear_at = Some(std::time::Instant::now());
+                                this.appear_at = Some(cx.background_executor().now());
                                 cx.notify();
                             })),
                     )
@@ -341,6 +341,7 @@ impl Render for UiGallery {
             .child(super::motion::appear_since(
                 sample_row,
                 self.appear_at,
+                cx.background_executor().now(),
                 ("g-appear-row", self.appear_seq),
             ));
         let title = div()
