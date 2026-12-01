@@ -1,9 +1,7 @@
-//! The sidebar's rows: a flat list's thread row (title, reply preview, meta line), the plain row (remote projects and their threads), and the
-//! project scope button.
+//! The sidebar's rows: a flat list's thread row (title, reply preview, meta line) and the plain row (remote projects
+//! and their threads).
 
-use super::sidebar::{
-    Ask, RowAccount, RowMarks, ScopeMenu, SidebarItem, SidebarSection, SnoozeMenu,
-};
+use super::sidebar::{Ask, RowAccount, RowMarks, SidebarItem, SidebarSection, SnoozeMenu};
 use super::sidebar_a11y::{plain_label, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
 use super::sidebar_meta::{branch_icon_width, meta_width, shares_line};
@@ -199,35 +197,43 @@ fn thread_row(
         .shelf
         .clone()
         .map(|s| hover_actions(s, &item.label, snooze, now, theme));
-    let right = div()
-        .relative()
-        .text_size(ui::META)
-        .child(
-            div()
-                .when(menu_open, |d| d.invisible())
-                .when(actions.is_some(), |d| {
-                    d.group_hover(group.clone(), |s| s.invisible())
-                })
-                .child(right),
-        )
-        .children(actions.map(|a| {
-            // The row's own fill (the hover one is translucent over the sidebar), so the buttons cover the title's end
-            // instead of drawing over its letters.
+    // On hover (or with its menu open) the buttons take the status's place in the layout, so the title gives them
+    // room and ends in "…" (#104); drawn over it, they cut its letters with no ellipsis.
+    let shelf_id = marks.shelf.as_ref().map(|s| s.id);
+    let hovered = shelf_id.is_some() && snooze.hovered == shelf_id;
+    let right = h_flex().text_size(ui::META).map(|el| match actions {
+        Some(a) if hovered || menu_open => {
             let fill = if item.selected {
                 theme.sidebar_accent
             } else {
                 theme.sidebar_accent.opacity(0.7)
             };
-            div()
-                .absolute()
-                .right_0()
-                .top(gpui::px(-2.))
-                .rounded(ui::RADIUS_MD)
-                .bg(theme.sidebar)
-                .when(!menu_open, |d| d.invisible())
-                .group_hover(group.clone(), |s| s.visible())
-                .child(a.pl_1().rounded(ui::RADIUS_MD).bg(fill))
-        }));
+            el.child(a.pl_1().rounded(ui::RADIUS_MD).bg(fill))
+        }
+        // Not hovered: still in the accessibility tree (pressable by name), drawn nowhere and taking no room.
+        Some(a) => el
+            .relative()
+            .child(right)
+            .child(div().absolute().right_0().top_0().invisible().child(a)),
+        None => el.child(right),
+    });
+    let track_hover = shelf_id.map(|id| {
+        let sidebar = snooze.sidebar.clone();
+        move |on: &bool, _: &mut gpui::Window, cx: &mut gpui::App| {
+            let on = *on;
+            let _ = sidebar.update(cx, |s, cx| {
+                let next = if on {
+                    Some(id)
+                } else {
+                    s.snooze.hovered.filter(|h| *h != id)
+                };
+                if s.snooze.hovered != next {
+                    s.snooze.hovered = next;
+                    cx.notify();
+                }
+            });
+        }
+    });
     let a11y_label = thread_label(item, &project, marks, unread);
     ui::row_surface(v_flex(), item.id.clone(), item.selected, theme)
         .aria_label(a11y_label)
@@ -239,12 +245,17 @@ fn thread_row(
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list
         .font_weight(gpui::FontWeight::NORMAL)
         .on_click(move |_, window, cx| dispatch(action.boxed_clone(), window, cx))
+        .when_some(track_hover, |row, f| row.on_hover(f))
         .child(
             h_flex()
                 .h(gpui::px(20.))
                 .gap_1p5()
                 .child(
                     div()
+                        .debug_selector({
+                            let id = item.id.clone();
+                            move || format!("row-title:{id}")
+                        })
                         .flex_1()
                         .min_w_0()
                         .truncate()
@@ -426,56 +437,5 @@ fn plain_row(
                     .child(ui::ago(now, t))
                     .into_any_element()
             }),
-        })
-}
-
-/// The project scope filter (T3's project combobox): All, each project as a check row, each project's menu, and
-/// Add project.
-pub(super) fn scope_button(scope: ScopeMenu, focus: &FocusHandle) -> impl IntoElement {
-    let (filtered, focus) = (scope.filtered(), focus.clone());
-    Button::new("sidebar-scope")
-        .ghost()
-        .small()
-        .icon(SkyeIcon::Filter)
-        .selected(filtered)
-        .tooltip("Projects")
-        .dropdown_menu(move |mut menu, window, cx| {
-            menu = menu
-                .action_context(focus.clone())
-                .min_w(gpui::px(220.))
-                .menu_with_check(
-                    "All projects",
-                    !scope.filtered(),
-                    Box::new(super::super::ShowAllProjects),
-                )
-                .separator();
-            for p in &scope.projects {
-                let toggle = super::super::ToggleProjectScope { id: p.id };
-                menu = menu.menu_with_check(p.name.clone(), p.checked, Box::new(toggle));
-            }
-            if !scope.projects.is_empty() {
-                let projects = scope.projects.clone();
-                menu = menu.separator().submenu(
-                    "Manage projects",
-                    window,
-                    cx,
-                    move |mut menu, window, cx| {
-                        for p in &projects {
-                            let entries = super::super::manage::project_menu(p.id);
-                            menu =
-                                menu.submenu(p.name.clone(), window, cx, move |mut menu, _, _| {
-                                    for (label, action) in &entries {
-                                        menu = menu.menu(label.clone(), action.boxed_clone());
-                                    }
-                                    menu
-                                });
-                        }
-                        menu
-                    },
-                );
-            }
-            // No icon: the check rows above have none, so one would push this label out of line.
-            menu.separator()
-                .menu("Add project", Box::new(super::super::AddProject))
         })
 }

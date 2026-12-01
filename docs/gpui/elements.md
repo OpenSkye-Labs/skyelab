@@ -68,6 +68,11 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   button's click bubbles on (`ui::Button` stops propagation only while loading), so wrap the buttons in a div
   whose `on_click` calls `cx.stop_propagation()`, or a click also opens the row.
   Give the absolute buttons the row's own fill (`sidebar_rows.rs`): with none they draw over the title's letters.
+  Buttons that must take layout room on hover (so the title ends in "…" before them, #104) can't use `group_hover`:
+  GPUI applies hover styles only at paint, after layout, and a `group_hover(.., |s| s.flex())` on a `hidden()` div
+  panics with "must call prepaint before paint". Keep the hovered row in the view's state (`.on_hover` on the row,
+  `SnoozeMenu::hovered`) and lay the buttons out from it; leave them absolute and `invisible()` otherwise, so they
+  stay pressable by name in the accessibility tree.
 - A card that floats over other views (the thread details card) is a `deferred(..)` child of the window's root, an
   `absolute()` box placed from what the root knows (the header height, the right dock's width), so it paints after
   and over the dock. Not `anchored()`: that snaps to the window, while this one must sit under a button another view
