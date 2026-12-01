@@ -17,6 +17,10 @@ All notable changes to SkyeLab are listed here. The format follows
 - Thread details shows the folder's current branch as soon as the agent switches branches (#172).
 - Narrow tabs cut their titles in the middle, so "Side chat" and "Side chat 2" stay distinct; hover shows the
   whole title (#174).
+- A side chat's footer cuts a long account name inside the window instead of running past it; hover shows the whole
+  name (#178).
+- A dock tab strip with more tabs than fit fades the edge that hides them, and a tab picked from the keyboard scrolls
+  into view (#179).
 
 ## [0.1.7]
 

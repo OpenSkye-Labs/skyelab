@@ -217,11 +217,55 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
             ws.read_with(cx, |ws, _| ws.side_chats.len() == n)
         });
     }
-    // shortcut: last, and only the cut is checked: assert_fits with side chats open finds the side chat footer's account
-    // chip past the window and the scrolled strip's first tab outside its bar (follow-ups listed in the #174 PR).
-    shown_text::clear();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
+    // #178/#179: the full check, as every step above. A strip that scrolls (under its edge fade) holds tabs past its
+    // edge on purpose, so only those are let through: never the active tab, which must lie inside the strip.
+    let (found, drawn) = escapes(cx);
+    let active = "Side chat 2";
+    let strip = cx.debug_bounds("dock-tabs-strip-Right").expect("the right dock's tab strip");
+    // The right strip's tabs, found by lying on its row: only these may sit past its edge, under the fade.
+    let scrolled: Vec<String> = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .filter(|s| s.role() == Some(gpui::Role::Tab) && s.label() != Some(active))
+        .filter(|s| s.bounds().top() < strip.bottom() && s.bounds().bottom() > strip.top())
+        .filter(|s| s.bounds().right() > strip.left() - px(400.) && s.bounds().left() < strip.right() + px(400.))
+        .map(|s| format!("PARENT: Some(Tab) {:?} at", s.label()))
+        .collect();
+    let found: Vec<_> = found
+        .into_iter()
+        .filter(|f| !(f.contains("outside Some(TabList)") && scrolled.iter().any(|t| f.starts_with(t.as_str()))))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "side chats: {} node(s) leave their container:\n{}",
+        found.len(),
+        found.join("\n")
+    );
+    let account = format!("Account: {ACCOUNT}");
+    assert!(
+        drawn.iter().filter(|d| **d == account).count() >= 2,
+        "precondition: the thread's and the side chat's footers both draw their account chip; drawn: {drawn:?}"
+    );
+    let side = ws
+        .read_with(cx, |ws, cx| ws.side_chats.last().map(|s| s.read(cx).view.entity_id()))
+        .expect("the side chat's view");
+    for what in ["footer-account", "footer-item-3"] {
+        let b = cx
+            .debug_bounds(Box::leak(format!("{what}-{side}").into_boxed_str()))
+            .unwrap_or_else(|| panic!("precondition: the side chat footer draws {what}"));
+        assert!(b.right() <= px(900.5), "WINDOW: the side chat footer's {what} is {b:?}");
+    }
+    let tab = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .find(|s| s.label() == Some(active) && s.role() == Some(gpui::Role::Tab))
+        .expect("the active side chat tab");
+    assert!(
+        !outside(tab.bounds(), strip),
+        "ACTIVE_HIDDEN: the active tab {:?} leaves its strip {strip:?}",
+        tab.bounds()
+    );
+
     let cut = |title: &str| {
         shown_text::shown(&format!("side-chat-tab {title}"))
             .into_iter()
