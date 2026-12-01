@@ -76,13 +76,13 @@ pub fn classify(error: &str) -> i32 {
 }
 
 /// Whether `args` (after the program name) are a CLI command: the first word past the CLI's flags is `thread`,
-/// `project` or `help`, or `-h` / `--help` comes before any `--` (help never reaches the app, whatever else the line
-/// holds: the parser answers a stray word with a usage error).
+/// `project`, `help` or `version`, or `-h` / `--help` / `-V` / `--version` comes before any `--` (help and the version
+/// never reach the app, whatever else the line holds: the parser answers a stray word with a usage error).
 pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
     let asks_help = args
         .iter()
         .take_while(|a| *a != "--")
-        .any(|a| a == "-h" || a == "--help");
+        .any(|a| a == "-h" || a == "--help" || a == "-V" || a == "--version");
     if asks_help {
         return true;
     }
@@ -93,7 +93,7 @@ pub fn is_cli(args: &[std::ffi::OsString]) -> bool {
             Some(f) if args::VALUE_FLAGS.contains(&f) => {
                 it.next();
             }
-            Some(w) => return matches!(w, "thread" | "project" | "help"),
+            Some(w) => return matches!(w, "thread" | "project" | "help" | "version"),
             None => return false,
         }
     }
@@ -112,6 +112,17 @@ pub fn main() -> i32 {
         let _ = writeln!(err, "skyelab: every argument must be UTF-8 text");
         return exit::USAGE;
     };
+    // Before the data dir: the version needs no SkyeLab, not even a HOME.
+    if matches!(
+        parse(&args),
+        Ok(Cli {
+            command: Command::Version,
+            ..
+        })
+    ) {
+        let _ = writeln!(out, "{}", version());
+        return exit::OK;
+    }
     let Some(dirs) = Dirs::of_this_build() else {
         let _ = writeln!(
             err,
@@ -128,6 +139,10 @@ pub fn main() -> i32 {
         &mut out,
         &mut err,
     )
+}
+
+fn version() -> String {
+    format!("skyelab {}", env!("CARGO_PKG_VERSION"))
 }
 
 pub(super) struct Fail(i32, String);
@@ -155,6 +170,10 @@ pub fn run(
             return exit::USAGE;
         }
     };
+    if cli.command == Command::Version {
+        let _ = writeln!(out, "{}", version());
+        return exit::OK;
+    }
     if let Command::Help(words) = &cli.command {
         // parse checked the words.
         let _ = writeln!(out, "{}", help(words).unwrap_or_default());
@@ -227,7 +246,7 @@ fn execute(
     let mut s = Session::open(dirs, cli.account.as_deref(), cwd)?;
     let text = text.unwrap_or_default();
     match &cli.command {
-        Command::Help(_) => Ok(exit::OK),
+        Command::Help(_) | Command::Version => Ok(exit::OK),
         Command::ProjectList => {
             let v = s.call("list_projects", json!({}))?;
             p.print(&v, output::projects)?;

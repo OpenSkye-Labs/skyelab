@@ -11,6 +11,14 @@ use serde_json::{Value, json};
 use skyelab_agent::mcp::OutsideState;
 use std::time::{Duration, Instant};
 
+const VERSION_LINES: [&[&str]; 5] = [
+    &["--version"],
+    &["-V"],
+    &["version"],
+    &["--json", "--version"],
+    &["--account", "work", "-V"],
+];
+
 #[test]
 fn not_running_and_not_connected_have_their_own_codes() {
     let r = rig(OutsideState::Allowed, false);
@@ -344,4 +352,32 @@ fn help_prints_usage_and_never_reaches_skyelab() {
         );
         assert!(r.host.calls().is_empty(), "help called a tool");
     }
+}
+
+/// #158: `--version`, `-V` and `version` print the version and exit 0, running or not, with no data dir.
+#[test]
+fn version_prints_and_never_reaches_skyelab() {
+    let want = format!("skyelab {}\n", env!("CARGO_PKG_VERSION"));
+    for running in [true, false] {
+        let r = rig(OutsideState::Waiting, running);
+        for line in VERSION_LINES {
+            let out = r.run(line);
+            assert_eq!(code(&out), 0, "{line:?}: {}", stderr(&out));
+            assert_eq!(stdout(&out), want, "{line:?}");
+        }
+        assert!(
+            r.host.hellos.lock().expect("lock").is_empty(),
+            "version said hello"
+        );
+        assert!(r.host.calls().is_empty(), "version called a tool");
+    }
+    // No HOME and no data-dir override: still the version, never "no data or config folder".
+    let mut bare = std::process::Command::new(env!("CARGO_BIN_EXE_skyelab"));
+    bare.arg("--version").env_clear();
+    // A deadline: before the fix this line started the app.
+    let out =
+        skyelab_core::process::output_within(&mut bare, None, std::time::Duration::from_secs(60))
+            .expect("ran");
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    assert_eq!(stdout(&out), want);
 }
