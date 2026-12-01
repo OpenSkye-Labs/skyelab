@@ -6,7 +6,7 @@ use super::delegation_test::{open, rig, start, wait_until};
 use super::thread_render::subagent_strip::waiting_on;
 use gpui::TestAppContext;
 
-fn titles_on(cx: &mut gpui::VisualTestContext) {
+pub(super) fn titles_on(cx: &mut gpui::VisualTestContext) {
     // Settings → Threads' "Generate titles" on, as by default.
     cx.update(|_, cx| {
         cx.set_global(super::thread_extras::prefs::ThreadPrefs {

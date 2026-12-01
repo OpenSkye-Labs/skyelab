@@ -652,3 +652,5 @@ mod branch_picker_create_only_test;
 mod settings_scrim_rail_test;
 #[cfg(test)]
 mod toast_fade_measure_test;
+#[cfg(test)]
+mod child_title_prompt_test;
