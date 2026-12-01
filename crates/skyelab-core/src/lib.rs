@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub mod add_project;
 pub mod analytics;
 mod binding_edit;
-pub use binding_edit::BindingNote;
+pub use binding_edit::{BindingNote, SuggestionGuard, temp_roots};
 mod app_settings;
 pub mod context;
 pub mod debug;

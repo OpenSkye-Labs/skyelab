@@ -59,11 +59,7 @@ impl T3Import {
         plans: Vec<ProjectPlan>,
         exists: Vec<bool>,
     ) -> Self {
-        let checked = plans
-            .iter()
-            .zip(&exists)
-            .map(|(p, e)| *e && p.account.is_some())
-            .collect();
+        let checked = vec![false; plans.len()];
         Self {
             ws,
             config,
@@ -111,23 +107,26 @@ impl T3Import {
         }
     }
 
-    /// Picks `account` for row `ix` (not for a folder already bound), then plans again off the UI thread.
+    /// Picks `account` for row `ix` (not for a folder already bound) and ticks it if its folder exists, then plans
+    /// again off the UI thread.
     pub(in crate::workspace) fn pick(&mut self, ix: usize, account: &str, cx: &mut Context<Self>) {
         let Some(plan) = self.plans.get(ix).filter(|p| !p.locked) else {
             return;
         };
         self.picks.insert(plan.root.clone(), account.to_owned());
         self.plans[ix].account = Some(account.to_owned());
-        let (snap, config, home, picks) = (
+        self.checked[ix] = self.exists[ix];
+        let (snap, config, home, picks, temp) = (
             self.snap.clone(),
             self.config.clone(),
             self.paths.home.clone(),
             self.picks.clone(),
+            self.paths.temp.clone(),
         );
         let ex = cx.background_executor().clone();
         let job = cx.background_spawn(async move {
             (
-                t3::plan(&snap, &config, &home, &picks),
+                t3::plan(&snap, &config, &home, &picks, &temp),
                 !ex.is_main_thread(),
             )
         });
@@ -258,7 +257,6 @@ impl T3Import {
         };
         let archived = project.threads.iter().filter(|t| t.archived).count();
         let mut meta = vec![
-            folder,
             match project.threads.len() {
                 1 => "1 thread".to_owned(),
                 n => format!("{n} threads"),
@@ -270,6 +268,17 @@ impl T3Import {
         }
         if !exists {
             meta.push("folder not found".into());
+        }
+        if !plan.locked {
+            match (&plan.suggested, &plan.account) {
+                (Some(s), Some(a)) if s == a => meta.push(format!(
+                    "Suggested: {} of {} threads ran under it",
+                    plan.ran_suggested,
+                    project.threads.len()
+                )),
+                (None, None) => meta.push("No suggestion; pick an account".to_owned()),
+                _ => {}
+            }
         }
         let scripts = project
             .scripts
@@ -287,10 +296,11 @@ impl T3Import {
                 )
             })
             .collect::<Vec<_>>();
+        let meta = meta.join(" · ");
         let about = if scripts.is_empty() {
-            meta.join(" · ")
+            format!("{folder} · {meta}")
         } else {
-            format!("{}. Scripts: {}", meta.join(" · "), scripts.join("; "))
+            format!("{folder} · {meta}. Scripts: {}", scripts.join("; "))
         };
         let picker = self.picker(ix, &name, cx);
         let theme = cx.theme();
@@ -304,6 +314,7 @@ impl T3Import {
                     .aria_description(about)
                     .aria_toggled(checked.into())
                     .min_h(px(44.))
+                    .py_1()
                     .px_3()
                     .gap_3()
                     .rounded(ui::RADIUS)
@@ -331,10 +342,15 @@ impl T3Import {
                             )
                             .child(
                                 div()
-                                    .truncate()
                                     .text_size(ui::META)
                                     .text_color(theme.muted_foreground)
-                                    .child(meta.join(" · ")),
+                                    .child(folder),
+                            )
+                            .child(
+                                div()
+                                    .text_size(ui::META)
+                                    .text_color(theme.muted_foreground)
+                                    .child(meta),
                             ),
                     )
                     .child(picker),
@@ -460,8 +476,8 @@ impl Render for T3Import {
             return v_flex().child(note("T3 Code has no projects to import.".into()));
         }
         let mut body = v_flex().gap_1().child(note(
-            "Each folder is bound to the account shown once you import. A thread continues here only if it ran under \
-             that account; the others come in as read-only history."
+            "Tick each folder to import; it is bound to the account shown. Nothing is ticked until you choose. A \
+             thread continues here only if it ran under that account; the others come in as read-only history."
                 .into(),
         ));
         if self.snap.skipped_rows > 0 {
