@@ -25,4 +25,17 @@ fn the_scroll_to_end_pill_sits_on_a_backing_across_the_lane(cx: &mut TestAppCont
         backing.left() < pill.left() && backing.right() > pill.right() && backing.size.width >= pill.size.width * 2.,
         "across the lane, not only behind the pill: {backing:?} {pill:?}"
     );
+    // Painted, not only laid out: a quad fills the band (in device pixels).
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let scale = cx.update(|window, _| window.scale_factor());
+    let near = |a: f32, b: Pixels| (a - f32::from(b) * scale).abs() < 1.;
+    let painted = cx.update(|window, _| {
+        window.painted_quads().iter().any(|q| {
+            let b = q.bounds;
+            near(b.origin.y.0, backing.top())
+                && near(b.size.width.0, backing.size.width)
+                && near(b.size.height.0, backing.size.height)
+        })
+    });
+    assert!(painted, "the band paints a fill behind the pill: {backing:?}");
 }

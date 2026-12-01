@@ -68,8 +68,9 @@ impl Draw<'_> {
         let floor = columns.iter().map(|c| c.min).sum::<f32>()
             + DIVIDER * col_count.saturating_sub(1) as f32;
         // shortcut: a table without a span (in HTML) is keyed by its place among its siblings, as the engine keyed it,
-        // so two such tables in two HTML blocks share their ids (and their copy button's); a stable unique key needs
-        // spans for HTML children (the parse's node addresses change with every parse).
+        // so two such tables in two HTML blocks share their ids (their copy button's and their sideways scroll
+        // offset); a stable unique key needs spans for HTML children (the parse's node addresses change with every
+        // parse).
         let id = table.span.as_ref().map_or(opts.ix, |s| s.start);
         let frame = div()
             .id(("table", id))
@@ -313,7 +314,7 @@ fn words(line: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start = None;
     for (ix, ch) in line.char_indices() {
-        let alone = is_cjk(ch);
+        let alone = !ch.is_whitespace() && is_cjk(ch);
         if ch.is_whitespace() || alone {
             if let Some(s) = start.take() {
                 out.push(s..ix);
@@ -347,5 +348,9 @@ mod tests {
             words,
             ["see", "scripts/check-intents.ts:13", "表", "格", "x"]
         );
+        // The ideographic space is a break, not a word.
+        let line = "表\u{3000}格";
+        let words: Vec<&str> = super::words(line).into_iter().map(|r| &line[r]).collect();
+        assert_eq!(words, ["表", "格"]);
     }
 }

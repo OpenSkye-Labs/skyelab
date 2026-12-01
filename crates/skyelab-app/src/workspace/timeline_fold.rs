@@ -149,13 +149,15 @@ fn header<V: ItemsView>(
                             .h(META_LINE)
                             .line_height(META_LINE)
                             .overflow_hidden()
-                            .gap_1()
                             .text_size(ui::META)
                             .text_color(muted.opacity(0.75))
+                            // Holds the first line, so the first item too wraps out of sight when it can't fit.
+                            .child(div().w_0().h(META_LINE))
                             .children(meta.into_iter().enumerate().map(|(ix, m)| {
                                 div()
                                     .debug_selector(move || format!("turn-meta-{ix}"))
                                     .flex_shrink_0()
+                                    .when(ix > 0, |d| d.ml_1())
                                     .child(if ix == 0 { m } else { format!("· {m}") })
                             })),
                     )
