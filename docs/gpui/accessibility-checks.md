@@ -18,7 +18,8 @@ the basics are in [accessibility.md](accessibility.md).
   tab the app opens a menu on says so with `Panel::tab_menu`: the kit's id reads it, and `attach_tab_bar` needs it as
   well as its Terminal or Surfaces panel; a closed dock's tabs get none. The rule is per file: a second menu in a file
   that already sets one id passes, so give each new menu its own id and check it live. AXShowMenu is a right press and release at the
-  node's centre: on markdown, only a left or middle release follows a link, so it can't open one (#168).
+  centre of the node's part on screen (its frame cut by its AX ancestors' and its window's: a reply taller than the
+  timeline has its own centre off screen, where a press opens nothing, #194): on markdown, only a left or middle release follows a link, so it can't open one (#168).
 - **Every virtualized list registers a scroll area (static audit, #190).** A file that builds a GPUI `list` or
   `uniform_list` puts `.a11y_list_area(&state)` (`_inset` for what floats over its edges) or
   `.a11y_uniform_list_area()` on the list's wrapper, so Tab and AXScrollToVisible can bring a row's control into
