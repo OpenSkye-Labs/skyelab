@@ -6,7 +6,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
 use crate::ui::h_flex;
-use gpui::{AnimationExt as _, Context, IntoElement, div, prelude::*};
+use gpui::{AnimationExt as _, Context, IntoElement, SharedString, div, prelude::*};
 
 impl Workspace {
     pub(super) fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -34,13 +34,14 @@ impl Workspace {
         );
         let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
         let theme = cx.theme();
+        // The chip cuts a long account name, so the tooltip carries it whole.
         let account = Button::new("status-account")
             .ghost()
             .xsmall()
+            .tooltip(format!("{account_a11y}. Accounts and folder bindings"))
             .accessibility_label(account_a11y)
             .accessibility_description("Opens accounts and folder bindings")
             .accessibility_id("status-account")
-            .tooltip("Accounts and folder bindings")
             .child(badge.chip())
             .on_click(|_, window, cx| {
                 let accounts = super::OpenSettingsSection {
@@ -87,6 +88,12 @@ impl Workspace {
                                         .min_w_0()
                                         .truncate()
                                         .text_color(theme.muted_foreground)
+                                        .tooltip({
+                                            let folder = folder.clone();
+                                            move |window, cx| {
+                                                ui::Tooltip::new(folder.clone()).build(window, cx)
+                                            }
+                                        })
                                         .child(folder)
                                         .test_support(),
                                 )
@@ -97,8 +104,22 @@ impl Workspace {
                                     .id("store-error")
                                     .role(gpui::accesskit::Role::Alert)
                                     .aria_label(msg.clone())
+                                    .min_w_0()
                                     .text_color(crate::ui::ink(theme, theme.danger))
-                                    .child(msg)
+                                    .tooltip({
+                                        let msg = SharedString::from(msg.clone());
+                                        move |window, cx| {
+                                            ui::Tooltip::new(msg.clone()).build(window, cx)
+                                        }
+                                    })
+                                    .child(
+                                        super::shown_text::label(
+                                            "store-error-text",
+                                            one_line(&msg),
+                                        )
+                                        .text_ellipsis(),
+                                    )
+                                    .test_support()
                             })),
                     )
                     .right(h_flex().children(debug))
@@ -119,8 +140,9 @@ impl Workspace {
                             }),
                     )
                     .right(
+                        // Shrinks so a long Remote status cuts itself (#163); the account inside never does.
                         h_flex()
-                            .flex_shrink_0()
+                            .min_w_0()
                             .gap_2()
                             .children(self.render_remote_status(cx))
                             // The account never gives way (#69): the path on the left truncates first.
@@ -128,6 +150,7 @@ impl Workspace {
                     ),
             )
             .children(self.settings_open.then(|| self.rail_scrim(cx)))
+            .test_support()
     }
 
     /// Settings' backdrop over the status bar's part under the rail: the modal's own starts right of the rail, which
@@ -152,5 +175,57 @@ impl Workspace {
                 gpui::Animation::new(ui::motion::FADE_FAST).with_easing(ui::motion::ease_out_quad),
                 |el, t| el.opacity(t),
             )
+    }
+}
+
+/// A status bar button with a dot and `text` of any length: it shrinks and cuts the text with "…" inside the bar
+/// (#163). `name` and `tooltip` carry the whole text; the caller adds the click.
+pub(super) fn status_item(
+    id: &'static str,
+    text: &str,
+    name: String,
+    tooltip: String,
+    dot: gpui::Hsla,
+) -> Button {
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .flex_shrink(1.)
+        .min_w_0()
+        .accessibility_label(name)
+        .tooltip(tooltip)
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap_1p5()
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .size(gpui::px(6.))
+                        .rounded_full()
+                        .bg(dot),
+                )
+                .child(
+                    super::shown_text::label(format!("{id}-text"), one_line(text)).text_ellipsis(),
+                ),
+        )
+}
+
+/// `text` on one line: a line break (a TOML error's caret lines) would stack clipped lines in the bar with no "…".
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+impl Workspace {
+    pub(crate) fn clear_shown_text() {
+        super::shown_text::clear();
+    }
+
+    /// The newest text status bar item `id` was drawn with (its "…" included) and its width.
+    pub(crate) fn shown_status_text(id: &str) -> Option<(String, gpui::Pixels)> {
+        super::shown_text::shown(&format!("{id}-text"))
+            .into_iter()
+            .next()
     }
 }

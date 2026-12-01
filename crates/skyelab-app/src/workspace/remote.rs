@@ -10,11 +10,8 @@ use crate::remote::{
     RevokeDevice, ToggleSharing,
 };
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
-use crate::ui::h_flex;
 use gpui::{
-    AppContext as _, Context, Entity, IntoElement, SharedString, Subscription, Task, Window, div,
-    prelude::*, px,
+    AppContext as _, Context, Entity, IntoElement, SharedString, Subscription, Task, Window,
 };
 
 pub(super) struct RemoteHook {
@@ -428,22 +425,16 @@ impl Workspace {
             Some(r) => (Remote::request_label(r).into(), cx.theme().warning),
             None => (remote.status.label(), remote.status.color(cx.theme())),
         };
+        let full = format!("Remote: {label}");
         Some(
-            Button::new("status-remote")
-                .ghost()
-                .xsmall()
-                // Named by what it shows (#157); the tooltip says where it goes.
-                .accessibility_label(format!("Remote: {label}"))
-                .tooltip("Sharing & access")
-                .child(
-                    h_flex()
-                        .gap_1p5()
-                        .child(div().size(px(6.)).rounded_full().bg(dot))
-                        .child(label),
-                )
-                .on_click(|_, window, cx| {
-                    crate::workspace::dispatch(Box::new(OpenRemote), window, cx)
-                }),
+            super::status_bar::status_item(
+                "status-remote",
+                &label,
+                full.clone(),
+                format!("{full}. Opens Sharing & access."),
+                dot,
+            )
+            .on_click(|_, window, cx| crate::workspace::dispatch(Box::new(OpenRemote), window, cx)),
         )
     }
 }

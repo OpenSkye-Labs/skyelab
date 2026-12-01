@@ -408,4 +408,5 @@ mod sharing_a11y;
 mod sharing_state;
 mod sharing_waiting_names;
 mod shelve;
+mod status_bar_fit;
 mod tls_tests;
