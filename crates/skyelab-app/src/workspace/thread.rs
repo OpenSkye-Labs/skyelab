@@ -53,7 +53,7 @@ mod session;
 mod teardown;
 #[path = "thread_window.rs"]
 mod window_owner;
-pub(in crate::workspace) use window_owner::{PLACEHOLDER, Timeline, new_list, sends};
+pub(in crate::workspace) use window_owner::{Motion, PLACEHOLDER, Timeline, new_list, sends};
 
 #[path = "thread_context.rs"]
 pub(super) mod context_meter;
@@ -432,6 +432,7 @@ impl ThreadView {
             cx.notify();
         }
         let old = self.items.len();
+        let readers = self.lists.streamed_readers(record, &self.items);
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
                 let now = cx.background_executor().now();
@@ -440,7 +441,9 @@ impl ThreadView {
             stamp_done(&mut self.items, crate::ui::now_ms());
             self.pause_while_asked();
             self.find_rows_changed();
-            self.lists.splice(first..old, self.items.len() - first);
+            let rows = (first..old, self.items.len() - first);
+            self.lists
+                .splice_after(&readers, &self.items, rows.0, rows.1);
             self.lists.reveal_ask(record);
             cx.notify();
         }

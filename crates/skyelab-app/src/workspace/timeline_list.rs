@@ -26,6 +26,100 @@ pub(in crate::workspace) fn splice(list: &ListState, old: Range<usize>, count: u
     }
 }
 
+/// The first row of the run of streamed rows of one kind that row `ix` is in; `None` when `ix` is no streamed row.
+pub(in crate::workspace) fn live_run_start(
+    items: &super::thread_model::Items,
+    ix: usize,
+) -> Option<usize> {
+    use super::thread_model::Item;
+    let Some(Item::Live { kind, .. }) = items.get(ix) else {
+        return None;
+    };
+    let same = |i: &Item| matches!(i, Item::Live { kind: k, .. } if k == kind);
+    Some(ix - items[..ix].iter().rev().take_while(|i| same(i)).count())
+}
+
+/// How long a [`Hold`] keeps a reader in place at most: a merged row that really is shorter never pins the list.
+const HOLD_FOR: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// A reader kept on the same text through streamed rows merging into one. The merged row lays out short until its
+/// text parses in the background, and GPUI clamps the list to that short end and follows its end again; the hold
+/// puts the reader back each frame until the row is tall enough, the user moves the list, or [`HOLD_FOR`] passes.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::workspace) struct Hold {
+    want: gpui::ListOffset,
+    /// Where the last layout clamped the list to: the list elsewhere next frame means the user moved it.
+    clamped: Option<gpui::ListOffset>,
+    since: Option<std::time::Instant>,
+}
+
+impl Hold {
+    pub(in crate::workspace) fn new(want: gpui::ListOffset) -> Self {
+        Self {
+            want,
+            clamped: None,
+            since: None,
+        }
+    }
+}
+
+/// `at` as an offset into row `row` at or above it, through the heights the list measured. It moves the list's
+/// anchor to read them and puts it back at `at`.
+pub(in crate::workspace) fn within(
+    list: &ListState,
+    row: usize,
+    at: gpui::ListOffset,
+) -> gpui::ListOffset {
+    let px_of = |offset| {
+        list.scroll_to(offset);
+        -f32::from(list.scroll_px_offset_for_scrollbar().y)
+    };
+    let start = gpui::ListOffset {
+        item_ix: row,
+        offset_in_item: gpui::px(0.),
+    };
+    let below = px_of(at) - px_of(start);
+    list.scroll_to(at);
+    gpui::ListOffset {
+        item_ix: row,
+        offset_in_item: gpui::px(below.max(0.)),
+    }
+}
+
+/// Before the list lays out: a held reader the last layout clamped goes back where they were (see [`Hold`]).
+fn keep_held(list: &ListState, m: &mut super::thread::Motion, now: std::time::Instant) {
+    let Some(mut hold) = m.hold else {
+        return;
+    };
+    let since = *hold.since.get_or_insert(now);
+    let top = list.logical_scroll_top();
+    // Scroll to end and an ask's reveal send the list to its end on purpose.
+    let to_end = m.glide.is_active() || top.item_ix >= list.item_count();
+    m.hold = match hold.clamped {
+        _ if to_end || now.saturating_duration_since(since) > HOLD_FOR => None,
+        Some(clamped) if clamped != top => None,
+        Some(_) => {
+            list.pause_following_tail();
+            list.scroll_to(hold.want);
+            Some(hold)
+        }
+        None => Some(hold),
+    };
+}
+
+/// After the list laid out: a held reader that stayed put is done; one the layout clamped is put back next frame.
+fn check_held(list: &ListState, m: &mut super::thread::Motion, window: &mut gpui::Window) {
+    let Some(mut hold) = m.hold else {
+        return;
+    };
+    let top = list.logical_scroll_top();
+    m.hold = (top != hold.want).then(|| {
+        hold.clamped = Some(top);
+        window.request_animation_frame();
+        hold
+    });
+}
+
 /// Rows just above the first drawn one are kept at the height they had when the list measured them in its leading
 /// overdraw. A row that finishes laying out later (a reply over 4 KB parses in the background, a diagram or image
 /// lands) keeps a stale height there, and the next wheel step into it jumps. Measuring them again on each render
@@ -77,6 +171,8 @@ pub(in crate::workspace) fn glide(
 ) {
     let list = &timeline.list;
     let mut m = timeline.motion.get();
+    keep_held(list, &mut m, now);
+    timeline.motion.set(m);
     let laid_out = list.viewport_bounds().size.height > gpui::px(0.);
     if turn_running && !reduce_motion && laid_out && list.is_following_tail() {
         m.glide.start(Target::End);
@@ -116,6 +212,7 @@ pub(in crate::workspace) fn after_layout(
 ) {
     let list = &timeline.list;
     let mut m = timeline.motion.get();
+    check_held(list, &mut m, window);
     if let Some(ix) = m.reveal.take()
         && let Some(row) = list.bounds_for_item(ix)
     {
