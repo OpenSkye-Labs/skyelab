@@ -108,6 +108,13 @@ no turn is running; while one runs, it waits there with a **Stop** button and as
 - It rewinds files only, not the conversation, and leaves your staging (the index) as it is.
 - A thread's checkpoints go when the thread is deleted for good (after the undo window); archiving keeps them.
 - On a thread in the project folder (no worktree) it also undoes your own edits made since that turn started.
+- It is refused, and changes nothing, once another thread has run a turn in the same repo since that turn started,
+  or is running one now: rewinding would undo that thread's edits too. To run threads side by side, give each its
+  own worktree.
+- When another thread worked in the repo during a turn, **Turn N** shows only the files that turn's edit tools wrote,
+  with a line saying how many it left out. **Since thread start** does the same once another thread has worked there
+  since this one started, and Commit then ticks only this thread's own files, never one another thread also edited
+  (you can still tick any file).
 - Ignored files are left alone. If an ignored file or folder stands where the checkpoint has a file, the confirm
   names that file, and it is written (replacing what's in the way) only if you tick **Overwrite ignored files**.
 - It never writes through a symlinked folder, so nothing outside the repo changes; if it can't do every part, it
