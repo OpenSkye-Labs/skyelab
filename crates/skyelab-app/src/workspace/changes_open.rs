@@ -135,7 +135,10 @@ fn follow(changes: &Entity<ChangesView>, view: &Entity<ThreadView>, cx: &mut gpu
             (c.selected, c.auto_ticks) = c
                 .other_ticks
                 .remove(&thread.entity_id())
-                .unwrap_or((Default::default(), true));
+                .unwrap_or((Default::default(), true)); // Turns, rewinds and errors are the old thread's: none of them carries over (#183).
+            (c.scope, c.changes, c.error) = (Default::default(), None, None);
+            (c.rewind, c.rewind_wait) = (None, None);
+            (c.publish_error, c.publish_note) = (None, None);
         }
         c.title = title;
         c.thread = Some(thread);
