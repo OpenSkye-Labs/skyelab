@@ -54,7 +54,7 @@ const KNOWN_EDITORS: [&str; 5] = ["code", "cursor", "zed", "windsurf", "subl"];
 
 #[derive(Default)]
 pub struct Details {
-    page: Page,
+    pub(super) page: Page,
     machine: Option<SharedString>,
     /// Lines added and removed in the thread's folder since its base (`None` until loaded, or not a repo).
     pub(in crate::workspace) stat: Option<(u64, u64)>,
@@ -90,8 +90,8 @@ pub struct Details {
     pub(in crate::workspace) stack_heights: super::floating_stack::Heights,
 }
 
-#[derive(Default, Clone, Copy, PartialEq)]
-enum Page {
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+pub(super) enum Page {
     #[default]
     Main,
     Editors,
@@ -213,7 +213,7 @@ fn editors() -> Editors {
 /// `render_details` goes here too.
 #[derive(PartialEq)]
 pub(in crate::workspace) struct DetailsSig {
-    page: Page,
+    pub(super) page: Page,
     machine: Option<SharedString>,
     stat: Option<(u64, u64)>,
     editors: Option<Editors>,
@@ -377,6 +377,20 @@ impl ThreadView {
 }
 
 impl Workspace {
+    /// The card opened or closed: the shown thread redraws, on its top page when it opens (each thread keeps its own
+    /// page, so a card closed while another thread showed would come back on Commit & push).
+    pub(super) fn details_follow(&mut self, open: bool, cx: &mut Context<Self>) {
+        if let Some(view) = self.current_thread() {
+            view.update(cx, |v, cx| {
+                if open {
+                    v.details_home(cx)
+                } else {
+                    cx.notify()
+                }
+            });
+        }
+    }
+
     /// The details card follows the shown thread: its folder's diff size and editors are read again, and every
     /// account's usage too.
     pub(super) fn refresh_details(&mut self, cx: &mut Context<Self>) {

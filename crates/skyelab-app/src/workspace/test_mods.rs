@@ -640,3 +640,5 @@ mod floating_minimap_test;
 mod floating_page_test;
 #[cfg(all(test, unix))]
 mod account_chip_settings_test;
+#[cfg(all(test, unix))]
+mod details_card_reset_test;

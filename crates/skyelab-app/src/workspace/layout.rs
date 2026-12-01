@@ -236,9 +236,7 @@ impl Workspace {
             // The toggles are drawn by the page header, a view of their own.
             self.sync_toggles(cx);
             self.center.update(cx, |_, cx| cx.notify());
-            if let Some(view) = self.current_thread() {
-                view.update(cx, |_, cx| cx.notify());
-            }
+            self.details_follow(open, cx);
         }
     }
 
