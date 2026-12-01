@@ -96,6 +96,7 @@ impl Settings {
             .gap_2()
             .child(self.field_choice_with(
                 "threads-codex-model",
+                "Codex model",
                 ThreadField::CodexModel,
                 options,
                 pick,
