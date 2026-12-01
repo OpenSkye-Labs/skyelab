@@ -147,7 +147,7 @@ impl Onboarding {
             temp: if cfg!(test) {
                 Vec::new()
             } else {
-                skyelab_core::temp_roots()
+                skyelab_core::temp_roots(std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from))
             },
             shown: false,
             step: Step::Welcome,

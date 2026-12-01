@@ -96,7 +96,13 @@ pub fn plan(
     picks: &HashMap<PathBuf, String>,
     temp: &[PathBuf],
 ) -> Vec<ProjectPlan> {
-    let roots: Vec<PathBuf> = snap.projects.iter().map(|p| p.root.clone()).collect();
+    // Bound folders count as listed, so a folder above a SkyeLab project is never suggested.
+    let roots: Vec<PathBuf> = snap
+        .projects
+        .iter()
+        .map(|p| p.root.clone())
+        .chain(config.bindings.iter().map(|b| b.path.clone()))
+        .collect();
     let guard = skyelab_core::SuggestionGuard::new(home, &roots, temp);
     let mut dirs: HashMap<PathBuf, Vec<&Account>> = HashMap::new();
     for a in &config.accounts {
