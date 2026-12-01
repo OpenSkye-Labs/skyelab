@@ -26,18 +26,17 @@ pub(in crate::workspace) fn splice(list: &ListState, old: Range<usize>, count: u
     }
 }
 
-/// A final message with one text or thinking block: the streamed rows it replaces become the one row at the first
-/// changed index, with the same text.
-pub(in crate::workspace) fn merges_one_run(record: &super::thread_model::Record) -> bool {
-    use skyelab_agent::{Block, Event};
-    let super::thread_model::Record::Agent(Event::Assistant { content }) = record else {
-        return false;
+/// The first row of the run of streamed rows of one kind that row `ix` is in; `None` when `ix` is no streamed row.
+pub(in crate::workspace) fn live_run_start(
+    items: &super::thread_model::Items,
+    ix: usize,
+) -> Option<usize> {
+    use super::thread_model::Item;
+    let Some(Item::Live { kind, .. }) = items.get(ix) else {
+        return None;
     };
-    content
-        .iter()
-        .filter(|b| matches!(b, Block::Text { .. } | Block::Thinking { .. }))
-        .count()
-        == 1
+    let same = |i: &Item| matches!(i, Item::Live { kind: k, .. } if k == kind);
+    Some(ix - items[..ix].iter().rev().take_while(|i| same(i)).count())
 }
 
 /// How long a [`Hold`] keeps a reader in place at most: a merged row that really is shorter never pins the list.
@@ -64,7 +63,8 @@ impl Hold {
     }
 }
 
-/// `at` as an offset into row `row` at or above it, through the heights the list measured.
+/// `at` as an offset into row `row` at or above it, through the heights the list measured. It moves the list's
+/// anchor to read them and puts it back at `at`.
 pub(in crate::workspace) fn within(
     list: &ListState,
     row: usize,
@@ -93,8 +93,10 @@ fn keep_held(list: &ListState, m: &mut super::thread::Motion, now: std::time::In
     };
     let since = *hold.since.get_or_insert(now);
     let top = list.logical_scroll_top();
+    // Scroll to end and an ask's reveal send the list to its end on purpose.
+    let to_end = m.glide.is_active() || top.item_ix >= list.item_count();
     m.hold = match hold.clamped {
-        _ if now.saturating_duration_since(since) > HOLD_FOR => None,
+        _ if to_end || now.saturating_duration_since(since) > HOLD_FOR => None,
         Some(clamped) if clamped != top => None,
         Some(_) => {
             list.pause_following_tail();

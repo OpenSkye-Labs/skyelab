@@ -296,7 +296,7 @@ pub(super) fn reply_row<V: ItemsView>(
                 ("md", key),
                 ("Reply", text),
                 {
-                    let new = this.first_draw_of_new(ix, cx.background_executor().now());
+                    let new = this.first_draw_of_new(ix, cx);
                     (new, new, (false, false))
                 },
                 root,

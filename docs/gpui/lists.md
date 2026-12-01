@@ -53,10 +53,12 @@ Part of [docs/gpui.md](../gpui.md).
 - **A row that lays out short turns GPUI's tail follow back on.** When a layout finds the rows below the anchor too
   short to fill the view, GPUI moves the anchor up to the end and, seeing the end, follows it again. The final reply
   that merges a turn's streamed rows lays out short until its background parse lands, so a reader who had scrolled up
-  in that frame was put back at the end and followed (#165). `Lists::splice_merged` maps the reader into the
-  merged row (`timeline_list::within`: a streamed part's offset plus the parts above it) and keeps a
-  `timeline_list::Hold`: each frame the layout clamped, the glide pauses the tail follow and puts the reader back,
-  until a layout keeps them, the user moves the list, or 500 ms pass. GPUI's own fix,
+  in that frame was put back at the end and followed (#165). Before a final message applies,
+  `Lists::streamed_readers` notes a reader away from the end by the key of their streamed run's first row and their
+  offset below it (`timeline_list::within`); the merged row keeps that key, so `Lists::splice_after` finds it whatever
+  the message carries (thinking and text, tool calls) and keeps a `timeline_list::Hold`: each frame the layout
+  clamped, the glide pauses the tail follow and puts the reader back, until a layout keeps them, the user moves the
+  list, Scroll to end or an ask sends it to the end, or 500 ms pass. GPUI's own fix,
   `set_item_measurement_readiness`, would need each row's parse state in the list's predicate.
 - **One big wheel turn stops at the end GPUI last measured**: a row added below the overdraw has no height yet, so
   the clamp falls short of it. A test that scrolls "to the end" turns the wheel in steps until the list follows.

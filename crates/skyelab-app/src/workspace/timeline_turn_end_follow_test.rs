@@ -211,3 +211,51 @@ fn a_wheel_up_into_a_later_part_keeps_the_readers_place(cx: &mut TestAppContext)
         "the reader moved from {before} to {after} px (following {following}, pill {pill})"
     );
 }
+
+/// A final message with a thinking block and the text (the ACP drivers' flush at the prompt's end) keeps the reader
+/// too: the merged row is found by its run, not by the message's shape.
+#[cfg(unix)]
+#[gpui::test]
+fn a_wheel_up_as_a_thinking_turn_ends_keeps_the_readers_place(cx: &mut TestAppContext) {
+    let (_f, side, cx) = side_chat(cx);
+    let mut thinking = String::new();
+    let push = |kind, text: String, cx: &mut VisualTestContext| {
+        side.update(cx, |v, cx| {
+            v.push(&Record::Agent(Event::Delta { kind, text }), cx)
+        });
+        cx.run_until_parked();
+        frame(cx);
+    };
+    side.update(cx, |v, cx| {
+        v.turns.store(1, std::sync::atomic::Ordering::SeqCst);
+        v.push(&Record::Prompt("tell me more".into()), cx);
+    });
+    for i in 0..5 {
+        let t = format!("considering {i}. ");
+        thinking.push_str(&t);
+        push(skyelab_agent::DeltaKind::Thinking, t, cx);
+    }
+    let full: String = (0..200).map(delta).collect();
+    for i in 0..200 {
+        push(skyelab_agent::DeltaKind::Text, delta(i), cx);
+    }
+    wheel(&side, 400., cx);
+    // The thinking row above settles to another height, so the reader is measured inside the reply's run.
+    let (start, before) = side.read_with(cx, |v, _| {
+        let list = v.own_list();
+        let top = list.logical_scroll_top();
+        let start = super::timeline_list::live_run_start(&v.items, top.item_ix).expect("in the reply");
+        (start, super::timeline_list::within(list, start, top).offset_in_item)
+    });
+    side.update(cx, |v, cx| {
+        let content = vec![Block::Thinking { thinking }, Block::Text { text: full }];
+        v.push(&Record::Agent(Event::Assistant { content }), cx)
+    });
+    end_turn(&side, cx);
+    let (following, pill) = settled(&side, cx);
+    let after = side.read_with(cx, |v, _| v.own_list().logical_scroll_top());
+    assert!(
+        after.item_ix == start && (after.offset_in_item - before).abs() <= gpui::px(2.) && !following && pill,
+        "the reader moved from {before:?} into row {start} to {after:?} (following {following}, pill {pill})"
+    );
+}

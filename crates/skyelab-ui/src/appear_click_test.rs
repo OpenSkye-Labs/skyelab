@@ -44,7 +44,7 @@ fn a_press_during_the_fade_clicks_when_released_after_it(cx: &mut TestAppContext
     let at = cx.debug_bounds("send").expect("the button is drawn").center();
     let (button, modifiers) = (MouseButton::Left, Modifiers::none());
     cx.simulate_event(MouseDownEvent { position: at, modifiers, button, click_count: 1, first_mouse: false });
-    // The fade is over by the release (as after FADE_FAST * 3 on the executor's clock).
+    // The fade is over by the release.
     row.update(cx, |r, cx| {
         r.since = None;
         cx.notify();

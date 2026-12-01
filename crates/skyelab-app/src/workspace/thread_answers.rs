@@ -345,7 +345,8 @@ impl ItemsView for ThreadView {
     fn find_words(&self, ix: usize) -> Option<(&str, Option<usize>)> {
         self.timeline.find.words(ix)
     }
-    fn first_draw_of_new(&self, ix: usize, now: std::time::Instant) -> bool {
+    fn first_draw_of_new(&self, ix: usize, cx: &gpui::App) -> bool {
+        let now = cx.background_executor().now();
         self.appeared
             .is_some_and(|(at, when)| ix >= at && now.saturating_duration_since(when) < ARRIVED)
             && self.timeline.drawn.borrow_mut().insert(self.items.key(ix))

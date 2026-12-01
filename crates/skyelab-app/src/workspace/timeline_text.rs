@@ -232,7 +232,7 @@ pub(super) fn streaming_row<V: ItemsView>(
                     // A part split off a streaming reply was already on screen.
                     (
                         true,
-                        !before && this.first_draw_of_new(ix, cx.background_executor().now()),
+                        !before && this.first_draw_of_new(ix, cx),
                         (before, after),
                     ),
                     root,
