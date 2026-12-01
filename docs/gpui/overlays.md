@@ -19,3 +19,9 @@ Rules for popups and hover-only controls, each with the bug that taught it.
   element; `hitbox.is_hovered_at(pos, window)` says no. An element whose div already occludes can still get its own
   answer from a child `canvas` that inserts a `HitboxBehavior::Normal` hitbox at prepaint: a child's hitbox sits over
   its parent's (`ui/dock/handle.rs`).
+- **A tooltip is checked against the frame before.** `Window::draw` decides whether a shown tooltip stays
+  (`prepaint_tooltip`) before it updates the hit test, so after a resize's last frame a tooltip whose element moved
+  away stays drawn until the mouse moves (#175). The workspace's bounds observer asks for one more frame
+  from inside a next-frame callback, since those run before that tick's own draw. Not reproduced live: `SKYELAB_VERIFY_ACTIONS`'
+  `hover:` leaves the real cursor outside the window, and a resize then hides the tooltip on both builds; it needs the
+  real cursor resting on the element.

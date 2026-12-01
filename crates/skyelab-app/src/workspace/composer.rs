@@ -17,6 +17,8 @@ mod composer_draft;
 mod composer_footer;
 #[path = "composer_footer_end.rs"]
 mod composer_footer_end;
+#[path = "composer_footer_fit.rs"]
+mod composer_footer_fit;
 #[path = "composer_keys.rs"]
 mod composer_keys;
 #[cfg(test)]

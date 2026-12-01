@@ -355,6 +355,7 @@ fn the_approval_card_fades_in(cx: &mut TestAppContext) {
         id: "perm-1".into(),
         decision: skyelab_agent::Decision::AllowOnce,
         rule: None,
+        answers: None,
     });
     let next = Record::Agent(Event::Permission {
         id: "perm-2".into(),

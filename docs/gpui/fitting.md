@@ -150,7 +150,12 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   title shrinks.
 - **In a group that doesn't wrap, say who gives way first and how far**: a slot with `min_w_0` lets its item draw
   past it (the account chip's "Claude" drew over Local checkout); give the account's slot `flex_shrink_0`, let the
-  machine name truncate but keep `min_w(28)` of it, and give Local checkout `flex_shrink(100.)` so it goes first.
+  machine name truncate, and give Local checkout `flex_shrink(100.)` so it goes first.
+- **A stub of a label says nothing.** The footer's machine chip cut to "All…" and Local checkout to "Lo…" at 900 pt
+  (#175). Decide from the measured room whether the whole label fits (a long name: a capped share of it), and draw the
+  icon alone otherwise, with the full text kept in the tooltip and the accessible name
+  (`workspace/composer_footer_fit.rs`). Measure the row and the parts that never give way, never the chip's own slot:
+  an icon-only chip shrinks its slot, so the slot would never report room for the label again.
 - **Dividers in a wrapping row go inside a group that doesn't wrap**: `flex_wrap` can break after any child, so a
   divider ended line one. Make each run of `item | item | item` one `h_flex` whose items truncate, and let the row
   wrap only between groups (the next group `ml_auto()`).

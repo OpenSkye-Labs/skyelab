@@ -52,21 +52,13 @@ impl Settings {
                             .flex_1()
                             .min_w_0()
                             .child(
+                                // Plain text: the pen button beside it is the one Edit control (#175).
                                 div()
                                     .id(SharedString::from(format!("name-{}", a.id)))
-                                    .role(gpui::accesskit::Role::Button)
-                                    .aria_label(format!("Edit account {}", a.label))
                                     .truncate()
                                     .text_size(ui::BODY)
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .cursor_pointer()
-                                    .child(a.label.clone())
-                                    .on_click(cx.listener({
-                                        let edit = edit.clone();
-                                        move |this, _, window, cx| {
-                                            this.edit_account(&edit, window, cx)
-                                        }
-                                    })),
+                                    .child(a.label.clone()),
                             )
                             .child(
                                 h_flex()
@@ -122,7 +114,7 @@ impl Settings {
                         Button::new(SharedString::from(format!("edit-{}", a.id)))
                             .icon(SkyeIcon::PenLine)
                             .tooltip("Edit")
-                            .accessibility_label(format!("Edit {}", a.label))
+                            .accessibility_label(format!("Edit account {}", a.label))
                             .small()
                             .ghost()
                             .on_click(cx.listener(move |this, _, window, cx| {

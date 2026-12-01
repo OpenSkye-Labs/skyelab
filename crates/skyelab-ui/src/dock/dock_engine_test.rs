@@ -2,14 +2,15 @@
 //! measured on the old kit's engine at planning (main `8147abe11`), so the engine swap changes none of them. Resizes and
 //! events are in `dock_engine_resize_test.rs`.
 
+use crate::TestSupportExt as _;
 use crate::dock::{
     self as dock, BasePanel, ClosePanel, DockArea, DockEvent, DockLayout, DockPlacement,
     PanelControl, ToggleZoom,
 };
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, px,
-    size,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, px, size,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -49,6 +50,10 @@ impl Render for Fix {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let name = self.name;
         div()
+            .id(name)
+            .role(gpui::accesskit::Role::Label)
+            .aria_label(name)
+            .test_support()
             .size_full()
             .track_focus(&self.focus)
             .debug_selector(move || format!("content-{name}"))

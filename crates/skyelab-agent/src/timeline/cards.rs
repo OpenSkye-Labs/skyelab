@@ -20,6 +20,27 @@ pub struct Question {
     pub question: String,
     pub options: Vec<(String, String)>,
     pub multi: bool,
+    /// The labels the user picked, once answered (see [`answers_into_input`]).
+    pub picked: Vec<String>,
+}
+
+/// The input key the user's picks are kept under, beside the agent's own `questions`.
+const PICKED: &str = "skyelab_picked";
+
+/// Keeps an answered AskUserQuestion's picks (per question, in order) in its input, for the row that shows them.
+pub fn answers_into_input(input: &mut serde_json::Value, picks: &[Vec<String>]) {
+    if let Some(obj) = input.as_object_mut() {
+        obj.insert(PICKED.into(), serde_json::json!(picks));
+    }
+}
+
+/// The agent's input without a pick it wrote itself: only the user's answer ([`answers_into_input`]) is shown as one.
+pub fn without_picks(input: &serde_json::Value) -> serde_json::Value {
+    let mut input = input.clone();
+    if let Some(obj) = input.as_object_mut() {
+        obj.remove(PICKED);
+    }
+    input
 }
 
 pub fn questions(input: &serde_json::Value) -> Vec<Question> {
@@ -27,7 +48,8 @@ pub fn questions(input: &serde_json::Value) -> Vec<Question> {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|q| Question {
+        .enumerate()
+        .map(|(i, q)| Question {
             header: q["header"].as_str().unwrap_or_default().to_owned(),
             question: q["question"].as_str().unwrap_or_default().to_owned(),
             options: q["options"]
@@ -43,6 +65,12 @@ pub fn questions(input: &serde_json::Value) -> Vec<Question> {
                 })
                 .collect(),
             multi: q["multiSelect"] == true,
+            picked: input[PICKED][i]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| Some(p.as_str()?.to_owned()))
+                .collect(),
         })
         .collect()
 }
@@ -349,4 +377,21 @@ pub fn plain_output(text: &str) -> String {
     }
     out.push_str(&line);
     out
+}
+
+/// A tool result's content is a string or an array of blocks; keep the text.
+pub fn result_text(content: &serde_json::Value) -> String {
+    match content {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Array(blocks) => blocks
+            .iter()
+            .filter_map(|b| match b["type"].as_str() {
+                Some("image") => Some(skyelab_protocol::image_label(b)),
+                _ => b["text"].as_str().map(str::to_owned),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
 }

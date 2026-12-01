@@ -234,34 +234,52 @@ impl Render for DockArea {
             .track_focus(&self.focus)
             .map(|frame| match self.zoomed {
                 Some(at) => frame.child(self.render_group(at, cx)),
+                None if self.is_overlay() => {
+                    let page = div()
+                        .flex()
+                        .flex_row()
+                        .size_full()
+                        .children(self.render_dock(DockPlacement::Left, window, cx))
+                        .child(self.render_center(window, cx));
+                    let sheet = self.render_dock(DockPlacement::Right, window, cx);
+                    frame
+                        // A modal layer: what it covers leaves the accessibility tree.
+                        .child(crate::a11y_hidden("dock-overlay-covered", true, page))
+                        .children(sheet.map(|d| self.render_overlay(d, cx)))
+                }
                 None => frame
                     .children(self.render_dock(DockPlacement::Left, window, cx))
-                    .child(
-                        div()
-                            .id("dock-area-center")
-                            .flex()
-                            .flex_1()
-                            .flex_col()
-                            .overflow_hidden()
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_1()
-                                    .size_full()
-                                    .min_h(px(0.))
-                                    .overflow_hidden()
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .flex_1()
-                                            .size_full()
-                                            .min_w(super::PANEL_MIN_SIZE)
-                                            .child(self.render_group(DockPlacement::Center, cx)),
-                                    ),
-                            )
-                            .children(self.render_dock(DockPlacement::Bottom, window, cx)),
-                    )
+                    .child(self.render_center(window, cx))
                     .children(self.render_dock(DockPlacement::Right, window, cx)),
             })
+    }
+}
+
+impl DockArea {
+    fn render_center(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("dock-area-center")
+            .flex()
+            .flex_1()
+            .flex_col()
+            .overflow_hidden()
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .size_full()
+                    .min_h(px(0.))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .size_full()
+                            .min_w(super::PANEL_MIN_SIZE)
+                            .child(self.render_group(DockPlacement::Center, cx)),
+                    ),
+            )
+            .children(self.render_dock(DockPlacement::Bottom, window, cx))
+            .into_any_element()
     }
 }

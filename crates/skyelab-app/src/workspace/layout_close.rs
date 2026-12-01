@@ -32,9 +32,14 @@ impl Workspace {
         if self.unzoom(window, cx) {
             return;
         }
-        if self.dock.read(cx).is_dock_open(DockPlacement::Right) {
+        let dock = self.dock.read(cx);
+        if dock.is_dock_open(DockPlacement::Right) {
+            // A floating panel gives the keys back to where they were (`sync_floating`).
+            let floating = dock.is_overlay();
             self.toggle(DockPlacement::Right, window, cx);
-            self.focus.focus(window, cx);
+            if !floating {
+                self.focus.focus(window, cx);
+            }
         }
     }
 }

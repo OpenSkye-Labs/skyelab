@@ -12,6 +12,7 @@ mod claude;
 mod codex;
 mod cursor;
 mod event;
+mod event_todo;
 mod git_text;
 pub mod handoff;
 pub mod import;

@@ -311,6 +311,7 @@ pub(crate) fn withdraw_all(open: &Asks) -> Vec<Event> {
             id,
             decision: Decision::Withdrawn,
             rule: None,
+            answers: None,
         })
         .collect()
 }
@@ -347,6 +348,7 @@ fn control(line: &str, open: &Asks) -> Option<Vec<Event>> {
                     id,
                     decision: Decision::Withdrawn,
                     rule: None,
+                    answers: None,
                 })
                 .into_iter()
                 .collect(),
@@ -374,6 +376,7 @@ mod tests {
                 id: "r1".into(),
                 decision: Decision::Withdrawn,
                 rule: None,
+                answers: None,
             }
         );
         assert!(matches!(events[1], Event::Result { .. }));

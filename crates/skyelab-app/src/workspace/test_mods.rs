@@ -80,6 +80,8 @@ mod branch_picker_anchor_test;
 mod branch_picker_enter_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod footer_one_row_test;
+#[cfg(all(test, unix))]
+mod composer_footer_fit_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_default_ticks_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -210,6 +212,18 @@ mod import_t3_ticks_test;
 mod layout_test;
 #[cfg(test)]
 mod dock_fit_test;
+#[cfg(all(test, unix))]
+mod panel_narrow_test;
+#[cfg(all(test, unix))]
+mod panel_overlay_a11y_test;
+#[cfg(all(test, unix))]
+mod panel_drag_save_test;
+#[cfg(all(test, unix))]
+mod panel_zoom_float_test;
+#[cfg(all(test, unix))]
+mod panel_sidebar_toggle_test;
+#[cfg(all(test, unix))]
+mod panel_focus_trap_test;
 #[cfg(test)]
 mod left_rail_test;
 #[cfg(all(test, unix))] // the fake claude is a shell script
@@ -429,6 +443,8 @@ mod terminal_controls_test;
 mod onboarding_docks_test;
 #[cfg(all(test, unix))]
 mod drawer_review_test;
+#[cfg(all(test, unix))]
+mod round9_names_test;
 #[cfg(all(test, unix))] // the fake claude is a shell script
 mod background_hub_test;
 #[cfg(all(test, unix))]

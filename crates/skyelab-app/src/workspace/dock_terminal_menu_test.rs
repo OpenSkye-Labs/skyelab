@@ -36,7 +36,7 @@ fn the_terminal_menu_lists_its_controls_and_splits(cx: &mut gpui::TestAppContext
     let at = cx
         .update(|window, _| snapshots(window))
         .into_iter()
-        .filter(|s| s.role() == Some(Role::Button) && s.label() == Some("More actions") && s.visible())
+        .filter(|s| s.role() == Some(Role::Button) && s.label().is_some_and(|l| l.starts_with("More actions")) && s.visible())
         .max_by(|a, b| a.bounds().origin.y.partial_cmp(&b.bounds().origin.y).unwrap_or(std::cmp::Ordering::Equal))
         .expect("the terminal tab bar's \"…\" button, named More actions")
         .bounds()

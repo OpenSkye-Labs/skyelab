@@ -40,12 +40,16 @@ impl TerminalPanel {
             .into()
     }
 
+    fn active_pane_title(&self) -> SharedString {
+        let pane = self.panes.get(self.active).or(self.panes.first());
+        pane.map_or_else(|| "Terminal".into(), |p| self.pane_title(p))
+    }
+
     /// The tab's title: its given name, else the focused pane's, numbered after the first unnamed tab in its folder
     /// (T3's "Terminal 2"), so two shells in one folder read differently.
     pub fn tab_label(&self) -> SharedString {
         self.name.clone().unwrap_or_else(|| {
-            let pane = self.panes.get(self.active).or(self.panes.first());
-            let title = pane.map_or_else(|| "Terminal".into(), |p| self.pane_title(p));
+            let title = self.active_pane_title();
             match self.number {
                 0 | 1 => title,
                 n => format!("{title} {n}").into(),
@@ -182,9 +186,15 @@ impl TerminalPanel {
                       action: &dyn gpui::Action,
                       context: &'static str,
                       event: fn() -> TabEvent| {
+            let name = match id {
+                // The tab's × closes the whole tab; this closes its active pane, named so the two differ (#175).
+                "terminal-close" => format!("Close terminal pane: {}", self.active_pane_title()),
+                _ => tip.to_owned(),
+            };
             div().debug_selector(move || id.into()).child(
                 ui::icon_button(id, icon)
                     .xsmall()
+                    .accessibility_label(name)
                     .tooltip_with_action(tip, action, Some(context))
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(event()))),
             )

@@ -11,7 +11,8 @@ const VERIFY_ACTION_GAP: std::time::Duration = std::time::Duration::from_secs(2)
 /// `/loop-verify-ui` can't send input to a topmost window. `keys:` types keystrokes into the focus,
 /// `click:x;y` clicks at a window point (entries are comma-separated, hence the `;`), `hover:x;y` only moves the mouse
 /// there (hover cards), `drag:x;y;x2;y2` drags with the left button, and `scroll:x;y;lines` scrolls the wheel there
-/// (positive: up), `wait` sends nothing (one more gap). `window:N` sends the entries after it to the Nth workspace window (0 is the first, in open order).
+/// (positive: up), `resize:w;h` resizes the window's content to that size with no mouse input, `wait` sends nothing
+/// (one more gap). `window:N` sends the entries after it to the Nth workspace window (0 is the first, in open order).
 pub(crate) fn dispatch_verify_actions(cx: &mut App) {
     if !cfg!(debug_assertions) {
         return;
@@ -122,6 +123,14 @@ pub(crate) fn dispatch_verify_actions(cx: &mut App) {
                         }
                         _ => eprintln!("SKYELAB_VERIFY_ACTIONS: bad scroll {at}"),
                     };
+                    return;
+                }
+                if let Some(at) = entry.strip_prefix("resize:") {
+                    // The mouse stays where it was: a resize with no input, as a window drag by its edge.
+                    match parse_point(at) {
+                        Some(p) => window.resize(gpui::size(p.x, p.y)),
+                        None => eprintln!("SKYELAB_VERIFY_ACTIONS: bad size {at}"),
+                    }
                     return;
                 }
                 if let Some(at) = entry.strip_prefix("hover:") {

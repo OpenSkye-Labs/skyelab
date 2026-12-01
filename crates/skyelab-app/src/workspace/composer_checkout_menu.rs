@@ -10,7 +10,11 @@ use gpui::{AnyElement, Context, div, prelude::*, px};
 
 impl ThreadView {
     /// A new thread's checkout: where its agent will run, picked from a menu with one line on each choice.
-    pub(super) fn render_checkout_menu(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_checkout_menu(
+        &self,
+        label_shown: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         const CHOICES: [(bool, SkyeIcon, &str, &str); 2] = [
             (
                 false,
@@ -32,10 +36,14 @@ impl ThreadView {
             .ghost()
             .xsmall()
             .icon(Icon::new(icon))
-            .label(label)
+            .when(label_shown, |b| b.label(label))
             .dropdown_caret(true)
             .accessibility_label(format!("Checkout: {label}"))
-            .tooltip("Where this thread runs: here, or in a new git worktree")
+            .tooltip(if label_shown {
+                "Where this thread runs: here, or in a new git worktree".to_owned()
+            } else {
+                format!("Checkout: {label}. Where this thread runs: here, or in a new git worktree")
+            })
             .disabled(self.read_only)
             .min_w_0()
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {

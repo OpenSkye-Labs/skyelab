@@ -49,10 +49,13 @@ pub(in crate::workspace) fn machine_chip(
     name: SharedString,
     icon: SkyeIcon,
     hover: gpui::Hsla,
-) -> gpui::Stateful<gpui::Div> {
+    // Without room for the whole name (up to the chip's cap), only the icon: a stub of it says nothing (#175).
+    name_shown: bool,
+) -> crate::ui::ObservedElement<gpui::Stateful<gpui::Div>> {
     let tip: SharedString = format!("Runs on {name}. Click to switch machine").into();
     h_flex()
         .id("composer-machine")
+        .test_support()
         .role(gpui::accesskit::Role::Button)
         .aria_label(format!("Switch machine ({name})"))
         // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
@@ -74,7 +77,13 @@ pub(in crate::workspace) fn machine_chip(
             )
         })
         .child(Icon::new(icon).size_3().flex_shrink_0())
-        .child(div().min_w(px(28.)).truncate().child(name))
+        .when(name_shown, |d| {
+            d.child(
+                crate::workspace::shown_text::label("footer-machine-text", name)
+                    .min_w(px(28.))
+                    .truncate(),
+            )
+        })
         .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
@@ -161,20 +170,58 @@ impl ThreadView {
         // footer must not keep these until then (it would change size under the timeline mid-click).
         let side = self.is_side_chat();
         let picks = self.thread.is_none() && !self.starting && !side;
-        let checkout_menu = picks.then(|| self.render_checkout_menu(cx));
         // Each chip's whole width, from a copy laid out alone in the footer's text style (as dock tabs measure their
         // titles): the slots below hand out room by it, so the account gives way only last (#178).
         let family = cx.theme().font_family.clone();
         let whole = AvailableSpace::MaxContent;
         let account_w = measure(self.account_badge(), whole, &family, window, cx).min(ACCOUNT_MAX);
         let machine_w = self.composer.footer.machine.clone().map(|m| {
-            let chip = machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black());
-            measure(chip, whole, &family, window, cx).clamp(MACHINE_FLOOR, MACHINE_MAX)
+            let chip = machine_chip(
+                m.clone(),
+                SkyeIcon::Monitor,
+                gpui::transparent_black(),
+                true,
+            );
+            let icon = machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black(), false);
+            (
+                measure(chip, whole, &family, window, cx).clamp(MACHINE_FLOOR, MACHINE_MAX),
+                measure(icon, whole, &family, window, cx),
+            )
         });
         let end = self.render_footer_end(picks, side, true, true, cx);
         let end_min = measure(end, whole, &family, window, cx);
         let end = self.render_footer_end(picks, side, true, false, cx);
         let end_max = measure(end, whole, &family, window, cx).max(end_min);
+        // The label rule (#175): a chip shows its whole label or only its icon, in the order room goes out.
+        let with_label = self.render_checkout(picks, true, cx);
+        let icon_only = self.render_checkout(picks, false, cx);
+        let checkout_w = (
+            measure(with_label, whole, &family, window, cx),
+            measure(icon_only, whole, &family, window, cx),
+        );
+        let room = self.composer.footer_room.clone();
+        let labels = room.labels(super::composer_footer_fit::Widths {
+            account: account_w,
+            end_min,
+            end_max,
+            machine: machine_w,
+            checkout: checkout_w,
+        });
+        let checkout = self.render_checkout(picks, labels.checkout, cx);
+        let owned = self.owned_by(window);
+        let view_id = cx.entity_id();
+        // The row's width, read by the next frame's choice. Only the owner window measures, or two windows of
+        // different widths would redraw each other forever.
+        let measure_row = gpui::canvas(
+            move |bounds, _, cx| {
+                if owned {
+                    room.measured(bounds.size.width, view_id, cx);
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full();
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
@@ -200,34 +247,11 @@ impl ThreadView {
                 .flex()
                 .child(el)
         };
-        let item = |what: &'static str, icon: SkyeIcon, label: SharedString| {
-            h_flex()
-                .id(SharedString::from(format!(
-                    "footer-{}",
-                    what.to_lowercase()
-                )))
-                .test_support()
-                .role(gpui::accesskit::Role::Label)
-                .aria_label(format!("{what}: {label}"))
-                .min_w_0()
-                .gap_1p5()
-                .child(Icon::new(icon).size_3())
-                .child(div().min_w_0().truncate().child(label))
-        };
-        let worktree = self.thread.as_ref().and_then(|t| t.worktree_branch.clone());
-        let checkout: AnyElement = match (worktree, checkout_menu) {
-            (Some(_), _) => {
-                item("Checkout", SkyeIcon::FolderGit2, "Worktree".into()).into_any_element()
-            }
-            // Before the first send: a menu of this checkout and a new worktree, each saying what it does (#126).
-            (None, Some(menu)) => menu,
-            (None, None) => {
-                item("Checkout", SkyeIcon::Folder, "Local checkout".into()).into_any_element()
-            }
-        };
         h_flex()
             .id("composer-footer")
             .debug_selector(|| "composer-footer".into())
+            .relative()
+            .child(measure_row)
             .w_full()
             .min_w_0()
             .min_h(px(28.))
@@ -240,18 +264,22 @@ impl ThreadView {
             // Room goes out in order (#178): each slot starts at its floor and grows to its measured width, the
             // account first (see the `*_GROW` weights). None shrinks by weight: shrink weights cut the protected item
             // a fraction of a pixel too (docs/gpui/fitting.md).
-            .children(footer.machine.clone().zip(machine_w).map(|(m, w)| {
+            .children(footer.machine.clone().zip(machine_w).map(|(m, (w, icon))| {
+                let (floor, w) = match labels.machine {
+                    true => (MACHINE_FLOOR, w),
+                    false => (icon, icon),
+                };
                 // The chip keeps a letter or two of the name (#83), and a long Computer Name never takes the row.
                 tag(
                     0,
-                    machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                    machine_chip(m, SkyeIcon::Monitor, theme.accent, labels.machine)
                         .debug_selector(move || format!("footer-machine-{view}"))
                         .into_any_element(),
                 )
-                .flex_basis(MACHINE_FLOOR)
+                .flex_basis(floor)
                 .flex_grow(MACHINE_GROW)
                 .flex_shrink_0()
-                .min_w(MACHINE_FLOOR)
+                .min_w(floor)
                 .max_w(w)
             }))
             .children(footer.machine.as_ref().map(|_| divider(0)))
@@ -287,7 +315,7 @@ impl ThreadView {
                 tag(2, checkout)
                     .flex_basis(px(0.))
                     .flex_grow(1.)
-                    .min_w(px(48.)),
+                    .min_w(super::composer_footer_fit::CHECKOUT_FLOOR),
             )
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
@@ -300,6 +328,41 @@ impl ThreadView {
                     .min_w(end_min)
                     .max_w(end_max),
             )
+            .into_any_element()
+    }
+}
+
+impl ThreadView {
+    /// The checkout item: before the first send its menu, else what it runs in; `label` false shows the icon only,
+    /// with the label on hover and in its name.
+    fn render_checkout(&self, picks: bool, label: bool, cx: &mut Context<Self>) -> AnyElement {
+        let worktree = self
+            .thread
+            .as_ref()
+            .is_some_and(|t| t.worktree_branch.is_some());
+        if picks && !worktree {
+            return self.render_checkout_menu(label, cx);
+        }
+        let (icon, text) = match worktree {
+            true => (SkyeIcon::FolderGit2, "Worktree"),
+            false => (SkyeIcon::Folder, "Local checkout"),
+        };
+        h_flex()
+            .id("footer-checkout")
+            .test_support()
+            .role(gpui::accesskit::Role::Label)
+            .aria_label(format!("Checkout: {text}"))
+            .min_w_0()
+            .gap_1p5()
+            .child(Icon::new(icon).size_3())
+            .when(!label, |d| {
+                d.tooltip(ui::Tooltip::text(format!("Checkout: {text}")))
+            })
+            .when(label, |d| {
+                d.child(
+                    crate::workspace::shown_text::label("footer-checkout-text", text).truncate(),
+                )
+            })
             .into_any_element()
     }
 }

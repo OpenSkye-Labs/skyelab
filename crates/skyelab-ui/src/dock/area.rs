@@ -69,6 +69,10 @@ pub struct DockArea {
     pub(super) bounds: Bounds<Pixels>,
     pub(super) focus: FocusHandle,
     sync_scheduled: bool,
+    /// The right dock floats over the page (too narrow a window for it beside the page); the backdrop's name.
+    pub(super) overlay: Option<SharedString>,
+    /// The floating dock's focus trap.
+    pub(super) overlay_focus: FocusHandle,
 }
 
 impl EventEmitter<DockEvent> for DockArea {}
@@ -93,6 +97,8 @@ impl DockArea {
             bounds: Bounds::default(),
             focus: cx.focus_handle(),
             sync_scheduled: false,
+            overlay: None,
+            overlay_focus: cx.focus_handle(),
         }
     }
 
