@@ -51,23 +51,35 @@ fn a_side_chat_turn_never_claims_the_main_threads_edit(cx: &mut gpui::TestAppCon
     wait_until(cx, "the side chat pane", |cx| ws.read_with(cx, |ws, _| ws.side_chats.len() == 1));
     let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
     wait_until(cx, "the side chat's turn is open", |cx| side.read_with(cx, |v, _| v.turn_running()));
-    // Checkpoints an older build took for this side chat, around the edit: they must not show either.
-    let (cwd, side_key) = side.read_with(cx, |v, _| {
-        let t = v.thread.as_ref().expect("the side chat's row");
-        (t.cwd.clone(), key(t))
-    });
-    let old_ref = |n: u32| skyelab_git::capture_checkpoint(&cwd, &side_key, n).expect("an older build's checkpoint");
-    old_ref(0);
     std::fs::write(
         f.project.join("src/main.rs"),
         "fn main() {\n    println!(\"hello\");\n    run();\n}\n",
     )
     .expect("the main thread's edit");
-    old_ref(1);
     std::fs::remove_file(f.project.join(".fake-hold-init")).expect("release");
     wait_until(cx, "the side chat's turn ends", |cx| {
         side.read_with(cx, |v, _| v.last_answer().is_some() && !v.turn_running())
     });
+    // Checkpoints an older build took for this side chat, one per turn, its last one around the edit: they must not
+    // show either.
+    let (cwd, side_key) = side.read_with(cx, |v, _| {
+        let t = v.thread.as_ref().expect("the side chat's row");
+        (t.cwd.clone(), key(t))
+    });
+    let old = || skyelab_git::checkpoints(&cwd, &side_key).expect("list refs").len();
+    let main_rs = f.project.join("src/main.rs");
+    let edited = std::fs::read(&main_rs).expect("main.rs");
+    let turns = listed(&side, cx).len() as u32;
+    cx.run_until_parked();
+    assert_eq!(old(), 0, "SIDE_CHAT_CHECKPOINTS: the side chat's turns took checkpoints");
+    std::fs::write(&main_rs, "fn main() {\n    println!(\"hi\");\n}\n").expect("before");
+    for n in 0..turns {
+        skyelab_git::capture_checkpoint(&cwd, &side_key, n).expect("an older build's checkpoint");
+    }
+    std::fs::write(&main_rs, &edited).expect("after");
+    skyelab_git::capture_checkpoint(&cwd, &side_key, turns).expect("an older build's checkpoint");
+    side.update(cx, |v, cx| v.load_turn_files(cx));
+    cx.run_until_parked();
     approve(&thread, cx);
     wait_until(cx, "the main turn ends", |cx| thread.read_with(cx, |t, _| !t.turn_running()));
     wait_until(cx, "the main turn's files load", |cx| {
@@ -80,8 +92,6 @@ fn a_side_chat_turn_never_claims_the_main_threads_edit(cx: &mut gpui::TestAppCon
         side_turns.iter().all(|l| l.is_empty()),
         "SIDE_CHAT_CLAIMS_EDIT: a side chat turn listed {side_turns:?}"
     );
-    let side_refs = skyelab_git::checkpoints(&cwd, &side_key).expect("list refs").len();
-    assert_eq!(side_refs, 2, "SIDE_CHAT_CHECKPOINTS: only the older build's two refs, none taken now");
     assert_eq!(
         listed(&thread, cx).last().cloned().unwrap_or_default(),
         vec!["src/main.rs".to_string()],

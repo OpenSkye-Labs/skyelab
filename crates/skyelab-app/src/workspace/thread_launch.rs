@@ -249,10 +249,9 @@ impl ThreadView {
                             lock(&store)?.set_thread_model(thread.id, &pick)?;
                         }
                         // Before the agent can touch anything: what "before this turn" rewinds to.
-                        crate::workspace::thread_checkpoints::before_turn(
-                            &cwd,
-                            &crate::workspace::thread_checkpoints::key(&thread),
-                        );
+                        if let Some(key) = crate::workspace::thread_checkpoints::turn_key(&thread) {
+                            crate::workspace::thread_checkpoints::before_turn(&cwd, &key);
+                        }
                         let grant = tools.and_then(|t| t.grant(thread.id, &account.id));
                         // A fork's (or side chat's) first session gets its context ahead of the message (stored as typed).
                         let context = match (
