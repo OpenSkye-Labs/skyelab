@@ -103,5 +103,6 @@ mod timeline_keys_test;
 #[path = "pending_dock_test.rs"]
 mod pending_dock_test;
 
+#[cfg(unix)] // uses claude_folded_turns_test, unix-only
 #[path = "answered_row_fit_test.rs"]
 mod answered_row_fit_test;
