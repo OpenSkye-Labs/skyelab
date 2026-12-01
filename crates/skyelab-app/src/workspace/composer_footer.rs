@@ -186,39 +186,35 @@ impl ThreadView {
             .text_color(fg)
             // One row, as T3's (#142): where it runs, its items truncating (#69, #83), then the git state. A side
             // chat leaves the git state out: it is its thread's, shown in the thread's own footer beside it.
-            // Gives way before the git state: the branch is the last thing cut (#78).
+            .children(footer.machine.clone().map(|m| {
+                // The chip keeps a letter or two of the name (#83).
+                tag(
+                    0,
+                    machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                        .debug_selector(move || format!("footer-machine-{view}"))
+                        .into_any_element(),
+                )
+                .min_w(px(60.))
+                .flex_shrink(100.)
+            }))
+            .children(footer.machine.as_ref().map(|_| divider(0)))
+            // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
             .child(
-                h_flex()
-                    .min_w_0()
-                    .flex_shrink(100.)
-                    .gap_x_2()
-                    .children(footer.machine.clone().map(|m| {
-                        tag(
-                            0,
-                            machine_chip(m, SkyeIcon::Monitor, theme.accent)
-                                .debug_selector(move || format!("footer-machine-{view}"))
-                                .into_any_element(),
-                        )
-                    }))
-                    .children(footer.machine.as_ref().map(|_| divider(0)))
-                    // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
-                    .child(
-                        tag(1, {
-                            let badge = self.account_badge();
-                            div()
-                                .id("provider-badge")
-                                .debug_selector(move || format!("footer-account-{view}"))
-                                .test_support()
-                                .role(gpui::accesskit::Role::Label)
-                                .aria_label(format!("Account: {}", badge.name()))
-                                .child(badge)
-                                .into_any_element()
-                        })
-                        .flex_shrink_0(),
-                    )
-                    .child(divider(1))
-                    .child(tag(2, checkout).flex_shrink(100.)),
+                tag(1, {
+                    let badge = self.account_badge();
+                    div()
+                        .id("provider-badge")
+                        .debug_selector(move || format!("footer-account-{view}"))
+                        .test_support()
+                        .role(gpui::accesskit::Role::Label)
+                        .aria_label(format!("Account: {}", badge.name()))
+                        .child(badge)
+                        .into_any_element()
+                })
+                .flex_shrink_0(),
             )
+            .child(divider(1))
+            .child(tag(2, checkout).flex_shrink(100.))
             .when(!self.is_side_chat(), |footer_row| {
                 footer_row.child(
                     h_flex()
@@ -273,6 +269,7 @@ impl ThreadView {
                                 .accessibility_label(format!("Branch: {b}"))
                                 .tooltip("Switch or create a branch")
                                 .disabled(self.read_only)
+                                .min_w_0()
                                 .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| {
                                     shown.clone()
                                 })
@@ -342,6 +339,7 @@ impl ThreadView {
             .accessibility_label(format!("Checkout: {label}"))
             .tooltip("Where this thread runs: here, or in a new git worktree")
             .disabled(self.read_only)
+            .min_w_0()
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {
                 menu = menu.checks_right().label("Run in");
                 for (worktree, icon, label, tip) in CHOICES {

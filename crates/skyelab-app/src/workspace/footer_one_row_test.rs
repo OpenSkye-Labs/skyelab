@@ -70,6 +70,43 @@ fn a_new_threads_footer_is_one_row_at_the_default_size(cx: &mut gpui::TestAppCon
     one_row(&parts(cx, view), px(1940.));
 }
 
+/// A draft's checkout is a menu button, which can't truncate: with a long branch at a narrow window, the machine
+/// name and the branch give way and nothing draws over it.
+#[gpui::test]
+fn a_drafts_footer_is_one_row_in_a_narrow_window(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let ok = std::process::Command::new("git")
+        .args(["checkout", "-q", "-b", "feature/a-long-branch-name-for-the-footer"])
+        .current_dir(&f.project)
+        .env_remove("GIT_DIR")
+        .status()
+        .expect("git")
+        .success();
+    assert!(ok, "git checkout -b");
+    let (ws, thread, cx) = open_thread(&f, cx);
+    // The live check's window: 1,400 wide with the sidebar and the tools panel open.
+    cx.simulate_resize(size(px(1400.), px(900.)));
+    ws.update_in(cx, |ws, window, cx| {
+        ws.dock.update(cx, |dock, cx| {
+            if !dock.is_dock_open(DockPlacement::Right) {
+                dock.toggle_dock(DockPlacement::Right, window, cx);
+            }
+        })
+    });
+    wait_until(cx, "the branch chip", |cx| {
+        thread.read_with(cx, |t, _| t.composer.footer.branch.is_some())
+    });
+    cx.run_until_parked();
+    one_row(&parts(cx, thread.entity_id()), px(1400.));
+    let checkout = cx.debug_bounds(Box::leak(format!("footer-item-2-{}", thread.entity_id()).into_boxed_str()));
+    let menu = cx.debug_bounds("checkout-mode").or_else(|| {
+        let s = cx.update(|w, _| crate::ui::test_support::snapshots(w));
+        s.into_iter().find(|s| s.label() == Some("Checkout: Local checkout")).map(|s| s.bounds())
+    });
+    let (checkout, menu) = (checkout.expect("the checkout slot"), menu.expect("the checkout menu"));
+    assert!(menu.right() <= checkout.right() + px(0.5), "CHECKOUT_CLIPPED: {menu:?} past {checkout:?}");
+}
+
 #[gpui::test]
 fn a_side_chats_footer_is_one_row_in_the_tools_panel(cx: &mut gpui::TestAppContext) {
     let f = fixture();

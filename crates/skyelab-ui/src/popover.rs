@@ -54,8 +54,10 @@ fn host(
     offset: Pixels,
     content: Option<AnyElement>,
 ) -> gpui::Div {
+    // A trigger in a shrinking row (a footer chip) can give way: its button ellipsizes its label.
     div()
         .relative()
+        .min_w_0()
         .child(trigger)
         .child(
             canvas(move |b, _, cx| on_bounds(b, cx), |_, _, _, _| {})
