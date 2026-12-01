@@ -1,10 +1,8 @@
 //! #78: the composer footer's branch chip shows the whole branch when the footer has room, and when it doesn't (a
-//! side chat in the tools panel) it cuts the start, so the end of the name (the part that differs) stays.
+//! narrow window) it cuts the start, so the end of the name (the part that differs) stays.
 
 use super::changes_names_fit_test::shown_fitting;
 use super::shown_text;
-use super::side_chat::SideAsk;
-use super::thread::ThreadViewEvent;
 use crate::workspace::worktree_thread_test::{fixture, open_thread, send, wait_until};
 use gpui::{px, size};
 
@@ -21,7 +19,7 @@ fn the_branch_chip_keeps_the_end_of_the_name(cx: &mut gpui::TestAppContext) {
         .expect("git")
         .success();
     assert!(ok, "git checkout -b");
-    let (ws, thread, cx) = open_thread(&f, cx);
+    let (_ws, thread, cx) = open_thread(&f, cx);
     cx.simulate_resize(size(px(1200.), px(800.)));
     send(cx);
     wait_until(cx, "the turn ends and the footer reads the branch", |cx| {
@@ -39,20 +37,11 @@ fn the_branch_chip_keeps_the_end_of_the_name(cx: &mut gpui::TestAppContext) {
         "BRANCH_CUT_WITH_ROOM: the thread page's footer has room for the whole name"
     );
 
-    thread.update(cx, |_, cx| {
-        cx.emit(ThreadViewEvent::Side(SideAsk::New(None)))
-    });
-    wait_until(cx, "the side chat pane", |cx| {
-        ws.read_with(cx, |ws, _| ws.side_chats.len() == 1)
-    });
-    cx.run_until_parked();
+    cx.simulate_resize(size(px(640.), px(800.)));
     shown_text::clear();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    let side = ws
-        .read_with(cx, |ws, cx| ws.side_chats.first().map(|s| s.read(cx).view.entity_id()))
-        .expect("the side chat's thread view");
-    let s = shown_fitting(cx, &format!("footer-branch-{side}"));
-    assert!(s.starts_with('…'), "precondition: the side chat cuts {s:?}");
+    let s = shown_fitting(cx, &main);
+    assert!(s.starts_with('…'), "precondition: a narrow window cuts {s:?}");
     assert!(s.ends_with("name-two"), "END_CUT: the chip shows {s:?}");
 }
