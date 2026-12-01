@@ -94,6 +94,11 @@ impl Workspace {
                 out.push((area, focus, inside));
             }
         };
+        // A floating panel is modal: F6 stays in it.
+        if self.dock.read(cx).is_overlay() {
+            dock(Area::Right, DockPlacement::Right);
+            return out;
+        }
         dock(Area::Sidebar, DockPlacement::Left);
         dock(Area::Right, DockPlacement::Right);
         dock(Area::Terminal, DockPlacement::Bottom);

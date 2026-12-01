@@ -61,13 +61,14 @@ fn narrowing_then_widening_keeps_the_panel_and_its_width(cx: &mut TestAppContext
     assert!(open && !floating && w < start, "narrower beside the thread at 1300: {w:?}");
     assert_eq!(saved_width(&path, cx), f32::from(start) as i32, "the saved width is the user's");
 
-    // The reporter's steps: 1100, then 900. No room beside the thread: it floats, still open.
-    for (w, h) in [(1100., 800.), (900., 800.)] {
-        resize(cx, w, h);
-        let (open, floating, _) = right(&ws, cx);
-        assert!(open, "the panel stays open at {w}");
-        assert!(floating, "and floats over the thread at {w}");
-    }
+    // 1100 with the sidebar open: still beside the thread, at its narrowest.
+    resize(cx, 1100., 800.);
+    let (open, floating, w) = right(&ws, cx);
+    assert!(open && !floating && w == px(280.), "inline at 280 at 1100: {w:?}, floating {floating}");
+    // 900: no room beside the thread even without the sidebar, so it floats, still open.
+    resize(cx, 900., 800.);
+    let (open, floating, _) = right(&ws, cx);
+    assert!(open && floating, "open and floating at 900");
 
     resize(cx, 1940., 1290.);
     assert_eq!(right(&ws, cx), (true, false, start), "back beside the thread at its width");
@@ -103,7 +104,7 @@ fn opening_on_a_narrow_window_floats_the_panel(cx: &mut TestAppContext) {
     let f = fixture(true);
     let (ws, cx) = open_workspace(&f, cx);
     resize(cx, 760., 640.);
-    // The sidebar already hidden: nothing left to make room.
+    // Hide the sidebar first, so nothing is left to make room.
     ws.update_in(cx, |ws, window, cx| {
         if ws.dock.read(cx).is_dock_open(DockPlacement::Left) {
             ws.toggle(DockPlacement::Left, window, cx);

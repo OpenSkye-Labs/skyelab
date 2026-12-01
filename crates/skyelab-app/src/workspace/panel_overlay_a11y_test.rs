@@ -87,3 +87,15 @@ fn the_backdrop_is_a_button_that_closes_the_sheet(cx: &mut gpui::TestAppContext)
         .expect("the prompt is in the tree");
     assert!(!prompt.hidden(), "the thread is back in the accessibility tree");
 }
+
+#[gpui::test]
+fn widening_back_inline_gives_the_keys_back(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, thread, cx) = floating(&f, cx);
+    assert!(keys_in_panel(&ws, cx), "the sheet took the keys");
+    cx.simulate_resize(size(px(1940.), px(1290.)));
+    ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    cx.run_until_parked();
+    assert!(right_open(&ws, cx), "still open, beside the thread");
+    assert!(prompt_focused(&thread, cx), "the keys are back in the prompt");
+}

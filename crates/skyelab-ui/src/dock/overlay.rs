@@ -22,9 +22,10 @@ impl DockArea {
         }
     }
 
-    /// Whether the right dock shows floating over the page (overlay mode, and open).
+    /// Whether the right dock floats over the page: overlay mode, and open. A zoomed group still draws over everything;
+    /// it floats once zoomed out.
     pub fn is_overlay(&self) -> bool {
-        self.overlay.is_some() && self.is_dock_open(DockPlacement::Right) && self.zoomed.is_none()
+        self.overlay.is_some() && self.is_dock_open(DockPlacement::Right)
     }
 
     /// The backdrop and the floating right dock, drawn over the row.

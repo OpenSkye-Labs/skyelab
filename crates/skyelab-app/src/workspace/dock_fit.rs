@@ -32,7 +32,10 @@ pub(super) struct RightFit {
 impl RightFit {
     /// The width to save: the user's, never the fitted one.
     pub(super) fn saved_width(&self, live: Pixels) -> Pixels {
-        self.want.unwrap_or(live)
+        match (self.want, self.set) {
+            (Some(want), Some(set)) if set == live => want,
+            _ => live, // a drag since the fit is the user's width
+        }
     }
 }
 
@@ -59,12 +62,17 @@ impl Workspace {
         let page = window.viewport_size().width - crate::ui::RAIL_W;
         let left = self.dock_width(DockPlacement::Left, cx);
         let room = page - left - MIN_CENTER;
-        let float = room < MIN_RIGHT;
-        if float && opened && left > Pixels::ZERO {
+        // Like T3's breakpoint, the window's width alone decides: an open sidebar never makes the panel a sheet over it.
+        let float = page - MIN_CENTER < MIN_RIGHT;
+        if room < MIN_RIGHT && opened && left > Pixels::ZERO {
             // The toggle fits the panel again, without the sidebar.
             return self.toggle(DockPlacement::Left, window, cx);
         }
-        let w = want.min(if float { page - SHEET_GAP } else { room });
+        let w = want.min(if float {
+            page - SHEET_GAP
+        } else {
+            room.max(MIN_RIGHT)
+        });
         self.dock.update(cx, |dock, cx| {
             dock.set_dock_size(DockPlacement::Right, w, window, cx)
         });
@@ -107,11 +115,15 @@ impl Workspace {
             return;
         }
         let back = fit.return_focus.take();
-        // Widened back beside the page: the keys stay in the panel.
-        if closed {
+        // Closed, the keys go back; widened back beside the page, only if they are still in the panel.
+        let in_panel = self
+            .dock_focus(DockPlacement::Right, window, cx)
+            .is_some_and(|(_, inside)| inside);
+        if closed || in_panel {
             match back {
                 Some(f) => f.focus(window, cx),
-                None => self.focus.focus(window, cx),
+                None if closed => self.focus.focus(window, cx),
+                None => {}
             }
         }
     }

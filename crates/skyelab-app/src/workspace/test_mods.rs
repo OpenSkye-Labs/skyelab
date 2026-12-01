@@ -216,6 +216,14 @@ mod dock_fit_test;
 mod panel_narrow_test;
 #[cfg(all(test, unix))]
 mod panel_overlay_a11y_test;
+#[cfg(all(test, unix))]
+mod panel_drag_save_test;
+#[cfg(all(test, unix))]
+mod panel_zoom_float_test;
+#[cfg(all(test, unix))]
+mod panel_sidebar_toggle_test;
+#[cfg(all(test, unix))]
+mod panel_focus_trap_test;
 #[cfg(test)]
 mod left_rail_test;
 #[cfg(all(test, unix))] // the fake claude is a shell script

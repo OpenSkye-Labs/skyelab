@@ -27,12 +27,8 @@ fn a_narrow_window_keeps_room_for_the_thread(cx: &mut TestAppContext) {
     });
     assert!(right > px(0.), "the panel opened");
     assert_eq!(left, px(0.), "the sidebar made room");
-    let center = px(760.) - crate::ui::RAIL_W - left - right;
     // No room beside it even without the sidebar: it floats over the thread instead of squeezing it (#173).
-    assert!(
-        floating || center >= super::dock_fit::MIN_CENTER,
-        "thread keeps {center:?} beside a {right:?} panel"
-    );
+    assert!(floating, "a {right:?} panel floats at 760");
 }
 
 #[gpui::test]
