@@ -167,8 +167,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   with `scripts/perf.sh sidechat`: `Timeline` 120 to 60 renders/s, `timeline row` about 1,600 to 115/s, `Sidebar` 60
   to 0, frame p50 4 to 3 ms). Uncached, a notify renders the workspace's uncached views but reuses the cached ones
   under it. While a dialog is open nothing changed (`scripts/perf.sh palette` and `dialogstream`). Tests:
-  `side_chat_stream_redraw_test.rs`, `palette_redraw_test.rs`; the root-mode test harness builds the window with the
-  shell, as `windows.rs` does, since a window built without it can't show this.
+  `side_chat_stream_redraw_test.rs`, `palette_redraw_test.rs` (a fading dialog too). Test windows are built with
+  `workspace_root`, as `windows.rs` builds them: a window without the shell can't show this.
 - To know whether a capped scroll box cuts its content off (the approval diff's "N more lines not shown"), measure in
   `Div::on_children_prepainted` (it hands over the children's laid-out bounds) and keep the count in a
   `window.use_keyed_state` cell. When the count changed, notify the view that rendered it (`window.current_view()`,

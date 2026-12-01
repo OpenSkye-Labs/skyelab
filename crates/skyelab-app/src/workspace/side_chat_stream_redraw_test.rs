@@ -1,5 +1,4 @@
-//! A side chat's streamed delta redraws only its own timeline, not the main thread's, in a window built as real ones
-//! are (the window root over the workspace shell): issue #144, docs/gpui/redraw.md.
+//! A side chat's update redraws its own timeline only, in a window built as `windows.rs` builds one.
 
 use crate::workspace::thread::composer::Submit;
 use crate::workspace::worktree_thread_test::{fixture, open_thread_with, send, wait_until};

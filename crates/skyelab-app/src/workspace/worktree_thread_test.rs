@@ -120,9 +120,7 @@ pub(super) fn open_thread_on<'a>(
         let window = cx.add_window(|window, cx| {
             let ws = cx.new(|cx| build(window, cx));
             made = Some(ws.clone());
-            // As real windows are built (windows.rs): the root over the workspace shell.
-            let shell = cx.new(|_| super::cached_workspace::CachedWorkspace(ws.into(), false));
-            crate::ui::window_root(shell.into(), window, cx)
+            super::cached_workspace::workspace_root(ws, window, cx)
         });
         let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
         (made.expect("the window was built"), cx)

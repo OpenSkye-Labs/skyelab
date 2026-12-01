@@ -195,8 +195,7 @@ pub(super) fn b_side(setup: Setup, cx: &mut TestAppContext) -> (B, &mut VisualTe
         let window = cx.add_window(|window, cx| {
             let ws = cx.new(|cx| build(window, cx));
             made = Some(ws.clone());
-            let shell = cx.new(|_| super::cached_workspace::CachedWorkspace(ws.into(), false));
-            crate::ui::window_root(shell.into(), window, cx)
+            super::cached_workspace::workspace_root(ws, window, cx)
         });
         let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
         (made.expect("the window was built"), cx)

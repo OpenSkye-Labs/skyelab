@@ -1,5 +1,4 @@
-//! Typing in the command palette renders the palette, not the workspace under it: the window's workspace shell keeps
-//! the workspace cached while a dialog is drawn (`cached_workspace.rs`, #144).
+//! The workspace stays cached under a drawn dialog (`cached_workspace.rs`).
 
 use super::palette_test::setup;
 use super::threads_test::test_backend;
@@ -7,8 +6,8 @@ use super::*;
 use crate::palette::OPEN_PALETTE_KEY;
 use gpui::{TestAppContext, VisualTestContext};
 
-#[gpui::test]
-fn typing_in_the_palette_does_not_render_the_workspace(cx: &mut TestAppContext) {
+/// A workspace window built as `windows.rs` builds one.
+fn window(cx: &mut TestAppContext) -> &mut VisualTestContext {
     setup(cx);
     let home = tempfile::tempdir().expect("tempdir").keep();
     let window = cx.add_window(|window, cx| {
@@ -25,12 +24,16 @@ fn typing_in_the_palette_does_not_render_the_workspace(cx: &mut TestAppContext) 
         });
         let focus = view.read(cx).focus.clone();
         window.focus(&focus, cx);
-        // As real windows are built (windows.rs): the root over the workspace shell.
-        let shell = cx.new(|_| super::cached_workspace::CachedWorkspace(view.into(), false));
-        crate::ui::window_root(shell.into(), window, cx)
+        super::cached_workspace::workspace_root(view, window, cx)
     });
     let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
     cx.run_until_parked();
+    cx
+}
+
+#[gpui::test]
+fn typing_in_the_palette_does_not_render_the_workspace(cx: &mut TestAppContext) {
+    let cx = window(cx);
     cx.simulate_keystrokes(OPEN_PALETTE_KEY);
     cx.run_until_parked();
     assert!(cx.update(crate::ui::has_active_dialog), "the palette opened");
@@ -48,5 +51,31 @@ fn typing_in_the_palette_does_not_render_the_workspace(cx: &mut TestAppContext) 
         crate::debug_renders::take_test_count("Workspace"),
         0,
         "PALETTE_KEY_RENDERS_WORKSPACE"
+    );
+}
+
+#[gpui::test]
+fn a_fading_dialog_keeps_the_workspace_cached(cx: &mut TestAppContext) {
+    let cx = window(cx);
+    cx.update(|window, cx| crate::ui::open_dialog(window, cx, |d, _, _| d.title("Fades")));
+    cx.run_until_parked();
+    cx.update(crate::ui::close_dialog);
+    cx.run_until_parked();
+    assert!(
+        cx.update(|window, cx| crate::ui::dialog_drawn(window, cx)),
+        "the dialog is still fading out"
+    );
+    crate::debug_renders::take_test_count("Workspace");
+    // Test frames don't run the fade animation; a notify of Root stands in for each of its frames.
+    let root = cx.update(|window, _| window.root::<crate::ui::window_root::WindowRoot>());
+    let root = root.flatten().expect("the window's root");
+    for _ in 0..5 {
+        root.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        crate::debug_renders::take_test_count("Workspace"),
+        0,
+        "FADE_OUT_RENDERS_WORKSPACE"
     );
 }
