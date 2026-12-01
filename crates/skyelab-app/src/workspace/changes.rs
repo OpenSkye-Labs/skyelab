@@ -19,12 +19,9 @@ mod split_click_test;
 use super::changes_model::{self, Changes, Scope};
 use super::changes_tree::{self, SplitRow, TreeRow};
 use super::thread::ThreadView;
-use crate::ui;
-use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
-use crate::ui::SkyeIcon;
-use crate::ui::TextInput;
-use crate::ui::{h_flex, v_flex};
+use crate::ui::{
+    self, A11yScrollArea as _, ActiveTheme as _, Button, SkyeIcon, TextInput, h_flex, v_flex,
+};
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, FontWeight, ListAlignment, ListOffset, ListState,
     MouseButton, SharedString, Task, Window, actions, div, list, prelude::*, px,
@@ -337,14 +334,6 @@ impl ChangesView {
         });
     }
 
-    fn toggle_folder(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
-        if !self.collapsed.remove(path) {
-            self.collapsed.insert(path.to_path_buf());
-        }
-        self.rebuild_tree();
-        cx.notify();
-    }
-
     fn on_refresh(&mut self, _: &RefreshChanges, _: &mut Window, cx: &mut Context<Self>) {
         self.refresh(cx);
     }
@@ -455,6 +444,8 @@ impl Render for ChangesView {
                 .child(files)
                 .child(
                     v_flex()
+                        .id("changes-diffs")
+                        .a11y_list_area(&self.list)
                         .relative()
                         .flex_1()
                         .h_full()

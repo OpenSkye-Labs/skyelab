@@ -6,6 +6,7 @@
 
 use super::thread::ThreadView;
 use super::thread_items::render_item;
+use crate::ui::A11yScrollArea as _;
 use gpui::{
     AnyView, Context, Entity, IntoElement, Render, StyleRefinement, Subscription, WeakEntity,
     Window, div, list, prelude::*,
@@ -84,7 +85,12 @@ impl Render for TimelineView {
         .then(|| scroll_to_end(self.thread.clone(), stack.1, cx));
         let thread = self.thread.clone();
         let keep_for = (timeline.clone(), self.thread.clone());
+        // Tab onto a row's control scrolls the list itself, never by a wheel (#190): what floats over its edges, the top
+        // fade and the composer stack, counts as out of view.
+        let fade_h = window.rem_size() * 1.5;
         div()
+            .id("timeline")
+            .a11y_list_area_inset(&rows, fade_h, stack.0)
             .size_full()
             .relative()
             .flex()

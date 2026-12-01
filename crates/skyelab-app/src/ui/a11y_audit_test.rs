@@ -57,6 +57,29 @@ const MENU_GAPS: &[(&str, u32)] = &[
     ("skyelab-ui/src/text_input.rs", 168),
 ];
 
+/// Files that build a GPUI `list` / `uniform_list` with no scroll area, each with why it needs none.
+const LIST_NO_STOPS: &[(&str, &str)] = &[(
+    "workspace/diff_view.rs",
+    "its list is as tall as its rows, so it never scrolls",
+)];
+
+/// Whether `src` builds a GPUI `list(..)` or `uniform_list(..)` (not a method, a `fn list` or another module's `list`).
+fn builds_list(src: &str) -> bool {
+    src.match_indices("list(").any(|(i, _)| {
+        let before = &src[..i];
+        if before.ends_with("uniform_") {
+            return true;
+        }
+        let ident = before
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
+        !ident
+            && !before.ends_with("fn ")
+            && (!before.ends_with("::") || before.ends_with("gpui::"))
+    }) && !src.contains("fn list(") // a file's own `list` helper
+}
+
 const BUILTINS: &[&str] = &[
     "Button::",
     "icon_button(",
@@ -348,6 +371,19 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
                     }
                 }
             }
+        }
+
+        // A virtualized list scrolls by itself: its wrapper registers it as a scroll area, so a Tab stop in a row is
+        // scrolled into view (#190).
+        if !rel.starts_with("skyelab-browser/")
+            && builds_list(masked)
+            && !masked.contains(".a11y_list_area")
+            && !masked.contains(".a11y_uniform_list_area()")
+            && !LIST_NO_STOPS.iter().any(|(file, _)| *file == rel)
+        {
+            violations.push(format!(
+                "{rel}: builds a `list` / `uniform_list` with no `.a11y_list_area(..)` / `.a11y_uniform_list_area()` on its wrapper"
+            ));
         }
 
         // A right-click menu is reachable without a mouse only through AXShowMenu, which needs the element's

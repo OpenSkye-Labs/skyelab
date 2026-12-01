@@ -7,6 +7,7 @@ use super::thread_find::{Find, FindHost as _};
 use super::thread_items::render_item;
 use super::thread_model::{Record, apply, stamp_done};
 use crate::environment::{ConnState, EnvEvent, RemoteEnv};
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::{TextField, TextInput, TextInputEvent};
@@ -413,6 +414,8 @@ impl Render for RemoteThreadView {
                 .into_any_element()
         } else {
             div()
+                .id("remote-timeline")
+                .a11y_list_area(&self.list)
                 .relative()
                 .flex_1()
                 .min_h_0()

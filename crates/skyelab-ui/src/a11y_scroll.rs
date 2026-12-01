@@ -15,17 +15,23 @@ use std::{
 };
 
 pub type Area = Rc<Cell<Option<Bounds<Pixels>>>>;
+/// What floats over an area's top and bottom edges.
+type Inset = (Pixels, Pixels);
 type WeakArea = Weak<Cell<Option<Bounds<Pixels>>>>;
 /// How an area scrolls its content by `dy` (positive: content moves down), when it has an API for it. Without one,
 /// the area gets a wheel event.
 type Scroll = Rc<dyn Fn(Pixels, &mut Window, &mut App)>;
 type WeakScroll = Weak<dyn Fn(Pixels, &mut Window, &mut App)>;
+/// One registered area: its window, where it is on screen (live only while its frame draws), its scroll API and inset.
+type AreaEntry = (WindowId, WeakArea, Option<WeakScroll>, Inset);
+/// An area as a reveal uses it: the part a reader sees, and its scroll API.
+type SeenArea = (Bounds<Pixels>, Option<Scroll>);
 
 thread_local! {
     /// Every live scroll area, by window, in draw order. An area's own a11y listeners keep it alive for the frame, so
     /// the weak entries of frames already replaced stop upgrading. (Without an accessibility client the listeners
     /// are dropped at the end of the frame, so only this frame's areas upgrade, and only while it draws.)
-    static AREAS: RefCell<Vec<(WindowId, WeakArea, Option<WeakScroll>)>> =
+    static AREAS: RefCell<Vec<AreaEntry>> =
         const { RefCell::new(Vec::new()) };
     /// Each window's focus as its root saw it at the start of the frame ([`note_frame_focus`]).
     static FOCUS: RefCell<Vec<(WindowId, FrameFocus)>> = const { RefCell::new(Vec::new()) };
@@ -45,13 +51,24 @@ pub struct Seen {
 /// asks for it).
 pub trait A11yScrollArea: StatefulInteractiveElement + ParentElement + Sized {
     fn a11y_scroll_area(self) -> Self {
-        area_with(self, None, Pixels::ZERO, Pixels::ZERO)
+        area_with(self, None, false, (Pixels::ZERO, Pixels::ZERO))
+    }
+
+    /// The area around a GPUI `uniform_list`: its box (it doesn't scroll itself, the list inside does), scrolled by a
+    /// wheel event over the list.
+    fn a11y_uniform_list_area(self) -> Self {
+        area_with(self, None, true, (Pixels::ZERO, Pixels::ZERO))
     }
 
     /// The area around a GPUI `list`: scrolled through `list`'s own API, never a wheel event (a list that follows its
-    /// end reads a wheel as the user scrolling away, #154). `top` and `bottom` leave out what floats over its edges
-    /// (the timeline's fade and its composer), so a control under them counts as hidden.
-    fn a11y_list_area(self, list: &ListState, top: Pixels, bottom: Pixels) -> Self {
+    /// end reads a wheel as the user scrolling away, #154).
+    fn a11y_list_area(self, list: &ListState) -> Self {
+        self.a11y_list_area_inset(list, Pixels::ZERO, Pixels::ZERO)
+    }
+
+    /// [`Self::a11y_list_area`] leaving out what floats over its edges (`top`, `bottom`: the timeline's fade and its
+    /// composer), so a control under them counts as hidden.
+    fn a11y_list_area_inset(self, list: &ListState, top: Pixels, bottom: Pixels) -> Self {
         let list = list.clone();
         let scroll: Scroll = Rc::new(move |dy, window, _| {
             list.scroll_by(-dy);
@@ -59,17 +76,19 @@ pub trait A11yScrollArea: StatefulInteractiveElement + ParentElement + Sized {
             list.scroll_to(list.logical_scroll_top());
             window.refresh();
         });
-        area_with(self, Some(scroll), top, bottom)
+        area_with(self, Some(scroll), true, (top, bottom))
     }
 }
 
 impl<E: StatefulInteractiveElement + ParentElement> A11yScrollArea for E {}
 
+/// `full`: the container doesn't scroll itself (a list's wrapper), so its own box, cut to what is on screen, is the
+/// area.
 fn area_with<E: StatefulInteractiveElement + ParentElement>(
     el: E,
     scroll: Option<Scroll>,
-    top: Pixels,
-    bottom: Pixels,
+    full: bool,
+    (top, bottom): Inset,
 ) -> E {
     let area: Area = Rc::default();
     let register = area.clone();
@@ -88,15 +107,15 @@ fn area_with<E: StatefulInteractiveElement + ParentElement>(
         page(area.clone(), scroll.clone(), -1.),
     )
     .on_a11y_action(accesskit::Action::ScrollUp, page(area.clone(), scroll, 1.))
-    .child(recorder(area, (top, bottom), move |window| {
+    .child(recorder(area, full, move |window| {
         let id = window.window_handle().window_id();
         AREAS.with_borrow_mut(|areas| {
             // Pruned only when it has doubled since the last prune, so a frame stays linear.
             if areas.len() == areas.capacity() {
-                areas.retain(|(_, w, _)| w.strong_count() > 0);
+                areas.retain(|(_, w, _, _)| w.strong_count() > 0);
                 areas.reserve(areas.len().max(16));
             }
-            areas.push((id, Rc::downgrade(&register), weak_scroll));
+            areas.push((id, Rc::downgrade(&register), weak_scroll, (top, bottom)));
         });
     }))
 }
@@ -106,28 +125,26 @@ fn area_with<E: StatefulInteractiveElement + ParentElement>(
 /// the container on screen whatever the scroll offset.
 #[cfg(test)]
 pub fn area_recorder(area: Area, then: impl FnOnce(&mut Window) + 'static) -> Canvas<()> {
-    recorder(area, (Pixels::ZERO, Pixels::ZERO), then)
+    recorder(area, false, then)
 }
 
-fn recorder(
-    area: Area,
-    (top, bottom): (Pixels, Pixels),
-    then: impl FnOnce(&mut Window) + 'static,
-) -> Canvas<()> {
-    canvas(
-        move |_, window, _| {
+/// [`area_recorder`], or with `full` one that fills a container that doesn't scroll itself and records its box.
+fn recorder(area: Area, full: bool, then: impl FnOnce(&mut Window) + 'static) -> Canvas<()> {
+    let el = canvas(
+        move |bounds, window, _| {
             let mask = window.content_mask().bounds;
-            let shown = Bounds::from_corners(
-                point(mask.left(), mask.top() + top),
-                point(mask.right(), (mask.bottom() - bottom).max(mask.top() + top)),
-            );
+            let shown = if full { bounds.intersect(&mask) } else { mask };
             area.set(has_room(shown).then_some(shown));
             then(window);
         },
         |_, _, _, _| {},
     )
-    .absolute()
-    .size_0()
+    .absolute();
+    if full {
+        el.top_0().left_0().size_full()
+    } else {
+        el.size_0()
+    }
 }
 
 /// Adds the recorder and the `ScrollIntoView` handler to a control.
@@ -175,9 +192,8 @@ pub fn note_frame_focus(window: &Window, cx: &App) {
 }
 
 /// A kit control just drawn at `bounds` that has the focus (`focus_scroll`). On the frame a keyboard move gave it the
-/// focus, it is scrolled into view, the way a browser shows a focused element: a `list` around it through GPUI's
-/// autoscroll (which places even an off-screen focused row from its real index), other areas through their scroll
-/// API or one wheel event after the frame. Mouse focus never scrolls.
+/// focus, it is scrolled into view, the way a browser shows a focused element: after the frame, its area scrolls
+/// through its own API (a `list`'s) or by one wheel event. Mouse focus never scrolls.
 pub fn reveal_focused(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
     if !window.last_input_was_keyboard() {
         return;
@@ -189,25 +205,15 @@ pub fn reveal_focused(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App)
     };
     // The areas are copied now: they live only while this frame draws.
     let area = area_holding(target, &live_areas(id));
-    // A list that autoscrolls drops this prepaint and runs a second one: the second one's bounds win.
+    // A control drawn twice in a frame (a list laying out again) keeps the last place.
     let first = with_focus(id, |f| {
         if !f.changed {
             return None;
         }
-        let first = !std::mem::replace(&mut f.requested, true);
-        let from = match (&f.pending, first) {
-            (Some(p), false) => p.from,
-            _ => bounds,
-        };
-        f.pending = Some(Pending {
-            from,
-            target,
-            area: area.clone(),
-        });
-        Some(first)
+        f.pending = Some((target.bounds, area));
+        Some(!std::mem::replace(&mut f.requested, true))
     });
     if first == Some(true) {
-        window.request_autoscroll(bounds);
         let handle = window.window_handle();
         cx.defer(move |cx| {
             let _ = handle.update(cx, |_, window, cx| settle(window, cx));
@@ -215,24 +221,13 @@ pub fn reveal_focused(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App)
     }
 }
 
-/// After the reveal's frame: what the list's autoscroll didn't bring into view, the area scrolls.
+/// After the reveal's frame: scrolls the control's area so it is in view, if it isn't.
 fn settle(window: &mut Window, cx: &mut App) {
     let id = window.window_handle().window_id();
-    let Some(Pending { from, target, area }) = with_focus(id, |f| f.pending.take()) else {
-        return;
-    };
-    let Some((shown, scroll)) = area else {
-        return;
-    };
-    match delta_toward(target.bounds, shown) {
-        Some((at, dy)) => apply(at, dy, scroll.as_ref(), window, cx),
-        // The list's own autoscroll moved it: settle the list there, as a scroll would.
-        None if (from.top() - target.bounds.top()).abs() > px(0.5) => {
-            if let Some(scroll) = scroll {
-                scroll(Pixels::ZERO, window, cx);
-            }
-        }
-        None => {}
+    if let Some((bounds, Some((shown, scroll)))) = with_focus(id, |f| f.pending.take())
+        && let Some((at, dy)) = delta_toward(bounds, shown)
+    {
+        apply(at, dy, scroll.as_ref(), window, cx);
     }
 }
 
@@ -241,14 +236,8 @@ struct FrameFocus {
     last: Option<WeakFocusHandle>,
     changed: bool,
     requested: bool,
-    pending: Option<Pending>,
-}
-
-struct Pending {
-    /// Where the control was before any autoscroll this frame.
-    from: Bounds<Pixels>,
-    target: Seen,
-    area: Option<(Bounds<Pixels>, Option<Scroll>)>,
+    /// Where the newly focused control was drawn, and its area as seen and its scroll API.
+    pending: Option<(Bounds<Pixels>, Option<SeenArea>)>,
 }
 
 // shortcut: one small entry per window ever opened stays for the process, fine for a handful of windows; prune on
@@ -266,22 +255,35 @@ fn with_focus<R>(id: WindowId, f: impl FnOnce(&mut FrameFocus) -> R) -> R {
     })
 }
 
-fn live_areas(id: WindowId) -> Vec<(Bounds<Pixels>, Option<Scroll>)> {
+/// This frame's areas in `id`: where each is on screen, the part not covered by what floats over its edges, and its
+/// scroll API.
+fn live_areas(id: WindowId) -> Vec<(Bounds<Pixels>, Bounds<Pixels>, Option<Scroll>)> {
     AREAS.with_borrow(|areas| {
         areas
             .iter()
-            .filter(|(w, _, _)| *w == id)
-            .filter_map(|(_, a, s)| Some((a.upgrade()?.get()?, s.as_ref().and_then(Weak::upgrade))))
+            .filter(|(w, ..)| *w == id)
+            .filter_map(|(_, a, s, (top, bottom))| {
+                let shown = a.upgrade()?.get()?;
+                let seen = Bounds::from_corners(
+                    point(shown.left(), shown.top() + *top),
+                    point(
+                        shown.right(),
+                        (shown.bottom() - *bottom).max(shown.top() + *top),
+                    ),
+                );
+                Some((shown, seen, s.as_ref().and_then(Weak::upgrade)))
+            })
             .collect()
     })
 }
 
+/// The area holding `target` (picked by where it is on screen), as the part a reader sees and its scroll API.
 fn area_holding(
     target: Seen,
-    areas: &[(Bounds<Pixels>, Option<Scroll>)],
-) -> Option<(Bounds<Pixels>, Option<Scroll>)> {
-    let rects: Vec<_> = areas.iter().map(|(b, _)| *b).collect();
-    area_ix(target, &rects).map(|ix| areas[ix].clone())
+    areas: &[(Bounds<Pixels>, Bounds<Pixels>, Option<Scroll>)],
+) -> Option<SeenArea> {
+    let rects: Vec<_> = areas.iter().map(|(b, ..)| *b).collect();
+    area_ix(target, &rects).map(|ix| (areas[ix].1, areas[ix].2.clone()))
 }
 
 /// Scrolls an area by `dy`: through its own API when it has one, else with a wheel event at `at`.

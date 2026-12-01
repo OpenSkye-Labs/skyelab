@@ -3,6 +3,7 @@
 
 use super::super::preview::{ClosePreview, OpenInEditor, PreviewPanel, ToggleFileTree};
 use super::{Activate, CONTEXT, FileTreePanel, ROW, SelectNext, SelectPrev};
+use crate::ui::A11yScrollArea as _;
 use crate::ui::{self, ActiveTheme as _, TestSupportExt as _, v_flex};
 use gpui::{
     AppContext as _, Context, DragMoveEvent, Focusable as _, IntoElement, Pixels, Render, Window,
@@ -245,6 +246,7 @@ impl Render for FileTreePanel {
         };
         let body = v_flex()
             .id("file-tree")
+            .a11y_uniform_list_area()
             .test_support()
             .role(gpui::accesskit::Role::Tree)
             .aria_label("Files")
