@@ -12,6 +12,12 @@ All notable changes to SkyeLab are listed here. The format follows
   unless you say yes; change it in **Settings → Privacy**. What is sent and never sent:
   [docs/user-guide-privacy.md](docs/user-guide-privacy.md).
 
+### Fixed
+
+- Thread details shows the folder's current branch as soon as the agent switches branches (#172).
+- Narrow tabs cut their titles in the middle, so "Side chat" and "Side chat 2" stay distinct; hover shows the
+  whole title (#174).
+
 ## [0.1.7]
 
 ### Added
