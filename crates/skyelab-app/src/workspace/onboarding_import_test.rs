@@ -1,6 +1,6 @@
-//! Acceptance: Import projects reads only the added accounts' own history. A folder is ticked only when it is a git
-//! repo with at least 3 sessions, the newest within 30 days; one in two histories defaults to the account with more
-//! sessions; a folder already bound keeps its account; Import binds each pick to its shown account and adds it.
+//! Acceptance: Import projects reads only the added accounts' own history. Nothing is ticked by itself; one in
+//! two histories defaults to the account with more sessions; a folder already bound keeps its account; Import binds
+//! each ticked folder to its shown account and adds it.
 
 use super::onboarding::Step;
 use super::onboarding_test::{Rig, rig};
@@ -30,12 +30,12 @@ fn repo(path: &Path) {
 fn row(rig: &Rig, path: &Path, cx: &mut VisualTestContext) -> (bool, String, bool) {
     rig.setup.read_with(cx, |o, _| {
         let r = o.import.rows.iter().find(|r| r.cand.path == path).expect("listed");
-        (r.checked, r.account.clone(), r.locked)
+        (r.checked, r.account.clone().unwrap_or_default(), r.locked)
     })
 }
 
 #[gpui::test]
-fn import_ticks_recent_repos_and_binds_each_to_its_shown_account(cx: &mut TestAppContext) {
+fn import_binds_each_ticked_folder_to_its_shown_account(cx: &mut TestAppContext) {
     let (rig, cx) = rig(cx);
     let h = rig.home.clone();
     let p = |name: &str| -> PathBuf { h.join("work").join(name) };
@@ -69,13 +69,13 @@ fn import_ticks_recent_repos_and_binds_each_to_its_shown_account(cx: &mut TestAp
     let setup = rig.setup.clone();
     wait_until(cx, "the scan", |cx| setup.read_with(cx, |o, _| !o.import.rows.is_empty() && !o.import.scanning));
 
-    assert_eq!(row(&rig, &p("recent"), cx), (true, "claude".into(), false));
+    assert_eq!(row(&rig, &p("recent"), cx), (false, "claude".into(), false));
     for name in ["plain", "few", "old"] {
-        assert!(!row(&rig, &p(name), cx).0, "{name} misses one rule: not ticked");
+        assert!(!row(&rig, &p(name), cx).0, "{name}: not ticked");
     }
-    // 1 + 4 sessions: ticked, on the account with 4.
-    assert_eq!(row(&rig, &p("shared"), cx), (true, "claude-work".into(), false));
-    assert_eq!(row(&rig, &p("bound/inner"), cx), (true, "claude-work".into(), true));
+    // 1 + 4 sessions: on the account with 4.
+    assert_eq!(row(&rig, &p("shared"), cx), (false, "claude-work".into(), false));
+    assert_eq!(row(&rig, &p("bound/inner"), cx), (false, "claude-work".into(), true));
     let listed = rig.setup.read_with(cx, |o, _| o.import.rows.iter().any(|r| r.cand.path == p("theirs")));
     assert!(!listed, "a found-but-not-added dir's history is never read");
 
@@ -83,6 +83,9 @@ fn import_ticks_recent_repos_and_binds_each_to_its_shown_account(cx: &mut TestAp
         o.set_row_account(&p("bound/inner"), "claude", cx);
         o.toggle_row(&p("plain"), cx);
         o.toggle_row(&p("plain"), cx);
+        for name in ["recent", "shared", "bound/inner"] {
+            o.toggle_row(&p(name), cx);
+        }
     });
     assert_eq!(row(&rig, &p("bound/inner"), cx).1, "claude-work", "a bound folder keeps its account");
     let at = cx.debug_bounds("onboarding-next").expect("Import button").center();

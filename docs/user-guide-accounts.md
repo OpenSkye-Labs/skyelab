@@ -41,9 +41,10 @@ launch), they appear without moving.
 4. **Import projects** lists the folders the added accounts' agents worked in, read from each account's own history
    (`projects/` for Claude, `sessions/` for Codex; a folder another account's history names is never read through a
    link). Folders that are already projects or no longer exist are left out. They are grouped by repository (the
-   origin URL), plain folders last. A git repo with at least 3 sessions, the newest within 30 days, is ticked for you.
+   origin URL), plain folders last. Nothing is ticked for you: tick each folder you want.
    Each row shows the account it will be bound to: the one whose history has the most sessions there. Click it to
-   pick another. A folder that already runs on an account (its own or a parent's binding) shows that account with a
+   pick another; a pick ticks the row. A temp folder, your home folder (or one above it), a volume root, or a folder
+   that holds another listed folder gets no account until you pick one. A folder that already runs on an account (its own or a parent's binding) shows that account with a
    lock. **Import N projects** binds each ticked folder to its shown account and adds it; nothing is bound before.
 5. **Done** lists the keys to start with.
 
