@@ -511,13 +511,11 @@ impl Workspace {
         Some(
             super::status_bar::status_item(
                 "status-env",
+                &format!("Remote: {text}"),
                 format!("Remote: {text}"),
-                format!("Remote: {text}"),
+                format!("Remote: {text}. You are driving another machine. Click to switch."),
                 dot,
             )
-            .tooltip(format!(
-                "Remote: {text}. You are driving another machine. Click to switch."
-            ))
             .on_click(|e, window, cx| {
                 crate::workspace::dispatch(Box::new(ShowEnvironments::at(e.position())), window, cx)
             }),

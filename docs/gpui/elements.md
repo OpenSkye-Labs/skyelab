@@ -184,7 +184,8 @@ See [selection.md](selection.md).
 - **`ui::Button` never shrinks by default** (it sets `flex_shrink_0`). One with text of unknown length (the status
   bar's Remote status, #163) needs `.flex_shrink(1.).min_w_0()` from the caller, a `min_w_0` cut label inside, and
   every wrapper up to the row free to shrink: one `flex_shrink_0` wrapper pushes it past the window. Put the whole text
-  in its tooltip and accessible name.
+  in its tooltip and accessible name. Join a cut label's lines first (an error's `\n`): `text_ellipsis` cuts only a
+  line that is too wide, so a short first line shows with the rest clipped below it and no "…".
 - **Text the user approves must wrap, never clip.** `whitespace_nowrap()` inside an `overflow_hidden()` or
   y-only-scroll box cuts a long line at the edge with no sign, so a permission card could show `# config` while the
   line goes on to `; curl … | sh`. Approval diffs use `diff_view::line_row(.., wrap: true, ..)` (rows `min_h`, not

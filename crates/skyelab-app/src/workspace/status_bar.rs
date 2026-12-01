@@ -34,13 +34,14 @@ impl Workspace {
         );
         let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
         let theme = cx.theme();
+        // The chip cuts a long account name, so the tooltip carries it whole.
         let account = Button::new("status-account")
             .ghost()
             .xsmall()
+            .tooltip(format!("{account_a11y}. Accounts and folder bindings"))
             .accessibility_label(account_a11y)
             .accessibility_description("Opens accounts and folder bindings")
             .accessibility_id("status-account")
-            .tooltip("Accounts and folder bindings")
             .child(badge.chip())
             .on_click(|_, window, cx| {
                 crate::workspace::dispatch(Box::new(OpenSettings), window, cx)
@@ -82,6 +83,12 @@ impl Workspace {
                                         .min_w_0()
                                         .truncate()
                                         .text_color(theme.muted_foreground)
+                                        .tooltip({
+                                            let folder = folder.clone();
+                                            move |window, cx| {
+                                                ui::Tooltip::new(folder.clone()).build(window, cx)
+                                            }
+                                        })
                                         .child(folder)
                                         .test_support(),
                                 )
@@ -93,7 +100,6 @@ impl Workspace {
                                     .role(gpui::accesskit::Role::Alert)
                                     .aria_label(msg.clone())
                                     .min_w_0()
-                                    .truncate()
                                     .text_color(crate::ui::ink(theme, theme.danger))
                                     .tooltip({
                                         let msg = SharedString::from(msg.clone());
@@ -101,7 +107,14 @@ impl Workspace {
                                             ui::Tooltip::new(msg.clone()).build(window, cx)
                                         }
                                     })
-                                    .child(msg)
+                                    .child(
+                                        super::shown_text::label(
+                                            "store-error-text",
+                                            one_line(&msg),
+                                        )
+                                        .text_ellipsis(),
+                                    )
+                                    .test_support()
                             })),
                     )
                     .right(h_flex().children(debug))
@@ -136,11 +149,12 @@ impl Workspace {
 }
 
 /// A status bar button with a dot and `text` of any length: it shrinks and cuts the text with "…" inside the bar
-/// (#163), named `name`. The caller adds a tooltip holding the whole text, and the click.
+/// (#163). `name` and `tooltip` carry the whole text; the caller adds the click.
 pub(super) fn status_item(
     id: &'static str,
-    text: impl Into<SharedString>,
+    text: &str,
     name: String,
+    tooltip: String,
     dot: gpui::Hsla,
 ) -> Button {
     Button::new(id)
@@ -149,6 +163,7 @@ pub(super) fn status_item(
         .flex_shrink(1.)
         .min_w_0()
         .accessibility_label(name)
+        .tooltip(tooltip)
         .child(
             h_flex()
                 .min_w_0()
@@ -160,18 +175,24 @@ pub(super) fn status_item(
                         .rounded_full()
                         .bg(dot),
                 )
-                .child(super::shown_text::label(format!("{id}-text"), text).text_ellipsis()),
+                .child(
+                    super::shown_text::label(format!("{id}-text"), one_line(text)).text_ellipsis(),
+                ),
         )
+}
+
+/// `text` on one line: a line break (a TOML error's caret lines) would stack clipped lines in the bar with no "…".
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
 impl Workspace {
-    /// Forgets the labels drawn so far, so [`Self::shown_status_text`] reads only the next frame's.
     pub(crate) fn clear_shown_text() {
         super::shown_text::clear();
     }
 
-    /// The text status bar item `id` was last drawn with (its "…" included) and its width.
+    /// The newest text status bar item `id` was drawn with (its "…" included) and its width.
     pub(crate) fn shown_status_text(id: &str) -> Option<(String, gpui::Pixels)> {
         super::shown_text::shown(&format!("{id}-text"))
             .into_iter()

@@ -425,11 +425,14 @@ impl Workspace {
         };
         let full = format!("Remote: {label}");
         Some(
-            super::status_bar::status_item("status-remote", label, full.clone(), dot)
-                .tooltip(full)
-                .on_click(|_, window, cx| {
-                    crate::workspace::dispatch(Box::new(OpenRemote), window, cx)
-                }),
+            super::status_bar::status_item(
+                "status-remote",
+                &label,
+                full.clone(),
+                format!("{full}. Click for sharing and access."),
+                dot,
+            )
+            .on_click(|_, window, cx| crate::workspace::dispatch(Box::new(OpenRemote), window, cx)),
         )
     }
 }
