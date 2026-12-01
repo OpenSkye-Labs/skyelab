@@ -74,7 +74,7 @@ A slim rail on the far left of the window switches what the window shows: **Home
 sidebar and the last thread you had open), **Bots** (coming soon), **Pull requests**, **Issues** and **Scheduled
 tasks** at the top, and **Usage** and **Settings** at the bottom. Scheduled tasks, Usage and Settings open the Settings
 window; clicking the highlighted one again closes it. Usage shows a yellow dot when an account is at 75%
-of a usage window and a red one at 90% or when it is limited; its tooltip says which. The sidebar's bottom row keeps **Refresh**, which reloads
+of a usage window and a red one at 90% or when it is limited; its tooltip says which. The sidebar's bottom row keeps **Refresh threads**, which reloads
 the thread list.
 
 The center shows one page at a time: a thread, a new thread, Settings, or nothing open yet. Clicking a thread in the
@@ -200,7 +200,7 @@ The thread details card then has:
 - **Changes** opens a diff of everything the agent changed in the worktree, committed or not; **Commit** counts
   only the files not committed yet, and says **Nothing to commit** when there are none (**Loading…** until the first read lands). It follows the folder live:
   an edit made in your editor or a terminal, a commit or a branch switch shows up within a second, as do the
-  composer's change count and branch (see [live updates](user-guide-git.md#live-updates)). **Refresh** reloads it
+  composer's change count and branch (see [live updates](user-guide-git.md#live-updates)). **Refresh changes** reloads it
   by hand. New files count in the card's **Changes vs** line too.
   A file with more than 5,000 diff lines, or the files after the first 50,000 lines in all, show one
   "Diff too large" row with the line count instead: open those in a terminal or your editor.

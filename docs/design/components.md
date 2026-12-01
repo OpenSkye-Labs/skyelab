@@ -125,7 +125,8 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
 - **`Scrollbar`** and **`ScrollBounce`** (`ui/scrollbar.rs`, `ui/scroll_bounce.rs`): the overlay bar over a list, text
   area or diff, and the macOS stretch past a list's ends. See docs/gpui/kit.md.
 - **`StatusBar`** (`ui/status_bar.rs`): `.left(..)`, `.right(..)` and children for the center, in the theme's
-  `status_bar` colors. The workspace's bottom bar.
+  `status_bar` colors. The workspace's bottom bar. `.left_floor(px)` makes the left side give way first, so right
+  items that never shrink stay inside a narrow bar.
 
 ## Restyling
 
