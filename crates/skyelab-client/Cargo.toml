@@ -35,6 +35,8 @@ skyelab-daemon = { workspace = true, features = ["test-support"] }
 skyelab-store.workspace = true
 skyelab-tailnet.workspace = true
 tempfile.workspace = true
+# Paused time for the ping timer's tests.
+tokio = { workspace = true, features = ["test-util"] }
 tungstenite.workspace = true
 
 [lints]
