@@ -30,11 +30,17 @@ mod blink_test;
 #[path = "side_chat_close_test.rs"]
 mod close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_copy_test.rs"]
+mod copy_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_find_test.rs"]
 mod find_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_fit_test.rs"]
 mod fit_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_follow_test.rs"]
+mod follow_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_new_test.rs"]
 mod new_test;
@@ -47,6 +53,12 @@ mod stream_redraw_test;
 #[cfg(test)]
 #[path = "side_chat_test.rs"]
 mod tests;
+
+#[path = "side_chat_copy.rs"]
+mod copy;
+#[path = "side_chat_follow.rs"]
+mod follow;
+use copy::BRING_BACK;
 
 actions!(skyelab, [NewSideChat]);
 
@@ -187,9 +199,11 @@ impl ThreadView {
 pub struct SideChatPanel {
     pub(super) id: i64,
     /// The parent thread's row.
-    parent_id: i64,
+    pub(super) parent_id: i64,
     pub(super) parent: WeakEntity<ThreadView>,
     pub(super) view: Entity<ThreadView>,
+    /// Out of the dock while another thread shows (`side_chat_follow`); whether it was the tab shown then.
+    pub(super) away: Option<bool>,
     /// The workspace's handler for what the chat asks of it (a file link opens the Preview tab).
     _events: Subscription,
 }
@@ -264,11 +278,8 @@ impl Render for SideChatPanel {
                     .xsmall()
                     .label("Bring back")
                     .disabled(!answered)
-                    .tooltip(if answered {
-                        "Adds the last answer to the main thread's next message."
-                    } else {
-                        "Available after the first answer."
-                    })
+                    .tooltip(BRING_BACK)
+                    .accessibility_description(BRING_BACK)
                     .on_click(cx.listener(|this, _, _, cx| this.bring_back(cx))),
             );
         v_flex()
@@ -328,12 +339,12 @@ impl Workspace {
                         (Some(q), Some(panel)) => {
                             ws.ask_when_ready(&panel.read(cx).view.clone(), q, window, cx)
                         }
-                        // Opened empty: what you type next is for it.
-                        (None, Some(panel)) => {
+                        // Opened empty: what you type next is for it, once it shows.
+                        (None, Some(panel)) if panel.read(cx).away.is_none() => {
                             let view = panel.read(cx).view.clone();
                             view.update(cx, |v, cx| v.focus_prompt(window, cx));
                         }
-                        (_, None) => {}
+                        _ => {}
                     }
                 }
                 (Ok(_), None) => {}
@@ -408,15 +419,25 @@ impl Workspace {
                     parent_id,
                     parent: parent.downgrade(),
                     view,
+                    away: None,
                     _events: events,
                 });
                 self.side_chats.push(panel.clone());
                 panel
             }
         };
+        // Made after its thread was left (the store write is async): it waits, and shows with its thread.
+        let shown = self
+            .current_thread()
+            .and_then(|v| v.read(cx).thread.as_ref().map(|t| t.id));
+        if shown != Some(panel.read(cx).parent_id) {
+            panel.update(cx, |p, _| p.away = Some(true));
+            return Some(panel);
+        }
         // A closed pane left the dock but stays here, so it goes back in.
         let id = panel.entity_id().into();
         if self.dock.read(cx).panel(id).is_none() {
+            panel.update(cx, |p, _| p.away = None);
             self.add_right_panel(panel.clone(), window, cx);
         }
         self.show_right_panel(id, window, cx);

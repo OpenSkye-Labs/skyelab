@@ -1,6 +1,6 @@
 //! #104: at the default sidebar width a row's meta line still tells threads apart. Two branches that share a prefix
 //! (`feature/alpha-one`, `feature/alpha-two`) show the end of the part after the last `/`, and the project keeps a
-//! readable start: the two share the line evenly (T3's row layout), while the account chip keeps its room (#69).
+//! readable start: the account chip gives way first, then the branch, then the project (round 7).
 
 use super::changes_names_fit_test::shown_fitting;
 use super::manage_harness::rig;
@@ -73,10 +73,10 @@ fn width(cx: &mut gpui::VisualTestContext, key: String) -> gpui::Pixels {
         .width
 }
 
-/// #104 (T3's row layout): on a crowded line the project and the branch share the room evenly, so neither is cut to
-/// a stub while the other keeps more than half.
+/// #104, round 7: on a crowded line the project keeps more of its name than the branch (two projects that share a
+/// start were cut to the same stub), and the branch still keeps a readable end.
 #[gpui::test]
-fn a_crowded_line_splits_evenly_between_project_and_branch(cx: &mut TestAppContext) {
+fn a_crowded_line_keeps_the_project_before_the_branch(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
     let one = r.thread("one", cx);
     let two = r.thread("two", cx);
@@ -90,11 +90,12 @@ fn a_crowded_line_splits_evenly_between_project_and_branch(cx: &mut TestAppConte
         cx,
     );
     let project = width(cx, format!("row-project:thread-{one}"));
-    // The branch's icon is its own: only the names split the line.
     let branch = width(cx, format!("row-branch:thread-{one}"));
+    assert!(project > branch, "PROJECT_FIRST: project {project:?}, branch {branch:?}");
+    let shown = shown_fitting(cx, &format!("row-branch:thread-{one}"));
     assert!(
-        (project - branch).abs() <= gpui::px(2.),
-        "UNEVEN: project {project:?}, branch {branch:?}"
+        shown.ends_with("-row") && shown.trim_start_matches('…').chars().count() >= 5,
+        "BRANCH_STUB: {shown:?}"
     );
     assert!(
         shown_fitting(cx, &format!("row-project:thread-{one}")).ends_with('…'),

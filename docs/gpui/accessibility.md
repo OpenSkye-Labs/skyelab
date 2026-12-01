@@ -110,3 +110,11 @@ SKYELAB_VERIFY_THEME=dark \
 - **Static audit (`ui::a11y_audit_test`):** scans `crates/skyelab-app/src/` and `crates/skyelab-browser/src/` to catch any custom `.on_click(...)` or left `.on_mouse_down(...)` outside known accessible primitives (unless it is a pure `cx.stop_propagation()` bubble guard or a press that only focuses a region) that omits `.role(...)` or `.aria_label(...)` / `.accessibility_label(...)`, and any `ui::row(...)` / `row_surface(...)` call missing `.aria_label(...)`. It skips only `#[cfg(test)]` items, and a primitive or role inside `.child(...)` doesn't count for the parent. In `skyelab-app` it also asks every `.overflow_*_scroll()` for `.a11y_scroll_area()`. A `.role(...)` written after `.on_click(...)` is not seen: put role and name first.
   A receiver built by a file-local helper passes when that helper's definition builds a primitive: a `fn`, a `let button = |..| Button::new(..)` closure, a `let seg = SegmentedControl::new(..)` local or a `note: Toast` parameter. A name the file doesn't define passes when every crate `fn` of that name builds one. A helper shared under a common name (`thread_details_card.rs`'s `row`) is listed in `IMPORTED_HELPERS`.
   When it flags a call that really is accessible, teach the audit (and add a probe), never rename code to dodge it. To probe it, drop a throwaway `.rs` file under `src/` with a bare `div().id(..).on_click(..)`: the audit reads files from disk, so the file needn't compile or be in the module tree. Delete it afterwards.
+
+- **A disabled custom row**: wrap it in `ui::a11y_disabled(row, true)` and call `.test_support()` on the wrapper, after
+  it: called on the row inside, the snapshot is recorded before the disabled mark and reads `disabled() == None`
+  (`thread_details_git.rs`, the signed-out Push row). Give it `.aria_description(why)` so a screen reader hears the
+  reason, and a click that does nothing.
+- **The static audit (`a11y_audit_test`) reads a local helper's own statement** for a primitive: a closure whose body
+  calls another closure that holds `Button::new` (`let gh_button = |..| { let b = button(..); .. }`) fails it. Build
+  the helper on `Button::new` directly.

@@ -10,7 +10,7 @@ use skyelab_core::outside_clients::Kind;
 use std::time::{Duration, Instant};
 
 /// Runs the CLI with `args`; (exit code, stdout, stderr).
-fn run(o: &Outside, cx: &mut VisualTestContext, args: &[&str]) -> (i32, String, String) {
+pub(super) fn run(o: &Outside, cx: &mut VisualTestContext, args: &[&str]) -> (i32, String, String) {
     let dirs = cli::Dirs {
         data: o.data.clone(),
         settings: o.settings.clone(),

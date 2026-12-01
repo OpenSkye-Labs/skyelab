@@ -12,6 +12,9 @@ use skyelab_core::snooze;
 pub(in crate::workspace) struct SnoozeMenu {
     pub open: Option<(i64, gpui::Point<gpui::Pixels>, Entity<crate::ui::PopupMenu>)>,
     pub sidebar: gpui::WeakEntity<Sidebar>,
+    /// The row under the pointer: its Snooze and Settle take the status's place in the layout (#104). Kept here, not
+    /// as a `group_hover` style: GPUI applies hover styles only at paint, after layout.
+    pub hovered: Option<i64>,
 }
 
 impl SnoozeMenu {
@@ -19,6 +22,7 @@ impl SnoozeMenu {
         Self {
             open: None,
             sidebar: cx.entity().downgrade(),
+            hovered: None,
         }
     }
 

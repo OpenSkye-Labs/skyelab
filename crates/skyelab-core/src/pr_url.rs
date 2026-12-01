@@ -1,4 +1,7 @@
-//! Which pasted links "Link pull request…" stores on a thread.
+//! Which pasted links "Link pull request…" stores on a thread, and what GitHub actions say without a login.
+
+/// What every GitHub action says when the folder's account has no GitHub login: never its id or a path.
+pub const GITHUB_SIGNED_OUT: &str = "This folder's account isn't signed in to GitHub.";
 
 /// A GitHub pull request link as `https://github.com/<owner>/<repo>/pull/<n>`, or `None` for anything else. A
 /// trailing tab (`/files`), query or fragment is dropped; no credentials, port, other host or whitespace is accepted.

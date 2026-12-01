@@ -1,5 +1,5 @@
-//! #124, review: the approval prompt opens in the hub window; it replaces the Connect dialog in whichever window shows
-//! it, never an unrelated dialog in the hub, and only for the client that dialog just made.
+//! #124: the Connect dialog that made a client asks about it itself, in whichever window shows it: no approval prompt
+//! stacks in the hub, an unrelated hub dialog stays, and another client's call leaves the Connect dialog alone.
 
 use super::outside_harness::open;
 use super::outside_ui::open_connect;
@@ -36,7 +36,7 @@ fn settle(cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn the_prompt_replaces_the_connect_dialog_in_its_own_window(cx: &mut gpui::TestAppContext) {
+fn the_connect_dialog_asks_in_its_own_window(cx: &mut gpui::TestAppContext) {
     let (o, cx) = open("fake-claude.sh", cx);
     let hub = cx.update(|window, _| window.window_handle());
     cx.dispatch_action(NewWindow);
@@ -69,7 +69,11 @@ fn the_prompt_replaces_the_connect_dialog_in_its_own_window(cx: &mut gpui::TestA
         hub_dialogs.iter().any(|d| d == "Rename project"),
         "UNRELATED_CLOSED: {hub_dialogs:?}"
     );
-    assert!(dialogs_in(other, cx).is_empty(), "CONNECT_LEFT_OPEN: {:?}", dialogs_in(other, cx));
+    assert!(
+        !hub_dialogs.iter().any(|d| d.starts_with("Allow")),
+        "PROMPT_STACKED: {hub_dialogs:?}"
+    );
+    assert_eq!(dialogs_in(other, cx), ["Use SkyeLab in another app"], "CONNECT_CLOSED");
 }
 
 #[gpui::test]

@@ -43,8 +43,9 @@ launch), they appear without moving.
    link). Folders that are already projects or no longer exist are left out. They are grouped by repository (the
    origin URL), plain folders last. Nothing is ticked for you: tick each folder you want.
    Each row shows the account it will be bound to: the one whose history has the most sessions there. Click it to
-   pick another; a pick ticks the row. A temp folder, your home folder (or one above it), a volume root, or a folder
-   that holds another listed folder gets no account until you pick one. A folder that already runs on an account (its own or a parent's binding) shows that account with a
+   pick another; a pick ticks the row. A temp folder, `/opt`, `/srv`, your home folder (or one above it), another user's
+   home, a volume or mount root, or a folder that holds another listed folder or a bound one gets no account until you
+   pick one. A folder that already runs on an account (its own or a parent's binding) shows that account with a
    lock. **Import N projects** binds each ticked folder to its shown account and adds it; nothing is bound before.
 5. **Done** lists the keys to start with.
 

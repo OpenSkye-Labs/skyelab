@@ -67,7 +67,7 @@ fn push_and_pr_refuse_without_a_github_identity(cx: &mut TestAppContext) {
     changes.update_in(cx, |c, window, cx| c.push(window, cx));
     wait_until(cx, "push refused", |cx| error(&changes, cx).is_some());
     let e = error(&changes, cx).expect("error");
-    assert!(e.contains("no GitHub login"), "{e}");
+    assert!(e.contains("isn't signed in to GitHub"), "{e}");
 
     set_input(
         &changes.read_with(cx, |c, _| c.pr_title.clone()),
@@ -77,7 +77,7 @@ fn push_and_pr_refuse_without_a_github_identity(cx: &mut TestAppContext) {
     changes.update_in(cx, |c, window, cx| c.open_pr(window, cx));
     cx.run_until_parked();
     let e = error(&changes, cx).expect("error");
-    assert!(e.contains("no GitHub login"), "{e}");
+    assert!(e.contains("isn't signed in to GitHub"), "{e}");
     thread.read_with(cx, |t, _| {
         assert_eq!(t.thread.as_ref().and_then(|t| t.pr_url.clone()), None)
     });
@@ -88,6 +88,8 @@ fn commit_then_open_pr_stores_the_link_on_the_thread(cx: &mut TestAppContext) {
     let mut f = fixture();
     let gh_dir = f.project.parent().expect("parent").join("gh-acme");
     std::fs::create_dir_all(&gh_dir).expect("mkdir");
+    // Signed in as gh leaves it: the Changes tab reads `hosts.yml` for the login.
+    std::fs::write(gh_dir.join("hosts.yml"), "github.com:\n").expect("hosts");
     f.config.accounts[0].gh_config_dir = Some(gh_dir.clone());
     let (thread, changes, cx) = thread_and_changes(&f, cx);
     for (k, v) in [

@@ -91,9 +91,10 @@ to a default account: no pick, no thread. Remove the project or its binding like
 - **The strip under the composer** shows this machine's name, the account, **Local checkout** or **Worktree** (before
   the first send it opens a menu: **Local checkout** runs in the project folder, **New worktree** in a new git worktree
   on its own branch), how many files changed (click it to open Changes, refreshed after each turn) and the current
-  branch (before the first send, click it to switch or create a branch in the thread details card's branch list) (cut at its start when there's no room, so the end of the name shows;
-  hover it for the whole name). Where it's too narrow for one line (a side chat in the tools panel), the git
-  state moves to a second line.
+  branch (before the first send, click it to switch or create a branch in a list that opens on the chip) (cut at its
+  start when there's no room, so the end of the name shows; hover it for the whole name). The strip stays on one line:
+  when it's narrow, the machine name and the checkout shorten first, and the branch last. A side chat's strip leaves out
+  the changes and the branch, which are its thread's and show in the thread's own strip.
 
 The thread header is a breadcrumb (the project's name as the sidebar shows it / parent thread / title; hover it for
 the folder's path) with the provider (**Claude** or **Codex**) and

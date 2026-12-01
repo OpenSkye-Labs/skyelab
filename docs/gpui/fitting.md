@@ -47,6 +47,22 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   `flex_1().min_w(px(160.))` text group (the min is what decides the wrap; `flex_1`'s zero basis alone never wraps).
 - **A meta line that can't fit moves its last item to a second line**: `flex_wrap()` with `gap_x_*`, and the item
   keeps `min_w_0().truncate()` as the last resort. Its hypothetical width is its content, so it wraps before it truncates.
+- **A one-row strip of chips (the composer footer, #142) gives each item its own floor**, directly in the row: two
+  nested groups each `min_w_0` let one collapse to 0 under the other, and a group without `min_w_0` takes the
+  min-content of its no-wrap text (the full name) as its floor. An item that must keep a letter or two gets `min_w(..)`.
+- **Shrink weights never make an item "last to give way"**: shrinking is proportional to weight × basis, so the item
+  you protect still loses a few px (a branch lost its first two letters), and a weight under 1 is worse: when the
+  unfrozen items' weights sum below 1, CSS (taffy) removes only that fraction of the overflow, so the row spills. Give
+  the least important slot a zero basis instead (`flex_basis(px(0.)).flex_grow(1.)`, the footer's checkout): it takes
+  only the room left over, so nothing else shrinks while there is room. Give that slot a small floor (`min_w`) and cap any
+  item whose text comes from outside (the machine's Computer Name, 160 px like the account chip): CI's long runner
+  name took the whole row and left the checkout 0 px wide, which a short local name never shows. Check such rows
+  with `SKYELAB_VERIFY_MACHINE=<a long name>`.
+- **A kit `Button` ellipsizes its label only when it can shrink**: give it `.min_w_0()`, and every wrapper between it
+  and the row too (the kit popover's trigger host has it). Without that, a menu or popover chip in a shrinking row is
+  clipped under its neighbour instead of cut.
+- **Size a narrow-layout test from a real window**: at 1,000 px with the sidebar and tools panel open the thread's
+  composer footer is only 88 px wide, which proves nothing. Use the live check's window (1,400 × 900).
 - **Tiles that should span a fixed-width card**: `div().grid().grid_cols(n)` spreads them evenly; `flex_wrap` leaves a
   ragged gap on the right.
 

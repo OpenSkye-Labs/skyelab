@@ -5,6 +5,7 @@
 //! theme.
 
 mod a11y_disabled;
+pub use a11y_disabled::a11y_disabled;
 mod a11y_hidden;
 mod a11y_scroll;
 pub use a11y_scroll::A11yScrollArea;
@@ -107,8 +108,8 @@ pub use button::{Button, Variant, icon_button};
 pub use choice::{SegmentedControl, Tabs};
 pub use command_row::CommandRow;
 pub use components::{
-    AccountBadge, EmptyState, KeyHint, Monogram, Pill, SectionHeader, StatusDot, group, group_row,
-    header, mono, page_title, row, row_surface, section_title, subsection_title,
+    AccountBadge, EmptyState, KeyHint, Monogram, Pill, SectionHeader, StatusDot, body_text, group,
+    group_row, header, mono, page_title, row, row_surface, section_title, subsection_title,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use dialog::top_dialog_entrance;
@@ -130,7 +131,7 @@ pub use code_editor::CodeEditor;
 pub use context_menu::{ContextMenu, ContextMenuExt};
 pub use kbd::{Kbd, keys};
 pub use menu::{PopupMenu, PopupMenuItem};
-pub use popover::{HoverCard, Popover};
+pub use popover::{Close as ClosePopover, HoverCard, Popover};
 pub use scroll_bounce::ScrollBounce;
 pub use scrollbar::{Scrollbar, ScrollbarHandle};
 #[cfg(test)]

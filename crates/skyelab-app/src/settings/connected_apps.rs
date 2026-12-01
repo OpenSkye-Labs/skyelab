@@ -73,7 +73,15 @@ impl Settings {
                     &format!("{status} · {}", c.id),
                     cx,
                 ))
-                .child(ui::Pill::new(badge).color(color))
+                // Its own node: agent-desktop and VoiceOver read the state, not only Revoke (#124).
+                .child(
+                    div()
+                        .id(SharedString::from(format!("outside-app-state-{}", c.id)))
+                        .test_support()
+                        .role(gpui::accesskit::Role::Label)
+                        .aria_label(badge)
+                        .child(ui::Pill::new(badge).color(color)),
+                )
                 .when(!c.approved, |r| {
                     r.child(
                         act(

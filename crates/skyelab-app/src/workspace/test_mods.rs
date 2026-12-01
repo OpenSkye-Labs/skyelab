@@ -61,7 +61,25 @@ mod codex_thread_test;
 #[cfg(all(test, unix))]
 mod commit_hook_env_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
+mod git_menu_signin_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_signin_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod changes_signin_stale_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_switch_race_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_meter_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod gh_login_text_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
 mod branch_picker_turn_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod branch_picker_anchor_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod branch_picker_enter_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod footer_one_row_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod changes_default_ticks_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -536,6 +554,14 @@ mod connect_dialog_test;
 #[cfg(all(test, unix))]
 mod connect_flow_test;
 #[cfg(all(test, unix))]
+mod connect_status_test;
+#[cfg(all(test, unix))]
+mod connect_arm_test;
+#[cfg(test)]
+mod tool_search_reveal_test;
+#[cfg(all(test, unix))]
+mod connected_apps_redraw_test;
+#[cfg(all(test, unix))]
 mod connect_other_window_test;
 #[cfg(test)]
 mod lineage_child_title_test;
@@ -545,6 +571,10 @@ mod lineage_labels_test;
 mod details_tick_test;
 #[cfg(test)]
 mod skyelab_tool_rows_test;
+#[cfg(test)]
+mod tool_search_row_test;
+#[cfg(test)]
+mod child_waiting_row_test;
 #[cfg(test)]
 mod skyelab_tool_link_test;
 #[cfg(test)]
@@ -583,6 +613,8 @@ mod side_chat_footer_wrap_test;
 mod changes_folder_fit_test;
 #[cfg(all(test, unix))] // the rig runs the fake agent, a shell script
 mod sidebar_names_fit_test;
+#[cfg(all(test, unix))] // the rig runs the fake agent, a shell script
+mod sidebar_meta_test;
 #[cfg(test)]
 mod tab_title_a11y_test;
 #[cfg(test)]

@@ -302,19 +302,16 @@ impl Render for ThreadView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .pb(super::floating_stack::height(&self.details.stack_heights, wid))
+                .pb(super::floating_stack::height(
+                    &self.details.stack_heights,
+                    wid,
+                ))
                 .pl(super::chat_lane::PAD + lane.start)
                 .pr(super::chat_lane::PAD + lane.end)
-                .child(
-                    ui::EmptyState::new(match &self.thread {
-                        None => format!("New thread in {project}"),
-                        Some(_) => "Nothing here yet".to_string(),
-                    })
-                        .hint(
-                            "Write a prompt below. The agent runs in this folder under its bound account.",
-                        )
-                        .page(),
-                )
+                .child({
+                    let (title, hint) = self.empty_copy(project);
+                    ui::EmptyState::new(title).hint(hint).page()
+                })
                 .into_any_element()
         } else {
             timeline

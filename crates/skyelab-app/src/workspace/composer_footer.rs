@@ -8,9 +8,7 @@ use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
-use gpui::{AnyElement, Context, SharedString, actions, div, prelude::*, px};
-
-actions!(skyelab, [PickBranch]);
+use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 
 /// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector).
 pub(in crate::workspace) fn machine_chip(
@@ -123,7 +121,8 @@ impl ThreadView {
     pub(in crate::workspace) fn render_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         // Before the first send only: once sent the thread is starting, and its row lands later (async), so the
         // footer must not keep these until then (it would change size under the timeline mid-click).
-        let picks = self.thread.is_none() && !self.starting && !self.is_side_chat();
+        let side = self.is_side_chat();
+        let picks = self.thread.is_none() && !self.starting && !side;
         let checkout_menu = picks.then(|| self.render_checkout_menu(cx));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
@@ -180,47 +179,49 @@ impl ThreadView {
             .debug_selector(|| "composer-footer".into())
             .w_full()
             .min_w_0()
-            // Too narrow for every chip (a side chat in the tools panel): the last ones move to a second line
-            // instead of running past the window (#69).
-            .flex_wrap()
             .min_h(px(28.))
             .px_2()
             .pt_1()
             .gap_x_2()
             .text_size(ui::META)
             .text_color(fg)
-            // Where it runs, one group that never wraps inside (its items truncate), so a divider can't end a line
-            // (#83); the git state is the other group and moves to a second line as a whole.
+            // A side chat leaves out the changes and the branch: they are its thread's, shown in that footer.
+            .children(footer.machine.clone().map(|m| {
+                // The chip keeps a letter or two of the name (#83).
+                tag(
+                    0,
+                    machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                        .debug_selector(move || format!("footer-machine-{view}"))
+                        .into_any_element(),
+                )
+                .min_w(px(60.))
+                // Capped like the account chip's name: a long Computer Name never takes the row.
+                .max_w(px(160.))
+                .flex_shrink(100.)
+            }))
+            .children(footer.machine.as_ref().map(|_| divider(0)))
+            // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
             .child(
-                h_flex()
-                    .min_w_0()
-                    .gap_x_2()
-                    .children(footer.machine.clone().map(|m| {
-                        tag(
-                            0,
-                            machine_chip(m, SkyeIcon::Monitor, theme.accent)
-                                .debug_selector(move || format!("footer-machine-{view}"))
-                                .into_any_element(),
-                        )
-                    }))
-                    .children(footer.machine.as_ref().map(|_| divider(0)))
-                    // The account gives way last: its chip caps its name (docs/gpui/fitting.md).
-                    .child(
-                        tag(1, {
-                            let badge = self.account_badge();
-                            div()
-                                .id("provider-badge")
-                                .debug_selector(move || format!("footer-account-{view}"))
-                                .test_support()
-                                .role(gpui::accesskit::Role::Label)
-                                .aria_label(format!("Account: {}", badge.name()))
-                                .child(badge)
-                                .into_any_element()
-                        })
-                        .flex_shrink_0(),
-                    )
-                    .child(divider(1))
-                    .child(tag(2, checkout).flex_shrink(100.)),
+                tag(1, {
+                    let badge = self.account_badge();
+                    div()
+                        .id("provider-badge")
+                        .debug_selector(move || format!("footer-account-{view}"))
+                        .test_support()
+                        .role(gpui::accesskit::Role::Label)
+                        .aria_label(format!("Account: {}", badge.name()))
+                        .child(badge)
+                        .into_any_element()
+                })
+                .flex_shrink_0(),
+            )
+            .child(divider(1))
+            // Only the room left over: it never makes the branch give way.
+            .child(
+                tag(2, checkout)
+                    .flex_basis(px(0.))
+                    .flex_grow(1.)
+                    .min_w(px(48.)),
             )
             .child(
                 h_flex()
@@ -243,7 +244,7 @@ impl ThreadView {
                                 crate::ui::Tooltip::new(tip.clone()).build(window, cx)
                             })
                     }))
-                    .children(footer.changes.map(|n| {
+                    .children(footer.changes.filter(|_| !side).map(|n| {
                         let shown = if n == 0 {
                             "No changes".to_owned()
                         } else {
@@ -261,7 +262,9 @@ impl ThreadView {
                             }))
                     }))
                     .children(footer.branch.clone().filter(|_| picks).map(|b| {
-                        // Before the first send the branch is picked here (#126): the details card's branch picker.
+                        // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
+                        let (open, shown) =
+                            (self.branch_picker.clone(), self.branch_picker.clone());
                         Button::new("footer-branch-pick")
                             .ghost()
                             .xsmall()
@@ -271,12 +274,17 @@ impl ThreadView {
                             .accessibility_label(format!("Branch: {b}"))
                             .tooltip("Switch or create a branch")
                             .disabled(self.read_only)
-                            .on_click(|_, window, cx| {
-                                crate::workspace::dispatch(Box::new(PickBranch), window, cx)
+                            .min_w_0()
+                            .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
+                            .on_open_change(move |is_open, window, cx| {
+                                open.update(cx, |p, cx| match is_open {
+                                    true => p.open_anchored(window, cx),
+                                    false => p.popover_closed(cx),
+                                })
                             })
                             .into_any_element()
                     }))
-                    .children(footer.branch.clone().filter(|_| !picks).map(|b| {
+                    .children(footer.branch.clone().filter(|_| !picks && !side).map(|b| {
                         let tip = b.clone();
                         h_flex()
                             .id("footer-branch")
@@ -333,6 +341,7 @@ impl ThreadView {
             .accessibility_label(format!("Checkout: {label}"))
             .tooltip("Where this thread runs: here, or in a new git worktree")
             .disabled(self.read_only)
+            .min_w_0()
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {
                 menu = menu.checks_right().label("Run in");
                 for (worktree, icon, label, tip) in CHOICES {
@@ -370,22 +379,5 @@ impl ThreadView {
                 menu
             })
             .into_any_element()
-    }
-}
-
-impl crate::workspace::Workspace {
-    /// The composer footer's branch (#126): the details card, open on the shown thread's branch picker.
-    pub(in crate::workspace) fn pick_branch(
-        &mut self,
-        _: &PickBranch,
-        window: &mut gpui::Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(view) = self.current_thread() else {
-            return;
-        };
-        self.set_details_open(true, cx);
-        let picker = view.read(cx).branch_picker.clone();
-        picker.update(cx, |p, cx| p.open_focused(window, cx));
     }
 }

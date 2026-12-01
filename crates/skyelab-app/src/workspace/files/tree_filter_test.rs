@@ -32,11 +32,14 @@ fn every_term_must_appear_in_the_path_ignoring_case() {
     let files: Vec<String> = ["src/main.rs", "src/lib/a.rs", "docs/Main.md", "README.md"]
         .map(String::from)
         .into();
+    let names = |hits: Vec<(String, skyelab_core::files::EntryKind)>| -> Vec<String> {
+        hits.into_iter().map(|(p, _)| p).collect()
+    };
     let (hits, cut) = tree_model::filter_paths(&files, "main", 10);
-    assert_eq!(hits, ["src/main.rs", "docs/Main.md"], "MATCH_CASE");
+    assert_eq!(names(hits), ["src/main.rs", "docs/Main.md"], "MATCH_CASE");
     assert!(!cut);
     let (hits, _) = tree_model::filter_paths(&files, "src  .rs", 10);
-    assert_eq!(hits, ["src/main.rs", "src/lib/a.rs"], "MATCH_TERMS");
+    assert_eq!(names(hits), ["src/main.rs", "src/lib/a.rs"], "MATCH_TERMS");
     let (hits, cut) = tree_model::filter_paths(&files, "s", 2);
     assert_eq!((hits.len(), cut), (2, true), "MATCH_CAP");
 }
@@ -149,36 +152,52 @@ fn too_many_matches_are_cut_and_none_says_so(cx: &mut TestAppContext) {
     );
 }
 
-/// #127: the real hits (files whose own name matches) show with their folders open; a folder matched by its own name
-/// shows closed, so its unrelated files don't bury them.
+/// #127: only rows whose own name matches show, plus the folders above them (T3's hide-non-matches). A folder that
+/// matches by name is a row of its own, closed, and lists none of its unmatched files; files whose name matches rank
+/// above folders, so a cut list keeps them.
 #[test]
-fn a_folder_that_matches_by_name_stays_closed_over_its_files() {
-    use skyelab_core::files::EntryKind::File;
+fn a_matching_folder_lists_no_unmatched_files() {
+    use skyelab_core::files::EntryKind::{Dir, File};
     let files: Vec<String> = [
-        "evals/old-check-case/case.yaml",
-        "evals/old-check-case/prompt.md",
-        "evals/other/notes.md",
-        "scripts/build.ts",
-        "scripts/check-names.ts",
+        "skills/new-test/evals/case1/case.yaml",
+        "skills/new-test/evals/case1/prompt.md",
+        "skills/new-test/evals/case2/grader.md",
+        "src/a.test.ts",
+        "src/b.ts",
         "README.md",
     ]
     .map(String::from)
     .into();
-    let terms = tree_model::terms("check");
-    let (hits, _) = tree_model::filter_paths(&files, "check", 10);
-    let mut tree =
-        tree_model::filtered(&hits.iter().map(|h| (h.clone(), File)).collect::<Vec<_>>());
-    tree.open = tree_model::filter_open(&hits, &terms);
+    let terms = tree_model::terms("test");
+    let (hits, cut) = tree_model::filter_paths(&files, "test", 10);
+    assert!(!cut);
+    assert_eq!(
+        hits,
+        [
+            ("src/a.test.ts".to_owned(), File),
+            ("skills/new-test".to_owned(), Dir)
+        ],
+        "NAME_HITS_ONLY: files by name first, then matching folders, no file under a folder by path alone"
+    );
+    let paths: Vec<String> = hits.iter().map(|(p, _)| p.clone()).collect();
+    let mut tree = tree_model::filtered(&hits);
+    tree.open = tree_model::filter_open(&paths, &terms);
     let rows: Vec<_> = tree.rows().into_iter().map(|r| (r.path, r.kind)).collect();
     assert_eq!(
         rows,
         [
-            ("evals".into(), RowKind::Dir { open: true }),
-            ("evals/old-check-case".into(), RowKind::Dir { open: false }),
-            ("scripts".into(), RowKind::Dir { open: true }),
-            ("scripts/check-names.ts".into(), RowKind::File),
+            ("skills".into(), RowKind::Dir { open: true }),
+            ("skills/new-test".into(), RowKind::Dir { open: false }),
+            ("src".into(), RowKind::Dir { open: true }),
+            ("src/a.test.ts".into(), RowKind::File),
         ],
-        "MATCHED_FOLDER_OPEN: only real hits and their folders show"
+        "MATCHED_FOLDER_ROWS: no case.yaml, prompt.md or evals"
+    );
+    let (hits, cut) = tree_model::filter_paths(&files, "test", 1);
+    assert_eq!(
+        (hits, cut),
+        (vec![("src/a.test.ts".to_owned(), File)], true),
+        "CUT_KEEPS_FILES"
     );
 }
 
