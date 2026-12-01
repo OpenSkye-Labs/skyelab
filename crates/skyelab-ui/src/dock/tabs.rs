@@ -19,9 +19,9 @@ use std::{cell::Cell, rc::Rc};
 const TAB_H: Pixels = px(32.);
 const TAB_INNER_H: Pixels = px(30.);
 const TAB_PAD_X: Pixels = px(12.);
-/// How much of a title a tab keeps when the strip is short of room (about five letters and the ellipsis, #104); a
-/// title narrower than this keeps its whole width.
-const TAB_TITLE_FLOOR: Pixels = px(40.);
+/// How much of a title a tab keeps when the strip is short of room (a word like "Changes" whole, or "Side c…t 2";
+/// #104, #188): past that the strip scrolls (#179). A title narrower than this keeps its whole width.
+const TAB_TITLE_FLOOR: Pixels = px(80.);
 /// The widest a strip's edge fade draws over tabs scrolled past that edge (T3's scroll fade, 1.5 rem).
 const EDGE_FADE: Pixels = px(24.);
 

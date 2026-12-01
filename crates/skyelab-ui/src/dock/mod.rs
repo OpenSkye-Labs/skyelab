@@ -34,6 +34,8 @@ mod dock_tab_apart_test;
 #[cfg(test)]
 mod dock_tab_fit_test;
 #[cfg(test)]
+mod dock_tab_floor_test;
+#[cfg(test)]
 mod dock_tab_title_cut_test;
 #[cfg(test)]
 mod dock_tabs_parity_test;
