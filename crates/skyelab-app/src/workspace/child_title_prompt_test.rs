@@ -17,6 +17,17 @@ fn a_childs_title_prompt_names_its_own_task(cx: &mut TestAppContext) {
     let (rig, accounts, config) = rig();
     let (ws, cx) = open(&rig, accounts, config, cx);
     titles_on(cx);
+    let dir = rig
+        .store
+        .lock()
+        .expect("store")
+        .project(rig.work_b)
+        .expect("read")
+        .expect("project")
+        .path;
+    // The child's turn waits until its title call is recorded, so it is named with no reply, as at its start.
+    let hold = dir.join(".fake-hold-turn");
+    std::fs::write(&hold, "").expect("hold");
     let prompt = format!("{TASK}\\n{EXAMPLE}\\n{INJECTED}");
     let parent = start(
         &ws,
@@ -33,15 +44,8 @@ fn a_childs_title_prompt_names_its_own_task(cx: &mut TestAppContext) {
             matches!(&p.children[..], [c] if c.title.as_ref() == want)
         })
     });
+    std::fs::remove_file(&hold).expect("release the child's turn");
 
-    let dir = rig
-        .store
-        .lock()
-        .expect("store")
-        .project(rig.work_b)
-        .expect("read")
-        .expect("project")
-        .path;
     let calls = std::fs::read_to_string(dir.join(".fake-title-call")).expect("title call");
     let call = calls
         .split("\n---\n")

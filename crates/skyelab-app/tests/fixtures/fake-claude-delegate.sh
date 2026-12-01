@@ -50,6 +50,8 @@ while IFS= read -r line; do
   case $line in *'"type":"user"'*) ;; *) continue ;; esac
   # A JSON string value: ([^"\\]|\\.)* stops at its closing quote, whatever key comes next.
   case $line in *'"content":"hold"'*) continue ;; esac # stays mid-turn
+  # A .fake-hold-turn file in the folder holds the answer until it is removed (at most 2 minutes).
+  n=0; while [ -f .fake-hold-turn ] && [ $n -lt 1200 ]; do sleep 0.1; n=$((n + 1)); done
   case $line in *'"content":"permit"'*)
     printf '%s\n' '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make deploy","description":"Deploy the site"},"tool_use_id":"toolu_p"}}'
     # Only the answer ends the wait (a mode change or a usage poll can come first).
