@@ -13,13 +13,17 @@ use skyelab_core::thread_defaults::ThreadField;
 use skyelab_core::{DiffSettings, Provider, SendShortcut, ThreadSettings};
 use std::rc::Rc;
 
-/// The permission modes a new thread may start in. Unset shows the first: Ask, the default.
-const MODES: [(Mode, &str); 4] = [
-    (Mode::Default, "Ask"),
-    (Mode::Bypass, "Full access"),
-    (Mode::Plan, "Plan"),
-    (Mode::AcceptEdits, "Accept edits"),
-];
+/// The permission modes a new thread may start in, in the composer's order. Unset shows the first: Ask, the default.
+pub(super) fn mode_options() -> Vec<(Option<String>, String)> {
+    Mode::ALL
+        .iter()
+        .map(|m| {
+            let label = crate::workspace::scheduled::ScheduledPage::mode_label(*m);
+            (Some(m.as_str().to_owned()), label.to_owned())
+        })
+        .collect()
+}
+
 /// Codex's reasoning efforts (its models list theirs; these are the common ones).
 const CODEX_EFFORTS: [&str; 4] = ["low", "medium", "high", "xhigh"];
 /// Antigravity's thinking efforts (models expose `thought_level` options; these are the common ones).
@@ -121,10 +125,7 @@ impl Settings {
 
     pub(super) fn render_chat(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = prefs::get(cx);
-        let modes = MODES
-            .iter()
-            .map(|(m, l)| (Some(m.as_str().to_owned()), (*l).to_owned()))
-            .collect();
+        let modes = mode_options();
         let claude_models: Vec<(Option<String>, String)> =
             std::iter::once((None, "Default model".to_owned()))
                 .chain(
