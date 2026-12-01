@@ -64,6 +64,8 @@ pub(super) struct Tabs {
     scroll: ScrollHandle,
     /// The shown tab the last frame drew: a change scrolls the new one into view.
     last_active: Rc<Cell<Option<usize>>>,
+    /// The tab that had the focus last frame: the arrow keys moving it scroll the new one into view (#190).
+    last_focused: Rc<Cell<Option<usize>>>,
 }
 
 impl Tabs {
@@ -203,6 +205,13 @@ impl Tabs {
             window,
             cx,
         );
+        let focused = (0..group.panels().len())
+            .find(|&ix| list.handle(ix).is_some_and(|h| h.is_focused(window)));
+        if self.last_focused.replace(focused) != focused
+            && let Some(ix) = focused
+        {
+            self.scroll.scroll_to_item(ix);
+        }
         if let Some(tab) = shown
             .filter(|_| group.wants_tab_focus())
             .and_then(|ix| list.handle(ix))
