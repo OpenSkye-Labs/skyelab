@@ -521,6 +521,10 @@ mod markdown_own_flow_hang_test;
 mod markdown_draw_img_size_test;
 #[cfg(test)]
 mod markdown_draw_table_test;
+#[cfg(test)]
+mod markdown_table_narrow_test;
+#[cfg(test)]
+mod markdown_table_scroll_test;
 #[cfg(all(test, unix))]
 mod markdown_own_table_test;
 #[cfg(test)]
