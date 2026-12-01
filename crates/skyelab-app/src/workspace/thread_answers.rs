@@ -339,6 +339,9 @@ impl ItemsView for ThreadView {
             super::super::turn_files::turn_of(&self.items, done, f.turns, f.dividers_at_load)?;
         Some((turn, f.by_turn.get(&turn)?))
     }
+    fn turn_hidden(&self, turn: u32) -> usize {
+        self.timeline.files.hidden.get(&turn).copied().unwrap_or(0)
+    }
     fn open_turn_file(&mut self, turn: u32, path: &std::path::Path, cx: &mut Context<Self>) {
         cx.emit(ThreadViewEvent::OpenTurnPath(turn, path.to_owned()));
     }

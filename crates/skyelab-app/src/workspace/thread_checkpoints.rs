@@ -3,6 +3,9 @@
 //! snapshot, never stops a turn.
 
 use skyelab_store::Thread;
+
+#[path = "shared_turns.rs"]
+pub(crate) mod shared_turns;
 use std::path::Path;
 
 /// The thread's ref name component: its id plus creation time, so two data dirs on one repo never share one.
@@ -18,16 +21,30 @@ pub(super) fn turn_key(thread: &Thread) -> Option<String> {
 
 /// Right before a turn: the last checkpoint is rewritten to the tree now (checkpoint 0 for a thread's first turn).
 pub(super) fn before_turn(cwd: &Path, key: &str) {
+    shared_turns::started(cwd, key);
     let last = latest(cwd, key).unwrap_or(0);
     if let Err(e) = skyelab_git::capture_checkpoint(cwd, key, last) {
         note(cwd, &e);
     }
 }
 
-/// At a turn's end: the next checkpoint, or none if the turn had no starting one.
+/// At a turn's end: the next checkpoint, or none if the turn had no starting one. A turn another thread worked
+/// beside also gets its shared marker, with the paths the other threads' edit tools named.
 pub(super) fn after_turn(cwd: &Path, key: &str) {
+    let others = shared_turns::ended(key);
     let Some(last) = latest(cwd, key) else { return };
     if let Err(e) = skyelab_git::capture_checkpoint(cwd, key, last + 1) {
+        return note(cwd, &e);
+    }
+    let Some(others) = others else { return };
+    let Some(root) = shared_turns::repo_root(cwd) else {
+        return;
+    };
+    let others: Vec<String> = others
+        .iter()
+        .filter_map(|p| shared_turns::rel(&root, cwd, &p.to_string_lossy()))
+        .collect();
+    if let Err(e) = skyelab_git::mark_shared(cwd, key, last + 1, &others) {
         note(cwd, &e);
     }
 }
@@ -81,5 +98,25 @@ impl crate::workspace::thread::ThreadView {
                 cx.emit(crate::workspace::thread::ThreadViewEvent::FilesChanged)
             });
         }));
+    }
+
+    /// The files this turn's edit tools name count as the others' edits of every turn running beside it (#160).
+    pub(in crate::workspace) fn report_edits(&self, content: &[skyelab_agent::Block]) {
+        let Some(t) = &self.thread else { return };
+        let Some(key) = turn_key(t) else {
+            return;
+        };
+        let paths: Vec<_> = content
+            .iter()
+            .filter_map(|b| match b {
+                skyelab_agent::Block::ToolUse { name, input, .. } => Some((name, input)),
+                _ => None,
+            })
+            .flat_map(|(name, input)| skyelab_agent::handoff::edited_paths(name, input))
+            .map(|p| t.cwd.join(p))
+            .collect();
+        if !paths.is_empty() {
+            shared_turns::edited(&key, paths);
+        }
     }
 }

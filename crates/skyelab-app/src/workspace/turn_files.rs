@@ -53,8 +53,10 @@ pub struct Timeline {
 
 #[derive(Default)]
 pub struct TurnFiles {
-    /// By checkpoint turn.
+    /// By checkpoint turn. A shared turn (`shared_turns`) holds only its own files.
     pub by_turn: HashMap<u32, Vec<FileStat>>,
+    /// A shared turn's changed files left out of `by_turn`, by checkpoint turn.
+    pub hidden: HashMap<u32, usize>,
     /// How many checkpointed turns the thread had at the last load.
     pub turns: usize,
     /// Diffs read, by (from tree, to tree): a pair's diff never changes, so each is read once.
@@ -81,16 +83,20 @@ pub fn turn_of(items: &[Item], done: usize, turns: usize, dividers_at_load: usiz
     (dividers == turns || pending).then(|| count(&items[..=done]) as u32)
 }
 
-type Loaded = (
-    usize,
-    HashMap<u32, Vec<FileStat>>,
-    HashMap<(String, String), Vec<FileStat>>,
-);
+struct Loaded {
+    turns: usize,
+    by_turn: HashMap<u32, Vec<FileStat>>,
+    hidden: HashMap<u32, usize>,
+    cache: HashMap<(String, String), Vec<FileStat>>,
+}
 
-/// Each checkpointed turn's files. Blocking (git): run off the UI thread.
+/// Each checkpointed turn's files; a shared turn's only its own (`own` and `dividers` from the thread's items).
+/// Blocking (git): run off the UI thread.
 fn load(
     cwd: &std::path::Path,
     key: &str,
+    own: &[Vec<String>],
+    dividers: usize,
     mut cache: HashMap<(String, String), Vec<FileStat>>,
 ) -> Option<Loaded> {
     let checkpoints = skyelab_git::checkpoints(cwd, key).ok()?;
@@ -102,7 +108,10 @@ fn load(
             .map(|c| c.tree.clone())
     };
     let turns = super::changes_model::turns(&checkpoints);
+    let shared =
+        super::thread_checkpoints::shared_turns::load(cwd, key, cwd, own, dividers == turns.len());
     let mut by_turn = HashMap::new();
+    let mut hidden = HashMap::new();
     for &n in &turns {
         let (Some(from), Some(to)) = (tree(n - 1), tree(n)) else {
             continue;
@@ -114,9 +123,23 @@ fn load(
             };
             cache.insert(pair.clone(), stats(&root, diffs));
         }
-        by_turn.insert(n, cache[&pair].clone());
+        let files = cache[&pair].clone();
+        let files = match shared.get(&n) {
+            Some(s) => {
+                let (files, left) = super::thread_checkpoints::shared_turns::filter(files, s);
+                hidden.insert(n, left);
+                files
+            }
+            None => files,
+        };
+        by_turn.insert(n, files);
     }
-    Some((turns.len(), by_turn, cache))
+    Some(Loaded {
+        turns: turns.len(),
+        by_turn,
+        hidden,
+        cache,
+    })
 }
 
 pub(super) fn stats(root: &std::path::Path, diffs: Vec<skyelab_git::FileDiff>) -> Vec<FileStat> {
@@ -158,14 +181,16 @@ impl ThreadView {
         };
         let cwd = t.cwd.clone();
         let cache = self.timeline.files.cache.clone();
-        let task = cx.background_spawn(async move { load(&cwd, &key, cache) });
+        let own = super::thread_checkpoints::shared_turns::own_paths(&self.items);
+        let dividers = own.len() - 1;
+        let task = cx.background_spawn(async move { load(&cwd, &key, &own, dividers, cache) });
         self.timeline.files._task = Some(cx.spawn(async move |this, cx| {
-            let Some((turns, by_turn, cache)) = task.await else {
+            let Some(l) = task.await else {
                 return;
             };
             let _ = this.update(cx, |this, cx| {
                 let f = &mut this.timeline.files;
-                (f.turns, f.by_turn, f.cache) = (turns, by_turn, cache);
+                (f.turns, f.by_turn, f.hidden, f.cache) = (l.turns, l.by_turn, l.hidden, l.cache);
                 f.dividers_at_load = this
                     .items
                     .iter()
@@ -226,8 +251,26 @@ pub(super) fn render<V: ItemsView>(
     cx: &mut Context<V>,
 ) -> Option<AnyElement> {
     let (turn, files) = this.turn_files(done)?;
+    let hidden = this.turn_hidden(turn);
+    let note = (hidden > 0).then(|| {
+        div()
+            .debug_selector(|| "turn-files-hidden".into())
+            .px_3()
+            .py_1p5()
+            .text_size(ui::META)
+            .text_color(cx.theme().muted_foreground)
+            .child(super::thread_checkpoints::shared_turns::hidden_line(hidden))
+    });
     if files.is_empty() {
-        return None;
+        let note = note?;
+        return Some(
+            v_flex()
+                .mt_2()
+                .rounded(ui::RADIUS)
+                .bg(cx.theme().secondary)
+                .child(note)
+                .into_any_element(),
+        );
     }
     let row = this.items().key(done);
     let key = super::timeline_fold::files_key(this.items(), done);
@@ -323,6 +366,7 @@ pub(super) fn render<V: ItemsView>(
             .bg(theme.secondary)
             .child(header)
             .when(open, |el| el.child(v_flex().px_1().pb_1().children(rows)))
+            .children(note)
             .into_any_element(),
     )
 }

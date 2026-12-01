@@ -1,0 +1,143 @@
+use super::*;
+use crate::workspace::turn_files::FileStat;
+use serde_json::json;
+
+fn root(name: &str) -> PathBuf {
+    PathBuf::from(format!("/r/{name}"))
+}
+
+#[test]
+fn a_turn_is_shared_only_while_another_runs_in_the_same_repo() {
+    let mut list = Vec::new();
+    start_in(&mut list, "a", root("one"));
+    start_in(&mut list, "w", root("worktree")); // another worktree: its own root
+    edited_in(&mut list, "w", vec![PathBuf::from("/r/worktree/x")]);
+    assert_eq!(ended_in(&mut list, "w"), None);
+    start_in(&mut list, "b", root("one"));
+    edited_in(&mut list, "b", vec![PathBuf::from("/r/one/b.rs")]);
+    edited_in(&mut list, "a", vec![PathBuf::from("/r/one/a.rs")]);
+    // b's own edit isn't one of its others.
+    assert_eq!(
+        ended_in(&mut list, "b"),
+        Some(vec![PathBuf::from("/r/one/a.rs")])
+    );
+    // b ended, but a ran alongside it: still shared, with b's edit.
+    assert_eq!(
+        ended_in(&mut list, "a"),
+        Some(vec![PathBuf::from("/r/one/b.rs")])
+    );
+    // Alone now.
+    start_in(&mut list, "a", root("one"));
+    assert_eq!(ended_in(&mut list, "a"), None);
+}
+
+#[test]
+fn edits_before_a_turn_starts_are_not_its_others() {
+    let mut list = Vec::new();
+    start_in(&mut list, "b", root("one"));
+    edited_in(&mut list, "b", vec![PathBuf::from("/r/one/early.rs")]);
+    start_in(&mut list, "a", root("one"));
+    edited_in(&mut list, "b", vec![PathBuf::from("/r/one/late.rs")]);
+    assert_eq!(
+        ended_in(&mut list, "a"),
+        Some(vec![PathBuf::from("/r/one/late.rs")])
+    );
+}
+
+fn tool(name: &str, raw: serde_json::Value) -> Item {
+    Item::Tool(skyelab_agent::timeline::ToolItem {
+        id: name.into(),
+        name: name.into(),
+        input: String::new(),
+        raw,
+        result: None,
+        is_error: false,
+        edit_start: None,
+    })
+}
+
+fn done() -> Item {
+    Item::Done {
+        is_error: false,
+        duration_ms: 0,
+        cost_usd: 0.0,
+        total_usd: 0.0,
+        usage: None,
+        at_ms: None,
+        error: None,
+        copied: false,
+    }
+}
+
+#[test]
+fn own_paths_come_from_edit_tools_by_turn() {
+    let items = [
+        tool("Edit", json!({"file_path": "/w/a.rs"})),
+        tool("Bash", json!({"command": "touch /w/made.rs"})),
+        tool("Write", json!({"file_path": "/w/a.rs"})),
+        done(),
+        tool("apply_patch", json!({"files": ["b.rs", "c.rs"]})),
+        done(),
+    ];
+    assert_eq!(
+        own_paths(&items),
+        vec![
+            vec!["/w/a.rs".to_owned()],
+            vec!["b.rs".into(), "c.rs".into()],
+            vec![]
+        ]
+    );
+}
+
+#[test]
+fn rel_reads_absolute_relative_and_dotted_paths() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = std::fs::canonicalize(tmp.path()).expect("canon");
+    std::fs::create_dir(root.join("sub")).expect("sub");
+    let sub = root.join("sub");
+    assert_eq!(rel(&root, &sub, "x.rs").as_deref(), Some("sub/x.rs"));
+    assert_eq!(rel(&root, &sub, "../y.rs").as_deref(), Some("y.rs"));
+    let abs = root.join("sub/z.rs");
+    assert_eq!(
+        rel(&root, &sub, &abs.to_string_lossy()).as_deref(),
+        Some("sub/z.rs")
+    );
+    assert_eq!(rel(&root, &sub, "/elsewhere/q.rs"), None);
+}
+
+fn stat(rel: &str, added: usize) -> FileStat {
+    FileStat {
+        path: PathBuf::from("/w").join(rel),
+        rel: rel.into(),
+        added,
+        removed: 0,
+        note: None,
+    }
+}
+
+#[test]
+fn a_shared_turn_keeps_its_own_files_and_flags_common_ones() {
+    let shared = Shared {
+        own: ["a.rs", "both.rs"].map(String::from).into(),
+        others: ["b.rs", "both.rs"].map(String::from).into(),
+    };
+    let (kept, hidden) = filter(
+        vec![
+            stat("a.rs", 2),
+            stat("b.rs", 3),
+            stat("both.rs", 4),
+            stat("bash.rs", 1),
+        ],
+        &shared,
+    );
+    assert_eq!(hidden, 2);
+    assert_eq!(kept.len(), 2);
+    assert_eq!(
+        (kept[0].rel.as_str(), kept[0].added, kept[0].note),
+        ("a.rs", 2, None)
+    );
+    assert_eq!(
+        (kept[1].rel.as_str(), kept[1].added, kept[1].note),
+        ("both.rs", 0, Some(ALSO_EDITED))
+    );
+}

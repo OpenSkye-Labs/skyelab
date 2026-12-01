@@ -401,6 +401,9 @@ impl ThreadView {
     }
 
     pub(super) fn push(&mut self, record: &Record, cx: &mut Context<Self>) {
+        if let Record::Agent(skyelab_agent::Event::Assistant { content }) = record {
+            self.report_edits(content);
+        }
         // A prompt with no turn running starts one (a steer or queued send joins it).
         if matches!(record, Record::Prompt(_) | Record::Steer(_)) {
             self.release.disarm();
