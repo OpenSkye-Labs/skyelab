@@ -258,8 +258,8 @@ impl FileTreePanel {
     }
 
     /// Reads the shown folders not listed yet (and not being read).
-    fn read_shown(&mut self, cx: &mut Context<Self>) {
-        let mut todo = self.tree.to_read();
+    pub(super) fn read_shown(&mut self, cx: &mut Context<Self>) {
+        let mut todo = self.active().to_read();
         todo.retain(|d| !self.reading.contains(d));
         for dir in todo {
             self.read(dir, cx);
@@ -299,6 +299,15 @@ impl FileTreePanel {
         self.reading.remove(&dir);
         match listing {
             Ok(listing) => {
+                // A folder the user opened under the filter shows what is in it (#127).
+                // Only one it hasn't listed: the filter's own folders hold just their hits.
+                let filled = match self.filter.tree.as_mut() {
+                    Some(f) if f.open.contains(&dir) && !f.loaded.contains_key(&dir) => {
+                        f.loaded.insert(dir.clone(), listing.clone());
+                        true
+                    }
+                    _ => false,
+                };
                 let first = !self.tree.loaded.contains_key(&dir);
                 let same = self.tree.loaded.get(&dir) == Some(&listing);
                 // Expand all leaves a folder cut at the cap closed: its listing is only the first part.
@@ -314,7 +323,7 @@ impl FileTreePanel {
                         .insert(dir.clone(), cx.background_executor().now());
                 }
                 // Nothing changed here (a refresh of an untouched folder): no rebuild, no redraw.
-                if same && !self.again.contains(&dir) {
+                if same && !filled && !self.again.contains(&dir) {
                     return;
                 }
             }

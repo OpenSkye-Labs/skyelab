@@ -150,6 +150,16 @@ impl Tree {
             .collect()
     }
 
+    /// Whether `path` is a folder in this tree, listed or not.
+    pub fn has_dir(&self, path: &str) -> bool {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        self.loaded.get(parent(path)).is_some_and(|l| {
+            l.entries
+                .iter()
+                .any(|e| e.name == name && e.kind == EntryKind::Dir)
+        })
+    }
+
     pub fn rows(&self) -> Vec<Row> {
         let mut out = Vec::new();
         self.push_rows("", 0, &mut out);
@@ -202,24 +212,32 @@ pub fn find(rows: &[Row], start: usize, prefix: &str) -> Option<usize> {
         })
 }
 
-/// The first `cap` of `files` (`/` paths) holding every whitespace-separated term of `query`, ignoring case: those
-/// whose own name holds a term first (so a cut list keeps the real hits), each group in the list's order; `true`
-/// when more matched. Slow on a big list: call it off the UI thread.
-pub fn filter_paths(files: &[String], query: &str, cap: usize) -> (Vec<String>, bool) {
+/// What the filter shows (#127, T3's hide-non-matches): the files whose own name holds a term, then the folders whose
+/// own name does, each with every term somewhere in its path and in the list's order; a file under a matching folder
+/// that doesn't match itself is left out. A query of only `/` terms (`a/b`) matches whole paths. The first `cap`, and
+/// `true` when more matched. Slow on a big list: call it off the UI thread.
+pub fn filter_paths(files: &[String], query: &str, cap: usize) -> (Vec<(String, EntryKind)>, bool) {
     let terms = terms(query);
-    let holds = |text: &str| {
-        let text = text.to_lowercase();
-        terms.iter().any(|t| text.contains(t.as_str()))
+    let by_path = terms.iter().all(|t| t.contains('/'));
+    let hit = |path: &str| {
+        let lower = path.to_lowercase();
+        let name = name_of(&lower);
+        terms.iter().all(|t| lower.contains(t.as_str()))
+            && (by_path || terms.iter().any(|t| name.contains(t.as_str())))
     };
-    let (named, rest): (Vec<&String>, Vec<&String>) = files
+    let named = files
         .iter()
-        .filter(|f| {
-            let f = f.to_lowercase();
-            terms.iter().all(|t| f.contains(t.as_str()))
-        })
-        .partition(|f| holds(name_of(f)));
-    let mut hits = named.into_iter().chain(rest);
-    let out: Vec<String> = hits.by_ref().take(cap).cloned().collect();
+        .filter(|f| hit(f))
+        .map(|f| (f.clone(), EntryKind::File));
+    let mut seen = HashSet::new();
+    let folders = files
+        .iter()
+        .filter(|_| !by_path)
+        .flat_map(|f| f.match_indices('/').map(move |(at, _)| &f[..at]))
+        .filter(|d| hit(d) && seen.insert(*d))
+        .map(|d| (d.to_owned(), EntryKind::Dir));
+    let mut hits = named.chain(folders);
+    let out: Vec<(String, EntryKind)> = hits.by_ref().take(cap).collect();
     let more = hits.next().is_some();
     (out, more)
 }
@@ -285,7 +303,8 @@ pub fn name_matches(name: &str, terms: &[String]) -> Vec<std::ops::Range<usize>>
     merged
 }
 
-/// A tree holding only `matches` and the folders on their way, every folder open, each folder sorted as
+/// A tree holding only `matches` and the folders on their way, every folder on the way open (a matched folder isn't
+/// listed until opened), each folder sorted as
 /// `skyelab_core::files::list_dir` sorts (folders first, then by name ignoring case).
 pub fn filtered(matches: &[(String, EntryKind)]) -> Tree {
     let mut tree = Tree::default();
@@ -311,12 +330,8 @@ pub fn filtered(matches: &[(String, EntryKind)]) -> Tree {
             tree.open.insert(dir.clone());
             tree.loaded.entry(dir.clone()).or_default();
         }
+        // A folder hit stays unlisted: opened, it is read from disk like any folder (#127).
         add(&mut tree, &dir, last, *kind);
-        if *kind == EntryKind::Dir {
-            let full = join(&dir, last);
-            tree.loaded.entry(full.clone()).or_default();
-            tree.open.insert(full);
-        }
     }
     for listing in tree.loaded.values_mut() {
         listing.entries.sort_by(|a, b| {

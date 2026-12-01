@@ -69,7 +69,7 @@ pub(in crate::workspace) fn filter_ran_on_main() -> Option<bool> {
 fn matches(root: &Path, files: &[String], query: &str) -> (Vec<(String, EntryKind)>, bool) {
     let (hits, _) = tree_model::filter_paths(files, query, files.len());
     let mut out = Vec::new();
-    for p in hits {
+    for (p, listed) in hits {
         let full = p.split('/').fold(root.to_path_buf(), |at, c| at.join(c));
         let Ok(meta) = std::fs::symlink_metadata(full) else {
             continue;
@@ -79,6 +79,8 @@ fn matches(root: &Path, files: &[String], query: &str) -> (Vec<(String, EntryKin
         }
         let kind = if meta.file_type().is_symlink() {
             EntryKind::Link
+        } else if listed == EntryKind::Dir && meta.is_dir() {
+            EntryKind::Dir
         } else {
             EntryKind::File
         };
@@ -144,7 +146,7 @@ impl FileTreePanel {
                 let mut tree = tree_model::filtered(&hits);
                 tree.open = open;
                 if let Some(shown) = this.filter.tree.as_ref().filter(|_| keep_open) {
-                    let still = shown.open.iter().filter(|d| tree.loaded.contains_key(*d));
+                    let still = shown.open.iter().filter(|d| tree.has_dir(d));
                     tree.open.extend(still.cloned().collect::<Vec<_>>());
                 }
                 if let Some(root) = tree.loaded.get_mut("") {
@@ -152,6 +154,7 @@ impl FileTreePanel {
                 }
                 this.filter.tree = Some(tree);
                 this.rebuild();
+                this.read_shown(cx); // folders the user opened under it list again
                 cx.notify();
             });
         }));
