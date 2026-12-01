@@ -23,8 +23,15 @@ impl Workspace {
         };
         let open = self.dock.read(cx).is_dock_open(DockPlacement::Right);
         let tabs = self.dock.read(cx).tabs(DockPlacement::Right);
-        let active = tabs.and_then(|t| t.panels.get(t.active_ix).copied());
-        let mut select = None;
+        let active = tabs
+            .as_ref()
+            .and_then(|t| t.panels.get(t.active_ix).copied());
+        let place = |id: PanelId| {
+            tabs.as_ref()
+                .and_then(|t| t.panels.iter().position(|p| *p == id))
+                .unwrap_or(usize::MAX)
+        };
+        let (mut select, mut back) = (None, Vec::new());
         for panel in self.side_chats.clone() {
             let id: PanelId = panel.entity_id().into();
             let docked = self.dock.read(cx).panel(id).is_some();
@@ -33,21 +40,24 @@ impl Workspace {
                 (Some(p.parent_id) == shown, p.away)
             };
             if !mine && docked {
-                panel.update(cx, |p, _| p.away = Some(active == Some(id)));
+                panel.update(cx, |p, _| p.away = Some((active == Some(id), place(id))));
                 self.dock
                     .update(cx, |dock, cx| dock.remove_panel(panel, window, cx));
-            } else if let (true, false, Some(was_active)) = (mine, docked, away) {
+            } else if let (true, false, Some((was_active, ix))) = (mine, docked, away) {
                 panel.update(cx, |p, _| p.away = None);
-                self.dock.update(cx, |dock, cx| {
-                    let view = panel_handle(panel.clone());
-                    dock.add_panel_view(view, DockPlacement::Right, None, window, cx)
-                });
+                back.push((ix, panel));
                 if was_active {
                     select = Some(id);
                 }
             }
         }
+        // Back where each was, the lowest place first so each lands before the tabs that followed it (#188).
+        back.sort_by_key(|(ix, _)| *ix);
         self.dock.update(cx, |dock, cx| {
+            for (ix, panel) in back {
+                let view = panel_handle(panel);
+                dock.insert_panel_view(view, DockPlacement::Right, ix, window, cx);
+            }
             if let Some(id) = select {
                 dock.select_panel(id, window, cx);
             }

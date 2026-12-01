@@ -56,6 +56,9 @@ mod readonly_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_stream_redraw_test.rs"]
 mod stream_redraw_test;
+#[cfg(all(test, unix))]
+#[path = "side_chat_tab_order_test.rs"]
+mod tab_order_test;
 #[cfg(test)]
 #[path = "side_chat_test.rs"]
 mod tests;
@@ -198,8 +201,8 @@ pub struct SideChatPanel {
     pub(super) parent_id: i64,
     pub(super) parent: WeakEntity<ThreadView>,
     pub(super) view: Entity<ThreadView>,
-    /// Out of the dock while another thread shows (`side_chat_follow`); whether it was the tab shown then.
-    pub(super) away: Option<bool>,
+    /// Out of the dock while another thread shows (`side_chat_follow`): whether it was the tab shown, and its place.
+    pub(super) away: Option<(bool, usize)>,
     /// The workspace's handler for what the chat asks of it (a file link opens the Preview tab).
     _events: Subscription,
 }
@@ -439,7 +442,7 @@ impl Workspace {
             .current_thread()
             .and_then(|v| v.read(cx).thread.as_ref().map(|t| t.id));
         if shown != Some(panel.read(cx).parent_id) {
-            panel.update(cx, |p, _| p.away = Some(true));
+            panel.update(cx, |p, _| p.away = Some((true, usize::MAX)));
             return Some(panel);
         }
         // A closed pane left the dock but stays here, so it goes back in.
