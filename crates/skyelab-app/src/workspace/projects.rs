@@ -397,7 +397,7 @@ impl Workspace {
                 None => {
                     self.threads.insert(0, thread.clone());
                     let id = format!("thread-{}", thread.id).into();
-                    let now = cx.background_executor().now();
+                    let now = crate::ui::motion::Appeared::now(cx);
                     self.sidebar.update(cx, |s, _| s.appeared = Some((id, now)));
                 }
             }

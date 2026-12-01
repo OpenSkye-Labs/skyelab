@@ -43,3 +43,7 @@ mod details_redraw_test;
 #[cfg(unix)] // the fake agent is a shell script
 #[path = "details_card_test.rs"]
 mod details_card_test;
+
+#[cfg(unix)] // the fake agent is a shell script
+#[path = "timeline_fade_clock_test.rs"]
+mod timeline_fade_clock_test;

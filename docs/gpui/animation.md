@@ -110,8 +110,11 @@ things that switch, get selected or go away change at once.
   (`cx.background_executor().now()`, frozen in `#[gpui::test]` until `advance_clock`), so stamp "appeared" and check
   "still fading" with that same clock, never `Instant::elapsed()`: mixed, a test's row stayed 4 px down at t = 0 until
   real time ended the window between two snapshots on a slow runner (`chat_lane_test`, the timeline's
-  `appear_while`). The sidebar (`appear_since` takes `now`), the file tree and the reply text's first-draw fade
-  (`first_draw_of_new`) do the same. To test it without sleeping, stamp the row while it isn't drawn (a hidden
+  `appear_while`). Stamp a fade with `ui::motion::Appeared`: only `Appeared::now(cx)` builds one, from that clock, so
+  `appear_since` (the sidebar, the gallery), the timeline rows and the reply text's first-draw fade
+  (`first_draw_of_new`) can't be handed an `Instant` from the wall clock. The file tree reads the same clock by hand.
+  A fade test ends the fade with `cx.executor().advance_clock(..)`, never by clearing its stamp, or it skips the
+  clock (`appear_click_test`, `timeline_fade_clock_test`). To test it without sleeping, stamp the row while it isn't drawn (a hidden
   sidebar), advance the clock past the window, then show it: it must draw settled (`sidebar_fade_clock_test`).
 - **Once the fade ends, keep its id on the row.** `with_animation(id, ..)` adds `id` to the element path of
   everything inside, and GPUI keys element state (a button's pending press, hover, scroll) by that path. Dropping the
