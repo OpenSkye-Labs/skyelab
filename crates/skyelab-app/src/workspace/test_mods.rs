@@ -382,6 +382,8 @@ mod timeline_scroll_jump_test;
 
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod timeline_smooth_follow_test;
+#[cfg(all(test, unix))]
+mod scroll_to_end_backing_test;
 
 #[cfg(all(test, unix))]
 mod timeline_keep_reader_test;
