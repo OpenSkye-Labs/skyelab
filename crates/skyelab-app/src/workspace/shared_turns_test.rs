@@ -145,9 +145,10 @@ fn a_shared_turn_keeps_its_own_files_and_flags_common_ones() {
 #[test]
 fn a_thread_in_a_subfolder_shares_the_repo_and_a_worktree_does_not() {
     let tmp = tempfile::tempdir().expect("tmp");
-    let repo = std::fs::canonicalize(tmp.path())
-        .expect("canon")
-        .join("repo");
+    // Plain path: git can't take Windows' `\\?\` form that canonicalize returns.
+    let repo =
+        skyelab_core::files::without_verbatim(&std::fs::canonicalize(tmp.path()).expect("canon"))
+            .join("repo");
     std::fs::create_dir_all(repo.join("api")).expect("api");
     let git = |dir: &Path, args: &[&str]| {
         let ok = std::process::Command::new("git")
