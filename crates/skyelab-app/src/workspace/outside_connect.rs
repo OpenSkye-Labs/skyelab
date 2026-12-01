@@ -164,14 +164,13 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
             .on_close(|_, _, cx| {
                 cx.set_global(ConnectOpen(None));
                 // Closed while it asked: the client stays waiting (Settings has Allow), not asked again this run.
-                if let Some((id, _)) = cx.try_global::<JustConnected>().and_then(|j| j.0.clone()) {
-                    if cx
+                if let Some((id, _)) = cx.try_global::<JustConnected>().and_then(|j| j.0.clone())
+                    && cx
                         .try_global::<OutsidePrompt>()
                         .and_then(|p| p.asking.as_ref())
                         .is_some_and(|a| a.id == id)
-                    {
-                        close_prompt(&id, cx);
-                    }
+                {
+                    close_prompt(&id, cx);
                 }
             })
             .child(body)
