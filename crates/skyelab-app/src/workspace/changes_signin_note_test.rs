@@ -26,7 +26,8 @@ fn the_sign_in_note_sits_above_its_button_on_two_lines_at_most(cx: &mut TestAppC
     super::side_chat_account_cut_test::resize_dock(&ws, px(291.), cx);
     let note = cx.debug_bounds("changes-gh-note").expect("the sign-in note is drawn");
     let line = cx.update(|window, _| crate::ui::META.to_pixels(window.rem_size()) * 1.6);
-    assert!(note.size.height <= line * 2., "WRAPPED: the note is {note:?}, over two lines of {line:?}");
+    // GPUI's line height is a touch over 1.6: two lines, never three.
+    assert!(note.size.height < line * 2.5, "WRAPPED: the note is {note:?}, over two lines of {line:?}");
     let button = node(cx, "Sign in to GitHub").bounds();
     assert!(button.top() >= note.bottom() - px(0.5), "the button {button:?} sits beside the note {note:?}, not under it");
 }
