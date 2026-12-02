@@ -90,6 +90,8 @@ impl ChangesView {
             true => cursor,
             false => cursor.filter(|ix| drawn.contains(ix)).or(Some(drawn.start)),
         }
+        // The rows last drawn can outlive a reload or a fold until the next frame.
+        .filter(|&ix| ix < self.tree.len())
     }
 
     /// While the tree draws rows `drawn`: the row carrying its Tab stop.

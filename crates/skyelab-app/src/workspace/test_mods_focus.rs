@@ -19,3 +19,5 @@ mod launch_sheet_focus_test;
 mod modal_key_guard_test;
 #[cfg(all(test, unix))]
 mod changes_keys_test;
+#[cfg(all(test, unix))]
+mod changes_keys_shrink_test;
