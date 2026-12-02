@@ -214,7 +214,15 @@ impl ChangesView {
                     .font_family(theme.font_family.clone())
                     .font_weight(FontWeight::MEDIUM)
                     .child(kind_badge(f.kind, cx))
-                    .child(name)
+                    // A long path keeps its folder's start and the file's name, cut in the middle (#211).
+                    .child(
+                        crate::workspace::shown_text::label(
+                            format!("diff-file:{}", f.path.display()),
+                            name,
+                        )
+                        .min_w_0()
+                        .text_ellipsis_middle(),
+                    )
             }
             Some(Row::Hunk(h)) => base
                 .items_center()
@@ -254,26 +262,39 @@ impl ChangesView {
     }
 
     /// The file list's column: a tree for assistive tech (#106); the list takes no role, so its column carries it.
-    pub(super) fn files_column(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// `stacked`: above the diff across the tab (`changes_fit`), as tall as its rows up to a third of the tab.
+    pub(super) fn files_column(&mut self, stacked: bool, cx: &mut Context<Self>) -> AnyElement {
+        let rows = self.tree.len() as f32;
         div()
             .id("changed-files-tree")
+            .debug_selector(|| "changed-files-tree".into())
             .a11y_uniform_list_area()
             .role(gpui::accesskit::Role::Tree)
             .aria_label("Changed files")
-            // T3's 40% share; the floor keeps a name's extension whole and leaves a narrow panel's diff 128 px.
-            .w(gpui::relative(0.4))
-            .min_w(px(160.))
-            .max_w(px(320.))
             .flex_none()
-            .h_full()
-            .border_r_1()
             .border_color(cx.theme().border)
+            .map(|d| {
+                if stacked {
+                    d.w_full()
+                        .h(px(rows * FILE_ROW_HEIGHT + 8.))
+                        .max_h(gpui::relative(0.34))
+                        .border_b_1()
+                } else {
+                    // T3's 40% share; the floor keeps a name's extension whole and leaves a narrow panel's diff 128 px.
+                    d.w(gpui::relative(0.4))
+                        .min_w(px(160.))
+                        .max_w(px(320.))
+                        .h_full()
+                        .border_r_1()
+                }
+            })
             .child(
                 uniform_list(
                     "changed-files",
                     self.tree.len(),
                     cx.processor(|this, range, window, cx| this.render_files(range, window, cx)),
                 )
+                .track_scroll(&self.fit.files)
                 .size_full()
                 .py_1(),
             )
@@ -370,7 +391,7 @@ impl ChangesView {
                             }))
                             .children(tick)
                             .child(kind_badge(f.kind, cx))
-                            .child(file_label(&f.path, label))
+                            .child(file_label(&f.path, label, window))
                     }
                 }
                 .into_any_element()
@@ -437,11 +458,17 @@ fn line_parts<E: ParentElement + Styled>(
         LineKind::Removed => "-",
     };
     let bg: Option<Hsla> = tint.map(|t| t.0);
+    // A line cut at the pane's edge fades out there instead of stopping mid-letter (#211), into what is under it.
+    let under = bg.map_or(theme.background, |bg| theme.background.blend(bg));
     let text = div()
+        .relative()
         .flex_1()
         .min_w_0()
         .when(wrap, |d| d.whitespace_normal())
-        .child(text);
+        .child(text.clone())
+        .when(!wrap, |d| {
+            d.child(crate::ui::edge_fade::cut_fade(text, under))
+        });
     let base = match bg {
         Some(bg) => base.bg(bg),
         None => base,
