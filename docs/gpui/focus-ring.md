@@ -21,4 +21,10 @@ Part of [docs/gpui.md](../gpui.md), beside [keyboard.md](keyboard.md); the same 
   were. The focus walk test (`focus_walk_test::walk`) covers each opener.
 - **A key press that opens a surface must not also work the control it lands on**. Sharing's switch gets focus as the
   panel opens, so a test opens Sharing by click and by key press and checks that the switch's state did not change.
-  Only a later, deliberate press toggles it (`sharing_open_unchanged`).
+  Only a later, deliberate press toggles it (`sharing_open_unchanged`). GPUI arms a keyboard click on any Return or
+  Space key-down, auto-repeat included, so a key still held from the palette would act on the switch at its release:
+  kit buttons (`Pressable`) drop held Return and Space key-downs (`switch_held_key_test`).
+- **Track a mouse press with a window listener, not a root element's handler**. `capture_any_mouse_down` on the
+  window root runs only while the root's hitbox is hovered, and any `.occlude()` layer (a dialog, popover or the dock's
+  tab strip) covers it, so a click inside a dialog kept the rings on. `window_root` registers
+  `window.on_mouse_event` at paint instead (`keyboard_ring_occluded_test`).

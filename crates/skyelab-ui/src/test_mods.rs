@@ -5,6 +5,10 @@ mod button_test;
 #[cfg(test)]
 mod keyboard_ring_test;
 #[cfg(test)]
+mod keyboard_ring_occluded_test;
+#[cfg(test)]
+mod switch_held_key_test;
+#[cfg(test)]
 mod tooltip_wrap_test;
 #[cfg(test)]
 mod contrast_test;

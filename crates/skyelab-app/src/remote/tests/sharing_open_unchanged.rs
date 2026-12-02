@@ -41,6 +41,12 @@ fn opening_sharing_leaves_the_switch_as_it_was(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(focused_switch(cx), "precondition: the switch has the keys");
     let key = return_key(cx);
+    // Still held from the palette: auto-repeat reaches the switch before the release.
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: key.clone(),
+        is_held: true,
+        prefer_character_input: false,
+    });
     cx.simulate_event(gpui::KeyUpEvent {
         keystroke: key.clone(),
     });

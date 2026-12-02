@@ -14,5 +14,7 @@ mod changes_signin_note_test;
 mod diff_row_ring_test;
 #[cfg(all(test, unix))]
 mod status_bar_keys_test;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod dock_open_fade_test;
+#[cfg(test)]
+mod dock_first_open_fade_test;

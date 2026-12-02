@@ -176,6 +176,13 @@ impl RenderOnce for Pressable {
             .when_some(self.on_click.filter(|_| !disabled), |el, f| {
                 el.on_click(move |e, window, cx| f(e, window, cx))
             })
+            // GPUI arms a keyboard click on any Return/Space down, auto-repeat included: a control that got the focus
+            // while the key that moved it there is still held (Sharing's switch, #235) would act on its release.
+            .capture_key_down(|e, window, _| {
+                if e.is_held && matches!(e.keystroke.key.as_str(), "enter" | "space") {
+                    window.prevent_default();
+                }
+            })
             .when_some(self.hover, |el, s| el.hover(|_| pointer(s)))
             .when_some(self.active, |el, s| el.active(|_| pointer(s)))
             .children(self.children);

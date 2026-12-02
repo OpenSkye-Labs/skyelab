@@ -42,6 +42,9 @@ pub(super) struct CenterSkin {
     pub drawn: [Cell<Drawn>; 3],
     pub sidebar_drag: Rc<Cell<SidebarDrag>>,
     workspace: WeakEntity<super::Workspace>,
+    /// Past the window's first frame (`None`: no dock drawn yet): a dock not drawn before (closed since the window
+    /// opened) fades in only after it, so the docks open at launch don't.
+    started: Rc<Cell<Option<bool>>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -94,6 +97,7 @@ impl CenterSkin {
             drawn: Default::default(),
             sidebar_drag: Default::default(),
             workspace,
+            started: Default::default(),
         }
     }
 
@@ -268,6 +272,11 @@ impl DockAreaRenderer for CenterSkin {
         cx: &mut App,
     ) -> AnyElement {
         let at = dock.placement();
+        if self.started.get().is_none() {
+            self.started.set(Some(false));
+            let started = self.started.clone();
+            window.on_next_frame(move |_, _| started.set(Some(true)));
+        }
         let Some(cell) = self.drawn(at) else {
             return self.skin.render_dock(dock, content, window, cx);
         };
@@ -283,9 +292,13 @@ impl DockAreaRenderer for CenterSkin {
                 cx,
             );
             let was = cell.get();
-            let opened = match was.shown {
-                Some(false) if !cx.reduce_motion() => Some(crate::ui::motion::Appeared::now(cx)),
-                _ => was.opened,
+            let closed = match was.shown {
+                Some(shown) => !shown,
+                None => self.started.get() == Some(true),
+            };
+            let opened = match closed && !cx.reduce_motion() {
+                true => Some(crate::ui::motion::Appeared::now(cx)),
+                false => was.opened,
             };
             cell.set(Drawn {
                 extent: None,

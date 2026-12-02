@@ -51,7 +51,6 @@ impl Render for WindowRoot {
             .key_context(CONTEXT)
             .on_action(|_: &Tab, window, cx| focus_trap::advance_dir(window, cx, false))
             .on_action(|_: &TabPrev, window, cx| focus_trap::advance_dir(window, cx, true))
-            .capture_any_mouse_down(|_, window, _| super::keyboard_ring::pressed(window, false))
             .relative()
             .size_full()
             .font_family(theme.font_family.clone())
@@ -62,7 +61,15 @@ impl Render for WindowRoot {
             .child(
                 gpui::canvas(
                     |_, window, cx| super::a11y_scroll::note_frame_focus(window, cx),
-                    |_, _, _, _| {},
+                    // A window listener, not the root's capture handler: that one runs only while the root's
+                    // hitbox is hovered, and a dialog, popover or tab strip (`occlude`) covers it.
+                    |_, _, window, _| {
+                        window.on_mouse_event(|_: &gpui::MouseDownEvent, phase, window, _| {
+                            if phase.capture() {
+                                super::keyboard_ring::pressed(window, false);
+                            }
+                        })
+                    },
                 )
                 .absolute()
                 .size_0(),

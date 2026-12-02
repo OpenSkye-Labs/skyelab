@@ -124,8 +124,6 @@ impl ChangesView {
         }
     }
 
-    /// Whether the gutter of unified row `row` on the `left` half (unified rows draw theirs as the right) carries the
-    /// diff's stop: the cursor's row, on the half a split layout shows it (a removed line's on the left).
     /// The focused diff line's ring, over its whole row: drawn last in the row, it takes no clicks.
     pub(super) fn diff_ring(
         &self,
@@ -147,6 +145,8 @@ impl ChangesView {
         })
     }
 
+    /// Whether the gutter of unified row `row` on the `left` half (unified rows draw theirs as the right) carries the
+    /// diff's stop: the cursor's row, on the half a split layout shows it (a removed line's on the left).
     pub(super) fn gutter_has_stop(&self, row: usize, left: bool) -> bool {
         let removed = matches!(
             self.changes.as_ref().and_then(|c| c.rows.get(row)),
