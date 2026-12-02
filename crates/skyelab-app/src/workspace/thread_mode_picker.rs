@@ -53,14 +53,21 @@ impl ThreadView {
         let theme = cx.theme();
         let (label, tip) = mode_label(self.mode);
         if self.is_side_chat() {
-            // Locked: no menu, and the tooltip says why.
-            return Button::new("permission-mode")
-                .ghost()
-                .small()
-                .icon(Icon::new(mode_icon(self.mode)))
-                .when(!compact, |b| b.label(label))
-                .accessibility_label(format!("Permissions: {label}"))
-                .tooltip(super::super::side_chat::PLAN_ONLY)
+            // Locked: text, not a button with no press (#211), and the tooltip says why.
+            return h_flex()
+                .id("permission-mode")
+                .test_support()
+                .role(gpui::accesskit::Role::Label)
+                .aria_label(format!("Permissions: {label}"))
+                .px_1p5()
+                .gap_1()
+                .text_size(ui::META)
+                .text_color(theme.muted_foreground)
+                .child(Icon::new(mode_icon(self.mode)).size_3p5())
+                .when(!compact, |d| {
+                    d.child(crate::workspace::shown_text::label("side-mode-text", label))
+                })
+                .tooltip(ui::Tooltip::text(super::super::side_chat::PLAN_ONLY))
                 .into_any_element();
         }
         let view = cx.entity().downgrade();

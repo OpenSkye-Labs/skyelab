@@ -188,6 +188,10 @@ In [command-list.md](command-list.md): `ui::CommandList`, its rows, `ListState` 
   is rebuilt each frame, as a markdown table) and lay the fades in a `relative` box around it, inside any border.
   `edge_fade_rule_test` fails on a file that calls `overflow_x_scroll`/`overflow_scroll` without `edge_fades`,
   unless its short exception list names it with the reason (the zoomed image viewer).
+- **A one-line text clipped at its box fades out too** (#211, a Changes diff line with wrap off):
+  `ui::edge_fade::cut_fade(text, color)` in a `relative` box the text fills shapes it at paint and draws the right
+  fade only when it is cut. `color` is what is under the text (the page blended with a row tint), never the tint
+  alone, or the fade reads as a lighter band.
 - **A dock tab scrolled out sideways answers ScrollIntoView** by scrolling the strip to it (#201): its clipped AX
   bounds are zero-wide there, and a client such as agent-desktop scrolls a control in before it presses it. The
   kit's generic handler turns only a vertical wheel. The strip itself is a TabList named by its side

@@ -92,3 +92,8 @@ Part of [fitting.md](fitting.md); the same rules apply.
   with an end cut, "Side chat" and "Side chat 2" both drew "Side…" at the floor (#174). Fit tests include neighbours
   that differ only at the end (`dock_tab_apart_test`), and a test of the drawn text reads the narrowest layout: the
   tab also lays its title out alone, uncut, to measure it.
+- **A list too narrow for its names moves, it doesn't shrink further** (#201): under 640 px the Changes tab stacks
+  its file list above the diff, across the tab, scrolling in a third of its height (`changes_fit.rs`). The switch
+  keeps every behaviour of the side layout: ticks, a jump scrolling its file into the list, keyboard rows. The width
+  is read at paint and a change across the line lays out again next frame, so the first frame may be side by side.
+  A file's stem keeps its readable first letters (`readable_prefix`), never a fixed 16 px.

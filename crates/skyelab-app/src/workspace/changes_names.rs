@@ -21,12 +21,17 @@ pub(super) fn folder_label(
         format!("dir:{}", slash_path(path)),
         last,
         Some(window),
+        px(0.),
     )
 }
 
 /// A file row's name: the stem gives way first, so names that differ in their extension chain (`name-one.ts`,
 /// `name-one.test.ts`) or at the stem's end still read differently in a narrow list (#78).
-pub(super) fn file_label(path: &std::path::Path, label: &str) -> impl IntoElement {
+pub(super) fn file_label(
+    path: &std::path::Path,
+    label: &str,
+    window: &gpui::Window,
+) -> impl IntoElement {
     // From the first dot after the first character: `.gitignore` and `Makefile` have no extension chain, so the
     // whole name is one part.
     let first = label.chars().next().map_or(0, char::len_utf8);
@@ -34,12 +39,18 @@ pub(super) fn file_label(path: &std::path::Path, label: &str) -> impl IntoElemen
         Some(at) => (Some(label[..first + at].to_owned()), &label[first + at..]),
         None => (None, label),
     };
+    // The stem keeps `MIN_SHOWN` letters (#201: a 20-letter name read "ab…cd.test.ts"); the Changes list stacks
+    // above the diff where its column can't give it that (`changes_fit.rs`).
+    let floor = head.as_deref().map_or(px(0.), |h| {
+        text_width(&crate::ui::shown_text::readable_prefix(h), window)
+    });
     two_part(
         format!("file-stem:{}", slash_path(path)),
         head,
         format!("file:{}", slash_path(path)),
         tail,
         None,
+        floor,
     )
 }
 
@@ -86,6 +97,8 @@ fn two_part(
     tail: &str,
     // `Some`: the head keeps `MIN_SHOWN` letters or goes (a folder chain, whose last folder names the row).
     measure_head: Option<&gpui::Window>,
+    // `None` above: the stem's narrowest, its readable first letters.
+    stem_floor: gpui::Pixels,
 ) -> impl IntoElement {
     let lone = head.is_none();
     h_flex()
@@ -93,10 +106,9 @@ fn two_part(
         .min_w_0()
         .children(head.map(|head| {
             let Some(window) = measure_head else {
-                // A file's stem: a letter or two stays, as the extension chain alone doesn't name the file.
-                // shortcut: a stem in the 160 px column can still cut below MIN_SHOWN letters (#184 follow-up).
+                // A file's stem keeps its readable first letters: the extension chain alone doesn't name the file.
                 return crate::workspace::shown_text::label(head_key, head)
-                    .min_w(px(16.))
+                    .min_w(stem_floor)
                     .flex_shrink(100.)
                     .text_right()
                     .text_ellipsis_middle()
@@ -104,18 +116,9 @@ fn two_part(
             };
             // The head keeps `MIN_SHOWN` letters or goes (#184: "sr…/" said nothing): its box wraps onto a second
             // line it hides once the head's readable width no longer fits. The row's tooltip has the whole path.
-            let width = |text: &str| {
-                let size = crate::ui::META.to_pixels(window.rem_size());
-                let run = window.text_style().to_run(text.len());
-                window
-                    .text_system()
-                    .shape_line(text.to_owned().into(), size, &[run], None)
-                    .width
-                    + px(1.)
-            };
             let (readable, whole) = (
-                width(&crate::ui::shown_text::readable_prefix(&head)),
-                width(&head),
+                text_width(&crate::ui::shown_text::readable_prefix(&head), window),
+                text_width(&head, window),
             );
             whole_or_gone(
                 crate::workspace::shown_text::label(head_key, head)
@@ -143,4 +146,15 @@ fn two_part(
                     }
                 }),
         )
+}
+
+/// `text`'s width in a row's name (`META`), with a pixel of slack: GPUI cuts a text even a fraction short.
+fn text_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
+    let size = crate::ui::META.to_pixels(window.rem_size());
+    let run = window.text_style().to_run(text.len());
+    window
+        .text_system()
+        .shape_line(text.to_owned().into(), size, &[run], None)
+        .width
+        + px(1.)
 }

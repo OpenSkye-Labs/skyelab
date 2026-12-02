@@ -22,6 +22,8 @@ mod state;
 mod style;
 mod table;
 mod text;
+#[cfg(test)]
+mod text_a11y_name_test;
 mod view;
 mod wrap;
 

@@ -8,6 +8,8 @@ mod comment_view_test;
 mod comments;
 #[path = "changes_find.rs"]
 mod find;
+#[path = "changes_fit.rs"]
+pub(super) mod fit;
 #[path = "changes_pr.rs"]
 pub(super) mod pr;
 #[path = "changes_rows.rs"]
@@ -19,12 +21,10 @@ mod split_click_test;
 use super::changes_model::{self, Changes, Scope};
 use super::changes_tree::{self, SplitRow, TreeRow};
 use super::thread::ThreadView;
-use crate::ui::{
-    self, A11yScrollArea as _, ActiveTheme as _, Button, SkyeIcon, TextInput, h_flex, v_flex,
-};
+use crate::ui::{self, ActiveTheme as _, Button, SkyeIcon, TextInput, h_flex, v_flex};
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, FontWeight, ListAlignment, ListOffset, ListState,
-    MouseButton, SharedString, Task, Window, actions, div, list, prelude::*, px,
+    SharedString, Task, Window, actions, div, prelude::*, px,
 };
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -71,6 +71,7 @@ pub struct ChangesView {
     pub(super) other_ticks: std::collections::HashMap<gpui::EntityId, (HashSet<PathBuf>, bool)>,
     /// The file last jumped to (sidebar click or a terminal link), highlighted in the sidebar.
     pub(super) active_file: Option<PathBuf>,
+    fit: fit::Fit,
     /// A file to scroll to once the diff loads (a timeline path opened this tab).
     pub(super) reveal_after_load: Option<PathBuf>,
     pub(super) publish_error: Option<SharedString>,
@@ -160,6 +161,7 @@ impl ChangesView {
             auto_ticks: true,
             other_ticks: Default::default(),
             active_file: None,
+            fit: Default::default(),
             reveal_after_load: None,
             gh_out: None,
             _gh_check: None,
@@ -263,6 +265,7 @@ impl ChangesView {
         };
         let (row, path) = (f.first_row, f.path.clone());
         self.scroll_to_row(row);
+        self.keep_file_in_view(&path);
         self.active_file = Some(path);
         cx.notify();
         true
@@ -348,8 +351,10 @@ impl Focusable for ChangesView {
 impl Render for ChangesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("ChangesView");
-        let files = self.files_column(cx);
         let (toggles, find_bar) = (self.render_toggles(cx), self.render_find(cx));
+        let listed =
+            self.error.is_none() && self.changes.as_ref().is_some_and(|c| !c.files.is_empty());
+        let diffs = listed.then(|| self.render_body(find_bar, cx));
         let theme = cx.theme();
         let empty = self.changes.as_ref().is_some_and(|c| c.files.is_empty());
         let header = ui::header(theme)
@@ -437,37 +442,7 @@ impl Render for ChangesView {
                 )
                 .into_any_element()
         } else {
-            h_flex()
-                .flex_1()
-                .min_h_0()
-                .items_start()
-                .child(files)
-                .child(
-                    v_flex()
-                        .id("changes-diffs")
-                        .a11y_list_area(&self.list)
-                        .relative()
-                        .flex_1()
-                        .h_full()
-                        .min_w_0()
-                        // A click in the diff focuses the tab, so mod+F finds in it.
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, window, cx| this.focus.focus(window, cx)),
-                        )
-                        .on_mouse_up(
-                            MouseButton::Left,
-                            cx.listener(|this, _, window, cx| this.finish_drag(window, cx)),
-                        )
-                        .children(find_bar)
-                        .child(
-                            list(self.list.clone(), cx.processor(Self::render_item))
-                                .w_full()
-                                .flex_1()
-                                .min_h_0(),
-                        ),
-                )
-                .into_any_element()
+            diffs.unwrap_or_else(|| div().into_any_element())
         };
         v_flex()
             .id("changes")

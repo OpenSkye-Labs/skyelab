@@ -509,6 +509,9 @@ mod narrow_stress_fit;
 #[path = "a11y_surfaces_test.rs"]
 mod a11y_surfaces;
 
+#[path = "bindings_picker_fit_test.rs"]
+mod bindings_picker_fit;
+
 #[cfg(unix)] // checked on macOS only: its row keys assume `/` paths, which no Windows run has confirmed
 #[path = "changes_list_width_test.rs"]
 mod changes_list_width;

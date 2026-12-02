@@ -71,6 +71,7 @@ things that switch, get selected or go away change at once.
 | Expanded row, Scroll to end | the same glide to a set top / the end | ~250 ms | `SPRING_PX` | `timeline_list::after_layout`, T3's disclosure reveal |
 | Approval / question card above the composer | fade in + 4 px rise, once per ask | 100 ms | ease-out quad | `motion::appear_row` in `ask_dock.rs`, keyed by the ask |
 | Toast leaving | fade out, then gone | 150 ms | ease-out quad | `ui::toast` (a leaving toast takes no clicks) |
+| Tools panel sheet (narrow window, T3's right-panel sheet) | slides in 32 px + fades in, backdrop dims to 60% of the background; a close (any path) slides it out over the page on the dock spring as the backdrop fades | 200 ms in, ~250 ms out | ease-out quad in, `SPRING_PX` out | `ui/dock/overlay.rs` (`motion::SHEET`, `SHEET_SLIDE`); `DockArea::toggle_dock` calls `DockAreaRenderer::start_close` for every close (#180) |
 | Switch thumb | critically damped spring | ~150 ms to rest | `SPRING_PX` | `ui::Switch` (`ui/toggle.rs`) drives thumb `.ml(...)` via `ui::motion::spring`; 0 idle frames, snaps under `reduce_motion` |
 
 - The values are constants in `ui::motion` (`FADE`, `FADE_FAST`, `SPRING_PX`, …); dialogs, toasts and the dock's
@@ -82,8 +83,8 @@ things that switch, get selected or go away change at once.
 - The dock skin (`ui::dock::Skin`) has no motion of its own and a closed dock renders nothing. A `DockAreaRenderer` can still animate a
   close: the dock asks `closed_dock_extent(placement)` how big to draw a closed dock and renders its content when that
   is above 0, so the skin answers with the spring's last value (`center_skin.rs`). The dock also reads that hook as the
-  bottom dock's closed strip during a resize drag, so report more only while a close runs, started by the toggle
-  (`CenterSkin::start_close`), never while the dock is open. That hook has no window, so the
+  bottom dock's closed strip during a resize drag, so report more only while a close runs, started by any close
+  (`DockAreaRenderer::start_close`, which `toggle_dock` calls), never while the dock is open. That hook has no window, so the
   value is one frame old; a test reads a frame after the one that advanced the clock. Hold the closing content at its
   open size and pin it to the edge beside the center: the frame clips it, and a terminal inside never resizes.
 - Route every dialog through one helper (`ui::open_dialog`, which sets the entrance): a per-dialog default would

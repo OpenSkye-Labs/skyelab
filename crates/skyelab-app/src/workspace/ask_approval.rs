@@ -379,11 +379,15 @@ pub(super) fn render_approval<V: ItemsView>(
                             theme.muted_foreground
                         })
                         // With its agent gone it waits on nothing; the line under it says how to go on.
-                        .child(if answerable {
-                            "Waiting for approval"
-                        } else {
-                            "Not answered"
-                        }),
+                        // A node, so a screen reader hears the card's state, not only its buttons (#211).
+                        .child(ui::body_text(
+                            SharedString::from(format!("approval-status-{}", a.id)),
+                            if answerable {
+                                "Waiting for approval"
+                            } else {
+                                "Not answered"
+                            },
+                        )),
                 ),
         )
         .child(command)

@@ -26,3 +26,7 @@ the basics are in [accessibility.md](accessibility.md).
   view. A list area records the list's own viewport, not the wrapper (which may hold a find bar). See keyboard.md for
   the reveal itself. One level only: a control in an inner scroll box that has itself scrolled out of the timeline
   gets the inner box scrolled, not the timeline.
+- **No unnamed group (#201).** macOS reads `Group`, `Paragraph`, `ListItem` and `Document` as AXGroup, and an unnamed
+  one is an empty stop for a screen reader (each table link sat in one). Name the node (a markdown text with links is
+  named by its text, `markdown/own/text.rs`) or give it no role. `ui::test_support::name_problems` reports
+  `UNNAMED_GROUP` on every surface `a11y_surfaces_test` draws; a custom element (no `test_support`) needs its own test.

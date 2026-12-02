@@ -110,6 +110,7 @@ impl ThreadView {
             ),
         };
         let open = asking.first().map(|c| (c.id, c.title.clone()));
+        let thread = self.title();
         let link = |name: &'static str| {
             Button::new(name)
                 .ghost()
@@ -128,11 +129,12 @@ impl ThreadView {
                 .text_size(ui::META)
                 .text_color(theme.muted_foreground)
                 .child(icon.size_3p5())
+                // A node: a screen reader reaches the banner through it (#211).
                 .child(
                     div()
                         .flex_shrink_0()
                         .font_weight(gpui::FontWeight::MEDIUM)
-                        .child(label),
+                        .child(ui::body_text("subagent-strip-label", label)),
                 )
                 .child(div().min_w_0().truncate().child(names.join(", ")))
                 .children(open.map(|(child, title)| {
@@ -148,12 +150,21 @@ impl ThreadView {
                             }),
                     )
                 }))
-                .child(link("Details").on_click(|_, window, cx| {
-                    crate::workspace::dispatch(Box::new(ToggleThreadDetails), window, cx)
-                }))
-                .child(link("Stop").on_click(move |_, window, cx| {
-                    crate::workspace::dispatch(Box::new(StopChildren { id }), window, cx)
-                }))
+                // Named by the thread they act on: two banners must not read "Stop, Stop" (#211).
+                .child(
+                    link("Details")
+                        .accessibility_label(format!("Details: {thread}"))
+                        .on_click(|_, window, cx| {
+                            crate::workspace::dispatch(Box::new(ToggleThreadDetails), window, cx)
+                        }),
+                )
+                .child(
+                    link("Stop")
+                        .accessibility_label(format!("Stop subagents: {thread}"))
+                        .on_click(move |_, window, cx| {
+                            crate::workspace::dispatch(Box::new(StopChildren { id }), window, cx)
+                        }),
+                )
                 .into_any_element(),
         )
     }

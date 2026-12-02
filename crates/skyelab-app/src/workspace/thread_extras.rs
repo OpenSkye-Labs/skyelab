@@ -10,6 +10,9 @@ pub(crate) mod prefs;
 #[path = "thread_title.rs"]
 pub(super) mod title;
 
+#[cfg(all(test, unix))]
+#[path = "composer_hidden_tokens_test.rs"]
+mod composer_hidden_tokens_test;
 #[cfg(test)]
 #[path = "context_fence_test.rs"]
 mod context_fence_test;

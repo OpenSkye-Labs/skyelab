@@ -63,16 +63,17 @@ fn choose(row: Pixels, w: Widths) -> Labels {
         w.dot
     };
     room -= w.end_max.min(room).max(w.end_min);
+    // The checkout gives way first, then the machine (#211: the old floor let the two swap as the row narrowed).
     let machine = w
         .machine
-        .is_some_and(|(whole, _)| room >= whole + CHECKOUT_FLOOR);
+        .is_some_and(|(whole, _)| room >= whole + w.checkout.1);
     if let Some((whole, icon)) = w.machine {
         room -= if machine { whole } else { icon };
     }
     Labels {
         account,
         machine,
-        checkout: room >= w.checkout.0,
+        checkout: (machine || w.machine.is_none()) && room >= w.checkout.0,
     }
 }
 
@@ -95,6 +96,10 @@ impl FooterRoom {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "composer_footer_order_test.rs"]
+mod order_test;
 
 #[cfg(test)]
 mod tests {
@@ -155,8 +160,9 @@ mod tests {
             Labels {
                 account: true,
                 machine: false,
-                checkout: true
-            }
+                checkout: false
+            },
+            "no room for the machine's label: the checkout's went before it (#211)"
         );
         let tight = choose(px(338. + 60.), widths());
         assert_eq!(

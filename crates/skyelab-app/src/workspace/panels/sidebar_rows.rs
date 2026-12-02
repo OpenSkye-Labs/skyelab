@@ -2,7 +2,7 @@
 //! and their threads).
 
 use super::sidebar::{Ask, RowAccount, RowMarks, SidebarItem, SidebarSection, SnoozeMenu};
-use super::sidebar_a11y::{plain_label, thread_label};
+use super::sidebar_a11y::{plain_label, shelf_name, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
 use super::sidebar_meta::{
     MetaWidth, account_named, account_readable, branch_icon_width, meta_floors, meta_width,
@@ -216,7 +216,7 @@ fn thread_row(
     let actions = marks
         .shelf
         .clone()
-        .map(|s| hover_actions(s, &item.label, snooze, now, theme));
+        .map(|s| hover_actions(s, &shelf_name(item, marks, &project), snooze, now, theme));
     // On hover (or with its menu open) the buttons take the status's place in the layout, so the title gives them
     // room and ends in "…" (#104); drawn over it, they cut its letters with no ellipsis.
     let shelf_id = marks.shelf.as_ref().map(|s| s.id);

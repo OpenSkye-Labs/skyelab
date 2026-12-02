@@ -18,6 +18,10 @@ fn overlay_draws_over_the_center(cx: &mut gpui::TestAppContext) {
         "inline, the dock takes its 400 px"
     );
     r.act(|a, _, cx| a.set_overlay(Some("Close tools panel".into()), cx));
+    // Past the slide-in (#180), on the test clock.
+    r.vcx.executor().advance_clock(crate::motion::SHEET * 2);
+    r.vcx.update(|window, _| window.refresh());
+    r.drain();
     assert!(r.area.read_with(r.vcx, |a, _| a.is_overlay()));
     let center = r.vcx.debug_bounds("content-Center").expect("center drawn");
     let sheet = r

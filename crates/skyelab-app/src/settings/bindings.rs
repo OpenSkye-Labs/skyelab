@@ -304,20 +304,22 @@ impl Settings {
             .unwrap_or_else(|| SharedString::from("Pick an account"));
         let view = cx.entity().downgrade();
         let theme = cx.theme();
-        let add =
-            h_flex()
-                .px_4()
-                .py_3()
-                .gap_2()
-                .border_t_1()
-                .border_color(theme.border)
-                .child(
-                    div()
-                        .text_size(ui::META)
-                        .text_color(theme.muted_foreground)
-                        .child("Bind a folder to"),
-                )
-                .child(
+        let add = h_flex()
+            .px_4()
+            .py_3()
+            .gap_2()
+            .border_t_1()
+            .border_color(theme.border)
+            // The caption wraps before the picker gives way: the picker cut to "…" named nothing (#211).
+            .child(
+                div()
+                    .min_w_0()
+                    .text_size(ui::META)
+                    .text_color(theme.muted_foreground)
+                    .child("Bind a folder to"),
+            )
+            .child(
+                div().flex_shrink_0().max_w(gpui::px(240.)).child(
                     Button::new("binding-account")
                         .outline()
                         .small()
@@ -342,20 +344,23 @@ impl Settings {
                             }
                             menu
                         }),
-                )
-                .child(div().flex_1())
-                .child(
-                    Button::new("bind-folder")
-                        .label("Choose folder…")
-                        .icon(SkyeIcon::FolderOpen)
-                        .small()
-                        .primary()
-                        .disabled(self.binding_account.is_none())
-                        .on_click(cx.listener(|this, _, window, cx| {
+                ),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("bind-folder")
+                    .label("Choose folder…")
+                    .icon(SkyeIcon::FolderOpen)
+                    .small()
+                    .primary()
+                    .disabled(self.binding_account.is_none())
+                    .on_click(
+                        cx.listener(|this, _, window, cx| {
                             this.bind_folder(&BindFolder, window, cx)
-                        })),
-                )
-                .into_any_element();
+                        }),
+                    ),
+            )
+            .into_any_element();
         section(
             "Folder bindings",
             "Every folder under a binding runs on that account. The deepest binding wins; nothing falls back to a default.",

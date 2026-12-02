@@ -67,3 +67,41 @@ pub fn edge_fades(
     .into_any_element();
     (fade(left, true), fade(right, false), check)
 }
+
+/// A fade over the right [`EDGE_FADE`] of a one-line text cut at its box's right edge (a diff line too long for its
+/// pane, #211), in `color`: what is under the text. Place it in a `relative` box the text fills. It shapes `text` at
+/// paint, in the style the box gives it, and draws only when the text is wider than the box.
+pub fn cut_fade(text: gpui::SharedString, color: Hsla) -> AnyElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let style = window.text_style();
+            let size = style.font_size.to_pixels(window.rem_size());
+            let run = style.to_run(text.len());
+            let width = window
+                .text_system()
+                .shape_line(text.clone(), size, &[run], None)
+                .width;
+            if width <= bounds.size.width + px(0.5) {
+                return;
+            }
+            let fade = EDGE_FADE.min(bounds.size.width);
+            window.paint_quad(gpui::fill(
+                gpui::Bounds::new(
+                    gpui::point(bounds.right() - fade, bounds.top()),
+                    gpui::size(fade, bounds.size.height),
+                ),
+                gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(color.opacity(0.), 0.),
+                    gpui::linear_color_stop(color, 1.),
+                ),
+            ));
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+    .into_any_element()
+}

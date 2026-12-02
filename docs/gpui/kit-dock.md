@@ -18,7 +18,9 @@ Part of [kit.md](kit.md).
   can sit under the sheet), the page goes under `ui::a11y_hidden`, the sheet is a `focus_trap` (Tab and Shift-Tab stay in it, as in Settings)
   and carries `OVERLAY_CONTEXT` for the app's Esc binding. The app decides when (`workspace/dock_fit.rs`) and moves the focus in and back (`sync_floating`
   runs on every `LayoutChanged`, because the backdrop closes the dock on its own). The bounds a test or a fit reads
-  (`dock_size`) are the sheet's width too.
+  (`dock_size`) are the sheet's width too. It slides and fades in with a dimmed backdrop; every close goes through
+  `toggle_dock`, which calls the renderer's `start_close` and keeps the sheet over the page (backdrop plain, page
+  back in the tree) while `closed_dock_extent` says the close still runs (#180).
 - A panel implements `BasePanel` (behavior) and `Panel` (`title`, `title_suffix`, `dropdown_menu` on
   `ui::PopupMenu`, `zoom_control`, `title_bar`) and is installed with `ui::dock::panel_handle(entity)`.
 - `set_active` arrives on the next tick, net of everything one update did, because a native webview shown and hidden

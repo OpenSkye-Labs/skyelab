@@ -13,6 +13,10 @@ pub trait DockAreaRenderer: 'static {
     /// How much of a closed dock stays drawn.
     fn closed_dock_extent(&self, at: DockPlacement) -> Pixels;
 
+    /// The dock at `at` is closing (called before it closes): a look that animates a close starts it here, and
+    /// reports it through [`Self::closed_dock_extent`] until it settles.
+    fn start_close(&self, _at: DockPlacement, _cx: &App) {}
+
     /// What goes inside a dock's box, around its group (`content`).
     fn render_dock(
         &self,
@@ -229,6 +233,7 @@ impl DockArea {
 
 impl Render for DockArea {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.track_sheet();
         let area = cx.entity();
         div()
             .id(self.id.clone())
@@ -250,7 +255,7 @@ impl Render for DockArea {
             .track_focus(&self.focus)
             .map(|frame| match self.zoomed {
                 Some(at) => frame.child(self.render_group(at, cx)),
-                None if self.is_overlay() => {
+                None if self.sheet_shown() => {
                     let page = div()
                         .flex()
                         .flex_row()
@@ -258,9 +263,10 @@ impl Render for DockArea {
                         .children(self.render_dock(DockPlacement::Left, window, cx))
                         .child(self.render_center(window, cx));
                     let sheet = self.render_dock(DockPlacement::Right, window, cx);
+                    let covered = self.is_overlay();
                     frame
-                        // A modal layer: what it covers leaves the accessibility tree.
-                        .child(crate::a11y_hidden("dock-overlay-covered", true, page))
+                        // A modal layer: what it covers leaves the accessibility tree (not once it closes).
+                        .child(crate::a11y_hidden("dock-overlay-covered", covered, page))
                         .children(sheet.map(|d| self.render_overlay(d, cx)))
                 }
                 None => frame
