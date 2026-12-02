@@ -208,7 +208,7 @@ impl Workspace {
                 .update(cx, |dock, cx| dock.remove_panel(panel.clone(), window, cx));
         }
         self.terminals.retain(|p| p != panel);
-        // Focus goes to the next shown tab's pane, else to the thread's prompt.
+        // Focus goes to the next shown tab's pane, else where a hidden region's keys go.
         match self.terminals.iter().find(|p| p.read(cx).docked) {
             Some(next) => {
                 let focus = gpui::Focusable::focus_handle(next.read(cx), cx);

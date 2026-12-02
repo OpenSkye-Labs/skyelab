@@ -221,8 +221,8 @@ fn hiding_a_side_chat_with_the_focus_inside_lands_on_the_prompt(cx: &mut TestApp
     assert!(found.is_empty(), "focus after a hide:\n{}", found.join("\n"));
 }
 
-/// A dead focus lands on the prompt, but Return, Space and typed text aren't run again there: a Return meant for a
-/// control that went away must not send the draft. In a thread whose Return sends (the fake agent's).
+/// A dead focus lands on the prompt, but Return, ⌘-Return, Space, typed text and ⌥-typed text aren't run again there.
+/// In a thread whose Return sends (the fake agent's).
 #[cfg(unix)] // the thread's agent is the fake shell script
 #[gpui::test]
 fn return_on_a_dead_focus_does_not_send_the_draft(cx: &mut TestAppContext) {
@@ -235,7 +235,7 @@ fn return_on_a_dead_focus_does_not_send_the_draft(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let draft = |cx: &mut VisualTestContext| view.read_with(cx, |v, cx| v.prompt.read(cx).value().to_string());
     assert_eq!(draft(cx), "keep this draft", "precondition: the draft is typed");
-    for key in ["enter", "space", "x"] {
+    for key in ["enter", "secondary-enter", "space", "x", "secondary-backspace"] {
         let _ghost = kill_focus(cx);
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
@@ -243,8 +243,37 @@ fn return_on_a_dead_focus_does_not_send_the_draft(cx: &mut TestAppContext) {
         assert_eq!(draft(cx), "keep this draft", "{key}: the draft is unsent and untouched");
         assert!(view.read_with(cx, |v, _| v.thread.is_none()), "{key}: nothing was sent");
     }
+    // ⌥A as macOS sends it: the key carries the "å" it types.
+    let _ghost = kill_focus(cx);
+    let alt_a = gpui::Keystroke {
+        modifiers: gpui::Modifiers { alt: true, ..Default::default() },
+        key: "a".into(),
+        key_char: Some("å".into()),
+    };
+    cx.update(|window, cx| window.dispatch_keystroke(alt_a, cx));
+    cx.run_until_parked();
+    assert_eq!(draft(cx), "keep this draft", "⌥A: the draft is untouched");
     // Control: on a live focus the same Return sends, so the check above can fail.
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(draft(cx), "", "control: a Return on the prompt sends the draft");
+}
+
+/// The landing's check runs before a frame draws, so it must leave a focus that moved on in the meantime: the
+/// replayed ⌘K's palette field, focused before it was ever drawn.
+#[gpui::test]
+fn a_landing_check_leaves_a_focus_that_moved_on(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(3, cx);
+    let view = four_turns(&r, cx);
+    let ws = r.ws.clone();
+    cx.update(|window, cx| {
+        ws.update(cx, |ws, cx| ws.land_focus(window, cx));
+        let key = gpui::Keystroke::parse(OPEN_PALETTE_KEY).expect("the palette key parses");
+        window.dispatch_keystroke(key, cx);
+        window.simulate_next_frame(cx);
+        window.simulate_next_frame(cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.update(crate::ui::has_active_dialog), "precondition: the palette is open");
+    assert!(!prompt_focused(&view, cx), "the focus went back to the prompt behind the open palette");
 }

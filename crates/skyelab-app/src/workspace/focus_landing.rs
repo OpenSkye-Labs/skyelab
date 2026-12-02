@@ -5,8 +5,8 @@
 //!
 //! The keys never go dead (#225). GPUI fires focus-lost only when a frame with a focus path is followed by one
 //! without; a handle focused while not drawn (here, or anywhere) leaves no path and no further focus-lost, and every
-//! key then starts above the workspace's key context. So a key pressed while the focus isn't drawn lands it first and
-//! runs again from there, and a landing checks on the next frame that its target was drawn.
+//! key then starts above the workspace's key context. So a key pressed while the focus isn't drawn lands it first,
+//! and a landing checks once its frame has drawn that its target was.
 
 use super::Workspace;
 use crate::ui::dock::DockPlacement;
@@ -45,11 +45,19 @@ impl Workspace {
             Some(view) => view.update(cx, |v, cx| v.land(true, window, cx)),
             None => self.rehome_focus(window, cx),
         }
-        let ws = cx.weak_entity();
-        window.on_next_frame(move |window, cx| {
-            if !crate::ui::focus_is_live(window, cx) && window.focused(cx).is_some() {
-                let _ = ws.update(cx, |ws, cx| ws.rehome_focus(window, cx));
-            }
+        // Next-frame callbacks run before that frame draws: the second one sees the landing's frame drawn. A focus
+        // that moved on since (a palette opened by the replayed key) is left alone.
+        let (ws, landed) = (cx.weak_entity(), window.focused(cx));
+        window.on_next_frame(move |window, _| {
+            window.on_next_frame(move |window, cx| {
+                if window.focused(cx) == landed
+                    && landed.is_some()
+                    && !crate::ui::focus_is_live(window, cx)
+                    && !crate::ui::has_active_dialog(window, cx)
+                {
+                    let _ = ws.update(cx, |ws, cx| ws.rehome_focus(window, cx));
+                }
+            });
         });
     }
 
@@ -67,20 +75,17 @@ impl Workspace {
     }
 
     /// Before a key dispatches: a focus that isn't drawn would send it from the window's root, where no workspace
-    /// binding (⌘K, F6, ⌘B) matches. Land the focus and run a navigation key or a ⌘/⌃/⌥ chord again from there;
-    /// Return, Space and typed text only land it, so a key meant for a control that went away can't send or edit
-    /// the prompt's draft. Tab and Shift-Tab are the window root's: they start the walk at the top.
+    /// binding (⌘K, F6, ⌘B) matches. Land the focus, and run the key again from there when `replays` says so.
+    /// Tab and Shift-Tab are the window root's: they start the walk at the top.
     pub(in crate::workspace) fn revive_keys(
         &mut self,
         key: &gpui::Keystroke,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let modifier = matches!(
-            key.key.as_str(),
-            "shift" | "control" | "alt" | "platform" | "function"
-        );
-        if modifier || crate::ui::focus_is_live(window, cx) || crate::ui::tab_key(key, cx).is_some()
+        if key.is_modifier_key()
+            || crate::ui::focus_is_live(window, cx)
+            || crate::ui::tab_key(key, cx).is_some()
         {
             return;
         }
@@ -99,19 +104,20 @@ impl Workspace {
     }
 }
 
-/// Whether a key that met a dead focus runs again once the focus landed: navigation keys and ⌘/⌃/⌥ chords. Return,
-/// Space and typed text activate or edit what has the focus, which isn't what the user aimed them at (#225).
+/// Whether a key that met a dead focus runs again once the focus landed on the prompt: navigation keys, and ⌘/⌃
+/// chords that don't send or edit the draft there. Return, Space, typed text and ⌥ alone (it types on macOS: ⌥A is
+/// "å") only land the focus.
 fn replays(key: &gpui::Keystroke) -> bool {
     let m = &key.modifiers;
-    m.platform
-        || m.control
-        || m.alt
+    let k = key.key.as_str();
+    let edits_draft = matches!(
+        k,
+        "enter" | "space" | "backspace" | "delete" | "x" | "v" | "z"
+    );
+    ((m.platform || m.control) && !edits_draft)
         || matches!(
-            key.key.as_str(),
+            k,
             "escape" | "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown"
         )
-        || key
-            .key
-            .strip_prefix('f')
-            .is_some_and(|n| n.parse::<u8>().is_ok())
+        || k.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok())
 }

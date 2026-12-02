@@ -230,8 +230,8 @@ impl Workspace {
         }
     }
 
-    /// Closes the card. Focus inside it (the pull request field) goes to the thread's prompt, or the window's keys
-    /// would reach nothing until a click.
+    /// Closes the card. Focus inside it (the pull request field) goes where a hidden region's keys go
+    /// (`rehome_focus`).
     pub(super) fn close_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use gpui::Focusable as _;
         if self.details.focus_handle(cx).contains_focused(window, cx) {
