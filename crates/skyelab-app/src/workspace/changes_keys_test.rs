@@ -51,7 +51,7 @@ fn diff() -> Changes {
 }
 
 /// A thread's workspace at the default window with its Changes tab open inline, showing [`diff`].
-fn changes_open(cx: &mut TestAppContext) -> (Entity<ChangesView>, &mut VisualTestContext) {
+pub(super) fn changes_open(cx: &mut TestAppContext) -> (Entity<ChangesView>, &mut VisualTestContext) {
     setup(cx);
     let f = fixture(true);
     git(&f.project_dir, &["init", "-q", "-b", "main"]);

@@ -142,6 +142,22 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
 
+/// The Changes panel (#231): its file tree and its diff are one roving stop each, and every stop is a named control.
+#[gpui::test]
+fn the_changes_panel_walks_onto_named_stops(cx: &mut TestAppContext) {
+    let (_view, cx) = super::changes_keys_test::changes_open(cx);
+    let (mut found, mut used) = (Vec::new(), Vec::new());
+    for key in ["tab", "shift-tab"] {
+        let names = walk(cx, "Changes", key, &mut found, &mut used);
+        let tree = names.iter().filter(|n| n.starts_with("TreeItem ")).count();
+        let rows = names.iter().filter(|n| n.contains("Comment on ")).count();
+        if tree != 1 || rows != 1 {
+            found.push(format!("{key}: {tree} file-tree stops and {rows} diff stops, want one each: {names:?}"));
+        }
+    }
+    assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
+}
+
 /// What's wrong with an F6 landing, if anything: a named kit control passes, and so does the area's own root when it
 /// is a named region with a role (the sidebar's "Sidebar", a conversation's "Conversation"), which a screen reader
 /// announces as it lands (#218). `on_root`: the focus is that root itself, not something unnamed inside it.
