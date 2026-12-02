@@ -163,5 +163,6 @@ keys rest on the panel's root (rule 1).
 
 A control reachable only by mouse is a keyboard gap even when a menu item or binding duplicates part of it: the dock
 header's Maximize and "…" buttons were `tab_stop(false)`, so the panel's menu (Split, Restore) had no keyboard path
-(#227). Header buttons are stops. A test that walks a sheet advances the clock past `motion::SHEET` first: mid-slide
+(#227). Header buttons are stops, and a sheet's menu offers the sheet's own close ("Close tools panel"): its
+backdrop is outside the focus trap, so without the item Esc was the only keyboard close. A test that walks a sheet advances the clock past `motion::SHEET` first: mid-slide
 the sheet sits `SHEET_SLIDE` px past the window's edge, and its rightmost stop reads as outside the window.

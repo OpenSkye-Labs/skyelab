@@ -9,8 +9,7 @@ use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, TextField, TextInput, TextInputEvent, h_flex, v_flex};
-use crate::workspace::changes_model::Row;
-use crate::workspace::diff_comments::{DiffComment, DiffComments};
+use crate::workspace::diff_comments::{DiffComment, DiffComments, gutter_name};
 use crate::workspace::thread::composer::composer_context::ChipKind;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, MouseButton, MouseMoveEvent, Subscription,
@@ -262,12 +261,7 @@ impl ChangesView {
     ) -> AnyElement {
         let hover = cx.theme().primary.opacity(0.14);
         let id = if left { "diff-gutter-l" } else { "diff-gutter" };
-        // Named by the number the gutter shows (#227): the new side's, else (a removed line, the split's left) the old.
-        let name = match self.changes.as_ref().and_then(|c| c.rows.get(row)) {
-            Some(Row::Line { new: Some(n), .. }) if !left => format!("Comment on line {n}"),
-            Some(Row::Line { old: Some(n), .. }) => format!("Comment on old line {n}"),
-            _ => "Comment on this line".to_owned(),
-        };
+        let name = gutter_name(self.changes.as_ref(), row, left);
         div()
             .id((id, row))
             .debug_selector(move || format!("{id}-{row}"))

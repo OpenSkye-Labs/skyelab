@@ -23,7 +23,7 @@ pub(super) const TAB_PAD_X: Pixels = px(12.);
 /// #104, #188): past that the strip scrolls (#179). A title narrower than this keeps its whole width.
 pub(super) const TAB_TITLE_FLOOR: Pixels = px(80.);
 /// The toolbar's ghost button at the old kit's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
-/// so the tab bar keeps its look: smaller than our smallest `Size`. A tab stop, so the keys reach the menu (#227).
+/// so the tab bar keeps its look: smaller than our smallest `Size`.
 fn tool_button(id: &'static str, icon: SkyeIcon, cx: &App) -> Button {
     Button::new(id)
         .ghost()
@@ -63,6 +63,8 @@ impl Tabs {
         let toolbar_zoom = control == Some(PanelControl::Both);
         let menu_zoom = control.is_some();
         let closable = group.is_closable();
+        // Besides Esc, a sheet closes only from its backdrop, outside its focus trap: this item is in the Tab walk.
+        let sheet_close = group.sheet_close().cloned().map(|n| (n, group.clone()));
         let panel = group.active_panel().cloned();
         // Named by the shown tab: the terminal drawer and the tools panel each draw one (#175).
         let menu_name = match &panel {
@@ -120,11 +122,22 @@ impl Tabs {
                                 .disabled(!menu_zoom)
                                 .on_click(send(&ToggleZoom)),
                         );
-                        if closable {
+                        let menu = if closable {
                             menu.separator()
                                 .item(PopupMenuItem::new("Close").on_click(send(&ClosePanel)))
                         } else {
                             menu
+                        };
+                        match &sheet_close {
+                            Some((name, group)) => {
+                                let group = group.clone();
+                                menu.separator().item(
+                                    PopupMenuItem::new(name.clone()).on_click(
+                                        move |_, window, cx| group.close_sheet(window, cx),
+                                    ),
+                                )
+                            }
+                            None => menu,
                         }
                     }),
             )

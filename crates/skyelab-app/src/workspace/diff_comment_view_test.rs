@@ -141,7 +141,6 @@ fn gutter_drag_comments_follow_reloads_and_send_as_one_chip(cx: &mut gpui::TestA
     });
 }
 
-/// The gutter buttons' accessible names, as drawn.
 fn gutter_names(cx: &mut VisualTestContext) -> Vec<String> {
     cx.run_until_parked();
     cx.update(|window, _| crate::ui::test_support::snapshots(window))
@@ -166,17 +165,13 @@ fn gutter_buttons_are_named_by_the_line_numbers_shown(cx: &mut gpui::TestAppCont
         cx.notify();
     });
     let unified = gutter_names(cx);
-    for want in [
-        "Comment on line 19",
-        "Comment on old line 11",
-        "Comment on line 20",
-        "Comment on line 21",
-    ] {
-        assert!(
-            unified.iter().any(|n| n == want),
-            "unified: {want:?} in {unified:?}"
-        );
+    let a = |l: &str| format!("Comment on {l} of src/a.rs");
+    for want in ["line 19", "old line 11", "line 20", "line 21"].map(a) {
+        assert!(unified.contains(&want), "unified: {want:?} in {unified:?}");
     }
+    // src/b.rs's line 1 differs from any other file's by its path.
+    let b = "Comment on line 1 of src/b.rs".to_owned();
+    assert!(unified.contains(&b), "unified: {unified:?}");
     assert!(
         !unified.iter().any(|n| n.contains("row")),
         "unified names a row: {unified:?}"
@@ -184,19 +179,13 @@ fn gutter_buttons_are_named_by_the_line_numbers_shown(cx: &mut gpui::TestAppCont
 
     view.update(cx, |v, cx| v.set_prefs(|p| p.split = true, cx));
     let split = gutter_names(cx);
-    for want in [
-        "Comment on old line 10",
-        "Comment on line 19",
-        "Comment on old line 11",
-        "Comment on line 20",
-    ] {
-        assert!(
-            split.iter().any(|n| n == want),
-            "split: {want:?} in {split:?}"
-        );
+    for want in ["old line 10", "line 19", "old line 11", "line 20"].map(a) {
+        assert!(split.contains(&want), "split: {want:?} in {split:?}");
     }
-    let mut unique = split.clone();
-    unique.sort();
-    unique.dedup();
-    assert_eq!(unique.len(), split.len(), "split names repeat: {split:?}");
+    for names in [&unified, &split] {
+        let mut unique = names.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "names repeat: {names:?}");
+    }
 }

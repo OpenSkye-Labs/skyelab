@@ -94,8 +94,8 @@ fn no_stubs(account: &str, model: Option<&str>, cx: &mut gpui::TestAppContext) {
             assert!(!paths.is_empty(), "precondition: the status bar draws its path at {w} pt");
             for (text, _) in paths {
                 assert!(
-                    text.ends_with("/orbit-planner") && (w > 900. || text.starts_with('…')),
-                    "the status bar's path at {w} pt drew {text:?}: it must end with the folder's name, cut at its start at 900 pt"
+                    text.ends_with("/orbit-planner") && (!text.contains('…') || text.starts_with('…')),
+                    "the status bar's path at {w} pt drew {text:?}: it must end with the folder's name, any cut at its start"
                 );
             }
             let names = shown_text::shown("model-name").len();

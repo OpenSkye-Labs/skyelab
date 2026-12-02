@@ -120,9 +120,7 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();
     }
-    // At rest: mid-slide the header's menu button is past the window's edge (#227).
-    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
-    cx.run_until_parked();
+    super::focus_rig::settle_sheet(cx);
     walk(cx, "Open a surface sheet", "tab", &mut found, &mut used);
     walk(cx, "Open a surface sheet", "shift-tab", &mut found, &mut used);
 
@@ -236,8 +234,6 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
     let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     let (mut found, mut used) = (Vec::new(), Vec::new());
-    // #227: the panel's header buttons are stops beside the page as in the sheet, so its menu (Split, Close) and
-    // Maximize aren't mouse-only.
     let inline = walk(cx, "side chat beside the page", "tab", &mut found, &mut used);
     if !inline.iter().any(|n| n.contains("More actions: Side chat")) {
         found.push(format!("beside the page, Tab never reached the panel's menu: {inline:?}"));
@@ -245,15 +241,12 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(800.)));
     ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
-    // The sheet slides in from past the window's edge: walk it at rest.
-    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
-    cx.run_until_parked();
+    super::focus_rig::settle_sheet(cx);
     assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
     let sheet = walk(cx, "side chat sheet", "tab", &mut found, &mut used);
     if !sheet.iter().any(|n| n.contains("More actions: Side chat")) {
         found.push(format!("in the sheet, Tab never reached the panel's menu: {sheet:?}"));
     }
-    // On the menu button, Enter opens the menu (Maximize, Split); Esc then closes it.
     for _ in 0..sheet.len() {
         if stop(cx).is_some_and(|s| s.name.contains("More actions")) {
             break;
@@ -269,11 +262,24 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
         .filter(|s| s.role() == Some(gpui::accesskit::Role::MenuItem))
         .filter_map(|s| s.label().map(str::to_owned))
         .collect();
-    if !items.iter().any(|n| n == "Maximize Panel") {
-        found.push(format!("Enter on the panel's menu button opened no menu: {items:?}"));
+    for want in ["Maximize Panel", "Close tools panel"] {
+        if !items.iter().any(|n| n == want) {
+            found.push(format!("Enter on the panel's menu button opened no {want:?}: {items:?}"));
+        }
     }
-    cx.simulate_keystrokes("escape");
+    // Its last item, the sheet's own close (else only the backdrop, outside the trap, and Esc), works from the keys.
+    cx.simulate_keystrokes("up enter");
     cx.run_until_parked();
+    if ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()) {
+        found.push("Close tools panel, picked from the keyboard, left the sheet open".into());
+    }
+    if let Some(p) = stop_problem(cx) {
+        found.push(format!("after the menu closed the side chat sheet: {p}"));
+    }
+    // Opened again, Esc closes it too.
+    ws.update_in(cx, |ws, window, cx| ws.toggle(DockPlacement::Right, window, cx));
+    super::focus_rig::settle_sheet(cx);
+    assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the sheet opened again");
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -282,3 +288,4 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
     }
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
+

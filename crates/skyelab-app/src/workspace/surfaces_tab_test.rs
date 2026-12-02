@@ -15,9 +15,7 @@ fn tab_in_the_empty_sheet_lands_only_on_named_surface_controls(cx: &mut TestAppC
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();
     }
-    // Walk the sheet at rest: mid-slide its header's menu button (a stop since #227) is past the window's edge.
-    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
-    cx.run_until_parked();
+    super::focus_rig::settle_sheet(cx);
     let mut names = Vec::new();
     for _ in 0..12 {
         cx.simulate_keystrokes("tab");

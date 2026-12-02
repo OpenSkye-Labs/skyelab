@@ -252,3 +252,23 @@ impl DiffComments {
         (text.chars().count() <= skyelab_core::terminal_context::MAX_CHARS).then_some(text)
     }
 }
+
+/// A gutter's accessible name: the line number it shows (the new side's, else the old one's for a removed line or the
+/// split view's left half) and its file, so two files' "line 1" differ (#227).
+pub(super) fn gutter_name(changes: Option<&Changes>, row: usize, left: bool) -> String {
+    let Some(changes) = changes else {
+        return "Comment on this line".to_owned();
+    };
+    let line = match changes.rows.get(row) {
+        Some(Row::Line { new: Some(n), .. }) if !left => format!("line {n}"),
+        Some(Row::Line { old: Some(n), .. }) => format!("old line {n}"),
+        _ => "this line".to_owned(),
+    };
+    match changes.files.iter().rfind(|f| f.first_row <= row) {
+        Some(f) => format!(
+            "Comment on {line} of {}",
+            super::changes_tree::slash_path(&f.path)
+        ),
+        None => format!("Comment on {line}"),
+    }
+}
