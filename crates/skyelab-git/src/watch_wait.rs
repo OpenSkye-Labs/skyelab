@@ -35,7 +35,10 @@ pub(super) fn wait_for_repo(
     // `git init` makes `.git` (one event here) and fills it later: its HEAD can land after a check, with no event in
     // `dir` to check again. So once `.git` is there, its own entries are watched too, before each check reads it.
     let mut check = || {
-        if !git_watched && dot_git.exists() {
+        // inotify drops a deleted `.git`'s watch: one made again (a clone retried) is watched again.
+        if !dot_git.exists() {
+            git_watched = false;
+        } else if !git_watched {
             git_watched = watcher.watch(&dot_git, RecursiveMode::NonRecursive).is_ok();
         }
         State::open(dir, mode)

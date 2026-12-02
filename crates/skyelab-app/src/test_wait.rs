@@ -56,8 +56,10 @@ pub(crate) fn wait_ticking(
     mut done: impl FnMut(&mut VisualTestContext) -> bool,
 ) {
     wait_until(cx, what, |cx| {
-        cx.executor().advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        // Only the clock: `advance_clock` also runs the executor with no deadline; `wait_until` runs it next.
+        if let Some(d) = cx.executor().dispatcher().as_test() {
+            d.scheduler().clock().advance(Duration::from_millis(100));
+        }
         done(cx)
     });
 }
