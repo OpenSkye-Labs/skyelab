@@ -85,7 +85,7 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
         }
     }
     // The list's one stop is the shown thread's row (#208).
-    for want in ["Four turns, demo", "Fork from turn 1", "Worked for", "Search threads"] {
+    for want in ["Four turns, demo", "Fork from turn 1", "Worked for", "Search threads", "Terminal", "Devices", "Folder: "] {
         for (dir, names) in [("Tab", &forward), ("Shift-Tab", &back)] {
             if !names.iter().any(|n| n.contains(want)) {
                 found.push(format!("{dir} never reached {want:?}"));

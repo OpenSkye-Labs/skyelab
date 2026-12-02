@@ -27,3 +27,5 @@ mod env_menu_sheet_keys_test;
 mod sheet_closing_keys_test;
 #[cfg(all(test, unix))] // the fake editor is a shell script
 mod bottom_bar_test;
+#[cfg(all(test, unix))]
+mod status_bar_sheet_keys_test;

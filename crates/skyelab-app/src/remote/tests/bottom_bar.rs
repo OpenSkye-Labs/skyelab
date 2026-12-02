@@ -161,3 +161,28 @@ fn every_bar_item_is_a_named_button_with_a_tooltip(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// The sharing item is a Tab stop like the bar's other buttons (this window has no root Tab binding, so step the
+/// window's own focus order).
+#[gpui::test]
+fn the_sharing_item_is_a_tab_stop(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, PathBuf::from("/bin/false"), cx);
+    cx.simulate_resize(size(px(1400.), px(800.)));
+    let full = share_on(&f, NODE_NAME, cx);
+    redraw(cx);
+    let want = format!("Remote: {full}");
+    let mut seen = Vec::new();
+    for _ in 0..200 {
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.run_until_parked();
+        let name = cx
+            .update(|window, _| crate::ui::test_support::focused_node(window))
+            .and_then(|n| n.label().map(str::to_owned))
+            .unwrap_or_default();
+        if name.starts_with(&want) {
+            return;
+        }
+        seen.push(name);
+    }
+    panic!("Tab never reached {want:?}: {seen:?}");
+}
