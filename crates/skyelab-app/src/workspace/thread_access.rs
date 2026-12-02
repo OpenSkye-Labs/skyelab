@@ -57,19 +57,27 @@ impl ThreadView {
             self.ask_focus.focus(window, cx);
         } else {
             self.focus_prompt(window, cx);
-            self.card_follows = to_card && self.prompt.read(cx).value().is_empty();
+            self.card_follows = to_card
+                && self.prompt.read(cx).value().is_empty()
+                && self.composer.attachments.is_empty();
         }
     }
 
-    /// A card arrived. If `land` left the focus on the empty prompt waiting for it (`card_follows`) and the prompt
-    /// still has it, empty, the focus moves on to the card's Deny, drawn with the dock this frame; never to an Allow
-    /// (#219).
+    /// A card arrived. If `land` left the focus on the empty composer waiting for it (`card_follows`) and the prompt
+    /// still has it, empty, the focus moves on to the approval's Deny, drawn with the dock this frame; never to an
+    /// Allow, and never into a question, which has no Deny (#219).
     pub(in crate::workspace) fn card_arrived(&mut self, cx: &mut Context<Self>) {
-        if !std::mem::take(&mut self.card_follows) || self.dock().is_none() {
+        let follows =
+            std::mem::take(&mut self.card_follows) && self.composer.attachments.is_empty();
+        if !follows
+            || self
+                .dock()
+                .is_none_or(|a| a.tool == skyelab_agent::QUESTION_TOOL)
+        {
             return;
         }
         let (prompt, ask) = (self.prompt.clone(), self.ask_focus.clone());
-        // shortcut: a window this thread no longer shows in can't be updated, and keeps its focus.
+        // A window that no longer shows this thread fails the update and keeps its own focus.
         let _ = self.window.update(cx, |_, window, cx| {
             let p = prompt.read(cx);
             if p.focus_handle(cx).is_focused(window) && p.value().is_empty() {

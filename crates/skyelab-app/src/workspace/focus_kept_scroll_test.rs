@@ -43,8 +43,7 @@ fn a_kept_reply_button_isnt_painted_at_the_end_of_the_thread(cx: &mut TestAppCon
     press_until(cx, "shift-tab", |n| n == "Copy reply: Turn one's reply.");
     let handle = cx.update(|window, cx| window.focused(cx)).expect("focused");
     view.read_with(cx, |v, _| v.own_list().scroll_to_end()); // as the wheel does, to the end
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
+    end_drawn(cx);
     assert_eq!(cx.update(|window, cx| window.focused(cx)).as_ref(), Some(&handle), "precondition: still focused");
     let list = view.read_with(cx, |v, _| v.own_list().viewport_bounds());
     let window = cx.update(|window, _| gpui::Bounds::new(gpui::point(gpui::px(0.), gpui::px(0.)), window.viewport_size()));
@@ -56,6 +55,26 @@ fn a_kept_reply_button_isnt_painted_at_the_end_of_the_thread(cx: &mut TestAppCon
         kept.name,
         kept.bounds
     );
+}
+
+/// Draws a `scroll_to_end`: its end anchor resolves in layout, so the kept row is decided again on the next frame.
+fn end_drawn(cx: &mut gpui::VisualTestContext) {
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|window, cx| window.simulate_next_frame(cx));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn a_focused_row_in_view_stays_painted_after_scroll_to_end(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(0, cx);
+    let view = four_turns(&r, cx);
+    press_until(cx, "shift-tab", |n| n.contains("Fork from turn 4"));
+    view.read_with(cx, |v, _| v.own_list().scroll_to_end());
+    end_drawn(cx);
+    let list = view.read_with(cx, |v, _| v.own_list().viewport_bounds());
+    let stop = cx.update(|window, cx| crate::ui::test_support::focused_stop(window, cx)).expect("the focused stop");
+    assert!(list.intersects(&stop.bounds), "the focused {:?} is drawn at {:?}, outside the list {list:?}", stop.name, stop.bounds);
 }
 
 #[gpui::test]

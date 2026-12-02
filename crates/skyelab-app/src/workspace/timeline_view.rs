@@ -140,13 +140,18 @@ impl Render for TimelineView {
             )
             // After the list's layout: the glide's next frame, and where the list drew, as a `scroll` trace event.
             .child(gpui::canvas(
-                move |_, window, _| {
+                move |_, window, cx| {
                     super::timeline_list::after_layout(
                         &timeline,
                         (pads, f32::from(stack.0)),
                         window,
                     );
                     super::timeline_list::trace_scroll(&timeline.list, running);
+                    // Where the list drew: a kept row decided on the end anchor of a `scroll_to_end` redraws.
+                    if timeline.rows.note_kept(&timeline.list, window, cx) {
+                        let view = window.current_view();
+                        window.on_next_frame(move |_, cx| cx.notify(view));
+                    }
                 },
                 |_, _, _, _| {},
             ))

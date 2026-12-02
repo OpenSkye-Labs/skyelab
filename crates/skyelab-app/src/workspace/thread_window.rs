@@ -72,6 +72,7 @@ pub(super) fn prompt_subscription(
                 secondary: false, ..
             } if this.composer.dictation.active() => {}
             TextInputEvent::PressEnter { .. } => {
+                this.card_follows = false; // a send or a new line: the user acted
                 if enter_sends(e, prompt, cx) {
                     this.send_prompt(&SendPrompt, window, cx);
                 }

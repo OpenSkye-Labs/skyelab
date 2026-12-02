@@ -7,17 +7,21 @@ use super::focus_areas::Area;
 use super::focus_rig::{four_turns, rig_with_threads, stop, stop_problem};
 use super::layout::ToggleRightPanel;
 use crate::ui::dock::DockPlacement;
-use gpui::{TestAppContext, VisualTestContext};
+use gpui::{TestAppContext, VisualTestContext, px};
 
 /// Problems that wait on a filed issue: (part of the problem text, issue). Remove the entry with the fix; an entry
 /// that no longer matches fails the test, so the list can't go stale.
 const KNOWN: &[(&str, u32)] = &[];
 
-/// The focus is on a named tab of the dock's strip (a sheet's "Side chat"): a kit control with its own name and ring
-/// that doesn't report itself as a tracked stop.
+/// The focus is on a named, visible tab of the dock's strip (a sheet's "Side chat"): a kit control with its own name
+/// and ring that doesn't report itself as a tracked stop.
 fn on_dock_tab(cx: &mut VisualTestContext) -> bool {
+    let window = cx.update(|window, _| gpui::Bounds::new(gpui::point(px(0.), px(0.)), window.viewport_size()));
     cx.update(|window, _| crate::ui::test_support::focused_node(window)).is_some_and(|n| {
-        n.role() == Some(gpui::accesskit::Role::Tab) && n.label().is_some_and(|l| !l.trim().is_empty())
+        n.role() == Some(gpui::accesskit::Role::Tab)
+            && n.label().is_some_and(|l| !l.trim().is_empty())
+            && n.visible()
+            && window.contains(&n.bounds().center())
     })
 }
 
@@ -41,7 +45,8 @@ fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<St
     for _ in 0..400 {
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
-        if let Some(p) = stop_problem(cx).filter(|_| !on_dock_tab(cx)) {
+        // Only the "not a kit control" problem is the dock tab's: no stop means `stop_problem` checked nothing else.
+        if let Some(p) = stop_problem(cx).filter(|_| stop(cx).is_some() || !on_dock_tab(cx)) {
             match KNOWN.iter().find(|(part, _)| p.contains(part)) {
                 Some((part, _)) => used.push(part),
                 None => found.push(format!("{surface}, {key} after {:?}: {p}", names.last())),
@@ -150,7 +155,9 @@ fn landing_problem(on_root: bool, cx: &mut VisualTestContext) -> Option<String> 
 
 /// F6 and Shift-F6 round the areas, checking each landing is a named kit control or a named region, so a screen
 /// reader announces where it went.
-fn f6_round(ws: &gpui::Entity<super::Workspace>, cx: &mut VisualTestContext, surface: &str, found: &mut Vec<String>) {
+/// One F6 and one Shift-F6 round; returns the areas the keys reached.
+fn f6_round(ws: &gpui::Entity<super::Workspace>, cx: &mut VisualTestContext, surface: &str, found: &mut Vec<String>) -> Vec<Area> {
+    let mut all = Vec::new();
     for key in ["f6", "shift-f6"] {
         let mut reached = Vec::new();
         for i in 0..6 {
@@ -171,7 +178,9 @@ fn f6_round(ws: &gpui::Entity<super::Workspace>, cx: &mut VisualTestContext, sur
         if !reached.contains(&Area::Composer) {
             found.push(format!("{surface}: {key} never reached the composer: {reached:?}"));
         }
+        all.extend(reached);
     }
+    all
 }
 
 /// #214: on the empty new-thread page the conversation has no control, so F6 into it left the focus on the window.
@@ -206,7 +215,9 @@ fn every_f6_area_with_a_side_chat_open_lands_on_a_named_control(cx: &mut TestApp
     thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.run_until_parked();
     let mut found = Vec::new();
-    f6_round(&ws, cx, "side chat open", &mut found);
+    if !f6_round(&ws, cx, "side chat open", &mut found).contains(&Area::Right) {
+        found.push("side chat open: F6 never reached the side chat".into());
+    }
     assert!(found.is_empty(), "F6 landings:\n{}", found.join("\n"));
 }
 

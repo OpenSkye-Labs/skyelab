@@ -56,14 +56,16 @@ fn answer_first_of_two<'a>(
 /// A second Return, as a double tap: it may only refuse the next command, never approve it unread.
 fn double_tap_only_denies(thread: &gpui::Entity<super::ThreadView>, cx: &mut gpui::VisualTestContext) {
     press(cx, "enter");
-    cx.run_until_parked();
-    let allowed = thread.read_with(cx, |t, _| {
-        t.items
-            .iter()
-            .filter(|i| matches!(i, Item::Approval(a) if a.decision.is_some_and(|d| d != skyelab_agent::Decision::Deny)))
-            .count()
+    wait_until(cx, "the second answer", |cx| waiting(thread, cx) == 0);
+    let decisions: Vec<_> = thread.read_with(cx, |t, _| {
+        t.items.iter().filter_map(|i| match i {
+            Item::Approval(a) => a.decision,
+            _ => None,
+        }).collect()
     });
-    assert_eq!(allowed, 1, "a second Return approved the next card");
+    // Items keep the order the cards came in, not the order they were answered (the dock shows the newest first).
+    let denied = decisions.iter().filter(|d| **d == skyelab_agent::Decision::Deny).count();
+    assert_eq!((decisions.len(), denied), (2, 1), "one Allow once, then a Return that only denies: {decisions:?}");
 }
 
 /// #219: Claude Code asks one call at a time, so the second card arrives after the first answer's focus landed on the

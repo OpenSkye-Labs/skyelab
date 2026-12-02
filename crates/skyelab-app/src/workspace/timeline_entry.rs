@@ -12,6 +12,8 @@ use gpui::{App, Context, FocusHandle, Window, px};
 
 /// Rows climbed for one Shift-Tab before giving up (each is one frame): replies without a control are rare.
 const MAX_STEPS: u8 = 4;
+/// The most a climb back from the end may take on its way to the reader's row (`Entry::floor`).
+const MAX_CLIMB: u8 = 32;
 
 #[derive(Default)]
 pub(in crate::workspace) struct Entry {
@@ -64,11 +66,17 @@ impl ThreadView {
             let list = this.lists.timeline(handle).list.clone();
             // Rows below the view (scrolled up, #220): the first stop back from the composer is the last row's last
             // control, so the list goes to its end and the press runs again; the pill or the last row drawn isn't it.
+            // Away from the end: the last row can sit under the composer, inside the list's bounds, with the pill shown.
+            let away = !this.lists.timeline(handle).following();
             let last = list.item_count().saturating_sub(1);
             let below = list
                 .bounds_for_item(last)
                 .is_none_or(|b| b.bottom() > list.viewport_bounds().bottom() + px(0.5));
-            if replayed == 0 && below && !stack.contains_focused(window, cx) {
+            if replayed == 0
+                && list.item_count() > 0
+                && (below || away)
+                && !stack.contains_focused(window, cx)
+            {
                 this.timeline.entry.floor = Some(list.logical_scroll_top().item_ix);
                 list.scroll_to_end();
                 this.timeline.entry.steps = 1;
@@ -78,7 +86,8 @@ impl ThreadView {
             }
             let top = list.logical_scroll_top();
             // Row 0 drawn means every row's stops were there to land on; past the reader's row they were drawn too.
-            let capped = floor.map_or(replayed >= MAX_STEPS, |f| top.item_ix <= f);
+            let capped = replayed >= MAX_CLIMB
+                || (replayed >= MAX_STEPS && floor.is_none_or(|f| top.item_ix <= f));
             if !left_back || capped || top.item_ix == 0 {
                 return;
             }
