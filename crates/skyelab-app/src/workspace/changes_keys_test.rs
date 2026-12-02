@@ -105,7 +105,7 @@ fn tab_reaches_the_file_tree_and_the_diff_rows(cx: &mut TestAppContext) {
         } else {
             name
         };
-        if name.starts_with("Comment on line") && comment_stop.is_none() {
+        if name.starts_with("Comment on ") && comment_stop.is_none() {
             comment_stop = Some(names.len());
         }
         if names.contains(&name) && name == names[0] {
@@ -124,7 +124,7 @@ fn tab_reaches_the_file_tree_and_the_diff_rows(cx: &mut TestAppContext) {
     if tree > 1 {
         found.push(format!("{tree} tree rows are Tab stops: the tree should be one roving stop"));
     }
-    let rows = names.iter().filter(|n| n.starts_with("Comment on line")).count();
+    let rows = names.iter().filter(|n| n.starts_with("Comment on ")).count();
     if rows > 1 {
         found.push(format!("{rows} comment buttons are Tab stops: the diff should be one roving stop"));
     }
@@ -161,12 +161,12 @@ fn arrows_move_in_the_tree_and_the_diff_and_return_opens_a_comment(cx: &mut Test
         found.push(format!("tree row: {p}"));
     }
 
-    tab_to(cx, "a comment button", |_, name| name.starts_with("Comment on line"));
+    tab_to(cx, "a comment button", |_, name| name.starts_with("Comment on "));
     let first = focused_role_name(cx).1;
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     let next = focused_role_name(cx).1;
-    if !next.starts_with("Comment on line") || next == first {
+    if !next.starts_with("Comment on ") || next == first {
         found.push(format!("Down in the diff stayed on {first:?} (now {next:?})"));
     }
     cx.simulate_keystrokes("enter");

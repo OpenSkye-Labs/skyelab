@@ -57,6 +57,7 @@ impl ChangesView {
         let files = self.files_column(stacked, cx);
         let diff = v_flex()
             .id("changes-diffs")
+            .key_context(super::keys::DIFF_CONTEXT)
             .a11y_list_area(&self.list)
             .relative()
             .flex_1()

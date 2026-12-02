@@ -8,7 +8,6 @@ use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Checkbox;
 use crate::ui::SkyeIcon;
-use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex};
 use crate::workspace::changes_tree::{TreeRow, slash_path};
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px, uniform_list};
@@ -34,6 +33,7 @@ impl ChangesView {
             .a11y_uniform_list_area()
             .role(gpui::accesskit::Role::Tree)
             .aria_label("Changed files")
+            .key_context(super::super::keys::TREE_CONTEXT)
             .flex_none()
             .border_color(cx.theme().border)
             .map(|d| {
@@ -71,6 +71,8 @@ impl ChangesView {
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let stop = self.tree_stop(&range);
+        let handle = self.keys.tree.clone().tab_stop(true);
         let theme = cx.theme();
         let Some(changes) = &self.changes else {
             return Vec::new();
@@ -94,14 +96,13 @@ impl ChangesView {
                     .rounded(ui::RADIUS_MD)
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.accent));
-                match r {
+                let row = match r {
                     TreeRow::Dir {
                         path, label, open, ..
                     } => {
                         let path = path.clone();
                         let tip = SharedString::from(slash_path(&path));
                         ui::tree_item(row, label.clone(), depth + 1, Some(*open))
-                            .test_support()
                             .tooltip(move |window, cx| {
                                 ui::Tooltip::new(tip.clone()).build(window, cx)
                             })
@@ -141,7 +142,6 @@ impl ChangesView {
                         });
                         let tip = SharedString::from(slash_path(&f.path));
                         ui::tree_item(row, label.clone(), depth + 1, None)
-                            .test_support()
                             .aria_selected(active)
                             .tooltip(move |window, cx| {
                                 ui::Tooltip::new(tip.clone()).build(window, cx)
@@ -156,8 +156,9 @@ impl ChangesView {
                             .child(kind_badge(f.kind, cx))
                             .child(file_label(&f.path, label, window))
                     }
-                }
-                .into_any_element()
+                };
+                let focus = (stop == Some(ix)).then(|| handle.clone());
+                crate::workspace::panels::focusable(row, focus, window, theme.ring)
             })
             .collect()
     }

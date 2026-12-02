@@ -35,7 +35,7 @@ impl ChangesView {
     pub(super) fn render_item(
         &mut self,
         ix: usize,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(changes) = &self.changes else {
@@ -65,10 +65,10 @@ impl ChangesView {
         let unified_gutter = (halves.is_empty())
             .then(|| shown.first().copied().filter(|&i| is_line(i)))
             .flatten()
-            .map(|i| self.gutter(i, 2. * NUM_W + SIGN_W, false, cx));
+            .map(|i| self.gutter(i, 2. * NUM_W + SIGN_W, false, window, cx));
         let mut gutters: Vec<(bool, Option<AnyElement>)> = halves
             .iter()
-            .map(|&(i, left)| (left, Some(self.gutter(i, NUM_W + SIGN_W, left, cx))))
+            .map(|&(i, left)| (left, Some(self.gutter(i, NUM_W + SIGN_W, left, window, cx))))
             .collect();
         let picked = shown.iter().any(|&i| self.picked(i));
         let notes = self.annotations(|i| shown.contains(&i), cx);
