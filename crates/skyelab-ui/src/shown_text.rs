@@ -129,6 +129,18 @@ pub fn readable_prefix(text: &str) -> String {
     cut
 }
 
+/// `text` cut to "…" and its last [`MIN_SHOWN`] letters, or whole when that's no shorter: the floor of a label cut
+/// at its start (a branch, whose end tells it apart).
+pub fn readable_suffix(text: &str) -> String {
+    let n = text.chars().count();
+    if n <= MIN_SHOWN + 1 {
+        return text.to_owned();
+    }
+    std::iter::once('…')
+        .chain(text.chars().skip(n - MIN_SHOWN))
+        .collect()
+}
+
 /// Whether `drawn` is a cut label left with fewer than [`MIN_SHOWN`] letters.
 pub fn is_stub(drawn: &str) -> bool {
     drawn.contains('…')

@@ -1,5 +1,6 @@
 //! Under and above the composer card: the queue of waiting messages and the footer strip.
 
+use super::composer_footer_end::BRANCH_FLOOR;
 use super::thread::ThreadView;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
@@ -169,7 +170,7 @@ impl ThreadView {
         // Before the first send only: once sent the thread is starting, and its row lands later (async), so the
         // footer must not keep these until then (it would change size under the timeline mid-click).
         let side = self.is_side_chat();
-        let picks = self.thread.is_none() && !self.starting && !side;
+        let picks = self.footer_picks();
         // Each chip's whole width, from a copy laid out alone in the footer's text style (as dock tabs measure their
         // titles): the slots below hand out room by it, so the account gives way only last (#178).
         let family = cx.theme().font_family.clone();
@@ -190,11 +191,24 @@ impl ThreadView {
                 measure(icon, whole, &family, window, cx),
             )
         });
-        let end = self.render_footer_end(picks, side, true, true, true, cx);
+        // The branch keeps the end of its name, six letters at least (#238: a fixed 60 px held "…6-dur").
+        let branch_floor = self
+            .composer
+            .footer
+            .branch
+            .as_ref()
+            .map_or(BRANCH_FLOOR, |b| {
+                let floor = h_flex()
+                    .gap_1p5()
+                    .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                    .child(ui::shown_text::readable_suffix(b));
+                (measure(floor, whole, &family, window, cx) + px(1.)).max(BRANCH_FLOOR)
+            });
+        let end = self.render_footer_end(true, true, true, branch_floor, cx);
         let end_min = measure(end, whole, &family, window, cx);
-        let end = self.render_footer_end(picks, side, true, true, false, cx);
+        let end = self.render_footer_end(true, true, false, branch_floor, cx);
         let end_short = measure(end, whole, &family, window, cx).min(end_min);
-        let end = self.render_footer_end(picks, side, true, false, true, cx);
+        let end = self.render_footer_end(true, false, true, branch_floor, cx);
         let end_max = measure(end, whole, &family, window, cx).max(end_min);
         // The label rule (#175): a chip shows its whole label or only its icon, in the order room goes out.
         let with_label = self.render_checkout(picks, true, cx);
@@ -340,7 +354,7 @@ impl ThreadView {
             }))
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
-                self.render_footer_end(picks, side, false, false, labels.meter, cx)
+                self.render_footer_end(false, false, labels.meter, branch_floor, cx)
                     .debug_selector(move || format!("footer-item-3-{view}"))
                     .ml_auto()
                     .flex_basis(end_floor)
@@ -354,6 +368,11 @@ impl ThreadView {
 }
 
 impl ThreadView {
+    /// Before the first send, a thread's footer picks the branch and checkout.
+    pub(super) fn footer_picks(&self) -> bool {
+        self.thread.is_none() && !self.starting && !self.is_side_chat()
+    }
+
     /// The checkout item: before the first send its menu, else what it runs in; `label` false shows the icon only,
     /// with the label on hover and in its name.
     fn render_checkout(&self, picks: bool, label: bool, cx: &mut Context<Self>) -> AnyElement {

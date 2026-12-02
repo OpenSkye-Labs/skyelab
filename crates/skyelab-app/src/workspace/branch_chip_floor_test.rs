@@ -27,15 +27,27 @@ fn a_wide_branch_name_keeps_six_letters(cx: &mut gpui::TestAppContext) {
     cx.dispatch_action(OpenChanges);
     cx.run_until_parked();
     let key = format!("footer-branch-{}", thread.entity_id());
-    let mut drawn = Vec::new();
-    for _ in 0..2 {
-        shown_text::clear();
-        cx.update(|window, _| window.refresh());
-        cx.run_until_parked();
-        drawn = shown_text::shown(&key);
+    // The reporter's 1100 pt, and the widths around it where the branch reaches its floor.
+    let (mut stubs, mut cut, mut seen) = (Vec::new(), 0, 0);
+    for w in (1000..=1400).step_by(20) {
+        cx.simulate_resize(size(px(w as f32), px(1000.)));
+        let mut drawn = Vec::new();
+        for _ in 0..2 {
+            shown_text::clear();
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            drawn = shown_text::shown(&key);
+        }
+        // Under the width where the panel floats as a sheet the footer is covered.
+        seen += usize::from(!drawn.is_empty());
+        for (text, _) in drawn {
+            cut += usize::from(text != BRANCH);
+            if is_stub(&text) {
+                stubs.push(format!("{w} pt: {text:?}"));
+            }
+        }
     }
-    assert!(!drawn.is_empty(), "precondition: the footer draws the branch");
-    for (text, _) in &drawn {
-        assert!(!is_stub(text), "STUB: the branch drew {text:?}");
-    }
+    assert!(seen > 0, "precondition: the footer draws the branch");
+    assert!(cut > 0, "precondition: some width cuts the branch");
+    assert!(stubs.is_empty(), "STUB: the branch drew {stubs:?}");
 }

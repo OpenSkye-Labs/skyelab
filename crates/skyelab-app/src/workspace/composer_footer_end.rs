@@ -8,8 +8,9 @@ use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex};
 use gpui::{Context, Pixels, div, prelude::*, px};
 
-/// The narrowest the branch gets: the end of its name, which tells `prefix/one` from `prefix/two` (#78, #83).
-const BRANCH_FLOOR: Pixels = px(60.);
+/// The narrowest the branch gets: the end of its name, which tells `prefix/one` from `prefix/two` (#78, #83). Its
+/// floor is measured from its last six letters (#238); never under this.
+pub(super) const BRANCH_FLOOR: Pixels = px(60.);
 
 impl ThreadView {
     /// The footer's git state; `measuring` for a copy laid out alone to size its slot, `floor` for the narrowest
@@ -17,13 +18,14 @@ impl ThreadView {
     /// button's "changed" (#236: they go before the account is cut).
     pub(super) fn render_footer_end(
         &self,
-        picks: bool,
-        side: bool,
         measuring: bool,
         floor: bool,
         word: bool,
+        branch_floor: Pixels,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
+        let side = self.is_side_chat();
+        let picks = self.footer_picks();
         let theme = cx.theme();
         let footer = &self.composer.footer;
         let view = cx.entity_id();
@@ -78,7 +80,7 @@ impl ThreadView {
                     }))
             }))
             .when(floor && !side && footer.branch.is_some(), |el| {
-                el.child(div().w(BRANCH_FLOOR).flex_shrink_0())
+                el.child(div().w(branch_floor).flex_shrink_0())
             })
             .children(footer.branch.clone().filter(|_| picks && !floor).map(|b| {
                 // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
@@ -118,7 +120,7 @@ impl ThreadView {
                             .role(gpui::accesskit::Role::Label)
                             .aria_label(format!("Branch: {b}"))
                             // Keeps the end of its name in a full footer, like the machine chip (#83).
-                            .min_w(BRANCH_FLOOR)
+                            .min_w(branch_floor)
                             .gap_1p5()
                             .child(Icon::new(SkyeIcon::GitBranch).size_3())
                             .child(
