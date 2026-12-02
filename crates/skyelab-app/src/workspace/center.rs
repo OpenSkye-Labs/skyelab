@@ -206,9 +206,12 @@ impl Workspace {
         cx.default_global::<ShownThread>()
             .0
             .insert(window.window_handle().window_id(), shown);
+        let covered = self.focus_sheet(window, cx);
         let view: AnyView = match self.page.clone() {
             Page::Welcome => {
-                self.welcome.read(cx).focus_handle(cx).focus(window, cx);
+                if !covered {
+                    self.welcome.read(cx).focus_handle(cx).focus(window, cx);
+                }
                 self.welcome.clone().into()
             }
             Page::Bots => self.bots_page(window, cx).into(),
@@ -217,14 +220,18 @@ impl Workspace {
                 let view = view.upgrade().expect("alive() checked it");
                 view.update(cx, |v, cx| {
                     v.attach(window, cx);
-                    v.focus_prompt(window, cx)
+                    if !covered {
+                        v.focus_prompt(window, cx)
+                    }
                 });
                 self.follow_shown_thread(&view, cx);
                 view.into()
             }
             Page::RemoteThread(view) => {
                 let view = view.upgrade().expect("alive() checked it");
-                view.update(cx, |v, cx| v.focus_prompt(window, cx));
+                if !covered {
+                    view.update(cx, |v, cx| v.focus_prompt(window, cx));
+                }
                 view.into()
             }
             Page::Compare(group) => self.compare_page(group, window, cx).into(),

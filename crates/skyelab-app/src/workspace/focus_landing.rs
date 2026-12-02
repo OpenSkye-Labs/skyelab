@@ -31,14 +31,7 @@ impl Workspace {
                 .find(|v| v.focus_handle(cx).contains(lost, window))
                 .cloned()
         });
-        if owner.is_none()
-            && self.dock.read(cx).is_overlay()
-            && let Some((panel, _)) = self.dock_focus(DockPlacement::Right, window, cx)
-        {
-            panel.focus(window, cx);
-            self.dock.update(cx, |dock, cx| {
-                dock.focus_shown_tab(DockPlacement::Right, cx)
-            });
+        if owner.is_none() && self.focus_sheet(window, cx) {
             return;
         }
         match owner {
@@ -61,13 +54,33 @@ impl Workspace {
         });
     }
 
+    /// While the tools panel floats as a sheet over the page, the keys belong in it: its shown tab, once the strip
+    /// draws. A page shown or a region hidden under it (a thread that finished loading at launch, #230) never takes
+    /// them. False when no sheet floats.
+    pub(in crate::workspace) fn focus_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.dock.read(cx).is_overlay() {
+            return false;
+        }
+        if let Some((panel, false)) = self.dock_focus(DockPlacement::Right, window, cx) {
+            panel.focus(window, cx);
+            self.dock.update(cx, |dock, cx| {
+                dock.focus_shown_tab(DockPlacement::Right, cx)
+            });
+        }
+        true
+    }
+
     /// Where the keys go when the region holding them hides (the tools panel or sheet, Settings, the details card,
-    /// a terminal's last tab): the shown thread's prompt, else the page's own focus.
+    /// a terminal's last tab): the floating sheet when one covers the page, else the shown thread's prompt, else the
+    /// page's own focus.
     pub(in crate::workspace) fn rehome_focus(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.focus_sheet(window, cx) {
+            return;
+        }
         match self.current_thread() {
             Some(view) => view.update(cx, |v, cx| v.land(false, window, cx)),
             None => self.focus.focus(window, cx),
