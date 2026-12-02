@@ -1,15 +1,20 @@
 //! A focus handle per row of a GPUI `list`, given to the list through `ListState::splice_focusable` (docs/gpui/keyboard.md,
 //! "Focus model", rule 2). Once a row's handle contains the focus, GPUI keeps drawing that row after it scrolls out of
 //! view, so a focused control in it keeps its focus, its ring and its accessibility node (#194). Each row's element
-//! tracks [`FocusableRows::handle`]; the handle is never a tab stop.
+//! tracks its handle through [`FocusableRows::wrap`]; the handle is never a tab stop. GPUI lays the kept row out after
+//! the rows in view, which at the list's end is inside its bottom padding: `wrap` draws it far below instead, clipped,
+//! so it isn't painted (or reported to Accessibility) at the end of the list (#221).
 
-use gpui::{App, FocusHandle, ListState, Window};
-use std::cell::RefCell;
+use gpui::{
+    AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement as _, ListState,
+    ParentElement as _, Styled as _, Window, div, px,
+};
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
 
 #[derive(Clone, Default)]
-pub struct FocusableRows(Rc<RefCell<Vec<FocusHandle>>>);
+pub struct FocusableRows(Rc<RefCell<Vec<FocusHandle>>>, Rc<Cell<Option<usize>>>);
 
 impl FocusableRows {
     /// `list.reset(count)`, every row with a fresh handle.
@@ -42,6 +47,27 @@ impl FocusableRows {
     /// The handle row `ix`'s element tracks.
     pub fn handle(&self, ix: usize) -> Option<FocusHandle> {
         self.0.borrow().get(ix).cloned()
+    }
+
+    /// Before the list lays out (from a canvas ahead of it): notes the focused row when it is above the list's top,
+    /// the one GPUI keeps drawing after the rows in view.
+    pub fn note_kept(&self, list: &ListState, window: &Window, cx: &App) {
+        let top = list.logical_scroll_top().item_ix;
+        self.1
+            .set(self.focused_row(window, cx).filter(|&ix| ix < top));
+    }
+
+    /// Row `ix`'s element, tracking its handle. The kept row (`note_kept`) is drawn far below its place, clipped out
+    /// of the list: it keeps its focus, out of sight.
+    pub fn wrap(&self, ix: usize, row: AnyElement) -> AnyElement {
+        let Some(h) = self.handle(ix) else {
+            return row;
+        };
+        let row = div().w_full().track_focus(&h).child(row);
+        match self.1.get() == Some(ix) {
+            true => row.relative().top(px(100_000.)).into_any_element(),
+            false => row.into_any_element(),
+        }
     }
 
     /// The row holding the focus, if any.
