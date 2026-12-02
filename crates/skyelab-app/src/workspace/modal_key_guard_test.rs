@@ -209,3 +209,32 @@ fn the_guard_leaves_keys_meant_for_the_modal_alone(cx: &mut TestAppContext) {
     }
     assert!(found.is_empty(), "the guard took the modal's own keys:\n{}", found.join("\n"));
 }
+
+/// A menu the workspace draws for a control inside the sheet (the dock tab's right-click menu, drawn over the whole
+/// window, outside the sheet's subtree) keeps its keys while the sheet is open: Down and Return pick Close tab.
+#[gpui::test]
+fn a_tab_menu_opened_from_the_sheet_keeps_its_keys(cx: &mut TestAppContext) {
+    use super::surfaces::OpenThreadChanges;
+    use gpui::{Modifiers, MouseButton};
+    let f = super::worktree_thread_test::fixture();
+    let (ws, _thread, cx) = super::worktree_thread_test::open_thread_with(&f, true, cx);
+    cx.update(|window, _| window.activate_window());
+    cx.dispatch_action(OpenThreadChanges);
+    cx.run_until_parked();
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(800.)));
+    cx.run_until_parked();
+    ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    settle_sheet(cx);
+    assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
+    let tabs = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| ws.right_tab_count(cx));
+    let before = tabs(cx);
+    let at = cx.debug_bounds("dock-tab-1").expect("precondition: the Changes tab is drawn").center();
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    assert!(ws.read_with(cx, |ws, _| ws.tab_menu.is_open()), "precondition: the tab's menu opened");
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(tabs(cx), before - 1, "Down and Return in the sheet tab's menu didn't pick Close tab");
+}
