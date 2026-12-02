@@ -1,15 +1,13 @@
 //! Images the agent can't take as they are: a TIFF (what macOS puts on the clipboard for a copied image), or a PNG
 //! or JPEG over the attachment cap, is decoded and sent as a PNG, halved until it fits.
 
+use crate::ui::image_limits::{self, Refused};
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
 use skyelab_agent::{Attachment, MAX_ATTACHMENT_BYTES};
 
 /// The biggest file read from disk to attach: a bigger one is refused unread. Over the attachment cap so that a
 /// large image can still be read and shrunk.
 pub(super) const MAX_FILE_READ: u64 = 64 << 20;
-/// Decode limits for bytes from the clipboard or a dropped file, which may declare huge sides in a tiny file.
-const MAX_SIDE: u32 = 16_384;
-const MAX_DECODE_ALLOC: u64 = 256 << 20;
 /// Halving stops before the longer side goes under this: an image that still doesn't fit is refused.
 const MIN_SIDE: u32 = 200;
 
@@ -25,7 +23,7 @@ pub(super) fn needs_conversion(data: &[u8]) -> bool {
 }
 
 /// `data` as an attachment the agent reads.
-pub(super) fn sendable(name: &str, data: Vec<u8>) -> Result<Attachment, String> {
+pub(in crate::workspace) fn sendable(name: &str, data: Vec<u8>) -> Result<Attachment, String> {
     if !needs_conversion(&data) {
         return Attachment::new(name, data).map_err(|e| format!("{e:#}"));
     }
@@ -36,37 +34,19 @@ pub(super) fn sendable(name: &str, data: Vec<u8>) -> Result<Attachment, String> 
     Attachment::new(format!("{stem}.png"), png_under_cap(name, &img)?).map_err(|e| format!("{e:#}"))
 }
 
-/// Decodes `data` within [`MAX_SIDE`] and [`MAX_DECODE_ALLOC`], refusing an image whose header declares more before
-/// any pixels are read.
+/// Decodes `data` within the shared image limits, refusing an image whose header declares more before any pixels
+/// are read.
 fn decode(name: &str, data: &[u8]) -> Result<DynamicImage, String> {
-    let unreadable = || format!("{name} is an image SkyeLab can't read; copy it as a PNG or JPEG");
-    let reader = || {
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(MAX_SIDE);
-        limits.max_image_height = Some(MAX_SIDE);
-        limits.max_alloc = Some(MAX_DECODE_ALLOC);
-        let mut r = image::ImageReader::new(std::io::Cursor::new(data))
-            .with_guessed_format()
-            .map_err(|_| unreadable())?;
-        r.limits(limits);
-        Ok::<_, String>(r)
-    };
-    let too_big = |w: u32, h: u32| {
-        format!("{name} is {w}×{h} pixels, more than SkyeLab converts; crop it and try again")
-    };
-    let (w, h) = reader()?.into_dimensions().map_err(|e| match e {
-        image::ImageError::Limits(_) => {
+    image_limits::decode(data).map_err(|refused| match refused {
+        Refused::TooLarge(Some((w, h))) => {
+            format!("{name} is {w}×{h} pixels, more than SkyeLab converts; crop it and try again")
+        }
+        Refused::TooLarge(None) => {
             format!("{name} is bigger than SkyeLab converts; crop it and try again")
         }
-        _ => unreadable(),
-    })?;
-    // RGBA8 is the most a decode keeps per pixel before png_under_cap's own copy.
-    if w > MAX_SIDE || h > MAX_SIDE || u64::from(w) * u64::from(h) * 4 > MAX_DECODE_ALLOC {
-        return Err(too_big(w, h));
-    }
-    reader()?.decode().map_err(|e| match e {
-        image::ImageError::Limits(_) => too_big(w, h),
-        _ => unreadable(),
+        Refused::Unreadable => {
+            format!("{name} is an image SkyeLab can't read; copy it as a PNG or JPEG")
+        }
     })
 }
 
