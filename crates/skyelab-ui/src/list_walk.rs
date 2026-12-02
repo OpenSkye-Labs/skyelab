@@ -5,6 +5,7 @@
 //! remain that way, the list scrolls about one row through its own API, the focus goes back, and the step runs again
 //! once that row is drawn. A press made while that runs waits its turn.
 
+use crate::FocusableRows;
 use gpui::{
     App, FocusHandle, InteractiveElement, ListState, ParentElement, Styled, WeakFocusHandle,
     Window, WindowId, canvas, px,
@@ -16,7 +17,8 @@ const MAX_STEPS: u8 = 8;
 
 thread_local! {
     /// The lists drawn so far, by window: their rows' handle and state. A list's entry is replaced each frame.
-    static LISTS: RefCell<Vec<(WindowId, WeakFocusHandle, ListState)>> = const { RefCell::new(Vec::new()) };
+    static LISTS: RefCell<Vec<(WindowId, WeakFocusHandle, ListState, FocusableRows)>> =
+        const { RefCell::new(Vec::new()) };
     /// Per window: the press being replayed (rows climbed so far) and the presses queued behind it.
     static PENDING: RefCell<Vec<(WindowId, Pending)>> = const { RefCell::new(Vec::new()) };
 }
@@ -33,16 +35,16 @@ struct Pending {
 
 pub trait ListWalk: InteractiveElement + ParentElement + Styled + Sized {
     /// Tab and Shift-Tab started on a control inside `focus` (a handle this list's wrapper tracks) walk `list`'s
-    /// undrawn rows too.
-    fn walks_tab(self, list: &ListState, focus: &FocusHandle) -> Self {
-        let (list, focus) = (list.clone(), focus.downgrade());
+    /// undrawn rows too, and one started in a row scrolled out of view (kept drawn by `rows`) brings it back first.
+    fn walks_tab(self, list: &ListState, rows: &FocusableRows, focus: &FocusHandle) -> Self {
+        let (list, rows, focus) = (list.clone(), rows.clone(), focus.downgrade());
         self.child(
             canvas(
                 move |_, window, _| {
                     let id = window.window_handle().window_id();
                     LISTS.with_borrow_mut(|lists| {
-                        lists.retain(|(_, h, _)| h.upgrade().is_some() && *h != focus);
-                        lists.push((id, focus, list));
+                        lists.retain(|(_, h, _, _)| h.upgrade().is_some() && *h != focus);
+                        lists.push((id, focus, list, rows));
                     });
                 },
                 // Painted with the rows: once this frame is done, the row scrolled in has its tab stops.
@@ -73,14 +75,17 @@ pub trait ListWalk: InteractiveElement + ParentElement + Styled + Sized {
 impl<E: InteractiveElement + ParentElement + Styled> ListWalk for E {}
 
 /// The registered list whose rows hold the focus.
-fn list_holding_focus(window: &Window, cx: &App) -> Option<(FocusHandle, ListState)> {
+fn list_holding_focus(
+    window: &Window,
+    cx: &App,
+) -> Option<(FocusHandle, ListState, FocusableRows)> {
     let id = window.window_handle().window_id();
     LISTS.with_borrow(|lists| {
-        lists.iter().rev().find_map(|(w, h, list)| {
+        lists.iter().rev().find_map(|(w, h, list, rows)| {
             let h = h
                 .upgrade()
                 .filter(|h| *w == id && h.contains_focused(window, cx))?;
-            Some((h, list.clone()))
+            Some((h, list.clone(), rows.clone()))
         })
     })
 }
@@ -151,9 +156,29 @@ pub(crate) fn step(
 ) -> bool {
     let p = pending(window).unwrap_or_default();
     let start = list_holding_focus(window, cx);
+    // A focused row scrolled wholly out (GPUI keeps it drawn below the rest): bring it back, then step from it.
+    if let Some((_, list, rows)) = &start
+        && let Some(ix) = rows.focused_row(window, cx)
+        && (list.item_is_above_viewport(ix) == Some(true)
+            || list.item_is_below_viewport(ix) == Some(true))
+        && p.climbed < MAX_STEPS
+    {
+        list.scroll_to_reveal_item(ix);
+        list.scroll_to(list.logical_scroll_top());
+        set_pending(
+            window,
+            Some(Pending {
+                climbed: p.climbed + 1,
+                replay: Some(back),
+                ..p
+            }),
+        );
+        window.refresh();
+        return false;
+    }
     let from = window.focused(cx);
     step(window, cx);
-    let Some(((rows, list), from)) = start.zip(from) else {
+    let Some(((area, list, _), from)) = start.zip(from) else {
         return finish(window, cx, back, p.queued);
     };
     let more = if back {
@@ -163,7 +188,7 @@ pub(crate) fn step(
         list.bounds_for_item(last)
             .is_none_or(|b| b.bottom() > list.viewport_bounds().bottom() + px(0.5))
     };
-    if rows.contains_focused(window, cx) || !more || p.climbed >= MAX_STEPS {
+    if area.contains_focused(window, cx) || !more || p.climbed >= MAX_STEPS {
         return finish(window, cx, back, p.queued);
     }
     let dy = if back {

@@ -95,6 +95,8 @@ pub(in crate::workspace) struct Lists(Vec<(AnyWindowHandle, Timeline)>);
 #[derive(Clone)]
 pub(in crate::workspace) struct Timeline {
     pub list: ListState,
+    /// A focus handle per row, so a focused control keeps its focus when its row scrolls out (#194).
+    pub rows: crate::ui::FocusableRows,
     pub motion: Rc<Cell<Motion>>,
 }
 
@@ -115,11 +117,14 @@ pub(in crate::workspace) struct Motion {
 }
 
 impl Timeline {
-    fn new(rows: usize) -> Self {
-        Self {
-            list: new_list(rows),
+    fn new(rows: usize, cx: &gpui::App) -> Self {
+        let t = Self {
+            list: new_list(0),
+            rows: crate::ui::FocusableRows::default(),
             motion: Rc::default(),
-        }
+        };
+        t.rows.reset(&t.list, rows, cx);
+        t
     }
 
     /// Following its end: GPUI's tail follow, or a glide that stays on the end while a turn runs.
@@ -143,8 +148,8 @@ pub(in crate::workspace) fn new_list(rows: usize) -> ListState {
 }
 
 impl Lists {
-    pub(super) fn new(window: AnyWindowHandle) -> Self {
-        Self(vec![(window, Timeline::new(0))])
+    pub(super) fn new(window: AnyWindowHandle, cx: &gpui::App) -> Self {
+        Self(vec![(window, Timeline::new(0, cx))])
     }
 
     /// `window`'s timeline; a window not added yet draws the first one.
@@ -162,12 +167,12 @@ impl Lists {
     }
 
     /// A window that shows the thread gets its own list, starting where the first one is.
-    pub(in crate::workspace) fn add(&mut self, window: AnyWindowHandle) {
+    pub(in crate::workspace) fn add(&mut self, window: AnyWindowHandle, cx: &gpui::App) {
         if self.0.iter().any(|(w, _)| *w == window) {
             return;
         }
         let first = &self.0[0].1;
-        let timeline = Timeline::new(first.list.item_count());
+        let timeline = Timeline::new(first.list.item_count(), cx);
         if !first.following() {
             timeline.list.scroll_to(first.list.logical_scroll_top());
         }
@@ -186,9 +191,14 @@ impl Lists {
         self.0.len()
     }
 
-    pub(in crate::workspace) fn splice(&self, old: std::ops::Range<usize>, count: usize) {
+    pub(in crate::workspace) fn splice(
+        &self,
+        old: std::ops::Range<usize>,
+        count: usize,
+        cx: &gpui::App,
+    ) {
         for (_, t) in &self.0 {
-            splice_one(t, old.clone(), count);
+            splice_one(t, old.clone(), count, cx);
         }
     }
 
@@ -230,6 +240,7 @@ impl Lists {
         items: &super::super::thread_model::Items,
         old: std::ops::Range<usize>,
         count: usize,
+        cx: &gpui::App,
     ) {
         use super::super::thread_model::Item;
         use super::super::timeline_list::Hold;
@@ -242,10 +253,10 @@ impl Lists {
                 })
             });
             let Some(want) = merged else {
-                splice_one(t, old.clone(), count);
+                splice_one(t, old.clone(), count, cx);
                 continue;
             };
-            super::super::timeline_list::splice(&t.list, old.clone(), count);
+            super::super::timeline_list::splice(&t.list, Some((&t.rows, cx)), old.clone(), count);
             t.list.scroll_to(want);
             t.update(|m| {
                 m.glide.stop();
@@ -312,10 +323,10 @@ impl Lists {
         }
     }
 
-    pub(in crate::workspace) fn reset(&self, rows: usize) {
+    pub(in crate::workspace) fn reset(&self, rows: usize, cx: &gpui::App) {
         for (_, t) in &self.0 {
             t.update(|m| *m = Motion::default());
-            t.list.reset(rows);
+            t.rows.reset(&t.list, rows, cx);
         }
     }
 }
@@ -387,7 +398,7 @@ impl ThreadView {
         }
         self.window = window.window_handle();
         self.remote_window = super::super::env_mode::shows_remote(cx, self.window);
-        self.lists.add(self.window);
+        self.lists.add(self.window, cx);
         self.prompt.update(cx, |p, cx| p.rebind(window, cx));
         // The prompt's subscription is always the first.
         self._subs[0] = prompt_subscription(&self.prompt, window, cx);
@@ -405,12 +416,12 @@ impl ThreadView {
 }
 
 /// Rows `old` were replaced by `count` rows in `t`'s list, keeping a reader whose rows above changed.
-fn splice_one(t: &Timeline, old: std::ops::Range<usize>, count: usize) {
+fn splice_one(t: &Timeline, old: std::ops::Range<usize>, count: usize, cx: &gpui::App) {
     if let Some(keep) = (!t.following())
         .then(|| super::super::timeline_list::reader_to_keep(&t.list, old.clone()))
         .flatten()
     {
         t.update(|m| m.keep = Some(keep));
     }
-    super::super::timeline_list::splice(&t.list, old, count);
+    super::super::timeline_list::splice(&t.list, Some((&t.rows, cx)), old, count);
 }

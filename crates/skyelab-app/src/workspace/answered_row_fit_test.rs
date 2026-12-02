@@ -36,7 +36,7 @@ fn a_long_answered_question_stays_inside_the_chat_column(cx: &mut TestAppContext
             rule: None,
         }));
         v.items.push(Item::Text(reply));
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     super::shown_text::clear();

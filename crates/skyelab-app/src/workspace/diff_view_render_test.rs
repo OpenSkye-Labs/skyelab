@@ -38,7 +38,7 @@ fn a_long_write_builds_only_the_rows_in_view_and_runs_fold(cx: &mut TestAppConte
     let before = rows_built();
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

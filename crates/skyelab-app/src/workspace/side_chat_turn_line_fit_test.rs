@@ -41,7 +41,7 @@ fn shown(width: f32, cx: &mut TestAppContext) -> Vec<bool> {
             done(),
         ]
         .into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

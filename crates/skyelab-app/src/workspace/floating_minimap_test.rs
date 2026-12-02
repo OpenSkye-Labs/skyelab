@@ -25,7 +25,7 @@ fn the_newest_prompts_tick_is_not_under_the_composer(cx: &mut gpui::TestAppConte
     }
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     draw(cx);

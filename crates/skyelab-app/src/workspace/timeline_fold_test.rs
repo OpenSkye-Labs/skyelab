@@ -150,7 +150,7 @@ fn the_header_opens_and_folds_the_turn(cx: &mut gpui::TestAppContext) {
             done(false),
         ]
         .into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

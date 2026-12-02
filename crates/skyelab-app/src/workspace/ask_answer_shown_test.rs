@@ -82,7 +82,7 @@ fn one_answered_question_shows_its_pick_after_it(cx: &mut TestAppContext) {
             decision: Some(Decision::AllowOnce),
             rule: None,
         }));
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     assert_eq!(drawn(cx, "settled-meta-q-one"), "Answered: Nested");

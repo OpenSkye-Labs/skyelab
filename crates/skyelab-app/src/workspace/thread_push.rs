@@ -1,0 +1,59 @@
+//! A record arriving in a thread: it updates the turn state and splices the timeline's rows.
+
+use super::{ThreadView, ThreadViewEvent, answers};
+use crate::ui::motion::Appeared;
+use crate::workspace::thread_find::FindHost as _;
+use crate::workspace::thread_model::{Record, apply, limit_after, stamp_done};
+use gpui::Context;
+
+impl ThreadView {
+    pub(in crate::workspace) fn push(&mut self, record: &Record, cx: &mut Context<Self>) {
+        if let Record::Agent(skyelab_agent::Event::Assistant { content }) = record {
+            self.report_edits(content);
+        }
+        // A prompt with no turn running starts one (a steer or queued send joins it).
+        if matches!(record, Record::Prompt(_) | Record::Steer(_)) {
+            self.release.disarm();
+            self.sent_before_resume(cx);
+        }
+        if matches!(record, Record::Prompt(_)) && !self.turn_running() {
+            self.turn_started_ms = Some(crate::ui::now_ms());
+            self.asked_ms = None;
+            self.tick_while_working(cx);
+        }
+        if let Record::Agent(skyelab_agent::Event::RateLimit { .. }) = record {
+            cx.emit(ThreadViewEvent::UsageReported);
+        }
+        self.note_model(record, true);
+        self.remember_default_model(record, cx);
+        if matches!(record, Record::Agent(skyelab_agent::Event::Context { .. })) {
+            self.note_context(record);
+            cx.notify();
+        }
+        if crate::workspace::thread_details::fold_mcp(&mut self.details.mcp, record) {
+            cx.notify();
+        }
+        let limited = limit_after(self.limited, record);
+        if limited != self.limited {
+            self.limited = limited;
+            cx.notify();
+        }
+        let old = self.items.len();
+        let readers = self.lists.streamed_readers(record, &self.items);
+        if let Some(first) = apply(&mut self.items, record) {
+            if self.items.len() > old {
+                let now = Appeared::now(cx);
+                self.appeared = Some(answers::arrived_from(self.appeared, old, record, now));
+            }
+            stamp_done(&mut self.items, crate::ui::now_ms());
+            self.pause_while_asked();
+            self.find_rows_changed();
+            let rows = (first..old, self.items.len() - first);
+            self.lists
+                .splice_after(&readers, &self.items, rows.0, rows.1, cx);
+            self.lists.reveal_ask(record);
+            cx.notify();
+        }
+        self.track_record(record);
+    }
+}

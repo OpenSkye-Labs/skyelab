@@ -66,7 +66,7 @@ fn the_timeline_draws_and_copies_hidden_characters_as_tokens(cx: &mut gpui::Test
     super::shown_text::clear();
     one.view.update(cx, |v, cx| {
         v.items = items();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

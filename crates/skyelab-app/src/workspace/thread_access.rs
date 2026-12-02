@@ -96,7 +96,7 @@ impl ThreadView {
             if opened && n > 0 {
                 self.lists.reveal(rows.end - 1);
             }
-            self.lists.splice(rows, n);
+            self.lists.splice(rows, n, cx);
         }
         cx.notify();
     }

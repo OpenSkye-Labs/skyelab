@@ -21,7 +21,7 @@ fn a_card_path_click_reveals_the_file_in_changes(cx: &mut gpui::TestAppContext) 
             is_error: false,
             edit_start: None,
         })]);
-        v.lists.reset(1);
+        v.lists.reset(1, cx);
         cx.notify();
     });
     cx.run_until_parked();

@@ -125,7 +125,7 @@ fn an_open_fold_stays_open_on_its_turn_after_a_splice(cx: &mut gpui::TestAppCont
         );
         apply(&mut items, &result());
         v.items = items;
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         let key = fold_key(&v.items, 3);
         v.toggle_tool(&key, cx);
     });
@@ -143,7 +143,7 @@ fn an_open_fold_stays_open_on_its_turn_after_a_splice(cx: &mut gpui::TestAppCont
                 explains_failure: false,
             },
         );
-        v.lists.splice(0..0, 1);
+        v.lists.splice(0..0, 1, cx);
         cx.notify();
     });
     cx.run_until_parked();

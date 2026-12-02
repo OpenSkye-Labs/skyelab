@@ -23,7 +23,7 @@ fn seed(thread: &Entity<ThreadView>, items: Vec<Item>, cx: &mut VisualTestContex
     let n = items.len();
     thread.update(cx, |v, cx| {
         v.items = crate::workspace::thread_model::Items::from(items);
-        v.lists.reset(n);
+        v.lists.reset(n, cx);
         cx.notify();
     });
     cx.run_until_parked();

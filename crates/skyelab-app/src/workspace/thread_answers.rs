@@ -230,7 +230,7 @@ impl ThreadView {
             .iter()
             .position(|i| matches!(i, super::Item::Approval(a) if a.id == id))
         {
-            self.lists.splice(ix..ix + 1, 1);
+            self.lists.splice(ix..ix + 1, 1, cx);
         }
         cx.notify();
     }

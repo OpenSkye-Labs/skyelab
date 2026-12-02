@@ -34,7 +34,7 @@ fn a_streamed_delta_doesnt_redraw_the_details_tab(cx: &mut TestAppContext) {
             kind: DeltaKind::Text,
             text: "streamed".into(),
         });
-        t.lists.splice(t.items.len() - 1..t.items.len() - 1, 1);
+        t.lists.splice(t.items.len() - 1..t.items.len() - 1, 1, cx);
         cx.notify();
     });
     cx.run_until_parked();

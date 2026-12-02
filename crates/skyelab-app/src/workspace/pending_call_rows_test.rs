@@ -97,7 +97,7 @@ fn a_waiting_edit_draws_only_its_header(cx: &mut TestAppContext) {
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
     one.view.update(cx, |v, cx| {
         v.items = turn();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();
@@ -114,7 +114,7 @@ fn edit_card_height(items: Items, cx: &mut TestAppContext) -> gpui::Pixels {
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
     one.view.update(cx, |v, cx| {
         v.items = items;
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

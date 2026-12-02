@@ -199,7 +199,7 @@ pub struct Sidebar {
     pub appeared: Option<(SharedString, ui::motion::Appeared)>,
     /// The list's lines, rebuilt with the rows (`rows_changed`); only the visible ones are drawn.
     entries: Vec<Entry>,
-    list: ListState,
+    pub(in crate::workspace) list: ListState,
     /// How often the rows were rebuilt: tests check a keystroke or a streamed delta rebuilds nothing.
     #[cfg(test)]
     pub rebuilds: usize,

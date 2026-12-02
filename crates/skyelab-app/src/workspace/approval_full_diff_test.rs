@@ -56,7 +56,7 @@ fn seed(thread: &Entity<ThreadView>, tool: &str, raw: Value, cx: &mut VisualTest
             decision: None,
             rule: None,
         })]);
-        v.lists.reset(1);
+        v.lists.reset(1, cx);
         cx.notify();
     });
     cx.run_until_parked();

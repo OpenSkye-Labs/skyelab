@@ -215,7 +215,7 @@ impl RemoteThreadView {
         if let Some(first) = apply(&mut self.items, &record) {
             stamp_done(&mut self.items, event.created_at);
             self.find_rows_changed();
-            super::timeline_list::splice(&self.list, first..old, self.items.len() - first);
+            super::timeline_list::splice(&self.list, None, first..old, self.items.len() - first);
             if matches!(
                 record,
                 Record::Agent(skyelab_agent::Event::Permission { .. })

@@ -3,8 +3,7 @@
 //! Store writes and every Session call run off the UI thread: SQLite is file I/O, and killing
 //! reaps the child while holding the session lock.
 
-use super::thread_find::FindHost as _;
-use super::thread_model::{Item, Record, apply, limit_after, replay, stamp_done};
+use super::thread_model::{Item, Record, limit_after, replay};
 use super::{Backend, SharedStore, lock};
 use crate::ui::{TextInput, motion::Appeared};
 use anyhow::Result;
@@ -45,6 +44,8 @@ mod restart;
 #[path = "thread_resume.rs"]
 mod resume;
 pub(in crate::workspace) use resume::history_refusal;
+#[path = "thread_push.rs"]
+mod push;
 #[path = "thread_saves.rs"]
 mod saves;
 #[path = "thread_session.rs"]
@@ -275,7 +276,7 @@ impl ThreadView {
                         }
                         this.note_context(r);
                     }
-                    this.lists.reset(this.items.len());
+                    this.lists.reset(this.items.len(), cx);
                     this.lists.restore(mark);
                     crate::debug_mode::launch_milestone("thread replayed");
                     this.load_turn_files(cx);
@@ -304,7 +305,7 @@ impl ThreadView {
             window_owner::prompt_subscription(&prompt, window, cx),
             cx.on_app_quit(|this, _| this.quitting()),
         ];
-        let lists = window_owner::Lists::new(window.window_handle());
+        let lists = window_owner::Lists::new(window.window_handle(), cx);
         let watch = super::folder_watch::watch(&cwd, cx, Self::folder_changed);
         let owner = cx.weak_entity();
         let branch_picker = cx.new(|cx| {
@@ -398,56 +399,6 @@ impl ThreadView {
     pub(in crate::workspace) fn show_error(&mut self, e: anyhow::Error, cx: &mut Context<Self>) {
         self.error = Some(format!("{e:#}").into());
         cx.notify();
-    }
-
-    pub(super) fn push(&mut self, record: &Record, cx: &mut Context<Self>) {
-        if let Record::Agent(skyelab_agent::Event::Assistant { content }) = record {
-            self.report_edits(content);
-        }
-        // A prompt with no turn running starts one (a steer or queued send joins it).
-        if matches!(record, Record::Prompt(_) | Record::Steer(_)) {
-            self.release.disarm();
-            self.sent_before_resume(cx);
-        }
-        if matches!(record, Record::Prompt(_)) && !self.turn_running() {
-            self.turn_started_ms = Some(crate::ui::now_ms());
-            self.asked_ms = None;
-            self.tick_while_working(cx);
-        }
-        if let Record::Agent(skyelab_agent::Event::RateLimit { .. }) = record {
-            cx.emit(ThreadViewEvent::UsageReported);
-        }
-        self.note_model(record, true);
-        self.remember_default_model(record, cx);
-        if matches!(record, Record::Agent(skyelab_agent::Event::Context { .. })) {
-            self.note_context(record);
-            cx.notify();
-        }
-        if super::thread_details::fold_mcp(&mut self.details.mcp, record) {
-            cx.notify();
-        }
-        let limited = limit_after(self.limited, record);
-        if limited != self.limited {
-            self.limited = limited;
-            cx.notify();
-        }
-        let old = self.items.len();
-        let readers = self.lists.streamed_readers(record, &self.items);
-        if let Some(first) = apply(&mut self.items, record) {
-            if self.items.len() > old {
-                let now = Appeared::now(cx);
-                self.appeared = Some(answers::arrived_from(self.appeared, old, record, now));
-            }
-            stamp_done(&mut self.items, crate::ui::now_ms());
-            self.pause_while_asked();
-            self.find_rows_changed();
-            let rows = (first..old, self.items.len() - first);
-            self.lists
-                .splice_after(&readers, &self.items, rows.0, rows.1);
-            self.lists.reveal_ask(record);
-            cx.notify();
-        }
-        self.track_record(record);
     }
 
     pub(super) fn send_prompt(

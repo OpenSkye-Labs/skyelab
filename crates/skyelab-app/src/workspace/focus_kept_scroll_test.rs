@@ -8,8 +8,7 @@ use gpui::{ListOffset, TestAppContext};
 fn a_focused_reply_button_keeps_its_focus_when_scrolled_out(cx: &mut TestAppContext) {
     let (r, cx) = rig_with_threads(0, cx);
     let view = four_turns(&r, cx);
-    press_until(cx, "shift-tab", |n| n.contains("Fork from turn 1"));
-    press_until(cx, "tab", |n| n.starts_with("Copy reply"));
+    press_until(cx, "shift-tab", |n| n == "Copy reply: Turn one's reply.");
     let handle = cx.update(|window, cx| window.focused(cx)).expect("focused");
     // Scroll to the end: turn 1 is far above the view.
     view.read_with(cx, |v, _| {
@@ -40,6 +39,7 @@ fn a_focused_sidebar_row_keeps_its_focus_when_scrolled_out(cx: &mut TestAppConte
     let (r, cx) = rig_with_threads(40, cx);
     press_until(cx, "tab", |n| n == "Search threads");
     cx.simulate_keystrokes("down"); // the first row: thread 39, newest
+    assert!(named(cx).contains("Thread number 39"), "precondition: the first row has the focus");
     let handle = cx.update(|window, cx| window.focused(cx)).expect("focused");
     let sidebar = r.ws.read_with(cx, |ws, _| ws.sidebar.clone());
     sidebar.read_with(cx, |s, _| s.list.scroll_to(ListOffset { item_ix: 35, offset_in_item: gpui::px(0.) }));
