@@ -211,7 +211,39 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();
     }
+    // At 900 the panel floats as a sheet: past its slide-in (#180), which starts 32 px right of its place.
+    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
+    cx.run_until_parked();
     assert_fits(cx, "Changes panel", "file-stem:src/an-unusually-long-folder-name");
+    // #201: a Changes tab under 640 px stacks its file list above the diff; the list's names fit there too.
+    // The window widens so the 560 px panel docks beside the thread instead of past the window's edge.
+    let wide = ws.read_with(cx, |ws, cx| ws.dock.read(cx).dock_size(DockPlacement::Right));
+    cx.simulate_resize(size(px(1200.), px(700.)));
+    ws.update_in(cx, |ws, window, cx| {
+        ws.dock.update(cx, |dock, cx| {
+            dock.set_dock_size(DockPlacement::Right, px(560.), window, cx)
+        })
+    });
+    for _ in 0..2 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.simulate_next_frame(cx);
+        });
+        cx.run_until_parked();
+    }
+    let tab = cx.debug_bounds("changed-files-tree").expect("the Changes list");
+    assert!(
+        cx.debug_bounds("changes-stacked").is_some(),
+        "NOT_STACKED: the Changes list at a 560 px tab is {tab:?}"
+    );
+    assert_fits(cx, "Changes panel, stacked", "file-stem:src/an-unusually-long-folder-name");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.dock.update(cx, |dock, cx| {
+            dock.set_dock_size(DockPlacement::Right, wide.unwrap_or(px(320.)), window, cx)
+        })
+    });
+    cx.simulate_resize(size(px(900.), px(700.)));
+    cx.run_until_parked();
 
     cx.dispatch_action(OpenFileTree);
     cx.run_until_parked();

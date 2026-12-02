@@ -1,0 +1,107 @@
+//! #180: every close of the floating tools panel (Esc, the toggle, a click on the backdrop) slides it out over the
+//! page on the dock's close spring, with the backdrop fading, and then hands the keys back. The backdrop's close used
+//! to skip the spring, and the toggle's collapsed the panel inline, so the thread reflowed under it.
+
+use super::layout::ToggleRightPanel;
+use super::worktree_thread_test::{fixture, open_thread_with};
+use super::*;
+use crate::ui::dock::DockPlacement;
+use gpui::{Entity, VisualTestContext, px, size};
+use std::time::Duration;
+
+#[derive(Clone, Copy, Debug)]
+enum Close {
+    Escape,
+    Toggle,
+    Backdrop,
+}
+
+fn frames(cx: &mut VisualTestContext) -> usize {
+    let n = cx.update(|window, cx| window.simulate_next_frame(cx));
+    cx.run_until_parked();
+    n
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    for _ in 0..80 {
+        cx.executor().advance_clock(Duration::from_millis(16));
+        if frames(cx) == 0 {
+            return;
+        }
+    }
+    panic!("the motion never settled");
+}
+
+/// The tools panel floating at 900 pt, opened from the composer, settled.
+fn floating<'a>(
+    f: &worktree_thread_test::Fixture,
+    cx: &'a mut gpui::TestAppContext,
+) -> (Entity<Workspace>, Entity<thread::ThreadView>, &'a mut VisualTestContext) {
+    let (ws, thread, cx) = open_thread_with(f, true, cx);
+    cx.update(|window, cx| {
+        window.activate_window();
+        cx.set_reduce_motion(false);
+    });
+    cx.simulate_resize(size(px(900.), px(800.)));
+    thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.run_until_parked();
+    if !ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Right)) {
+        cx.dispatch_action(ToggleRightPanel);
+    }
+    cx.run_until_parked();
+    settle(cx);
+    assert!(
+        ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()),
+        "precondition: the panel floats at 900 pt"
+    );
+    (ws, thread, cx)
+}
+
+fn close_slides_over_the_page(close: Close, cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, thread, cx) = floating(&f, cx);
+    let page = cx.debug_bounds("dock-overlay-backdrop").expect("the backdrop over the page");
+    match close {
+        Close::Escape => cx.simulate_keystrokes("escape"),
+        Close::Toggle => cx.dispatch_action(ToggleRightPanel),
+        Close::Backdrop => cx.simulate_click(page.origin + gpui::point(px(20.), px(300.)), gpui::Modifiers::none()),
+    }
+    cx.run_until_parked();
+    assert!(
+        !ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Right)),
+        "{close:?} closed the panel"
+    );
+    cx.executor().advance_clock(Duration::from_millis(50));
+    frames(cx);
+    frames(cx);
+    let backdrop = cx.debug_bounds("dock-overlay-backdrop");
+    assert_eq!(
+        backdrop.map(|b| b.size.width),
+        Some(page.size.width),
+        "{close:?}: mid-close the panel still slides out over the whole page (no inline collapse, no reflow)"
+    );
+    let closing: &'static str = format!("dock-closing-{}", DockPlacement::Right as u8).leak();
+    assert!(cx.debug_bounds(closing).is_some(), "{close:?}: the close spring runs");
+    settle(cx);
+    assert!(cx.debug_bounds("dock-overlay-backdrop").is_none(), "{close:?}: gone once settled");
+    let back = thread.read_with(cx, |t, cx| t.prompt.read(cx).focus_handle(cx).clone());
+    assert!(
+        cx.update(|window, _| back.is_focused(window)),
+        "{close:?}: the keys went back to the composer"
+    );
+}
+
+#[gpui::test]
+fn escape_slides_the_sheet_out(cx: &mut gpui::TestAppContext) {
+    close_slides_over_the_page(Close::Escape, cx);
+}
+
+#[gpui::test]
+fn the_toggle_slides_the_sheet_out(cx: &mut gpui::TestAppContext) {
+    close_slides_over_the_page(Close::Toggle, cx);
+}
+
+#[gpui::test]
+fn the_backdrop_slides_the_sheet_out(cx: &mut gpui::TestAppContext) {
+    close_slides_over_the_page(Close::Backdrop, cx);
+}

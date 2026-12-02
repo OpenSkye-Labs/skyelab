@@ -14,7 +14,6 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if self.dock.read(cx).is_dock_open(at) {
-            self.dock_skin.start_close(at, cx);
             // A zoomed group in a closed dock draws nothing and has no Zoom Out: end the zoom first.
             if self.dock.read(cx).is_zoomed() {
                 self.dock

@@ -58,13 +58,25 @@ pub mod test_support {
     }
 
     /// What a screen reader user can't tell apart (#106, #125, #157), among the shown controls: two controls with
-    /// one role and name, and a control named only by its value ("Opus", "Ask"). Text nodes (`Label`) may repeat.
+    /// one role and name, a control named only by its value ("Opus", "Ask"), and a group-like node with no name. Text nodes (`Label`) may repeat.
     /// A dropdown showing its value without a name is the static audit's (`a11y_audit_test`).
     pub fn name_problems(snaps: &[ElementSnapshot]) -> Vec<String> {
         use gpui::accesskit::Role;
         let mut seen = std::collections::BTreeMap::<(String, String), usize>::new();
         let mut problems = Vec::new();
         for s in snaps.iter().filter(|s| !s.hidden()) {
+            // macOS reads these as AXGroup: unnamed, a screen reader hears an empty group (#201).
+            let grouping = matches!(
+                s.role(),
+                Some(Role::Group | Role::Paragraph | Role::ListItem | Role::Document)
+            );
+            if grouping && s.label().is_none_or(str::is_empty) {
+                problems.push(format!(
+                    "UNNAMED_GROUP: {:?} at {:?}",
+                    s.role(),
+                    s.path().last()
+                ));
+            }
             let (Some(role), Some(label)) = (s.role(), s.label()) else {
                 continue;
             };

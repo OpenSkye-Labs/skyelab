@@ -46,3 +46,17 @@ pub(super) fn plain_label(item: &SidebarItem) -> String {
     }
     parts.join(", ")
 }
+
+/// Who a row's Snooze / Settle / Wake / Un-settle act on: its title and branch (its project without one), as its own
+/// name tells same-titled rows apart (#201: a child and an older thread both read "Snooze: <title>").
+pub(super) fn shelf_name(item: &SidebarItem, marks: &RowMarks, project: &str) -> String {
+    match (&marks.branch, project) {
+        (Some(b), _) => format!("{}, {b}", item.label),
+        (None, "") => item.label.to_string(),
+        (None, p) => format!("{}, {p}", item.label),
+    }
+}
+
+#[cfg(test)]
+#[path = "sidebar_same_title_names_test.rs"]
+mod same_title_names_test;

@@ -443,7 +443,10 @@ pub(super) fn render_plan<V: ItemsView>(
                             .font_weight(FontWeight::NORMAL)
                             .text_size(ui::META)
                             .text_color(ui::ink(theme, theme.warning))
-                            .child("Waiting for approval"),
+                            .child(ui::body_text(
+                                SharedString::from(format!("plan-status-{}", a.id)),
+                                "Waiting for approval",
+                            )),
                     )
                 }),
         )

@@ -171,6 +171,12 @@ impl Element for Text {
         self.id().map(|_| gpui::accesskit::Role::Paragraph)
     }
 
+    /// Named by its text: macOS reads a `Paragraph` as a group, and an unnamed one around each table link said
+    /// nothing (#201).
+    fn write_a11y_info(&self, node: &mut gpui::accesskit::Node) {
+        node.set_label(super::link_nodes::name(&self.text));
+    }
+
     fn a11y_synthetic_children(
         &mut self,
         prepaint: &mut Prepainted,

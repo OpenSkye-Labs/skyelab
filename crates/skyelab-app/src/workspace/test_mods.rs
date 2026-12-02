@@ -616,6 +616,12 @@ mod skyelab_tool_link_test;
 #[cfg(test)]
 mod child_asks_parent_test;
 #[cfg(test)]
+mod subagent_banner_names_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod approval_status_node_test;
+#[cfg(all(test, unix))]
+mod side_chat_mode_label_test;
+#[cfg(test)]
 mod lineage_review_test;
 #[cfg(all(test, unix))]
 mod approval_command_once_test;
@@ -649,6 +655,9 @@ mod composer_branch_fit_test;
 mod side_chat_footer_wrap_test;
 #[cfg(test)]
 mod changes_folder_fit_test;
+// #201, #211: a narrow Changes tab stacks its list above the diff; a cut diff line fades.
+#[cfg(test)]
+mod changes_stack_fit_test;
 #[cfg(all(test, unix))] // the rig runs the fake agent, a shell script
 mod sidebar_names_fit_test;
 #[cfg(all(test, unix))] // the rig runs the fake agent, a shell script
@@ -708,6 +717,8 @@ mod side_chat_account_cut_test;
 mod panel_sheet_header_open_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod panel_sheet_modal_test;
+#[cfg(all(test, unix))]
+mod dock_sheet_close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod stub_labels_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
