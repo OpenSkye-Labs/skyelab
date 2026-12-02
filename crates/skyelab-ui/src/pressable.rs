@@ -91,6 +91,21 @@ impl Pressable {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+impl Pressable {
+    /// The role and the accessibility node it will draw with, before it is drawn (the focused-stop record).
+    pub(crate) fn a11y_facts(&self) -> (gpui::accesskit::Role, gpui::accesskit::Node) {
+        use gpui::Element as _;
+        let role = self.role.or(self.base.a11y_role()).unwrap_or(Role::Button);
+        let mut node = gpui::accesskit::Node::new(role);
+        self.base.write_a11y_info(&mut node);
+        if let Some(label) = &self.label {
+            node.set_label(label.to_string());
+        }
+        (role, node)
+    }
+}
+
 impl Styled for Pressable {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style

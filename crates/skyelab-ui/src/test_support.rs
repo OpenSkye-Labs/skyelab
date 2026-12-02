@@ -11,6 +11,7 @@ use gpui::{
 pub mod frozen;
 #[path = "test_snapshot.rs"]
 mod snapshot;
+pub use crate::focus_stop::{FocusedStop, focused_stop};
 pub use snapshot::{ElementSnapshot, Observed, Registration, find, snapshots};
 
 /// The bundled themes and the kit's keys: what a kit test window needs.

@@ -10,6 +10,7 @@ pub(in crate::workspace) mod entry;
 use super::thread::ThreadView;
 use super::thread_items::render_item;
 use crate::ui::A11yScrollArea as _;
+use crate::ui::ListWalk as _;
 use gpui::{
     AnyView, Context, Entity, IntoElement, Render, StyleRefinement, Subscription, WeakEntity,
     Window, div, list, prelude::*,
@@ -98,6 +99,8 @@ impl Render for TimelineView {
             // Where the focus is, for Shift-Tab into rows not drawn (`timeline_entry`).
             .track_focus(&rows_focus)
             .a11y_list_area_inset(&rows, fade_h, stack.0)
+            // Tab and Shift-Tab from a row's control walk the rows not drawn yet (#209).
+            .walks_tab(&rows, &rows_focus)
             .size_full()
             .relative()
             .flex()

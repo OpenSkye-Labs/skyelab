@@ -21,7 +21,7 @@ fn tab_in_the_empty_sheet_lands_only_on_named_surface_controls(cx: &mut TestAppC
         names.push(named(cx));
     }
     assert!(names.iter().any(|n| n.contains("Terminal")), "no surface row was a stop: {names:?}");
-    let sheet = cx.debug_bounds("dock-sheet").expect("the sheet is drawn");
+    let sheet = cx.debug_bounds("dock-overlay").expect("the sheet is drawn");
     for _ in 0..12 {
         cx.simulate_keystrokes("tab");
         let at = super::focus_rig::stop(cx).expect("a stop").bounds;

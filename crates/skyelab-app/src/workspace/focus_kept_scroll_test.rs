@@ -25,7 +25,7 @@ fn a_focused_reply_button_keeps_its_focus_when_scrolled_out(cx: &mut TestAppCont
         t.prompt.read(cx).focus_handle(cx).is_focused(window)
     });
     assert!(!composer, "the focus landed on the composer: a kept control isn't lost");
-    let still = cx.update(|window, _| crate::ui::test_support::focused_stop(window));
+    let still = cx.update(|window, cx| crate::ui::test_support::focused_stop(window, cx));
     assert!(
         still.is_some_and(|s| s.name.starts_with("Copy reply")),
         "the kept button isn't drawn as the focused stop"

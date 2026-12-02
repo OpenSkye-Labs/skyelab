@@ -26,7 +26,7 @@ fn esc_closing_settings_over_a_narrowed_window_focuses_the_sheet(cx: &mut TestAp
         "precondition: the panel floats as a sheet"
     );
     let name = named(cx);
-    let sheet = cx.debug_bounds("dock-sheet").expect("the sheet is drawn");
+    let sheet = cx.debug_bounds("dock-overlay").expect("the sheet is drawn");
     let at = stop(cx).expect("a stop").bounds;
     assert!(sheet.contains(&at.center()), "{name:?} is outside the sheet");
 }

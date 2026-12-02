@@ -61,6 +61,41 @@ pub fn advance(window: &mut Window, cx: &mut App, step: fn(&mut Window, &mut App
         return;
     };
     step(window, cx);
+    stay_inside(&trap, window, cx, step);
+}
+
+/// Tab (`back` false) or Shift-Tab, as the window root runs it: [`advance`], walking undrawn list rows
+/// ([`crate::list_walk`]). A press made while a row is being drawn for the last one waits its turn.
+pub fn advance_dir(window: &mut Window, cx: &mut App, back: bool) {
+    if crate::list_walk::queue_behind_replay(window) {
+        return;
+    }
+    replay(window, cx, back);
+}
+
+/// [`advance_dir`] without the queue: a press replayed once the row it waited for is drawn.
+pub(crate) fn replay(window: &mut Window, cx: &mut App, back: bool) {
+    let step = if back {
+        Window::focus_prev
+    } else {
+        Window::focus_next
+    };
+    let trap = active(window, cx);
+    if !crate::list_walk::step(window, cx, back, step) {
+        return;
+    }
+    if let Some(trap) = trap {
+        stay_inside(&trap, window, cx, step);
+    }
+}
+
+/// After one step: steps on until the focus is back inside `trap`.
+fn stay_inside(
+    trap: &FocusHandle,
+    window: &mut Window,
+    cx: &mut App,
+    step: fn(&mut Window, &mut App),
+) {
     let mut visited = Vec::new();
     while !trap.contains_focused(window, cx) {
         let focused = window.focused(cx);

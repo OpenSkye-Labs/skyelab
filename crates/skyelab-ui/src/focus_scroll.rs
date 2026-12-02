@@ -40,7 +40,10 @@ fn record_focused_bounds(bounds: Bounds<Pixels>, window: &mut Window, cx: &mut A
 pub fn track_focused<E: IntoElement>(focused: bool, child: E) -> ReportFocusedBounds<E::Element> {
     ReportFocusedBounds {
         focused,
+        reveal: true,
         child: child.into_element(),
+        #[cfg(any(test, feature = "test-support"))]
+        facts: None,
     }
 }
 
@@ -78,13 +81,33 @@ impl RenderOnce for TrackedButton {
                 .clone()
         });
         let focused = focus.is_focused(window);
-        track_focused(focused, self.button.track_focus(&focus))
+        #[cfg(any(test, feature = "test-support"))]
+        let facts = Some(self.button.a11y_facts());
+        let tracked = track_focused(focused, self.button.track_focus(&focus));
+        #[cfg(any(test, feature = "test-support"))]
+        let tracked = ReportFocusedBounds { facts, ..tracked };
+        tracked
+    }
+}
+
+/// [`track_focused`] for a control whose wrapper reveals it (a text field's input): it names the stop, nothing else.
+pub(crate) fn name_focused<E: IntoElement>(
+    focused: bool,
+    child: E,
+) -> ReportFocusedBounds<E::Element> {
+    ReportFocusedBounds {
+        reveal: false,
+        ..track_focused(focused, child)
     }
 }
 
 pub struct ReportFocusedBounds<E: Element> {
     focused: bool,
+    reveal: bool,
     child: E,
+    /// A component's role and node, known before it renders (a wrapped component reports none of its own).
+    #[cfg(any(test, feature = "test-support"))]
+    facts: Option<(gpui::accesskit::Role, gpui::accesskit::Node)>,
 }
 
 impl<E: Element> Element for ReportFocusedBounds<E> {
@@ -135,7 +158,24 @@ impl<E: Element> Element for ReportFocusedBounds<E> {
         cx: &mut App,
     ) -> Self::PrepaintState {
         if self.focused {
-            record_focused_bounds(bounds, window, cx);
+            #[cfg(any(test, feature = "test-support"))]
+            {
+                let (role, node) = self.facts.clone().map_or_else(
+                    || {
+                        let role = self.child.a11y_role();
+                        let mut node = gpui::accesskit::Node::new(
+                            role.unwrap_or(gpui::accesskit::Role::Unknown),
+                        );
+                        self.child.write_a11y_info(&mut node);
+                        (role, node)
+                    },
+                    |(role, node)| (Some(role), node),
+                );
+                crate::focus_stop::record(role, &node, bounds, window, cx);
+            }
+            if self.reveal {
+                record_focused_bounds(bounds, window, cx);
+            }
         }
         self.child
             .prepaint(id, inspector_id, bounds, request_layout, window, cx)

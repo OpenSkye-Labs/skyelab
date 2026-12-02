@@ -12,10 +12,17 @@ use gpui::{TestAppContext, VisualTestContext, px, size};
 /// that no longer matches fails the test, so the list can't go stale.
 const KNOWN: &[(&str, u32)] = &[];
 
-/// Presses `key` until the focus comes back to where it started (one cycle, at most 400 stops), checking each stop.
+/// Presses `key` until a stop repeats (one cycle, at most 400 stops), checking each stop. The stop it started on must
+/// be in the cycle: a stop Tab can leave but never come back to is a trap of its own.
 fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<String>, used: &mut Vec<&str>) -> Vec<String> {
+    let label = |s: &Option<crate::ui::test_support::FocusedStop>| match s {
+        Some(s) => format!("{:?} {}", s.role, s.name),
+        None => "-".into(),
+    };
+    let first = stop(cx);
+    let at = |s: &Option<crate::ui::test_support::FocusedStop>| s.as_ref().map(|s| (s.name.clone(), s.bounds));
+    let mut seen = Vec::new();
     let mut names = Vec::new();
-    let first = stop(cx).map(|s| (s.name, s.bounds));
     for _ in 0..400 {
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
@@ -25,13 +32,18 @@ fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<St
                 None => found.push(format!("{surface}, {key} after {:?}: {p}", names.last())),
             }
         }
-        let now = stop(cx).map(|s| (s.name, s.bounds));
-        if now.is_some() && now == first {
+        let now = stop(cx);
+        if now.is_some() && seen.contains(&at(&now)) {
+            if first.is_some() && !seen.contains(&at(&first)) {
+                found.push(format!("{surface}: {key} never came back to {:?}; cycle: {names:?}", label(&first)));
+            }
             return names;
         }
-        names.push(now.map(|n| n.0).unwrap_or_default());
+        seen.push(at(&now));
+        names.push(label(&now));
     }
-    found.push(format!("{surface}: {key} never came back to its first stop"));
+    names.truncate(60);
+    found.push(format!("{surface}: {key} found no cycle in 400 stops: {names:?}"));
     names
 }
 
@@ -49,7 +61,7 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
             found.push(format!("{dir}: the thread list is {rows} stops, not one roving stop"));
         }
     }
-    for want in ["Thread number", "Fork from turn 1", "Search threads"] {
+    for want in ["Thread number", "Fork from turn 1", "Worked for", "Search threads"] {
         for (dir, names) in [("Tab", &forward), ("Shift-Tab", &back)] {
             if !names.iter().any(|n| n.contains(want)) {
                 found.push(format!("{dir} never reached {want:?}"));

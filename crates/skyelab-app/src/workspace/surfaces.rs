@@ -12,7 +12,7 @@ use crate::ui::Kbd;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::dock::{BasePanel, Panel, PanelControl};
-use crate::ui::{Icon, h_flex, v_flex};
+use crate::ui::{Icon, v_flex};
 use gpui::{
     Action, App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
     Subscription, Window, actions, div, prelude::*,
@@ -222,18 +222,24 @@ impl Render for SurfacesPanel {
                 Box::new(OpenSideChat),
             ),
         ];
+        let ring = theme.ring;
         let rows = rows.into_iter().map(|(icon, label, key, on, why, action)| {
-            h_flex()
-                .id(label)
-                .test_support()
+            let row = ui::Pressable::new(label)
                 .role(gpui::accesskit::Role::Button)
-                .aria_label(label)
+                .accessibility_label(label)
+                .disabled(!on)
                 .when(!on, |row| row.aria_description(why))
+                .on_any_mouse_down(|_, window, _| window.prevent_default())
+                .w_full()
+                .justify_start()
                 .h(gpui::px(32.))
                 .px_2p5()
                 .gap_2p5()
                 .rounded(ui::RADIUS)
                 .text_size(ui::BODY)
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .focus_visible(move |s| s.border_color(ring))
                 .child(Icon::new(icon).size_4())
                 .child(div().flex_1().min_w_0().truncate().child(label))
                 .child(Kbd::new(gpui::Keystroke {
@@ -250,7 +256,8 @@ impl Render for SurfacesPanel {
                     } else {
                         row.opacity(0.5).tooltip(ui::Tooltip::text(why))
                     }
-                })
+                });
+            ui::focus_scroll::track_button(label, row)
         });
         v_flex()
             .id("surfaces")

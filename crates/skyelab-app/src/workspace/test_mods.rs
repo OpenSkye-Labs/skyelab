@@ -722,3 +722,10 @@ mod changes_follow_thread_turns_test;
 mod turn_attribution_gaps_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod footer_account_branch_order_test;
+
+#[cfg(all(test, unix))]
+pub(super) mod focus_rig;
+#[cfg(all(test, unix))]
+mod surfaces_tab_test;
+#[cfg(all(test, unix))]
+mod timeline_shift_tab_turns_test;

@@ -16,7 +16,7 @@ pub(super) fn stop(cx: &mut VisualTestContext) -> Option<FocusedStop> {
     cx.run_until_parked();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    cx.update(|window, _| focused_stop(window))
+    cx.update(|window, cx| focused_stop(window, cx))
 }
 
 /// Why the focus isn't on a named, visible kit control inside the window, or `None` when it is.
@@ -142,7 +142,9 @@ pub(super) fn four_turns(r: &Rig, cx: &mut VisualTestContext) -> Entity<ThreadVi
     });
     cx.run_until_parked();
     wait_until(cx, "the turns are drawn", |cx| {
-        view.read_with(cx, |v, _| v.items.len() >= 20)
+        view.read_with(cx, |v, _| {
+            v.items.iter().filter(|i| matches!(i, super::thread_model::Item::Done { .. })).count() == 4
+        })
     });
     view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
     cx.run_until_parked();

@@ -61,11 +61,8 @@ impl ThreadView {
             list.scroll_to(list.logical_scroll_top());
             this.timeline.entry.steps = replayed + 1;
             window.focus(&from, cx);
-            // Next-frame callbacks run before that frame's draw: wait one more, so the row above has its stops.
-            window.on_next_frame(|window, _| {
-                window.on_next_frame(|window, cx| window.dispatch_action(Box::new(TabPrev), cx))
-            });
-            window.refresh();
+            // Once the timeline has painted the row above, with its stops (the list walk's own trigger).
+            crate::ui::replay_after_draw(window, true);
         });
     }
 }
