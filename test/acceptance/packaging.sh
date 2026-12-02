@@ -78,7 +78,7 @@ workflow() {
   # Only the detect step and signing/package steps may hold secrets: none at job level.
   ! sed -n '/^    runs-on:/,/^    steps:/p' "$w" | grep -q 'secrets\.' || fail "secrets in job-level env"
   local gate; gate=$(sed -n '/id: signing/,/- name: Enable macOS/p' "$w" | grep -v 'secrets\.')
-  for s in $(grep -o 'secrets\.\(APPLE\|AZURE\)_[A-Z_]*' "$w" | cut -d. -f2 | sort -u); do
+  for s in $(grep -o 'secrets\.\(APPLE\|AZURE\)_[A-Z0-9_]*' "$w" | cut -d. -f2 | sort -u); do
     grep -q "$s" docs/release.md || fail "$s not documented in docs/release.md"
     grep -qw "$s" <<<"$gate" || fail "$s gates no step"
   done
