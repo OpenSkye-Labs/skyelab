@@ -19,13 +19,31 @@ pub(crate) fn wait_until(
 ) {
     let until = Instant::now() + DEADLINE;
     while Instant::now() < until {
-        cx.run_until_parked();
+        run_until_idle(cx, until, what);
         if done(cx) {
             return;
         }
         std::thread::sleep(Duration::from_millis(10));
     }
     panic!("timed out waiting for {what}");
+}
+
+/// `run_until_parked`, one task at a time against `until`: an app that never goes idle (work woken from another
+/// thread, such as a folder watch, faster than it runs) fails the test with a message, where `run_until_parked`
+/// spun past nextest's 180 s kill with none (#242).
+fn run_until_idle(cx: &mut VisualTestContext, until: Instant, what: &str) {
+    let executor = cx.executor();
+    while executor.tick() {
+        if Instant::now() >= until {
+            let queued = executor
+                .dispatcher()
+                .as_test()
+                .map(|d| d.scheduler().pending_task_counts());
+            panic!(
+                "timed out waiting for {what}: the app never went idle ((foreground, background) tasks queued: {queued:?})"
+            );
+        }
+    }
 }
 
 /// [`wait_until`] for work that also waits on the executor's clock (a retry timer, an exit watch): each poll moves
@@ -77,4 +95,42 @@ pub(crate) fn shut_down_at_test_end(cx: &mut App) {
     })
     .detach();
     APPS.with(|apps| apps.0.borrow_mut().push((cx.to_async(), token)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run_until_idle;
+    use gpui::{Render, TestAppContext};
+    use std::task::Poll;
+    use std::time::{Duration, Instant};
+
+    struct Blank;
+    impl Render for Blank {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl gpui::IntoElement {
+            gpui::Empty
+        }
+    }
+
+    /// A task that wakes itself forever keeps the executor busy: the wait ends at its deadline with a message, where
+    /// `run_until_parked` never returned (#242).
+    #[gpui::test]
+    #[should_panic(expected = "never went idle")]
+    fn an_app_that_never_goes_idle_fails_the_wait_instead_of_hanging(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| Blank);
+        cx.executor()
+            .spawn(std::future::poll_fn(|w| {
+                w.waker().wake_by_ref();
+                Poll::<()>::Pending
+            }))
+            .detach();
+        run_until_idle(
+            cx,
+            Instant::now() + Duration::from_millis(200),
+            "a busy app",
+        );
+    }
 }

@@ -164,6 +164,13 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
     timeout, a 20 s hang), never just above the fast path. A lower bound measured from the first event is safer
     still: load only stretches it (`backoff.rs`).
   - Waiting for a fake's output file: wait for the file the assert reads, or for something written after it.
+  - `wait_until` runs the executor one task at a time against its deadline, never a bare `run_until_parked`: work
+    woken from another thread (a folder watch) faster than it runs never parks, and `run_until_parked` then spun
+    past nextest's 180 s kill with no message (#242, Windows). A test's own polling loop does the same.
+  - A watcher's "ready" (or "not ready yet") must mean its OS watch is in place, and a watch added for a new path
+    (a `.git` that just appeared) is followed by a read of what it covers: a change made before the watch sends no
+    event. `git init` makes `.git` first and fills it later, so a check in between found no repo and nothing woke
+    the watcher again (#242, Linux). Prove such a race with a pause that forces the bad order in the test.
   - Never wait for an in-between state by polling: one `run_until_parked` can take over a second under load, so two
     events land between polls and a wait for `count == 1` never matches (`delegation_turns_test.rs`). Make the fake
     hold its next answer until the test writes a go-ahead file (`.fake-go` in `fake-claude-turns.sh`), or, for a
