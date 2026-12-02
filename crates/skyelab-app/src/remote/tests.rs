@@ -409,4 +409,5 @@ mod sharing_state;
 mod sharing_waiting_names;
 mod shelve;
 mod status_bar_fit;
+mod bottom_bar;
 mod tls_tests;
