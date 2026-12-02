@@ -11,6 +11,7 @@ use super::env_picker::{
 use super::remote_thread::{RemoteThreadEvent, RemoteThreadView};
 use crate::environment::{EnvEvent, RemoteEnv};
 use crate::ui::ActiveTheme as _;
+use crate::ui::FocusTrapExt as _;
 use gpui::{
     Action, AnimationExt as _, App, AppContext as _, Context, Entity, InteractiveElement as _,
     IntoElement, SharedString, Stateful, Subscription, Task, Window, actions, div, prelude::*, px,
@@ -225,6 +226,7 @@ impl Workspace {
             |a| a - gpui::point(px(8.), px(10.)),
         );
         let weak = picker.downgrade();
+        let trap = p.trap.clone();
         Some(
             gpui::deferred(
                 div()
@@ -235,6 +237,7 @@ impl Workspace {
                     .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                         let _ = weak.update(cx, |p, cx| p.close(window, cx));
                     })
+                    .modal_trap("env-menu-trap", &trap)
                     .child(
                         gpui::anchored()
                             .position(at)

@@ -22,4 +22,6 @@ mod changes_keys_test;
 #[cfg(all(test, unix))]
 mod changes_keys_shrink_test;
 #[cfg(all(test, unix))]
+mod env_menu_sheet_keys_test;
+#[cfg(all(test, unix))]
 mod sheet_closing_keys_test;
