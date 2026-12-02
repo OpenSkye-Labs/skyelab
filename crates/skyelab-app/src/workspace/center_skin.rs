@@ -7,8 +7,8 @@
 //! A dock that closes (the sidebar, the tools dock, the terminal) collapses on Rex's spring (`ui::motion::SPRING`)
 //! instead of vanishing: every close calls [`DockAreaRenderer::start_close`] (the dock's `toggle_dock`), the dock asks
 //! [`DockAreaRenderer::closed_dock_extent`] how much of a closed dock to draw, and this skin answers with the
-//! spring's last value until it settles. A drag that closes a dock stays with the pointer. Opening stays instant, as Rex's lands most of
-//! the way on its first frame.
+//! spring's last value until it settles. A drag that closes a dock stays with the pointer. Opening doesn't slide (Rex's
+//! lands most of the way on its first frame); the content fades in over `FADE_FAST` instead, not with Reduce Motion.
 //!
 //! The sidebar's edge also hides it (T3's rail): the dock clamps the drag at the minimum width, and past
 //! [`HIDE_BELOW`] the sidebar fades; releasing there hides it through the toggle (`Workspace::hide_sidebar_from_drag`).
@@ -49,6 +49,36 @@ pub(super) struct Drawn {
     /// Only while the dock closes: an open dock reports the skin's closed extent (0), which a resize drag also reads.
     extent: Option<Pixels>,
     open: Pixels,
+    /// Whether the last frame drew the dock open (`None`: not drawn yet, so the window's first frame doesn't fade).
+    shown: Option<bool>,
+    /// When the dock last opened: it fades in over `FADE_FAST` (#238).
+    opened: Option<crate::ui::motion::Appeared>,
+}
+
+/// An opening dock's content, fading in from `opened` (on the animation clock). A plain div, no id, so the panels'
+/// element ids (and their scroll and focus state) don't change when the fade starts or ends.
+fn fade_in(
+    at: DockPlacement,
+    opened: Option<crate::ui::motion::Appeared>,
+    docked: AnyElement,
+    window: &mut Window,
+    cx: &App,
+) -> AnyElement {
+    let motion = crate::ui::motion::FADE_FAST;
+    let since = opened.map(|o| crate::ui::motion::Appeared::now(cx).since(o));
+    let Some(t) = since
+        .filter(|s| *s < motion)
+        .map(|s| s.as_secs_f32() / motion.as_secs_f32())
+    else {
+        return docked;
+    };
+    window.request_animation_frame();
+    div()
+        .debug_selector(move || format!("dock-opening-{}", at as u8))
+        .size_full()
+        .opacity(crate::ui::motion::ease_out_quad(t))
+        .child(docked)
+        .into_any_element()
 }
 
 /// The spring's key: one per dock.
@@ -252,16 +282,33 @@ impl DockAreaRenderer for CenterSkin {
                 window,
                 cx,
             );
+            let was = cell.get();
+            let opened = match was.shown {
+                Some(false) if !cx.reduce_motion() => Some(crate::ui::motion::Appeared::now(cx)),
+                _ => was.opened,
+            };
             cell.set(Drawn {
                 extent: None,
                 open: size,
+                shown: Some(true),
+                opened,
             });
-            let docked = self.skin.render_dock(dock, content, window, cx);
+            let docked = fade_in(
+                at,
+                opened,
+                self.skin.render_dock(dock, content, window, cx),
+                window,
+                cx,
+            );
             if at == DockPlacement::Left {
                 return self.track_sidebar_drag(size, docked);
             }
             return docked;
         }
+        cell.set(Drawn {
+            shown: Some(false),
+            ..cell.get()
+        });
         if cell.get().extent.is_some() {
             return self.render_closing(at, cell, content, window, cx);
         }
