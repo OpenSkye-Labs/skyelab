@@ -1,5 +1,5 @@
 //! #168: the tabs of a group where a panel has a tab menu (`Panel::tab_menu`) offer AXShowMenu (a `MENU_ID_PREFIX`
-//! accessibility id); other groups' tabs don't, and neither do a closed dock's, which the app attaches no menu to.
+//! accessibility id); other groups' tabs don't, and a closed dock draws no tabs at all.
 
 use super::dock_tab_fade_test::{FIVE, strip, tab};
 use super::{DockArea, DockLayout, DockPlacement, Skin, panel_handle};
@@ -86,14 +86,10 @@ fn a_closed_docks_tabs_offer_none(cx: &mut TestAppContext) {
     });
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
+    // A closed dock draws nothing, so none of its tabs can offer a menu.
     let shown = tabs(vcx);
-    assert_eq!(
-        shown.len(),
-        2,
-        "precondition: the closed dock draws its two tabs"
-    );
     assert!(
-        shown.iter().all(|&m| !m),
-        "a closed dock's tab offers a menu: {shown:?}"
+        shown.is_empty(),
+        "a closed dock still draws tabs: {shown:?}"
     );
 }

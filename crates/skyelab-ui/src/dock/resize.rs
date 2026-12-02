@@ -6,9 +6,6 @@ use gpui::{App, Context, Pixels, Point, WeakEntity, Window, px};
 /// The narrowest a dock or the center gets.
 pub const PANEL_MIN_SIZE: Pixels = px(100.);
 
-/// What a closed bottom dock keeps, so its bar stays clickable.
-pub const CLOSED_BOTTOM_STRIP: Pixels = px(29.);
-
 #[derive(Clone, Copy)]
 pub(super) struct Dock {
     pub open: bool,
@@ -84,6 +81,11 @@ impl DockArea {
             cx.emit(DockEvent::LayoutChanged);
             cx.notify();
         }
+    }
+
+    /// A drag on its edge is live: the dock stays drawn (at 0 px too), or its tracker goes and the release is lost.
+    pub(super) fn is_resizing(&self, at: DockPlacement) -> bool {
+        self.docks[at as usize].is_some_and(|d| d.live.is_some())
     }
 
     pub(super) fn dock_context(
