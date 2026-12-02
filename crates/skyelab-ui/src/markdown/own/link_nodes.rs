@@ -10,6 +10,11 @@ use std::ops::Range;
 
 const NAME_MAX: usize = 200;
 
+/// An accessible name from `text`, capped at [`NAME_MAX`] characters.
+pub(super) fn name(text: &str) -> String {
+    text.chars().take(NAME_MAX).collect()
+}
+
 pub(super) fn push(
     builder: &mut A11ySubtreeBuilder,
     layout: &TextLayout,
@@ -21,7 +26,7 @@ pub(super) fn push(
     let mut out = Vec::with_capacity(links.len());
     for (ix, (range, name, url)) in links.iter().enumerate() {
         let mut node = accesskit::Node::new(accesskit::Role::Link);
-        node.set_label(name.chars().take(NAME_MAX).collect::<String>());
+        node.set_label(self::name(name));
         node.add_action(accesskit::Action::Click);
         // A wrapped link is placed on its first row, so its box never covers a neighbour's.
         if let Some(&(row, left, right)) = range_boxes(&glyphs, range.clone()).first() {
