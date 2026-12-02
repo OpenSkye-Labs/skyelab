@@ -4,7 +4,6 @@
 //! the list through `splice_focusable`, so a focused row stays drawn when it scrolls out.
 
 use super::*;
-use crate::ui::TestSupportExt as _;
 use gpui::{AnyElement, Div, FocusHandle, KeyBinding, Stateful, actions};
 use std::collections::HashMap;
 
