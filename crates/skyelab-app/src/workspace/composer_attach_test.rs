@@ -176,3 +176,54 @@ fn attach_error_can_be_dismissed(cx: &mut gpui::TestAppContext) {
     view.update(cx, |t, cx| t.dismiss_attach_error(cx));
     assert_eq!(error(&view, cx), None);
 }
+
+#[gpui::test]
+fn a_dropped_tiff_over_the_cap_attaches_shrunk(cx: &mut gpui::TestAppContext) {
+    let (home, _dir, _config, view, cx) = view_with(cx, None);
+    let file = home.path().join("scan.tiff");
+    let tiff = noise(1500, 1000, image::ImageFormat::Tiff);
+    assert!(tiff.len() > MAX_ATTACHMENT_BYTES);
+    std::fs::write(&file, tiff).expect("write");
+    view.update(cx, |t, cx| t.attach_paths(vec![file], cx));
+    settle(cx, |cx| {
+        view.read_with(cx, |t, _| {
+            !t.composer.attachments.is_empty() || t.composer.attach_error.is_some()
+        })
+    });
+    assert_eq!(error(&view, cx), None, "converted, not refused unread");
+    let a = view.read_with(cx, |t, _| t.composer.attachments[0].clone());
+    assert_eq!(a.name, "scan.png");
+    assert!(a.data.len() <= MAX_ATTACHMENT_BYTES);
+}
+
+#[gpui::test]
+fn a_newer_attach_error_outlives_the_older_timer(cx: &mut gpui::TestAppContext) {
+    let (_home, _dir, _config, view, cx) = view_with(cx, None);
+    paste_garbage(&view, cx);
+    cx.executor().advance_clock(super::ATTACH_ERROR_FOR / 2);
+    paste_garbage(&view, cx);
+    cx.executor()
+        .advance_clock(super::ATTACH_ERROR_FOR / 2 + Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(
+        error(&view, cx).is_some(),
+        "the first error's timer was dropped with it"
+    );
+}
+
+#[gpui::test]
+fn a_png_paste_lands_before_a_send_right_after_it(cx: &mut gpui::TestAppContext) {
+    let (_home, _dir, _config, view, cx) = view_with(cx, None);
+    let png = ClipboardItem {
+        entries: vec![ClipboardEntry::Image(Image::from_bytes(
+            ImageFormat::Png,
+            noise(8, 8, image::ImageFormat::Png),
+        ))],
+    };
+    // Same update, no run_until_parked: a send in the next keystroke takes the chip with it.
+    let n = view.update(cx, |t, cx| {
+        t.attach_clipboard(&png, cx);
+        t.composer.attachments.len()
+    });
+    assert_eq!(n, 1);
+}

@@ -13,7 +13,7 @@ use gpui::{
     prelude::*, px,
 };
 use skyelab_agent::AttachmentKind;
-use skyelab_agent::{Attachment, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS};
+use skyelab_agent::{Attachment, MAX_ATTACHMENTS};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -141,6 +141,15 @@ impl ThreadView {
                     let n = self.composer.attachments.len() + 1;
                     let name = format!("pasted-{n}.{}", img.format.extension());
                     let bytes = img.bytes.clone();
+                    if !composer_image::needs_conversion(&bytes) {
+                        // Added at once, so a send right after the paste carries it.
+                        self.composer.attach_error = None;
+                        match composer_image::sendable(&name, bytes) {
+                            Ok(a) => self.add_attachment(a, cx),
+                            Err(e) => self.attach_failed(e, cx),
+                        }
+                        continue;
+                    }
                     let read =
                         cx.background_spawn(async move { composer_image::sendable(&name, bytes) });
                     cx.spawn(async move |this, cx| {
@@ -233,7 +242,8 @@ impl ThreadView {
     }
 }
 
-/// One file from disk as an attachment, refused before reading when it is over the cap.
+/// One file from disk as an attachment. Read up to [`composer_image::MAX_FILE_READ`], so a big image can be shrunk;
+/// anything else over the attachment cap is refused after reading.
 fn read_attachment(path: &std::path::Path) -> Result<Attachment, String> {
     let name = path
         .file_name()
@@ -242,18 +252,18 @@ fn read_attachment(path: &std::path::Path) -> Result<Attachment, String> {
     if !meta.is_file() {
         return Err(format!("{name} isn't a file"));
     }
-    if meta.len() > MAX_ATTACHMENT_BYTES as u64 {
+    if meta.len() > composer_image::MAX_FILE_READ {
         return Err(format!(
-            "{name} is over {} MB, the most one attachment can be",
-            MAX_ATTACHMENT_BYTES >> 20
+            "{name} is over {} MB, too big to attach",
+            composer_image::MAX_FILE_READ >> 20
         ));
     }
-    // Read no more than the cap allows: the file may have grown since the check above.
+    // Read no more than the limit allows: the file may have grown since the check above.
     let mut data = Vec::new();
     std::fs::File::open(path)
         .and_then(|f| {
             use std::io::Read as _;
-            f.take(MAX_ATTACHMENT_BYTES as u64 + 1)
+            f.take(composer_image::MAX_FILE_READ + 1)
                 .read_to_end(&mut data)
         })
         .map_err(|e| format!("{name}: {e}"))?;
