@@ -1,5 +1,5 @@
 //! F6 / Shift-F6 move focus between the window's areas (T3's keyboard-focus.md): the sidebar, the conversation,
-//! the message input, the page (with no thread open), the right panel and the terminal. Hidden areas are skipped,
+//! the message input, the page (with no thread open), the right panel, the terminal and the status bar. Hidden areas are skipped,
 //! and the area F6 lands on wears a ring until the next click. Esc returns to the message input.
 
 use super::Workspace;
@@ -24,16 +24,18 @@ pub enum Area {
     Page,
     Right,
     Terminal,
+    Status,
 }
 
 /// F6's order.
-pub const ORDER: [Area; 6] = [
+pub const ORDER: [Area; 7] = [
     Area::Sidebar,
     Area::Timeline,
     Area::Composer,
     Area::Page,
     Area::Right,
     Area::Terminal,
+    Area::Status,
 ];
 
 /// The area F6 (or Shift-F6 with `back`) goes to from `current`, wrapping, among the `visible` ones.
@@ -160,7 +162,17 @@ impl Workspace {
                 out.push((Area::Page, page, inside));
             }
         }
+        let status = self.status_focus.clone();
+        let inside = status.contains_focused(window, cx);
+        out.push((Area::Status, status, inside));
         out
+    }
+
+    /// The status bar draws its own F6 ring, inside it: the window's edge would clip one drawn over it.
+    pub(super) fn status_ringed(&self, window: &Window, cx: &App) -> bool {
+        cx.try_global::<FocusRing>()
+            .and_then(|r| r.0.as_ref())
+            .is_some_and(|(area, h)| *area == Area::Status && h.contains_focused(window, cx))
     }
 
     fn step_area(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -280,7 +292,7 @@ impl Workspace {
     /// own (its card's border).
     pub(super) fn render_ring(&self, window: &Window, cx: &App) -> Option<impl IntoElement> {
         let (area, focus) = cx.try_global::<FocusRing>()?.0.as_ref()?;
-        if *area == Area::Composer || !focus.contains_focused(window, cx) {
+        if matches!(area, Area::Composer | Area::Status) || !focus.contains_focused(window, cx) {
             return None;
         }
         let size = |at| self.dock_width(at, cx);

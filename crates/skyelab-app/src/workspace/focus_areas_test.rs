@@ -49,12 +49,14 @@ fn f6_cycles_the_shown_areas_and_esc_returns_to_the_composer(cx: &mut TestAppCon
         "opening a thread focuses its input"
     );
 
-    // Right and bottom docks start closed: sidebar, conversation, input.
+    // Right and bottom docks start closed: sidebar, conversation, input, then the status bar (#238).
+    press("f6", cx);
+    assert_eq!(at(&r, cx), Some(Area::Status), "the status bar comes last");
     press("f6", cx);
     assert_eq!(
         at(&r, cx),
         Some(Area::Sidebar),
-        "wraps from the input to the sidebar"
+        "wraps from the status bar to the sidebar"
     );
     assert_eq!(ringed(cx), Some(Area::Sidebar));
     press("f6", cx);
@@ -84,6 +86,8 @@ fn f6_cycles_the_shown_areas_and_esc_returns_to_the_composer(cx: &mut TestAppCon
     });
     press("f6", cx);
     assert_eq!(at(&r, cx), Some(Area::Right));
+    press("f6", cx);
+    assert_eq!(at(&r, cx), Some(Area::Status));
     press("f6", cx);
     assert_eq!(
         at(&r, cx),
