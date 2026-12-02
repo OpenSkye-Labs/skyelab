@@ -31,6 +31,8 @@ cairo-rs.workspace = true
 
 [dev-dependencies]
 gpui_platform.workspace = true
+dhat.workspace = true
+skyelab-ui = { workspace = true, features = ["test-support"] }
 
 # A real window and WKWebView: it needs the main thread, so no libtest harness.
 [[test]]

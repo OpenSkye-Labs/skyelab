@@ -241,7 +241,7 @@ pub struct PageShot {
 impl PageShot {
     /// The image as a PNG at full size (the card draws it at the screen's scale). Slow: off the UI thread.
     pub fn to_png(&self) -> anyhow::Result<Vec<u8>> {
-        let image = image::load_from_memory(&self.image).context("decode the snapshot")?;
+        let image = crate::shot::decode_snapshot(&self.image)?;
         let mut png = Vec::new();
         image::DynamicImage::ImageRgba8(image.to_rgba8())
             .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)

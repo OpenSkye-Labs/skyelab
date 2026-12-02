@@ -22,7 +22,7 @@ pub struct Shot {
 /// Decodes `raw` (any format the engine hands back; TIFF on macOS), scales it to at most [`MAX_SHOT_WIDTH`]
 /// wide and encodes a PNG, halving the width until it fits [`MAX_SHOT_BYTES`].
 pub fn encode_png(raw: &[u8]) -> anyhow::Result<Shot> {
-    let image = image::load_from_memory(raw).context("decode the snapshot")?;
+    let image = decode_snapshot(raw)?;
     let mut width = image.width().min(MAX_SHOT_WIDTH);
     loop {
         let shot = png_at(&image, width)?;
@@ -36,6 +36,12 @@ pub fn encode_png(raw: &[u8]) -> anyhow::Result<Shot> {
         }
         width /= 2;
     }
+}
+
+/// `raw` decoded within the shared image limits: a snapshot is an agent page's pixels.
+pub(crate) fn decode_snapshot(raw: &[u8]) -> anyhow::Result<DynamicImage> {
+    skyelab_ui::image_limits::decode(raw)
+        .map_err(|refused| anyhow::anyhow!("decode the snapshot: {}", refused.message()))
 }
 
 fn png_at(image: &DynamicImage, width: u32) -> anyhow::Result<Shot> {
