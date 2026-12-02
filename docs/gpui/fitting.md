@@ -131,6 +131,12 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   plus the chat lane's 24 px padding each side (T3 keeps 640). At 360 the header fit, but the composer went compact
   and the chip shrank to "C…". With the 256 px sidebar and a 280 px panel, the sidebar now auto-hides when a tool
   opens on a window under 1192 px (was 944).
+- **Everything with a short form takes it before the account is cut** (#236, an escape of #233): the context meter
+  arrived after the footer's fit and took the room the account needed, so a docked side chat drew "Claude…". The fit
+  now gives the account its whole name against the meter's short form ("12%") and the Changes button's (its count),
+  and a side chat leaves out its thread's checkout as it does the branch. A test of a footer's fit draws every part a
+  real turn draws (the meter included: `side_chat_account_cut_test::with_meter`), and the ratchet
+  (`stub_labels_test`) fails on a cut account while anything else in its footer still shows its long form.
 - **A row that names accounts wraps rather than truncates** (the details card's usage rows): two names of one
   provider must stay tellable apart, and an ellipsis cut "Claude Home" and "Claude Work" to the same "Cla…".
 

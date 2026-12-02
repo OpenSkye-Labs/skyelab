@@ -59,7 +59,7 @@ things that switch, get selected or go away change at once.
 |---|---|---|---|---|
 | Palette open / close / selection | none | 0 | — | palette `DialogEntrance::None` |
 | Sidebar hide | width collapse | ~250 ms to rest | critically damped spring, ω ≈ 41 rad/s (`Spring::new(153 ms)`) | every dock's close (`center_skin.rs`) |
-| Sidebar show | width; 83% on the first frame | ~200 ms tail | same spring | instant (the dock opens at once) |
+| Sidebar show | width; 83% on the first frame | ~200 ms tail | same spring | the dock opens at once and its content fades in over `FADE_FAST`, ease-out quad (`center_skin::fade_in`, #238); none with Reduce Motion or on the window's first frame |
 | Split pane | spring + ~100 ms fade, new pane scales up from ~0.88 | ~250 ms | same spring | new pane fades 100 ms and its frame shrinks from 0.88 on `spring_ease` (`terminal_split.rs::appear`); the old pane takes its new size at once |
 | Zoom / close pane | rect morph; closing pane shrinks + fades, sibling grows | 150–250 ms | same spring | deferred: SkyeLab has no per-pane zoom, and a close would need the closed pane's last bounds to draw a fading copy |
 | Tab new / switch / close, settings page, hover, focus | none | 0 | — | already instant |
@@ -167,3 +167,7 @@ things that switch, get selected or go away change at once.
 - **Work started before a state's first draw must survive the config that draw brings**: the markdown block parser
   arrives on the first draw and re-parses the same text; that `replace` cleared the fades the text had just started.
   A re-parse of the same source keeps them (lesson: a state that gets config on its first draw redoes its work).
+- A fade around content that lives on (a dock's panels) is a plain div with no id, added only while it runs, with its
+  opacity computed from `motion::Appeared` and a `request_animation_frame` per frame. `with_animation` needs an
+  element id, and an id that comes and goes changes every child's element id, which resets their scroll and element
+  state when the fade starts and again when it ends (#238).

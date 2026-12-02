@@ -93,7 +93,7 @@ See [gpui/windows.md](gpui/windows.md).
 
 ## Keyboard and focus
 
-See [gpui/keyboard.md](gpui/keyboard.md).
+See [gpui/keyboard.md](gpui/keyboard.md) and [gpui/focus-ring.md](gpui/focus-ring.md).
 
 ## Animation
 

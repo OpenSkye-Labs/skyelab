@@ -60,6 +60,12 @@ Part of [fitting.md](fitting.md); the same rules apply.
 - **Where every pixel of a meta line is spoken for, show the part that differs, not a cut of the whole** (#104): the
   sidebar row's account keeps its room (#69), so `feature/alpha-one` shows `alpha-one`, cut at its start; the hover
   card and accessible name keep the whole branch.
+- **A tooltip is at least as wide as its longest word** (#238): GPUI's line breaker (ICU) breaks after `/` and `-`,
+  so a path or host in the 360 px tooltip wrapped inside a name (`…/orbit-pla` / `nner`). The tooltip shapes its longest
+  whitespace-free run and widens to it, capped at the window less its margins (`Tooltip::max_width`).
+- **A floor that keeps a name readable is measured from the text it keeps** (#238): the footer's branch chip had a
+  fixed 60 px floor, which held a 5-letter stub in a wide font. Its floor is now the icon, the gap and
+  `shown_text::readable_suffix` (an ellipsis and the last six letters) shaped at the chip's size.
 - **Names on one crowded line split it evenly, each capped at its own width** (#104, T3's `sidebarRowLayout`): a zero
   basis, `flex_grow(100.)` (a spacer's 1 gets only the leftovers) and `max_w(<measured width>)`, since GPUI has no
   `max-content` cap. Shrink weights can't do this: `flex_shrink(100.)` with a 40 px floor cut the project to `alph…`
