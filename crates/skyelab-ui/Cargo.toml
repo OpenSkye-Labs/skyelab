@@ -23,17 +23,24 @@ skyelab-core.workspace = true
 tracing.workspace = true
 sys-locale.workspace = true
 skyelab-ax-sys.workspace = true
+image.workspace = true
+gif.workspace = true
+image-webp.workspace = true
+base64 = { workspace = true, optional = true }
 
 [features]
 # The kit's test-only behavior (no host Reduce Motion read, a11y runs always built, render counts per test thread),
 # for other crates' tests: skyelab-app turns it on in its dev-dependencies. Never on in a normal build.
-test-support = ["gpui/test-support"]
+test-support = ["gpui/test-support", "dep:base64"]
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-image.workspace = true
+base64.workspace = true
+dhat.workspace = true
+# Its own test-support (the bomb builders) for tests/image_bombs.rs.
+skyelab-ui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 

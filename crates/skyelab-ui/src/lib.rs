@@ -95,6 +95,9 @@ mod text_wrap;
 pub mod theme;
 pub mod theme_load;
 pub use highlight_theme::HighlightTheme;
+#[cfg(any(test, feature = "test-support"))]
+pub mod image_bombs;
+pub mod image_limits;
 pub mod markdown;
 mod observe;
 pub use observe::{ObservedElement, TestSupportExt};
