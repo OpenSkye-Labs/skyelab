@@ -160,7 +160,7 @@ pub use toggle::{Checkbox, Switch};
 pub use tooltip::Tooltip;
 pub use tree_item::tree_item;
 pub use window_controls::{WindowControls, drag_area, no_drag};
-pub use window_root::window_root;
+pub use window_root::{focus_is_live, tab_key, window_root};
 
 use gpui::{Hsla, Pixels, Rems, px, rems};
 pub use theme::{ActiveTheme, Theme};

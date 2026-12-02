@@ -22,7 +22,8 @@ impl Workspace {
         });
     }
 
-    /// Esc on a right-panel tab that has no Esc of its own (Open a surface): hide the panel, keys back to the window.
+    /// Esc on a right-panel tab that has no Esc of its own (Open a surface): hide the panel, keys to the thread's
+    /// prompt (#226).
     pub(super) fn hide_right(
         &mut self,
         _: &HideRightPanel,
@@ -38,7 +39,7 @@ impl Workspace {
             let floating = dock.is_overlay();
             self.toggle(DockPlacement::Right, window, cx);
             if !floating {
-                self.focus.focus(window, cx);
+                self.rehome_focus(window, cx);
             }
         }
     }

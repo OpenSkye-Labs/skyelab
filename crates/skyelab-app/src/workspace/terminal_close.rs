@@ -208,13 +208,13 @@ impl Workspace {
                 .update(cx, |dock, cx| dock.remove_panel(panel.clone(), window, cx));
         }
         self.terminals.retain(|p| p != panel);
-        // Focus goes to the next shown tab's pane, else back to the page.
+        // Focus goes to the next shown tab's pane, else to the thread's prompt.
         match self.terminals.iter().find(|p| p.read(cx).docked) {
             Some(next) => {
                 let focus = gpui::Focusable::focus_handle(next.read(cx), cx);
                 focus.focus(window, cx);
             }
-            None => self.focus.focus(window, cx),
+            None => self.rehome_focus(window, cx),
         }
         self.schedule_layout_save(window, cx);
         cx.notify();

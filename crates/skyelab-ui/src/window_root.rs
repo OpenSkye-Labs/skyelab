@@ -97,31 +97,47 @@ pub fn window_root(
     forward_hit_tests(window, cx);
     let handle = window.window_handle();
     // With nothing focused GPUI dispatches a key from the window's root node, above our key context, so the
-    // bindings match nothing there: run a Tab no binding took, in this window, from here.
+    // bindings match nothing there: run a Tab no binding took, in this window, from here. A focus on a handle that
+    // is no longer drawn dispatches from there too, so it counts as none and the walk starts at the top (#225).
     let unfocused_tab = cx.observe_keystrokes(move |_, event, window, cx| {
-        if event.action.is_some()
-            || window.window_handle() != handle
-            || window.focused(cx).is_some()
-        {
+        if event.action.is_some() || window.window_handle() != handle || focus_is_live(window, cx) {
             return;
         }
-        let bound_to = |action: &dyn Action, cx: &App| {
-            cx.key_bindings()
-                .borrow()
-                .bindings_for_action(action)
-                .any(|b| b.match_keystrokes(std::slice::from_ref(&event.keystroke)) == Some(false))
+        let back = match tab_key(&event.keystroke, cx) {
+            Some(back) => back,
+            None => return,
         };
-        if bound_to(&Tab, cx) {
-            focus_trap::advance_dir(window, cx, false);
-        } else if bound_to(&TabPrev, cx) {
-            focus_trap::advance_dir(window, cx, true);
-        }
+        window.blur(cx);
+        focus_trap::advance_dir(window, cx, back);
     });
     WindowRoot {
         content,
         dialogs: cx.new(|_| DialogLayer::new()),
         selection: selection::new_state(window, cx),
         _unfocused_tab: unfocused_tab,
+    }
+}
+
+/// Whether the focused element was drawn in the last frame. A handle that wasn't takes keys from the window's root,
+/// above every key context, so none of the window's bindings match (#225).
+pub fn focus_is_live(window: &Window, cx: &App) -> bool {
+    window.focused(cx).is_some_and(|f| f.is_rendered(window))
+}
+
+/// `Some(back)` when `keystroke` is bound to Tab (`false`) or Shift-Tab (`true`).
+pub fn tab_key(keystroke: &gpui::Keystroke, cx: &App) -> Option<bool> {
+    let bound_to = |action: &dyn Action| {
+        cx.key_bindings()
+            .borrow()
+            .bindings_for_action(action)
+            .any(|b| b.match_keystrokes(std::slice::from_ref(keystroke)) == Some(false))
+    };
+    if bound_to(&Tab) {
+        Some(false)
+    } else if bound_to(&TabPrev) {
+        Some(true)
+    } else {
+        None
     }
 }
 

@@ -230,12 +230,12 @@ impl Workspace {
         }
     }
 
-    /// Closes the card. Focus inside it (the pull request field) goes back to the workspace, or the window's keys
+    /// Closes the card. Focus inside it (the pull request field) goes to the thread's prompt, or the window's keys
     /// would reach nothing until a click.
     pub(super) fn close_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use gpui::Focusable as _;
         if self.details.focus_handle(cx).contains_focused(window, cx) {
-            self.focus.focus(window, cx);
+            self.rehome_focus(window, cx);
         }
         self.set_details_open(false, cx);
     }

@@ -110,7 +110,7 @@ impl Workspace {
         if inside || window.focused(cx).is_none() {
             match back {
                 Some(f) => f.focus(window, cx),
-                None => self.focus.focus(window, cx),
+                None => self.rehome_focus(window, cx),
             }
         }
         cx.notify();

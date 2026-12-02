@@ -2,6 +2,11 @@
 //! buttons, a closed panel's tab) and nothing has the focus, it lands by one rule. In the thread that held it: its
 //! waiting card's Deny, else its prompt. Else the floating tools panel's shown control, then the shown thread's
 //! prompt, then the window. A focus that moved somewhere (a terminal, a browser) is never taken.
+//!
+//! The keys never go dead (#225). GPUI fires focus-lost only when a frame with a focus path is followed by one
+//! without; a handle focused while not drawn (here, or anywhere) leaves no path and no further focus-lost, and every
+//! key then starts above the workspace's key context. So a key pressed while the focus isn't drawn lands it first and
+//! runs again from there, and a landing checks on the next frame that its target was drawn.
 
 use super::Workspace;
 use crate::ui::dock::DockPlacement;
@@ -36,10 +41,56 @@ impl Workspace {
             });
             return;
         }
-        let to_card = owner.is_some();
-        match owner.or_else(|| self.current_thread()) {
-            Some(view) => view.update(cx, |v, cx| v.land(to_card, window, cx)),
+        match owner {
+            Some(view) => view.update(cx, |v, cx| v.land(true, window, cx)),
+            None => self.rehome_focus(window, cx),
+        }
+        let ws = cx.weak_entity();
+        window.on_next_frame(move |window, cx| {
+            if !crate::ui::focus_is_live(window, cx) && window.focused(cx).is_some() {
+                let _ = ws.update(cx, |ws, cx| ws.rehome_focus(window, cx));
+            }
+        });
+    }
+
+    /// Where the keys go when the region holding them hides (the tools panel or sheet, Settings, the details card,
+    /// a terminal's last tab): the shown thread's prompt, else the page's own focus.
+    pub(in crate::workspace) fn rehome_focus(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.current_thread() {
+            Some(view) => view.update(cx, |v, cx| v.land(false, window, cx)),
             None => self.focus.focus(window, cx),
         }
+    }
+
+    /// Before a key dispatches: a focus that isn't drawn would send it from the window's root, where no workspace
+    /// binding (⌘K, F6, ⌘B) matches. Land the focus and run the key again from there. Tab and Shift-Tab are the
+    /// window root's: they start the walk at the top.
+    pub(in crate::workspace) fn revive_keys(
+        &mut self,
+        key: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let modifier = matches!(
+            key.key.as_str(),
+            "shift" | "control" | "alt" | "platform" | "function"
+        );
+        if modifier || crate::ui::focus_is_live(window, cx) || crate::ui::tab_key(key, cx).is_some()
+        {
+            return;
+        }
+        self.land_focus(window, cx);
+        if !crate::ui::focus_is_live(window, cx) {
+            return; // a dialog, or a window in the background: the key goes on as it was
+        }
+        cx.stop_propagation();
+        let key = key.clone();
+        window.defer(cx, move |window, cx| {
+            window.dispatch_keystroke(key, cx);
+        });
     }
 }

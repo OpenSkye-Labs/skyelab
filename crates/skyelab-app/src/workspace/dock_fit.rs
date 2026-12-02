@@ -139,10 +139,7 @@ impl Workspace {
             match back {
                 Some(f) => f.focus(window, cx),
                 // Keys that were in the panel when it began to float land on the thread's composer (#222).
-                None if closed => match self.current_thread() {
-                    Some(v) => v.update(cx, |v, cx| v.land(false, window, cx)),
-                    None => self.focus.focus(window, cx),
-                },
+                None if closed => self.rehome_focus(window, cx),
                 None => {}
             }
         }
