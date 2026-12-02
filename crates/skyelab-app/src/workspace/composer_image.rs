@@ -28,9 +28,9 @@ pub(super) fn sendable(name: &str, data: Vec<u8>) -> Result<Attachment, String> 
             }
             // A JPEG over the cap that can't be decoded here: Attachment::new says it's too big.
             Err(_) if as_is => {}
-            Err(e) => {
+            Err(_) => {
                 return Err(format!(
-                    "{name} is an image SkyeLab can't read ({e}); copy it as a PNG or JPEG"
+                    "{name} is an image SkyeLab can't read; copy it as a PNG or JPEG"
                 ));
             }
         }

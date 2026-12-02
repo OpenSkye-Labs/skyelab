@@ -88,6 +88,12 @@ fn an_oversized_image_shrinks_under_the_cap() {
     assert!(png.len() > MAX_ATTACHMENT_BYTES);
     let a = sendable("big.png", png).expect("shrunk to fit");
     assert!(a.data.len() <= MAX_ATTACHMENT_BYTES);
+    // A broken TIFF says it is an image that can't be read, not that it isn't one.
+    let e = sendable("x.tiff", b"II*\0not a tiff".to_vec()).expect_err("unreadable");
+    assert_eq!(
+        e,
+        "x.tiff is an image SkyeLab can't read; copy it as a PNG or JPEG"
+    );
     // One the agent reads as it is stays byte for byte.
     let small = noise(8, 8, image::ImageFormat::Png);
     assert_eq!(sendable("s.png", small.clone()).expect("png").data, small);
