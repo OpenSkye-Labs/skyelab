@@ -1,5 +1,5 @@
 //! Acceptance (#69): at the default 1200×800 window with the sidebar and the tools panel open, the account stays
-//! identifiable (the header's and the status bar's chips draw its name in full; the breadcrumb gives way first),
+//! identifiable (the composer's chip, the window's only one, draws its name in full; the breadcrumb gives way first),
 //! and the chat keeps the width its composer needs for its full control row.
 
 use super::script_form_fit::by_id;
@@ -9,11 +9,6 @@ use crate::ui::dock::DockPlacement;
 use crate::ui::test_support::snapshots;
 use crate::workspace::layout::ToggleRightPanel;
 use gpui::{px, size};
-
-/// The chip's own room around its label: the 6 px dot, then its gap and its padding each side (each 0.375 rem).
-fn chip_chrome(cx: &mut VisualTestContext) -> gpui::Pixels {
-    cx.update(|window, _| px(6.) + window.rem_size() * 1.125)
-}
 
 fn natural(text: &str, cx: &mut VisualTestContext) -> gpui::Pixels {
     let text = text.to_owned();
@@ -71,24 +66,25 @@ fn the_account_chip_keeps_its_name_at_the_default_window(cx: &mut TestAppContext
         "SIDEBAR_CLOSED: the sidebar gave way instead of the tools panel"
     );
 
-    // The chip's label keeps its natural width up to 160 px.
-    let want = natural("Claude long-account-name", cx).min(px(160.)) + chip_chrome(cx);
-    let header = by_id(cx, "thread-header-account").expect("header chip");
-    assert!(
-        header.size.width + px(1.) >= want,
-        "HEADER_CHIP_CUT: {:?} wide, the label needs {want:?}",
-        header.size.width
-    );
-    let status = cx
+    // The composer's chip draws the whole name: it is the only place the window shows the account.
+    let chip = cx
         .update(|window, _| snapshots(window))
         .into_iter()
         .find(|s| s.label() == Some("Account: Claude long-account-name") && s.visible())
         .map(|s| s.bounds())
-        .expect("status bar account button");
-    assert!(
-        status.size.width + px(1.) >= want,
-        "STATUS_CHIP_CUT: {:?} wide, needs {want:?}",
-        status.size.width
+        .expect("the composer's account chip");
+    crate::ui::shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let names: Vec<_> = crate::ui::shown_text::shown_at("account-name:Claude long-account-name")
+        .into_iter()
+        .filter(|(_, at)| chip.contains(&at.center()))
+        .map(|(t, _)| t)
+        .collect();
+    assert_eq!(
+        names,
+        vec!["Claude long-account-name".to_string()],
+        "COMPOSER_CHIP_CUT: the chip at {chip:?}"
     );
     let title = by_id(cx, "thread-header-title").expect("title");
     assert!(

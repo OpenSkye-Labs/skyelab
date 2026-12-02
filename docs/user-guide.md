@@ -79,7 +79,7 @@ the thread list.
 
 The center shows one page at a time: a thread, a new thread, Settings, or nothing open yet. Clicking a thread in the
 sidebar (or picking it in the palette) switches the page; there are no center tabs. The window follows the thread's
-project: the status bar, terminals and Open in editor use its folder and account. A thread you switch away from keeps
+project: the status bar, terminals and Open in editor use its folder. A thread you switch away from keeps
 running, and its row keeps its state. A thread opens at its latest message, or where you left it scrolled up, also
 after a restart. An agent that has sat idle for 10 minutes is ended to free its memory (not
 while it has a background command, a subagent or a question open); your next message resumes its session, as after
@@ -107,8 +107,8 @@ side chats, where this thread came from (Lineage) and the agents it delegated (S
 stays open while you work, beside the conversation; press the button again or <kbd>Esc</kbd> to close it. With too
 little room it floats over the chat ([details](user-guide-thread-details.md)).
 
-The header's account chip and the status bar's never shrink: on a narrow window the thread's title and folder give way
-first. Opening a tool panel leaves the chat at least 608 points (its composer keeps its full row): the panel narrows
+The composer's account chip is the only one, and it always shows the account's name: on a narrow window other items
+give way first. Opening a tool panel leaves the chat at least 608 points (its composer keeps its full row): the panel narrows
 first, down to 280, then the sidebar hides. Notices sit at the chat's top right, never over the tool panel or the
 thread details card; one with a button (**Undo**, **Restart**) stays 10 seconds of the window being in front, others 5.
 

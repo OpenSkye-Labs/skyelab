@@ -74,7 +74,7 @@ fn a_long_remote_status_shows_its_short_word_inside_the_status_bar(cx: &mut Test
         bar,
         "Sharing failed",
     );
-    for other in ["Devices", "Account: Acme Team"] {
+    for other in ["Terminal", "Devices"] {
         let b = bounds_of(&nodes, other);
         assert!(
             b.left() >= bar.left() && b.right() <= bar.right() + px(0.5) && b.size.width > px(0.),

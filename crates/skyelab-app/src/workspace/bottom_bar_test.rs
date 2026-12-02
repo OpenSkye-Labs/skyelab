@@ -155,13 +155,13 @@ fn tab_walks_the_bar_in_order(cx: &mut TestAppContext) {
     );
     super::focus_rig::press_until(cx, "tab", |n| n == folder);
     let mut walked = vec![folder.clone()];
-    for _ in 0..3 {
+    for _ in 0..2 {
         super::focus_rig::press(cx, "tab");
         walked.push(super::focus_rig::named(cx));
     }
     assert_eq!(
         walked,
-        [folder.as_str(), "Terminal", "Devices", "Account: Acme Team"],
+        [folder.as_str(), "Terminal", "Devices"],
         "Tab walks the status bar out of order"
     );
 }
@@ -206,4 +206,67 @@ fn the_folder_button_opens_its_folder_with_no_project_selected(cx: &mut TestAppC
     super::threads_test::wait_until(cx, "the bar's folder to open in the editor", |_| marker.exists());
     let opened = std::fs::read_to_string(&marker).expect("marker");
     assert_eq!(std::path::PathBuf::from(opened.trim()), folder, "it opened another folder");
+}
+
+fn account_nodes(cx: &mut VisualTestContext) -> Vec<ElementSnapshot> {
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|window, _| snapshots(window))
+        .into_iter()
+        .filter(|s| s.visible() && !s.hidden())
+        .filter(|s| s.label().is_some_and(|l| l.starts_with("Account: ")))
+        .collect()
+}
+
+#[gpui::test]
+fn the_account_shows_once_in_the_composer(cx: &mut TestAppContext) {
+    use super::threads_test::{fixture, open_workspace, project_thread, setup, type_and_send, wait_done};
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    let draft = account_nodes(cx);
+    assert_eq!(
+        draft.iter().map(|s| s.label()).collect::<Vec<_>>(),
+        [Some("Account: Acme Team")],
+        "a draft names its account once, in its composer"
+    );
+    type_and_send(&thread, cx);
+    wait_done(&thread, cx);
+    let shown = account_nodes(cx);
+    assert_eq!(shown.len(), 1, "the account is named more than once: {:?}", shown.iter().map(|s| s.bounds()).collect::<Vec<_>>());
+    let footer = cx.debug_bounds("composer-footer").expect("the composer's footer");
+    assert!(
+        footer.contains(&shown[0].bounds().center()),
+        "the one account chip {:?} isn't the composer's {footer:?}",
+        shown[0].bounds()
+    );
+    assert!(cx.debug_bounds("thread-header-account").is_none(), "the header still draws an account");
+    assert!(by_id("status-account", cx).is_none(), "the status bar still draws an account");
+}
+
+#[gpui::test]
+fn a_thread_on_another_account_than_its_folder_shows_its_own(cx: &mut TestAppContext) {
+    use super::threads_test::{fixture, open_workspace, project_thread, setup, type_and_send, wait_done};
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    type_and_send(&thread, cx);
+    wait_done(&thread, cx);
+    // The folder stays bound to Acme Team; the thread ran under another account (bound before a rebind).
+    thread.update(cx, |v, cx| {
+        let mut other = v.config.accounts[0].clone();
+        other.id = "home".into();
+        other.label = "Home Team".into();
+        v.config.accounts.push(other);
+        v.thread.as_mut().expect("the sent thread").account_id = "home".into();
+        cx.notify();
+    });
+    let shown = account_nodes(cx);
+    assert_eq!(
+        shown.iter().map(|s| s.label()).collect::<Vec<_>>(),
+        [Some("Account: Home Team")],
+        "the composer must name the thread's own account, not the folder's"
+    );
 }

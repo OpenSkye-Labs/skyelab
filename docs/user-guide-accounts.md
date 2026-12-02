@@ -141,8 +141,11 @@ then goes.
 A bound folder that isn't a project yet shows under **Add project** → **Recent**, and adding it skips the account
 question.
 
-The status bar shows the account and folder of the thread or draft on screen (the account it runs on), or of the
-selected project when no thread is shown, or **No account** in the warning color. If you send a prompt in an unbound
+Each composer (a thread, a side chat, a new thread's draft, a delegated child) shows the account it runs on in its
+footer, or **No account** in the warning color; a thread that started on another account than the folder's binding
+shows its own. That chip is the only place the window names the account: the header and the status bar don't, and it
+never shrinks to a dot or a few letters. The status bar shows the folder. The Changes panel's ✨ buttons name the
+account in their tooltip. To manage accounts, open Settings → Accounts (<kbd>⌘,</kbd>). If you send a prompt in an unbound
 folder, the thread asks you to bind it first and offers a **Bind this folder to an account** button.
 
 An agent keeps the account it started with. If you rebind (or unbind) the folder while a thread's agent is still

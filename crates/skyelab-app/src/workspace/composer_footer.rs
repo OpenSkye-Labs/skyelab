@@ -177,7 +177,6 @@ impl ThreadView {
         let badge = self.account_badge();
         let account_w = measure(badge.clone(), whole, &family, window, cx).min(ACCOUNT_MAX);
         let account_min = measure(badge.readable(), whole, &family, window, cx).min(account_w);
-        let dot = measure(badge.dot_only(true), whole, &family, window, cx);
         let machine_w = self.composer.footer.machine.clone().map(|m| {
             let chip = machine_chip(
                 m.clone(),
@@ -206,7 +205,6 @@ impl ThreadView {
         let labels = room.labels(super::composer_footer_fit::Widths {
             account: account_w,
             account_min,
-            dot,
             end_min,
             end_max,
             machine: machine_w,
@@ -289,10 +287,10 @@ impl ThreadView {
             }))
             .children(footer.machine.as_ref().map(|_| divider(0)))
             // The account gives way last, its name capped here, as an inline badge doesn't cap it (fitting.md).
-            // Where its name can't keep a few letters, its dot alone: a stub ("● …") names nothing (#184).
+            // It is the window's only account chip (#69): never a dot alone or a stub ("● …"), whatever the width.
             .child(
                 tag(1, {
-                    let badge = self.account_badge().dot_only(!labels.account);
+                    let badge = self.account_badge();
                     let tip = badge.name();
                     div()
                         .id("provider-badge")
@@ -310,15 +308,11 @@ impl ThreadView {
                         .into_any_element()
                 })
                 .map(|slot| {
-                    let (floor, cap) = match labels.account {
-                        true => (account_min, account_w),
-                        false => (dot, dot),
-                    };
-                    slot.flex_basis(floor)
+                    slot.flex_basis(account_min)
                         .flex_grow(ACCOUNT_GROW)
                         .flex_shrink_0()
-                        .min_w(floor)
-                        .max_w(cap)
+                        .min_w(account_min)
+                        .max_w(account_w)
                 }),
             )
             .child(divider(1))

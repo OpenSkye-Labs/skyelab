@@ -19,41 +19,13 @@ impl Workspace {
             super::center::Page::Thread(view) => view.upgrade(),
             _ => None,
         };
-        let (badge, folder) = match shown {
-            Some(view) => {
-                let v = view.read(cx);
-                (v.account_badge(), v.cwd.clone())
-            }
-            None => (
-                match (&self.account_id, &self.account) {
-                    (Some(id), Some(label)) => ui::AccountBadge::new(id.clone(), label.clone()),
-                    _ => ui::AccountBadge::unbound(),
-                },
-                self.folder.clone(),
-            ),
+        let folder = match shown {
+            Some(view) => view.read(cx).cwd.clone(),
+            None => self.folder.clone(),
         };
-        let account_a11y = format!(
-            "Account: {}",
-            badge.label().map_or("No account", |l| l.as_ref())
-        );
         let folder_dir = folder.clone();
         let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
         let theme = cx.theme();
-        // The chip cuts a long account name, so the tooltip carries it whole.
-        let account = Button::new("status-account")
-            .ghost()
-            .xsmall()
-            .tooltip(format!("{account_a11y}. Accounts and folder bindings"))
-            .accessibility_label(account_a11y)
-            .accessibility_description("Opens accounts and folder bindings")
-            .accessibility_id("status-account")
-            .child(badge.chip())
-            .on_click(|_, window, cx| {
-                let accounts = super::OpenSettingsSection {
-                    section: crate::settings::Section::Accounts,
-                };
-                crate::workspace::dispatch(Box::new(accounts), window, cx)
-            });
         let remote = self.is_remote();
         let devices_shown = self.devices_shown(cx);
         let terminal_shown = self
@@ -190,9 +162,7 @@ impl Workspace {
                             .child(terminal)
                             .child(devices)
                             .child(divider())
-                            .children(self.render_remote_status(cx))
-                            // The account never gives way (#69).
-                            .when(!remote, |el| el.child(div().flex_shrink_0().child(account))),
+                            .children(self.render_remote_status(cx)),
                     ),
             )
             .children(self.settings_open.then(|| self.rail_scrim(cx)))

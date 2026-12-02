@@ -1,5 +1,6 @@
-//! Acceptance (#29): the status bar names the account the visible draft runs on, even after another project is
-//! added or the sidebar is narrowed to one; with no thread shown it follows the selected project.
+//! Acceptance (#29): the window names the account the visible draft runs on (its composer's chip, the only one since
+//! the bottom bars redesign), and the status bar its folder, even after another project is added or the sidebar is
+//! narrowed to one; with no thread shown the status bar follows the selected project.
 
 use super::add_project_rig::rig;
 use super::threads_test::wait_until;
@@ -8,7 +9,7 @@ use gpui::{TestAppContext, VisualTestContext};
 use crate::ui::test_support::snapshots;
 use skyelab_core::Binding;
 
-/// The accessible name of the status bar element `id` (`status-account`, `status-path`), as drawn this frame.
+/// The accessible name of the element `id` (`provider-badge`, `status-path`), as drawn this frame.
 fn drawn(id: &str, cx: &mut VisualTestContext) -> String {
     cx.run_until_parked();
     cx.update(|window, _| snapshots(window))
@@ -18,8 +19,8 @@ fn drawn(id: &str, cx: &mut VisualTestContext) -> String {
         .unwrap_or_else(|| panic!("the status bar's {id} is drawn"))
 }
 
-fn status_account(cx: &mut VisualTestContext) -> String {
-    drawn("status-account", cx)
+fn shown_account(cx: &mut VisualTestContext) -> String {
+    drawn("provider-badge", cx)
 }
 
 /// `~` is the real home, not the rig's.
@@ -45,7 +46,7 @@ fn the_status_bar_follows_the_open_draft_not_the_added_project(cx: &mut TestAppC
     let a = project_id(&rig.ws, &api, cx);
     cx.dispatch_action(NewThreadIn { id: a });
     cx.run_until_parked();
-    assert_eq!(status_account(cx), "Account: HOME", "precondition: A's draft");
+    assert_eq!(shown_account(cx), "Account: HOME", "precondition: A's draft");
     assert_eq!(drawn("status-path", cx), folder_item_name(&api));
 
     // Add project B (bound to WORK) while A's draft stays on screen.
@@ -56,9 +57,9 @@ fn the_status_bar_follows_the_open_draft_not_the_added_project(cx: &mut TestAppC
             .read_with(cx, |ws, _| ws.project.as_ref().is_some_and(|p| p.path == bound))
     });
     assert_eq!(
-        status_account(cx),
+        shown_account(cx),
         "Account: HOME",
-        "the bar must name the draft's account, not the added project's"
+        "the window must name the draft's account, not the added project's"
     );
     assert_eq!(drawn("status-path", cx), folder_item_name(&api), "and the draft's folder");
 
@@ -66,7 +67,7 @@ fn the_status_bar_follows_the_open_draft_not_the_added_project(cx: &mut TestAppC
     let b = project_id(&rig.ws, &bound, cx);
     cx.dispatch_action(ToggleProjectScope { id: b });
     cx.run_until_parked();
-    assert_eq!(status_account(cx), "Account: HOME");
+    assert_eq!(shown_account(cx), "Account: HOME");
     assert_eq!(drawn("status-path", cx), folder_item_name(&api));
 }
 
@@ -76,6 +77,5 @@ fn with_no_thread_shown_the_status_bar_follows_the_selected_project(cx: &mut Tes
     let bound = rig.home.join("bound");
     rig.ws.update(cx, |ws, cx| ws.add_project(bound.clone(), cx));
     rig.wait_project(&bound, cx);
-    assert_eq!(status_account(cx), "Account: WORK");
     assert_eq!(drawn("status-path", cx), folder_item_name(&bound));
 }

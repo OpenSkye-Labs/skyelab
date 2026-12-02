@@ -1,11 +1,11 @@
-//! Acceptance (#159): the status bar's account chip opens Settings on Accounts, whatever page was open last;
-//! Cmd-, (OpenSettings) still reopens the last page.
+//! Acceptance (#159): a link to Accounts (a failed turn's, a binding prompt's) opens Settings on Accounts, whatever
+//! page was open last; Cmd-, (OpenSettings) still reopens the last page. The status bar's account chip that #159
+//! reported is gone (bottom bars redesign); the links send the same action.
 
-use super::git_menu_signin_test::node_id;
 use super::threads_test::{fixture, open_workspace, setup};
 use super::*;
 use crate::settings::Section;
-use gpui::{Modifiers, TestAppContext, VisualTestContext};
+use gpui::{TestAppContext, VisualTestContext};
 
 fn open_section(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<Section> {
     cx.run_until_parked();
@@ -26,14 +26,15 @@ fn on_diffs_then_closed(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn the_account_chip_opens_accounts(cx: &mut TestAppContext) {
+fn a_link_to_accounts_opens_accounts(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (ws, cx) = open_workspace(&f, cx);
 
     on_diffs_then_closed(&ws, cx);
-    let chip = node_id(cx, "status-account").bounds().center();
-    cx.simulate_click(chip, Modifiers::none());
+    cx.dispatch_action(OpenSettingsSection {
+        section: Section::Accounts,
+    });
     assert_eq!(open_section(&ws, cx), Some(Section::Accounts));
     ws.update_in(cx, |ws, window, cx| ws.close_settings(window, cx));
 

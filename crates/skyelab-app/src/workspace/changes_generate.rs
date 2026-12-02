@@ -109,11 +109,18 @@ impl ChangesView {
             Gen::Commit => ("generate-commit", "Generate a commit message"),
             Gen::Pr => ("generate-pr", "Generate the PR title and description"),
         };
+        // This panel has no account chip of its own: say whose agent writes it (the composer beside shows it too).
+        let account = self.thread.as_ref().and_then(|t| t.upgrade());
+        let tip = match account {
+            Some(t) => format!("{tip} with {}", t.read(cx).account_badge().name()),
+            None => tip.to_string(),
+        };
         Some(
             Button::new(id)
                 .ghost()
                 .xsmall()
                 .icon(Icon::new(SkyeIcon::Sparkles))
+                .accessibility_label(tip.clone())
                 .tooltip(tip)
                 .loading(self.generating == Some(what))
                 .disabled(self.busy || self.generating.is_some())

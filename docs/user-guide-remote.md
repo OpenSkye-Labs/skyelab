@@ -34,7 +34,7 @@ certificate's expiry date, or why it failed. The bar keeps the address out of si
 Only your own devices can connect: same Tailscale user, not tagged, and not this machine. Each one must also be
 allowed here once:
 
-- The first time a device connects, the status bar reads **<device> (<you>) wants to connect**, and Settings → Sharing & access
+- The first time a device connects, the status bar reads **Device waiting** (hover for **<device> (<you>) wants to connect**), and Settings → Sharing & access
   lists it under **Waiting for approval** with a code of four groups of four characters. The device shows the same code. Click
   **Allow** only if the codes match; any program on one of your devices can ask, and a different code means it isn't
   the app you just opened. **Deny** turns it down until sharing restarts here.

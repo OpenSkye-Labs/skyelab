@@ -1,6 +1,6 @@
 //! Acceptance (bottom bars redesign): the status bar's sharing item is one short word, with the host, port and
-//! certificate kept for its tooltip and name; at 900 and 1100 pt with long names every item fits, none is cut to a
-//! stub and the account keeps its whole name (#69, #163, #184); each item is a button with a name and a tooltip.
+//! certificate kept for its tooltip and name; at 900 and 1100 pt with long names every item fits and none is cut to a
+//! stub (#163, #184); each item is a button with a name and a tooltip. The bar has no account: the composer shows it.
 //! The Tab walk is `workspace::bottom_bar_test` (it needs the app's root window).
 
 use super::calls::{Fixture, sharing_workspace, sharing_workspace_named};
@@ -97,7 +97,6 @@ fn the_bar_fits_at_900_and_1100_with_long_names(cx: &mut TestAppContext) {
             "status-terminal",
             "status-devices",
             "status-remote",
-            "status-account",
         ] {
             let b = by_id(&snaps, id).bounds();
             assert!(
@@ -115,16 +114,11 @@ fn the_bar_fits_at_900_and_1100_with_long_names(cx: &mut TestAppContext) {
                 "{width}: {id} is cut to a stub: {text:?}"
             );
         }
-        let chip = by_id(&snaps, "status-account").bounds();
-        let names: Vec<_> = crate::ui::shown_text::shown_at(&format!("account-name:{ACCOUNT}"))
-            .into_iter()
-            .filter(|(_, at)| chip.contains(&at.center()))
-            .map(|(t, _)| t)
-            .collect();
-        assert_eq!(
-            names,
-            vec![ACCOUNT.to_string()],
-            "{width}: the account gave way (#69)"
+        assert!(
+            snaps
+                .iter()
+                .all(|s| s.path().last() != Some(&gpui::ElementId::Name("status-account".into()))),
+            "{width}: the status bar still draws an account chip"
         );
     }
 }
@@ -149,10 +143,6 @@ fn every_bar_item_is_a_named_button_with_a_tooltip(cx: &mut TestAppContext) {
         (
             format!("Remote: {full}"),
             format!("Remote: {full}. Opens Sharing & access."),
-        ),
-        (
-            format!("Account: {}", "Acme Team"),
-            "Account: Acme Team. Accounts and folder bindings".into(),
         ),
     ];
     for (name, tip) in &want {

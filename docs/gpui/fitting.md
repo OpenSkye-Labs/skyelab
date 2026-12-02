@@ -119,9 +119,11 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 
 ## The account chip gives way last (#69)
 
-- **The account is the one thing a narrow header must still say.** The thread header's and the status bar's account
-  chips sit in `flex_shrink_0` wrappers, and the chip caps its name at 160 px (`AccountBadge`), so the wrapper's width
-  is bounded; the provider word is left out when the name already says it (`Provider::named_in`). The chip itself
+- **The account is the one thing a narrow composer must still say.** Since the bottom bars redesign the composer
+  footer's chip is the window's only one (the header's and the status bar's are gone), so it never drops to its dot:
+  `composer_footer_fit::choose` always leaves it its readable name (`MIN_SHOWN` letters) and takes the room from the
+  machine and checkout labels first. It caps its name at 160 px (`AccountBadge`); the provider word is left out when
+  the name already says it (`Provider::named_in`). The chip itself
   stays shrinkable: making it `flex_shrink_0` in the kit pushed the narrow Changes panel's "Pushes and opens PRs as"
   chip past the window (`account_chip_fit_test`). The breadcrumb's floor (#33) still keeps 40 px of title; the title
   and the folder truncate before the chip.
