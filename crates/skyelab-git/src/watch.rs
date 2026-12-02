@@ -25,6 +25,9 @@ use scan::{tracked_ignored, walk};
 mod burst;
 use burst::Burst;
 pub use burst::{MAX_WAIT, QUIET};
+#[path = "watch_wait.rs"]
+mod wait;
+use wait::wait_for_repo;
 
 /// Folders watched one by one past which a folder falls back to its top level plus git state.
 pub const DIR_CAP: usize = 8192;
@@ -115,8 +118,8 @@ fn run(
     let mut state = match State::open(dir, mode) {
         Some(s) => s,
         None => {
-            set_ready(ready, false);
-            let Some(s) = wait_for_repo(dir, mode, config.clone(), &tx, rx) else {
+            let Some(s) = wait_for_repo(dir, mode, config.clone(), &tx, rx, ready) else {
+                set_ready(ready, false);
                 return;
             };
             s
@@ -166,61 +169,6 @@ fn run(
         }
     }
     debug::record(|| Entry::new(Kind::Watch, "folder watch stopped"));
-}
-
-/// Watches `dir`'s own entries until it is in a git repo (read again once its events go quiet, so a `git init` has
-/// finished); `None` when stopped first or `dir` can't be watched.
-// shortcut: a repo made in a parent folder (`git init ..`) isn't noticed until the views open again; watch the
-// parents too if that turns up.
-fn wait_for_repo(
-    dir: &Path,
-    mode: Mode,
-    config: Config,
-    tx: &mpsc::Sender<Msg>,
-    rx: &mpsc::Receiver<Msg>,
-) -> Option<State> {
-    let tx = tx.clone();
-    let mut watcher = RecommendedWatcher::new(
-        move |e| {
-            let _ = tx.send(Msg::Event(e));
-        },
-        config,
-    )
-    .ok()?;
-    watcher.watch(dir, RecursiveMode::NonRecursive).ok()?;
-    // The first event since the last check: after `QUIET` without one, or `MAX_WAIT` into a stream, it checks.
-    let mut first: Option<Instant> = None;
-    loop {
-        if first.is_some_and(|f| f.elapsed() >= MAX_WAIT) {
-            first = None;
-            if let Some(s) = State::open(dir, mode) {
-                return Some(s);
-            }
-        }
-        let msg = match first {
-            None => rx.recv().ok(),
-            Some(f) => {
-                let wait = QUIET.min((f + MAX_WAIT).saturating_duration_since(Instant::now()));
-                match rx.recv_timeout(wait) {
-                    Ok(m) => Some(m),
-                    Err(RecvTimeoutError::Timeout) => {
-                        first = None;
-                        if let Some(s) = State::open(dir, mode) {
-                            return Some(s);
-                        }
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => None,
-                }
-            }
-        };
-        match msg {
-            None | Some(Msg::Stop) => return None,
-            Some(Msg::Event(_)) => {
-                first.get_or_insert_with(Instant::now);
-            }
-        }
-    }
 }
 
 struct State {

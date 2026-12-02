@@ -279,6 +279,32 @@ fn a_folder_that_becomes_a_repo_is_watched_from_then_on() {
     }
 }
 
+/// `git init` makes `.git` and fills it in later: on a loaded machine the watcher's check can land in between, when
+/// `.git` holds no repo yet and every later write is inside it (#242). The pause only makes that order happen here;
+/// the watcher must not depend on it.
+#[test]
+fn a_git_dir_filled_in_after_a_check_is_still_picked_up() {
+    for mode in modes() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let dir = std::fs::canonicalize(tmp.path()).expect("canon");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let c = calls.clone();
+        let watch = FolderWatch::start(&dir, mode, move || {
+            c.fetch_add(1, Ordering::SeqCst);
+        });
+        assert!(!watch.wait_ready(Duration::from_secs(60)), "not a repo yet");
+        std::fs::create_dir(dir.join(".git")).expect("mkdir");
+        // Past QUIET: the watcher has checked the empty .git and found no repo.
+        std::thread::sleep(QUIET * 4);
+        git(&dir, &["init", "-q"]);
+        let w = Watched {
+            calls,
+            _watch: watch,
+        };
+        wait_for_call(&w, &format!("a .git filled in late in {mode:?}"));
+    }
+}
+
 #[test]
 fn a_folder_outside_git_ends_its_thread_when_dropped() {
     let tmp = tempfile::tempdir().expect("tmp");
