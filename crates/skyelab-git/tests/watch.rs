@@ -192,11 +192,13 @@ fn coalesces_a_burst() {
             began = at;
             std::thread::sleep(Duration::from_millis(10));
         }
-        let stream_caps = ((last - start).as_millis() / MAX_WAIT.as_millis()) as usize;
+        // Rounded up: events can land past the writer's own span. shortcut: a stall on the watcher's side (its thread
+        // descheduled past QUIET) isn't measured here; time the events inside `FolderWatch` if that ever splits a run.
+        let stream_caps = (last - start).as_millis().div_ceil(MAX_WAIT.as_millis()) as usize;
         wait_for_call(&w, "a burst");
         std::thread::sleep(Duration::from_secs(2));
         let calls = w.calls.load(Ordering::SeqCst);
-        let most = 1 + splits + stream_caps;
+        let most = splits + stream_caps.max(1);
         assert!(
             (1..=most).contains(&calls),
             "50 writes with {splits} gaps over QUIET in {:?} are at most {most} refreshes in {mode:?}, got {calls}",

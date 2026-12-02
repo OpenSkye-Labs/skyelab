@@ -127,7 +127,7 @@ mod burst {
         let mut fired = 0;
         for &ms in at {
             let now = t0 + MS(ms);
-            // The loop's recv_timeout ends at the due time when it comes before this event.
+            // The loop fires a due burst before it takes the next event (by its timeout, or at the top when events queue).
             while let Some(due) = b.due().filter(|d| *d <= now) {
                 fired += usize::from(b.fire(due));
             }

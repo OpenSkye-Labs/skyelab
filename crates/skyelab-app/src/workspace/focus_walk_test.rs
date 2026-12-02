@@ -111,18 +111,24 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
 /// it went. The sidebar's landing is its root, a named landmark ("Sidebar", #185), which records no kit stop.
 fn f6_round(r: &Rig, cx: &mut VisualTestContext, surface: &str, found: &mut Vec<String>) {
     for key in ["f6", "shift-f6"] {
+        let mut reached = Vec::new();
         for i in 0..6 {
             cx.simulate_keystrokes(key);
             cx.run_until_parked();
             let area = r.ws.update_in(cx, |ws, window, cx| {
                 ws.areas(window, cx).into_iter().find(|(.., inside)| *inside).map(|(a, ..)| a)
             });
+            reached.extend(area);
             if area == Some(Area::Sidebar) {
                 continue;
             }
             if let Some(p) = stop_problem(cx) {
                 found.push(format!("{surface}, {key} #{} into {area:?}: {p}", i + 1));
             }
+        }
+        // Skipping the sidebar must not let a round that never leaves it pass.
+        if !reached.contains(&Area::Composer) {
+            found.push(format!("{surface}: {key} never reached the composer: {reached:?}"));
         }
     }
 }

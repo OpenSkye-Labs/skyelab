@@ -1,7 +1,11 @@
 //! The debounce: when the folder watch calls back for a burst of events.
 
-use super::{MAX_WAIT, QUIET};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// A burst ends after this long without a relevant event.
+pub const QUIET: Duration = Duration::from_millis(300);
+/// A steady stream is reported this long after its first event.
+pub const MAX_WAIT: Duration = Duration::from_secs(2);
 
 /// The burst being collected: one callback per burst, due `QUIET` after its last event or `MAX_WAIT` after its first.
 /// Times come from the caller, so the rule is tested without a clock (#216).

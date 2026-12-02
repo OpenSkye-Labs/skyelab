@@ -120,7 +120,9 @@ impl Workspace {
         };
         match thread {
             Some((timeline, prompt, rows)) => {
-                let typing = prompt.contains_focused(window, cx);
+                // With no rows to land on, focus anywhere in the conversation counts as the composer's.
+                let typing = prompt.contains_focused(window, cx)
+                    || (!rows && timeline.contains_focused(window, cx));
                 out.push((Area::Composer, prompt, typing));
                 // An empty conversation has nothing to land on: F6 left the focus on the window (#214).
                 if rows {

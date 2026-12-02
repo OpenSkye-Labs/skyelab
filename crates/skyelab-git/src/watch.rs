@@ -24,13 +24,10 @@ use scan::{tracked_ignored, walk};
 #[path = "watch_burst.rs"]
 mod burst;
 use burst::Burst;
+pub use burst::{MAX_WAIT, QUIET};
 
 /// Folders watched one by one past which a folder falls back to its top level plus git state.
 pub const DIR_CAP: usize = 8192;
-/// A burst ends after this long without a relevant event.
-pub const QUIET: Duration = Duration::from_millis(300);
-/// A steady stream is reported this long after its first event.
-pub const MAX_WAIT: Duration = Duration::from_secs(2);
 
 /// How the OS watches a tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,17 +142,17 @@ fn run(
     on_change();
     let mut burst = Burst::default();
     loop {
+        // Also here, not only on a timeout: a queue that never empties (a build writing thousands of files) would
+        // otherwise hold the callback past `MAX_WAIT` until it drains.
+        if burst.fire(Instant::now()) {
+            state.reread_tracked(&mut watcher);
+            on_change();
+        }
         let msg = match burst.due() {
             None => rx.recv().ok(),
             Some(due) => match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
                 Ok(m) => Some(m),
-                Err(RecvTimeoutError::Timeout) => {
-                    if burst.fire(Instant::now()) {
-                        state.reread_tracked(&mut watcher);
-                        on_change();
-                    }
-                    continue;
-                }
+                Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => None,
             },
         };
