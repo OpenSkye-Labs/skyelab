@@ -223,6 +223,7 @@ impl ChangesView {
                 .xsmall()
                 .label(label)
                 .selected(self.scope == scope)
+                .toggled(self.scope == scope)
                 .on_click(cx.listener(move |this, _, _, cx| this.set_scope(scope, cx)))
         };
         let theme = cx.theme();

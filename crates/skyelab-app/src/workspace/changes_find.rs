@@ -79,6 +79,7 @@ impl ChangesView {
                 .xsmall()
                 .icon(Icon::new(icon))
                 .tooltip(tip)
+                .toggled(on)
                 .map(|b| if on { b.secondary() } else { b.ghost() })
         };
         h_flex()
@@ -103,6 +104,8 @@ impl ChangesView {
                         "Enable line wrapping"
                     },
                 )
+                // A toggle keeps one name; its on/off state says the rest.
+                .accessibility_label("Wrap lines")
                 .on_click(cx.listener(|this, _, _, cx| this.set_prefs(|p| p.wrap = !p.wrap, cx))),
             )
             // GitHub's diff can't hide whitespace: a PR tab has no such toggle.
@@ -118,6 +121,7 @@ impl ChangesView {
                             "Hide whitespace changes"
                         },
                     )
+                    .accessibility_label("Hide whitespace changes")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.set_prefs(|p| p.ignore_whitespace = !p.ignore_whitespace, cx)
                     })),
