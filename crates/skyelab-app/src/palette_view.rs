@@ -314,6 +314,19 @@ pub struct Shown {
     pub selected: Option<usize>,
 }
 
+/// Tests: the open palette's search field.
+#[cfg(all(test, unix))]
+pub fn open_field(cx: &App) -> Option<Entity<TextInput>> {
+    Some(
+        cx.try_global::<OpenPalette>()?
+            .0
+            .upgrade()?
+            .read(cx)
+            .field
+            .clone(),
+    )
+}
+
 #[cfg(all(test, unix))]
 pub fn shown(cx: &App) -> Option<Shown> {
     let p = cx.try_global::<OpenPalette>()?.0.upgrade()?;

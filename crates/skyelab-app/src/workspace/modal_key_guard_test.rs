@@ -155,8 +155,8 @@ fn focused_value(cx: &mut VisualTestContext) -> String {
 
 const PASTE: &str = if cfg!(target_os = "macos") { "cmd-v" } else { "ctrl-v" };
 
-/// The guard never takes keys meant for the modal: typing and paste in a dialog's field (the palette's search) and in
-/// Settings' search, IME composition there, and a menu's keys (above). A guard that misread its own layer's fields as
+/// The guard never takes keys meant for the modal: typing, paste and IME composition in a dialog's field (the palette's
+/// search) and in Settings' search. A guard that misread its own layer's fields as
 /// "outside" would land them and swallow the key.
 #[gpui::test]
 fn the_guard_leaves_keys_meant_for_the_modal_alone(cx: &mut TestAppContext) {
@@ -178,6 +178,14 @@ fn the_guard_leaves_keys_meant_for_the_modal_alone(cx: &mut TestAppContext) {
     let value = focused_value(cx);
     if !value.contains("abc") || !value.contains("pasted") {
         found.push(format!("palette search: typing and paste gave {value:?}"));
+    }
+    let field = cx.update(|_, cx| crate::palette::open_field(cx)).expect("precondition: the palette's field");
+    field.update_in(cx, |i, window, cx| i.replace_and_mark_text_in_range(None, "ka", None, window, cx));
+    cx.simulate_keystrokes("x");
+    cx.run_until_parked();
+    let after = field.read_with(cx, |i, _| i.value().to_string());
+    if !after.contains('x') {
+        found.push(format!("palette search: a key mid composition didn't reach the field: {after:?}"));
     }
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

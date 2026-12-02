@@ -465,7 +465,7 @@ pub use view::{Highlight, PageSpec, open, open_spec};
 pub(crate) use view::{footer, list_max_h, open_card, search_field};
 // The Add project tests' hook (unix only, as they are).
 #[cfg(all(test, unix))]
-pub use view::{Shown, shown};
+pub use view::{Shown, open_field, shown};
 
 #[cfg(test)]
 #[path = "palette_tests.rs"]
