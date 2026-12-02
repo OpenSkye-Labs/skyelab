@@ -78,10 +78,29 @@ workflow() {
   # Only the detect step and signing/package steps may hold secrets: none at job level.
   ! sed -n '/^    runs-on:/,/^    steps:/p' "$w" | grep -q 'secrets\.' || fail "secrets in job-level env"
   local gate; gate=$(sed -n '/id: signing/,/- name: Enable macOS/p' "$w" | grep -v 'secrets\.')
-  for s in $(grep -o 'secrets\.[A-Z_]*' "$w" | cut -d. -f2 | sort -u); do
-    grep -q "$s" CLAUDE.md || fail "$s not documented"
+  for s in $(grep -o 'secrets\.\(APPLE\|AZURE\)_[A-Z0-9_]*' "$w" | cut -d. -f2 | sort -u); do
+    grep -q "$s" docs/release.md || fail "$s not documented in docs/release.md"
     grep -qw "$s" <<<"$gate" || fail "$s gates no step"
   done
+  local detect; detect=$(awk '/id: signing/ {s=1} s && /run: \|/ {r=1; next} r && /^      [-#]/ {exit} r {print substr($0, 11)}' "$w")
+  local cert="APPLE_CERTIFICATE=x APPLE_CERTIFICATE_PASSWORD=x APPLE_SIGNING_IDENTITY=x"
+  local api="APPLE_API_KEY=x APPLE_API_ISSUER=x APPLE_API_KEY_P8=x" appleid="APPLE_ID=x APPLE_PASSWORD=x APPLE_TEAM_ID=x"
+  detect_case() {
+    local want=$1 out; out=$(mktemp); shift
+    env -i GITHUB_OUTPUT="$out" "$@" bash -c "$detect"
+    [ "$(grep -E '^(macos|notary)=' "$out" | sort | tr '\n' ' ')" = "$want" ] || fail "detect with [$*]: got $(tr '\n' ' ' <"$out"), want $want"
+    rm -f "$out"
+  }
+  detect_case "macos=true notary=api " $cert $api
+  detect_case "macos=true notary=appleid " $cert $appleid
+  detect_case "macos=true notary=api " $cert $api $appleid
+  detect_case "macos=true notary=appleid " $cert APPLE_API_KEY=x APPLE_API_ISSUER=x $appleid
+  detect_case "" $cert
+  detect_case "" $cert APPLE_API_KEY=x APPLE_API_ISSUER=x
+  detect_case "" $api $appleid
+  grep -q 'umask 077' "$w" && grep -qF '> "$RUNNER_TEMP/notary-api-key.p8"' "$w" || fail "the API key file must be mode 600 under RUNNER_TEMP"
+  grep -q "notary == 'appleid' && secrets.APPLE_PASSWORD" "$w" || fail "APPLE_PASSWORD must be gated on the Apple ID route"
+  grep -A3 'if: always()' "$w" | grep -q 'rm -f' || fail "no always() step removes the API key file"
   grep -q 'stamp-version.sh stamp "$VERSION"' "$w" && grep -q 'stamp-version.sh deb "$VERSION"' "$w" \
     || fail "package.yml must stamp the version through scripts/stamp-version.sh (Cargo, Info.plist, .deb)"
   grep -q '^## Release' CLAUDE.md || fail "no Release section"
