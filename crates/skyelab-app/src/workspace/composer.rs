@@ -271,6 +271,7 @@ impl ThreadView {
             .children(queue)
             .children(stash_badge)
             .child(card)
+            .children(self.render_attach_error(cx))
             .children(self.composer.notice.clone().map(|n| {
                 div()
                     .px_2()
