@@ -619,6 +619,8 @@ mod child_asks_parent_test;
 mod subagent_banner_names_test;
 #[cfg(test)]
 mod approval_status_node_test;
+#[cfg(all(test, unix))]
+mod side_chat_mode_label_test;
 #[cfg(test)]
 mod lineage_review_test;
 #[cfg(all(test, unix))]
