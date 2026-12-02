@@ -82,7 +82,6 @@ workflow() {
     grep -q "$s" docs/release.md || fail "$s not documented in docs/release.md"
     grep -qw "$s" <<<"$gate" || fail "$s gates no step"
   done
-  # The detect step's own script: macOS signs with the certificate plus one complete notarization login, API key first.
   local detect; detect=$(awk '/id: signing/ {s=1} s && /run: \|/ {r=1; next} r && /^      [-#]/ {exit} r {print substr($0, 11)}' "$w")
   local cert="APPLE_CERTIFICATE=x APPLE_CERTIFICATE_PASSWORD=x APPLE_SIGNING_IDENTITY=x"
   local api="APPLE_API_KEY=x APPLE_API_ISSUER=x APPLE_API_KEY_P8=x" appleid="APPLE_ID=x APPLE_PASSWORD=x APPLE_TEAM_ID=x"
@@ -99,9 +98,7 @@ workflow() {
   detect_case "" $cert
   detect_case "" $cert APPLE_API_KEY=x APPLE_API_ISSUER=x
   detect_case "" $api $appleid
-  # The .p8 goes to a private file outside the repo, the Apple ID login only reaches the Apple ID route, and an
-  # always() step removes the key.
-  grep -q 'umask 077' "$w" && grep -q '"$RUNNER_TEMP/' "$w" || fail "the API key file must be mode 600 under RUNNER_TEMP"
+  grep -q 'umask 077' "$w" && grep -qF '> "$RUNNER_TEMP/notary-api-key.p8"' "$w" || fail "the API key file must be mode 600 under RUNNER_TEMP"
   grep -q "notary == 'appleid' && secrets.APPLE_PASSWORD" "$w" || fail "APPLE_PASSWORD must be gated on the Apple ID route"
   grep -A3 'if: always()' "$w" | grep -q 'rm -f' || fail "no always() step removes the API key file"
   grep -q 'stamp-version.sh stamp "$VERSION"' "$w" && grep -q 'stamp-version.sh deb "$VERSION"' "$w" \
