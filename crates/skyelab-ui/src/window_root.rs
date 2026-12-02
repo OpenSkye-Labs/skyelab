@@ -26,6 +26,7 @@ pub struct WindowRoot {
     pub(super) dialogs: Entity<DialogLayer>,
     selection: Entity<selection::State>,
     _unfocused_tab: Subscription,
+    _modal_guard: Subscription,
 }
 
 impl WindowRoot {
@@ -115,6 +116,7 @@ pub fn window_root(
         dialogs: cx.new(|_| DialogLayer::new()),
         selection: selection::new_state(window, cx),
         _unfocused_tab: unfocused_tab,
+        _modal_guard: super::modal_guard::install(window, cx),
     }
 }
 

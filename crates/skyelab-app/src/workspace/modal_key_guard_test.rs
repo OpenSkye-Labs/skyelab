@@ -7,7 +7,6 @@ use super::focus_rig::{four_turns, resize, rig_with_threads, settle_sheet, stop_
 use super::layout::ToggleRightPanel;
 use super::thread::ThreadView;
 use crate::palette::OPEN_PALETTE_KEY;
-use crate::ui::dock::DockPlacement;
 use crate::ui::test_support::{focused_node, snapshots};
 use gpui::{EntityInputHandler as _, Entity, Focusable as _, TestAppContext, VisualTestContext};
 
@@ -59,7 +58,8 @@ fn keys_stay_out(
             found.push(format!("{layer}: after {key}: {p}"));
         }
         if !inside(cx) {
-            found.push(format!("{layer}: after {key} the focus isn't inside it"));
+            let at = cx.update(|window, _| focused_node(window)).map(|n| format!("{:?} {:?}", n.role(), n.label()));
+            found.push(format!("{layer}: after {key} the focus isn't inside it but on {at:?}"));
         }
     }
     view.update_in(cx, |v, window, cx| v.prompt.update(cx, |p, cx| p.set_value("", window, cx)));
@@ -78,11 +78,11 @@ fn no_key_reaches_the_page_under_a_modal_layer(cx: &mut TestAppContext) {
     settle_sheet(cx);
     let ws = r.ws.clone();
     let sheet = move |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay());
-    let ws = r.ws.clone();
-    let in_sheet = move |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| {
-            ws.read(cx).dock_focus(DockPlacement::Right, window, cx).is_some_and(|(_, inside)| inside)
-        })
+    // Anywhere in the floating sheet: its tab strip and header count, not only a panel's own handle.
+    let in_sheet = |cx: &mut VisualTestContext| {
+        let sheet = cx.debug_bounds("dock-overlay");
+        cx.update(|window, _| focused_node(window))
+            .is_some_and(|n| sheet.is_some_and(|b| b.contains(&n.bounds().center())))
     };
     keys_stay_out("tools sheet", &sheet, in_sheet, &view, cx, &mut found);
     cx.simulate_keystrokes("escape");

@@ -10,10 +10,20 @@ use gpui::{
     StyleRefinement, Styled, WeakFocusHandle, Window,
 };
 use std::collections::HashMap;
+use std::rc::Rc;
+
+/// Where a modal's keys go when the guard moves them into it; without one, its first stop.
+pub type Landing = Rc<dyn Fn(&mut Window, &mut App)>;
+
+struct Entry {
+    focus: WeakFocusHandle,
+    modal: bool,
+    land: Option<Landing>,
+}
 
 /// Every trap laid out so far, by element id; a trap whose handle was dropped is pruned at the next registration.
 #[derive(Default)]
-struct Traps(HashMap<GlobalElementId, WeakFocusHandle>);
+struct Traps(HashMap<GlobalElementId, Entry>);
 
 impl Global for Traps {}
 
@@ -26,6 +36,17 @@ pub trait FocusTrapExt:
             id: id.into(),
             base: self.track_focus(focus),
             focus: focus.clone(),
+            modal: false,
+            land: None,
+        }
+    }
+
+    /// A [`Self::focus_trap`] over a modal layer (a sheet, Settings): while it is drawn, no key reaches anything
+    /// outside it ([`crate::modal_guard`]).
+    fn modal_trap(self, id: impl Into<ElementId>, focus: &FocusHandle) -> FocusTrap<Self> {
+        FocusTrap {
+            modal: true,
+            ..self.focus_trap(id, focus)
         }
     }
 }
@@ -35,8 +56,8 @@ impl<E: InteractiveElement + ParentElement + Styled + Element + 'static> FocusTr
 /// The innermost drawn trap holding the focus: a child trap wins over its ancestor, whichever registered first.
 pub fn active(window: &Window, cx: &App) -> Option<FocusHandle> {
     let mut active: Option<FocusHandle> = None;
-    for trap in cx.try_global::<Traps>()?.0.values() {
-        let Some(trap) = trap.upgrade() else {
+    for entry in cx.try_global::<Traps>()?.0.values() {
+        let Some(trap) = entry.focus.upgrade() else {
             continue;
         };
         if trap.contains_focused(window, cx)
@@ -48,6 +69,19 @@ pub fn active(window: &Window, cx: &App) -> Option<FocusHandle> {
         }
     }
     active
+}
+
+/// The modal traps drawn in `window`'s last frame, with their landings.
+pub(crate) fn drawn_modals(window: &Window, cx: &App) -> Vec<(FocusHandle, Option<Landing>)> {
+    cx.try_global::<Traps>().map_or_else(Vec::new, |traps| {
+        traps
+            .0
+            .values()
+            .filter(|e| e.modal)
+            .filter_map(|e| Some((e.focus.upgrade()?, e.land.clone())))
+            .filter(|(trap, _)| trap.is_rendered(window))
+            .collect()
+    })
 }
 
 /// Moves the focus one stop with `step` (`Window::focus_next` / `focus_prev`), kept inside the active trap.
@@ -90,7 +124,7 @@ pub(crate) fn replay(window: &mut Window, cx: &mut App, back: bool) {
 }
 
 /// After one step: steps on until the focus is back inside `trap`.
-fn stay_inside(
+pub(crate) fn stay_inside(
     trap: &FocusHandle,
     window: &mut Window,
     cx: &mut App,
@@ -113,7 +147,17 @@ fn stay_inside(
 pub struct FocusTrap<E> {
     id: ElementId,
     focus: FocusHandle,
+    modal: bool,
+    land: Option<Landing>,
     base: E,
+}
+
+impl<E> FocusTrap<E> {
+    /// Where the modal guard puts the keys when it moves them into this modal (a sheet's shown tab).
+    pub fn on_land(mut self, land: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.land = Some(Rc::new(land));
+        self
+    }
 }
 
 impl<E: ParentElement> ParentElement for FocusTrap<E> {
@@ -173,8 +217,13 @@ impl<E: Element + 'static> Element for FocusTrap<E> {
     ) -> (LayoutId, Self::RequestLayoutState) {
         if let Some(id) = global_id {
             let traps = &mut cx.default_global::<Traps>().0;
-            traps.insert(id.clone(), self.focus.downgrade());
-            traps.retain(|_, trap| trap.upgrade().is_some());
+            let entry = Entry {
+                focus: self.focus.downgrade(),
+                modal: self.modal,
+                land: self.land.clone(),
+            };
+            traps.insert(id.clone(), entry);
+            traps.retain(|_, e| e.focus.upgrade().is_some());
         }
         self.base.request_layout(global_id, None, window, cx)
     }

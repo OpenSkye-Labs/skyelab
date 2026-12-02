@@ -339,6 +339,6 @@ impl Render for Settings {
                     .child(section),
             )
             // Tab cycles inside the modal instead of reaching the sidebar behind it.
-            .focus_trap("settings-trap", &self.focus)
+            .modal_trap("settings-trap", &self.focus)
     }
 }

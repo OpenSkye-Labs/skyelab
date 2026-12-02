@@ -49,6 +49,16 @@ impl DockArea {
         cx.notify();
     }
 
+    /// The sheet takes the keys: its shown panel now, then that panel's tab once the strip draws (a lone panel keeps
+    /// them, its root naming itself).
+    fn land_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let group = self.group(DockPlacement::Right);
+        if let Some(panel) = group.panels.get(group.active_ix) {
+            panel.focus_handle(cx).focus(window, cx);
+        }
+        self.focus_shown_tab(DockPlacement::Right, cx);
+    }
+
     /// Whether the right dock floats over the page: overlay mode, and open. A zoomed group still draws over everything;
     /// it floats once zoomed out.
     pub fn is_overlay(&self) -> bool {
@@ -136,7 +146,14 @@ impl DockArea {
                     .bg(theme.background)
                     .child(dock)
                     // A modal: Tab and Shift-Tab cycle inside it, never reaching the page it covers.
-                    .focus_trap("dock-overlay-trap", &self.overlay_focus)
+                    .modal_trap("dock-overlay-trap", &self.overlay_focus)
+                    // Keys moved into the sheet from the page under it land on its shown tab, as when it opens.
+                    .on_land({
+                        let area = cx.weak_entity();
+                        move |window, cx| {
+                            let _ = area.update(cx, |area, cx| area.land_keys(window, cx));
+                        }
+                    })
                     .with_animation(entrance("dock-overlay-in"), ease(), move |d, t| {
                         let ink = t * left;
                         d.right(px(-motion::SHEET_SLIDE * (1. - t)))

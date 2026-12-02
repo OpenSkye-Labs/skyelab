@@ -84,6 +84,15 @@ impl DialogLayer {
             .map(|open| open.entrance)
     }
 
+    /// The top open dialog's focus: the modal layer every key belongs to while it shows.
+    pub(super) fn top_focus(&self) -> Option<FocusHandle> {
+        self.stack
+            .iter()
+            .rev()
+            .find(|o| !o.closing)
+            .map(|o| o.focus.clone())
+    }
+
     pub(super) fn is_open(&self) -> bool {
         self.stack.iter().any(|open| !open.closing)
     }

@@ -57,7 +57,11 @@ impl Workspace {
     /// While the tools panel floats as a sheet over the page, the keys belong in it: its shown tab, once the strip
     /// draws. A page shown or a region hidden under it (a thread that finished loading at launch, #230) never takes
     /// them. False when no sheet floats.
-    pub(in crate::workspace) fn focus_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(in crate::workspace) fn focus_sheet(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if !self.dock.read(cx).is_overlay() {
             return false;
         }
@@ -96,7 +100,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Under an open modal the kit's guard lands the key inside it.
         if key.is_modifier_key()
+            || crate::ui::modal_guard::modal_outside(window, cx).is_some()
             || crate::ui::focus_is_live(window, cx)
             || crate::ui::tab_key(key, cx).is_some()
         {
@@ -107,7 +113,7 @@ impl Workspace {
             return; // a dialog, or a window in the background: the key goes on as it was
         }
         cx.stop_propagation();
-        if !replays(key) {
+        if !crate::ui::modal_guard::replays(key) {
             return;
         }
         let key = key.clone();
@@ -115,22 +121,4 @@ impl Workspace {
             window.dispatch_keystroke(key, cx);
         });
     }
-}
-
-/// Whether a key that met a dead focus runs again once the focus landed on the prompt: navigation keys, and ⌘/⌃
-/// chords that don't send or edit the draft there. Return, Space, typed text and ⌥ alone (it types on macOS: ⌥A is
-/// "å") only land the focus.
-fn replays(key: &gpui::Keystroke) -> bool {
-    let m = &key.modifiers;
-    let k = key.key.as_str();
-    let edits_draft = matches!(
-        k,
-        "enter" | "space" | "backspace" | "delete" | "x" | "v" | "z"
-    );
-    ((m.platform || m.control) && !edits_draft)
-        || matches!(
-            k,
-            "escape" | "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown"
-        )
-        || k.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok())
 }
