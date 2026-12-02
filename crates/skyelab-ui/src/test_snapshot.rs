@@ -76,6 +76,10 @@ impl ElementSnapshot {
         );
         self.focused
     }
+    /// `focused` for a search over every node: `None` where no binding was seen, instead of its panic.
+    pub fn focused_if_bound(&self) -> Option<bool> {
+        self.focused
+    }
     /// `Some(true)` when the node is disabled, else `None`.
     pub fn disabled(&self) -> Option<bool> {
         self.disabled

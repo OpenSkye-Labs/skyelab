@@ -5,7 +5,6 @@
 
 use super::focus_areas::Area;
 use super::focus_rig::{four_turns, rig_with_threads, stop, stop_problem};
-use super::manage_harness::Rig;
 use super::layout::ToggleRightPanel;
 use crate::ui::dock::DockPlacement;
 use gpui::{TestAppContext, VisualTestContext};
@@ -107,26 +106,37 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
 
-/// F6 and Shift-F6 round the areas, checking each landing is a named kit control, so a screen reader announces where
-/// it went. The sidebar's landing is its root, a named landmark ("Sidebar", #185), which records no kit stop.
-fn f6_round(r: &Rig, cx: &mut VisualTestContext, surface: &str, found: &mut Vec<String>) {
+/// What's wrong with an F6 landing, if anything: a named kit control passes, and so does a named region root with a
+/// role (the sidebar's "Sidebar", a conversation's "Conversation"), which a screen reader announces as it lands (#218).
+fn landing_problem(cx: &mut VisualTestContext) -> Option<String> {
+    let problem = stop_problem(cx)?;
+    let region = cx.update(|window, _| {
+        crate::ui::test_support::snapshots(window).into_iter().find(|s| {
+            s.label().is_some_and(|l| !l.trim().is_empty())
+                && !matches!(s.role(), None | Some(gpui::accesskit::Role::Unknown | gpui::accesskit::Role::GenericContainer))
+                && s.focused_if_bound() == Some(true)
+        })
+    });
+    region.is_none().then_some(problem)
+}
+
+/// F6 and Shift-F6 round the areas, checking each landing is a named kit control or a named region, so a screen
+/// reader announces where it went.
+fn f6_round(ws: &gpui::Entity<super::Workspace>, cx: &mut VisualTestContext, surface: &str, found: &mut Vec<String>) {
     for key in ["f6", "shift-f6"] {
         let mut reached = Vec::new();
         for i in 0..6 {
             cx.simulate_keystrokes(key);
             cx.run_until_parked();
-            let area = r.ws.update_in(cx, |ws, window, cx| {
+            let area = ws.update_in(cx, |ws, window, cx| {
                 ws.areas(window, cx).into_iter().find(|(.., inside)| *inside).map(|(a, ..)| a)
             });
             reached.extend(area);
-            if area == Some(Area::Sidebar) {
-                continue;
-            }
-            if let Some(p) = stop_problem(cx) {
+            if let Some(p) = landing_problem(cx) {
                 found.push(format!("{surface}, {key} #{} into {area:?}: {p}", i + 1));
             }
         }
-        // Skipping the sidebar must not let a round that never leaves it pass.
+        // A round that never leaves one area must not pass.
         if !reached.contains(&Area::Composer) {
             found.push(format!("{surface}: {key} never reached the composer: {reached:?}"));
         }
@@ -140,6 +150,31 @@ fn every_f6_area_of_the_empty_new_thread_page_lands_on_a_named_control(cx: &mut 
     let mut found = Vec::new();
     cx.dispatch_action(crate::workspace::NewThread);
     cx.run_until_parked();
-    f6_round(&r, cx, "empty new thread", &mut found);
+    f6_round(&r.ws, cx, "empty new thread", &mut found);
+    assert!(found.is_empty(), "F6 landings:\n{}", found.join("\n"));
+}
+
+/// #218: F6 into the conversation of a thread with messages, and into the tools panel showing its side chat, focused
+/// the thread's root, which had no name: assistive tech reported the window.
+#[gpui::test]
+fn every_f6_area_of_a_thread_with_messages_lands_on_a_named_control(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(3, cx);
+    let _view = four_turns(&r, cx);
+    let mut found = Vec::new();
+    f6_round(&r.ws, cx, "thread with turns", &mut found);
+    assert!(found.is_empty(), "F6 landings:\n{}", found.join("\n"));
+}
+
+#[cfg(unix)] // the side chat's agent is the fake shell script
+#[gpui::test]
+fn every_f6_area_with_a_side_chat_open_lands_on_a_named_control(cx: &mut TestAppContext) {
+    let f = super::worktree_thread_test::fixture();
+    let (ws, thread, cx) = super::worktree_thread_test::open_thread_with(&f, true, cx);
+    cx.update(|window, _| window.activate_window());
+    super::side_chat::follow_test::with_side_chat(&ws, &thread, cx);
+    thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.run_until_parked();
+    let mut found = Vec::new();
+    f6_round(&ws, cx, "side chat open", &mut found);
     assert!(found.is_empty(), "F6 landings:\n{}", found.join("\n"));
 }

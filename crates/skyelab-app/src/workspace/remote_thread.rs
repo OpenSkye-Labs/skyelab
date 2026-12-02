@@ -10,6 +10,7 @@ use crate::environment::{ConnState, EnvEvent, RemoteEnv};
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{TextField, TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
 use gpui::{
@@ -432,7 +433,10 @@ impl Render for RemoteThreadView {
         };
         v_flex()
             .id("remote-thread")
+            .role(gpui::accesskit::Role::Group)
+            .aria_label("Conversation") // F6 lands here (#218)
             .key_context(CONTEXT)
+            .test_support()
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::send))
             .on_action(cx.listener(Self::stop))
