@@ -1,7 +1,8 @@
 //! The focus-model ratchet (docs/gpui/keyboard.md, "Focus model"): Tab and Shift-Tab walk the main surfaces, and every
 //! stop must be a named kit control drawn inside the window, never nothing. Per-issue fixes (#185, #190, #206, #208,
 //! #209, #210) each fixed one screen; this walks them all, so the next screen can't repeat them. A new surface goes
-//! in here.
+//! in here. Launch is a surface too: a layout restored with the tools sheet floating must start with the keys in the
+//! sheet (`launch_sheet_focus_test`, #230), and no key ever reaches a page under a modal (`modal_key_guard_test`).
 
 use super::focus_areas::Area;
 use super::focus_rig::{four_turns, rig_with_threads, stop, stop_problem};
