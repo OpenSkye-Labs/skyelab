@@ -94,6 +94,8 @@ Part of [fitting.md](fitting.md); the same rules apply.
   tab also lays its title out alone, uncut, to measure it.
 - **A list too narrow for its names moves, it doesn't shrink further** (#201): under 640 px the Changes tab stacks
   its file list above the diff, across the tab, scrolling in a third of its height (`changes_fit.rs`). The switch
-  keeps every behaviour of the side layout: ticks, a jump scrolling its file into the list, keyboard rows. The width
-  is read at paint and a change across the line lays out again next frame, so the first frame may be side by side.
+  keeps every behaviour of the side layout: ticks, a jump scrolling its file into the list, keyboard rows. The layout
+  comes from `ui::by_width`, which builds the content at prepaint from the box's laid-out width, so even the first
+  frame is right. Reading the width at paint and laying out again next frame drew one frame side by side (#213), and a
+  test that drew a single frame then measured that wrong layout without knowing.
   A file's stem keeps its readable first letters (`readable_prefix`), never a fixed 16 px.
