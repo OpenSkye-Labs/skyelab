@@ -13,6 +13,14 @@ use gpui::{TestAppContext, VisualTestContext};
 /// that no longer matches fails the test, so the list can't go stale.
 const KNOWN: &[(&str, u32)] = &[];
 
+/// The focus is on a named tab of the dock's strip (a sheet's "Side chat"): a kit control with its own name and ring
+/// that doesn't report itself as a tracked stop.
+fn on_dock_tab(cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, _| crate::ui::test_support::focused_node(window)).is_some_and(|n| {
+        n.role() == Some(gpui::accesskit::Role::Tab) && n.label().is_some_and(|l| !l.trim().is_empty())
+    })
+}
+
 /// Presses `key` until a stop repeats (one cycle, at most 400 stops), checking each stop. The stop it started on must
 /// be in the cycle when it is a Tab stop: one Tab can leave but never come back to is a trap of its own.
 fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<String>, used: &mut Vec<&str>) -> Vec<String> {
@@ -33,7 +41,7 @@ fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<St
     for _ in 0..400 {
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
-        if let Some(p) = stop_problem(cx) {
+        if let Some(p) = stop_problem(cx).filter(|_| !on_dock_tab(cx)) {
             match KNOWN.iter().find(|(part, _)| p.contains(part)) {
                 Some((part, _)) => used.push(part),
                 None => found.push(format!("{surface}, {key} after {:?}: {p}", names.last())),
@@ -58,7 +66,7 @@ fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<St
 #[gpui::test]
 fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     let (r, cx) = rig_with_threads(40, cx);
-    let _view = four_turns(&r, cx);
+    let view = four_turns(&r, cx);
     let (mut found, mut used) = (Vec::new(), Vec::new());
 
     let forward = walk(cx, "sidebar + thread", "tab", &mut found, &mut used);
@@ -76,6 +84,28 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
             if !names.iter().any(|n| n.contains(want)) {
                 found.push(format!("{dir} never reached {want:?}"));
             }
+        }
+    }
+
+    // The same thread scrolled to its top, its Scroll to end pill showing (#220): Shift-Tab from the composer starts at
+    // the last turn, below the view, and the walk still reaches every turn.
+    let top = || gpui::ListOffset { item_ix: 0, offset_in_item: gpui::px(0.) };
+    view.read_with(cx, |v, _| v.own_list().scroll_to(top()));
+    cx.executor().advance_clock(super::timeline_list::SCROLL_TO_END_AFTER * 2);
+    view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
+    cx.simulate_keystrokes("shift-tab");
+    cx.run_until_parked();
+    match stop(cx) {
+        Some(s) if s.name.contains("Fork from turn 4") => {}
+        s => found.push(format!("scrolled up: Shift-Tab from the composer went to {:?}", s.map(|s| s.name))),
+    }
+    view.read_with(cx, |v, _| v.own_list().scroll_to(top()));
+    cx.executor().advance_clock(super::timeline_list::SCROLL_TO_END_AFTER * 2);
+    view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
+    let back = walk(cx, "thread scrolled up", "shift-tab", &mut found, &mut used);
+    for turn in 1..=4 {
+        if !back.iter().any(|n| n.contains(&format!("Fork from turn {turn}"))) {
+            found.push(format!("scrolled up: Shift-Tab never reached turn {turn}"));
         }
     }
 
@@ -178,4 +208,30 @@ fn every_f6_area_with_a_side_chat_open_lands_on_a_named_control(cx: &mut TestApp
     let mut found = Vec::new();
     f6_round(&ws, cx, "side chat open", &mut found);
     assert!(found.is_empty(), "F6 landings:\n{}", found.join("\n"));
+}
+
+/// The side chat narrowed into a sheet while its prompt has the keys (#222): Tab stays on named stops inside it, and
+/// Esc out of the prompt lands on a named stop, not the window.
+#[cfg(unix)] // the side chat's agent is the fake shell script
+#[gpui::test]
+fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut TestAppContext) {
+    let f = super::worktree_thread_test::fixture();
+    let (ws, thread, cx) = super::worktree_thread_test::open_thread_with(&f, true, cx);
+    cx.update(|window, _| window.activate_window());
+    super::side_chat::follow_test::with_side_chat(&ws, &thread, cx);
+    let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
+    side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(800.)));
+    ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    cx.run_until_parked();
+    assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
+    let (mut found, mut used) = (Vec::new(), Vec::new());
+    walk(cx, "side chat sheet", "tab", &mut found, &mut used);
+    side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    if let Some(p) = stop_problem(cx) {
+        found.push(format!("after Esc closed the side chat sheet: {p}"));
+    }
+    assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
