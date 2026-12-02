@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use skyelab_git::watch::{FolderWatch, Mode};
+use skyelab_git::watch::{FolderWatch, MAX_WAIT, Mode, QUIET};
 
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
@@ -177,18 +177,30 @@ fn coalesces_a_burst() {
     for mode in modes() {
         let (_tmp, repo) = repo();
         let w = watch(&repo, mode);
+        let start = Instant::now();
+        let (mut began, mut last) = (start, start);
+        // Gaps the writer itself saw: on a loaded Windows runner one write can block well past `QUIET` (Defender scans
+        // each new file on close), and the burst rightly splits there (#216). Two writes' events fall between the
+        // first one's start and the second one's end, so only a span that long can hold a split. The exact rule is
+        // `watch::Burst`'s unit tests; this checks the real events go through it.
+        let mut splits = 0;
         for i in 0..50 {
+            let at = Instant::now();
             std::fs::write(repo.join(format!("f{i}.txt")), "x").expect("w");
+            last = Instant::now();
+            splits += usize::from(i > 0 && last - began >= QUIET);
+            began = at;
             std::thread::sleep(Duration::from_millis(10));
         }
+        let stream_caps = ((last - start).as_millis() / MAX_WAIT.as_millis()) as usize;
         wait_for_call(&w, "a burst");
         std::thread::sleep(Duration::from_secs(2));
-        // One refresh on a quiet machine; a loaded CI runner can stall the burst past the 300 ms quiet window
-        // or the 2 s cap and split it, but 50 writes must never be 50 refreshes.
         let calls = w.calls.load(Ordering::SeqCst);
+        let most = 1 + splits + stream_caps;
         assert!(
-            (1..=3).contains(&calls),
-            "a 0.5 s burst of 50 writes is a refresh or so in {mode:?}, got {calls}"
+            (1..=most).contains(&calls),
+            "50 writes with {splits} gaps over QUIET in {:?} are at most {most} refreshes in {mode:?}, got {calls}",
+            last - start
         );
     }
 }

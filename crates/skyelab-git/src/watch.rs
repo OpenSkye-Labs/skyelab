@@ -21,11 +21,16 @@ use skyelab_core::debug::{self, Entry, Kind};
 #[path = "watch_scan.rs"]
 mod scan;
 use scan::{tracked_ignored, walk};
+#[path = "watch_burst.rs"]
+mod burst;
+use burst::Burst;
 
 /// Folders watched one by one past which a folder falls back to its top level plus git state.
 pub const DIR_CAP: usize = 8192;
-const QUIET: Duration = Duration::from_millis(300);
-const MAX_WAIT: Duration = Duration::from_secs(2);
+/// A burst ends after this long without a relevant event.
+pub const QUIET: Duration = Duration::from_millis(300);
+/// A steady stream is reported this long after its first event.
+pub const MAX_WAIT: Duration = Duration::from_secs(2);
 
 /// How the OS watches a tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,31 +143,27 @@ fn run(
     set_ready(ready, true);
     // The views took their first reading before the watches were in place: one read now covers that gap.
     on_change();
-    // `(first, last)` relevant event of the burst being collected.
-    let mut burst: Option<(Instant, Instant)> = None;
+    let mut burst = Burst::default();
     loop {
-        let msg = match burst {
+        let msg = match burst.due() {
             None => rx.recv().ok(),
-            Some((first, last)) => {
-                let due = (last + QUIET).min(first + MAX_WAIT);
-                match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
-                    Ok(m) => Some(m),
-                    Err(RecvTimeoutError::Timeout) => {
-                        burst = None;
+            Some(due) => match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
+                Ok(m) => Some(m),
+                Err(RecvTimeoutError::Timeout) => {
+                    if burst.fire(Instant::now()) {
                         state.reread_tracked(&mut watcher);
                         on_change();
-                        continue;
                     }
-                    Err(RecvTimeoutError::Disconnected) => None,
+                    continue;
                 }
-            }
+                Err(RecvTimeoutError::Disconnected) => None,
+            },
         };
         match msg {
             None | Some(Msg::Stop) => break,
             Some(Msg::Event(e)) => {
                 if state.handle(e, &mut watcher) {
-                    let now = Instant::now();
-                    burst = Some((burst.map_or(now, |(first, _)| first), now));
+                    burst.event(Instant::now());
                 }
             }
         }
