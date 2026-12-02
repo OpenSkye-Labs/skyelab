@@ -1,8 +1,8 @@
 //! Which of the footer's chips keep their label. A label cut to "All…" or "Lo…" says nothing (#175, #184), so a chip
 //! that can't show its whole label (a long machine name: up to the chip's cap) shows only its icon. The account is
 //! the only place a window shows it (#69), so it always keeps at least `MIN_SHOWN` letters of its name, whatever the
-//! width. Room goes out in the footer's order (#178): the account,
-//! then the git state, then the machine, then the checkout. The chips' widths are measured in render; the row's comes
+//! width. Room goes out in the footer's order (#178): the account (whole, against the context meter's short form,
+//! #236), then the meter's word and the git state, then the machine, then the checkout. The chips' widths are measured in render; the row's comes
 //! from the last frame, so the view redraws only when the choice changes (docs/gpui/fitting.md).
 
 use gpui::{App, Pixels, px};
@@ -17,6 +17,8 @@ pub(in crate::workspace) const CHECKOUT_FLOOR: Pixels = px(48.);
 pub(in crate::workspace) struct Labels {
     pub machine: bool,
     pub checkout: bool,
+    /// The context meter with its word ("12% context"), else its short form ("12%").
+    pub meter: bool,
 }
 
 /// Each part's width laid out alone: whole, and (for the chips) with the icon only.
@@ -26,9 +28,12 @@ pub(in crate::workspace) struct Widths {
     /// The account's readable form: its name's first letters.
     pub account_min: Pixels,
     pub end_min: Pixels,
+    /// `end_min` with the meter's short form (equal to it without a meter).
+    pub end_short: Pixels,
     pub end_max: Pixels,
     pub machine: Option<(Pixels, Pixels)>,
-    pub checkout: (Pixels, Pixels),
+    /// `None` in a side chat, which leaves its thread's checkout to that thread's footer (#236).
+    pub checkout: Option<(Pixels, Pixels)>,
 }
 
 #[derive(Default)]
@@ -43,28 +48,36 @@ fn choose(row: Pixels, w: Widths) -> Labels {
         return Labels {
             machine: true,
             checkout: true,
+            meter: true,
         };
     }
-    let (items, dividers) = if w.machine.is_some() {
-        (6., 2.)
-    } else {
-        (4., 1.)
-    };
+    // Each chip but the account comes with a divider; the end has none.
+    let chips = f32::from(u8::from(w.machine.is_some()) + u8::from(w.checkout.is_some()));
+    let (items, dividers) = (2. + 2. * chips, chips);
     let mut room = row - PAD - GAP * (items - 1.) - px(dividers);
-    // The account takes its room first: everything else at its narrowest, then at least its readable name.
-    let others = w.end_min + w.machine.map_or(Pixels::ZERO, |(_, icon)| icon) + w.checkout.1;
-    room -= w.account.min(room - others).max(w.account_min);
-    room -= w.end_max.min(room).max(w.end_min);
+    // The account takes its room first: everything else at its narrowest (the meter short), then at least its
+    // readable name.
+    let checkout_icon = w.checkout.map_or(Pixels::ZERO, |(_, icon)| icon);
+    let icons = w.machine.map_or(Pixels::ZERO, |(_, icon)| icon) + checkout_icon;
+    room -= w.account.min(room - w.end_short - icons).max(w.account_min);
+    let meter = w.end_short >= w.end_min || room >= w.end_min + icons;
+    let (end_min, end_max) = match meter {
+        true => (w.end_min, w.end_max),
+        false => (w.end_short, w.end_max - (w.end_min - w.end_short)),
+    };
+    room -= end_max.min(room).max(end_min);
     // The checkout gives way first, then the machine (#211: the old floor let the two swap as the row narrowed).
     let machine = w
         .machine
-        .is_some_and(|(whole, _)| room >= whole + w.checkout.1);
+        .is_some_and(|(whole, _)| room >= whole + checkout_icon);
     if let Some((whole, icon)) = w.machine {
         room -= if machine { whole } else { icon };
     }
     Labels {
         machine,
-        checkout: (machine || w.machine.is_none()) && room >= w.checkout.0,
+        checkout: (machine || w.machine.is_none())
+            && w.checkout.is_some_and(|(whole, _)| room >= whole),
+        meter,
     }
 }
 
@@ -101,9 +114,10 @@ mod tests {
             account: px(100.),
             account_min: px(60.),
             end_min: px(120.),
+            end_short: px(120.),
             end_max: px(180.),
             machine: Some((px(150.), px(42.))),
-            checkout: (px(110.), px(30.)),
+            checkout: Some((px(110.), px(30.))),
         }
     }
 
@@ -115,7 +129,8 @@ mod tests {
             tight,
             Labels {
                 machine: false,
-                checkout: false
+                checkout: false,
+                meter: true
             },
             "the chips went to their icons first"
         );
@@ -131,7 +146,8 @@ mod tests {
             wide,
             Labels {
                 machine: true,
-                checkout: true
+                checkout: true,
+                meter: true
             }
         );
         let mid = choose(px(338. + 150. + 60.), widths());
@@ -139,7 +155,8 @@ mod tests {
             mid,
             Labels {
                 machine: true,
-                checkout: false
+                checkout: false,
+                meter: true
             }
         );
         let narrow = choose(px(338. + 42. + 110.), widths());
@@ -147,7 +164,8 @@ mod tests {
             narrow,
             Labels {
                 machine: false,
-                checkout: false
+                checkout: false,
+                meter: true
             },
             "no room for the machine's label: the checkout's went before it (#211)"
         );
@@ -156,8 +174,34 @@ mod tests {
             tight,
             Labels {
                 machine: false,
-                checkout: false
+                checkout: false,
+                meter: true
             }
+        );
+    }
+
+    #[test]
+    fn the_meter_shortens_before_the_account_is_cut() {
+        // #236: a docked side chat. Account 90 whole, 60 readable; meter 80 whole, 30 short; no machine.
+        let w = Widths {
+            account: px(90.),
+            account_min: px(60.),
+            end_min: px(80.),
+            end_short: px(30.),
+            end_max: px(80.),
+            machine: None,
+            checkout: Some((px(110.), px(14.))),
+        };
+        // Chrome 16 + 3 gaps (24) + 1 divider = 41. The whole account and the short meter fit; the whole meter not.
+        let row = px(41. + 90. + 30. + 14. + 20.);
+        let labels = choose(row, w);
+        assert!(
+            !labels.meter,
+            "the meter's word gives way before the account: {labels:?}"
+        );
+        assert!(
+            choose(px(41. + 90. + 80. + 14.), w).meter,
+            "with room, the meter keeps its word"
         );
     }
 }

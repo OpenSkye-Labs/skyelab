@@ -5,7 +5,7 @@ use super::changes::ChangesView;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
-use crate::ui::h_flex;
+use crate::ui::v_flex;
 use gpui::{AnyElement, Context, prelude::*};
 
 /// Why Push, Pull and Open PR are inert while signed out.
@@ -54,21 +54,21 @@ impl ChangesView {
     /// The sentence and its Sign in button, in place of "Pushes and opens PRs as".
     pub(super) fn render_signed_out(&self, id: String, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        h_flex()
-            .gap_2()
+        // The note above its button: beside it, a narrow pane wrapped the note to four lines (#238.5).
+        v_flex()
+            .gap_1p5()
+            .items_start()
             .text_size(ui::META)
             .text_color(theme.muted_foreground)
             .child(
                 gpui::div()
-                    .flex_1()
-                    .min_w_0()
+                    .debug_selector(|| "changes-gh-note".into())
                     .child(skyelab_core::GITHUB_SIGNED_OUT),
             )
             .child(
                 Button::new("changes-gh-sign-in")
                     .small()
                     .outline()
-                    .flex_shrink_0()
                     .icon(ui::SkyeIcon::Github)
                     .label("Sign in to GitHub")
                     .on_click(move |_, window, cx| {

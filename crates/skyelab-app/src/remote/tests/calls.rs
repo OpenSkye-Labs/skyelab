@@ -87,20 +87,28 @@ pub(super) fn sharing_workspace_named<'a>(
         claude_bin,
     };
     let (remote2, folder) = (remote.clone(), root.clone());
-    let (ws, cx) = cx.add_window_view(|window, cx| {
-        let mut ws = Workspace::new(
-            folder,
-            Some(accounts_path),
-            config,
-            None,
-            backend,
-            window,
-            cx,
-        );
-        ws.set_remote(remote2, Some(calls), window, cx);
-        window.focus(&gpui::Focusable::focus_handle(&ws, cx), cx);
-        ws
+    let mut built = None;
+    // The app's own window root, so Tab walks the window as it does in the app.
+    let window = cx.add_window(|window, cx| {
+        let ws = cx.new(|cx| {
+            let mut ws = Workspace::new(
+                folder,
+                Some(accounts_path),
+                config,
+                None,
+                backend,
+                window,
+                cx,
+            );
+            ws.set_remote(remote2, Some(calls), window, cx);
+            ws
+        });
+        window.focus(&gpui::Focusable::focus_handle(ws.read(cx), cx), cx);
+        built = Some(ws.clone());
+        crate::ui::window_root(ws.into(), window, cx)
     });
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    let ws = built.expect("workspace built");
     let dir_ = project_dir.clone();
     ws.update(cx, |ws, cx| ws.add_project(dir_, cx));
     wait_until(cx, "the project to load", |cx| {

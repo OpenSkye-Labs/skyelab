@@ -6,6 +6,7 @@ use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
+use crate::ui::TestSupportExt as _;
 use crate::ui::TextField;
 use crate::ui::{h_flex, v_flex};
 use gpui::{Context, ObjectFit, SharedString, Window, div, img, prelude::*, px};
@@ -236,7 +237,7 @@ impl DevicesPanel {
 }
 
 impl Render for DevicesPanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("DevicesPanel");
         self.rendered = true;
         self.ensure_polling(cx);
@@ -247,8 +248,12 @@ impl Render for DevicesPanel {
             .label("Refresh")
             .loading(self.refreshing.is_some())
             .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)));
-        div()
+        let root = div()
             .id("devices")
+            .test_support()
+            // Where opening Devices puts the keys: a named group, never a bare handle (#235).
+            .role(gpui::accesskit::Role::Group)
+            .aria_label("Devices")
             .key_context(super::CONTEXT)
             .track_focus(&self.focus)
             // Esc in the Open URL field closes that row; only Esc elsewhere hides the tab.
@@ -281,6 +286,7 @@ impl Render for DevicesPanel {
                     )
                     .child(self.render_section(Platform::Ios, cx))
                     .child(self.render_section(Platform::Android, cx)),
-            )
+            );
+        ui::focus_scroll::track_focused(self.focus.is_focused(window), root)
     }
 }

@@ -132,7 +132,7 @@ fn tab_reaches_the_file_tree_and_the_diff_rows(cx: &mut TestAppContext) {
 }
 
 /// Presses Tab until the focused node satisfies `want`, at most 80 times.
-fn tab_to(cx: &mut VisualTestContext, what: &str, want: impl Fn(Option<gpui::accesskit::Role>, &str) -> bool) {
+pub(super) fn tab_to(cx: &mut VisualTestContext, what: &str, want: impl Fn(Option<gpui::accesskit::Role>, &str) -> bool) {
     for _ in 0..80 {
         let (role, name) = focused_role_name(cx);
         if want(role, &name) {

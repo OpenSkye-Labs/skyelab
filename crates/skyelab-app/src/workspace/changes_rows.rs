@@ -149,6 +149,7 @@ impl ChangesView {
         };
         let theme = cx.theme();
         let (picked_bg, mark_bg) = (theme.primary.opacity(0.08), mark_bg(mark, theme));
+        let ring = self.diff_ring(&shown, window, cx);
         let row = row
             .when_some(mark_bg, |d, bg| d.bg(bg))
             // Over the row, so the added and removed tints still show under it.
@@ -156,6 +157,7 @@ impl ChangesView {
                 d.child(div().absolute().inset_0().bg(picked_bg))
             })
             .children(unified_gutter)
+            .children(ring)
             .when_some(over, |d, rows| {
                 d.on_mouse_move(
                     cx.listener(move |this, e, window, cx| this.drag_over(rows, e, window, cx)),

@@ -122,6 +122,36 @@ impl Tooltip {
     }
 }
 
+impl Tooltip {
+    /// 360 px, or wider for a word that is (a path, a host: #238.4), so the text breaks only at spaces; never past
+    /// the window less its margins.
+    fn max_width(&self, window: &mut Window, cx: &App) -> gpui::Pixels {
+        let font = gpui::font(cx.theme().font_family.clone());
+        let size = META.to_pixels(window.rem_size());
+        let word = self
+            .text
+            .split_whitespace()
+            .map(|w| {
+                let run = gpui::TextRun {
+                    len: w.len(),
+                    font: font.clone(),
+                    color: gpui::Hsla::default(),
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                };
+                window
+                    .text_system()
+                    .shape_line(SharedString::from(w.to_owned()), size, &[run], None)
+                    .width
+            })
+            .fold(gpui::Pixels::ZERO, gpui::Pixels::max);
+        // px_2 each side, the border, and a pixel of rounding.
+        let wanted = (word + gpui::px(19.)).max(gpui::px(360.));
+        wanted.min((window.viewport_size().width - gpui::px(56.)).max(gpui::px(360.)))
+    }
+}
+
 impl Render for Tooltip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.hidden(window, cx) {
@@ -132,11 +162,12 @@ impl Render for Tooltip {
             .as_ref()
             .and_then(|(a, c)| Kbd::for_action(a.as_ref(), c.as_deref(), window));
         let theme = cx.theme();
+        let max_w = self.max_width(window, cx);
         // The margin keeps the box off the pointer; GPUI places the view at the cursor.
         div().child(
             h_flex()
                 .m_3()
-                .max_w(gpui::px(360.))
+                .max_w(max_w)
                 .gap_2()
                 .px_2()
                 .py_1()

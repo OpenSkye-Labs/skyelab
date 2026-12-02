@@ -61,7 +61,15 @@ impl Render for WindowRoot {
             .child(
                 gpui::canvas(
                     |_, window, cx| super::a11y_scroll::note_frame_focus(window, cx),
-                    |_, _, _, _| {},
+                    // A window listener, not the root's capture handler: that one runs only while the root's
+                    // hitbox is hovered, and a dialog, popover or tab strip (`occlude`) covers it.
+                    |_, _, window, _| {
+                        window.on_mouse_event(|_: &gpui::MouseDownEvent, phase, window, _| {
+                            if phase.capture() {
+                                super::keyboard_ring::pressed(window, false);
+                            }
+                        })
+                    },
                 )
                 .absolute()
                 .size_0(),
@@ -101,6 +109,9 @@ pub fn window_root(
     // bindings match nothing there: run a Tab no binding took, in this window, from here. A focus on a handle that
     // is no longer drawn dispatches from there too, so it counts as none and the walk starts at the top (#225).
     let unfocused_tab = cx.observe_keystrokes(move |_, event, window, cx| {
+        if window.window_handle() == handle {
+            super::keyboard_ring::pressed(window, true);
+        }
         if event.action.is_some() || window.window_handle() != handle || focus_is_live(window, cx) {
             return;
         }

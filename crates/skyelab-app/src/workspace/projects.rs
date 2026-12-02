@@ -331,6 +331,10 @@ impl Workspace {
                 ThreadViewEvent::Side(ask) => this.side_chat(view, ask.clone(), window, cx),
                 ThreadViewEvent::Compare(account) => this.compare_send(view, account, window, cx),
                 ThreadViewEvent::OpenChanges => _ = this.open_changes(view, window, cx),
+                ThreadViewEvent::OpenChangesFocused => {
+                    let changes = this.open_changes(view, window, cx);
+                    gpui::Focusable::focus_handle(changes.read(cx), cx).focus(window, cx);
+                }
                 ThreadViewEvent::Git(action) => {
                     let tab = this.open_changes(view, window, cx);
                     tab.update(cx, |c, cx| c.run_git(*action, window, cx));
