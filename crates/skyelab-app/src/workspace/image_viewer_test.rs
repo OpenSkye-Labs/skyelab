@@ -16,7 +16,7 @@ fn zoom_steps_hold_at_the_ends() {
 
 #[test]
 fn only_image_attachments_are_kept() {
-    let png = [0x89, b'P', b'N', b'G', 0, 0, 0, 0].to_vec();
+    let png = crate::ui::image_bombs::real(image::ImageFormat::Png, 8);
     let files = [
         skyelab_agent::Attachment::new("a.png", png).expect("png"),
         skyelab_agent::Attachment::new("notes.txt", b"hi".to_vec()).expect("text"),
@@ -24,7 +24,10 @@ fn only_image_attachments_are_kept() {
     let kept = image_viewer::images_of(&files);
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].0, "a.png");
-    assert_eq!(kept[0].1.format, ImageFormat::Png);
+    assert_eq!(
+        kept[0].1.as_ref().expect("a real image passes").format,
+        ImageFormat::Png
+    );
 }
 
 #[gpui::test]

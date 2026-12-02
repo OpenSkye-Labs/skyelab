@@ -187,6 +187,8 @@ mod folder_watch_test;
 #[cfg(all(test, unix))] // uses publish_test's fake-gh helpers
 mod generate_text_test;
 #[cfg(test)]
+mod image_bombs_test;
+#[cfg(test)]
 mod image_viewer_test;
 #[cfg(all(test, unix))]
 mod import_refused_test;

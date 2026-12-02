@@ -42,12 +42,9 @@ fn device(id: &str, state: DeviceState) -> Device {
     }
 }
 
-/// A PNG header saying `width` x 2400; enough for `png_size` and distinct per width.
+/// A PNG saying `width` x 2400 with no pixel data; enough for `png_size` and the image gate, distinct per width.
 fn png(width: u32) -> Vec<u8> {
-    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
-    png.extend(width.to_be_bytes());
-    png.extend(2400u32.to_be_bytes());
-    png
+    crate::ui::image_bombs::png(width, 2400)
 }
 
 impl DeviceSource for Fake {
