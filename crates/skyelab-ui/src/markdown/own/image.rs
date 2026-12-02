@@ -1,22 +1,23 @@
-//! Images in replies, as the engine shows them: a `data:` URL decoded here (GPUI's loader only fetches), any other
-//! URL handed to GPUI's loader; sized by laying the image out once, a small square while it hasn't loaded; a linked
-//! image opens its link.
+//! Images in replies, as the engine shows them: a `data:` URL decoded here (GPUI's loader only fetches) once
+//! `image_limits` passes it, else its refusal as text; any other URL handed to GPUI's loader; sized by laying the
+//! image out once, a small square while it hasn't loaded; a linked image opens its link.
 
 use super::text::LinkFn;
+use crate::image_limits::{self, Refused};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AbsoluteLength, AnyElement, App, AvailableSpace, ClickEvent, DefiniteLength, Image,
-    ImageFormat, ImageSource, InteractiveElement as _, IntoElement, MouseButton, ObjectFit, Pixels,
-    SharedString, Size, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window,
-    img, px, relative, size,
+    ImageFormat, ImageSource, InteractiveElement as _, IntoElement, MouseButton, ObjectFit,
+    ParentElement as _, Pixels, SharedString, Size, StatefulInteractiveElement as _, Styled as _,
+    StyledImage as _, Window, div, img, px, relative, size,
 };
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 /// `data:` images decoded once, by URL; those a frame didn't draw are dropped after it.
 #[derive(Default)]
 pub struct ImageCache {
-    decoded: HashMap<String, Option<Arc<Image>>>,
+    decoded: HashMap<String, Option<Result<Arc<Image>, Refused>>>,
     used: HashSet<String>,
 }
 
@@ -37,7 +38,8 @@ impl ImageCache {
             }
         };
         match decoded {
-            Some(image) => ImageSource::Image(image),
+            Some(Ok(image)) => ImageSource::Image(image),
+            Some(Err(refused)) => ImageSource::Image(placeholder(refused)),
             None => SharedString::from(url.to_owned()).into(),
         }
     }
@@ -48,12 +50,32 @@ impl ImageCache {
     }
 }
 
-fn data_url_image(url: &str) -> Option<Arc<Image>> {
+fn data_url_image(url: &str) -> Option<Result<Arc<Image>, Refused>> {
     let data = data_url::DataUrl::process(url).ok()?;
     let mime = data.mime_type();
     let format = ImageFormat::from_mime_type(&format!("{}/{}", mime.type_, mime.subtype))?;
     let (bytes, _) = data.decode_to_vec().ok()?;
-    Some(Arc::new(Image::from_bytes(format, bytes)))
+    Some(image_limits::image(format, bytes))
+}
+
+/// The empty image standing for a refusal, one per reason, so [`refused`] can tell it from a real one.
+fn placeholder(refused: Refused) -> Arc<Image> {
+    static TOO_LARGE: LazyLock<Arc<Image>> = LazyLock::new(|| Arc::new(Image::empty()));
+    static UNREADABLE: LazyLock<Arc<Image>> = LazyLock::new(|| Arc::new(Image::empty()));
+    match refused {
+        Refused::TooLarge(_) => TOO_LARGE.clone(),
+        Refused::Unreadable => UNREADABLE.clone(),
+    }
+}
+
+/// Why `source` was refused, when it is a refusal's placeholder.
+pub(super) fn refused(source: &ImageSource) -> Option<Refused> {
+    let ImageSource::Image(image) = source else {
+        return None;
+    };
+    [Refused::TooLarge(None), Refused::Unreadable]
+        .into_iter()
+        .find(|r| Arc::ptr_eq(image, &placeholder(*r)))
 }
 
 /// Opens `url` through the view's link handler, or, without one, in the browser (not on a right click or a long
@@ -103,6 +125,18 @@ pub(super) fn element(
     (width, height): (Option<DefiniteLength>, Option<DefiniteLength>),
     on_link: Option<LinkFn>,
 ) -> AnyElement {
+    if let Some(refused) = refused(source) {
+        // The reason in the image's place, in the reply's own text style.
+        return div()
+            .id(id)
+            .debug_selector(|| "own-image-refused".into())
+            .role(gpui::accesskit::Role::Image)
+            .aria_label(refused.message())
+            .italic()
+            .opacity(0.7)
+            .child(refused.message())
+            .into_any_element();
+    }
     let image = img(source.clone())
         .id(id)
         .debug_selector(|| "own-image".into())

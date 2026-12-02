@@ -12,6 +12,8 @@ mod flow_layout;
 #[cfg(test)]
 mod flow_links_test;
 mod image;
+#[cfg(test)]
+mod image_bombs_test;
 mod link_nodes;
 #[cfg(test)]
 mod link_right_click_test;
