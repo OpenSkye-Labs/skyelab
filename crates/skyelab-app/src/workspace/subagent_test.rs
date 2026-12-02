@@ -228,7 +228,7 @@ fn fake_subagent_prompt_streams_a_card(cx: &mut TestAppContext) {
             .filter(|i| matches!(i, Item::Subagent(_)))
             .cloned()
             .collect();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         v.toggle_tool("toolu_sa", cx);
     });
     cx.run_until_parked();

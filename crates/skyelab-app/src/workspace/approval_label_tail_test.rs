@@ -25,7 +25,7 @@ fn a_long_commands_label_keeps_its_tail(cx: &mut gpui::TestAppContext) {
     }));
     one.view.update(cx, |v, cx| {
         v.items = items;
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

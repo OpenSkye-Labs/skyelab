@@ -74,7 +74,7 @@ fn command_block(command: &str, cx: &mut gpui::TestAppContext) -> gpui::Pixels {
     items.push(Item::Approval(bash(json!({"command": command, "description": "Run it"}))));
     one.view.update(cx, |v, cx| {
         v.items = items;
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

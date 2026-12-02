@@ -96,7 +96,7 @@ fn marked(provider: Provider, items: Vec<Item>, cx: &mut TestAppContext) -> bool
     let (one, cx) = one_view(cx, provider, bin, None);
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

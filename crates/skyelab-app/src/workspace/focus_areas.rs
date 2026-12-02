@@ -11,6 +11,9 @@ use gpui::{
     prelude::*, px,
 };
 
+#[path = "focus_landing.rs"]
+mod landing;
+
 actions!(skyelab, [FocusNextArea, FocusPreviousArea, FocusComposer]);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

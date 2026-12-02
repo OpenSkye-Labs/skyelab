@@ -39,7 +39,7 @@ impl ThreadView {
             }
         }
         for ix in stale {
-            self.lists.splice(ix..ix + 1, 1);
+            self.lists.splice(ix..ix + 1, 1, cx);
         }
         let watched = Arc::downgrade(&session);
         self.session = Some(session);
@@ -307,7 +307,7 @@ impl ThreadView {
         self.keep_partial(cx);
         let old = self.items.len();
         if let Some(first) = crate::workspace::thread_model::settle_live(&mut self.items) {
-            self.lists.splice(first..old, self.items.len() - first);
+            self.lists.splice(first..old, self.items.len() - first, cx);
         }
         // A fork or side chat has no session until its first send starts one (with its context prompt).
         self.read_only = self.thread.as_ref().is_none_or(|t| {

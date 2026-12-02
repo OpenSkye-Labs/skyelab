@@ -171,24 +171,26 @@ fn a_control_under_the_composer_is_lifted_above_it(cx: &mut TestAppContext) {
     assert!(shown(at, seen_rect(&view, cx)), "Copy code {at:?} stays under the composer");
 }
 
-/// GPUI draws a `list`'s focused row after the visible ones, at a made-up spot, when it is scrolled wholly away; a
-/// reveal from that spot would scroll the wrong way. A kit control keeps its focus handle in element state, which goes
-/// with the row, so the focus goes too and no reveal starts there. If this changes, the reveal must place such a row
-/// from its index (`window.request_autoscroll`).
+/// A row scrolled wholly away keeps a focused control in it (#194): GPUI keeps drawing the row through its
+/// `FocusableRows` handle, after the visible ones at a made-up spot, so the focus stays and no reveal starts from that
+/// spot (it would scroll the wrong way): the list stays where the user scrolled it.
 #[cfg(unix)]
 #[gpui::test]
-fn a_control_in_a_row_scrolled_wholly_away_loses_the_focus(cx: &mut TestAppContext) {
+fn a_control_in_a_row_scrolled_wholly_away_keeps_the_focus(cx: &mut TestAppContext) {
     let (_f, view, cx, ix) = scrolled_past_the_table(cx);
     tab_to(cx, "Copy table", false);
     settle(cx);
-    scroll_list(
-        &view,
-        ListOffset {
-            item_ix: ix + 10,
-            offset_in_item: px(0.),
-        },
-        cx,
+    let away = ListOffset {
+        item_ix: ix + 10,
+        offset_in_item: px(0.),
+    };
+    scroll_list(&view, away, cx);
+    settle(cx);
+    let stop = cx.update(|window, cx| crate::ui::test_support::focused_stop(window, cx));
+    assert!(
+        stop.is_some_and(|s| s.name.starts_with("Copy table")),
+        "the focus left the row scrolled away"
     );
-    assert!(bounds_of(cx, "Copy table").is_none(), "the reply's row is still drawn");
-    assert!(cx.update(|window, cx| window.focused(cx)).is_none(), "the focus stayed on a row drawn nowhere");
+    let top = view.read_with(cx, |v, _| v.own_list().logical_scroll_top());
+    assert_eq!(top.item_ix, away.item_ix, "the list jumped back to the focused row");
 }

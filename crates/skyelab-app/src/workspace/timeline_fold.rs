@@ -93,25 +93,29 @@ fn header<V: ItemsView>(
         .filter(|m| !m.is_empty())
         .map(str::to_owned)
         .collect();
-    let toggle = h_flex()
-        .id(SharedString::from(match &fold {
-            Some((_, key)) => key.clone(),
-            None => format!("turn-head-{label}"),
-        }))
-        .flex_shrink_0()
-        .gap_1()
-        .px_1()
-        .rounded(ui::RADIUS_MD)
-        .text_size(ui::BODY)
-        .text_color(muted)
-        .child(label.clone())
-        .when_some(fold, |el, (open, key)| {
-            el.role(gpui::accesskit::Role::Button)
-                .aria_label(label)
+    let ring = theme.ring;
+    let toggle = match fold {
+        // A disclosure button: a Tab stop with a ring, its name and open state for a screen reader (#209).
+        Some((open, key)) => {
+            let id = SharedString::from(key.clone());
+            let row = ui::Pressable::new(id.clone())
+                .role(gpui::accesskit::Role::Button)
+                .accessibility_label(label.clone())
                 .aria_expanded(open)
                 .debug_selector(|| "turn-fold".into())
+                .on_any_mouse_down(|_, window, _| window.prevent_default())
+                .flex_shrink_0()
+                .gap_1()
+                .px_1()
+                .rounded(ui::RADIUS_MD)
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .focus_visible(move |s| s.border_color(ring))
+                .text_size(ui::BODY)
+                .text_color(muted)
                 .cursor_pointer()
                 .hover(move |s| s.text_color(fg))
+                .child(label)
                 .child(
                     Icon::new(if open {
                         SkyeIcon::ChevronDown
@@ -120,8 +124,19 @@ fn header<V: ItemsView>(
                     })
                     .size_3p5(),
                 )
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&key, cx)))
-        });
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&key, cx)));
+            ui::focus_scroll::track_button(id, row).into_any_element()
+        }
+        None => h_flex()
+            .id(SharedString::from(format!("turn-head-{label}")))
+            .flex_shrink_0()
+            .gap_1()
+            .px_1()
+            .text_size(ui::BODY)
+            .text_color(muted)
+            .child(label)
+            .into_any_element(),
+    };
     h_flex()
         .w_full()
         .justify_center()

@@ -142,7 +142,7 @@ fn a_row_changed_in_place_keeps_the_reading_offset(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let before = anchor(&view, cx);
     view.update(cx, |v, cx| {
-        v.lists.splice(row..row + 1, 1);
+        v.lists.splice(row..row + 1, 1, cx);
         cx.notify();
     });
     cx.run_until_parked();
@@ -159,6 +159,6 @@ fn a_reader_in_removed_rows_lands_on_the_first_changed_row() {
         item_ix: 6,
         offset_in_item: px(40.),
     });
-    super::timeline_list::splice(&list, 5..7, 1);
+    super::timeline_list::splice(&list, None, 5..7, 1);
     assert_eq!(list.logical_scroll_top().item_ix, 5);
 }

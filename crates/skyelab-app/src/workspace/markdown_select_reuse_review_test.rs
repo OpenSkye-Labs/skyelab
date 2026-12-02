@@ -13,7 +13,7 @@ fn a_press_after_a_composer_only_redraw_still_selects_reply_text(cx: &mut TestAp
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
     one.view.update(cx, |v, cx| {
         v.items = vec![Item::Text("The first reply has plain words to select here.".into())].into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

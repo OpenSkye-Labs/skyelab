@@ -26,7 +26,7 @@ pub(super) fn view(cx: &mut TestAppContext) -> (One, &mut VisualTestContext) {
 pub(super) fn show(one: &One, cx: &mut VisualTestContext, texts: &[String]) {
     one.view.update(cx, |v, cx| {
         v.items = texts.iter().map(|t| Item::Text(t.clone())).collect::<Vec<_>>().into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

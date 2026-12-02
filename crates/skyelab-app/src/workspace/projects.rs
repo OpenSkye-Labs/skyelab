@@ -284,7 +284,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        view.update(cx, |v, _| v.lists.add(window.window_handle()));
+        view.update(cx, |v, cx| v.lists.add(window.window_handle(), cx));
         // Its state shows in the sidebar: rebuild that when what the row shows changed, not on every notify.
         let observe = cx.observe_in(view, window, |this, view, window, cx| {
             this.thread_changed(&view, window, cx)

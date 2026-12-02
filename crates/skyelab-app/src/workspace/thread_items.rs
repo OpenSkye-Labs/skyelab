@@ -120,6 +120,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn docks_asks(&self, _id: &str) -> bool {
         false
     }
+    /// The docked ask's Deny button tracks this, so the focus can land on it (rule 4 of the focus model).
+    fn ask_focus(&self) -> Option<gpui::FocusHandle> {
+        None
+    }
     /// Whether tool `id`, with no result yet, may still get one (its turn's agent runs); else it shows interrupted.
     fn tool_live(&self, _id: &str) -> bool {
         true

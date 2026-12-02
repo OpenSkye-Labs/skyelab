@@ -103,12 +103,45 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   timeline reads a wheel as the user scrolling away, #154); its `_inset` form leaves out what floats over its edges
   (the timeline's top fade and composer). A reveal in a timeline that follows its end stops following and the Scroll
   to end pill shows; a control already in view moves nothing. Settings' body keeps its own reveal with row padding
-  (`BodyScroll`); the new one stands aside there. A dock strip scrolls the focused tab in (`dock/tabs.rs`). A kit
-  control in a row scrolled wholly out of a list loses its focus (its handle lives in element state), so GPUI's
-  made-up spot for an off-screen focused row never reaches a reveal. **Undrawn rows have no tab stops**: a GPUI
+  (`BodyScroll`); the new one stands aside there. A dock strip scrolls the focused tab in (`dock/tabs.rs`). A row
+  scrolled wholly out keeps a focused control in it (rule 2 below). **Undrawn rows have no tab stops**: a GPUI
   `list` paints only the rows in view (its overdraw is measured, not painted), and tab stops are registered at paint.
   So while a reply streams in taller than the view, with no controls yet, Shift-Tab from the composer passed the
   whole timeline (#190). `timeline_entry` notices a Shift-Tab that leaves the composer stack past the rows while
   rows sit above the view, scrolls the list up just far enough for the row above to draw, puts the focus back and
   runs Shift-Tab again (up to four rows, one a frame); the reveal then shows the control it lands on. In a test, a direct `ListState` scroll needs a
   `window.refresh()` to redraw the cached timeline before reading bounds.
+
+## Focus model
+
+Four rules, one owner each. `workspace/focus_walk_test.rs` (the ratchet) walks Tab and Shift-Tab over the sidebar,
+a thread with four turns, the empty tools sheet and Settings closed with Esc; a new surface goes in there.
+
+1. **Every Tab stop is a named, visible kit control.** It reports itself through `focus_scroll::track_focused` (kit
+   buttons do, as `TrackedButton`), so the reveal and the ratchet see it. A container that takes the keys without a
+   control in it (a panel's root, #185, #206) is a named Group drawn with `track_focused`, never a bare handle.
+2. **A focused row stays drawn (#194).** `FocusableRows` gives each row of a GPUI `list` a handle through
+   `ListState::splice_focusable`; GPUI then keeps a row holding the focus drawn after it scrolls out, so its control
+   keeps the focus, its ring and its AX node. Every `reset`/`splice` of such a list goes through `FocusableRows`, or the
+   handles drift off their rows. GPUI draws the kept row after the visible ones, so a Tab from it would follow paint
+   order: `list_walk` first scrolls it back in, then steps.
+3. **Tab walks a list as if every row were drawn (#209).** `ListWalk::walks_tab` registers a list. A step that starts
+   in it and would leave it while undrawn rows remain that way scrolls the list (half a view down, one row up),
+   puts the focus back and steps again after the frame, up to 8 times per press; a press made meanwhile waits its turn.
+   Tab from above lands on the list's zero-size entry stop (drawn ahead of the rows) and goes on from row 0, so rows
+   without controls at the top can't make Tab skip the list; Shift-Tab passes the entry stop. A climb that scrolls
+   the focused row out steps on from the entry stop, never from the kept row. The sidebar's thread list is one roving
+   stop instead (`panels/sidebar_keys.rs`): Up/Down move, Return opens, the menu key and Shift-F10 open the row's menu.
+   Tab back in lands on the row that last held the focus; the shown thread's row only before any did, or once that
+   row is gone.
+4. **The focus never ends on nothing (#210, #185).** `Workspace::land_focus` (`focus_landing.rs`, on GPUI's
+   `on_focus_lost`) puts it in the thread whose view holds `window.focus_lost_restore_target()`: its next waiting
+   card's Deny (`ThreadView::land`; never an Allow, so a double Return or a card swapped in under the focus can't
+   approve a command unread), else its prompt; else the floating tools panel's shown control; else the shown
+   thread's prompt (a focus lost outside any thread never lands on a card). It does nothing while the window is inactive (`on_focus_lost` sees a background window
+   too; a fixture window is inactive until `activate_window()`) or a dialog is open.
+
+Test notes: a keyboard click fires on key-up, and `simulate_keystrokes` sends only the key-down, so press a focused
+button with `focus_rig::press`. The rig installs no window-bounds observer: after `simulate_resize`, call
+`focus_rig::resize`, which refits the right dock as the app does. A one-panel dock group draws no tab strip, so its
+keys rest on the panel's root (rule 1).

@@ -153,6 +153,11 @@ use super::super::thread_list::SETTLED_PAGE;
 
 #[path = "sidebar_clock.rs"]
 mod clock;
+#[path = "sidebar_entry.rs"]
+mod entry;
+#[path = "sidebar_keys.rs"]
+mod keys;
+pub(in crate::workspace) use keys::{SEARCH_CONTEXT, bind_keys, focusable};
 #[path = "sidebar_shelves.rs"]
 mod shelves;
 #[cfg(test)]
@@ -199,7 +204,9 @@ pub struct Sidebar {
     pub appeared: Option<(SharedString, ui::motion::Appeared)>,
     /// The list's lines, rebuilt with the rows (`rows_changed`); only the visible ones are drawn.
     entries: Vec<Entry>,
-    list: ListState,
+    pub(in crate::workspace) list: ListState,
+    rows_focus: keys::RowFocus,
+    _enter: Subscription,
     /// How often the rows were rebuilt: tests check a keystroke or a streamed delta rebuilds nothing.
     #[cfg(test)]
     pub rebuilds: usize,
@@ -231,6 +238,8 @@ impl Sidebar {
             }
         });
         let focus = cx.focus_handle();
+        let rows_focus = keys::RowFocus::new(cx);
+        let _enter = cx.on_focus(&rows_focus.entry, window, Self::enter_list);
         let mut this = Self {
             sections,
             marks: Default::default(),
@@ -248,6 +257,8 @@ impl Sidebar {
             appeared: None,
             entries: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, gpui::px(200.)),
+            rows_focus,
+            _enter,
             #[cfg(test)]
             rebuilds: 0,
             _search,
@@ -271,6 +282,7 @@ impl Sidebar {
         self.entries = self.entries();
         let top = self.list.logical_scroll_top();
         self.list.reset(self.entries.len());
+        self.focus_rows(cx);
         self.list.scroll_to(ListOffset {
             item_ix: top.item_ix.min(self.entries.len() - 1),
             offset_in_item: top.offset_in_item,
@@ -283,158 +295,24 @@ impl Sidebar {
 // The sidebar draws its own header.
 panel!(Sidebar, "Sidebar", closable: false, title_bar: false, |_this| "Sidebar");
 
-impl Sidebar {
-    /// List line `ix`, spaced as the sections were: 16 px between blocks, 4 under a header, 2 between rows.
-    fn render_entry(&self, ix: usize, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let fade_now = ui::motion::Appeared::now(cx);
-        let theme = cx.theme();
-        let now = (self.clock.now)();
-        let (top, el) = match self.entries[ix] {
-            Entry::Header(s) if self.sections[s].foldable => {
-                let s = &self.sections[s];
-                let open = !self.folded.contains(&s.title);
-                let head = self.fold_head(&s.title, s.items.len(), open, cx);
-                (if ix == 0 { 0. } else { 16. }, head)
-            }
-            Entry::ShelfHead(k) => {
-                let shelf = &self.shelves[k];
-                let open = self.opened.contains(&shelf.title);
-                (
-                    16.,
-                    self.fold_head(&shelf.title, shelf.items.len(), open, cx),
-                )
-            }
-            Entry::ShelfRow(k, i) => (
-                2.,
-                self.row(
-                    &self.shelves[k].items[i],
-                    false,
-                    (now, fade_now),
-                    window,
-                    theme,
-                ),
-            ),
-            Entry::ShelfMore(k) => {
-                let more = (self.shelves[k].items.len() - self.shelf_shown(&self.shelves[k]))
-                    .min(SETTLED_PAGE);
-                let row = ui::row("shelf-more", false, theme)
-                    .aria_label(format!("Show {more} more"))
-                    .pl(gpui::px(THREAD_INDENT))
-                    .text_size(ui::META)
-                    .text_color(theme.muted_foreground)
-                    .on_click(cx.listener(|this, _, _, cx| this.show_more(cx)))
-                    .child(format!("Show {more} more"));
-                (2., row.into_any_element())
-            }
-            Entry::Header(s) => {
-                let s = &self.sections[s];
-                let header = ui::SectionHeader::new(s.title.clone())
-                    .when_some(section_button(s), |h, b| h.trailing(b));
-                (if ix == 0 { 0. } else { 16. }, header.into_any_element())
-            }
-            Entry::Empty(s) => {
-                let s = &self.sections[s];
-                let empty = ui::EmptyState::new(s.empty_title.clone()).hint(s.empty_hint.clone());
-                (4., empty.into_any_element())
-            }
-            Entry::Row(s, i) => {
-                let row = self.row(
-                    &self.sections[s].items[i],
-                    false,
-                    (now, fade_now),
-                    window,
-                    theme,
-                );
-                (if i == 0 { 4. } else { 2. }, row)
-            }
-            Entry::ArchivedHead => {
-                let head = self.archived_head(theme).into_any_element();
-                (if ix == 0 { 0. } else { 16. }, head)
-            }
-            Entry::Archived(i) => match &self.archived {
-                Some(a) => (
-                    2.,
-                    self.row(&a.items[i], true, (now, fade_now), window, theme),
-                ),
-                None => (0., div().into_any_element()),
-            },
-            Entry::End => (12., div().into_any_element()),
-        };
-        div().px_2().pt(gpui::px(top)).child(el).into_any_element()
-    }
-
-    fn row(
-        &self,
-        item: &SidebarItem,
-        indent: bool,
-        (now, fade_now): (i64, ui::motion::Appeared),
-        window: &Window,
-        theme: &crate::ui::Theme,
-    ) -> AnyElement {
-        let row = sidebar_row(
-            item,
-            self.marks.get(&item.id),
-            indent,
-            super::sidebar_rows::RowLook {
-                cards: !self.cards_held,
-                searching: self.searching,
-                now,
-                meta: self.meta.clone(),
-            },
-            &self.snooze,
-            window,
-            theme,
-        );
-        let since = self
-            .appeared
-            .as_ref()
-            .filter(|a| a.0 == item.id)
-            .map(|a| a.1);
-        ui::motion::appear_since(row, since, fade_now, item.id.clone())
-    }
-
-    /// The archived threads' toggle row ("Archived 3").
-    fn archived_head(&self, theme: &crate::ui::Theme) -> gpui::Stateful<gpui::Div> {
-        let (open, count, toggle) = self.archived.as_ref().map_or((false, 0, None), |a| {
-            (a.open, a.items.len(), Some(a.toggle.boxed_clone()))
-        });
-        ui::row("archived-toggle", false, theme)
-            .aria_label(format!("Archived ({count})"))
-            .aria_expanded(open)
-            .pl(gpui::px(THREAD_INDENT))
-            .text_size(ui::META)
-            .text_color(theme.muted_foreground)
-            .on_click(move |_, window, cx| {
-                if let Some(t) = &toggle {
-                    dispatch(t.boxed_clone(), window, cx)
-                }
-            })
-            .child(
-                Icon::new(if open {
-                    SkyeIcon::ChevronDown
-                } else {
-                    SkyeIcon::ChevronRight
-                })
-                .size_3(),
-            )
-            .child(Icon::new(SkyeIcon::Archive).size_3())
-            .child(div().flex_1().child("Archived"))
-            .child(count.to_string())
-    }
-}
-
 impl Render for Sidebar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("Sidebar");
         let pill = super::super::update_notice::pill(cx.entity_id(), window, cx);
         let theme = cx.theme();
         let focus = self.focus.clone();
+        self.settle_cursor(window);
+        let entry = self.rows_focus.entry.clone().tab_stop(self.entry_stop());
         v_flex()
             .id("sidebar")
             .role(gpui::accesskit::Role::Complementary)
             .aria_label("Sidebar")
             .accessibility_id("sidebar")
             .track_focus(&self.focus)
+            .on_action(cx.listener(Self::next_row))
+            .on_action(cx.listener(Self::prev_row))
+            .on_action(cx.listener(Self::open_row))
+            .on_action(cx.listener(Self::open_focused_menu))
             .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
                 this.cards_held = true;
                 cx.notify();
@@ -482,9 +360,12 @@ impl Render for Sidebar {
                     .a11y_list_area(&self.list)
                     .role(gpui::accesskit::Role::List)
                     .aria_label("Threads")
+                    .key_context(keys::LIST_CONTEXT)
+                    .relative()
                     .flex_1()
                     .min_h_0()
                     .w_full()
+                    .child(div().absolute().size_0().track_focus(&entry))
                     .child(
                         list(
                             self.list.clone(),

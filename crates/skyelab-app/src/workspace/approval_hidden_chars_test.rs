@@ -29,7 +29,7 @@ fn draw(a: ApprovalItem, cx: &mut gpui::TestAppContext) -> (Vec<String>, gpui::V
     super::shown_text::clear();
     one.view.update(cx, |v, cx| {
         v.items = items;
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

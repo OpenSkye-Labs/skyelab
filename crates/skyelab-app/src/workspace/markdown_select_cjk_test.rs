@@ -23,7 +23,7 @@ fn a_chip_before_wide_text_draws_selects_and_copies(cx: &mut TestAppContext) {
     for text in texts {
         one.view.update(cx, |v, cx| {
             v.items = vec![Item::Text(text.clone())].into();
-            v.lists.reset(1);
+            v.lists.reset(1, cx);
             cx.notify();
         });
         cx.run_until_parked();

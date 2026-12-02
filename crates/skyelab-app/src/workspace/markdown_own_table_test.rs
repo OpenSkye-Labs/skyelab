@@ -17,7 +17,7 @@ fn view(cx: &mut TestAppContext) -> (One, &mut VisualTestContext) {
 fn show(one: &One, cx: &mut VisualTestContext, items: Vec<Item>) {
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

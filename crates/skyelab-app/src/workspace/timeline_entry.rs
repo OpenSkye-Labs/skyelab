@@ -14,17 +14,23 @@ const MAX_STEPS: u8 = 4;
 
 #[derive(Default)]
 pub(in crate::workspace) struct Entry {
-    /// Tracked by the composer stack and by the timeline's rows, made on first use.
-    focus: Option<(FocusHandle, FocusHandle)>,
+    /// Tracked by the composer stack, by the timeline's rows and by the list walk's entry stop, made on first use.
+    focus: Option<(FocusHandle, FocusHandle, FocusHandle)>,
     /// Rows climbed so far by the Shift-Tab being replayed; 0 when the user pressed it.
     steps: u8,
 }
 
 impl Entry {
-    /// The composer stack's handle and the rows'.
-    pub(in crate::workspace) fn handles(&mut self, cx: &mut App) -> (FocusHandle, FocusHandle) {
+    /// The composer stack's handle, the rows' and the list walk's entry stop.
+    pub(in crate::workspace) fn handles(
+        &mut self,
+        cx: &mut App,
+    ) -> (FocusHandle, FocusHandle, FocusHandle) {
         self.focus
-            .get_or_insert_with(|| (cx.focus_handle(), cx.focus_handle()))
+            .get_or_insert_with(|| {
+                let entry = cx.focus_handle().tab_stop(true);
+                (cx.focus_handle(), cx.focus_handle(), entry)
+            })
             .clone()
     }
 }
@@ -39,7 +45,7 @@ impl ThreadView {
     ) {
         cx.propagate();
         let replayed = std::mem::take(&mut self.timeline.entry.steps);
-        let (stack, rows) = self.timeline.entry.handles(cx);
+        let (stack, rows, _) = self.timeline.entry.handles(cx);
         if !stack.contains_focused(window, cx) {
             return;
         }
@@ -61,11 +67,8 @@ impl ThreadView {
             list.scroll_to(list.logical_scroll_top());
             this.timeline.entry.steps = replayed + 1;
             window.focus(&from, cx);
-            // Next-frame callbacks run before that frame's draw: wait one more, so the row above has its stops.
-            window.on_next_frame(|window, _| {
-                window.on_next_frame(|window, cx| window.dispatch_action(Box::new(TabPrev), cx))
-            });
-            window.refresh();
+            // Once the timeline has painted the row above, with its stops (the list walk's own trigger).
+            crate::ui::replay_after_draw(window, true);
         });
     }
 }

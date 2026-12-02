@@ -188,7 +188,7 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
         t.items.push(super::thread_model::Item::Text(format!(
             "| File | Renamed to |\n|---|---|\n| `{DEEP_FILE}:1` | `{DEEP_FILE}:2` |\n"
         )));
-        t.lists.reset(t.items.len());
+        t.lists.reset(t.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();
@@ -318,7 +318,7 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
             },
         ]
         .into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

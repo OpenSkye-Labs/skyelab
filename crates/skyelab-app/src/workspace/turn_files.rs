@@ -205,7 +205,7 @@ impl ThreadView {
                 // The dividers grow a row: measure them again.
                 for ix in 0..this.items.len() {
                     if matches!(this.items[ix], Item::Done { .. }) {
-                        this.lists.splice(ix..ix + 1, 1);
+                        this.lists.splice(ix..ix + 1, 1, cx);
                     }
                 }
                 cx.notify();

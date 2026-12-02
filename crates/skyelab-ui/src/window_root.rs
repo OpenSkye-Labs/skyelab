@@ -48,10 +48,8 @@ impl Render for WindowRoot {
         let surface = div()
             .id("root")
             .key_context(CONTEXT)
-            .on_action(|_: &Tab, window, cx| focus_trap::advance(window, cx, Window::focus_next))
-            .on_action(|_: &TabPrev, window, cx| {
-                focus_trap::advance(window, cx, Window::focus_prev)
-            })
+            .on_action(|_: &Tab, window, cx| focus_trap::advance_dir(window, cx, false))
+            .on_action(|_: &TabPrev, window, cx| focus_trap::advance_dir(window, cx, true))
             .relative()
             .size_full()
             .font_family(theme.font_family.clone())
@@ -114,9 +112,9 @@ pub fn window_root(
                 .any(|b| b.match_keystrokes(std::slice::from_ref(&event.keystroke)) == Some(false))
         };
         if bound_to(&Tab, cx) {
-            focus_trap::advance(window, cx, Window::focus_next);
+            focus_trap::advance_dir(window, cx, false);
         } else if bound_to(&TabPrev, cx) {
-            focus_trap::advance(window, cx, Window::focus_prev);
+            focus_trap::advance_dir(window, cx, true);
         }
     });
     WindowRoot {

@@ -12,17 +12,27 @@ const SETTLE_ROWS: usize = 8;
 
 /// Rows `old` were replaced by `count` rows. Rows changed in place are measured again, keeping the reader's offset
 /// inside the row they are reading (`splice` would put them back at its top); only rows added or removed are spliced.
-pub(in crate::workspace) fn splice(list: &ListState, old: Range<usize>, count: usize) {
+pub(in crate::workspace) fn splice(
+    list: &ListState,
+    rows: Option<(&crate::ui::FocusableRows, &gpui::App)>,
+    old: Range<usize>,
+    count: usize,
+) {
+    // Rows added or removed get their focus handles with them (`ui::FocusableRows`, #194).
+    let splice = |old: Range<usize>, count: usize| match rows {
+        Some((rows, cx)) => rows.splice(list, old, count, cx),
+        None => list.splice(old, count),
+    };
     let same = old.len().min(count);
     // A reader in rows that go (a fold merged them) lands on the first changed row, as a plain splice puts them.
     if (old.start + same..old.end).contains(&list.logical_scroll_top().item_ix) {
-        return list.splice(old, count);
+        return splice(old, count);
     }
     if same > 0 {
         list.remeasure_items(old.start..old.start + same);
     }
     if old.len() != count {
-        list.splice(old.start + same..old.end, count - same);
+        splice(old.start + same..old.end, count - same);
     }
 }
 

@@ -505,7 +505,12 @@ impl TextInput {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focus = self.focus.clone().tab_stop(!self.is_disabled());
-        self.element(window, cx).test_support().track_focus(&focus)
+        let focused = focus.is_focused(window);
+        // The input is the stop and names it (keyboard.md); its field's wrapper reveals it.
+        super::focus_scroll::name_focused(
+            focused,
+            self.element(window, cx).test_support().track_focus(&focus),
+        )
     }
 }
 

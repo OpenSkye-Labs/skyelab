@@ -733,3 +733,28 @@ mod changes_follow_thread_turns_test;
 mod turn_attribution_gaps_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod footer_account_branch_order_test;
+
+#[cfg(all(test, unix))]
+pub(super) mod focus_rig;
+#[cfg(all(test, unix))]
+mod surfaces_tab_test;
+#[cfg(all(test, unix))]
+mod timeline_shift_tab_turns_test;
+#[cfg(all(test, unix))]
+mod sidebar_keys_test;
+#[cfg(all(test, unix))]
+mod focus_kept_scroll_test;
+#[cfg(all(test, unix))]
+mod permission_focus_test;
+#[cfg(all(test, unix))]
+mod settings_sheet_focus_test;
+#[cfg(all(test, unix))]
+mod focus_landing_test;
+#[cfg(all(test, unix))]
+mod focus_walk_test;
+#[cfg(all(test, unix))]
+mod button_keys_test;
+#[cfg(all(test, unix))]
+mod sidebar_list_button_enter_test;
+#[cfg(all(test, unix))]
+mod sidebar_down_selected_test;

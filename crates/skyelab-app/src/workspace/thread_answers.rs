@@ -230,7 +230,7 @@ impl ThreadView {
             .iter()
             .position(|i| matches!(i, super::Item::Approval(a) if a.id == id))
         {
-            self.lists.splice(ix..ix + 1, 1);
+            self.lists.splice(ix..ix + 1, 1, cx);
         }
         cx.notify();
     }
@@ -369,6 +369,9 @@ impl ItemsView for ThreadView {
     }
     fn docks_asks(&self, id: &str) -> bool {
         self.dock().is_some_and(|a| a.id == id)
+    }
+    fn ask_focus(&self) -> Option<gpui::FocusHandle> {
+        Some(self.ask_focus.clone())
     }
     fn can_answer_questions(&self, _: &App) -> bool {
         self.session.is_some()

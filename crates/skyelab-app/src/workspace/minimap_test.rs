@@ -68,7 +68,7 @@ fn the_rail_draws_a_tick_per_prompt_and_a_click_jumps_to_it(cx: &mut gpui::TestA
     }
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();
@@ -156,7 +156,7 @@ fn an_accessibility_press_jumps_and_closes_the_card(cx: &mut gpui::TestAppContex
     }
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();

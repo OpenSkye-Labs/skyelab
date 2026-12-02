@@ -10,6 +10,7 @@ pub(in crate::workspace) mod entry;
 use super::thread::ThreadView;
 use super::thread_items::render_item;
 use crate::ui::A11yScrollArea as _;
+use crate::ui::ListWalk as _;
 use gpui::{
     AnyView, Context, Entity, IntoElement, Render, StyleRefinement, Subscription, WeakEntity,
     Window, div, list, prelude::*,
@@ -48,8 +49,8 @@ impl Render for TimelineView {
             return div().into_any_element();
         };
         let wid = window.window_handle().window_id();
-        let (timeline, running, finding, minimap, stack, rows_focus) =
-            thread.update(cx, |v, cx| {
+        let (timeline, running, finding, minimap, stack, (_, rows_focus, walk_entry)) = thread
+            .update(cx, |v, cx| {
                 let timeline = v.lists.timeline(window.window_handle()).clone();
                 let finding = v.timeline.find.input.is_some();
                 let stack = (
@@ -62,10 +63,11 @@ impl Render for TimelineView {
                     finding,
                     v.render_minimap(window, cx),
                     stack,
-                    v.timeline.entry.handles(cx).1,
+                    v.timeline.entry.handles(cx),
                 )
             });
         let rows = timeline.list.clone();
+        let row_focus = timeline.rows.clone();
         super::timeline_list::settle_rows_above(&rows);
         // The list's padding, top (`pt_3` below) and bottom (the floating stack's room) together.
         let pads = f32::from(window.rem_size()) * 0.75 + f32::from(stack.0);
@@ -98,6 +100,8 @@ impl Render for TimelineView {
             // Where the focus is, for Shift-Tab into rows not drawn (`timeline_entry`).
             .track_focus(&rows_focus)
             .a11y_list_area_inset(&rows, fade_h, stack.0)
+            // Tab and Shift-Tab from a row's control walk the rows not drawn yet (#209).
+            .walks_tab(&rows, &row_focus, &rows_focus, &walk_entry)
             .size_full()
             .relative()
             .flex()
@@ -121,7 +125,14 @@ impl Render for TimelineView {
                             });
                             let key = super::thread_items::ItemsView::items(v).key(ix);
                             let id = gpui::ElementId::NamedInteger("appear".into(), key);
-                            crate::ui::motion::appear_while(row, fading, id)
+                            let row = crate::ui::motion::appear_while(row, fading, id);
+                            // The row's own handle: GPUI keeps a row holding the focus drawn when it scrolls out (#194).
+                            match row_focus.handle(ix) {
+                                Some(h) => {
+                                    div().w_full().track_focus(&h).child(row).into_any_element()
+                                }
+                                None => row,
+                            }
                         })
                         .unwrap_or_else(|_| div().into_any_element())
                 })

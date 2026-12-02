@@ -242,7 +242,8 @@ impl Workspace {
             &self.sidebar.clone(),
             |this, _, e: &super::panels::SidebarSearch, cx| this.search_threads(e.0.clone(), cx),
         );
-        self._attention = vec![activation, search];
+        let lost = cx.on_focus_lost(window, Self::land_focus);
+        self._attention = vec![activation, search, lost];
     }
 
     /// The shown threads were looked at: clear their unread markers.

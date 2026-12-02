@@ -96,7 +96,13 @@ pub use highlight_theme::HighlightTheme;
 pub mod markdown;
 mod observe;
 pub use observe::{ObservedElement, TestSupportExt};
+#[cfg(any(test, feature = "test-support"))]
+mod focus_stop;
 pub mod focus_trap;
+mod focusable_rows;
+pub use focusable_rows::FocusableRows;
+mod list_walk;
+pub use list_walk::{ListWalk, replay_after_draw};
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 pub mod themes;

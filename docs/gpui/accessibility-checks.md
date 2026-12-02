@@ -30,3 +30,7 @@ the basics are in [accessibility.md](accessibility.md).
   one is an empty stop for a screen reader (each table link sat in one). Name the node (a markdown text with links is
   named by its text, `markdown/own/text.rs`) or give it no role. `ui::test_support::name_problems` reports
   `UNNAMED_GROUP` on every surface `a11y_surfaces_test` draws; a custom element (no `test_support`) needs its own test.
+- **Every Tab stop, on every main surface (`workspace/focus_walk_test.rs`).** Tab and Shift-Tab walk the sidebar, a
+  thread, the empty tools sheet and Settings closed with Esc until a stop repeats; each stop must be a named kit
+  control drawn inside the window, and the focus is never empty. Its `KNOWN` list works as the names test's does. The
+  rules it checks: [keyboard.md](keyboard.md), "Focus model".

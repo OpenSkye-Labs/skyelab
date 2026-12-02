@@ -55,7 +55,7 @@ fn a_vertical_wheel_over_a_wide_table_scrolls_the_timeline(cx: &mut TestAppConte
     let handle = cx.update(|window, _| window.window_handle());
     one.view.update(cx, |v, cx| {
         v.items = items.into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         v.lists.glide_to_end(handle);
         cx.notify();
     });

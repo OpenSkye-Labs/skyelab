@@ -31,7 +31,7 @@ fn a_very_narrow_turn_line_never_cuts_its_first_item(cx: &mut TestAppContext) {
             },
         ]
         .into();
-        v.lists.reset(v.items.len());
+        v.lists.reset(v.items.len(), cx);
         cx.notify();
     });
     cx.run_until_parked();
