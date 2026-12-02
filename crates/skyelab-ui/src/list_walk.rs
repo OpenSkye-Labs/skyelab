@@ -2,8 +2,8 @@
 //! A `list` paints only the rows in view and tab stops are registered at paint, so a step from a row's control past
 //! the drawn rows left the list while rows with controls sat undrawn beyond them (#209). A list registers its state
 //! and a handle containing its rows ([`ListWalk::walks_tab`]); when a step started inside it leaves it while rows
-//! remain that way, the list scrolls about one row through its own API, the focus goes back, and the step runs again
-//! once that row is drawn. A press made while that runs waits its turn.
+//! remain that way, the list scrolls half a view through its own API, the focus goes back, and the step runs again
+//! once that row is drawn. A press made while that runs waits its turn, and keeps its own direction.
 
 use crate::FocusableRows;
 use gpui::{
@@ -11,16 +11,19 @@ use gpui::{
     WeakFocusHandle, Window, WindowId, canvas, px,
 };
 use std::cell::RefCell;
+use std::time::{Duration, Instant};
 
-/// Rows climbed for one key press before giving up (each takes a frame).
+/// Scrolls for one key press before giving up (each takes a frame).
 const MAX_STEPS: u8 = 8;
+/// A climb whose list stopped painting (its thread closed mid-climb) is dropped after this, so Tab never stays queued.
+const STALE: Duration = Duration::from_millis(500);
 
 thread_local! {
     /// The lists drawn so far, by window: their rows' handle, state and entry stop. A list's record is replaced each
     /// frame.
     static LISTS: RefCell<Vec<Listed>> = const { RefCell::new(Vec::new()) };
-    /// Per window: the press being replayed (rows climbed so far) and the presses queued behind it.
-    static PENDING: RefCell<Vec<(WindowId, Pending)>> = const { RefCell::new(Vec::new()) };
+    /// Per window: the press being replayed (rows climbed so far), the presses queued behind it, and when it was set.
+    static PENDING: RefCell<Vec<(WindowId, Pending, Instant)>> = const { RefCell::new(Vec::new()) };
 }
 
 type Listed = (
@@ -35,6 +38,8 @@ type Listed = (
 struct Pending {
     climbed: u8,
     queued: u8,
+    /// The queued presses' directions, oldest in the lowest bit (Shift-Tab when set).
+    queued_back: u8,
     /// The step to run again once the list has drawn the row it scrolled in (Shift-Tab when true).
     replay: Option<bool>,
     /// A key press to send again then, through its action ([`replay_after_draw`]).
@@ -61,7 +66,9 @@ pub trait ListWalk: InteractiveElement + ParentElement + Styled + Sized {
                 move |_, window, _| {
                     let id = window.window_handle().window_id();
                     LISTS.with_borrow_mut(|lists| {
-                        lists.retain(|(_, h, ..)| h.upgrade().is_some() && *h != focus);
+                        lists.retain(|(w, h, ..)| {
+                            h.upgrade().is_some() && !(*w == id && *h == focus)
+                        });
                         lists.push((id, focus, list, rows, stop));
                     });
                 },
@@ -137,10 +144,9 @@ pub fn replay_after_draw(window: &mut Window, back: bool) {
 /// The step to replay (Shift-Tab when true) and whether it is resent as a key press.
 fn take_replay(window: &Window) -> Option<(bool, bool)> {
     let mut p = pending(window)?;
-    let (back, resend) = match (p.replay.take(), p.resend.take()) {
-        (Some(back), _) => (back, false),
-        (None, Some(back)) => (back, true),
-        (None, None) => return None,
+    let (back, resend) = match p.replay.take() {
+        Some(back) => (back, false),
+        None => (p.resend.take()?, true),
     };
     set_pending(window, Some(p));
     Some((back, resend))
@@ -148,31 +154,39 @@ fn take_replay(window: &Window) -> Option<(bool, bool)> {
 
 fn pending(window: &Window) -> Option<Pending> {
     let id = window.window_handle().window_id();
-    PENDING.with_borrow(|p| p.iter().find(|(w, _)| *w == id).map(|(_, p)| *p))
+    PENDING.with_borrow(|p| {
+        p.iter()
+            .find(|(w, _, at)| *w == id && at.elapsed() < STALE)
+            .map(|(_, p, _)| *p)
+    })
 }
 
 fn set_pending(window: &Window, value: Option<Pending>) {
     let id = window.window_handle().window_id();
     PENDING.with_borrow_mut(|p| {
-        p.retain(|(w, _)| *w != id);
+        p.retain(|(w, ..)| *w != id);
         if let Some(v) = value {
-            p.push((id, v));
+            p.push((id, v, Instant::now()));
         }
     });
 }
 
-/// Whether a press must wait: a replay is under way. The press is queued behind it.
-pub(crate) fn queue_behind_replay(window: &Window) -> bool {
+/// Whether a press must wait: a replay is under way. The press (Shift-Tab when `back`) is queued behind it; past
+/// eight queued presses, more are dropped.
+pub(crate) fn queue_behind_replay(window: &Window, back: bool) -> bool {
     let Some(p) = pending(window).filter(|p| p.climbed > 0) else {
         return false;
     };
-    set_pending(
-        window,
-        Some(Pending {
-            queued: p.queued.saturating_add(1),
-            ..p
-        }),
-    );
+    if p.queued < 8 {
+        set_pending(
+            window,
+            Some(Pending {
+                queued: p.queued + 1,
+                queued_back: p.queued_back | (u8::from(back) << p.queued),
+                ..p
+            }),
+        );
+    }
     true
 }
 
@@ -269,7 +283,7 @@ pub(crate) fn step(
         .is_some_and(|now| Some(&now) != from.as_ref())
         && !in_left_row(window, cx);
     let Some(((area, list, ..), from)) = start.zip(from) else {
-        return finish(window, cx, back, p.queued);
+        return finish(window, cx, p);
     };
     let more = if back {
         list.logical_scroll_top().item_ix > 0
@@ -279,7 +293,7 @@ pub(crate) fn step(
             .is_none_or(|b| b.bottom() > list.viewport_bounds().bottom() + px(0.5))
     };
     if (moved && area.contains_focused(window, cx)) || !more || p.climbed >= MAX_STEPS {
-        return finish(window, cx, back, p.queued);
+        return finish(window, cx, p);
     }
     let dy = if back {
         -(list.logical_scroll_top().offset_in_item + px(1.))
@@ -302,17 +316,18 @@ pub(crate) fn step(
     false
 }
 
-/// A press done: the next queued one runs.
-fn finish(window: &mut Window, cx: &mut App, back: bool, queued: u8) -> bool {
-    if queued == 0 {
+/// A press done: the next queued one runs, in its own direction.
+fn finish(window: &mut Window, cx: &mut App, p: Pending) -> bool {
+    if p.queued == 0 {
         set_pending(window, None);
         return true;
     }
+    let back = p.queued_back & 1 == 1;
     set_pending(
         window,
         Some(Pending {
-            climbed: 0,
-            queued: queued - 1,
+            queued: p.queued - 1,
+            queued_back: p.queued_back >> 1,
             ..Pending::default()
         }),
     );

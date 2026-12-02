@@ -77,8 +77,6 @@ pub(super) fn plain_row(
                         .into_any_element(),
                 )
             }
-            // shortcut: the time is computed when the sidebar draws, so an idle sidebar shows it as of its last redraw;
-            // add a minute timer if stale times get noticed.
             None => item.updated_ms.map(|t| {
                 div()
                     .flex_shrink_0()

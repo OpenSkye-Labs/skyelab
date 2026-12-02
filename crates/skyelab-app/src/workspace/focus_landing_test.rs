@@ -5,11 +5,10 @@ use super::focus_rig::{named, rig_with_threads, stop};
 use gpui::TestAppContext;
 
 #[gpui::test]
-fn a_focused_control_that_disappears_lands_on_the_composer(cx: &mut TestAppContext) {
+fn closing_the_tools_panel_with_nothing_focused_leaves_the_composer_focused(cx: &mut TestAppContext) {
     let (r, cx) = rig_with_threads(1, cx);
     let id = r.thread("Shown", cx);
     let _view = r.open(id, cx);
-    // A popover opened from its header button and closed with Esc: its button had the focus, nothing to give it back to.
     cx.update(|window, cx| window.blur(cx));
     cx.run_until_parked();
     cx.dispatch_action(super::layout::ToggleRightPanel);

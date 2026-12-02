@@ -25,8 +25,8 @@ impl FocusableRows {
     /// remeasured keeps its handle without a call here.
     pub fn splice(&self, list: &ListState, old: Range<usize>, count: usize, cx: &App) {
         let mut handles = self.0.borrow_mut();
-        // Never out of step while every change to `list` comes through here; if one didn't, rows past the end get
-        // fresh handles (they keep no focus until their next splice) rather than another row's.
+        // Every change to `list` must come through here, or handles shift onto other rows; this only keeps the
+        // indexing in bounds.
         handles.resize_with(list.item_count(), || cx.focus_handle());
         let old = old.start.min(handles.len())..old.end.min(handles.len());
         let kept = old.len().min(count);

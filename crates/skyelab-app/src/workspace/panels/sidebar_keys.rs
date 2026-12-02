@@ -1,6 +1,6 @@
-//! The thread list is one roving Tab stop (docs/gpui/keyboard.md, "Focus model"; #208): Tab enters on the current
-//! row (the shown thread's, else the last one focused), Up and Down move between rows, Return opens one, and the menu
-//! key or Shift-F10 opens its menu. Every row tracks its own focus handle, kept by key across rebuilds and given to
+//! The thread list is one roving Tab stop (docs/gpui/keyboard.md, "Focus model"; #208): Tab, or Down from the search
+//! field, enters on the row last focused, else the shown thread's; Up and Down move between rows, Return opens one,
+//! and the menu key or Shift-F10 opens its menu. With no row focused (a section button), these keys go on to it. Every row tracks its own focus handle, kept by key across rebuilds and given to
 //! the list through `splice_focusable`, so a focused row stays drawn when it scrolls out.
 
 use super::*;
@@ -135,10 +135,14 @@ impl Sidebar {
         Some(h.tab_stop(self.cursor_ix() == Some(ix)))
     }
 
-    /// Whether the list's own stop stands in for the current row: that row wasn't drawn last frame.
+    /// Whether the list's own stop stands in for the current row: that row wasn't drawn in view last frame.
     pub(super) fn entry_stop(&self) -> bool {
-        self.cursor_ix()
-            .is_some_and(|ix| self.list.bounds_for_item(ix).is_none())
+        let view = self.list.viewport_bounds();
+        self.cursor_ix().is_some_and(|ix| {
+            self.list
+                .bounds_for_item(ix)
+                .is_none_or(|b| !b.intersects(&view))
+        })
     }
 
     pub(super) fn enter_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -158,13 +162,16 @@ impl Sidebar {
     }
 
     fn step(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let keys = &self.rows_focus.keys;
         let from = self.focused_ix(window);
+        let from_search = self.search.read(cx).focus_handle(cx).is_focused(window);
+        if from.is_none() && (back || !from_search) {
+            return cx.propagate();
+        }
+        let keys = &self.rows_focus.keys;
         let next = match (from, back) {
             (Some(i), false) => (i + 1..keys.len()).find(|&j| keys[j].is_some()),
             (Some(i), true) => (0..i).rev().find(|&j| keys[j].is_some()),
-            (None, false) => keys.iter().position(Option::is_some),
-            (None, true) => None,
+            (None, _) => self.cursor_ix(),
         };
         match next {
             Some(ix) => self.focus_entry(ix, window, cx),
@@ -186,7 +193,7 @@ impl Sidebar {
     /// Return: what a click on the focused entry does.
     pub(super) fn open_row(&mut self, _: &OpenRow, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ix) = self.focused_ix(window) else {
-            return;
+            return cx.propagate();
         };
         if let Some(item) = self.entry_item(ix) {
             return dispatch(item.action.boxed_clone(), window, cx);
@@ -212,7 +219,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) {
         let Some(ix) = self.focused_ix(window) else {
-            return;
+            return cx.propagate();
         };
         let Some(marks) = self.entry_item(ix).and_then(|i| self.marks.get(&i.id)) else {
             return;

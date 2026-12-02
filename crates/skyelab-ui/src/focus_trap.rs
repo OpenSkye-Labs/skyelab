@@ -67,7 +67,7 @@ pub fn advance(window: &mut Window, cx: &mut App, step: fn(&mut Window, &mut App
 /// Tab (`back` false) or Shift-Tab, as the window root runs it: [`advance`], walking undrawn list rows
 /// ([`crate::list_walk`]). A press made while a row is being drawn for the last one waits its turn.
 pub fn advance_dir(window: &mut Window, cx: &mut App, back: bool) {
-    if crate::list_walk::queue_behind_replay(window) {
+    if crate::list_walk::queue_behind_replay(window, back) {
         return;
     }
     replay(window, cx, back);
