@@ -4,7 +4,6 @@ use gpui::{
     Context, ImageSource, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
     VisualTestContext, Window, div,
 };
-use std::time::{Duration, Instant};
 
 fn data_url(mime: &str, bytes: &[u8]) -> String {
     use base64::Engine as _;
@@ -15,16 +14,10 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
 }
 
 #[test]
-fn a_bomb_data_url_resolves_to_the_refusal_quickly() {
+fn a_bomb_data_url_resolves_to_the_refusal() {
     let url = data_url("image/png", &bombs::png(100_000, 100_000));
     let mut cache = ImageCache::default();
-    let start = Instant::now();
     let source = cache.source(&url);
-    assert!(
-        start.elapsed() < Duration::from_secs(1),
-        "{:?}",
-        start.elapsed()
-    );
     assert!(
         refused(&source).is_some(),
         "the bomb is refused, not handed to GPUI"

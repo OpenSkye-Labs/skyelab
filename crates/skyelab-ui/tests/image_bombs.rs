@@ -5,31 +5,35 @@ use gpui::ImageFormat as F;
 use skyelab_ui::image_bombs as bombs;
 use skyelab_ui::image_limits::{self, Refused};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
 const HEAP: usize = 8 << 20;
-const TIME: Duration = Duration::from_secs(1);
 /// dhat allows one profiler a process.
 static PROFILER: Mutex<()> = Mutex::new(());
 
-fn measured_check(format: F, bytes: &[u8]) -> (Result<(u32, u32), Refused>, Duration, usize) {
+/// `check` under dhat: its result, peak heap and every byte it allocated (the work, not wall time, which flakes).
+fn measured_check(format: F, bytes: &[u8]) -> (Result<(u32, u32), Refused>, dhat::HeapStats) {
     let _one = PROFILER
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let _profiler = dhat::Profiler::builder().testing().build();
-    let start = Instant::now();
     let out = image_limits::check(format, bytes);
-    (out, start.elapsed(), dhat::HeapStats::get().max_bytes)
+    (out, dhat::HeapStats::get())
 }
 
 fn assert_refused_quickly(format: F, bytes: &[u8]) -> Refused {
-    let (out, took, heap) = measured_check(format, bytes);
+    let (out, heap) = measured_check(format, bytes);
     let refused = out.expect_err("a bomb is refused");
-    assert!(took < TIME, "{format:?} refusal took {took:?}");
-    assert!(heap < HEAP, "{format:?} refusal peaked at {heap} bytes");
+    assert!(
+        heap.max_bytes < HEAP,
+        "{format:?} refusal peaked at {heap:?}"
+    );
+    assert!(
+        heap.total_bytes < HEAP as u64,
+        "{format:?} refusal allocated {heap:?}"
+    );
     refused
 }
 

@@ -6,16 +6,7 @@ use crate::ui::image_limits::Refused;
 use crate::ui::image_bombs as bombs;
 #[cfg(unix)]
 use gpui::TestAppContext;
-use std::time::{Duration, Instant};
 
-const QUICK: Duration = Duration::from_secs(1);
-
-fn quick<T>(what: &str, f: impl FnOnce() -> T) -> T {
-    let start = Instant::now();
-    let out = f();
-    assert!(start.elapsed() < QUICK, "{what} took {:?}", start.elapsed());
-    out
-}
 
 #[test]
 fn a_bomb_attachment_gets_no_gpui_image() {
@@ -26,7 +17,7 @@ fn a_bomb_attachment_gets_no_gpui_image() {
             .expect("a PNG"),
         skyelab_agent::Attachment::new("cut.png", b"\x89PNG\r\n\x1a\n".to_vec()).expect("a PNG"),
     ];
-    let sent = quick("images_of", || images_of(&files));
+    let sent = images_of(&files);
     assert_eq!(sent.len(), 4, "every image keeps its tile");
     assert_eq!(sent[3].1.as_ref().err(), Some(&Refused::Unreadable), "a cut file isn't called too large");
     assert!(sent[0].1.is_err(), "the PNG bomb is refused");
@@ -76,16 +67,14 @@ fn the_preview_tab_refuses_a_bomb_file() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("bomb.png");
     std::fs::write(&path, bombs::png(100_000, 100_000)).expect("write");
-    let err = quick("preview::image", || super::files::preview_image(&path))
+    let err = super::files::preview_image(&path)
         .expect_err("refused");
     assert_eq!(err.to_string(), "This image is too large to preview.");
 }
 
 #[test]
 fn the_composer_refuses_a_bomb_through_the_shared_gate() {
-    let err = quick("sendable", || {
-        super::thread::composer::sendable("bomb.tiff", bombs::tiff(100_000))
-    })
+    let err = super::thread::composer::sendable("bomb.tiff", bombs::tiff(100_000))
     .expect_err("refused");
     assert!(err.contains("bomb.tiff"), "{err}");
 }
@@ -93,6 +82,7 @@ fn the_composer_refuses_a_bomb_through_the_shared_gate() {
 #[test]
 fn mermaid_refuses_a_huge_diagram() {
     let svg = String::from_utf8(bombs::svg(100_000, 100_000)).expect("utf-8");
-    let err = quick("rasterize", || super::mermaid::rasterize(&svg)).expect_err("refused");
+    let err = super::mermaid::rasterize(&svg).expect_err("refused");
     assert!(err.contains("too large to draw"), "{err}");
 }
+

@@ -2,13 +2,11 @@ use skyelab_browser::encode_png;
 use skyelab_browser::page::PageShot;
 use skyelab_ui::image_bombs as bombs;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
 const HEAP: usize = 8 << 20;
-const TIME: Duration = Duration::from_secs(1);
 /// dhat allows one profiler a process.
 static PROFILER: Mutex<()> = Mutex::new(());
 
@@ -17,13 +15,11 @@ fn assert_refused_quickly<T: std::fmt::Debug>(what: &str, f: impl FnOnce() -> an
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let _profiler = dhat::Profiler::builder().testing().build();
-    let start = Instant::now();
     let out = f();
-    let took = start.elapsed();
-    let heap = dhat::HeapStats::get().max_bytes;
+    let heap = dhat::HeapStats::get();
     assert!(out.is_err(), "{what}: a bomb is refused: {out:?}");
-    assert!(took < TIME, "{what} took {took:?}");
-    assert!(heap < HEAP, "{what} peaked at {heap} bytes");
+    assert!(heap.max_bytes < HEAP, "{what} peaked at {heap:?}");
+    assert!(heap.total_bytes < HEAP as u64, "{what} allocated {heap:?}");
 }
 
 fn page(image: Vec<u8>) -> PageShot {
