@@ -8,6 +8,8 @@ use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
+use crate::ui::image_limits::Refused;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Image, ImageFormat, ImageSource, IntoElement,
@@ -20,7 +22,7 @@ use std::sync::Arc;
 pub(in crate::workspace) const ZOOMS: [f32; 6] = [1.0, 1.5, 2.0, 3.0, 4.0, 6.0];
 
 /// A sent message's images, named, for its thumbnails.
-pub(in crate::workspace) type Sent = Vec<(SharedString, Arc<Image>)>;
+pub(in crate::workspace) type Sent = Vec<(SharedString, Result<Arc<Image>, Refused>)>;
 
 /// The image attachments of a message, as the viewer shows them. Other kinds are left out.
 pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
@@ -29,8 +31,8 @@ pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
         .filter_map(|a| match a.kind {
             AttachmentKind::Image(mime) => {
                 let format = ImageFormat::from_mime_type(mime)?;
-                let image = Image::from_bytes(format, a.data.clone());
-                Some((a.name.clone().into(), Arc::new(image)))
+                let image = crate::ui::image_limits::image(format, a.data.clone());
+                Some((a.name.clone().into(), image))
             }
             _ => None,
         })
@@ -166,13 +168,17 @@ impl Render for ImageViewer {
 }
 
 /// A message's image thumbnails; a click opens the image in the viewer.
-pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent) -> AnyElement {
+pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent, cx: &App) -> AnyElement {
     h_flex()
         .flex_wrap()
         .justify_end()
         .gap_1p5()
         .children(images.iter().enumerate().map(|(i, (name, image))| {
             let (name, image) = (name.clone(), image.clone());
+            let image = match image {
+                Ok(image) => image,
+                Err(refused) => return refused_tile(id, i, &name, refused, cx),
+            };
             div()
                 .id(SharedString::from(format!("sent-image-{id}-{i}")))
                 .role(gpui::accesskit::Role::Button)
@@ -187,7 +193,42 @@ pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent) -> AnyElement {
                         .object_fit(ObjectFit::Cover),
                 )
                 .on_click(move |_, window, cx| open(image.clone(), name.clone(), window, cx))
+                .into_any_element()
         }))
+        .into_any_element()
+}
+
+fn refused_tile(id: u64, i: usize, name: &str, refused: Refused, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let why = match refused {
+        Refused::TooLarge(_) => "Too large to preview",
+        Refused::Unreadable => "Can't be previewed",
+    };
+    div()
+        .id(SharedString::from(format!("sent-image-{id}-{i}")))
+        .debug_selector(|| "sent-image-refused".into())
+        .role(gpui::accesskit::Role::Image)
+        .aria_label(format!("Image {name}, {}", why.to_lowercase()))
+        .size(px(72.))
+        .p_1()
+        .rounded(ui::RADIUS)
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.muted)
+        .text_color(theme.muted_foreground)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_center()
+        .text_xs()
+        // A fixed width to wrap at: the timeline lays rows out at max-content, where `w_full` gives none.
+        .child(
+            div()
+                .w(px(64.))
+                .debug_selector(|| "sent-image-refused-text".into())
+                .child(why),
+        )
+        .test_support()
         .into_any_element()
 }
 

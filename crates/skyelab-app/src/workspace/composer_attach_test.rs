@@ -228,38 +228,9 @@ fn a_png_paste_lands_before_a_send_right_after_it(cx: &mut gpui::TestAppContext)
     assert_eq!(n, 1);
 }
 
-/// A 100-odd byte TIFF whose header declares 100000×100000 8-bit gray pixels (10 GB decoded).
-fn bomb_tiff() -> Vec<u8> {
-    let side = 100_000u32;
-    let mut t = b"II*\0".to_vec();
-    t.extend(8u32.to_le_bytes()); // the IFD follows the header
-    let entries: [(u16, u16, u32); 8] = [
-        (256, 4, side),     // ImageWidth, LONG
-        (257, 4, side),     // ImageLength
-        (258, 3, 8),        // BitsPerSample, SHORT
-        (259, 3, 1),        // Compression: none
-        (262, 3, 1),        // Photometric: black is zero
-        (273, 4, 0),        // StripOffsets
-        (278, 4, side),     // RowsPerStrip
-        (279, 4, u32::MAX), // StripByteCounts: more than 4 GB
-    ];
-    t.extend((entries.len() as u16).to_le_bytes());
-    for (tag, kind, value) in entries {
-        t.extend(tag.to_le_bytes());
-        t.extend(kind.to_le_bytes());
-        t.extend(1u32.to_le_bytes());
-        match kind {
-            3 => t.extend([(value as u16).to_le_bytes(), [0, 0]].concat()),
-            _ => t.extend(value.to_le_bytes()),
-        }
-    }
-    t.extend(0u32.to_le_bytes()); // no next IFD
-    t
-}
-
 #[test]
 fn a_tiff_declaring_huge_sides_is_refused_before_decoding() {
-    let bomb = bomb_tiff();
+    let bomb = crate::ui::image_bombs::tiff(100_000);
     assert!(bomb.len() < 200);
     let start = std::time::Instant::now();
     let e = sendable("bomb.tiff", bomb).expect_err("refused");

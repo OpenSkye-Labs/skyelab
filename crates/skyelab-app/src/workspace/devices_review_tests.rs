@@ -49,11 +49,11 @@ impl DeviceSource for Fake {
         anyhow::bail!("no input in this fake")
     }
     fn screenshot(&self, _: &Device) -> anyhow::Result<Vec<u8>> {
-        // Distinct bytes per shot: GPUI keys an image by a hash of its bytes.
+        // Distinct bytes per shot (GPUI keys an image by a hash of its bytes), with a header the image gate reads.
         let n = self
             .shots
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Ok(vec![n])
+        Ok(crate::ui::image_bombs::png(u32::from(n) + 1, 1))
     }
 }
 

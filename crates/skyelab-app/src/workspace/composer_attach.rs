@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 #[path = "composer_image.rs"]
-mod composer_image;
+pub(super) mod composer_image;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "composer_attach_test.rs"]
 mod tests;
