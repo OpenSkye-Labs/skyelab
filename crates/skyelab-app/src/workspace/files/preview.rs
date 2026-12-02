@@ -313,25 +313,15 @@ pub(in crate::workspace) fn image(full: &Path) -> anyhow::Result<Arc<gpui::Image
         [0x89, b'P', b'N', b'G', ..] => F::Png,
         [0xFF, 0xD8, 0xFF, ..] => F::Jpeg,
         [b'G', b'I', b'F', b'8', ..] => F::Gif,
-        [
-            b'R',
-            b'I',
-            b'F',
-            b'F',
-            _,
-            _,
-            _,
-            _,
-            b'W',
-            b'E',
-            b'B',
-            b'P',
-            ..,
-        ] => F::Webp,
+        b if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => F::Webp,
         [b'B', b'M', ..] => F::Bmp,
         _ => anyhow::bail!("This file isn't an image this preview draws."),
     };
-    Ok(Arc::new(gpui::Image::from_bytes(format, bytes)))
+    use crate::ui::image_limits::Refused;
+    crate::ui::image_limits::image(format, bytes).map_err(|refused| match refused {
+        Refused::TooLarge(_) => anyhow::anyhow!("This image is too large to preview."),
+        Refused::Unreadable => anyhow::anyhow!("This file isn't an image this preview draws."),
+    })
 }
 impl EventEmitter<OpenInEditor> for PreviewPanel {}
 impl EventEmitter<ClosePreview> for PreviewPanel {}

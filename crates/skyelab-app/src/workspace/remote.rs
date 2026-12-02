@@ -82,6 +82,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.open_settings_at(crate::settings::Section::Sharing, window, cx);
+        // On its switch, a control (#235). Focusing never presses it: the key that opened Sharing has already fired.
+        if let Some(panel) = self.remote_panel(cx) {
+            let switch = panel.read(cx).switch.clone();
+            switch.focus(window, cx);
+        }
     }
 
     /// This machine's sharing, for Settings → Machines; `None` without a tailnet hook.

@@ -214,6 +214,7 @@ impl ThreadView {
         let external = how == super::composer_state::Submit::External;
         if !external {
             self.end_dictation(cx); // a send from another device leaves this Mac's dictation alone
+            self.composer.attach_error = None;
         }
         // A docked question takes the composer's text as its answer: Send is its Next (a steer or `/side` still go).
         if how == super::composer_state::Submit::Send

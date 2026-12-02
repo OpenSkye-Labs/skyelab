@@ -1,7 +1,6 @@
 //! The right end of the composer footer: the context meter, the changes button and the branch.
 
 use super::thread::ThreadView;
-use super::thread_worktree::OpenChanges;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -9,20 +8,24 @@ use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex};
 use gpui::{Context, Pixels, div, prelude::*, px};
 
-/// The narrowest the branch gets: the end of its name, which tells `prefix/one` from `prefix/two` (#78, #83).
-const BRANCH_FLOOR: Pixels = px(60.);
+/// The narrowest the branch gets: the end of its name, which tells `prefix/one` from `prefix/two` (#78, #83). Its
+/// floor is measured from its last six letters (#238); never under this.
+pub(super) const BRANCH_FLOOR: Pixels = px(60.);
 
 impl ThreadView {
-    /// The footer's git state; `measuring` for a copy laid out alone to size its slot, and `floor` for the narrowest
-    /// it gets: the branch at its 60 px floor, the rest whole.
+    /// The footer's git state; `measuring` for a copy laid out alone to size its slot, `floor` for the narrowest
+    /// it gets (the branch at its floor, the rest whole), and `word` for the meter's "context" and the Changes
+    /// button's "changed" (#236: they go before the account is cut).
     pub(super) fn render_footer_end(
         &self,
-        picks: bool,
-        side: bool,
         measuring: bool,
         floor: bool,
+        word: bool,
+        branch_floor: Pixels,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
+        let side = self.is_side_chat();
+        let picks = self.footer_picks();
         let theme = cx.theme();
         let footer = &self.composer.footer;
         let view = cx.entity_id();
@@ -32,14 +35,24 @@ impl ThreadView {
             .children(self.context_meter().map(|m| {
                 let color = super::thread::context_meter::meter_color(&m, theme);
                 let tip = m.tooltip();
+                let key = format!(
+                    "footer-context-text-{}{view}",
+                    if measuring { "measure-" } else { "" }
+                );
                 h_flex()
                     .id("footer-context")
                     .debug_selector(|| "footer-context".into())
+                    .test_support()
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(m.text())
                     .flex_shrink_0()
                     .gap_1()
                     .text_color(color)
-                    .child(m.text())
-                    .when(m.near_full(), |el| el.child("· /compact"))
+                    .child(crate::workspace::shown_text::label(
+                        key,
+                        if word { m.text() } else { m.short() },
+                    ))
+                    .when(word && m.near_full(), |el| el.child("· /compact"))
                     .tooltip(move |window, cx| {
                         crate::ui::Tooltip::new(tip.clone()).build(window, cx)
                     })
@@ -50,19 +63,24 @@ impl ThreadView {
                 } else {
                     format!("{n} changed")
                 };
+                let label = match (word, n) {
+                    (true, _) => Some(shown.clone()),
+                    (false, 0) => None,
+                    (false, n) => Some(n.to_string()),
+                };
                 Button::new("footer-changes")
                     .ghost()
                     .xsmall()
                     .icon(Icon::new(SkyeIcon::FileDiff))
                     .accessibility_label(format!("Open Changes ({shown})"))
-                    .label(shown)
+                    .when_some(label, |b, l| b.label(l))
                     .tooltip("Open Changes")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_changes(&OpenChanges, window, cx)
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        cx.emit(super::thread::ThreadViewEvent::OpenChangesFocused)
                     }))
             }))
             .when(floor && !side && footer.branch.is_some(), |el| {
-                el.child(div().w(BRANCH_FLOOR).flex_shrink_0())
+                el.child(div().w(branch_floor).flex_shrink_0())
             })
             .children(footer.branch.clone().filter(|_| picks && !floor).map(|b| {
                 // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
@@ -102,7 +120,7 @@ impl ThreadView {
                             .role(gpui::accesskit::Role::Label)
                             .aria_label(format!("Branch: {b}"))
                             // Keeps the end of its name in a full footer, like the machine chip (#83).
-                            .min_w(BRANCH_FLOOR)
+                            .min_w(branch_floor)
                             .gap_1p5()
                             .child(Icon::new(SkyeIcon::GitBranch).size_3())
                             .child(

@@ -7,6 +7,7 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, TextField, TextInput, TextInputEvent, h_flex, v_flex};
 use crate::workspace::diff_comments::{DiffComment, DiffComments, gutter_name};
 use crate::workspace::thread::composer::composer_context::ChipKind;
@@ -195,7 +196,7 @@ impl ChangesView {
     }
 
     /// Lines can be commented: there is a thread to send the comments to, or a pull request to review.
-    fn commentable(&self) -> bool {
+    pub(super) fn commentable(&self) -> bool {
         self.thread.is_some() || self.pr.is_some()
     }
 
@@ -270,9 +271,6 @@ impl ChangesView {
             .left_0()
             .h_full()
             .w(px(width))
-            // The focus ring recolors this border (`focusable`).
-            .border_1()
-            .border_color(gpui::transparent_black())
             .when(self.commentable(), |d| {
                 let view = cx.entity().downgrade();
                 d.role(gpui::accesskit::Role::Button)
@@ -296,8 +294,15 @@ impl ChangesView {
             });
         let stop = (self.commentable() && self.gutter_has_stop(row, left))
             .then(|| self.keys.diff.clone().tab_stop(true));
-        let ring = cx.theme().ring;
-        crate::workspace::panels::focusable(gutter, stop, window, ring)
+        // The ring is the whole row's (`diff_ring`, #238.6); the gutter only holds the stop.
+        let gutter = gutter.test_support();
+        match stop {
+            Some(h) => {
+                crate::ui::focus_scroll::track_focused(h.is_focused(window), gutter.track_focus(&h))
+                    .into_any_element()
+            }
+            None => gutter.into_any_element(),
+        }
     }
 
     /// What shows under the item whose rows `shows` names: comments ending there, then the draft.

@@ -10,7 +10,7 @@ mod settings_sheet_focus_test;
 #[cfg(all(test, unix))]
 mod focus_landing_test;
 #[cfg(all(test, unix))]
-mod focus_walk_test;
+pub(crate) mod focus_walk_test;
 #[cfg(all(test, unix))]
 mod focus_rehome_test;
 #[cfg(all(test, unix))]
@@ -29,3 +29,4 @@ mod sheet_closing_keys_test;
 mod bottom_bar_test;
 #[cfg(all(test, unix))]
 mod status_bar_sheet_keys_test;
+include!("test_mods_round16.rs");

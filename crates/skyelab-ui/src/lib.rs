@@ -5,6 +5,7 @@
 //! theme.
 
 mod a11y_clip;
+pub mod keyboard_ring;
 pub mod shown_text;
 pub use a11y_clip::{Shown as A11yShown, a11y_clipped};
 mod a11y_disabled;
@@ -95,6 +96,9 @@ mod text_wrap;
 pub mod theme;
 pub mod theme_load;
 pub use highlight_theme::HighlightTheme;
+#[cfg(any(test, feature = "test-support"))]
+pub mod image_bombs;
+pub mod image_limits;
 pub mod markdown;
 mod observe;
 pub use observe::{ObservedElement, TestSupportExt};

@@ -137,6 +137,8 @@ mod device_agent_test;
 #[cfg(test)]
 mod devices_review_tests;
 #[cfg(test)]
+mod device_screenshot_bomb_test;
+#[cfg(test)]
 mod devices_tests;
 #[cfg(test)]
 mod diff_prefs_test;
@@ -186,6 +188,8 @@ mod focus_areas_test;
 mod folder_watch_test;
 #[cfg(all(test, unix))] // uses publish_test's fake-gh helpers
 mod generate_text_test;
+#[cfg(test)]
+mod image_bombs_test;
 #[cfg(test)]
 mod image_viewer_test;
 #[cfg(all(test, unix))]

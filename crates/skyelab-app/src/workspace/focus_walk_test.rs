@@ -28,7 +28,7 @@ fn on_dock_tab(cx: &mut VisualTestContext) -> bool {
 
 /// Presses `key` until a stop repeats (one cycle, at most 400 stops), checking each stop. The stop it started on must
 /// be in the cycle when it is a Tab stop: one Tab can leave but never come back to is a trap of its own.
-fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<String>, used: &mut Vec<&str>) -> Vec<String> {
+pub(crate) fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<String>, used: &mut Vec<&str>) -> Vec<String> {
     let label = |s: &Option<crate::ui::test_support::FocusedStop>| match s {
         Some(s) => format!("{:?} {}", s.role, s.name),
         None => "-".into(),
@@ -140,6 +140,26 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     assert!(owned.is_empty(), "KNOWN may not park the issues this ratchet fixed: {owned:?}");
     let stale: Vec<_> = KNOWN.iter().filter(|(part, _)| !used.contains(part)).collect();
     assert!(stale.is_empty(), "KNOWN entries no longer seen: {stale:?}");
+    assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
+}
+
+/// #235: Devices opened from the status bar puts the keys on its named group, and Tab walks it onto named stops.
+#[gpui::test]
+fn devices_opened_from_the_status_bar_walks_onto_named_stops(cx: &mut TestAppContext) {
+    let (_r, cx) = rig_with_threads(1, cx);
+    super::focus_rig::press_until(cx, "tab", |n| n == "Devices");
+    super::focus_rig::press(cx, "enter");
+    let (mut found, mut used) = (Vec::new(), Vec::new());
+    match stop(cx) {
+        Some(s) if s.name == "Devices" => {}
+        s => found.push(format!("opening Devices put the keys on {:?}", s.map(|s| s.name))),
+    }
+    for key in ["tab", "shift-tab"] {
+        let names = walk(cx, "Devices", key, &mut found, &mut used);
+        if !names.iter().any(|n| n.contains("Refresh")) {
+            found.push(format!("{key} never reached the panel's Refresh: {names:?}"));
+        }
+    }
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
 

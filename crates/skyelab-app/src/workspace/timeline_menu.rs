@@ -214,7 +214,7 @@ pub(super) fn prompt_row<V: ItemsView>(
         .gap_1p5()
         .children(
             this.sent_images(text)
-                .map(|images| super::image_viewer::thumbnails(key, images)),
+                .map(|images| super::image_viewer::thumbnails(key, images, cx)),
         )
         .child(on_message(
             div()

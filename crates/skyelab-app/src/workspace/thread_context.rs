@@ -50,6 +50,14 @@ impl Meter {
         }
     }
 
+    /// The meter without its word, for a footer short of room: "12%", or the token count.
+    pub fn short(&self) -> String {
+        match self.percent {
+            Some(p) => format!("{p}%"),
+            None => context::tokens_text(self.tokens),
+        }
+    }
+
     pub fn near_full(&self) -> bool {
         self.percent.is_some_and(context::near_full)
     }

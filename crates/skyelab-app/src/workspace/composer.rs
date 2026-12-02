@@ -5,6 +5,8 @@
 // The composer's parts. Their `super::` paths name the workspace's modules through the imports below.
 #[path = "composer_attach.rs"]
 mod composer_attach;
+#[cfg(test)]
+pub(in crate::workspace) use composer_attach::composer_image::sendable;
 #[path = "composer_checkout_menu.rs"]
 mod composer_checkout_menu;
 #[path = "composer_context.rs"]
@@ -111,7 +113,7 @@ pub(in crate::workspace) use composer_machine::machine_name;
 use crate::ui::SkyeIcon;
 #[cfg(test)]
 use crate::workspace::*;
-use crate::workspace::{lock, thread, thread_worktree};
+use crate::workspace::{lock, thread};
 pub(in crate::workspace) use composer_keys::bind_keys;
 pub(in crate::workspace) use composer_popover::{hint, popover};
 pub(in crate::workspace) use composer_state::{Composer, SteerPrompt, Submit, shown_prompt};
@@ -271,6 +273,7 @@ impl ThreadView {
             .children(queue)
             .children(stash_badge)
             .child(card)
+            .children(self.render_attach_error(cx))
             .children(self.composer.notice.clone().map(|n| {
                 div()
                     .px_2()

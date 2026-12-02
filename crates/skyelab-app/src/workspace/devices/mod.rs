@@ -318,14 +318,19 @@ impl DevicesPanel {
 
     /// Shows `png` as the device's latest screenshot.
     pub(super) fn show_screenshot(&mut self, id: &str, png: Vec<u8>, cx: &mut Context<Self>) {
-        let image = Arc::new(Image::from_bytes(ImageFormat::Png, png));
+        let ops = self.ops.entry(id.to_string()).or_default();
+        let image = match screenshot_image(png) {
+            Ok(image) => image,
+            Err(e) => {
+                ops.error = Some(e);
+                uncache(ops.screenshot.take(), cx);
+                cx.notify();
+                return;
+            }
+        };
+        ops.error = None;
         let new_id = image.id();
-        let old = self
-            .ops
-            .entry(id.to_string())
-            .or_default()
-            .screenshot
-            .replace(image);
+        let old = ops.screenshot.replace(image);
         // Same bytes, same cache entry: the new image is drawn from it.
         uncache(old.filter(|old| old.id() != new_id), cx);
         cx.notify();
@@ -492,4 +497,13 @@ impl Workspace {
         cx.notify();
         panel
     }
+}
+
+fn screenshot_image(png: Vec<u8>) -> Result<Arc<Image>, String> {
+    crate::ui::image_limits::image(ImageFormat::Png, png).map_err(|refused| match refused {
+        crate::ui::image_limits::Refused::TooLarge(_) => {
+            "The screenshot is too large to preview".to_owned()
+        }
+        crate::ui::image_limits::Refused::Unreadable => "The screenshot can't be read".to_owned(),
+    })
 }

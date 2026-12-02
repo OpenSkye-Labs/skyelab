@@ -13,8 +13,18 @@ use gpui::{
     prelude::*, px,
 };
 use skyelab_agent::AttachmentKind;
-use skyelab_agent::{Attachment, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS};
+use skyelab_agent::{Attachment, MAX_ATTACHMENTS};
 use std::path::PathBuf;
+use std::time::Duration;
+
+#[path = "composer_image.rs"]
+pub(super) mod composer_image;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "composer_attach_test.rs"]
+mod tests;
+
+/// How long an attach error stays under the composer when nothing else clears it first.
+pub(super) const ATTACH_ERROR_FOR: Duration = Duration::from_secs(8);
 
 impl ThreadView {
     pub(in crate::workspace) fn attach_files(
@@ -63,11 +73,11 @@ impl ThreadView {
         cx.spawn(async move |this, cx| {
             let read = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.composer.notice = None;
+                this.composer.attach_error = None;
                 for r in read {
                     match r {
-                        Ok(a) => this.add_attachment(a),
-                        Err(e) => this.composer.notice = Some(e.into()),
+                        Ok(a) => this.add_attachment(a, cx),
+                        Err(e) => this.attach_failed(e, cx),
                     }
                 }
                 cx.notify();
@@ -117,7 +127,8 @@ impl ThreadView {
                     let name = skyelab_core::prompt::pasted_file_name(names);
                     let before = self.composer.attachments.len();
                     if let Ok(a) = Attachment::new(name.clone(), s.text().as_bytes().to_vec()) {
-                        self.add_attachment(a);
+                        self.composer.attach_error = None;
+                        self.add_attachment(a, cx);
                     }
                     // No chip (no room, too big, a kind the account can't take): it goes in as text, not nowhere.
                     taken = self.composer.attachments.len() > before;
@@ -127,12 +138,34 @@ impl ThreadView {
                 }
                 ClipboardEntry::Image(img) => {
                     taken = true;
-                    let n = self.composer.attachments.len() + 1;
+                    let n = self.composer.attachments.len() + self.composer.converting + 1;
                     let name = format!("pasted-{n}.{}", img.format.extension());
-                    match Attachment::new(name, img.bytes.clone()) {
-                        Ok(a) => self.add_attachment(a),
-                        Err(e) => self.composer.notice = Some(format!("{e:#}").into()),
+                    let bytes = img.bytes.clone();
+                    if !composer_image::needs_conversion(&bytes) {
+                        // Added at once, so a send right after the paste carries it.
+                        self.composer.attach_error = None;
+                        match composer_image::sendable(&name, bytes) {
+                            Ok(a) => self.add_attachment(a, cx),
+                            Err(e) => self.attach_failed(e, cx),
+                        }
+                        continue;
                     }
+                    self.composer.converting += 1;
+                    let read =
+                        cx.background_spawn(async move { composer_image::sendable(&name, bytes) });
+                    cx.spawn(async move |this, cx| {
+                        let read = read.await;
+                        let _ = this.update(cx, |this, cx| {
+                            this.composer.converting = this.composer.converting.saturating_sub(1);
+                            this.composer.attach_error = None;
+                            match read {
+                                Ok(a) => this.add_attachment(a, cx),
+                                Err(e) => this.attach_failed(e, cx),
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .detach();
                 }
                 ClipboardEntry::ExternalPaths(paths) => {
                     taken = true;
@@ -146,18 +179,35 @@ impl ThreadView {
     }
 
     /// Adds a read file, checked again here: reads finish in any order, and the account may not take its kind.
-    fn add_attachment(&mut self, a: Attachment) {
+    fn add_attachment(&mut self, a: Attachment, cx: &mut Context<Self>) {
         if self.composer.attachments.len() >= MAX_ATTACHMENTS {
-            self.composer.notice =
-                Some(format!("a message can carry up to {MAX_ATTACHMENTS} files").into());
-            return;
+            let why = format!("a message can carry up to {MAX_ATTACHMENTS} files");
+            return self.attach_failed(why, cx);
         }
         let unfit = self
             .composer_account()
             .and_then(|acct| super::composer_state::unfit(&acct, std::slice::from_ref(&a)));
         match unfit {
-            Some(why) => self.composer.notice = Some(why.into()),
+            Some(why) => self.attach_failed(why, cx),
             None => self.composer.attachments.push(a),
+        }
+    }
+
+    /// Shows why an attach was refused until the next attach, edit or send, [`ATTACH_ERROR_FOR`], or its X (#237).
+    fn attach_failed(&mut self, why: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let timer = cx.background_executor().timer(ATTACH_ERROR_FOR);
+        // Replacing the error drops the older timer, so it never clears a newer error early.
+        let clear = cx.spawn(async move |this, cx| {
+            timer.await;
+            let _ = this.update(cx, |this, cx| this.dismiss_attach_error(cx));
+        });
+        self.composer.attach_error = Some((why.into(), clear));
+        cx.notify();
+    }
+
+    pub(in crate::workspace) fn dismiss_attach_error(&mut self, cx: &mut Context<Self>) {
+        if self.composer.attach_error.take().is_some() {
+            cx.notify();
         }
     }
 
@@ -174,6 +224,7 @@ impl ThreadView {
             }
         }
         self.composer.notice = None;
+        self.composer.attach_error = None;
         cx.notify();
     }
 
@@ -193,7 +244,8 @@ impl ThreadView {
     }
 }
 
-/// One file from disk as an attachment, refused before reading when it is over the cap.
+/// One file from disk as an attachment. Read up to [`composer_image::MAX_FILE_READ`], so a big image can be shrunk;
+/// anything else over the attachment cap is refused after reading.
 fn read_attachment(path: &std::path::Path) -> Result<Attachment, String> {
     let name = path
         .file_name()
@@ -202,25 +254,49 @@ fn read_attachment(path: &std::path::Path) -> Result<Attachment, String> {
     if !meta.is_file() {
         return Err(format!("{name} isn't a file"));
     }
-    if meta.len() > MAX_ATTACHMENT_BYTES as u64 {
+    if meta.len() > composer_image::MAX_FILE_READ {
         return Err(format!(
-            "{name} is over {} MB, the most one attachment can be",
-            MAX_ATTACHMENT_BYTES >> 20
+            "{name} is over {} MB, too big to attach",
+            composer_image::MAX_FILE_READ >> 20
         ));
     }
-    // Read no more than the cap allows: the file may have grown since the check above.
+    // Read no more than the limit allows: the file may have grown since the check above.
     let mut data = Vec::new();
     std::fs::File::open(path)
         .and_then(|f| {
             use std::io::Read as _;
-            f.take(MAX_ATTACHMENT_BYTES as u64 + 1)
+            f.take(composer_image::MAX_FILE_READ + 1)
                 .read_to_end(&mut data)
         })
         .map_err(|e| format!("{name}: {e}"))?;
-    Attachment::new(name, data).map_err(|e| format!("{e:#}"))
+    composer_image::sendable(&name, data)
 }
 
 impl ThreadView {
+    /// Why the last attach was refused, with an X to dismiss it.
+    pub(super) fn render_attach_error(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let (why, _) = self.composer.attach_error.as_ref()?;
+        let theme = cx.theme();
+        Some(
+            h_flex()
+                .px_2()
+                .pt_1()
+                .gap_1()
+                .text_size(ui::META)
+                .text_color(ui::ink(theme, theme.danger))
+                .child(div().min_w_0().child(why.clone()))
+                .child(
+                    Button::new("dismiss-attach-error")
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::new(SkyeIcon::X))
+                        .tooltip("Dismiss")
+                        .on_click(cx.listener(|this, _, _, cx| this.dismiss_attach_error(cx))),
+                )
+                .into_any_element(),
+        )
+    }
+
     /// Removable chips for the attached files, above the prompt.
     pub(super) fn render_attachments(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.composer.attachments.is_empty() {

@@ -390,7 +390,7 @@ impl RenderOnce for Button {
             .when(interactive && !self.selected, |b| {
                 b.hover(move |s| s.bg(hover)).active(move |s| s.bg(active))
             })
-            .focus_visible(move |s| s.border_2().border_color(focus_ring))
+            .keyboard_ring(move |s| s.border_2().border_color(focus_ring))
             .when(self.loading && !self.disabled, |b| b.opacity(0.8))
             .disabled(self.disabled)
             .when_some(self.role, |b, r| b.role(r))

@@ -29,23 +29,25 @@ fn stubs(cx: &mut VisualTestContext) -> Vec<String> {
 /// A real-length name past the chip's cap.
 #[gpui::test]
 fn a_long_account_name_never_draws_a_stub(cx: &mut gpui::TestAppContext) {
-    no_stubs("Claude long-account-name for the platform team", None, cx);
+    no_stubs("Claude long-account-name for the platform team", None, false, cx);
 }
 
 /// An everyday name.
 #[gpui::test]
 fn an_everyday_account_name_never_draws_a_stub(cx: &mut gpui::TestAppContext) {
-    no_stubs("Claude (work laptop)", None, cx);
+    no_stubs("Claude (work laptop)", None, true, cx);
 }
 
 /// #198: a model name too long for the side chat's chip shows the provider's logo alone, never a cut name.
 #[gpui::test]
 fn a_long_model_name_never_draws_a_stub(cx: &mut gpui::TestAppContext) {
-    no_stubs("Claude (work laptop)", Some("claude-sonnet-5-5-long-context-preview"), cx);
+    no_stubs("Claude (work laptop)", Some("claude-sonnet-5-5-long-context-preview"), true, cx);
 }
 
 /// `model`: a picked model whose name is drawn as is (else the fixture's "Opus 5.5", a real Claude name's length).
-fn no_stubs(account: &str, model: Option<&str>, cx: &mut gpui::TestAppContext) {
+/// `whole`: the name fits under the chip's cap, so every composer must draw it uncut (#236: "Claude…" has six
+/// letters and passed the stub check while it hid which account it was).
+fn no_stubs(account: &str, model: Option<&str>, whole: bool, cx: &mut gpui::TestAppContext) {
     {
         // A 13-letter project, as the reporter's.
         let mut f = fixture_named("orbit-planner");
@@ -89,6 +91,33 @@ fn no_stubs(account: &str, model: Option<&str>, cx: &mut gpui::TestAppContext) {
             });
             cx.run_until_parked();
             found.extend(stubs(cx).into_iter().map(|s| format!("{w} pt, side chat: {s}")));
+            for id in [thread.entity_id(), side.entity_id()] {
+                assert!(
+                    !shown_text::shown(&format!("footer-context-text-{id}")).is_empty(),
+                    "precondition: the composer {id:?} draws its context meter at {w} pt"
+                );
+            }
+            // #236: a cut account is allowed only once everything else in its footer is at its short form.
+            for id in [thread.entity_id(), side.entity_id()] {
+                let Some(chip) = cx.debug_bounds(Box::leak(format!("footer-account-{id}").into_boxed_str())) else {
+                    continue;
+                };
+                let cut: Vec<_> = shown_text::shown_at(&format!("account-name:{account}"))
+                    .into_iter()
+                    .filter(|(t, at)| whole && t != account && chip.contains(&at.center()))
+                    .collect();
+                let meter = shown_text::shown(&format!("footer-context-text-{id}"));
+                // Only the thread's footer has a Changes button (a side chat leaves it out).
+                let changes = id == thread.entity_id()
+                    && shown_text::shown("button:footer-changes").iter().any(|(t, _)| t.contains("hange"));
+                let roomy = changes
+                    || meter.iter().any(|(t, _)| t.contains("context"))
+                    || cx.debug_bounds(Box::leak(format!("footer-machine-{id}").into_boxed_str()))
+                        .is_some_and(|b| b.size.width > px(48.));
+                if !cut.is_empty() && roomy {
+                    found.push(format!("{w} pt: CUT account chip {cut:?} while its footer keeps {meter:?} or a machine label"));
+                }
+            }
             let paths = shown_text::shown("status-path-text");
             assert!(!paths.is_empty(), "precondition: the status bar draws its path at {w} pt");
             for (text, _) in paths {

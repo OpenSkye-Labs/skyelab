@@ -20,9 +20,12 @@ Packaging uses [cargo-packager](https://github.com/crabnebula-dev/cargo-packager
 - **Re-running** a tag's workflow makes a second draft; delete the stale draft first.
 - **Signing:** without these repository secrets the macOS app is signed ad hoc (`signing-identity = "-"`, so the bundle
   verifies and keeps its identifier; Gatekeeper still asks on first open), and Windows is unsigned. Never commit them. Each set is all-or-nothing.
-  - macOS, sign + notarize: `APPLE_CERTIFICATE` (base64 Developer ID Application `.p12`), `APPLE_CERTIFICATE_PASSWORD`,
-    `APPLE_SIGNING_IDENTITY` (e.g. `Developer ID Application: Name (TEAMID)`), `APPLE_ID`,
-    `APPLE_PASSWORD` (an app-specific password), `APPLE_TEAM_ID`.
+  - macOS, sign + notarize: the certificate set `APPLE_CERTIFICATE` (base64 Developer ID Application `.p12`),
+    `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (e.g. `Developer ID Application: Name (TEAMID)`), plus one
+    notarization login. The default is an App Store Connect API key: `APPLE_API_KEY` (the key ID), `APPLE_API_ISSUER`
+    (the issuer ID) and `APPLE_API_KEY_P8` (the `.p8` file's text; the macOS leg writes it to a mode-600 file under
+    `$RUNNER_TEMP` and deletes it after packaging). The alternative is an Apple ID: `APPLE_ID`, `APPLE_PASSWORD` (an
+    app-specific password) and `APPLE_TEAM_ID`. When both logins are complete, the API key is used.
   - Windows, through [Azure Artifact Signing](https://learn.microsoft.com/azure/trusted-signing/) (public code-signing
     keys must live in an HSM, so a `.pfx` secret is not an option): `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`,
     `AZURE_TENANT_ID` (an app registration with the signer role), `AZURE_ARTIFACT_SIGNING_ENDPOINT`
