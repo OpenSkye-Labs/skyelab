@@ -108,20 +108,25 @@ impl Workspace {
         let thread = match &self.page {
             Page::Thread(v) => v.upgrade().map(|v| {
                 let v = v.read(cx);
-                (v.focus_handle(cx), v.prompt.read(cx).focus_handle(cx))
+                let rows = v.items.iter().next().is_some();
+                (v.focus_handle(cx), v.prompt.read(cx).focus_handle(cx), rows)
             }),
             Page::RemoteThread(v) => v.upgrade().map(|v| {
                 let v = v.read(cx);
-                (v.focus_handle(cx), v.prompt.read(cx).focus_handle(cx))
+                let rows = v.items.iter().next().is_some();
+                (v.focus_handle(cx), v.prompt.read(cx).focus_handle(cx), rows)
             }),
             _ => None,
         };
         match thread {
-            Some((timeline, prompt)) => {
+            Some((timeline, prompt, rows)) => {
                 let typing = prompt.contains_focused(window, cx);
                 out.push((Area::Composer, prompt, typing));
-                let inside = !typing && timeline.contains_focused(window, cx);
-                out.push((Area::Timeline, timeline, inside));
+                // An empty conversation has nothing to land on: F6 left the focus on the window (#214).
+                if rows {
+                    let inside = !typing && timeline.contains_focused(window, cx);
+                    out.push((Area::Timeline, timeline, inside));
+                }
             }
             None => {
                 let page = match &self.page {
