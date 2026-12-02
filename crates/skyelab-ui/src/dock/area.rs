@@ -73,6 +73,9 @@ pub struct DockArea {
     pub(super) overlay: Option<SharedString>,
     /// The floating dock's focus trap.
     pub(super) overlay_focus: FocusHandle,
+    /// The sheet: how many times it has appeared (each appearance slides in once), whether it showed at the last
+    /// draw, and whether it is sliding out after a close (drawn over the page until the renderer's close settles).
+    pub(super) sheet: super::overlay::Sheet,
     /// A dock whose shown tab takes the keys at its next draw ([`DockArea::focus_shown_tab`]).
     pub(super) tab_focus: Option<DockPlacement>,
 }
@@ -101,6 +104,7 @@ impl DockArea {
             sync_scheduled: false,
             overlay: None,
             overlay_focus: cx.focus_handle(),
+            sheet: Default::default(),
             tab_focus: None,
         }
     }
@@ -178,6 +182,11 @@ impl DockArea {
     }
 
     pub fn toggle_dock(&mut self, at: DockPlacement, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_dock_open(at) {
+            // Every close goes through here (the toggle, Esc, a sheet's backdrop), so each one plays the same motion.
+            self.sheet.closing |= at == DockPlacement::Right && self.is_overlay();
+            self.renderer.start_close(at, cx);
+        }
         if let Some(dock) = &mut self.docks[at as usize] {
             dock.open = !dock.open;
             self.changed(window, cx);

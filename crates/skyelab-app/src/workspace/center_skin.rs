@@ -5,7 +5,7 @@
 //! (`timeline_view.rs`), and the center's other pages are drawn cached by `Center` (docs/gpui/redraw.md).
 //!
 //! A dock that closes (the sidebar, the tools dock, the terminal) collapses on Rex's spring (`ui::motion::SPRING`)
-//! instead of vanishing: the toggle calls [`CenterSkin::start_close`], the dock asks
+//! instead of vanishing: every close calls [`DockAreaRenderer::start_close`] (the dock's `toggle_dock`), the dock asks
 //! [`DockAreaRenderer::closed_dock_extent`] how much of a closed dock to draw, and this skin answers with the
 //! spring's last value until it settles. A drag that closes a dock stays with the pointer. Opening stays instant, as Rex's lands most of
 //! the way on its first frame.
@@ -156,8 +156,9 @@ impl CenterSkin {
             .into_any_element()
     }
 
-    /// A toggle is closing the dock at `at`: collapse it from its open size, unless motion is reduced.
-    pub fn start_close(&self, at: DockPlacement, cx: &App) {
+    /// The dock at `at` is closing (the dock calls this for every close): collapse it from its open size, unless
+    /// motion is reduced.
+    fn collapse(&self, at: DockPlacement, cx: &App) {
         if let Some(cell) = self.drawn(at) {
             let mut drawn = cell.get();
             if !cx.reduce_motion() && drawn.open > Pixels::ZERO {
@@ -221,6 +222,9 @@ impl CenterSkin {
 }
 
 impl DockAreaRenderer for CenterSkin {
+    fn start_close(&self, at: DockPlacement, cx: &App) {
+        self.collapse(at, cx);
+    }
     fn closed_dock_extent(&self, placement: DockPlacement) -> Pixels {
         let closed = self.skin.closed_dock_extent(placement);
         self.drawn(placement)

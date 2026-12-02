@@ -714,6 +714,8 @@ mod side_chat_account_cut_test;
 mod panel_sheet_header_open_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod panel_sheet_modal_test;
+#[cfg(all(test, unix))]
+mod dock_sheet_close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod stub_labels_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script

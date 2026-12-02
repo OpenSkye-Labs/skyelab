@@ -25,6 +25,8 @@ mod dock_handle_parity_test;
 #[cfg(test)]
 mod dock_handle_test;
 #[cfg(test)]
+mod dock_overlay_motion_test;
+#[cfg(test)]
 mod dock_overlay_test;
 #[cfg(test)]
 mod dock_redraw_test;
