@@ -132,7 +132,7 @@ impl Render for Workspace {
             .child(crate::ui::a11y_hidden(
                 "status-behind-settings",
                 self.settings_open,
-                self.render_status(cx),
+                self.render_status(window, cx),
             ))
             .children(self.env_menu(window, cx))
             .children(self.render_tab_menu(cx))

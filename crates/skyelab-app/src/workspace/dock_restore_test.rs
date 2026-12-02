@@ -77,13 +77,8 @@ fn a_layout_saved_by_main_restores_the_same_docks(cx: &mut TestAppContext) {
             "in the saved order, Dev the split one"
         );
     });
-    // Where main drew the closed drawer's strip: right of the rail and sidebar, left of the right dock.
-    let strip = cx
-        .debug_bounds("drawer-collapsed")
-        .expect("the drawer's strip");
-    assert_eq!(strip.origin, point(px(304.), px(839.)));
-    // Main's 576 px at 1400, plus the 40 px this window is wider.
-    assert_eq!(strip.size, size(px(616.), px(30.)));
+    // A closed drawer draws nothing: the status bar's Terminal item opens it.
+    assert!(cx.debug_bounds("drawer-collapsed").is_none());
 
     cx.dispatch_action(super::ToggleBottomPanel);
     cx.run_until_parked();

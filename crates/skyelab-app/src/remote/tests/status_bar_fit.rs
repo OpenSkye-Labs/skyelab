@@ -1,5 +1,5 @@
-//! Acceptance (#163): long status bar items (the Remote status, a store error) are cut with "…" inside the bar on
-//! one line, keep their whole text as their accessible name, and the bar's other items stay on screen.
+//! Acceptance (#163): a long Remote status shows its short word in the bar and keeps its whole text as its accessible
+//! name; a long store error is cut with "…" inside the bar on one line; the bar's other items stay on screen.
 
 use super::calls::sharing_workspace;
 use super::*;
@@ -25,6 +25,20 @@ fn bounds_of(nodes: &[(Option<String>, Bounds<Pixels>)], label: &str) -> Bounds<
         .1
 }
 
+/// The Remote item draws `word` whole, on one line, and ends inside the bar.
+fn assert_short(item: Bounds<Pixels>, bar: Bounds<Pixels>, word: &str) {
+    assert!(
+        item.right() <= bar.right() + px(0.5),
+        "status-remote {item:?} runs past the status bar {bar:?}"
+    );
+    let (drawn, width) = Workspace::shown_status_text("status-remote").expect("its text is drawn");
+    assert_eq!(drawn, word, "the bar shows the status's short word");
+    assert!(
+        width <= item.size.width,
+        "status-remote's text is wider than its item {item:?}"
+    );
+}
+
 /// The item's drawn text is one line, cut with "…", no wider than the item, and the item ends inside the bar.
 fn assert_cut(id: &str, item: Bounds<Pixels>, bar: Bounds<Pixels>) {
     assert!(
@@ -44,7 +58,7 @@ fn assert_cut(id: &str, item: Bounds<Pixels>, bar: Bounds<Pixels>) {
 }
 
 #[gpui::test]
-fn a_long_remote_status_is_cut_inside_the_status_bar(cx: &mut TestAppContext) {
+fn a_long_remote_status_shows_its_short_word_inside_the_status_bar(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, PathBuf::from("/bin/false"), cx);
     cx.simulate_resize(size(px(700.), px(600.)));
     let error = "the certificate for desktop.example.ts.net could not be fetched because the tailnet has \
@@ -55,10 +69,10 @@ fn a_long_remote_status_is_cut_inside_the_status_bar(cx: &mut TestAppContext) {
     });
     let nodes = redraw(cx);
     let bar = bounds_of(&nodes, "Status bar");
-    assert_cut(
-        "status-remote",
+    assert_short(
         bounds_of(&nodes, &format!("Remote: Not sharing: {error}")),
         bar,
+        "Sharing failed",
     );
     for other in ["Devices", "Account: Acme Team"] {
         let b = bounds_of(&nodes, other);
@@ -70,7 +84,7 @@ fn a_long_remote_status_is_cut_inside_the_status_bar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_multi_line_remote_status_is_one_cut_line(cx: &mut TestAppContext) {
+fn a_multi_line_remote_status_is_one_short_line(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, PathBuf::from("/bin/false"), cx);
     cx.simulate_resize(size(px(900.), px(600.)));
     // What a broken settings.toml leaves in the status: toml's error spans several lines, the first one short.
@@ -82,10 +96,10 @@ fn a_multi_line_remote_status_is_one_cut_line(cx: &mut TestAppContext) {
     });
     let nodes = redraw(cx);
     let bar = bounds_of(&nodes, "Status bar");
-    assert_cut(
-        "status-remote",
+    assert_short(
         bounds_of(&nodes, &format!("Remote: Not sharing: {error}")),
         bar,
+        "Sharing failed",
     );
 }
 

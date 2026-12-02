@@ -27,8 +27,9 @@ own accounts.
 ### Turn sharing on
 
 Click **Not sharing** in the status bar to open Settings at **Sharing**, then turn on **Share this machine on my tailnet**.
-The status bar then reads `Sharing on <machine>.example.ts.net:7287` with the certificate's expiry date, or tells
-you why it couldn't start (Tailscale not installed, not running, logged out, or no certificate).
+The status bar then reads **● Sharing**, or **Sharing failed** when it couldn't start (Tailscale not installed, not
+running, logged out, or no certificate). Hover it for the details: the machine's address and port and the
+certificate's expiry date, or why it failed. The bar keeps the address out of sight on a shared screen.
 
 Only your own devices can connect: same Tailscale user, not tagged, and not this machine. Each one must also be
 allowed here once:

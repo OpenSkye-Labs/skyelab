@@ -4,7 +4,7 @@ use crate::ui;
 use gpui::Styled as _;
 
 /// `text`'s width on a meta line (+1 px for rounding, `docs/gpui/fitting.md`).
-pub(super) fn meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
+pub(in crate::workspace) fn meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
     let style = window.text_style();
     let size = ui::META.to_pixels(window.rem_size());
     window

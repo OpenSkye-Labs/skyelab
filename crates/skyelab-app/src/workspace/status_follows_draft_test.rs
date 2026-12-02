@@ -22,9 +22,9 @@ fn status_account(cx: &mut VisualTestContext) -> String {
     drawn("status-account", cx)
 }
 
-/// The path as the status bar shortens it (`~` is the real home, not the rig's).
+/// The folder item's name: the path as the status bar shortens it (`~` is the real home, not the rig's).
 fn short(dir: &std::path::Path) -> String {
-    crate::ui::short_path(dir, dirs::home_dir().as_deref()).to_string()
+    format!("Folder: {}", crate::ui::short_path(dir, dirs::home_dir().as_deref()))
 }
 
 fn project_id(ws: &Entity<Workspace>, dir: &std::path::Path, cx: &mut VisualTestContext) -> i64 {

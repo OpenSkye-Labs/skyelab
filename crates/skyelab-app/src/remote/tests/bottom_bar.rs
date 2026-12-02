@@ -42,7 +42,8 @@ fn share_on(f: &Fixture, host: &str, cx: &mut VisualTestContext) -> String {
 
 fn hover_shows(at: gpui::Point<Pixels>, tip: &str, cx: &mut VisualTestContext) -> bool {
     cx.simulate_mouse_move(at, None, Modifiers::none());
-    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
     let shown = cx
         .debug_bounds(Box::leak(format!("tooltip: {tip}").into_boxed_str()))
@@ -59,7 +60,10 @@ fn sharing_reads_as_one_word_with_the_details_in_its_name_and_tooltip(cx: &mut T
     let full = share_on(&f, NODE_NAME, cx);
     let snaps = redraw(cx);
     let (drawn, _) = Workspace::shown_status_text("status-remote").expect("its text is drawn");
-    assert_eq!(drawn, "Sharing", "the bar shows the status, not the address");
+    assert_eq!(
+        drawn, "Sharing",
+        "the bar shows the status, not the address"
+    );
     let item = by_id(&snaps, "status-remote");
     let name = item.label().expect("named");
     for part in [NODE_NAME, "7287", "certificate valid until 2099"] {
@@ -138,7 +142,10 @@ fn every_bar_item_is_a_named_button_with_a_tooltip(cx: &mut TestAppContext) {
     let want = [
         (folder_name.clone(), format!("{short}. Open in editor")),
         ("Terminal".into(), "Toggle terminal".into()),
-        ("Devices".into(), "iOS Simulators and Android emulators".into()),
+        (
+            "Devices".into(),
+            "iOS Simulators and Android emulators".into(),
+        ),
         (
             format!("Remote: {full}"),
             format!("Remote: {full}. Opens Sharing & access."),
@@ -153,7 +160,14 @@ fn every_bar_item_is_a_named_button_with_a_tooltip(cx: &mut TestAppContext) {
             .iter()
             .find(|s| s.label() == Some(name.as_str()) && s.visible())
             .unwrap_or_else(|| panic!("an item named {name:?}"));
-        assert_eq!(item.role(), Some(gpui::accesskit::Role::Button), "{name} is a button");
-        assert!(hover_shows(item.bounds().center(), tip, cx), "{name} shows no tooltip {tip:?}");
+        assert_eq!(
+            item.role(),
+            Some(gpui::accesskit::Role::Button),
+            "{name} is a button"
+        );
+        assert!(
+            hover_shows(item.bounds().center(), tip, cx),
+            "{name} shows no tooltip {tip:?}"
+        );
     }
 }
