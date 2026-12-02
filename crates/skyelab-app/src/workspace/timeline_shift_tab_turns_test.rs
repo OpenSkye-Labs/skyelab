@@ -69,3 +69,25 @@ fn two_shift_tabs_in_one_frame_move_two_stops(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-tab shift-tab");
     assert_eq!(named(cx), one[1], "two quick presses, stops: {one:?}");
 }
+
+/// #220: the reporter's steps. Shift-Tab up to turn 1's "Worked for" scrolls the thread to its top, Esc goes back to
+/// the composer and the Scroll to end pill shows. Shift-Tab from the composer must land on the last turn's last
+/// control, below the view, not on the pill or the last turn drawn.
+#[gpui::test]
+fn shift_tab_from_the_composer_of_a_thread_scrolled_up_starts_at_the_last_turn(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(0, cx);
+    let _view = four_turns(&r, cx);
+    super::focus_rig::press_until(cx, "shift-tab", |n| n.contains("Fork from turn 1"));
+    super::focus_rig::press_until(cx, "shift-tab", |n| n.contains("Worked for"));
+    cx.simulate_keystrokes("escape");
+    assert_eq!(named(cx), "Message prompt", "precondition: Esc goes back to the composer");
+    cx.executor().advance_clock(super::timeline_list::SCROLL_TO_END_AFTER * 2);
+    cx.run_until_parked();
+    let pill = cx.update(|window, _| {
+        crate::ui::test_support::snapshots(window).iter().any(|s| s.label() == Some("Scroll to end") && s.visible())
+    });
+    assert!(pill, "precondition: the thread is scrolled up, its Scroll to end pill showing");
+    cx.simulate_keystrokes("shift-tab");
+    let n = named(cx);
+    assert!(n.contains("Fork from turn 4"), "Shift-Tab from the composer of a scrolled-up thread went to {n:?}");
+}

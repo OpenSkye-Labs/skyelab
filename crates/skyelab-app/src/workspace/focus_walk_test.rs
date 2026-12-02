@@ -106,18 +106,16 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
 
-/// What's wrong with an F6 landing, if anything: a named kit control passes, and so does a named region root with a
-/// role (the sidebar's "Sidebar", a conversation's "Conversation"), which a screen reader announces as it lands (#218).
-fn landing_problem(cx: &mut VisualTestContext) -> Option<String> {
+/// What's wrong with an F6 landing, if anything: a named kit control passes, and so does the area's own root when it
+/// is a named region with a role (the sidebar's "Sidebar", a conversation's "Conversation"), which a screen reader
+/// announces as it lands (#218). `on_root`: the focus is that root itself, not something unnamed inside it.
+fn landing_problem(on_root: bool, cx: &mut VisualTestContext) -> Option<String> {
     let problem = stop_problem(cx)?;
-    let region = cx.update(|window, _| {
-        crate::ui::test_support::snapshots(window).into_iter().find(|s| {
-            s.label().is_some_and(|l| !l.trim().is_empty())
-                && !matches!(s.role(), None | Some(gpui::accesskit::Role::Unknown | gpui::accesskit::Role::GenericContainer))
-                && s.focused_if_bound() == Some(true)
-        })
+    let region = cx.update(|window, _| crate::ui::test_support::focused_node(window)).filter(|s| {
+        s.label().is_some_and(|l| !l.trim().is_empty())
+            && !matches!(s.role(), None | Some(gpui::accesskit::Role::Unknown | gpui::accesskit::Role::GenericContainer))
     });
-    region.is_none().then_some(problem)
+    (!on_root || region.is_none()).then_some(problem)
 }
 
 /// F6 and Shift-F6 round the areas, checking each landing is a named kit control or a named region, so a screen
@@ -128,11 +126,14 @@ fn f6_round(ws: &gpui::Entity<super::Workspace>, cx: &mut VisualTestContext, sur
         for i in 0..6 {
             cx.simulate_keystrokes(key);
             cx.run_until_parked();
-            let area = ws.update_in(cx, |ws, window, cx| {
-                ws.areas(window, cx).into_iter().find(|(.., inside)| *inside).map(|(a, ..)| a)
+            let (area, on_root) = ws.update_in(cx, |ws, window, cx| {
+                match ws.areas(window, cx).into_iter().find(|(.., inside)| *inside) {
+                    Some((a, root, _)) => (Some(a), root.is_focused(window)),
+                    None => (None, false),
+                }
             });
             reached.extend(area);
-            if let Some(p) = landing_problem(cx) {
+            if let Some(p) = landing_problem(on_root, cx) {
                 found.push(format!("{surface}, {key} #{} into {area:?}: {p}", i + 1));
             }
         }

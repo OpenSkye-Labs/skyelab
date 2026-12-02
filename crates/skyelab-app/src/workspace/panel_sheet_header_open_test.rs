@@ -6,7 +6,7 @@ use super::side_chat::SideAsk;
 use super::thread::ThreadViewEvent;
 use super::worktree_thread_test::{fixture, open_thread, send, wait_until};
 use crate::ui::dock::DockPlacement;
-use crate::ui::test_support::{ElementSnapshot, snapshots};
+use crate::ui::test_support::ElementSnapshot;
 use gpui::accesskit::Role;
 use gpui::{Entity, Modifiers, VisualTestContext, px, size};
 
@@ -46,10 +46,8 @@ fn named_focus(ws: &Ws, cx: &mut VisualTestContext) -> Option<ElementSnapshot> {
     let mut sheet = cx.debug_bounds("dock-overlay").expect("the sheet");
     sheet.origin.x = sheet.right() - w;
     sheet.size.width = w;
-    cx.update(|window, _| snapshots(window))
-        .into_iter()
+    cx.update(|window, _| crate::ui::test_support::focused_node(window))
         .filter(|s| sheet.contains(&s.bounds().center()) && s.role().is_some() && s.label().is_some())
-        .find(|s| s.focused() == Some(true))
 }
 
 /// The default layout (sidebar open) at 900 pt, the sheet closed with Esc; `side` adds a side chat first, so the dock
