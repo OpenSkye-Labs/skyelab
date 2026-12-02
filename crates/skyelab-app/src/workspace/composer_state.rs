@@ -110,6 +110,8 @@ pub(crate) struct Composer {
     pub notice: Option<SharedString>,
     /// Why the last attach was refused, and the timer that clears it (`composer_attach.rs`).
     pub attach_error: Option<(SharedString, gpui::Task<()>)>,
+    /// Pasted images still converting, counted into the next paste's `pasted-N` name so two never share one.
+    pub converting: usize,
     /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set (the dock's or the idle one).
     pub dock_collapsed: Option<String>,
     pub dock_placeholder: Option<&'static str>,

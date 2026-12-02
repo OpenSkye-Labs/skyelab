@@ -138,7 +138,7 @@ impl ThreadView {
                 }
                 ClipboardEntry::Image(img) => {
                     taken = true;
-                    let n = self.composer.attachments.len() + 1;
+                    let n = self.composer.attachments.len() + self.composer.converting + 1;
                     let name = format!("pasted-{n}.{}", img.format.extension());
                     let bytes = img.bytes.clone();
                     if !composer_image::needs_conversion(&bytes) {
@@ -150,11 +150,13 @@ impl ThreadView {
                         }
                         continue;
                     }
+                    self.composer.converting += 1;
                     let read =
                         cx.background_spawn(async move { composer_image::sendable(&name, bytes) });
                     cx.spawn(async move |this, cx| {
                         let read = read.await;
                         let _ = this.update(cx, |this, cx| {
+                            this.composer.converting = this.composer.converting.saturating_sub(1);
                             this.composer.attach_error = None;
                             match read {
                                 Ok(a) => this.add_attachment(a, cx),
