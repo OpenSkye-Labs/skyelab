@@ -42,7 +42,6 @@ fn device(id: &str, state: DeviceState) -> Device {
     }
 }
 
-/// A PNG saying `width` x 2400 with no pixel data; enough for `png_size` and the image gate, distinct per width.
 fn png(width: u32) -> Vec<u8> {
     crate::ui::image_bombs::png(width, 2400)
 }

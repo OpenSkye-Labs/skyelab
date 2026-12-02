@@ -328,6 +328,7 @@ impl DevicesPanel {
                 return;
             }
         };
+        ops.error = None;
         let new_id = image.id();
         let old = ops.screenshot.replace(image);
         // Same bytes, same cache entry: the new image is drawn from it.
@@ -498,8 +499,7 @@ impl Workspace {
     }
 }
 
-/// A device's screenshot as an image the panel may draw: refused when its header declares more than the gate takes.
-pub(in crate::workspace) fn screenshot_image(png: Vec<u8>) -> Result<Arc<Image>, String> {
+fn screenshot_image(png: Vec<u8>) -> Result<Arc<Image>, String> {
     crate::ui::image_limits::image(ImageFormat::Png, png).map_err(|refused| match refused {
         crate::ui::image_limits::Refused::TooLarge(_) => {
             "The screenshot is too large to preview".to_owned()

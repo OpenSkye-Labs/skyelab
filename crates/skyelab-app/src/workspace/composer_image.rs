@@ -34,8 +34,6 @@ pub(in crate::workspace) fn sendable(name: &str, data: Vec<u8>) -> Result<Attach
     Attachment::new(format!("{stem}.png"), png_under_cap(name, &img)?).map_err(|e| format!("{e:#}"))
 }
 
-/// Decodes `data` within the shared image limits, refusing an image whose header declares more before any pixels
-/// are read.
 fn decode(name: &str, data: &[u8]) -> Result<DynamicImage, String> {
     image_limits::decode(data).map_err(|refused| match refused {
         Refused::TooLarge(Some((w, h))) => {

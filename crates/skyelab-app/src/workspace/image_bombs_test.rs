@@ -1,8 +1,8 @@
-//! #240: every path that shows untrusted image bytes refuses a decompression bomb from its header, quickly, and
-//! never hands the bytes to GPUI's decoder. (The heap the gate itself takes is measured with dhat in skyelab-ui's
-//! `tests/image_bombs.rs`; a global allocator here would slow every app test.)
+// The gate's heap is measured with dhat in skyelab-ui's tests/image_bombs.rs: a global allocator here would slow
+// every app test.
 
 use super::image_viewer::images_of;
+use crate::ui::image_limits::Refused;
 use crate::ui::image_bombs as bombs;
 #[cfg(unix)]
 use gpui::TestAppContext;
@@ -24,16 +24,16 @@ fn a_bomb_attachment_gets_no_gpui_image() {
         skyelab_agent::Attachment::new("frames.gif", bombs::gif(1000, 1000, 5000)).expect("a GIF"),
         skyelab_agent::Attachment::new("ok.png", bombs::real(image::ImageFormat::Png, 8))
             .expect("a PNG"),
+        skyelab_agent::Attachment::new("cut.png", b"\x89PNG\r\n\x1a\n".to_vec()).expect("a PNG"),
     ];
     let sent = quick("images_of", || images_of(&files));
-    assert_eq!(sent.len(), 3, "every image keeps its tile");
-    assert!(sent[0].1.is_none(), "the PNG bomb is refused");
-    assert!(sent[1].1.is_none(), "the GIF frame bomb is refused");
-    assert!(sent[2].1.is_some(), "a real image still draws");
+    assert_eq!(sent.len(), 4, "every image keeps its tile");
+    assert_eq!(sent[3].1.as_ref().err(), Some(&Refused::Unreadable), "a cut file isn't called too large");
+    assert!(sent[0].1.is_err(), "the PNG bomb is refused");
+    assert!(sent[1].1.is_err(), "the GIF frame bomb is refused");
+    assert!(sent[2].1.is_ok(), "a real image still draws");
 }
 
-/// The refused tile as the timeline draws it, under a sent prompt: its text inside the tile, its AX name saying why.
-/// The test window doesn't reproduce the live overflow a `w_full` text div had (docs/gpui/images.md).
 #[cfg(unix)] // the thread view's fake agent is a shell script
 #[gpui::test]
 fn a_refused_thumbnail_says_so(cx: &mut TestAppContext) {
@@ -79,16 +79,6 @@ fn the_preview_tab_refuses_a_bomb_file() {
     let err = quick("preview::image", || super::files::preview_image(&path))
         .expect_err("refused");
     assert_eq!(err.to_string(), "This image is too large to preview.");
-}
-
-#[test]
-fn a_device_screenshot_bomb_is_not_kept() {
-    let err = quick("screenshot_image", || {
-        super::devices::screenshot_image(bombs::png(100_000, 100_000))
-    })
-    .expect_err("refused");
-    assert_eq!(err, "The screenshot is too large to preview");
-    assert!(super::devices::screenshot_image(bombs::real(image::ImageFormat::Png, 8)).is_ok());
 }
 
 #[test]

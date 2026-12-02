@@ -9,6 +9,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
+use crate::ui::image_limits::Refused;
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Image, ImageFormat, ImageSource, IntoElement,
@@ -20,8 +21,8 @@ use std::sync::Arc;
 /// Zoom steps over the fitted size; step 0 is Fit.
 pub(in crate::workspace) const ZOOMS: [f32; 6] = [1.0, 1.5, 2.0, 3.0, 4.0, 6.0];
 
-/// A sent message's images, named, for its thumbnails; `None` where the image gate refused one.
-pub(in crate::workspace) type Sent = Vec<(SharedString, Option<Arc<Image>>)>;
+/// A sent message's images, named, for its thumbnails.
+pub(in crate::workspace) type Sent = Vec<(SharedString, Result<Arc<Image>, Refused>)>;
 
 /// The image attachments of a message, as the viewer shows them. Other kinds are left out.
 pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
@@ -30,7 +31,7 @@ pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
         .filter_map(|a| match a.kind {
             AttachmentKind::Image(mime) => {
                 let format = ImageFormat::from_mime_type(mime)?;
-                let image = crate::ui::image_limits::image(format, a.data.clone()).ok();
+                let image = crate::ui::image_limits::image(format, a.data.clone());
                 Some((a.name.clone().into(), image))
             }
             _ => None,
@@ -174,8 +175,9 @@ pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent, cx: &App) -> AnyE
         .gap_1p5()
         .children(images.iter().enumerate().map(|(i, (name, image))| {
             let (name, image) = (name.clone(), image.clone());
-            let Some(image) = image else {
-                return refused_tile(id, i, &name, cx);
+            let image = match image {
+                Ok(image) => image,
+                Err(refused) => return refused_tile(id, i, &name, refused, cx),
             };
             div()
                 .id(SharedString::from(format!("sent-image-{id}-{i}")))
@@ -196,14 +198,17 @@ pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent, cx: &App) -> AnyE
         .into_any_element()
 }
 
-/// The tile of an image the gate refused: its reason, in the thumbnail's place, opening nothing.
-fn refused_tile(id: u64, i: usize, name: &str, cx: &App) -> AnyElement {
+fn refused_tile(id: u64, i: usize, name: &str, refused: Refused, cx: &App) -> AnyElement {
     let theme = cx.theme();
+    let why = match refused {
+        Refused::TooLarge(_) => "Too large to preview",
+        Refused::Unreadable => "Can't be previewed",
+    };
     div()
         .id(SharedString::from(format!("sent-image-{id}-{i}")))
         .debug_selector(|| "sent-image-refused".into())
         .role(gpui::accesskit::Role::Image)
-        .aria_label(format!("Image {name}, too large to preview"))
+        .aria_label(format!("Image {name}, {}", why.to_lowercase()))
         .size(px(72.))
         .p_1()
         .rounded(ui::RADIUS)
@@ -221,7 +226,7 @@ fn refused_tile(id: u64, i: usize, name: &str, cx: &App) -> AnyElement {
             div()
                 .w(px(64.))
                 .debug_selector(|| "sent-image-refused-text".into())
-                .child("Too large to preview"),
+                .child(why),
         )
         .test_support()
         .into_any_element()

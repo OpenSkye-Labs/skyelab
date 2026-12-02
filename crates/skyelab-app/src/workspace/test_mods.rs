@@ -137,6 +137,8 @@ mod device_agent_test;
 #[cfg(test)]
 mod devices_review_tests;
 #[cfg(test)]
+mod device_screenshot_bomb_test;
+#[cfg(test)]
 mod devices_tests;
 #[cfg(test)]
 mod diff_prefs_test;
