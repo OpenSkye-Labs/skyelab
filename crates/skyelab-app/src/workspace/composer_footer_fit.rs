@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn the_account_never_gives_up_its_readable_name() {
+    fn the_machine_and_checkout_give_way_before_the_account() {
         // Chrome 58, end 120, machine icon 42, checkout icon 30: 250 before the account; its readable form is 60.
         let tight = choose(px(250. + 59.), widths());
         assert_eq!(

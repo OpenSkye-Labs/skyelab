@@ -26,7 +26,7 @@ fn on_diffs_then_closed(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn a_link_to_accounts_opens_accounts(cx: &mut TestAppContext) {
+fn open_settings_section_accounts_opens_accounts(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (ws, cx) = open_workspace(&f, cx);

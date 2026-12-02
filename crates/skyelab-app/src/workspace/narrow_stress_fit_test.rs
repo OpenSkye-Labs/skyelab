@@ -359,7 +359,7 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
     let account = format!("Account: {ACCOUNT}");
     assert!(
         drawn.contains(&account),
-        "ACCOUNT_HIDDEN: the side chat floats over its thread, so its own footer must name the account; drawn: {drawn:?}"
+        "ACCOUNT_HIDDEN: a visible composer footer must name the account (the side chat floats over its thread); drawn: {drawn:?}"
     );
     let side = ws
         .read_with(cx, |ws, cx| ws.side_chats.last().map(|s| s.read(cx).view.entity_id()))

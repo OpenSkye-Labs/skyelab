@@ -69,7 +69,7 @@ fn sharing_reads_as_one_word_with_the_details_in_its_name_and_tooltip(cx: &mut T
     for part in [NODE_NAME, "7287", "certificate valid until 2099"] {
         assert!(name.contains(part), "its name {name:?} lacks {part:?}");
     }
-    for id in ["status-path", "status-remote", "status-account"] {
+    for id in ["status-path", "status-remote"] {
         if let Some((text, _)) = Workspace::shown_status_text(id) {
             assert!(!text.contains(NODE_NAME), "{id} draws the host: {text:?}");
         }

@@ -1,6 +1,7 @@
 //! Acceptance (#29): the window names the account the visible draft runs on (its composer's chip, the only one since
 //! the bottom bars redesign), and the status bar its folder, even after another project is added or the sidebar is
-//! narrowed to one; with no thread shown the status bar follows the selected project.
+//! narrowed to one; with no thread shown the status bar follows the selected project's folder (no composer, so no
+//! account: only a composer can start an agent).
 
 use super::add_project_rig::rig;
 use super::threads_test::wait_until;

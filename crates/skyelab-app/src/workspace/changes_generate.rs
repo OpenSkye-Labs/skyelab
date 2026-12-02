@@ -109,9 +109,10 @@ impl ChangesView {
             Gen::Commit => ("generate-commit", "Generate a commit message"),
             Gen::Pr => ("generate-pr", "Generate the PR title and description"),
         };
-        // This panel has no account chip of its own: say whose agent writes it (the composer beside shows it too).
+        // Says whose agent writes it, once the thread has one (`target` refuses before): the composer beside it is the
+        // window's only account chip, and the Push/PR chip below is about the GitHub login.
         let account = self.thread.as_ref().and_then(|t| t.upgrade());
-        let tip = match account {
+        let tip = match account.filter(|t| t.read(cx).thread.is_some()) {
             Some(t) => format!("{tip} with {}", t.read(cx).account_badge().name()),
             None => tip.to_string(),
         };
