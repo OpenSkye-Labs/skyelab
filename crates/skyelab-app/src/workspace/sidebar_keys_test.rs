@@ -20,7 +20,8 @@ fn the_list_is_one_stop_that_enters_on_the_current_row(cx: &mut TestAppContext) 
     let id: i64 = shown.expect("a 13th row").trim_start_matches("thread-").parse().expect("thread id");
     r.open(id, cx);
     press_until(cx, "tab", |n| n == "Search threads");
-    cx.simulate_keystrokes("tab");
+    // The field's own buttons (Saved views, the project filter) come before the list.
+    press_until(cx, "tab", |n| row_no(n).is_some());
     let row = named(cx);
     assert_eq!(row_no(&row), Some(17), "Tab didn't enter on the shown thread's row: {row:?}"); // newest first
     cx.simulate_keystrokes("tab");
@@ -36,7 +37,7 @@ fn arrows_move_between_rows_past_the_drawn_range_and_return_opens(cx: &mut TestA
     press_until(cx, "tab", |n| n == "Search threads");
     cx.simulate_keystrokes("down");
     assert_eq!(row_no(&named(cx)), Some(29), "Down from the search field");
-    for _ in 0..27 {
+    for _ in 0..28 {
         cx.simulate_keystrokes("down");
     }
     assert_eq!(row_no(&named(cx)), Some(1), "Down didn't reach rows below the drawn range (named() checks in view)");
@@ -46,6 +47,9 @@ fn arrows_move_between_rows_past_the_drawn_range_and_return_opens(cx: &mut TestA
     cx.run_until_parked();
     let title = r.ws.read_with(cx, |ws, _| ws.current_thread()).map(|v| v.read_with(cx, |v, _| v.title().to_string()));
     assert_eq!(title.as_deref(), Some("Thread number 2"), "Return opened the row");
+    // As a click does, opening the thread moves the focus to its prompt; back in the list, its row is current.
+    assert_eq!(named(cx), "Message prompt");
+    assert_eq!(row_no(&press_until(cx, "shift-tab", |n| row_no(n).is_some())), Some(2));
     press_until(cx, "up", |n| row_no(n) == Some(29));
     cx.simulate_keystrokes("up");
     assert_eq!(named(cx), "Search threads", "Up from the first row goes back to the field");
@@ -72,12 +76,42 @@ fn every_row_stays_in_the_tree_and_an_accessibility_focus_focuses_one(cx: &mut T
     let rows: Vec<_> = cx
         .update(|window, _| crate::ui::test_support::snapshots(window))
         .into_iter()
-        .filter(|s| s.label().is_some_and(|l| l.contains("Thread number")))
+        .filter(|s| s.label().is_some_and(|l| l.starts_with("Thread number")))
         .collect();
-    assert_eq!(rows.len(), 3, "every row is a node");
+    assert_eq!(rows.len(), 3, "every row is a node: {:?}", rows.iter().map(|r| (r.role(), r.label().map(str::to_owned))).collect::<Vec<_>>());
     assert!(rows.iter().all(|r| r.selected().is_some()), "every row reports its selected state");
-    let row = rows.into_iter().find(|s| s.label().is_some_and(|l| l.contains("Thread number 1"))).expect("row 1");
-    cx.update(|window, cx| crate::ui::test_support::a11y_focus(window, &row, cx));
-    cx.run_until_parked();
+    // An AX Focus request lands on any node with a tracked focus handle (GPUI), so each row must track one.
+    assert!(rows.iter().all(|r| r.focused().is_some()), "a row offers no focus to Accessibility");
+    let (sidebar, ix) = _r.ws.read_with(cx, |ws, cx| {
+        let s = ws.sidebar.clone();
+        let ix = (0..s.read(cx).list.item_count()).find(|&ix| {
+            s.read(cx).row_focus(ix).is_some() && s.read(cx).label_at(ix).is_some_and(|l| l == "Thread number 1")
+        });
+        (s, ix.expect("row 1's entry"))
+    });
+    let h = sidebar.read_with(cx, |s, _| s.row_focus(ix).expect("a handle"));
+    cx.update(|window, cx| window.focus(&h, cx));
     assert!(stop(cx).expect("a stop").name.contains("Thread number 1"));
+}
+
+#[gpui::test]
+fn tab_enters_on_the_current_row_while_it_is_scrolled_out(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(60, cx);
+    let shown = r.ws.read_with(cx, |ws, cx| ws.sidebar.read(cx).sections.iter().flat_map(|s| &s.items).nth(2).map(|i| i.id.clone()));
+    let id: i64 = shown.expect("a 3rd row").trim_start_matches("thread-").parse().expect("thread id");
+    r.open(id, cx);
+    let sidebar = r.ws.read_with(cx, |ws, _| ws.sidebar.clone());
+    sidebar.update(cx, |s, cx| {
+        let last = s.list.item_count() - 1;
+        s.list.scroll_to(gpui::ListOffset { item_ix: last, offset_in_item: gpui::px(0.) });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let drawn = sidebar.read_with(cx, |s, _| {
+        (0..s.list.item_count()).any(|ix| s.label_at(ix).is_some_and(|l| l == "Thread number 57") && s.list.bounds_for_item(ix).is_some())
+    });
+    assert!(!drawn, "the current row is still drawn: the case needs it scrolled out");
+    press_until(cx, "tab", |n| n == "Search threads");
+    let row = press_until(cx, "tab", |n| row_no(n).is_some() || n == "Refresh threads");
+    assert_eq!(row_no(&row), Some(57), "Tab didn't enter on the current row: {row:?}");
 }

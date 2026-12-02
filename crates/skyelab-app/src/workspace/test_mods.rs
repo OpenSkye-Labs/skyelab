@@ -729,3 +729,7 @@ pub(super) mod focus_rig;
 mod surfaces_tab_test;
 #[cfg(all(test, unix))]
 mod timeline_shift_tab_turns_test;
+#[cfg(all(test, unix))]
+mod sidebar_keys_test;
+#[cfg(all(test, unix))]
+mod focus_kept_scroll_test;

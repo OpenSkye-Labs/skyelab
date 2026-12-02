@@ -98,6 +98,7 @@ pub fn init(cx: &mut App) {
     onboarding::bind_keys(cx);
     surfaces::bind_keys(cx);
     files::bind_keys(cx);
+    panels::bind_sidebar_keys(cx);
     thread_find::bind_keys(cx);
     skyelab_browser::bind_keys(cx);
     changes::bind_keys(cx);

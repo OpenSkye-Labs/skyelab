@@ -11,7 +11,6 @@ use super::sidebar_meta::{
 use super::sidebar_snooze::hover_actions;
 use super::*;
 use crate::ui::SkyeIcon;
-use crate::ui::TestSupportExt as _;
 use crate::ui::color::mix_oklab;
 use crate::workspace::dispatch;
 use gpui::AnyElement;
@@ -67,6 +66,8 @@ pub(super) struct RowLook {
     pub now: i64,
     /// The meta line's width last frame, which decides whether the account keeps its name (#184).
     pub meta: MetaWidth,
+    /// The row's focus handle (`sidebar_keys`), a Tab stop when it is the current row.
+    pub focus: Option<gpui::FocusHandle>,
 }
 
 /// Where a thread's title starts, so it lines up under its project's name (T3's `ps-9`): row padding + monogram + gap.
@@ -86,6 +87,7 @@ pub(super) fn sidebar_row(
         searching,
         now,
         meta,
+        focus,
     } = look;
     let row = if item.project.is_some() {
         thread_row(item, marks, searching, snooze, (now, &meta), window, theme)
@@ -94,7 +96,8 @@ pub(super) fn sidebar_row(
     };
     let card = marks.and_then(|m| m.card.clone()).filter(|_| cards);
     let Some(menu) = marks.filter(|m| has_menu(m)) else {
-        return super::sidebar_card::with_card(&item.id, row.test_support(), card);
+        let row = super::sidebar::focusable(row, focus, window, theme.ring);
+        return super::sidebar_card::with_card(&item.id, row, card);
     };
     let entries: Vec<(SharedString, Box<dyn Action>)> = menu
         .menu
@@ -114,7 +117,8 @@ pub(super) fn sidebar_row(
             s.open_row_menu(entries, shelf, e.position, window, cx)
         });
     });
-    super::sidebar_card::with_card(&item.id, row.test_support(), card)
+    let row = super::sidebar::focusable(row, focus, window, theme.ring);
+    super::sidebar_card::with_card(&item.id, row, card)
 }
 
 /// Whether a right press on the row opens a menu.

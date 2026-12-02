@@ -24,6 +24,7 @@ pub(super) fn search_row(
         .gap_1()
         .child(
             div()
+                .key_context(super::sidebar::SEARCH_CONTEXT)
                 .flex_grow(1.)
                 .flex_basis(gpui::px(200.))
                 .min_w_0()

@@ -98,7 +98,7 @@ impl Sidebar {
         count: usize,
         open: bool,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> gpui::Stateful<gpui::Div> {
         let theme = cx.theme();
         let t = title.clone();
         ui::row(SharedString::from(format!("fold-{title}")), false, theme)
@@ -126,7 +126,6 @@ impl Sidebar {
                 })
                 .size_3(),
             )
-            .into_any_element()
     }
 }
 
