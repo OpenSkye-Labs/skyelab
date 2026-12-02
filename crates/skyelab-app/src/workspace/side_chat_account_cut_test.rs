@@ -31,11 +31,36 @@ pub(super) fn side_chat<'a>(
     wait_until(cx, "the side chat pane", |cx| {
         ws.read_with(cx, |ws, _| ws.side_chats.len() == 1)
     });
-    resize_dock(&ws, dock, cx);
-    let id = ws
-        .read_with(cx, |ws, cx| ws.side_chats.first().map(|s| s.read(cx).view.entity_id()))
+    let side = ws
+        .read_with(cx, |ws, cx| ws.side_chats.first().map(|s| s.read(cx).view.clone()))
         .expect("the side chat's thread view");
+    with_meter(&thread, cx);
+    with_meter(&side, cx);
+    resize_dock(&ws, dock, cx);
+    let id = side.entity_id();
     (ws, id, cx)
+}
+
+/// The context meter real Claude reports after a turn (12% of 200k): fit tests draw it, as every real composer does
+/// (#236: tests without it left the account room it never has).
+pub(super) fn with_meter(view: &Entity<super::thread::ThreadView>, cx: &mut VisualTestContext) {
+    view.update(cx, |v, cx| {
+        v.context.tokens = Some(24_000);
+        v.context.windows = vec![(None, 200_000)];
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
+/// Fails unless the composer of view `id` drew its context meter this frame.
+pub(super) fn assert_meter_drew(id: EntityId, cx: &mut VisualTestContext) {
+    crate::ui::shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        !crate::ui::shown_text::shown(&format!("footer-context-text-{id}")).is_empty(),
+        "METER_MISSING: the composer {id:?} drew no context meter"
+    );
 }
 
 pub(super) fn resize_dock(ws: &Entity<super::Workspace>, dock: Pixels, cx: &mut VisualTestContext) {
@@ -54,6 +79,7 @@ pub(super) fn by(cx: &mut VisualTestContext, name: &str, id: EntityId) -> Option
 fn a_narrow_side_chat_cuts_its_account_inside_the_footer(cx: &mut gpui::TestAppContext) {
     let mut f = fixture();
     let (_ws, id, cx) = side_chat(&mut f, px(900.), px(280.), cx);
+    assert_meter_drew(id, cx);
     let width = cx.update(|window, _| window.viewport_size().width);
     let chip = by(cx, "footer-account", id).expect("the side chat footer's account chip");
     // The last footer item sits at the footer's right end (`ml_auto`): the account must end before it does.

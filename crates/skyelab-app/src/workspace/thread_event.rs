@@ -15,6 +15,9 @@ pub enum ThreadViewEvent {
     /// The agent reported its account's usage limits (stored): the details card reads them again.
     UsageReported,
     OpenChanges,
+    /// The composer footer's Open Changes button: as `OpenChanges`, with the keys moved into the panel (#235). The
+    /// action, run while typing, leaves them in the prompt.
+    OpenChangesFocused,
     /// The details card's Commit & push menu: run it in this thread's Changes tab.
     Git(GitAction),
     /// A file the agent's work names (a card's path, a link): show it in the Changes tab.

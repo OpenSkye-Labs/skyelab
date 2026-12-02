@@ -5,6 +5,7 @@
 //! theme.
 
 mod a11y_clip;
+pub mod keyboard_ring;
 pub mod shown_text;
 pub use a11y_clip::{Shown as A11yShown, a11y_clipped};
 mod a11y_disabled;

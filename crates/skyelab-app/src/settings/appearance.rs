@@ -207,7 +207,7 @@ impl Settings {
                 .when(on, |d| d.bg(theme.primary.opacity(0.06)))
                 .cursor_pointer()
                 .hover(move |s| s.bg(accent_hover))
-                .focus_visible(move |s| s.border_2().border_color(ring))
+                .keyboard_ring(move |s| s.border_2().border_color(ring))
                 .child(
                     h_flex()
                         .h(gpui::px(88.))
@@ -343,7 +343,7 @@ impl Settings {
                             .rounded_full()
                             .border_1()
                             .border_color(if on { ring } else { gpui::transparent_black() })
-                            .focus_visible(move |s| s.border_2().border_color(focus_ring))
+                            .keyboard_ring(move |s| s.border_2().border_color(focus_ring))
                             .cursor_pointer()
                             .child(swatch)
                             .tooltip(move |window, cx| {
