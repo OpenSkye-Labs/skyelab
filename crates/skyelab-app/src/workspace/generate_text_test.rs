@@ -168,3 +168,23 @@ fn turned_off_hides_the_sparkles_and_refuses(cx: &mut TestAppContext) {
     assert!(e.contains("off in Settings"), "{e}");
     assert!(!f.project.join(".fake-title-call").exists());
 }
+
+#[gpui::test]
+fn the_sparkles_name_the_account_that_writes(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (thread, _changes, cx) = thread_and_changes(&f, cx);
+    let name = thread.read_with(cx, |t, _| t.account_badge().name());
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let labels: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .filter(|l| l.starts_with("Generate a commit message"))
+        .collect();
+    assert!(!labels.is_empty(), "NO_SPARKLE: the commit sparkle wasn't drawn");
+    assert!(
+        labels.iter().all(|l| *l == format!("Generate a commit message with {name}")),
+        "SPARKLE_NO_ACCOUNT: {labels:?}"
+    );
+}

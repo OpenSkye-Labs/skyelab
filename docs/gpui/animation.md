@@ -83,7 +83,7 @@ things that switch, get selected or go away change at once.
 - The dock skin (`ui::dock::Skin`) has no motion of its own and a closed dock renders nothing. A `DockAreaRenderer` can still animate a
   close: the dock asks `closed_dock_extent(placement)` how big to draw a closed dock and renders its content when that
   is above 0, so the skin answers with the spring's last value (`center_skin.rs`). The dock also reads that hook as the
-  bottom dock's closed strip during a resize drag, so report more only while a close runs, started by any close
+  bottom dock's closed extent during a resize drag, so report more only while a close runs, started by any close
   (`DockAreaRenderer::start_close`, which `toggle_dock` calls), never while the dock is open. That hook has no window, so the
   value is one frame old; a test reads a frame after the one that advanced the clock. Hold the closing content at its
   open size and pin it to the edge beside the center: the frame clips it, and a terminal inside never resizes.

@@ -13,6 +13,10 @@ Part of [kit.md](kit.md).
   hovered, pressed, dragging: the pill) is keyed element state (`window.use_keyed_state`), so it drops with the band
   and a dock closed mid-hover reopens at rest; it is read from the band's own hitbox, so a sheet over the band hides it. The band only starts GPUI's drag; the skin's window listeners resize, and a move
   with no button held ends a drag whose mouse-up the window never got. Mouse-only, as in T3: no role or keyboard.
+- A closed dock draws nothing (`closed_dock_extent` is 0; the status bar's Terminal item reopens the drawer). The
+  resize listeners are registered when the dock paints, so a dock dragged down to 0 px stays drawn while the drag is
+  live (`DockArea::is_resizing`). Dropping it then also drops the listeners: the release is lost and the next drag
+  does nothing.
 - `set_overlay(Some(name))` floats the right dock over the page (`overlay.rs`, T3's right-panel sheet): the page keeps
   the whole width under a backdrop named `name` (a `Role::Button` with `on_click` and an a11y Click, since its centre
   can sit under the sheet), the page goes under `ui::a11y_hidden`, the sheet is a `focus_trap` (Tab and Shift-Tab stay in it, as in Settings)

@@ -117,13 +117,6 @@ impl ThreadView {
                             .min_w(px(72.))
                     })),
             )
-            .child(
-                h_flex()
-                    .id("provider-badge")
-                    .debug_selector(|| "thread-header-account".into())
-                    .flex_shrink_0()
-                    .child(self.account_badge().chip()),
-            )
             .child(super::layout::panel_toggles(window, cx))
             .into_any_element()
     }

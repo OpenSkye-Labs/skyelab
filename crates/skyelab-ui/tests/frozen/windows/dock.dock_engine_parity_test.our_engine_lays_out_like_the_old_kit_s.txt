@@ -9,7 +9,7 @@ title bar content-Center	Some(Bounds { origin: Point { x: 0px, y: 0px }, size: S
 title bar content-A	Some(Bounds { origin: Point { x: 700px, y: 30px }, size: Size { 300px × 670px } })
 bottom open content-Center	Some(Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1000px × 400px } })
 bottom open content-Bottom	Some(Bounds { origin: Point { x: 0px, y: 430px }, size: Size { 1000px × 270px } })
-bottom strip content-Center	Some(Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1000px × 671px } })
+bottom strip content-Center	Some(Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 1000px × 700px } })
 all open content-Left	Some(Bounds { origin: Point { x: 0px, y: 0px }, size: Size { 256px × 700px } })
 all open content-Center	Some(Bounds { origin: Point { x: 256px, y: 0px }, size: Size { 344px × 420px } })
 all open content-A	Some(Bounds { origin: Point { x: 600px, y: 30px }, size: Size { 400px × 670px } })

@@ -46,8 +46,7 @@ pub(super) struct CenterSkin {
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Drawn {
-    /// Only while the dock closes: an open dock reports the skin's closed extent, which the dock also reads as the
-    /// bottom dock's strip during a resize drag.
+    /// Only while the dock closes: an open dock reports the skin's closed extent (0), which a resize drag also reads.
     extent: Option<Pixels>,
     open: Pixels,
 }
@@ -301,16 +300,6 @@ impl TabGroupRenderer for CenterTabs {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        // The hidden terminal drawer keeps a strip above the status bar: draw it as the button it is (T3 shows the
-        // drawer's toggle, not a bare tab), opening the drawer on click.
-        if group.is_collapsed()
-            && group
-                .panels()
-                .iter()
-                .any(|p| matches!(p.panel_name(cx), "Terminal" | "TerminalsEmpty"))
-        {
-            return collapsed_drawer(window, cx);
-        }
         let bar = self.tabs.render_tab_bar(group, window, cx);
         // Windows: the right dock's tab bar is the top row's end there, so it leaves the caption buttons room. Only the
         // right dock holds the Surfaces panel; a zoomed group fills the window, so it reaches them too.
@@ -399,44 +388,4 @@ impl TabGroupRenderer for CenterTabs {
             .child(div().absolute().size_full().child(panel))
             .into_any_element()
     }
-}
-
-/// The hidden terminal drawer's strip: an icon, "Terminal", its key and a chevron, all one button.
-fn collapsed_drawer(window: &Window, cx: &App) -> AnyElement {
-    use crate::ui::ActiveTheme as _;
-    use crate::ui::{self, SkyeIcon};
-    use crate::ui::{Icon, h_flex};
-    let theme = cx.theme();
-    h_flex()
-        .id("drawer-collapsed")
-        .role(gpui::accesskit::Role::Button)
-        .aria_label("Show terminal")
-        .aria_expanded(false)
-        .debug_selector(|| "drawer-collapsed".into())
-        .w_full()
-        .h(gpui::px(30.))
-        .flex_shrink_0()
-        .px_3()
-        .gap_2()
-        .border_t_1()
-        .border_color(theme.border)
-        .bg(theme.tab_bar)
-        .text_size(ui::META)
-        .text_color(theme.muted_foreground)
-        .cursor_pointer()
-        .hover(|s| s.bg(theme.accent).text_color(theme.foreground))
-        .child(Icon::new(SkyeIcon::SquareTerminal).size_3p5())
-        .child("Terminal")
-        .children(ui::Kbd::for_action(
-            &super::ToggleBottomPanel,
-            Some(super::CONTEXT),
-            window,
-        ))
-        .child(div().flex_1())
-        .child(Icon::new(SkyeIcon::ChevronUp).size_3p5())
-        .tooltip(ui::Tooltip::text("Show terminal"))
-        .on_click(|_, window, cx| {
-            crate::workspace::dispatch(Box::new(super::ToggleBottomPanel), window, cx)
-        })
-        .into_any_element()
 }

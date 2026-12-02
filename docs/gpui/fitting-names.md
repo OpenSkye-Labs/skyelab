@@ -28,7 +28,8 @@ Part of [fitting.md](fitting.md); the same rules apply.
   "…" and "…tics" slipped through because every check asked whether the text stayed in its box, never whether it
   still said anything, and each surface's floor was a few pixels ("its dot and a few letters", 32 px). Each label
   needs a short form for when the six letters don't fit:
-  - the account: `AccountBadge::dot_only`, its color, with the name in the tooltip and accessible name;
+  - an account in a sidebar row: `AccountBadge::dot_only`, its color, with the name in the tooltip and accessible
+    name. The composer's chip, the window's only one, has none: it always keeps six letters (fitting.md, #69);
   - a chip: its icon;
   - a folder name or a folder chain's head: nothing (a one-line `flex_wrap` box whose 20 px spacer holds line one,
     so a label with no room wraps out of sight).

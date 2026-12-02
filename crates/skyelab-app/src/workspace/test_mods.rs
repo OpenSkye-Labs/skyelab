@@ -760,3 +760,5 @@ mod button_keys_test;
 mod sidebar_list_button_enter_test;
 #[cfg(all(test, unix))]
 mod sidebar_down_selected_test;
+#[cfg(all(test, unix))] // the fake editor is a shell script
+mod bottom_bar_test;

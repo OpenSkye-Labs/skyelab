@@ -8,7 +8,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::dock::DockPlacement;
 use gpui::{
     App, Context, FocusHandle, Focusable as _, Global, IntoElement, Window, actions, div,
-    prelude::*, px,
+    prelude::*,
 };
 
 #[path = "focus_landing.rs"]
@@ -287,11 +287,7 @@ impl Workspace {
         let (left, right, bottom) = (
             size(DockPlacement::Left),
             size(DockPlacement::Right),
-            // A closed bottom dock keeps its tab strip.
-            match size(DockPlacement::Bottom) {
-                h if h == px(0.) => crate::ui::dock::CLOSED_BOTTOM_STRIP,
-                h => h,
-            },
+            size(DockPlacement::Bottom),
         );
         let ring = div().absolute().border_2().border_color(cx.theme().ring);
         Some(match area {

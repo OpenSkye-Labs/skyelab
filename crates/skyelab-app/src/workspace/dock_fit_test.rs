@@ -51,7 +51,7 @@ fn a_window_too_narrow_for_the_panel_floats_it_on_resize(cx: &mut TestAppContext
 }
 
 /// A center squeezed to 240 px (the sidebar dragged wide): the header's title truncates instead of running under the
-/// account chip.
+/// panel toggles beside it.
 #[gpui::test]
 fn a_very_narrow_thread_header_never_draws_text_over_text(cx: &mut TestAppContext) {
     let f = super::worktree_thread_test::fixture();
@@ -67,9 +67,9 @@ fn a_very_narrow_thread_header_never_draws_text_over_text(cx: &mut TestAppContex
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let title = cx.debug_bounds("thread-header-title").expect("title drawn");
-    let account = cx.debug_bounds("thread-header-account").expect("account drawn");
+    let toggle = cx.debug_bounds("toggle-details").expect("the first panel toggle drawn");
     assert!(
-        title.right() <= account.left(),
-        "title {title:?} runs into the account chip {account:?}"
+        title.right() <= toggle.left(),
+        "title {title:?} runs into the panel toggles {toggle:?}"
     );
 }

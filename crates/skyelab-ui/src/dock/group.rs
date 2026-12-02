@@ -225,7 +225,7 @@ impl DockArea {
         } else {
             self.renderer.closed_dock_extent(at)
         };
-        if size <= px(0.) {
+        if size <= px(0.) && !self.is_resizing(at) {
             return None;
         }
         let content = self.render_group(at, cx);
