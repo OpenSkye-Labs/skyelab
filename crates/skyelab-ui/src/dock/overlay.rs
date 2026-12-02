@@ -130,8 +130,8 @@ impl DockArea {
                         d.bg(dim.opacity(DIM * t * left))
                     }),
             )
-            .child(
-                div()
+            .child({
+                let sheet = div()
                     .id("dock-overlay")
                     .debug_selector(|| "dock-overlay".into())
                     .key_context(OVERLAY_CONTEXT)
@@ -144,9 +144,14 @@ impl DockArea {
                     .border_l_1()
                     .border_color(theme.border)
                     .bg(theme.background)
-                    .child(dock)
-                    // A modal: Tab and Shift-Tab cycle inside it, never reaching the page it covers.
-                    .modal_trap("dock-overlay-trap", &self.overlay_focus)
+                    .child(dock);
+                // A modal: Tab and Shift-Tab cycle inside it, never reaching the page it covers. Sliding out after
+                // a close it covers nothing, so the keys typed meanwhile go to the page.
+                let sheet = match self.is_overlay() {
+                    true => sheet.modal_trap("dock-overlay-trap", &self.overlay_focus),
+                    false => sheet.focus_trap("dock-overlay-trap", &self.overlay_focus),
+                };
+                sheet
                     // Keys moved into the sheet from the page under it land on its shown tab, as when it opens.
                     .on_land({
                         let area = cx.weak_entity();
@@ -160,8 +165,8 @@ impl DockArea {
                             .opacity(ink)
                             // t³: no group compositing, so a half-faded sheet would show its shadow as a slab.
                             .shadow(motion::overlay_shadow(ink.powi(3), dark))
-                    }),
-            )
+                    })
+            })
             .into_any_element()
     }
 
