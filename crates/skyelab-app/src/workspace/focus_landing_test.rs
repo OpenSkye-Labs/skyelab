@@ -34,3 +34,20 @@ fn landing_leaves_a_focused_terminal_alone(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|window, cx| window.focused(cx)).as_ref(), Some(&term), "landing took the terminal's focus");
     let _ = stop(cx);
 }
+
+#[gpui::test]
+fn a_background_window_keeps_its_focus_empty(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(1, cx);
+    let id = r.thread("Shown", cx);
+    let _view = r.open(id, cx);
+    cx.update(|window, _| window.activate_window()); // only the platform's active window can be deactivated
+    cx.run_until_parked();
+    // The user switched apps, and the focused element went away behind their back: landing waits for them.
+    cx.deactivate_window();
+    cx.update(|window, cx| window.blur(cx));
+    for _ in 0..3 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), None, "landing moved the focus of a background window");
+}
