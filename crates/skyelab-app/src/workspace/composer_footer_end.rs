@@ -13,14 +13,16 @@ use gpui::{Context, Pixels, div, prelude::*, px};
 const BRANCH_FLOOR: Pixels = px(60.);
 
 impl ThreadView {
-    /// The footer's git state; `measuring` for a copy laid out alone to size its slot, and `floor` for the narrowest
-    /// it gets: the branch at its 60 px floor, the rest whole.
+    /// The footer's git state; `measuring` for a copy laid out alone to size its slot, `floor` for the narrowest
+    /// it gets (the branch at its floor, the rest whole), and `word` for the meter's "context" and the Changes
+    /// button's "changed" (#236: they go before the account is cut).
     pub(super) fn render_footer_end(
         &self,
         picks: bool,
         side: bool,
         measuring: bool,
         floor: bool,
+        word: bool,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let theme = cx.theme();
@@ -32,14 +34,24 @@ impl ThreadView {
             .children(self.context_meter().map(|m| {
                 let color = super::thread::context_meter::meter_color(&m, theme);
                 let tip = m.tooltip();
+                let key = format!(
+                    "footer-context-text-{}{view}",
+                    if measuring { "measure-" } else { "" }
+                );
                 h_flex()
                     .id("footer-context")
                     .debug_selector(|| "footer-context".into())
+                    .test_support()
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(m.text())
                     .flex_shrink_0()
                     .gap_1()
                     .text_color(color)
-                    .child(m.text())
-                    .when(m.near_full(), |el| el.child("· /compact"))
+                    .child(crate::workspace::shown_text::label(
+                        key,
+                        if word { m.text() } else { m.short() },
+                    ))
+                    .when(word && m.near_full(), |el| el.child("· /compact"))
                     .tooltip(move |window, cx| {
                         crate::ui::Tooltip::new(tip.clone()).build(window, cx)
                     })
@@ -50,12 +62,17 @@ impl ThreadView {
                 } else {
                     format!("{n} changed")
                 };
+                let label = match (word, n) {
+                    (true, _) => Some(shown.clone()),
+                    (false, 0) => None,
+                    (false, n) => Some(n.to_string()),
+                };
                 Button::new("footer-changes")
                     .ghost()
                     .xsmall()
                     .icon(Icon::new(SkyeIcon::FileDiff))
                     .accessibility_label(format!("Open Changes ({shown})"))
-                    .label(shown)
+                    .when_some(label, |b, l| b.label(l))
                     .tooltip("Open Changes")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.open_changes(&OpenChanges, window, cx)

@@ -10,7 +10,9 @@ fn enabled(f: &super::calls::Fixture, cx: &mut VisualTestContext) -> bool {
 }
 
 fn return_key(cx: &mut VisualTestContext) -> gpui::Keystroke {
-    cx.update(|_, cx| gpui::Keystroke::parse_with_os("enter", cx.platform_info().os).expect("parses"))
+    cx.update(|_, cx| {
+        gpui::Keystroke::parse_with_os("enter", cx.platform_info().os).expect("parses")
+    })
 }
 
 #[gpui::test]
@@ -26,7 +28,10 @@ fn opening_sharing_leaves_the_switch_as_it_was(cx: &mut TestAppContext) {
     // By mouse.
     click_sharing(cx);
     assert!(focused_switch(cx), "precondition: the switch has the keys");
-    assert!(!enabled(&f, cx), "TOGGLED: the click that opened Sharing turned it on");
+    assert!(
+        !enabled(&f, cx),
+        "TOGGLED: the click that opened Sharing turned it on"
+    );
     cx.dispatch_action(crate::ui::DismissDialog);
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -36,13 +41,25 @@ fn opening_sharing_leaves_the_switch_as_it_was(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(focused_switch(cx), "precondition: the switch has the keys");
     let key = return_key(cx);
-    cx.simulate_event(gpui::KeyUpEvent { keystroke: key.clone() });
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: key.clone(),
+    });
     cx.run_until_parked();
-    assert!(!enabled(&f, cx), "TOGGLED: the opening key's release turned sharing on");
+    assert!(
+        !enabled(&f, cx),
+        "TOGGLED: the opening key's release turned sharing on"
+    );
 
     // A deliberate press does toggle it.
-    cx.simulate_event(gpui::KeyDownEvent { keystroke: key.clone(), is_held: false, prefer_character_input: false });
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: key.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
     cx.simulate_event(gpui::KeyUpEvent { keystroke: key });
     cx.run_until_parked();
-    assert!(enabled(&f, cx), "a deliberate press on the focused switch turns sharing on");
+    assert!(
+        enabled(&f, cx),
+        "a deliberate press on the focused switch turns sharing on"
+    );
 }

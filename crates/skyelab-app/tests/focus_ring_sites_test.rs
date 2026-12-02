@@ -12,7 +12,9 @@ fn scan(dir: &Path, found: &mut Vec<String>) {
             }
             scan(&path, found);
         } else if path.extension().is_some_and(|e| e == "rs")
-            && path.file_name().is_some_and(|n| n != "keyboard_ring.rs" && n != "focus_ring_sites_test.rs")
+            && path
+                .file_name()
+                .is_some_and(|n| n != "keyboard_ring.rs" && n != "focus_ring_sites_test.rs")
         {
             let text = std::fs::read_to_string(&path).expect("read file");
             for (i, line) in text.lines().enumerate() {
@@ -29,5 +31,9 @@ fn no_ring_uses_gpuis_focus_visible() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut found = Vec::new();
     scan(&crates, &mut found);
-    assert!(found.is_empty(), "use ui::keyboard_ring instead of .focus_visible at:\n{}", found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "use ui::keyboard_ring instead of .focus_visible at:\n{}",
+        found.join("\n")
+    );
 }

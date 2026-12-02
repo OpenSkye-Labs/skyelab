@@ -20,10 +20,11 @@ pub(super) fn click_sharing(cx: &mut VisualTestContext) {
 pub(super) fn focused_switch(cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    cx.update(|window, _| focused_node(window)).is_some_and(|n| {
-        n.path().last() == Some(&gpui::ElementId::Name("share-on-tailnet".into()))
-            && n.label() == Some("Share this machine on my tailnet")
-    })
+    cx.update(|window, _| focused_node(window))
+        .is_some_and(|n| {
+            n.path().last() == Some(&gpui::ElementId::Name("share-on-tailnet".into()))
+                && n.label() == Some("Share this machine on my tailnet")
+        })
 }
 
 #[gpui::test]
@@ -31,6 +32,7 @@ fn sharing_from_the_status_bar_focuses_its_switch(cx: &mut TestAppContext) {
     let (_f, cx) = sharing_workspace(true, fake_bin(), cx);
     cx.update(|window, _| window.activate_window());
     click_sharing(cx);
-    let now = cx.update(|window, _| focused_node(window).map(|n| (n.role(), n.label().map(str::to_owned))));
+    let now = cx
+        .update(|window, _| focused_node(window).map(|n| (n.role(), n.label().map(str::to_owned))));
     assert!(focused_switch(cx), "NOT_ON_SWITCH: the focus is on {now:?}");
 }

@@ -36,6 +36,8 @@ fn the_account_stays_whole_beside_the_context_meter(cx: &mut gpui::TestAppContex
     for w in [1940., 1100., 900.] {
         cx.simulate_resize(size(px(w), px(1000.)));
         cx.run_until_parked();
+        // As the app's window-bounds observer does: a narrow window hides the sidebar for the panel.
+        ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
         super::side_chat_account_cut_test::resize_dock(&ws, px(291.), cx);
         ws.update_in(cx, |ws, window, cx| {
             let id = ws.side_chats[0].entity_id().into();
