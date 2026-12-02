@@ -2,12 +2,10 @@
 //! never hands the bytes to GPUI's decoder. (The heap the gate itself takes is measured with dhat in skyelab-ui's
 //! `tests/image_bombs.rs`; a global allocator here would slow every app test.)
 
-use super::image_viewer::{images_of, thumbnails};
+use super::image_viewer::images_of;
 use crate::ui::image_bombs as bombs;
-use gpui::{
-    Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
-    VisualTestContext, Window, div,
-};
+#[cfg(unix)]
+use gpui::TestAppContext;
 use std::time::{Duration, Instant};
 
 const QUICK: Duration = Duration::from_secs(1);
@@ -34,29 +32,34 @@ fn a_bomb_attachment_gets_no_gpui_image() {
     assert!(sent[2].1.is_some(), "a real image still draws");
 }
 
-struct Tiles(super::image_viewer::Sent);
-
-impl Render for Tiles {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(thumbnails(7, &self.0, cx))
-    }
-}
-
+/// The refused tile as the timeline draws it, under a sent prompt: its text wraps inside the tile (the timeline lays
+/// rows out at max-content, where a `w_full` text div never wrapped) and its AX name says why.
+#[cfg(unix)] // the thread view's fake agent is a shell script
 #[gpui::test]
 fn a_refused_thumbnail_says_so(cx: &mut TestAppContext) {
+    use super::thread_model::{Items, Record, apply};
+    let bin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let (one, cx) = super::claude_folded_turns_test::one_view(cx, skyelab_core::Provider::Claude, bin, None);
     let files = [skyelab_agent::Attachment::new("bomb.png", bombs::png(100_000, 100_000))
         .expect("a PNG")];
-    let sent = images_of(&files);
-    crate::ui::test_support::setup(cx);
-    let tiles = cx.update(|cx| gpui::AppContext::new(cx, |_| Tiles(sent)));
-    let (_, cx) = cx.add_window_view(move |window, cx| {
-        crate::ui::window_root(tiles.clone().into(), window, cx)
+    let mut items = Items::default();
+    apply(&mut items, &Record::Prompt("go".into()));
+    one.view.update(cx, |v, cx| {
+        v.keep_images("go", &files);
+        v.items = items;
+        v.lists.reset(v.items.len(), cx);
+        cx.notify();
     });
     cx.run_until_parked();
-    let cx: &mut VisualTestContext = cx;
+    let tile = cx
+        .debug_bounds("sent-image-refused")
+        .expect("the tile reads Too large to preview");
+    let text = cx
+        .debug_bounds("sent-image-refused-text")
+        .expect("its text is drawn");
     assert!(
-        cx.debug_bounds("sent-image-refused").is_some(),
-        "the tile reads Too large to preview"
+        text.left() >= tile.left() && text.right() <= tile.right(),
+        "the text wraps inside the 72 px tile: {text:?} in {tile:?}"
     );
     let names: Vec<String> = crate::ui::test_support::tree(cx)
         .iter()

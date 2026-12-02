@@ -7,3 +7,6 @@
   re-encoders. It reads headers only (a GIF's frames by `next_frame_info`: `read_next_frame` reserves a buffer by the
   declared size before reading) and refuses SVG outright, since usvg loads `<image href>`. Draw `Refused::message()`
   in the image's place. A new path gets a bomb test built from `ui::image_bombs` (#240).
+- Bare text centred in a fixed-size `flex()` box (a refused thumbnail's reason) lays out on one line past the box,
+  and a `w_full()` text div still did in the timeline, whose rows are laid out at max-content: give the text a fixed
+  width (`px`) to wrap at. A test window lays out at a definite width and passed with `w_full`; check it live.

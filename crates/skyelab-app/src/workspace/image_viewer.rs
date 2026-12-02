@@ -216,7 +216,13 @@ fn refused_tile(id: u64, i: usize, name: &str, cx: &App) -> AnyElement {
         .justify_center()
         .text_center()
         .text_xs()
-        .child("Too large to preview")
+        // A fixed width to wrap at: the timeline lays rows out at max-content, where `w_full` gives none.
+        .child(
+            div()
+                .w(px(64.))
+                .debug_selector(|| "sent-image-refused-text".into())
+                .child("Too large to preview"),
+        )
         .test_support()
         .into_any_element()
 }
