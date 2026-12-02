@@ -37,6 +37,12 @@ fn f6_cycles_the_shown_areas_and_esc_returns_to_the_composer(cx: &mut TestAppCon
     let (r, cx) = rig(cx);
     r.thread("a", cx);
     press(&format!("{M}-1"), cx);
+    // A conversation with a row: an empty one is no F6 area (#214).
+    r.ws.update_in(cx, |ws, _, cx| {
+        let view = ws.current_thread().expect("thread shown");
+        view.update(cx, |v, cx| v.push(&super::thread_model::Record::Prompt("hi".into()), cx));
+    });
+    cx.run_until_parked();
     assert_eq!(
         at(&r, cx),
         Some(Area::Composer),

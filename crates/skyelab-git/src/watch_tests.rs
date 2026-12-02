@@ -111,3 +111,69 @@ fn a_folder_gone_before_its_watch_does_not_cap() {
     s.watch_dir(&mut w, &repo.join("later"), 100);
     assert!(s.dirs.contains(&repo.join("later")));
 }
+
+/// The debounce on an injected clock (#216): the real-event test can only bound it, since a loaded runner stalls the
+/// writer past `QUIET` and the burst splits there, as it should.
+mod burst {
+    use super::super::{Burst, MAX_WAIT, QUIET};
+    use std::time::{Duration, Instant};
+
+    const MS: fn(u64) -> Duration = Duration::from_millis;
+
+    /// Feeds events at `at` (ms from the start) and counts the callbacks, firing at each due time as the loop does.
+    fn callbacks(at: &[u64]) -> usize {
+        let t0 = Instant::now();
+        let mut b = Burst::default();
+        let mut fired = 0;
+        for &ms in at {
+            let now = t0 + MS(ms);
+            // The loop fires a due burst before it takes the next event (by its timeout, or at the top when events queue).
+            while let Some(due) = b.due().filter(|d| *d <= now) {
+                fired += usize::from(b.fire(due));
+            }
+            b.event(now);
+        }
+        if let Some(due) = b.due() {
+            assert!(!b.fire(due - MS(1)), "fired before it was due");
+            fired += usize::from(b.fire(due));
+        }
+        fired
+    }
+
+    #[test]
+    fn fifty_writes_10ms_apart_are_one_callback() {
+        let at: Vec<u64> = (0..50).map(|i| i * 10).collect();
+        assert_eq!(callbacks(&at), 1);
+    }
+
+    #[test]
+    fn a_gap_of_quiet_splits_a_burst_and_a_shorter_one_does_not() {
+        let quiet = QUIET.as_millis() as u64;
+        assert_eq!(callbacks(&[0, 10, 10 + quiet - 1, 20 + quiet]), 1);
+        assert_eq!(callbacks(&[0, 10, 10 + quiet, 20 + quiet]), 2);
+    }
+
+    #[test]
+    fn a_steady_stream_reports_every_max_wait() {
+        // An event every 100 ms for 5 s never goes quiet: a callback at 2 s, 4 s, then the end.
+        let at: Vec<u64> = (0..50).map(|i| i * 100).collect();
+        assert_eq!(callbacks(&at), 3);
+        let max = MAX_WAIT.as_millis() as u64;
+        let t0 = Instant::now();
+        let mut b = Burst::default();
+        b.event(t0);
+        b.event(t0 + MS(max - 100));
+        assert_eq!(
+            b.due(),
+            Some(t0 + MAX_WAIT),
+            "capped at MAX_WAIT from the first event"
+        );
+    }
+
+    #[test]
+    fn nothing_is_due_without_an_event() {
+        let mut b = Burst::default();
+        assert_eq!(b.due(), None);
+        assert!(!b.fire(Instant::now()));
+    }
+}

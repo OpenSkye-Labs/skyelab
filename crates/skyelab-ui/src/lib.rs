@@ -10,6 +10,8 @@ pub use a11y_clip::{Shown as A11yShown, a11y_clipped};
 mod a11y_disabled;
 pub use a11y_disabled::a11y_disabled;
 mod a11y_hidden;
+mod by_width;
+pub use by_width::by_width;
 mod a11y_scroll;
 pub use a11y_scroll::A11yScrollArea;
 

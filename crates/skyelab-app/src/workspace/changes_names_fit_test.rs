@@ -34,7 +34,7 @@ pub(super) fn narrow_changes<'a>(
     cx.run_until_parked();
     view.update(cx, |v, _| v.set_loaded(changes));
     shown_text::clear();
-    // The tools panel's narrow width (#83): the file column is at its 160 px minimum.
+    // The tools panel's narrow width (#83): the list is stacked above the diff.
     cx.draw(point(px(0.), px(0.)), size(px(288.), px(600.)), |_, _| {
         view.clone().into_any_element()
     });
@@ -60,9 +60,10 @@ pub(super) fn shown_fitting(cx: &mut gpui::VisualTestContext, key: &str) -> Stri
 
 #[gpui::test]
 fn names_that_share_a_start_stay_distinguishable(cx: &mut TestAppContext) {
-    let dir = "src/deep/nested/folder";
-    let one = format!("{dir}/name-one.ts");
-    let test = format!("{dir}/name-one.test.ts");
+    // Long enough to cut across the 288 px stacked list (side by side only starts at `STACK_BELOW`, #213).
+    let dir = "src/deep/nested/more/levels/still/going/folder";
+    let one = format!("{dir}/name-one-with-a-long-shared-start.ts");
+    let test = format!("{dir}/name-one-with-a-long-shared-start.test.ts");
     let (_dir, _view, cx) = narrow_changes(&[&one, &test], cx);
 
     // A name draws in two pieces: the stem, then the extension chain.
@@ -76,7 +77,7 @@ fn names_that_share_a_start_stay_distinguishable(cx: &mut TestAppContext) {
     for s in [&a, &b] {
         assert!(s.starts_with('n'), "START_CUT: {s:?}");
     }
-    // The longer name doesn't fit the 160 px column: its stem is cut in the middle.
+    // The longer name doesn't fit: its stem is cut in the middle.
     assert!(b.contains('…'), "precondition: {b:?} should be cut at this width");
     // A folder chain draws in two pieces: the folders before the last one, then the last one.
     let head = shown_fitting(cx, &format!("dir-head:{dir}"));

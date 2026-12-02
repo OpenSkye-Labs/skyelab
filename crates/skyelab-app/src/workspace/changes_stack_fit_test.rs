@@ -46,7 +46,7 @@ fn file(p: &str, first_row: usize) -> ChangedFile {
     }
 }
 
-/// Resizes and draws twice: the first paint measures the width, the next lays out for it.
+/// Resizes and draws twice, so a reveal asked for in the first frame has drawn by the second.
 fn resize(cx: &mut gpui::VisualTestContext, w: f32) {
     cx.simulate_resize(size(px(w), px(600.)));
     for _ in 0..2 {
@@ -159,4 +159,26 @@ fn a_long_extension_chain_stays_in_the_side_column(cx: &mut gpui::TestAppContext
         "OVERRUN: the chain {tail:?} passes the column {list:?}"
     );
     shown_fitting(cx, &format!("file:{path}"));
+}
+
+/// #213: the layout comes from the width known at layout time, so the very first frame that shows the list at 560 px
+/// is already stacked; measuring at paint drew it beside the diff for that frame.
+#[gpui::test]
+fn the_first_frame_of_a_narrow_tab_is_already_stacked(cx: &mut gpui::TestAppContext) {
+    super::env_harness::setup(cx);
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir(dir.path().join(".git")).expect(".git");
+    let root = dir.path().canonicalize().expect("root");
+    let (view, cx) = cx.add_window_view(|window, cx| ChangesView::new(root, None, "app".into(), None, window, cx));
+    cx.simulate_resize(size(px(560.), px(600.)));
+    let mut changes = Changes::default();
+    changes.files.push(file("src/a.rs", 0));
+    changes.rows.push(Row::File(0));
+    view.update(cx, |v, _| v.set_loaded(changes));
+    cx.update(|window, cx| {
+        window.refresh();
+        window.simulate_next_frame(cx);
+    });
+    assert!(cx.debug_bounds("changes-side").is_none(), "SIDE_FIRST: the first frame drew the list beside the diff");
+    assert!(cx.debug_bounds("changes-stacked").is_some(), "NOT_STACKED on the first frame");
 }

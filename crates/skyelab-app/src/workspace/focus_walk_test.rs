@@ -3,7 +3,9 @@
 //! #209, #210) each fixed one screen; this walks them all, so the next screen can't repeat them. A new surface goes
 //! in here.
 
+use super::focus_areas::Area;
 use super::focus_rig::{four_turns, rig_with_threads, stop, stop_problem};
+use super::manage_harness::Rig;
 use super::layout::ToggleRightPanel;
 use crate::ui::dock::DockPlacement;
 use gpui::{TestAppContext, VisualTestContext};
@@ -103,4 +105,41 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     let stale: Vec<_> = KNOWN.iter().filter(|(part, _)| !used.contains(part)).collect();
     assert!(stale.is_empty(), "KNOWN entries no longer seen: {stale:?}");
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
+}
+
+/// F6 and Shift-F6 round the areas, checking each landing is a named kit control, so a screen reader announces where
+/// it went. The sidebar's landing is its root, a named landmark ("Sidebar", #185), which records no kit stop.
+fn f6_round(r: &Rig, cx: &mut VisualTestContext, surface: &str, found: &mut Vec<String>) {
+    for key in ["f6", "shift-f6"] {
+        let mut reached = Vec::new();
+        for i in 0..6 {
+            cx.simulate_keystrokes(key);
+            cx.run_until_parked();
+            let area = r.ws.update_in(cx, |ws, window, cx| {
+                ws.areas(window, cx).into_iter().find(|(.., inside)| *inside).map(|(a, ..)| a)
+            });
+            reached.extend(area);
+            if area == Some(Area::Sidebar) {
+                continue;
+            }
+            if let Some(p) = stop_problem(cx) {
+                found.push(format!("{surface}, {key} #{} into {area:?}: {p}", i + 1));
+            }
+        }
+        // Skipping the sidebar must not let a round that never leaves it pass.
+        if !reached.contains(&Area::Composer) {
+            found.push(format!("{surface}: {key} never reached the composer: {reached:?}"));
+        }
+    }
+}
+
+/// #214: on the empty new-thread page the conversation has no control, so F6 into it left the focus on the window.
+#[gpui::test]
+fn every_f6_area_of_the_empty_new_thread_page_lands_on_a_named_control(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(3, cx);
+    let mut found = Vec::new();
+    cx.dispatch_action(crate::workspace::NewThread);
+    cx.run_until_parked();
+    f6_round(&r, cx, "empty new thread", &mut found);
+    assert!(found.is_empty(), "F6 landings:\n{}", found.join("\n"));
 }

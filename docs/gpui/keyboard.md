@@ -115,7 +115,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 ## Focus model
 
 Four rules, one owner each. `workspace/focus_walk_test.rs` (the ratchet) walks Tab and Shift-Tab over the sidebar,
-a thread with four turns, the empty tools sheet and Settings closed with Esc; a new surface goes in there.
+a thread with four turns, the empty tools sheet and Settings closed with Esc, and F6 round the empty new-thread
+page; a new surface goes in there. An F6 area with nothing to land on (a conversation with no rows) is left out of
+the cycle: F6 to it focused the thread's bare root, and assistive tech reported the window (#214).
 
 1. **Every Tab stop is a named, visible kit control.** It reports itself through `focus_scroll::track_focused` (kit
    buttons do, as `TrackedButton`), so the reveal and the ratchet see it. A container that takes the keys without a

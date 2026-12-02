@@ -3,29 +3,18 @@
 //! third of its height and keeps the file last jumped to in view; its ticks and rows are the same either way.
 
 use super::{ChangesView, TreeRow};
-use crate::ui::{A11yScrollArea as _, h_flex, v_flex};
+use crate::ui::{self, A11yScrollArea as _, h_flex, v_flex};
 use gpui::{
     AnyElement, Context, MouseButton, Pixels, ScrollStrategy, UniformListScrollHandle, list,
     prelude::*, px,
 };
-use std::cell::Cell;
-use std::rc::Rc;
 
 /// Below this body width the list goes above the diff.
 pub(in crate::workspace) const STACK_BELOW: Pixels = px(640.);
 
 #[derive(Default)]
 pub(super) struct Fit {
-    /// The body's width at its last paint; 0 before the first.
-    width: Rc<Cell<Pixels>>,
     pub(super) files: UniformListScrollHandle,
-}
-
-impl Fit {
-    pub(super) fn stacked(&self) -> bool {
-        let w = self.width.get();
-        w > px(0.) && w < STACK_BELOW
-    }
 }
 
 impl ChangesView {
@@ -42,13 +31,29 @@ impl ChangesView {
         }
     }
 
-    /// The file list and the diff, side by side or stacked.
+    /// The file list and the diff, side by side or stacked by the tab's width, known before the first paint (#213).
     pub(super) fn render_body(
         &mut self,
         find_bar: Option<AnyElement>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let stacked = self.fit.stacked();
+        let view = cx.entity();
+        ui::by_width(move |width, _, cx| {
+            let stacked = width < STACK_BELOW;
+            view.update(cx, |this, cx| this.layout_body(stacked, find_bar, cx))
+        })
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .into_any_element()
+    }
+
+    fn layout_body(
+        &mut self,
+        stacked: bool,
+        find_bar: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let files = self.files_column(stacked, cx);
         let diff = v_flex()
             .id("changes-diffs")
@@ -75,23 +80,6 @@ impl ChangesView {
                     .flex_1()
                     .min_h_0(),
             );
-        // Its width, read at paint: a change across `STACK_BELOW` lays the tab out again next frame.
-        let (width, view) = (self.fit.width.clone(), cx.entity().downgrade());
-        let measure = gpui::canvas(
-            |_, _, _| {},
-            move |bounds, _, window, _| {
-                let was = width.replace(bounds.size.width);
-                let stack = |w: Pixels| w > px(0.) && w < STACK_BELOW;
-                if stack(was) != stack(bounds.size.width) {
-                    let view = view.clone();
-                    window.on_next_frame(move |_, cx| {
-                        view.update(cx, |_, cx| cx.notify()).ok();
-                    });
-                }
-            },
-        )
-        .absolute()
-        .size_full();
         let body = if stacked {
             v_flex().child(files).child(diff)
         } else {
@@ -105,11 +93,7 @@ impl ChangesView {
             }
             .into()
         })
-        .relative()
-        .flex_1()
-        .min_h_0()
-        .w_full()
-        .child(measure)
+        .size_full()
         .into_any_element()
     }
 }
