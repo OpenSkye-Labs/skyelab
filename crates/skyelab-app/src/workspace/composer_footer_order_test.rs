@@ -37,11 +37,16 @@ fn labels_only_grow_with_the_row_and_never_swap() {
         );
         if let Some(prev) = last {
             assert!(
-                count(l) >= count(prev) && (!prev.machine || l.machine) && (!prev.checkout || l.checkout),
+                count(l) >= count(prev)
+                    && (!prev.machine || l.machine)
+                    && (!prev.checkout || l.checkout),
                 "at {w} px a wider row shows fewer labels: {prev:?} → {l:?}"
             );
         }
         last = Some(l);
     }
-    assert!(hit_band, "the sweep reached the width band where the labels swapped");
+    assert!(
+        hit_band,
+        "the sweep reached the width band where the labels swapped"
+    );
 }
