@@ -25,7 +25,9 @@ to a default account: no pick, no thread. Remove the project or its binding like
   your text.
 - **Images you sent** show as thumbnails on your message while the thread stays open in this window (SkyeLab doesn't
   store image files). Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
-  <kbd>Esc</kbd> or a click outside closes it.
+  <kbd>Esc</kbd> or a click outside closes it. An image over 16,384 pixels a side, or one that would take more than
+  256 MB to show (a long animation counts every frame), reads **Too large to preview** instead; images in replies,
+  the Preview tab and device screenshots do the same. SVG images in replies aren't drawn.
 - **`@`** lists the folder's files: the ones git tracks and new ones it would add (ignored files don't show). Type to narrow it,
   then <kbd>↩</kbd> or <kbd>Tab</kbd> inserts `@path`; <kbd>Esc</kbd> closes it. Two or more letters that start a
   model's name (`@son`, `@gpt-cod`) also list up to eight of the thread's provider's models above the files: picking
