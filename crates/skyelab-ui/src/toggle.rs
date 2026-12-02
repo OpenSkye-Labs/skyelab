@@ -110,7 +110,7 @@ impl Toggle {
                     // Like a button press: the field being typed in keeps focus.
                     .on_any_mouse_down(|_, window, _| window.prevent_default())
             })
-            .focus_visible(move |s| s.border_color(ring))
+            .keyboard_ring(move |s| s.border_color(ring))
             .child(control)
             .when_some(self.label, |d, l| {
                 d.child(

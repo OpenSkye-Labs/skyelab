@@ -68,6 +68,11 @@ impl TabList {
 
     /// Tab `ix`, named `label`: role `Tab`, focusable, and a press that takes the focus and goes no further.
     /// Styles set on it after this call win over its centered defaults.
+    /// Whether tab `ix` holds the focus (its ring is drawn by `keyboard_ring::ring`).
+    pub fn is_focused(&self, ix: usize, window: &gpui::Window) -> bool {
+        self.handles.get(ix).is_some_and(|h| h.is_focused(window))
+    }
+
     pub fn tab(&self, ix: usize, label: impl Into<SharedString>) -> ObservedElement<Stateful<Div>> {
         let handle = self.handles[ix].clone().tab_stop(ix == self.stop);
         let pressed = handle.clone();

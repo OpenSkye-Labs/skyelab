@@ -51,6 +51,7 @@ impl Render for WindowRoot {
             .key_context(CONTEXT)
             .on_action(|_: &Tab, window, cx| focus_trap::advance_dir(window, cx, false))
             .on_action(|_: &TabPrev, window, cx| focus_trap::advance_dir(window, cx, true))
+            .capture_any_mouse_down(|_, window, _| super::keyboard_ring::pressed(window, false))
             .relative()
             .size_full()
             .font_family(theme.font_family.clone())
@@ -101,6 +102,9 @@ pub fn window_root(
     // bindings match nothing there: run a Tab no binding took, in this window, from here. A focus on a handle that
     // is no longer drawn dispatches from there too, so it counts as none and the walk starts at the top (#225).
     let unfocused_tab = cx.observe_keystrokes(move |_, event, window, cx| {
+        if window.window_handle() == handle {
+            super::keyboard_ring::pressed(window, true);
+        }
         if event.action.is_some() || window.window_handle() != handle || focus_is_live(window, cx) {
             return;
         }

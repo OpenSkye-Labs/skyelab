@@ -27,6 +27,7 @@ pub struct Pressable {
     style: StyleRefinement,
     hover: Option<StyleRefinement>,
     active: Option<StyleRefinement>,
+    ring: Option<StyleRefinement>,
     children: Vec<AnyElement>,
     disabled: bool,
     tab_stop: bool,
@@ -45,6 +46,7 @@ impl Pressable {
             style: StyleRefinement::default(),
             hover: None,
             active: None,
+            ring: None,
             children: Vec::new(),
             disabled: false,
             tab_stop: true,
@@ -75,6 +77,12 @@ impl Pressable {
 
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// The focus ring's style, drawn by `keyboard_ring`'s rule: from a key press until a mouse press.
+    pub fn keyboard_ring(mut self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+        self.ring = Some(f(StyleRefinement::default()));
         self
     }
 
@@ -172,6 +180,11 @@ impl RenderOnce for Pressable {
             .when_some(self.active, |el, s| el.active(|_| pointer(s)))
             .children(self.children);
         el.style().refine(&self.style);
+        let ringed = focus.is_focused(window) && super::keyboard_ring::shown(window);
+        if let Some(ring) = self.ring.filter(|_| ringed) {
+            el.style().refine(&ring);
+            el = super::keyboard_ring::marked(el);
+        }
         // Registered for test snapshots (the old kit's until 8b) around the disabled mark, so the snapshot sees it.
         super::a11y_disabled::a11y_disabled(el, disabled)
             .test_support()

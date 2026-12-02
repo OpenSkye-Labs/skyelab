@@ -85,7 +85,7 @@ macro_rules! side {
             .text_color(gpui::red())
             .hover(|s| s.text_color(gpui::green()))
             .active(|s| s.text_color(gpui::blue()))
-            .focus_visible(|s| s.text_color(gpui::yellow()))
+            .keyboard_ring(|s| s.text_color(gpui::yellow()))
             .cursor_pointer()
             .when(case.geometry == 1, |b| {
                 b.flex_col()

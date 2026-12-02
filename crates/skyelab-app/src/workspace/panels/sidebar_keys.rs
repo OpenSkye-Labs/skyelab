@@ -247,14 +247,11 @@ pub(in crate::workspace) fn focusable(
     window: &Window,
     ring: gpui::Hsla,
 ) -> AnyElement {
-    let row = row
-        .focus_visible(move |s| s.border_color(ring))
-        .test_support();
+    let focused = focus.as_ref().is_some_and(|h| h.is_focused(window));
+    let row =
+        ui::keyboard_ring::ring(row, focused, window, move |r| r.border_color(ring)).test_support();
     match focus {
-        Some(h) => {
-            let focused = h.is_focused(window);
-            ui::focus_scroll::track_focused(focused, row.track_focus(&h)).into_any_element()
-        }
+        Some(h) => ui::focus_scroll::track_focused(focused, row.track_focus(&h)).into_any_element(),
         None => row.into_any_element(),
     }
 }
