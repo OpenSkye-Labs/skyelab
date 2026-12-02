@@ -5,8 +5,9 @@ Part of [architecture.md](architecture.md).
 The app can serve this machine to your other devices. It is **off by default**: Settings → Sharing & access's "Share this machine
 on my tailnet" switch (`skyelab::ToggleSharing`) turns it on, and the choice is saved as `share_on_tailnet` in
 `settings.toml`, next to `accounts.toml` (never in it). The status bar item (it opens Settings → Sharing & access) says
-`Sharing on <MagicDNS name>:7287 · certificate valid until <date>`, `Not sharing`, or the exact reason it couldn't
-start (Tailscale not installed, not running, logged out, no certificate). Turning it off stops the listener and closes every connection, even when the choice can't be
+`Sharing`, `Starting…`, `Not sharing` or `Sharing failed`; its tooltip and accessible name carry the rest
+(`Sharing on <MagicDNS name>:7287 · certificate valid until <date>`, or the exact reason it couldn't start: Tailscale
+not installed, not running, logged out, no certificate). Turning it off stops the listener and closes every connection, even when the choice can't be
 saved (the error shows). Closing the last window stops it too, except on macOS and in Keep running in background, where it goes on. A remote call still queued when sharing went off, or one
 whose client gave up waiting (30 s), never runs.
 

@@ -1,7 +1,3 @@
-//! Acceptance (bottom bars redesign): one bar at the bottom. The hidden terminal leaves no strip of its own, the
-//! status bar's Terminal item opens and closes it, and the folder is a button named by its path that opens it in the
-//! editor.
-
 use super::manage_harness::{Rig, rig};
 use super::*;
 use crate::ui::dock::DockPlacement;
@@ -40,17 +36,14 @@ fn the_hidden_terminal_leaves_no_strip(cx: &mut TestAppContext) {
         cx.debug_bounds("drawer-collapsed").is_none(),
         "the hidden drawer still draws its own strip above the status bar"
     );
-    let extent = r.ws.read_with(cx, |ws, cx| {
-        ws.dock.read(cx).dock_size(DockPlacement::Bottom)
-    });
     let bar = cx.debug_bounds("status-bar").expect("the status bar");
-    let dock = cx.debug_bounds("dock-area").map(|d| d.bottom());
-    if let Some(bottom) = dock {
-        assert!(
-            bottom <= bar.top() + gpui::px(0.5),
-            "the dock area {bottom:?} runs under the status bar {bar:?}"
-        );
-    }
+    let center = cx.debug_bounds("center").expect("the center pane");
+    assert!(
+        (center.bottom() - bar.top()).abs() <= gpui::px(0.5),
+        "the hidden drawer still takes room: the center ends at {:?}, the bar starts at {:?}",
+        center.bottom(),
+        bar.top()
+    );
     let strip = cx
         .update(|window, _| snapshots(window))
         .into_iter()
@@ -58,7 +51,7 @@ fn the_hidden_terminal_leaves_no_strip(cx: &mut TestAppContext) {
         .find(|s| s.label() == Some("Show terminal"));
     assert!(
         strip.is_none(),
-        "a 'Show terminal' strip is still drawn: {:?} (bottom dock size {extent:?})",
+        "a 'Show terminal' strip is still drawn: {:?}",
         strip.map(|s| s.bounds())
     );
 }
@@ -74,6 +67,13 @@ fn the_status_bars_terminal_item_toggles_the_drawer(cx: &mut TestAppContext) {
         hover_shows(item.bounds().center(), "Toggle terminal", cx),
         "hovering the Terminal item shows no tooltip"
     );
+    let tip = cx.debug_bounds("tooltip: Toggle terminal").expect("the tooltip");
+    let key = Box::leak(format!("kbd:{}", keys::TOGGLE_BOTTOM_KEY).into_boxed_str());
+    let key = cx.debug_bounds(key).expect("the tooltip shows the toggle key");
+    assert!(
+        key.top() < tip.bottom() && key.bottom() > tip.top() && key.left() >= tip.right(),
+        "the toggle key {key:?} isn't beside the tooltip {tip:?}"
+    );
 
     cx.simulate_click(item.bounds().center(), Modifiers::none());
     cx.run_until_parked();
@@ -85,7 +85,6 @@ fn the_status_bars_terminal_item_toggles_the_drawer(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!terminal_open(&r, cx), "a second click hides it");
 
-    // The key does the same, and the item follows it.
     cx.simulate_keystrokes(keys::TOGGLE_BOTTOM_KEY);
     cx.run_until_parked();
     assert!(terminal_open(&r, cx), "the toggle key opens the drawer");
@@ -95,7 +94,6 @@ fn the_status_bars_terminal_item_toggles_the_drawer(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_folder_is_a_button_that_opens_it_in_the_editor(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
-    // A fake editor: it writes the folder it was asked to open.
     let dir = tempfile::tempdir().expect("tempdir");
     let marker = dir.path().join("opened");
     let editor = dir.path().join("fake-editor.sh");
@@ -166,4 +164,46 @@ fn tab_walks_the_bar_in_order(cx: &mut TestAppContext) {
         [folder.as_str(), "Terminal", "Devices", "Account: Acme Team"],
         "Tab walks the status bar out of order"
     );
+}
+
+#[gpui::test]
+fn the_folder_button_opens_its_folder_with_no_project_selected(cx: &mut TestAppContext) {
+    super::threads_test::setup(cx);
+    let f = super::threads_test::fixture(true);
+    let (ws, cx) = super::threads_test::open_workspace(&f, cx);
+    ws.update(cx, |ws, _| ws.page = center::Page::Welcome);
+    let folder = ws.read_with(cx, |ws, _| {
+        assert!(ws.project.is_none(), "precondition: no project selected");
+        ws.folder.clone()
+    });
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let marker = dir.path().join("opened");
+    let editor = dir.path().join("fake-editor.sh");
+    std::fs::write(
+        &editor,
+        format!("#!/bin/sh\nprintf '%s' \"$1\" > '{}'\n", marker.display()),
+    )
+    .expect("script");
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    let settings = dir.path().join("settings.toml");
+    std::fs::write(&settings, format!("editor = {:?}\n", editor.display().to_string()))
+        .expect("settings");
+    ws.update(cx, |ws, _| ws.layout.path = Some(settings));
+
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let item = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .find(|s| s.path().last() == Some(&gpui::ElementId::Name("status-path".into())))
+        .expect("the bar draws the folder");
+    assert_eq!(item.role(), Some(gpui::accesskit::Role::Button));
+    cx.simulate_click(item.bounds().center(), Modifiers::none());
+    super::threads_test::wait_until(cx, "the bar's folder to open in the editor", |_| marker.exists());
+    let opened = std::fs::read_to_string(&marker).expect("marker");
+    assert_eq!(std::path::PathBuf::from(opened.trim()), folder, "it opened another folder");
 }

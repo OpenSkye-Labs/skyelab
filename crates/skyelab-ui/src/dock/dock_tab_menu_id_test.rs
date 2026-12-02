@@ -51,8 +51,6 @@ impl Render for Host {
     }
 }
 
-/// A closed bottom dock still draws its strip of tabs (the app draws its own drawer over the terminal's; any other
-/// bottom group shows the kit's). It offers no menu: the app attaches none to a closed dock.
 #[gpui::test]
 fn a_closed_docks_tabs_offer_none(cx: &mut TestAppContext) {
     crate::button_test::setup(cx);
@@ -86,7 +84,6 @@ fn a_closed_docks_tabs_offer_none(cx: &mut TestAppContext) {
     });
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
-    // A closed dock draws nothing, so none of its tabs can offer a menu.
     let shown = tabs(vcx);
     assert!(
         shown.is_empty(),

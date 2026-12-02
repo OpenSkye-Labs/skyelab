@@ -22,8 +22,8 @@ fn status_account(cx: &mut VisualTestContext) -> String {
     drawn("status-account", cx)
 }
 
-/// The folder item's name: the path as the status bar shortens it (`~` is the real home, not the rig's).
-fn short(dir: &std::path::Path) -> String {
+/// `~` is the real home, not the rig's.
+fn folder_item_name(dir: &std::path::Path) -> String {
     format!("Folder: {}", crate::ui::short_path(dir, dirs::home_dir().as_deref()))
 }
 
@@ -46,7 +46,7 @@ fn the_status_bar_follows_the_open_draft_not_the_added_project(cx: &mut TestAppC
     cx.dispatch_action(NewThreadIn { id: a });
     cx.run_until_parked();
     assert_eq!(status_account(cx), "Account: HOME", "precondition: A's draft");
-    assert_eq!(drawn("status-path", cx), short(&api));
+    assert_eq!(drawn("status-path", cx), folder_item_name(&api));
 
     // Add project B (bound to WORK) while A's draft stays on screen.
     rig.ws.update(cx, |ws, cx| ws.add_project(bound.clone(), cx));
@@ -60,14 +60,14 @@ fn the_status_bar_follows_the_open_draft_not_the_added_project(cx: &mut TestAppC
         "Account: HOME",
         "the bar must name the draft's account, not the added project's"
     );
-    assert_eq!(drawn("status-path", cx), short(&api), "and the draft's folder");
+    assert_eq!(drawn("status-path", cx), folder_item_name(&api), "and the draft's folder");
 
     // Narrowing the sidebar to B selects it too; A's draft is still the visible page.
     let b = project_id(&rig.ws, &bound, cx);
     cx.dispatch_action(ToggleProjectScope { id: b });
     cx.run_until_parked();
     assert_eq!(status_account(cx), "Account: HOME");
-    assert_eq!(drawn("status-path", cx), short(&api));
+    assert_eq!(drawn("status-path", cx), folder_item_name(&api));
 }
 
 #[gpui::test]
@@ -77,5 +77,5 @@ fn with_no_thread_shown_the_status_bar_follows_the_selected_project(cx: &mut Tes
     rig.ws.update(cx, |ws, cx| ws.add_project(bound.clone(), cx));
     rig.wait_project(&bound, cx);
     assert_eq!(status_account(cx), "Account: WORK");
-    assert_eq!(drawn("status-path", cx), short(&bound));
+    assert_eq!(drawn("status-path", cx), folder_item_name(&bound));
 }

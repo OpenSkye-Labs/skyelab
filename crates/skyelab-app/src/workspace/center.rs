@@ -73,6 +73,7 @@ impl Render for Center {
         let _render = crate::debug_renders::count("Center");
         div()
             .id("center")
+            .debug_selector(|| "center".into())
             .role(gpui::accesskit::Role::Main)
             .aria_label("Workspace")
             .accessibility_id("center")

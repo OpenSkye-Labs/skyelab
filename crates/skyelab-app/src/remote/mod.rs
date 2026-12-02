@@ -101,7 +101,7 @@ impl Status {
         }
     }
 
-    /// The status bar's word for it: the host, port and certificate stay in `label`, its tooltip and name.
+    /// The status bar's word for it; `label` has the details.
     pub fn short_label(&self) -> &'static str {
         match self {
             Status::Off => "Not sharing",

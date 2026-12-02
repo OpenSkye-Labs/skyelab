@@ -36,6 +36,7 @@ impl Workspace {
             "Account: {}",
             badge.label().map_or("No account", |l| l.as_ref())
         );
+        let folder_dir = folder.clone();
         let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
         let theme = cx.theme();
         // The chip cuts a long account name, so the tooltip carries it whole.
@@ -108,7 +109,6 @@ impl Workspace {
         let folder_name = std::path::Path::new(folder.as_str())
             .file_name()
             .map_or_else(|| folder.to_string(), |n| n.to_string_lossy().into_owned());
-        // Cut at the end, never under six letters (#184): the store error beside it gives way first.
         let readable = super::panels::sidebar_meta::meta_width(
             &ui::shown_text::readable_prefix(&folder_name),
             window,
@@ -126,9 +126,10 @@ impl Workspace {
                     .min_w(readable)
                     .text_ellipsis(),
             )
-            .on_click(|_, window, cx| {
-                crate::workspace::dispatch(Box::new(super::attention::OpenInEditor), window, cx)
-            });
+            // The folder it draws, which can differ from the one `OpenInEditor` picks (no project, a Compare page).
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_dir_in_editor(folder_dir.clone(), None, window, cx)
+            }));
         let divider = || {
             div()
                 .flex_shrink_0()
@@ -189,9 +190,8 @@ impl Workspace {
                             .child(terminal)
                             .child(devices)
                             .child(divider())
-                            // Shrinks so a long Remote status cuts itself (#163).
                             .children(self.render_remote_status(cx))
-                            // The account never gives way (#69): the path on the left truncates first.
+                            // The account never gives way (#69).
                             .when(!remote, |el| el.child(div().flex_shrink_0().child(account))),
                     ),
             )

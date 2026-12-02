@@ -1,6 +1,6 @@
 //! Stage 5b acceptance: a settings.toml written by main before our dock engine (`8147abe11`, captured from
 //! `schedule_layout_save` in a 1400x900 window) restores the same layout on it: the right dock open at 520 px, the
-//! Welcome page, two terminal tabs (the first split) behind the drawer's strip, and the docks where main drew them.
+//! Welcome page, two terminal tabs (the first split) in the closed drawer, and the docks where main drew them.
 
 use super::threads_test::{fixture, open_workspace, setup};
 use super::worktree_thread_test::wait_until;
@@ -77,8 +77,10 @@ fn a_layout_saved_by_main_restores_the_same_docks(cx: &mut TestAppContext) {
             "in the saved order, Dev the split one"
         );
     });
-    // A closed drawer draws nothing: the status bar's Terminal item opens it.
-    assert!(cx.debug_bounds("drawer-collapsed").is_none());
+    assert!(
+        cx.debug_bounds("drawer-collapsed").is_none(),
+        "a closed drawer draws nothing"
+    );
 
     cx.dispatch_action(super::ToggleBottomPanel);
     cx.run_until_parked();

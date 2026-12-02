@@ -102,7 +102,7 @@ impl DockArea {
     }
 
     /// A side dock leaves the center and the dock opposite (open or not) their room. The bottom dock follows the
-    /// pointer under its minimum down to its strip, so closing it by drag is one motion.
+    /// pointer under its minimum down to its closed extent (0 unless a close is animating), so closing it by drag is one motion.
     fn resize_dock(
         &mut self,
         at: DockPlacement,

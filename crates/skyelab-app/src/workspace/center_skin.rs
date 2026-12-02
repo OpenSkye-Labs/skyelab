@@ -46,8 +46,7 @@ pub(super) struct CenterSkin {
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Drawn {
-    /// Only while the dock closes: an open dock reports the skin's closed extent, which the dock also reads as the
-    /// bottom dock's strip during a resize drag.
+    /// Only while the dock closes: an open dock reports the skin's closed extent (0), which a resize drag also reads.
     extent: Option<Pixels>,
     open: Pixels,
 }

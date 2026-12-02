@@ -1,4 +1,4 @@
-//! Our dock look: each dock's resize handle and the closed bottom dock's strip. Tab groups are drawn by `tabs.rs`.
+//! Our dock look: each dock's resize handle; a closed dock takes no room. Tab groups are drawn by `tabs.rs`.
 
 use super::handle::Edge;
 use super::{DockArea, DockAreaRenderer, DockContext, DockPlacement, TabGroupRenderer};

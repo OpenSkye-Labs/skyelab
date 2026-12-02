@@ -89,7 +89,6 @@ fn no_stubs(account: &str, model: Option<&str>, cx: &mut gpui::TestAppContext) {
             });
             cx.run_until_parked();
             found.extend(stubs(cx).into_iter().map(|s| format!("{w} pt, side chat: {s}")));
-            // #227: the status bar shows the folder's own name, never a cut that loses it.
             let paths = shown_text::shown("status-path-text");
             assert!(!paths.is_empty(), "precondition: the status bar draws its path at {w} pt");
             for (text, _) in paths {
