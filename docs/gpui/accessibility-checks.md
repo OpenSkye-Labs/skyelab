@@ -34,3 +34,7 @@ the basics are in [accessibility.md](accessibility.md).
   thread, the empty tools sheet and Settings closed with Esc until a stop repeats; each stop must be a named kit
   control drawn inside the window, and the focus is never empty. Its `KNOWN` list works as the names test's does. The
   rules it checks: [keyboard.md](keyboard.md), "Focus model".
+- **A ring only a person sees.** `focus_visible(|s| s.border_color(ring))` (the `focusable` row helper) recolors a
+  border; on an element with no border width it draws nothing, and no test reads paint. The Changes file rows and diff
+  gutters passed every walk with no ring until a live check looked (#231): give such a row `.border_1()` with a
+  transparent color, and check a new roving stop's ring in a screenshot.

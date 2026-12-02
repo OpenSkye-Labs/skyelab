@@ -270,6 +270,9 @@ impl ChangesView {
             .left_0()
             .h_full()
             .w(px(width))
+            // The focus ring recolors this border (`focusable`).
+            .border_1()
+            .border_color(gpui::transparent_black())
             .when(self.commentable(), |d| {
                 let view = cx.entity().downgrade();
                 d.role(gpui::accesskit::Role::Button)

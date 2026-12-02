@@ -94,6 +94,9 @@ impl ChangesView {
                     .gap_1p5()
                     .text_size(ui::META)
                     .rounded(ui::RADIUS_MD)
+                    // The focus ring recolors this border (`focusable`).
+                    .border_1()
+                    .border_color(gpui::transparent_black())
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.accent));
                 let row = match r {
