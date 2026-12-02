@@ -32,8 +32,8 @@ fn a_bomb_attachment_gets_no_gpui_image() {
     assert!(sent[2].1.is_some(), "a real image still draws");
 }
 
-/// The refused tile as the timeline draws it, under a sent prompt: its text wraps inside the tile (the timeline lays
-/// rows out at max-content, where a `w_full` text div never wrapped) and its AX name says why.
+/// The refused tile as the timeline draws it, under a sent prompt: its text inside the tile, its AX name saying why.
+/// The test window doesn't reproduce the live overflow a `w_full` text div had (docs/gpui/images.md).
 #[cfg(unix)] // the thread view's fake agent is a shell script
 #[gpui::test]
 fn a_refused_thumbnail_says_so(cx: &mut TestAppContext) {
