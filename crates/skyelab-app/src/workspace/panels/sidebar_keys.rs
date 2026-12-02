@@ -29,7 +29,7 @@ pub(in crate::workspace) struct RowFocus {
     handles: HashMap<SharedString, FocusHandle>,
     /// Each list entry's key, `None` for one that takes no focus (a plain header, an empty state).
     keys: Vec<Option<SharedString>>,
-    /// The row Tab enters on.
+    /// The roving position: the row that last held the focus. Tab enters there.
     cursor: Option<SharedString>,
     /// A Tab stop at the list's top, used while the current row isn't drawn: it hands the focus to that row.
     pub(super) entry: FocusHandle,
@@ -106,20 +106,25 @@ impl Sidebar {
             .find(|&ix| self.handle_at(ix).is_some_and(|h| h.is_focused(window)))
     }
 
+    /// The row Tab enters on: the roving position while its row is listed, else the shown thread's row, else the
+    /// first.
     fn cursor_ix(&self) -> Option<usize> {
         let keys = &self.rows_focus.keys;
         let cursor = self.rows_focus.cursor.as_ref();
         cursor
             .and_then(|c| keys.iter().position(|k| k.as_ref() == Some(c)))
+            .or_else(|| {
+                (0..self.entries.len()).find(|&ix| {
+                    keys.get(ix).is_some_and(Option::is_some)
+                        && self.entry_item(ix).is_some_and(|i| i.selected)
+                })
+            })
             .or_else(|| keys.iter().position(Option::is_some))
     }
 
-    /// Before a frame: the focused row is the current one; with the focus elsewhere, the shown thread's row is.
+    /// Before a frame: a focused row becomes the roving position.
     pub(super) fn settle_cursor(&mut self, window: &Window) {
-        let at = self.focused_ix(window).or_else(|| {
-            (0..self.entries.len()).find(|&ix| self.entry_item(ix).is_some_and(|i| i.selected))
-        });
-        if let Some(ix) = at {
+        if let Some(ix) = self.focused_ix(window) {
             self.rows_focus.cursor = self.rows_focus.keys[ix].clone();
         }
     }

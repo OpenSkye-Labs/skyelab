@@ -29,6 +29,11 @@ fn the_list_is_one_stop_that_enters_on_the_current_row(cx: &mut TestAppContext) 
     assert!(row_no(&after).is_none(), "a second Tab stayed in the list: {after:?}");
     cx.simulate_keystrokes("shift-tab");
     assert_eq!(named(cx), row, "Shift-Tab came back to another row");
+    // The roving position: back into the list lands on the row the arrows last moved to, not the shown thread's.
+    cx.simulate_keystrokes("down down tab");
+    assert!(row_no(&named(cx)).is_none(), "Tab didn't leave the list");
+    cx.simulate_keystrokes("shift-tab");
+    assert_eq!(row_no(&named(cx)), Some(15), "Shift-Tab didn't come back to the row the arrows reached");
 }
 
 #[gpui::test]

@@ -132,6 +132,8 @@ a thread with four turns, the empty tools sheet and Settings closed with Esc; a 
    without controls at the top can't make Tab skip the list; Shift-Tab passes the entry stop. A climb that scrolls
    the focused row out steps on from the entry stop, never from the kept row. The sidebar's thread list is one roving
    stop instead (`panels/sidebar_keys.rs`): Up/Down move, Return opens, the menu key and Shift-F10 open the row's menu.
+   Tab back in lands on the row that last held the focus; the shown thread's row only before any did, or once that
+   row is gone.
 4. **The focus never ends on nothing (#210, #185).** `Workspace::land_focus` (`focus_landing.rs`, on GPUI's
    `on_focus_lost`) puts it in the thread whose view holds `window.focus_lost_restore_target()`: its next waiting
    card's first button (`ThreadView::land`), else its prompt; else the floating tools panel's shown control; else the

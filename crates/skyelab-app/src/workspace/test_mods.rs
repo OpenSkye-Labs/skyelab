@@ -752,3 +752,5 @@ mod settings_sheet_focus_test;
 mod focus_landing_test;
 #[cfg(all(test, unix))]
 mod focus_walk_test;
+#[cfg(all(test, unix))]
+mod button_keys_test;
