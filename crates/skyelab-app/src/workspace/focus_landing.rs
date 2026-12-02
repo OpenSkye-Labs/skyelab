@@ -1,7 +1,7 @@
 //! Rule 4 of the focus model (docs/gpui/keyboard.md): when the focused element goes away (an answered card's
 //! buttons, a closed panel's tab) and nothing has the focus, it lands by one rule. In the thread that held it: its
-//! waiting card's first button, else its prompt. Else the floating tools panel's shown control, then the shown
-//! thread's prompt, then the window. A focus that moved somewhere (a terminal, a browser) is never taken.
+//! waiting card's Deny, else its prompt. Else the floating tools panel's shown control, then the shown thread's
+//! prompt, then the window. A focus that moved somewhere (a terminal, a browser) is never taken.
 
 use super::Workspace;
 use crate::ui::dock::DockPlacement;
@@ -36,8 +36,9 @@ impl Workspace {
             });
             return;
         }
+        let to_card = owner.is_some();
         match owner.or_else(|| self.current_thread()) {
-            Some(view) => view.update(cx, |v, cx| v.land(window, cx)),
+            Some(view) => view.update(cx, |v, cx| v.land(to_card, window, cx)),
             None => self.focus.focus(window, cx),
         }
     }

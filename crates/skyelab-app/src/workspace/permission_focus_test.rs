@@ -42,10 +42,17 @@ fn with_a_second_card_waiting_the_focus_goes_to_it(cx: &mut TestAppContext) {
     press_until(cx, "shift-tab", |n| n == "Allow for this thread");
     press(cx, "enter");
     let name = named(cx);
-    assert!(
-        name.starts_with("Allow") || name.starts_with("Deny"),
-        "the focus isn't on the waiting card's first button: {name:?}"
-    );
+    assert!(name.starts_with("Deny"), "the focus isn't on the waiting card's Deny: {name:?}");
+    // A second Return, as a double tap: it may only refuse the next command, never approve it unread.
+    press(cx, "enter");
+    cx.run_until_parked();
+    let allowed = thread.read_with(cx, |t, _| {
+        t.items
+            .iter()
+            .filter(|i| matches!(i, Item::Approval(a) if a.decision.is_some_and(|d| d != skyelab_agent::Decision::Deny)))
+            .count()
+    });
+    assert_eq!(allowed, 1, "a second Return approved the next card");
 }
 
 #[cfg(unix)]

@@ -14,7 +14,7 @@ conversation that follows its newest message, that scroll stops following and **
 control above; **Tab** from above goes in at its first message, and both walk messages scrolled out of view too. The
 sidebar's thread list is one Tab stop, on the thread you last moved to (at first, the one you have open): **↓** and **↑** move between threads (↓ from the
 search field goes in too), **Return** opens one, and the menu key or **Shift+F10** opens its menu. After you answer a
-permission request or close a sheet, the keyboard goes back to the message box, or to the next request waiting. With VoiceOver or another screen reader, **Show menu** (VO+Shift+M) on a message (a long one too), a
+permission request or close a sheet, the keyboard goes back to the message box, or to the Deny button of the next request waiting (so a second Return can only refuse it). With VoiceOver or another screen reader, **Show menu** (VO+Shift+M) on a message (a long one too), a
 terminal or panel tab, or a text field opens the same menu as a right-click.
 
 **⌘F** (Ctrl+F) finds in whatever has the keyboard: a thread or a side chat, the Changes diff, a file preview or a

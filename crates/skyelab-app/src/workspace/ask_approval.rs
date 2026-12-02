@@ -205,9 +205,7 @@ pub(super) fn render_approval<V: ItemsView>(
             .flex_wrap()
             .gap_2()
             .child(
-                button("Allow once", "allow-once", Decision::AllowOnce)
-                    .primary()
-                    .when_some(this.ask_focus().filter(|_| docked), |b, h| b.track_focus(&h)),
+                button("Allow once", "allow-once", Decision::AllowOnce).primary(),
             )
             .when(wide, |d| {
                 d.child(
@@ -251,7 +249,11 @@ pub(super) fn render_approval<V: ItemsView>(
                         })),
                 )
             })
-            .child(button("Deny", "deny", Decision::Deny).ghost())
+            .child(
+                button("Deny", "deny", Decision::Deny)
+                    .ghost()
+                    .when_some(this.ask_focus().filter(|_| docked), |b, h| b.track_focus(&h)),
+            )
             .child(
                 Button::new(SharedString::from(format!("interrupt-{}", a.id)))
                     .xsmall()

@@ -120,7 +120,7 @@ pub(super) trait ItemsView: Sized + 'static {
     fn docks_asks(&self, _id: &str) -> bool {
         false
     }
-    /// The docked ask's first button tracks this, so the focus can land on it (rule 4 of the focus model).
+    /// The docked ask's Deny button tracks this, so the focus can land on it (rule 4 of the focus model).
     fn ask_focus(&self) -> Option<gpui::FocusHandle> {
         None
     }

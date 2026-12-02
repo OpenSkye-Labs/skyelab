@@ -67,7 +67,7 @@ pub struct ThreadView {
     /// Debug mode's live count (docs/debugging.md): growing as threads close is a leak.
     _live: skyelab_core::debug::Live,
     pub(super) focus: FocusHandle,
-    /// The docked ask's first button (`ItemsView::ask_focus`).
+    /// The docked ask's Deny button (`ItemsView::ask_focus`), where the focus lands after a card is answered.
     ask_focus: FocusHandle,
     pub(super) project_id: i64,
     /// The project's name, as the sidebar shows it (kept current across renames).

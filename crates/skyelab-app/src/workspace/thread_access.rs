@@ -50,9 +50,10 @@ impl ThreadView {
     }
 
     /// Where the focus lands in this thread when the focused control went away (`Workspace::land_focus`): the
-    /// docked ask's first button, else the prompt.
-    pub(in crate::workspace) fn land(&self, window: &mut Window, cx: &mut App) {
-        if self.dock().is_some() && self.ask_focus.is_rendered(window) {
+    /// docked ask's Deny when the focus was in this thread (`to_card`), so a stray Return can only refuse; else the
+    /// prompt.
+    pub(in crate::workspace) fn land(&self, to_card: bool, window: &mut Window, cx: &mut App) {
+        if to_card && self.dock().is_some() && self.ask_focus.is_rendered(window) {
             self.ask_focus.focus(window, cx);
         } else {
             self.focus_prompt(window, cx);

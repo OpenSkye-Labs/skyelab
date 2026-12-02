@@ -136,8 +136,9 @@ a thread with four turns, the empty tools sheet and Settings closed with Esc; a 
    row is gone.
 4. **The focus never ends on nothing (#210, #185).** `Workspace::land_focus` (`focus_landing.rs`, on GPUI's
    `on_focus_lost`) puts it in the thread whose view holds `window.focus_lost_restore_target()`: its next waiting
-   card's first button (`ThreadView::land`), else its prompt; else the floating tools panel's shown control; else the
-   shown thread's prompt. It does nothing while the window is inactive (`on_focus_lost` sees a background window
+   card's Deny (`ThreadView::land`; never an Allow, so a double Return or a card swapped in under the focus can't
+   approve a command unread), else its prompt; else the floating tools panel's shown control; else the shown
+   thread's prompt (a focus lost outside any thread never lands on a card). It does nothing while the window is inactive (`on_focus_lost` sees a background window
    too; a fixture window is inactive until `activate_window()`) or a dialog is open.
 
 Test notes: a keyboard click fires on key-up, and `simulate_keystrokes` sends only the key-down, so press a focused
