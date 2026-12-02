@@ -49,6 +49,16 @@ impl ThreadView {
         self.prompt.read(cx).focus_handle(cx).focus(window, cx);
     }
 
+    /// Where the focus lands in this thread when the focused control went away (`Workspace::land_focus`): the
+    /// docked ask's first button, else the prompt.
+    pub(in crate::workspace) fn land(&self, window: &mut Window, cx: &mut App) {
+        if self.dock().is_some() && self.ask_focus.is_rendered(window) {
+            self.ask_focus.focus(window, cx);
+        } else {
+            self.focus_prompt(window, cx);
+        }
+    }
+
     /// Puts `text` (an `@path ` mention) at the prompt's caret, after a space when the caret follows a word, and
     /// focuses the prompt.
     pub fn insert_mention(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {

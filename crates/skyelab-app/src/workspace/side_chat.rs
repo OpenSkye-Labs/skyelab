@@ -40,7 +40,7 @@ mod find_test;
 mod fit_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_follow_test.rs"]
-mod follow_test;
+pub(super) mod follow_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_names_test.rs"]
 mod names_test;

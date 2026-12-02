@@ -3,7 +3,7 @@
 # `read` (Read calls by absolute path), `mermaid`, `table`, `testtable` (#199's 3-column test table), `filetable` (#187's file:line table, then 30 lines),
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
-# call in one step, the Edit asking first), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
+# call in one step, the Edit asking first), `two` (two Bash calls asking at once, as parallel calls do), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
 # folder.
 case "$1" in
   write)
@@ -88,6 +88,16 @@ case "$1" in
   sleep 3 # the Bash call reads running now, before its result
   for id in "toolu_q1_$n" "toolu_q2_$n"; do
     printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"%s","content":"ok"}]},"session_id":"fake-sess-1"}\n' "$id"
+  done
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
+  two)
+  for k in 1 2; do
+    printf '{"type":"control_request","request_id":"perm-t%s","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make step%s","description":"Step %s"},"tool_use_id":"toolu_t%s"}}\n' "$k" "$k" "$k" "$k"
+  done
+  for k in 1 2; do
+    IFS= read -r reply
+    printf '{"type":"fake_answer","reply":%s}\n' "$reply"
   done
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;

@@ -6,21 +6,27 @@
 use super::focus_rig::{four_turns, rig_with_threads, stop, stop_problem};
 use super::layout::ToggleRightPanel;
 use crate::ui::dock::DockPlacement;
-use gpui::{TestAppContext, VisualTestContext, px, size};
+use gpui::{TestAppContext, VisualTestContext};
 
 /// Problems that wait on a filed issue: (part of the problem text, issue). Remove the entry with the fix; an entry
 /// that no longer matches fails the test, so the list can't go stale.
 const KNOWN: &[(&str, u32)] = &[];
 
 /// Presses `key` until a stop repeats (one cycle, at most 400 stops), checking each stop. The stop it started on must
-/// be in the cycle: a stop Tab can leave but never come back to is a trap of its own.
+/// be in the cycle when it is a Tab stop: one Tab can leave but never come back to is a trap of its own.
 fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<String>, used: &mut Vec<&str>) -> Vec<String> {
     let label = |s: &Option<crate::ui::test_support::FocusedStop>| match s {
         Some(s) => format!("{:?} {}", s.role, s.name),
         None => "-".into(),
     };
     let first = stop(cx);
-    let at = |s: &Option<crate::ui::test_support::FocusedStop>| s.as_ref().map(|s| (s.name.clone(), s.bounds));
+    // A stop is its focus handle: after a scroll another control can sit where an earlier one was drawn.
+    let at = |_: &Option<crate::ui::test_support::FocusedStop>, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.focused(cx))
+    };
+    let first_at = at(&first, cx);
+    // Where the keys rest without being a Tab stop (a panel's named root, #185) needn't come round again.
+    let first_is_stop = first_at.as_ref().is_some_and(|f| f.tab_stop);
     let mut seen = Vec::new();
     let mut names = Vec::new();
     for _ in 0..400 {
@@ -33,13 +39,14 @@ fn walk(cx: &mut VisualTestContext, surface: &str, key: &str, found: &mut Vec<St
             }
         }
         let now = stop(cx);
-        if now.is_some() && seen.contains(&at(&now)) {
-            if first.is_some() && !seen.contains(&at(&first)) {
+        let now_at = at(&now, cx);
+        if now.is_some() && seen.contains(&now_at) {
+            if first.is_some() && first_is_stop && !seen.contains(&first_at) {
                 found.push(format!("{surface}: {key} never came back to {:?}; cycle: {names:?}", label(&first)));
             }
             return names;
         }
-        seen.push(at(&now));
+        seen.push(now_at);
         names.push(label(&now));
     }
     names.truncate(60);
@@ -56,12 +63,14 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     let forward = walk(cx, "sidebar + thread", "tab", &mut found, &mut used);
     let back = walk(cx, "sidebar + thread", "shift-tab", &mut found, &mut used);
     for (dir, names) in [("Tab", &forward), ("Shift-Tab", &back)] {
-        let rows = names.iter().filter(|n| n.contains("Thread number")).count();
+        // A sidebar row's name carries its project, "demo".
+        let rows = names.iter().filter(|n| n.contains(", demo, ")).count();
         if rows > 1 {
             found.push(format!("{dir}: the thread list is {rows} stops, not one roving stop"));
         }
     }
-    for want in ["Thread number", "Fork from turn 1", "Worked for", "Search threads"] {
+    // The list's one stop is the shown thread's row (#208).
+    for want in ["Four turns, demo", "Fork from turn 1", "Worked for", "Search threads"] {
         for (dir, names) in [("Tab", &forward), ("Shift-Tab", &back)] {
             if !names.iter().any(|n| n.contains(want)) {
                 found.push(format!("{dir} never reached {want:?}"));
@@ -70,8 +79,7 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
     }
 
     // The tools panel floats as a sheet at 900 px, on its empty "Open a surface" tab (#206).
-    cx.simulate_resize(size(px(900.), px(800.)));
-    cx.run_until_parked();
+    super::focus_rig::resize(&r, 900., 800., cx);
     if !r.ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Right)) {
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();

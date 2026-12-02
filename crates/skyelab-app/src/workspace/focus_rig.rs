@@ -19,6 +19,30 @@ pub(super) fn stop(cx: &mut VisualTestContext) -> Option<FocusedStop> {
     cx.update(|window, cx| focused_stop(window, cx))
 }
 
+/// Resizes the window and refits the tools panel, as the app's window-bounds observer does (the rig never restores a
+/// saved layout, which is what installs it).
+pub(super) fn resize(r: &Rig, w: f32, h: f32, cx: &mut VisualTestContext) {
+    cx.simulate_resize(gpui::size(px(w), px(h)));
+    cx.run_until_parked();
+    r.ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    cx.run_until_parked();
+}
+
+/// A real key press, down and up: GPUI clicks a focused control on the key-up, which `simulate_keystrokes` never
+/// sends.
+pub(super) fn press(cx: &mut VisualTestContext, key: &str) {
+    let keystroke = cx.update(|_, cx| {
+        gpui::Keystroke::parse_with_os(key, cx.platform_info().os).expect("a plain key parses")
+    });
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    cx.run_until_parked();
+}
+
 /// Why the focus isn't on a named, visible kit control inside the window, or `None` when it is.
 pub(super) fn stop_problem(cx: &mut VisualTestContext) -> Option<String> {
     let focused = cx.update(|window, cx| window.focused(cx).is_some());

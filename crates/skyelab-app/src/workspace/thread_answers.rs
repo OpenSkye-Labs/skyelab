@@ -370,6 +370,9 @@ impl ItemsView for ThreadView {
     fn docks_asks(&self, id: &str) -> bool {
         self.dock().is_some_and(|a| a.id == id)
     }
+    fn ask_focus(&self) -> Option<gpui::FocusHandle> {
+        Some(self.ask_focus.clone())
+    }
     fn can_answer_questions(&self, _: &App) -> bool {
         self.session.is_some()
     }

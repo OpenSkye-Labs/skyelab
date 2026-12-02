@@ -267,7 +267,7 @@ impl Render for ThreadView {
         let strip = self.render_subagent_strip(cx);
         let quote = self.render_quote_button(cx);
         let message_menu = self.render_message_menu(cx);
-        let (stack_focus, _) = self.timeline.entry.handles(cx);
+        let (stack_focus, ..) = self.timeline.entry.handles(cx);
         // The details card's lane (T3's chat canvas): the rows move over for an inline card.
         let card = !self.is_side_chat() && super::layout::docks(window, cx).details;
         let (widths, wid) = (

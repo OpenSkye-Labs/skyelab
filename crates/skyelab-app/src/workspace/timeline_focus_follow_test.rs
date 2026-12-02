@@ -17,7 +17,8 @@ fn tab_between_controls_in_view_keeps_following(cx: &mut TestAppContext) {
     view.update(cx, |v, cx| v.push(&table_reply(0), cx));
     cx.run_until_parked();
     settle(cx);
-    tab_to(cx, "Copy table", false);
+    // From the composer back, as the timeline's end is entered (Tab from above starts at its first row).
+    tab_to(cx, "Copy table", true);
     settle(cx);
     let rect = seen_rect(&view, cx);
     for label in ["Copy table", "Copy code"] {

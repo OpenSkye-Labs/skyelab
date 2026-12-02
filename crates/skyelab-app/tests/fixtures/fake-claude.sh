@@ -167,6 +167,7 @@ while IFS= read -r line; do
     *'"content":"permit long heredoc'*) sh "$R" long-heredoc ;;
     *'"content":"permit json'*) sh "$R" json ;;
     *'"content":"permit queue'*) sh "$R" queue ;;
+    *'"content":"permit two'*) sh "$R" two ;;
     *'"content":"write '*) sh "$R" write "$line" ;;
     *'"content":"permit edit'*)
       printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"

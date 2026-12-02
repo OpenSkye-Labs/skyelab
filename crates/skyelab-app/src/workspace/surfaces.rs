@@ -143,7 +143,7 @@ impl Focusable for SurfacesPanel {
 }
 
 impl Render for SurfacesPanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("SurfacesPanel");
         let theme = cx.theme();
         let a = self.avail;
@@ -259,7 +259,7 @@ impl Render for SurfacesPanel {
                 });
             ui::focus_scroll::track_button(label, row)
         });
-        v_flex()
+        let rest = v_flex()
             .id("surfaces")
             // The keys rest here (its letters open a surface): a named group, so a screen reader says where (#185).
             .test_support()
@@ -286,7 +286,8 @@ impl Render for SurfacesPanel {
                             .child("Open a surface"),
                     )
                     .child(v_flex().gap_0p5().children(rows)),
-            )
+            );
+        ui::focus_scroll::track_focused(self.focus.is_focused(window), rest)
     }
 }
 

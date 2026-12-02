@@ -744,3 +744,11 @@ mod timeline_shift_tab_turns_test;
 mod sidebar_keys_test;
 #[cfg(all(test, unix))]
 mod focus_kept_scroll_test;
+#[cfg(all(test, unix))]
+mod permission_focus_test;
+#[cfg(all(test, unix))]
+mod settings_sheet_focus_test;
+#[cfg(all(test, unix))]
+mod focus_landing_test;
+#[cfg(all(test, unix))]
+mod focus_walk_test;

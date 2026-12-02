@@ -204,7 +204,11 @@ pub(super) fn render_approval<V: ItemsView>(
         h_flex()
             .flex_wrap()
             .gap_2()
-            .child(button("Allow once", "allow-once", Decision::AllowOnce).primary())
+            .child(
+                button("Allow once", "allow-once", Decision::AllowOnce)
+                    .primary()
+                    .when_some(this.ask_focus().filter(|_| docked), |b, h| b.track_focus(&h)),
+            )
             .when(wide, |d| {
                 d.child(
                     button(

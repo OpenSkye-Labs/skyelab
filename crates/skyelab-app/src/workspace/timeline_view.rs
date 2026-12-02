@@ -49,8 +49,8 @@ impl Render for TimelineView {
             return div().into_any_element();
         };
         let wid = window.window_handle().window_id();
-        let (timeline, running, finding, minimap, stack, rows_focus) =
-            thread.update(cx, |v, cx| {
+        let (timeline, running, finding, minimap, stack, (_, rows_focus, walk_entry)) = thread
+            .update(cx, |v, cx| {
                 let timeline = v.lists.timeline(window.window_handle()).clone();
                 let finding = v.timeline.find.input.is_some();
                 let stack = (
@@ -63,7 +63,7 @@ impl Render for TimelineView {
                     finding,
                     v.render_minimap(window, cx),
                     stack,
-                    v.timeline.entry.handles(cx).1,
+                    v.timeline.entry.handles(cx),
                 )
             });
         let rows = timeline.list.clone();
@@ -101,7 +101,7 @@ impl Render for TimelineView {
             .track_focus(&rows_focus)
             .a11y_list_area_inset(&rows, fade_h, stack.0)
             // Tab and Shift-Tab from a row's control walk the rows not drawn yet (#209).
-            .walks_tab(&rows, &row_focus, &rows_focus)
+            .walks_tab(&rows, &row_focus, &rows_focus, &walk_entry)
             .size_full()
             .relative()
             .flex()

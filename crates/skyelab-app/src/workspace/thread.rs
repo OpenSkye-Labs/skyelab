@@ -67,6 +67,8 @@ pub struct ThreadView {
     /// Debug mode's live count (docs/debugging.md): growing as threads close is a leak.
     _live: skyelab_core::debug::Live,
     pub(super) focus: FocusHandle,
+    /// The docked ask's first button (`ItemsView::ask_focus`).
+    ask_focus: FocusHandle,
     pub(super) project_id: i64,
     /// The project's name, as the sidebar shows it (kept current across renames).
     pub(super) project_name: SharedString,
@@ -323,6 +325,7 @@ impl ThreadView {
             folder_account: config.resolve(&cwd).cloned(),
             _live: skyelab_core::debug::Live::new("thread views"),
             focus: cx.focus_handle(),
+            ask_focus: cx.focus_handle(),
             project_id,
             // The folder's name until the workspace names the project (`new` and `open_stored` do at once).
             project_name: cwd.file_name().map_or_else(

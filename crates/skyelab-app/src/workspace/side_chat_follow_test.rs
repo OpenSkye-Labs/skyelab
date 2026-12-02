@@ -9,7 +9,7 @@ use crate::workspace::{NewThread, OpenThread, Workspace};
 use gpui::{Entity, VisualTestContext};
 
 /// Sends a first message on `thread`, then asks it for a side chat; returns the side chat's row id.
-pub(super) fn with_side_chat(
+pub(in crate::workspace) fn with_side_chat(
     ws: &Entity<Workspace>,
     thread: &Entity<ThreadView>,
     cx: &mut VisualTestContext,

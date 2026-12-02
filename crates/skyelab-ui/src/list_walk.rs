@@ -7,8 +7,8 @@
 
 use crate::FocusableRows;
 use gpui::{
-    App, FocusHandle, InteractiveElement, ListState, ParentElement, Styled, WeakFocusHandle,
-    Window, WindowId, canvas, px,
+    App, FocusHandle, InteractiveElement, ListOffset, ListState, ParentElement, Styled,
+    WeakFocusHandle, Window, WindowId, canvas, px,
 };
 use std::cell::RefCell;
 
@@ -16,12 +16,20 @@ use std::cell::RefCell;
 const MAX_STEPS: u8 = 8;
 
 thread_local! {
-    /// The lists drawn so far, by window: their rows' handle and state. A list's entry is replaced each frame.
-    static LISTS: RefCell<Vec<(WindowId, WeakFocusHandle, ListState, FocusableRows)>> =
-        const { RefCell::new(Vec::new()) };
+    /// The lists drawn so far, by window: their rows' handle, state and entry stop. A list's record is replaced each
+    /// frame.
+    static LISTS: RefCell<Vec<Listed>> = const { RefCell::new(Vec::new()) };
     /// Per window: the press being replayed (rows climbed so far) and the presses queued behind it.
     static PENDING: RefCell<Vec<(WindowId, Pending)>> = const { RefCell::new(Vec::new()) };
 }
+
+type Listed = (
+    WindowId,
+    WeakFocusHandle,
+    ListState,
+    FocusableRows,
+    FocusHandle,
+);
 
 #[derive(Clone, Copy, Default)]
 struct Pending {
@@ -36,15 +44,25 @@ struct Pending {
 pub trait ListWalk: InteractiveElement + ParentElement + Styled + Sized {
     /// Tab and Shift-Tab started on a control inside `focus` (a handle this list's wrapper tracks) walk `list`'s
     /// undrawn rows too, and one started in a row scrolled out of view (kept drawn by `rows`) brings it back first.
-    fn walks_tab(self, list: &ListState, rows: &FocusableRows, focus: &FocusHandle) -> Self {
-        let (list, rows, focus) = (list.clone(), rows.clone(), focus.downgrade());
-        self.child(
+    /// Tab from above enters on `entry`, a tab stop drawn here ahead of the rows, and the walk starts from the list's
+    /// first row, as if every row were drawn. Call this before adding the list.
+    fn walks_tab(
+        self,
+        list: &ListState,
+        rows: &FocusableRows,
+        focus: &FocusHandle,
+        entry: &FocusHandle,
+    ) -> Self {
+        let (list, rows, focus, stop) =
+            (list.clone(), rows.clone(), focus.downgrade(), entry.clone());
+        let this = self.child(gpui::div().absolute().size_0().track_focus(entry));
+        this.child(
             canvas(
                 move |_, window, _| {
                     let id = window.window_handle().window_id();
                     LISTS.with_borrow_mut(|lists| {
-                        lists.retain(|(_, h, _, _)| h.upgrade().is_some() && *h != focus);
-                        lists.push((id, focus, list, rows));
+                        lists.retain(|(_, h, ..)| h.upgrade().is_some() && *h != focus);
+                        lists.push((id, focus, list, rows, stop));
                     });
                 },
                 // Painted with the rows: once this frame is done, the row scrolled in has its tab stops.
@@ -78,15 +96,27 @@ impl<E: InteractiveElement + ParentElement + Styled> ListWalk for E {}
 fn list_holding_focus(
     window: &Window,
     cx: &App,
-) -> Option<(FocusHandle, ListState, FocusableRows)> {
+) -> Option<(FocusHandle, ListState, FocusableRows, FocusHandle)> {
     let id = window.window_handle().window_id();
     LISTS.with_borrow(|lists| {
-        lists.iter().rev().find_map(|(w, h, list, rows)| {
+        lists.iter().rev().find_map(|(w, h, list, rows, entry)| {
             let h = h
                 .upgrade()
                 .filter(|h| *w == id && h.contains_focused(window, cx))?;
-            Some((h, list.clone(), rows.clone()))
+            Some((h, list.clone(), rows.clone(), entry.clone()))
         })
+    })
+}
+
+/// The registered list whose entry stop has the focus.
+fn list_entered(window: &Window) -> Option<ListState> {
+    let id = window.window_handle().window_id();
+    LISTS.with_borrow(|lists| {
+        lists
+            .iter()
+            .rev()
+            .find(|(w, .., entry)| *w == id && entry.is_focused(window))
+            .map(|(_, _, list, ..)| list.clone())
     })
 }
 
@@ -156,12 +186,22 @@ pub(crate) fn step(
 ) -> bool {
     let p = pending(window).unwrap_or_default();
     let start = list_holding_focus(window, cx);
-    // A focused row scrolled wholly out (GPUI keeps it drawn below the rest): bring it back, then step from it.
-    if let Some((_, list, rows)) = &start
-        && let Some(ix) = rows.focused_row(window, cx)
-        && (list.item_is_above_viewport(ix) == Some(true)
-            || list.item_is_below_viewport(ix) == Some(true))
-        && p.climbed < MAX_STEPS
+    let out_of_view = |above: bool, window: &Window, cx: &App| {
+        start.as_ref().and_then(|(_, list, rows, _)| {
+            let ix = rows.focused_row(window, cx)?;
+            let out = if above {
+                list.item_is_above_viewport(ix)
+            } else {
+                list.item_is_below_viewport(ix)
+            };
+            out.filter(|out| *out).map(|_| (list.clone(), ix))
+        })
+    };
+    // A focused row the reader scrolled wholly out (GPUI keeps it drawn below the rest): bring it back, then step
+    // from it.
+    if p.climbed == 0
+        && let Some((list, ix)) =
+            out_of_view(true, window, cx).or_else(|| out_of_view(false, window, cx))
     {
         list.scroll_to_reveal_item(ix);
         list.scroll_to(list.logical_scroll_top());
@@ -177,8 +217,58 @@ pub(crate) fn step(
         return false;
     }
     let from = window.focused(cx);
+    // The walk's own climb scrolled the focused row out above, and it is drawn after the rest: step on from the
+    // list's entry stop, so its first drawn row comes next.
+    let left_row = (!back && p.climbed > 0)
+        .then(|| out_of_view(true, window, cx))
+        .flatten()
+        .map(|(_, ix)| ix);
+    if let (Some(_), Some((.., entry))) = (left_row, &start) {
+        window.focus(entry, cx);
+    }
     step(window, cx);
-    let Some(((area, list, _), from)) = start.zip(from) else {
+    let in_left_row = |window: &Window, cx: &App| {
+        left_row.is_some()
+            && start
+                .as_ref()
+                .and_then(|(_, _, rows, _)| rows.focused_row(window, cx))
+                == left_row
+    };
+    for _ in 0..MAX_STEPS {
+        if !in_left_row(window, cx) {
+            break;
+        }
+        step(window, cx);
+    }
+    // Tab from above lands on a list's entry stop: the walk goes on from its first row, as in a fully drawn list.
+    // Shift-Tab passes it.
+    if left_row.is_none()
+        && let Some(list) = list_entered(window)
+    {
+        if back || p.climbed >= MAX_STEPS {
+            step(window, cx);
+        } else {
+            list.scroll_to(ListOffset {
+                item_ix: 0,
+                offset_in_item: px(0.),
+            });
+            set_pending(
+                window,
+                Some(Pending {
+                    climbed: p.climbed + 1,
+                    replay: Some(back),
+                    ..p
+                }),
+            );
+            window.refresh();
+            return false;
+        }
+    }
+    let moved = window
+        .focused(cx)
+        .is_some_and(|now| Some(&now) != from.as_ref())
+        && !in_left_row(window, cx);
+    let Some(((area, list, ..), from)) = start.zip(from) else {
         return finish(window, cx, back, p.queued);
     };
     let more = if back {
@@ -188,7 +278,7 @@ pub(crate) fn step(
         list.bounds_for_item(last)
             .is_none_or(|b| b.bottom() > list.viewport_bounds().bottom() + px(0.5))
     };
-    if area.contains_focused(window, cx) || !more || p.climbed >= MAX_STEPS {
+    if (moved && area.contains_focused(window, cx)) || !more || p.climbed >= MAX_STEPS {
         return finish(window, cx, back, p.queued);
     }
     let dy = if back {
