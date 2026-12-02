@@ -109,12 +109,19 @@ impl Workspace {
                 .h(gpui::px(12.))
                 .bg(theme.border)
         };
+        let ringed = self.status_ringed(window, cx);
+        let ring = theme.ring;
         div()
             .id("status-bar")
             .debug_selector(|| "status-bar".into())
             .role(gpui::accesskit::Role::Toolbar)
             .aria_label("Status bar")
             .accessibility_id("status-bar")
+            .test_support()
+            .track_focus(&self.status_focus)
+            // Tab reaches the bar last, after the rail, the docks and the page (#238).
+            .tab_group()
+            .tab_index(1)
             .relative()
             .w_full()
             .flex_shrink_0()
@@ -166,7 +173,17 @@ impl Workspace {
                     ),
             )
             .children(self.settings_open.then(|| self.rail_scrim(cx)))
-            .test_support()
+            // Last, so the bar's own fill doesn't paint over it.
+            .when(ringed, |d| {
+                d.child(
+                    div()
+                        .debug_selector(|| "status-ring".into())
+                        .absolute()
+                        .inset_0()
+                        .border_2()
+                        .border_color(ring),
+                )
+            })
     }
 
     /// Settings' backdrop over the status bar's part under the rail: the modal's own starts right of the rail, which

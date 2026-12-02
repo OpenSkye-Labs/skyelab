@@ -172,7 +172,7 @@ impl RenderOnce for SegmentedControl {
                     .rounded(c.size.radius() - px(2.))
                     .border_1()
                     .border_color(gpui::transparent_black())
-                    .focus_visible(move |s| s.border_color(ring))
+                    .keyboard_ring(move |s| s.border_color(ring))
                     .text_size(c.size.text())
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
@@ -239,7 +239,7 @@ impl RenderOnce for Tabs {
                     } else {
                         gpui::transparent_black()
                     })
-                    .focus_visible(move |s| s.border_color(ring).text_color(fg))
+                    .keyboard_ring(move |s| s.border_color(ring).text_color(fg))
                     .text_size(if c.size == Size::Xs {
                         META
                     } else {

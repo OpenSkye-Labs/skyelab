@@ -230,6 +230,8 @@ pub struct Workspace {
     /// Debug mode's live count of windows.
     _live: skyelab_core::debug::Live,
     focus: FocusHandle,
+    /// The status bar, an F6 area (#238).
+    status_focus: FocusHandle,
     /// This window, as the window registry (`windows`) knows it.
     window_handle: gpui::AnyWindowHandle,
     dock: Entity<DockArea>,
@@ -244,7 +246,7 @@ pub struct Workspace {
     account: Option<SharedString>,
     /// The id of `account`, for its color.
     account_id: Option<String>,
-    /// Each project's account (`None`: unbound), resolved off the UI thread since resolving touches the disk.
+    /// Each project's account (`None`: unbound), resolved off the UI thread (it reads the disk).
     project_accounts: std::collections::HashMap<i64, Option<skyelab_core::Account>>,
     _project_accounts: Option<Task<()>>,
     terminals_empty: Option<Entity<TerminalsEmpty>>,
@@ -307,7 +309,7 @@ pub struct Workspace {
     thread_subs: std::collections::HashMap<gpui::EntityId, thread_rows::ThreadSubs>,
     /// Each thread's latest branch read (`record_branch`); a newer one replaces (cancels) the older.
     branch_reads: std::collections::HashMap<i64, gpui::Task<()>>,
-    /// One-shot waits on a thread view, by key; each removes itself once it fires, or goes when its view closes.
+    /// One-shot waits on a thread view, by key; each goes once it fires or its view closes.
     waiters: std::collections::HashMap<usize, (gpui::EntityId, Subscription)>,
     next_waiter: usize,
     _load: Option<Task<()>>,
@@ -332,20 +334,19 @@ pub struct Workspace {
     starts: remote::StartQueue,
     /// Archived threads are listed under their toggle row.
     show_archived: bool,
-    /// Which docks (right, bottom) a full-width page (Pull requests, Issues, Bots) put away, to bring back.
+    /// Which docks (right, bottom) a full-width page put away, to bring back.
     page_docks: Option<(bool, bool)>,
     compare: compare::State,
     /// A project whose removal waits for the user's OK (it has running agents).
     pending_removal: Option<i64>,
     _dialog_input: Option<Subscription>,
-    /// The sidebar's thread filter and, once the store answered, the threads whose title or messages match, each
-    /// with its matched line (none for a title match).
+    /// The sidebar's thread filter and, once the store answered, the matching threads with their matched lines.
     thread_search: Option<(String, Option<SearchHits>)>,
     _search: Option<Task<()>>,
     _attention: Vec<Subscription>,
     pr_watch: pr_watch::Watch,
     gh_pages: gh_pages::Pages,
-    /// Deleted threads waiting out their undo window; dropping one (an undo, a new delete) cancels its purge.
+    /// Deleted threads waiting out their undo window; dropping one cancels its purge.
     purges: std::collections::HashMap<i64, Task<()>>,
     /// The last unread-mark write; each new one waits for it.
     _unread_write: Option<Task<()>>,
@@ -455,6 +456,7 @@ impl Workspace {
             debug_hud: crate::debug_mode::take_open_at_start()
                 .then(|| cx.new(|cx| debug_hud::DebugHud::new(false, cx))),
             focus: cx.focus_handle(),
+            status_focus: cx.focus_handle(),
             window_handle: window.window_handle(),
             dock,
             dock_skin,

@@ -9,10 +9,11 @@ fn widths() -> Widths {
         account: px(100.),
         account_min: px(60.),
         end_min: px(120.),
+        end_short: px(120.),
         end_max: px(180.),
         // A long machine name: wider than the checkout's label, as on the reporter's machine.
         machine: Some((px(190.), px(42.))),
-        checkout: (px(110.), px(30.)),
+        checkout: Some((px(110.), px(30.))),
     }
 }
 

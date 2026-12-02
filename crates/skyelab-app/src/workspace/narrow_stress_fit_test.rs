@@ -168,8 +168,10 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
         .expect("lock")
         .set_thread_branch(id, BRANCH)
         .expect("branch");
+    super::side_chat_account_cut_test::with_meter(&thread, cx);
     cx.simulate_resize(size(px(900.), px(700.)));
     cx.run_until_parked();
+    super::side_chat_account_cut_test::assert_meter_drew(thread.entity_id(), cx);
     assert!(
         thread.read_with(cx, |t, _| t
             .composer

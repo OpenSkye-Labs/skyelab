@@ -239,7 +239,7 @@ impl Render for SurfacesPanel {
                 .text_size(ui::BODY)
                 .border_1()
                 .border_color(gpui::transparent_black())
-                .focus_visible(move |s| s.border_color(ring))
+                .keyboard_ring(move |s| s.border_color(ring))
                 .child(Icon::new(icon).size_4())
                 .child(div().flex_1().min_w_0().truncate().child(label))
                 .child(Kbd::new(gpui::Keystroke {

@@ -1,6 +1,6 @@
 # GPUI rules: Keyboard and focus
 
-Part of [docs/gpui.md](../gpui.md); the same rules apply.
+Part of [docs/gpui.md](../gpui.md); the same rules apply. Rings and landings: [focus-ring.md](focus-ring.md).
 
 - Commands are `actions!(skyelab, [NewThread, ..])`, bound with `KeyBinding::new("cmd-n", NewThread, Some("Workspace"))`. `KeyBinding::new` panics on `secondary-` (it has no OS to resolve it): use `KeyBinding::load(.., cx)` for those.
   Use `secondary-` (cmd on mac, ctrl elsewhere) for cross-platform bindings.

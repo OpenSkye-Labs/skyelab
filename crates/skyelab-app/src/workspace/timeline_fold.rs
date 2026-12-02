@@ -110,7 +110,7 @@ fn header<V: ItemsView>(
                 .rounded(ui::RADIUS_MD)
                 .border_1()
                 .border_color(gpui::transparent_black())
-                .focus_visible(move |s| s.border_color(ring))
+                .keyboard_ring(move |s| s.border_color(ring))
                 .text_size(ui::BODY)
                 .text_color(muted)
                 .cursor_pointer()
