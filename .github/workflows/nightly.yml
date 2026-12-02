@@ -36,10 +36,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
+        # status= filtered listings missed a finished green run for 20+ minutes (2026-12-02), so filter here instead.
         run: |
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" \
-            --jq '.total_count')
-          if [ "$ok" -lt 1 ]; then
+          pick='.workflow_runs[] | select(.head_sha == env.SHA and .conclusion == "success") | .id'
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
+          ok=$(gh api --paginate "$api?head_sha=$SHA&per_page=100" --jq "$pick")
+          if [ -z "$ok" ]; then
+            ok=$(gh api "$api?branch=main&event=push&per_page=100" --jq "$pick")
+          fi
+          if [ -z "$ok" ]; then
             echo "::error::CI has not succeeded on $SHA; wait for it (or fix main) and run again"
             exit 1
           fi
