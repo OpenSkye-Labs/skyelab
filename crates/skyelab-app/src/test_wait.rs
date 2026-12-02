@@ -117,6 +117,23 @@ mod tests {
         }
     }
 
+    /// The waits stay bounded: `run_until_parked` and `advance_clock` run the executor with no deadline, and a
+    /// never-idle app then hung a test past nextest's kill with no message (#242).
+    #[test]
+    fn the_waits_never_run_the_executor_unbounded() {
+        let src = include_str!("test_wait.rs");
+        let body = src
+            .split("#[cfg(test)]\nmod tests")
+            .next()
+            .expect("helpers");
+        for call in [".run_until_parked()", ".advance_clock("] {
+            assert!(
+                !body.contains(call),
+                "test_wait calls {call}: use run_until_idle"
+            );
+        }
+    }
+
     /// A task that wakes itself forever keeps the executor busy: the wait ends at its deadline with a message, where
     /// `run_until_parked` never returned (#242).
     #[gpui::test]
