@@ -9,6 +9,7 @@ use crate::ui::{Icon, h_flex};
 use crate::ui::{TextInput, Token, TokenContext};
 use gpui::{AnyElement, App, Entity, FontWeight, IntoElement, Styled as _, div, prelude::*, px};
 use skyelab_core::Provider;
+use skyelab_core::hidden_text;
 use std::ops::Range;
 
 /// What a mention names.
@@ -96,16 +97,24 @@ pub(in crate::workspace) fn sync(
     cx: &mut App,
 ) {
     let text = prompt.read(cx).value();
-    let found: Vec<_> = parse(&text)
-        .into_iter()
-        .map(|(r, k)| {
-            let word = &text[r.clone()];
-            (
-                r,
-                Token::new(word.to_owned()).with_label(label(word, k, model_name)),
-            )
-        })
-        .collect();
+    // Hidden characters first, so one inside a mention keeps its token and the mention stays text (#211: Up brought
+    // back a sent prompt with its zero-width space invisible again).
+    let hidden = text
+        .char_indices()
+        .filter(|(_, c)| hidden_text::hidden(*c))
+        .map(|(at, c)| {
+            let one = c.to_string();
+            let label = hidden_text::reveal(&one).into_owned();
+            (at..at + c.len_utf8(), Token::new(one).with_label(label))
+        });
+    let mentions = parse(&text).into_iter().map(|(r, k)| {
+        let word = &text[r.clone()];
+        (
+            r,
+            Token::new(word.to_owned()).with_label(label(word, k, model_name)),
+        )
+    });
+    let found: Vec<_> = hidden.chain(mentions).collect();
     prompt.update(cx, |p, cx| p.merge_tokens(found, cx));
 }
 
@@ -127,6 +136,16 @@ pub(in crate::workspace) fn provider_of(mention: &str) -> Provider {
 pub(in crate::workspace) fn chip(ctx: &TokenContext, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let text = ctx.token().text();
+    if text.chars().all(hidden_text::hidden) {
+        // A hidden character as the timeline draws it: its `⟪…⟫` name in the warning ink.
+        return div()
+            .h(ctx.line_height())
+            .rounded(ui::RADIUS_SM)
+            .when(ctx.is_selected(), |this| this.bg(theme.selection))
+            .text_color(ui::ink(theme, theme.warning))
+            .child(ctx.token().label().clone())
+            .into_any_element();
+    }
     let size = px(14.);
     let icon = |i: SkyeIcon| Icon::new(i).size(size).flex_shrink_0().into_any_element();
     let (icon, color) = match kind(text, true) {
