@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 /// The longest side decoded.
 pub const MAX_SIDE: u32 = 16_384;
-/// The most a decode may allocate, every frame of an animation counted (GPUI keeps them all).
+/// The most a decode may allocate: the decoder's own buffer plus GPUI's RGBA8 copy, every frame of an animation
+/// counted (GPUI keeps them all).
 pub const MAX_DECODE_ALLOC: u64 = 256 << 20;
 
 /// Why an image isn't decoded.
@@ -74,60 +75,81 @@ pub fn decode(bytes: &[u8]) -> Result<DynamicImage, Refused> {
 }
 
 fn measure(format: image::ImageFormat, bytes: &[u8]) -> Result<(u32, u32), Refused> {
+    use image::ImageDecoder as _;
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), format);
     reader.limits(limits());
-    let (w, h) = reader.into_dimensions().map_err(|e| match e {
-        image::ImageError::Limits(_) => Refused::TooLarge(None),
-        _ => Refused::Unreadable,
-    })?;
-    within(w, h, 1)?;
-    let frames = match format {
-        image::ImageFormat::Gif => gif_frames(bytes, w, h)?,
-        image::ImageFormat::WebP => webp_frames(bytes)?,
-        _ => 1,
+    let decoder = reader.into_decoder().map_err(header_refusal)?;
+    let (w, h) = decoder.dimensions();
+    if w > MAX_SIDE || h > MAX_SIDE {
+        return Err(Refused::TooLarge(Some((w, h))));
+    }
+    let rgba = u64::from(w) * u64::from(h) * 4;
+    // GPUI decodes at the file's own pixel type, then copies to RGBA8 unless it already is.
+    let copy = match decoder.color_type() {
+        image::ColorType::Rgba8 => 0,
+        _ => rgba,
     };
-    within(w, h, frames)?;
+    budget(w, h, decoder.total_bytes().saturating_add(copy))?;
+    match format {
+        image::ImageFormat::Gif => gif_frames(bytes, w, h)?,
+        image::ImageFormat::WebP => webp_frames(bytes, w, h)?,
+        _ => {}
+    }
     Ok((w, h))
 }
 
-/// Refuses `frames` of `w`×`h` RGBA past the caps.
-fn within(w: u32, h: u32, frames: u64) -> Result<(), Refused> {
-    let bytes = u64::from(w) * u64::from(h) * 4;
-    if w > MAX_SIDE || h > MAX_SIDE || bytes.saturating_mul(frames) > MAX_DECODE_ALLOC {
-        return Err(Refused::TooLarge(Some((w, h))));
+/// BMP and WebP report a header past their own size limit as a decoding error (`ImageTooLarge`), not a limits one.
+fn header_refusal(e: image::ImageError) -> Refused {
+    match e {
+        image::ImageError::Limits(_) => Refused::TooLarge(None),
+        image::ImageError::Decoding(e) if format!("{e:?}").contains("ImageTooLarge") => {
+            Refused::TooLarge(None)
+        }
+        _ => Refused::Unreadable,
     }
-    Ok(())
 }
 
-/// A GIF's frame count from frame headers only (`read_next_frame` reserves a buffer by the declared size first).
-/// Each frame is also decoded at its own declared size (image's GIF decoder sets no limits), so that size must pass
-/// too; the count stops once the budget is passed.
-fn gif_frames(bytes: &[u8], w: u32, h: u32) -> Result<u64, Refused> {
+fn budget(w: u32, h: u32, bytes: u64) -> Result<(), Refused> {
+    match bytes > MAX_DECODE_ALLOC {
+        true => Err(Refused::TooLarge(Some((w, h)))),
+        false => Ok(()),
+    }
+}
+
+/// Every GIF frame is kept at canvas size, after being decoded at its own declared size (image's GIF decoder sets
+/// no limits). Read from frame headers only: `read_next_frame` reserves a buffer by the declared size first.
+fn gif_frames(bytes: &[u8], w: u32, h: u32) -> Result<(), Refused> {
     let mut options = gif::DecodeOptions::new();
     options.skip_frame_decoding(true);
     let mut decoder = options
         .read_info(Cursor::new(bytes))
         .map_err(|_| Refused::Unreadable)?;
-    let mut frames = 0;
+    let canvas = u64::from(w) * u64::from(h) * 4;
+    let mut total = 0u64;
     loop {
         match decoder.next_frame_info() {
             Ok(Some(frame)) => {
-                within(frame.width.into(), frame.height.into(), 1)?;
-                frames += 1;
-                within(w, h, frames)?;
+                let own = u64::from(frame.width) * u64::from(frame.height) * 4;
+                total = total.saturating_add(canvas.max(own));
+                budget(w, h, total)?;
             }
-            Ok(None) => return Ok(frames.max(1)),
+            Ok(None) => return Ok(()),
             Err(_) => return Err(Refused::Unreadable),
         }
     }
 }
 
-/// An animated WebP's frame count, from its chunk headers.
-fn webp_frames(bytes: &[u8]) -> Result<u64, Refused> {
-    let decoder =
+/// Every animated WebP frame is kept at canvas size. A metadata chunk claiming more than the file holds is refused:
+/// GPUI reads EXIF for the orientation, and the decoder allocates a chunk's declared length before reading it.
+fn webp_frames(bytes: &[u8], w: u32, h: u32) -> Result<(), Refused> {
+    let mut decoder =
         image_webp::WebPDecoder::new(Cursor::new(bytes)).map_err(|_| Refused::Unreadable)?;
-    Ok(match decoder.is_animated() {
-        true => u64::from(decoder.num_frames()).max(1),
-        false => 1,
-    })
+    decoder.set_memory_limit(bytes.len());
+    decoder.exif_metadata().map_err(|_| Refused::Unreadable)?;
+    decoder.icc_profile().map_err(|_| Refused::Unreadable)?;
+    if decoder.is_animated() {
+        let canvas = u64::from(w) * u64::from(h) * 4;
+        budget(w, h, canvas.saturating_mul(decoder.num_frames().into()))?;
+    }
+    Ok(())
 }

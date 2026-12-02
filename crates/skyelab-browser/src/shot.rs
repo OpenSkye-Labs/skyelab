@@ -38,7 +38,6 @@ pub fn encode_png(raw: &[u8]) -> anyhow::Result<Shot> {
     }
 }
 
-/// `raw` decoded within the shared image limits: a snapshot is an agent page's pixels.
 pub(crate) fn decode_snapshot(raw: &[u8]) -> anyhow::Result<DynamicImage> {
     skyelab_ui::image_limits::decode(raw)
         .map_err(|refused| anyhow::anyhow!("decode the snapshot: {}", refused.message()))

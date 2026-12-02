@@ -1,6 +1,3 @@
-//! #240: a `data:` image in a reply that declares 100000×100000 never reaches GPUI's decoder; the reply draws
-//! "Image too large to preview" in its place. Other URLs are never fetched or read from disk.
-
 use super::image::{ImageCache, element, refused};
 use crate::image_bombs as bombs;
 use gpui::{

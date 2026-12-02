@@ -1,9 +1,10 @@
 //! The shared image gate refuses decompression bombs from their headers: quickly, and without allocating what the
-//! header declares (dhat measures the heap; nextest runs each test in its own process, so one profiler at a time).
+//! header declares.
 
 use gpui::ImageFormat as F;
 use skyelab_ui::image_bombs as bombs;
 use skyelab_ui::image_limits::{self, Refused};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 #[global_allocator]
@@ -11,9 +12,13 @@ static ALLOC: dhat::Alloc = dhat::Alloc;
 
 const HEAP: usize = 8 << 20;
 const TIME: Duration = Duration::from_secs(1);
+/// dhat allows one profiler a process.
+static PROFILER: Mutex<()> = Mutex::new(());
 
-/// `check(format, bytes)` under a dhat profiler: its result, wall time and peak heap.
 fn measured_check(format: F, bytes: &[u8]) -> (Result<(u32, u32), Refused>, Duration, usize) {
+    let _one = PROFILER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let _profiler = dhat::Profiler::builder().testing().build();
     let start = Instant::now();
     let out = image_limits::check(format, bytes);
@@ -36,7 +41,8 @@ fn png_declaring_100000_square_is_refused_as_too_large() {
 
 #[test]
 fn png_under_the_side_cap_but_over_the_alloc_cap_is_refused() {
-    // 12000×10000 RGBA is 480 MB: under image's own 512 MB default, over ours.
+    const { assert!(12_000 * 10_000 * 4 > image_limits::MAX_DECODE_ALLOC) };
+    assert!(12_000 * 10_000 * 4 < image::Limits::default().max_alloc.expect("a default"));
     let refused = assert_refused_quickly(F::Png, &bombs::png(12_000, 10_000));
     assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
 }
@@ -54,23 +60,39 @@ fn gif_declaring_its_largest_is_refused_as_too_large() {
 }
 
 #[test]
-fn webp_declaring_100000_square_is_refused() {
-    assert_refused_quickly(F::Webp, &bombs::webp(100_000, 100_000, 0));
+fn webp_declaring_100000_square_is_refused_as_too_large() {
+    let refused = assert_refused_quickly(F::Webp, &bombs::webp(100_000, 100_000, 0));
+    assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
 }
 
 #[test]
-fn bmp_declaring_100000_square_is_refused() {
-    assert_refused_quickly(F::Bmp, &bombs::bmp(100_000, 100_000));
+fn bmp_declaring_100000_square_is_refused_as_too_large() {
+    let refused = assert_refused_quickly(F::Bmp, &bombs::bmp(100_000, 100_000));
+    assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
 }
 
 #[test]
-fn tiff_declaring_100000_square_is_refused() {
-    assert_refused_quickly(F::Tiff, &bombs::tiff(100_000));
+fn tiff_declaring_100000_square_is_refused_as_too_large() {
+    let refused = assert_refused_quickly(F::Tiff, &bombs::tiff(100_000));
+    assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
+}
+
+#[test]
+fn a_16_bit_png_is_charged_its_decoded_size() {
+    // 8000² RGBA16 is 512 MB decoded, then 256 MB more as RGBA8; at 4 bytes a pixel it would fit the cap.
+    let refused = assert_refused_quickly(F::Png, &bombs::png_of_depth(8000, 8000, 16));
+    assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
+    assert!(image_limits::check(F::Png, &bombs::png_of_depth(64, 64, 16)).is_ok());
+}
+
+#[test]
+fn many_big_frames_on_a_tiny_screen_are_refused() {
+    let refused = assert_refused_quickly(F::Gif, &bombs::gif_big_frames(8192, 8192, 64));
+    assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
 }
 
 #[test]
 fn gif_with_thousands_of_full_canvas_frames_is_refused() {
-    // ~105 KB declaring 5000 frames of 1000×1000: 20 GB once every frame is decoded at canvas size.
     let bomb = bombs::gif(1000, 1000, 5000);
     assert!(bomb.len() < 128 << 10, "a small file: {} bytes", bomb.len());
     let refused = assert_refused_quickly(F::Gif, &bomb);
@@ -79,9 +101,15 @@ fn gif_with_thousands_of_full_canvas_frames_is_refused() {
 
 #[test]
 fn animated_webp_whose_frames_pass_the_budget_is_refused() {
-    // 500 frames of a 1000×1000 canvas: 2 GB decoded.
     let refused = assert_refused_quickly(F::Webp, &bombs::webp(1000, 1000, 500));
     assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
+}
+
+#[test]
+fn a_webp_whose_exif_claims_past_the_file_is_refused() {
+    // GPUI reads EXIF for the orientation, allocating the declared length first.
+    assert_refused_quickly(F::Webp, &bombs::webp_exif_past_end(400 << 20));
+    assert!(image_limits::check(F::Webp, &bombs::webp_exif_past_end(16)).is_ok());
 }
 
 #[test]
@@ -116,18 +144,23 @@ fn real_small_images_pass() {
 }
 
 #[test]
-fn bytes_it_cannot_measure_are_refused() {
-    // Truncated: the PNG signature alone.
+fn a_truncated_png_is_unreadable() {
     assert_eq!(
         image_limits::check(F::Png, b"\x89PNG\r\n\x1a\n"),
         Err(Refused::Unreadable)
     );
-    // Declared as one format, holding another: GPUI decodes by the declared one.
+}
+
+#[test]
+fn a_png_declared_as_jpeg_is_unreadable() {
     assert_eq!(
         image_limits::check(F::Jpeg, &bombs::real(image::ImageFormat::Png, 8)),
         Err(Refused::Unreadable)
     );
-    // Formats the gate has no reader for.
+}
+
+#[test]
+fn ico_and_pnm_are_unreadable() {
     assert_eq!(
         image_limits::check(F::Ico, &[0, 0, 1, 0, 1, 0]),
         Err(Refused::Unreadable)
@@ -145,13 +178,12 @@ fn a_refusal_never_becomes_a_gpui_image() {
 
 #[test]
 fn gif_with_one_frame_far_bigger_than_its_screen_is_refused() {
-    let refused = assert_refused_quickly(F::Gif, &bombs::gif_big_frame(65_535, 65_535));
+    let refused = assert_refused_quickly(F::Gif, &bombs::gif_big_frames(65_535, 65_535, 1));
     assert!(matches!(refused, Refused::TooLarge(_)), "{refused:?}");
 }
 
 #[test]
 fn svg_is_refused_whatever_it_declares() {
-    // GPUI's resvg loads an SVG's `<image href>` (data URLs, local paths) and decodes it past the gate.
     assert_eq!(
         image_limits::check(F::Svg, &bombs::svg(10, 10)),
         Err(Refused::Unreadable)

@@ -26,10 +26,15 @@ fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 
 /// An RGBA PNG declaring `w`×`h` with an empty IDAT: about 60 bytes.
 pub fn png(w: u32, h: u32) -> Vec<u8> {
+    png_of_depth(w, h, 8)
+}
+
+/// [`png`] at `depth` bits a channel (16 decodes to 8 bytes a pixel).
+pub fn png_of_depth(w: u32, h: u32, depth: u8) -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     let mut ihdr = w.to_be_bytes().to_vec();
     ihdr.extend(h.to_be_bytes());
-    ihdr.extend([8, 6, 0, 0, 0]);
+    ihdr.extend([depth, 6, 0, 0, 0]);
     png_chunk(&mut out, b"IHDR", &ihdr);
     png_chunk(&mut out, b"IDAT", &[0x78, 0x9c, 0x03, 0, 0, 0, 0, 1]);
     png_chunk(&mut out, b"IEND", &[]);
@@ -52,16 +57,20 @@ pub fn gif(w: u16, h: u16, frames: usize) -> Vec<u8> {
     out
 }
 
-/// A GIF with a 1×1 screen and one frame declaring `w`×`h` (allocated at its own size, not the screen's).
-pub fn gif_big_frame(w: u16, h: u16) -> Vec<u8> {
+/// A GIF with a 1×1 screen and `frames` frames each declaring `w`×`h` (decoded at its own size, not the screen's).
+pub fn gif_big_frames(w: u16, h: u16, frames: usize) -> Vec<u8> {
     let mut out = b"GIF89a".to_vec();
     out.extend(1u16.to_le_bytes());
     out.extend(1u16.to_le_bytes());
-    out.extend([0, 0, 0, 0x2C, 0, 0, 0, 0]);
-    out.extend(w.to_le_bytes());
-    out.extend(h.to_le_bytes());
-    out.extend([0x80, 0, 0, 0, 255, 255, 255]);
-    out.extend([2, 2, 0x44, 0x01, 0, 0x3B]);
+    out.extend([0, 0, 0]);
+    for _ in 0..frames {
+        out.extend([0x2C, 0, 0, 0, 0]);
+        out.extend(w.to_le_bytes());
+        out.extend(h.to_le_bytes());
+        out.extend([0x80, 0, 0, 0, 255, 255, 255]);
+        out.extend([2, 2, 0x44, 0x01, 0]);
+    }
+    out.push(0x3B);
     out
 }
 
@@ -106,6 +115,25 @@ pub fn webp(w: u32, h: u32, frames: u32) -> Vec<u8> {
     out
 }
 
+/// A real 8×8 extended WebP whose EXIF chunk declares `exif` bytes, far past the end of the file.
+pub fn webp_exif_past_end(exif: u32) -> Vec<u8> {
+    let simple = real(image::ImageFormat::WebP, 8);
+    let mut body = b"WEBP".to_vec();
+    body.extend(b"VP8X");
+    body.extend(10u32.to_le_bytes());
+    body.extend([0x08, 0, 0, 0]);
+    body.extend(&7u32.to_le_bytes()[..3]);
+    body.extend(&7u32.to_le_bytes()[..3]);
+    body.extend(&simple[12..]);
+    body.extend(b"EXIF");
+    body.extend(exif.to_le_bytes());
+    body.extend([0; 16]);
+    let mut out = b"RIFF".to_vec();
+    out.extend((body.len() as u32).to_le_bytes());
+    out.extend(body);
+    out
+}
+
 /// A 32-bit BMP declaring `w`×`h` with no pixel data.
 pub fn bmp(w: i32, h: i32) -> Vec<u8> {
     let mut out = b"BM".to_vec();
@@ -121,7 +149,7 @@ pub fn bmp(w: i32, h: i32) -> Vec<u8> {
     out
 }
 
-/// An uncompressed 8-bit gray TIFF declaring `side`×`side` (PR #239's bomb).
+/// An uncompressed 8-bit gray TIFF declaring `side`×`side`.
 pub fn tiff(side: u32) -> Vec<u8> {
     let mut t = b"II*\0".to_vec();
     t.extend(8u32.to_le_bytes());

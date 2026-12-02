@@ -1,6 +1,6 @@
-//! Images in replies, as the engine shows them: a `data:` URL decoded here (GPUI's loader only fetches) once
-//! `image_limits` passes it, else its refusal as text; any other URL handed to GPUI's loader; sized by laying the
-//! image out once, a small square while it hasn't loaded; a linked image opens its link.
+//! Images in replies, as the engine shows them: a `data:` URL decoded here (GPUI's loader only fetches), any other
+//! URL handed to GPUI's loader; sized by laying the image out once, a small square while it hasn't loaded; a linked
+//! image opens its link.
 
 use super::text::LinkFn;
 use crate::image_limits::{self, Refused};
@@ -68,7 +68,6 @@ fn placeholder(refused: Refused) -> Arc<Image> {
     }
 }
 
-/// Why `source` was refused, when it is a refusal's placeholder.
 pub(super) fn refused(source: &ImageSource) -> Option<Refused> {
     let ImageSource::Image(image) = source else {
         return None;
@@ -126,7 +125,6 @@ pub(super) fn element(
     on_link: Option<LinkFn>,
 ) -> AnyElement {
     if let Some(refused) = refused(source) {
-        // The reason in the image's place, in the reply's own text style.
         return div()
             .id(id)
             .debug_selector(|| "own-image-refused".into())
