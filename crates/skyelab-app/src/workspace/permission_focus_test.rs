@@ -3,7 +3,7 @@
 
 use super::focus_rig::{named, press, press_until};
 use super::thread_model::Item;
-use super::worktree_thread_test::{fixture, open_thread_with, wait_until};
+use super::worktree_thread_test::{Fixture, fixture, open_thread_with, wait_until};
 use gpui::{Focusable as _, TestAppContext};
 
 #[cfg(unix)] // the fake agent is a shell script
@@ -24,26 +24,37 @@ fn allow_for_this_thread_from_the_keyboard_lands_on_the_composer(cx: &mut TestAp
     assert_eq!(named(cx), "Message prompt", "the focus didn't go back to the composer");
 }
 
-#[cfg(unix)]
-#[gpui::test]
-fn with_a_second_card_waiting_the_focus_goes_to_it(cx: &mut TestAppContext) {
-    let f = fixture();
-    let (_ws, thread, cx) = open_thread_with(&f, true, cx);
+fn waiting(thread: &gpui::Entity<super::ThreadView>, cx: &mut gpui::VisualTestContext) -> usize {
+    thread.read_with(cx, |t, _| {
+        t.items.iter().filter(|i| matches!(i, Item::Approval(a) if a.decision.is_none())).count()
+    })
+}
+
+/// Answers the first of two Bash asks with Allow once from the keyboard (#219's steps), once `asked` cards wait;
+/// `prompt` picks the order the fake asks in.
+fn answer_first_of_two<'a>(
+    f: &Fixture,
+    prompt: &'static str,
+    asked: usize,
+    cx: &'a mut TestAppContext,
+) -> (
+    gpui::Entity<super::Workspace>, // held: the window's workspace lives as long as the test
+    gpui::Entity<super::ThreadView>,
+    &'a mut gpui::VisualTestContext,
+) {
+    let (ws, thread, cx) = open_thread_with(f, true, cx);
     cx.update(|window, _| window.activate_window()); // the keys come from the window in use
     thread.update(cx, |t, _| t.mode = skyelab_agent::Mode::Default);
-    // Two asks waiting at once, as parallel tool calls make them.
-    super::threads_test::resume::send_text(&thread, "permit two", cx);
-    wait_until(cx, "both cards", |cx| {
-        thread.read_with(cx, |t, _| {
-            t.items.iter().filter(|i| matches!(i, Item::Approval(a) if a.decision.is_none())).count() == 2
-        })
-    });
+    super::threads_test::resume::send_text(&thread, prompt, cx);
+    wait_until(cx, "the cards", |cx| waiting(&thread, cx) == asked);
     thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
-    press_until(cx, "shift-tab", |n| n == "Allow for this thread");
+    press_until(cx, "shift-tab", |n| n == "Allow once");
     press(cx, "enter");
-    let name = named(cx);
-    assert!(name.starts_with("Deny"), "the focus isn't on the waiting card's Deny: {name:?}");
-    // A second Return, as a double tap: it may only refuse the next command, never approve it unread.
+    (ws, thread, cx)
+}
+
+/// A second Return, as a double tap: it may only refuse the next command, never approve it unread.
+fn double_tap_only_denies(thread: &gpui::Entity<super::ThreadView>, cx: &mut gpui::VisualTestContext) {
     press(cx, "enter");
     cx.run_until_parked();
     let allowed = thread.read_with(cx, |t, _| {
@@ -53,6 +64,45 @@ fn with_a_second_card_waiting_the_focus_goes_to_it(cx: &mut TestAppContext) {
             .count()
     });
     assert_eq!(allowed, 1, "a second Return approved the next card");
+}
+
+/// #219: Claude Code asks one call at a time, so the second card arrives after the first answer's focus landed on the
+/// prompt. The focus moves on to its Deny.
+#[cfg(unix)] // the fake agent is a shell script
+#[gpui::test]
+fn the_next_card_asked_after_the_answer_takes_the_focus_to_its_deny(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = answer_first_of_two(&f, "permit two", 1, cx);
+    wait_until(cx, "the second card", |cx| waiting(&thread, cx) == 1);
+    cx.run_until_parked();
+    let name = named(cx);
+    assert!(name.starts_with("Deny"), "the focus isn't on the next card's Deny: {name:?}");
+    double_tap_only_denies(&thread, cx);
+}
+
+/// #219: typing before the next card arrives keeps the focus in the prompt; the card is reached with Tab.
+#[cfg(unix)]
+#[gpui::test]
+fn typing_before_the_next_card_keeps_the_focus_in_the_prompt(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = answer_first_of_two(&f, "permit two", 1, cx);
+    assert_eq!(named(cx), "Message prompt");
+    cx.simulate_input("x");
+    wait_until(cx, "the second card", |cx| waiting(&thread, cx) == 1);
+    cx.run_until_parked();
+    assert_eq!(named(cx), "Message prompt", "a card took the focus from a prompt being typed in");
+    assert_eq!(thread.read_with(cx, |t, cx| t.prompt.read(cx).value()), "x");
+}
+
+/// Both asks waiting before the answer (an order Claude Code doesn't send, kept as the other case of #210).
+#[cfg(unix)]
+#[gpui::test]
+fn with_a_second_card_waiting_the_focus_goes_to_it(cx: &mut TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = answer_first_of_two(&f, "permit two upfront", 2, cx);
+    let name = named(cx);
+    assert!(name.starts_with("Deny"), "the focus isn't on the waiting card's Deny: {name:?}");
+    double_tap_only_denies(&thread, cx);
 }
 
 #[cfg(unix)]

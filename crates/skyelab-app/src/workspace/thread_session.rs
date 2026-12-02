@@ -161,8 +161,10 @@ impl ThreadView {
                     }
                     if let Record::Agent(Event::Permission { id, tool, input }) = &record {
                         this.auto_allow(id, tool, input, cx);
+                        this.card_arrived(cx);
                     }
                     if matches!(record, Record::Agent(Event::Result { .. })) {
+                        this.card_follows = false; // the turn ended: no card follows
                         if launch == this.launches {
                             this.hooks.clear();
                             this.note_turn_end(&record);

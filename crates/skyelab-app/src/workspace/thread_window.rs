@@ -77,12 +77,13 @@ pub(super) fn prompt_subscription(
                 }
             }
             TextInputEvent::Change => {
+                this.card_follows = false; // typing keeps the focus where it is
                 follow_send_shortcut(prompt, cx);
                 this.prompt_changed(cx);
                 this.restore_draft(window, cx);
             }
             TextInputEvent::Focus => follow_send_shortcut(prompt, cx),
-            TextInputEvent::Blur => {}
+            TextInputEvent::Blur => this.card_follows = false,
         },
     )
 }

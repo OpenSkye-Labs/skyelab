@@ -69,6 +69,9 @@ pub struct ThreadView {
     pub(super) focus: FocusHandle,
     /// The docked ask's Deny button (`ItemsView::ask_focus`), where the focus lands after a card is answered.
     ask_focus: FocusHandle,
+    /// The last card's answer landed on the empty prompt with no card waiting yet: Claude asks one call at a time, so
+    /// the next card may follow, and the focus moves on to its Deny if the user hasn't typed or moved it (#219).
+    pub(super) card_follows: bool,
     pub(super) project_id: i64,
     /// The project's name, as the sidebar shows it (kept current across renames).
     pub(super) project_name: SharedString,
@@ -326,6 +329,7 @@ impl ThreadView {
             _live: skyelab_core::debug::Live::new("thread views"),
             focus: cx.focus_handle(),
             ask_focus: cx.focus_handle(),
+            card_follows: false,
             project_id,
             // The folder's name until the workspace names the project (`new` and `open_stored` do at once).
             project_name: cwd.file_name().map_or_else(
