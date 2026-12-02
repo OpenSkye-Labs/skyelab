@@ -102,6 +102,7 @@ pub use observe::{ObservedElement, TestSupportExt};
 mod focus_stop;
 pub mod focus_trap;
 mod focusable_rows;
+pub mod modal_guard;
 pub use focusable_rows::FocusableRows;
 mod list_walk;
 pub use list_walk::{ListWalk, replay_after_draw};

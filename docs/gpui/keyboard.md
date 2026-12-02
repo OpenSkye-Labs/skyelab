@@ -115,9 +115,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 
 ## Focus model
 
-Four rules, one owner each. `workspace/focus_walk_test.rs` (the ratchet) walks Tab and Shift-Tab over the sidebar,
+Five rules, one owner each. `workspace/focus_walk_test.rs` (the ratchet) walks Tab and Shift-Tab over the sidebar,
 a thread with four turns (also scrolled to its top with the Scroll to end pill showing), the empty tools sheet, a side
-chat narrowed into a sheet while its prompt has the keys, and Settings closed with Esc; and F6 round the empty
+chat narrowed into a sheet while its prompt has the keys, the Changes panel, and Settings closed with Esc; and F6 round the empty
 new-thread page, a thread with turns and one with a side chat; a new surface goes in there. An F6 landing that isn't a
 kit stop must be the area's root as a named region with a role ("Sidebar", "Conversation", "Side chat", #218). An F6 area with nothing to land on (a conversation with no rows) is left out of
 the cycle: F6 to it focused the thread's bare root, and assistive tech reported the window (#214).
@@ -140,6 +140,9 @@ the cycle: F6 to it focused the thread's bare root, and assistive tech reported 
    without controls at the top can't make Tab skip the list; Shift-Tab passes the entry stop. A climb that scrolls
    the focused row out steps on from the entry stop, never from the kept row. The sidebar's thread list is one roving
    stop instead (`panels/sidebar_keys.rs`): Up/Down move, Return opens, the menu key and Shift-F10 open the row's menu.
+   So are the Changes file tree and its diff (`changes_keys.rs`, #231): one handle each, on the cursor row's control.
+   A `uniform_list` first draws one row alone to measure it, so a stop chosen while drawing must never write the
+   cursor (that pass reset it to row 0); record the rows drawn and resolve the cursor against the last pass.
    Tab back in lands on the row that last held the focus; the shown thread's row only before any did, or once that
    row is gone. Shift-Tab from the composer of a thread scrolled up goes to the list's end first, so it starts at the
    last row as it does at the end, not on the Scroll to end pill or the last row drawn; that climb back goes on past its
@@ -163,6 +166,15 @@ the cycle: F6 to it focused the thread's bare root, and assistive tech reported 
    a Return, Space, ⌘-Return or typed text aimed at a control that went away must not send or change the prompt.
    Tab is the root's. `land_focus` checks its target two frames later (next-frame callbacks run before their draw),
    and leaves a focus that moved on. `focus_rehome_test.rs` is the ratchet.
+5. **No key reaches anything under a modal (#230).** A layer that covers the page is a `modal_trap` (the tools sheet,
+   Settings, the dock tab's and machine menus; the sheet only while open, not sliding out) or a dialog. The kit's guard (`ui::modal_guard`, installed by `WindowRoot` in every
+   window) runs before any binding: a key pressed while the focus sits outside the open layer moves the focus in (its
+   `on_land`, else its first stop) and is swallowed; navigation and Esc replay. A menu opened from a modal but drawn
+   elsewhere is a `modal_trap` of its own, or the guard takes its keys. The guard is the backstop, not the fix: a
+   relaunch that restored the sheet open put the caret in the prompt behind it, because the thread page's async load
+   called `focus_prompt` after the sheet floated (rule 4's landing only acts on a lost or dead focus). A page shown
+   under a floating sheet leaves the keys in the sheet (`Workspace::focus_sheet`); `launch_sheet_focus_test` and
+   `modal_key_guard_test` are the ratchets.
 
 Test notes: a fake agent replays the real one's event order (`fake-replies.sh`'s `two` asks one call at a time as
 Claude Code does; `two-upfront` is the order it never sends). A snapshot's `focused` is true on every observed

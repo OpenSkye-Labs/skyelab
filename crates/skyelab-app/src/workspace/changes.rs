@@ -10,6 +10,8 @@ mod comments;
 mod find;
 #[path = "changes_fit.rs"]
 pub(super) mod fit;
+#[path = "changes_keys.rs"]
+mod keys;
 #[path = "changes_pr.rs"]
 pub(super) mod pr;
 #[path = "changes_rows.rs"]
@@ -21,6 +23,7 @@ mod split_click_test;
 use super::changes_model::{self, Changes, Scope};
 use super::changes_tree::{self, SplitRow, TreeRow};
 use super::thread::ThreadView;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{self, ActiveTheme as _, Button, SkyeIcon, TextInput, h_flex, v_flex};
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, FontWeight, ListAlignment, ListOffset, ListState,
@@ -29,7 +32,10 @@ use gpui::{
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-pub(super) use find::bind_keys;
+pub(super) fn bind_keys(cx: &mut App) {
+    find::bind_keys(cx);
+    keys::bind_keys(cx);
+}
 #[cfg(test)]
 pub(super) use rows::file_rows_built;
 
@@ -41,6 +47,7 @@ const ROW_HEIGHT: f32 = 20.;
 
 pub struct ChangesView {
     focus: FocusHandle,
+    keys: keys::RowKeys,
     pub(super) dir: PathBuf,
     /// `None` diffs against `HEAD`.
     pub(super) base: Option<String>,
@@ -142,6 +149,7 @@ impl ChangesView {
         });
         Self {
             focus: cx.focus_handle(),
+            keys: keys::RowKeys::new(cx),
             dir,
             base,
             title,
@@ -349,8 +357,9 @@ impl Focusable for ChangesView {
 }
 
 impl Render for ChangesView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("ChangesView");
+        self.keys.diff_cursor = self.diff_cursor_row();
         let (toggles, find_bar) = (self.render_toggles(cx), self.render_find(cx));
         let listed =
             self.error.is_none() && self.changes.as_ref().is_some_and(|c| !c.files.is_empty());
@@ -444,11 +453,20 @@ impl Render for ChangesView {
         } else {
             diffs.unwrap_or_else(|| div().into_any_element())
         };
-        v_flex()
+        let root = v_flex()
             .id("changes")
+            .test_support()
+            // F6's stop in the panel: a named group, never a bare handle (#231).
+            .role(gpui::accesskit::Role::Group)
+            .aria_label("Changes")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::on_refresh))
+            .on_action(cx.listener(Self::next_row))
+            .on_action(cx.listener(Self::prev_row))
+            .on_action(cx.listener(Self::open_row))
+            .on_action(cx.listener(Self::fold_row))
+            .on_action(cx.listener(Self::unfold_row))
             .on_action(cx.listener(Self::find_in_changes))
             .on_action(cx.listener(Self::find_next))
             .on_action(cx.listener(Self::find_previous))
@@ -480,6 +498,7 @@ impl Render for ChangesView {
                 }))
             })
             .children(self.render_comments_bar(cx))
-            .child(body)
+            .child(body);
+        ui::focus_scroll::track_focused(self.focus.is_focused(window), root)
     }
 }

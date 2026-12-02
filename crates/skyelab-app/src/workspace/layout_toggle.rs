@@ -138,6 +138,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let opening = !self.dock.read(cx).is_dock_open(DockPlacement::Bottom);
+        // The terminal opens under a floating sheet's scrim: close the sheet first, as a click outside it does, so
+        // the terminal's keys aren't the page's under a modal.
+        if opening && self.dock.read(cx).is_overlay() {
+            self.toggle(DockPlacement::Right, window, cx);
+        }
         self.toggle(DockPlacement::Bottom, window, cx);
         // T3's ⌘J opens a shell, not an empty drawer.
         let restoring = !self.terms.restoring.is_empty();

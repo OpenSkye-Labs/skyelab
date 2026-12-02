@@ -67,6 +67,7 @@ mod sidebar_views;
 #[cfg(test)]
 pub(crate) use sidebar::FOOTER_BUTTON_IDS;
 pub(in crate::workspace) use sidebar::bind_keys as bind_sidebar_keys;
+pub(in crate::workspace) use sidebar::focusable;
 pub use sidebar::{
     ArchivedRows, Ask, RowAccount, RowCard, RowMarks, RowShelf, ScopeMenu, ScopeProject, Shelf,
     Sidebar, SidebarItem, SidebarSearch, SidebarSection,

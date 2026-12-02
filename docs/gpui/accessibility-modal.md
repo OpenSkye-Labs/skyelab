@@ -27,6 +27,11 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
   it walks the whole window's tab order and left the sheet for the rail. Tests check the focused node's role and
   name inside the sheet, not `contains_focused`.
 
+- **A modal is a `modal_trap`, so no key reaches what it covers (#230).** `FocusTrapExt::modal_trap` (with
+  `on_land` when its first stop isn't the right landing) registers the layer with the kit's key guard; dialogs need
+  nothing. A text field inside the layer keeps typing, paste and IME composition (`modal_key_guard_test`). IME and
+  dictation insert text without a key event, so the guard can't see them: never leave the focus under a modal.
+
 - **Something that takes the keys on its own never fires under another modal (#200).** Narrowing the window floats
   the tools panel as a sheet, which focuses its tab; with Settings open, that focus-out closed Settings, and under a
   dialog it took the dialog's keys. `fit_right_dock` holds the sheet back (`RightFit::held`) while Settings or a

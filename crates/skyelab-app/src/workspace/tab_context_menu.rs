@@ -16,6 +16,7 @@ use gpui::{
 };
 use skyelab_core::terminal_layout::Axis;
 
+use crate::ui::FocusTrapExt as _;
 #[path = "tab_hits.rs"]
 mod tab_hits;
 use tab_hits::tab_at;
@@ -63,6 +64,8 @@ struct OpenTabMenu {
     at: Point<Pixels>,
     menu: Entity<PopupMenu>,
     return_focus: Option<FocusHandle>,
+    /// The menu's modal layer: drawn over the whole window, it sits outside a sheet's own trap.
+    trap: FocusHandle,
     _dismiss: Subscription,
 }
 
@@ -112,6 +115,7 @@ impl Workspace {
             at,
             menu,
             return_focus,
+            trap: cx.focus_handle(),
             _dismiss,
         });
         cx.notify();
@@ -121,7 +125,7 @@ impl Workspace {
     pub(super) fn render_tab_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let open = self.tab_menu.open.as_ref()?;
         let at = open.at;
-        let menu = open.menu.clone();
+        let (menu, trap) = (open.menu.clone(), open.trap.clone());
         Some(
             deferred(
                 div()
@@ -168,7 +172,8 @@ impl Workspace {
                                     })
                                     .child(menu),
                             ),
-                    ),
+                    )
+                    .modal_trap("tab-menu-trap", &trap),
             )
             .with_priority(2)
             .into_any_element(),

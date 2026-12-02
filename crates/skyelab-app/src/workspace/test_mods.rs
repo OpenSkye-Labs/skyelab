@@ -743,22 +743,9 @@ mod timeline_shift_tab_turns_test;
 #[cfg(all(test, unix))]
 mod sidebar_keys_test;
 #[cfg(all(test, unix))]
-mod focus_kept_scroll_test;
-#[cfg(all(test, unix))]
-mod permission_focus_test;
-#[cfg(all(test, unix))]
-mod settings_sheet_focus_test;
-#[cfg(all(test, unix))]
-mod focus_landing_test;
-#[cfg(all(test, unix))]
-mod focus_walk_test;
-#[cfg(all(test, unix))]
-mod focus_rehome_test;
-#[cfg(all(test, unix))]
 mod button_keys_test;
 #[cfg(all(test, unix))]
 mod sidebar_list_button_enter_test;
 #[cfg(all(test, unix))]
 mod sidebar_down_selected_test;
-#[cfg(all(test, unix))] // the fake editor is a shell script
-mod bottom_bar_test;
+include!("test_mods_focus.rs");

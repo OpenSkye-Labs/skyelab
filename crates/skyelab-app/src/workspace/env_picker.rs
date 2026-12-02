@@ -86,6 +86,8 @@ pub struct EnvPicker {
     /// Why the last pick, connection start or recents save failed.
     pub error: Option<SharedString>,
     typed: Entity<TextInput>,
+    /// The menu's modal layer: drawn over the whole window, it sits outside a sheet's own trap.
+    pub(super) trap: FocusHandle,
     tailnet: SharedTailnet,
     pub(super) focus: FocusHandle,
     /// Where the focus was before the menu opened; it goes back there on close.
@@ -104,6 +106,7 @@ impl EnvPicker {
         });
         Self {
             open: false,
+            trap: cx.focus_handle(),
             anchor: None,
             current: None,
             remote: None,

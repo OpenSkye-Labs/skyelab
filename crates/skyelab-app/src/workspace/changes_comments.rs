@@ -7,7 +7,6 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
-use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, TextField, TextInput, TextInputEvent, h_flex, v_flex};
 use crate::workspace::diff_comments::{DiffComment, DiffComments, gutter_name};
 use crate::workspace::thread::composer::composer_context::ChipKind;
@@ -257,12 +256,13 @@ impl ChangesView {
         row: usize,
         width: f32,
         left: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let hover = cx.theme().primary.opacity(0.14);
         let id = if left { "diff-gutter-l" } else { "diff-gutter" };
         let name = gutter_name(self.changes.as_ref(), row, left);
-        div()
+        let gutter = div()
             .id((id, row))
             .debug_selector(move || format!("{id}-{row}"))
             .absolute()
@@ -270,6 +270,9 @@ impl ChangesView {
             .left_0()
             .h_full()
             .w(px(width))
+            // The focus ring recolors this border (`focusable`).
+            .border_1()
+            .border_color(gpui::transparent_black())
             .when(self.commentable(), |d| {
                 let view = cx.entity().downgrade();
                 d.role(gpui::accesskit::Role::Button)
@@ -290,9 +293,11 @@ impl ChangesView {
                             this.gutter_down(row, left, cx);
                         }),
                     )
-            })
-            .test_support()
-            .into_any_element()
+            });
+        let stop = (self.commentable() && self.gutter_has_stop(row, left))
+            .then(|| self.keys.diff.clone().tab_stop(true));
+        let ring = cx.theme().ring;
+        crate::workspace::panels::focusable(gutter, stop, window, ring)
     }
 
     /// What shows under the item whose rows `shows` names: comments ending there, then the draft.
