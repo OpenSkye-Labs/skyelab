@@ -753,6 +753,8 @@ mod focus_landing_test;
 #[cfg(all(test, unix))]
 mod focus_walk_test;
 #[cfg(all(test, unix))]
+mod focus_rehome_test;
+#[cfg(all(test, unix))]
 mod button_keys_test;
 #[cfg(all(test, unix))]
 mod sidebar_list_button_enter_test;

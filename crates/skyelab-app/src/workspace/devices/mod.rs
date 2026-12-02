@@ -472,7 +472,7 @@ impl Workspace {
     ) {
         if self.devices_shown(cx) {
             self.toggle(DockPlacement::Right, window, cx);
-            self.focus.focus(window, cx);
+            self.rehome_focus(window, cx);
         }
     }
 

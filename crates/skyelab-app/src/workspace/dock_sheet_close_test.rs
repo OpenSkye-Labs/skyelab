@@ -134,3 +134,83 @@ fn esc_in_a_side_chat_narrowed_into_a_sheet_lands_on_the_composer(cx: &mut gpui:
     let in_composer = thread.update_in(cx, |t, window, cx| t.prompt.read(cx).focus_handle(cx).is_focused(window));
     assert!(in_composer, "the focus didn't land on the thread's composer");
 }
+
+/// #225 (an escape of #222): the side chat had a reply, then Esc closed the 900 pt sheet onto nothing and every key,
+/// ⌘K included, went dead until a click. The reporter's three paths: the reply sent inline before narrowing, sent in a
+/// sheet the window narrowed into, and sent in a sheet opened with the toggle (⌥⌘R) at 900 pt.
+#[cfg(unix)] // the side chat's agent is the fake shell script
+fn esc_after_a_side_chat_reply(path: ReplyPath, cx: &mut gpui::TestAppContext) {
+    use super::worktree_thread_test::{send, wait_until};
+    let f = fixture();
+    let (ws, thread, cx) = open_thread_with(&f, true, cx);
+    cx.update(|window, cx| {
+        window.activate_window();
+        cx.set_reduce_motion(false);
+    });
+    super::side_chat::follow_test::with_side_chat(&ws, &thread, cx);
+    let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
+    let reply = |cx: &mut VisualTestContext| {
+        side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+        send(cx);
+        wait_until(cx, "the side chat's reply", |cx| {
+            side.read_with(cx, |t, _| t.thread.is_some() && !t.turn_running())
+        });
+        settle(cx);
+    };
+    if path == ReplyPath::Inline {
+        reply(cx);
+    }
+    if path == ReplyPath::Toggled {
+        cx.dispatch_action(ToggleRightPanel);
+        settle(cx);
+        thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    } else {
+        side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    }
+    settle(cx);
+    cx.simulate_resize(size(px(900.), px(800.)));
+    ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    settle(cx);
+    if path == ReplyPath::Toggled {
+        cx.dispatch_action(ToggleRightPanel);
+        settle(cx);
+    }
+    assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "{path:?}: precondition: the panel floats");
+    if path != ReplyPath::Inline {
+        reply(cx);
+    }
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert!(
+        !ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Right)),
+        "{path:?}: Esc closed the sheet"
+    );
+    let in_composer = thread.update_in(cx, |t, window, cx| t.prompt.read(cx).focus_handle(cx).is_focused(window));
+    let focused = cx.update(|window, cx| window.focused(cx).map(|h| format!("{h:?}")));
+    assert!(in_composer, "{path:?}: the focus didn't land on the thread's composer: {focused:?}");
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ReplyPath {
+    Inline,
+    Narrowed,
+    Toggled,
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn esc_after_a_side_chat_reply_inline(cx: &mut gpui::TestAppContext) {
+    esc_after_a_side_chat_reply(ReplyPath::Inline, cx);
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn esc_after_a_side_chat_reply_in_a_narrowed_sheet(cx: &mut gpui::TestAppContext) {
+    esc_after_a_side_chat_reply(ReplyPath::Narrowed, cx);
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn esc_after_a_side_chat_reply_in_a_toggled_sheet(cx: &mut gpui::TestAppContext) {
+    esc_after_a_side_chat_reply(ReplyPath::Toggled, cx);
+}

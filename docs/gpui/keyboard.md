@@ -41,7 +41,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   drawn trap holding the focus and walks one cycle of the tab order at most (`focus_trap_test.rs`).
 - Tab and Shift-Tab are `WindowRoot`'s (`skyelab_root::{Tab, TabPrev}` in its `SkyeRoot` context, bound by
   `ui::bind_keys`). With nothing focused GPUI dispatches from the window's root node, above every key context, so a
-  keystroke hook on the root runs a Tab no binding took, in its own window only (`window_root_keys_test.rs`).
+  keystroke hook on the root runs a Tab no binding took, in its own window only (`window_root_keys_test.rs`). A focus
+  on a handle that isn't drawn dispatches from there too: the hook counts it as none (`ui::focus_is_live`, #225).
 - A modal that closes on focus-out must not give the focus back on that path: whatever took it (the palette, F6)
   keeps it. Restore the saved focus only when the focus is still inside the modal or nowhere (Esc, ×, backdrop).
 - A binding meant for one of our text fields names its context `… > SkyeTextInput`:
@@ -152,6 +153,16 @@ the cycle: F6 to it focused the thread's bare root, and assistive tech reported 
    time: the next card arrives after the answer's focus landed on the prompt, so `ThreadView::card_arrived` moves it
    on to that card's Deny only while the prompt still has it, empty and untouched since (#219). A sheet that began to
    float with the keys already in it has no focus to give back: its close lands on the thread's prompt (#222).
+   **A hidden region hands the keys to a named target**: the tools panel or sheet, Settings, the details card,
+   Devices and a terminal's last tab call `Workspace::rehome_focus` (the shown thread's prompt; the page's own focus
+   only on a page without a thread), never `self.focus` directly (#226). **The keys never go dead (#225)**: GPUI
+   fires focus-lost only when a frame with a focus path is followed by one without, so a handle focused while undrawn
+   (by `land_focus` itself, or while the window was in the background) leaves every key starting above the
+   workspace's context, ⌘K and F6 included. The workspace's keystroke interceptor (`revive_keys`) lands such a focus
+   and runs the key again only when it navigates or is a ⌘/⌃ chord that doesn't send or edit the draft (`replays`):
+   a Return, Space, ⌘-Return or typed text aimed at a control that went away must not send or change the prompt.
+   Tab is the root's. `land_focus` checks its target two frames later (next-frame callbacks run before their draw),
+   and leaves a focus that moved on. `focus_rehome_test.rs` is the ratchet.
 
 Test notes: a fake agent replays the real one's event order (`fake-replies.sh`'s `two` asks one call at a time as
 Claude Code does; `two-upfront` is the order it never sends). A snapshot's `focused` is true on every observed

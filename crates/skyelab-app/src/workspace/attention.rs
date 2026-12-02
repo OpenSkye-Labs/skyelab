@@ -243,7 +243,13 @@ impl Workspace {
             |this, _, e: &super::panels::SidebarSearch, cx| this.search_threads(e.0.clone(), cx),
         );
         let lost = cx.on_focus_lost(window, Self::land_focus);
-        self._attention = vec![activation, search, lost];
+        let (ws, here) = (cx.weak_entity(), self.window_handle);
+        let keys = cx.intercept_keystrokes(move |e, window, cx| {
+            if window.window_handle() == here {
+                let _ = ws.update(cx, |ws, cx| ws.revive_keys(&e.keystroke, window, cx));
+            }
+        });
+        self._attention = vec![activation, search, lost, keys];
     }
 
     /// The shown threads were looked at: clear their unread markers.
