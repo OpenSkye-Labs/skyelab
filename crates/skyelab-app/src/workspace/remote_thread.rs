@@ -321,7 +321,6 @@ impl RemoteThreadView {
         let theme = cx.theme();
         let env = self.env.read(cx);
         let state = env.state.clone();
-        let account = self.account(cx);
         let pill = |child: SharedString, dot| {
             h_flex()
                 .gap_1p5()
@@ -352,7 +351,6 @@ impl RemoteThreadView {
                     .child(l)
             }))
             .child(pill(self.env_badge().into(), state.color(theme)))
-            .children(account.map(|a| pill(a.into(), theme.success)))
             .child(super::layout::panel_toggles(window, cx))
             .into_any_element()
     }
@@ -396,6 +394,7 @@ impl Render for RemoteThreadView {
         let header = self.render_header(window, cx);
         let find = self.render_find(cx);
         let message_menu = self.render_message_menu(cx);
+        let account = self.account(cx); // the composer's line is the only place it shows
         let theme = cx.theme();
         let connected = self.env.read(cx).state == ConnState::Connected;
         let host = self.env.read(cx).host.clone();
@@ -506,7 +505,7 @@ impl Render for RemoteThreadView {
                         theme.accent,
                         true,
                     ))
-                    .children(self.account.clone().map(|a| format!("· {a}"))),
+                    .children(account.map(|a| format!("· {a}"))),
             )
             .children(message_menu)
     }

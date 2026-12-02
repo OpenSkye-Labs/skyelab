@@ -421,15 +421,23 @@ impl Workspace {
     pub(super) fn render_remote_status(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
         let remote = self.remote.as_ref()?.remote.read(cx);
         // A device waiting for approval matters more than the sharing details.
-        let (label, dot): (SharedString, _) = match remote.requests.first() {
-            Some(r) => (Remote::request_label(r).into(), cx.theme().warning),
-            None => (remote.status.label(), remote.status.color(cx.theme())),
+        let (label, short, dot): (SharedString, _, _) = match remote.requests.first() {
+            Some(r) => (
+                Remote::request_label(r).into(),
+                "Device waiting",
+                cx.theme().warning,
+            ),
+            None => (
+                remote.status.label(),
+                remote.status.short_label(),
+                remote.status.color(cx.theme()),
+            ),
         };
         let full = format!("Remote: {label}");
         Some(
             super::status_bar::status_item(
                 "status-remote",
-                &label,
+                short,
                 full.clone(),
                 format!("{full}. Opens Sharing & access."),
                 dot,

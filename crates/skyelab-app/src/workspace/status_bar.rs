@@ -6,51 +6,32 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
 use crate::ui::h_flex;
-use gpui::{AnimationExt as _, Context, IntoElement, SharedString, div, prelude::*};
+use gpui::{AnimationExt as _, Context, IntoElement, SharedString, Window, div, prelude::*};
 
 impl Workspace {
-    pub(super) fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_status(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         // The visible thread or draft decides: the selected project can differ (one just added, the scope narrowed).
         let shown = match &self.page {
             super::center::Page::Thread(view) => view.upgrade(),
             _ => None,
         };
-        let (badge, folder) = match shown {
-            Some(view) => {
-                let v = view.read(cx);
-                (v.account_badge(), v.cwd.clone())
-            }
-            None => (
-                match (&self.account_id, &self.account) {
-                    (Some(id), Some(label)) => ui::AccountBadge::new(id.clone(), label.clone()),
-                    _ => ui::AccountBadge::unbound(),
-                },
-                self.folder.clone(),
-            ),
+        let folder = match shown {
+            Some(view) => view.read(cx).cwd.clone(),
+            None => self.folder.clone(),
         };
-        let account_a11y = format!(
-            "Account: {}",
-            badge.label().map_or("No account", |l| l.as_ref())
-        );
+        let folder_dir = folder.clone();
         let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
         let theme = cx.theme();
-        // The chip cuts a long account name, so the tooltip carries it whole.
-        let account = Button::new("status-account")
-            .ghost()
-            .xsmall()
-            .tooltip(format!("{account_a11y}. Accounts and folder bindings"))
-            .accessibility_label(account_a11y)
-            .accessibility_description("Opens accounts and folder bindings")
-            .accessibility_id("status-account")
-            .child(badge.chip())
-            .on_click(|_, window, cx| {
-                let accounts = super::OpenSettingsSection {
-                    section: crate::settings::Section::Accounts,
-                };
-                crate::workspace::dispatch(Box::new(accounts), window, cx)
-            });
         let remote = self.is_remote();
         let devices_shown = self.devices_shown(cx);
+        let terminal_shown = self
+            .dock
+            .read(cx)
+            .is_dock_open(crate::ui::dock::DockPlacement::Bottom);
         // Debug mode on: a chip that shows or hides the overlay (docs/debugging.md).
         let debug = skyelab_core::debug::enabled().then(|| {
             Button::new("status-debug")
@@ -62,6 +43,72 @@ impl Workspace {
                     crate::workspace::dispatch(Box::new(super::ToggleDebugOverlay), window, cx)
                 })
         });
+        let toggle = |id: &'static str,
+                      icon: ui::SkyeIcon,
+                      label: &'static str,
+                      on: bool,
+                      tip: &'static str,
+                      action: Box<dyn gpui::Action>| {
+            Button::new(id)
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .label(label)
+                .toggled(on)
+                .selected(on)
+                .accessibility_label(label)
+                .tooltip_with_action(tip, action.as_ref(), Some(super::CONTEXT))
+                .on_click(move |_, window, cx| {
+                    crate::workspace::dispatch(action.boxed_clone(), window, cx)
+                })
+        };
+        let terminal = toggle(
+            "status-terminal",
+            ui::SkyeIcon::SquareTerminal,
+            "Terminal",
+            terminal_shown,
+            "Toggle terminal",
+            Box::new(super::ToggleBottomPanel),
+        );
+        let devices = toggle(
+            "status-devices",
+            ui::SkyeIcon::Smartphone,
+            "Devices",
+            devices_shown,
+            "iOS Simulators and Android emulators",
+            Box::new(OpenDevices),
+        );
+        let folder_name = std::path::Path::new(folder.as_str())
+            .file_name()
+            .map_or_else(|| folder.to_string(), |n| n.to_string_lossy().into_owned());
+        let readable = super::panels::sidebar_meta::meta_width(
+            &ui::shown_text::readable_prefix(&folder_name),
+            window,
+        );
+        let path_item = Button::new("status-path")
+            .ghost()
+            .xsmall()
+            .flex_shrink(1.)
+            .icon(ui::SkyeIcon::Folder)
+            .accessibility_label(format!("Folder: {folder}"))
+            .accessibility_description("Opens the folder in your editor")
+            .tooltip(format!("{folder}. Open in editor"))
+            .child(
+                super::shown_text::label("status-path-text", folder_name)
+                    .min_w(readable)
+                    .text_ellipsis(),
+            )
+            // The folder it draws, which can differ from the one `OpenInEditor` picks (no project, a Compare page).
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_dir_in_editor(folder_dir.clone(), None, window, cx)
+            }));
+        let divider = || {
+            div()
+                .flex_shrink_0()
+                .w(gpui::px(1.))
+                .h(gpui::px(12.))
+                .bg(theme.border)
+        };
         div()
             .id("status-bar")
             .debug_selector(|| "status-bar".into())
@@ -73,41 +120,16 @@ impl Workspace {
             .flex_shrink_0()
             .child(
                 ui::StatusBar::new()
-                    // The path and a store error give way before the account (#69), keeping a few words; a remote
-                    // window's left side holds no path, so it reserves nothing there.
                     .when(!remote || self.store_error.is_some(), |bar| {
                         bar.left_floor(gpui::px(120.))
                     })
                     .left(
                         h_flex()
                             .min_w_0()
-                            .gap_3()
+                            .gap_1()
                             .text_size(ui::META)
                             .children(self.render_env_badge(cx))
-                            .when(!remote, |el| {
-                                el.child(
-                                    div()
-                                        .id("status-path")
-                                        .role(gpui::accesskit::Role::Label)
-                                        .aria_label(folder.clone())
-                                        .min_w_0()
-                                        .overflow_hidden()
-                                        .text_color(theme.muted_foreground)
-                                        .tooltip({
-                                            let folder = folder.clone();
-                                            move |window, cx| {
-                                                ui::Tooltip::new(folder.clone()).build(window, cx)
-                                            }
-                                        })
-                                        // Cut from the start: the folder's own name is at the end (#227).
-                                        .child(
-                                            super::shown_text::label("status-path-text", folder)
-                                                .min_w_0()
-                                                .text_ellipsis_start(),
-                                        )
-                                        .test_support(),
-                                )
-                            })
+                            .when(!remote, |el| el.child(path_item))
                             .children(self.store_error.clone().map(|e| {
                                 let msg = format!("Store error: {e}");
                                 div()
@@ -132,31 +154,15 @@ impl Workspace {
                                     .test_support()
                             })),
                     )
-                    .right(h_flex().children(debug))
                     .right(
-                        Button::new("status-devices")
-                            .ghost()
-                            .xsmall()
-                            .label("Devices")
-                            .toggled(devices_shown)
-                            .selected(devices_shown)
-                            .tooltip_with_action(
-                                "iOS Simulators and Android emulators",
-                                &OpenDevices,
-                                Some(super::CONTEXT),
-                            )
-                            .on_click(|_, window, cx| {
-                                crate::workspace::dispatch(Box::new(OpenDevices), window, cx)
-                            }),
-                    )
-                    .right(
-                        // Shrinks so a long Remote status cuts itself (#163); the account inside never does.
                         h_flex()
                             .min_w_0()
-                            .gap_2()
-                            .children(self.render_remote_status(cx))
-                            // The account never gives way (#69): the path on the left truncates first.
-                            .when(!remote, |el| el.child(div().flex_shrink_0().child(account))),
+                            .gap_1()
+                            .children(debug)
+                            .child(terminal)
+                            .child(devices)
+                            .child(divider())
+                            .children(self.render_remote_status(cx)),
                     ),
             )
             .children(self.settings_open.then(|| self.rail_scrim(cx)))

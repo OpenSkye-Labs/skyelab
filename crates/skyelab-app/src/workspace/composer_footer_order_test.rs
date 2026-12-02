@@ -8,7 +8,6 @@ fn widths() -> Widths {
     Widths {
         account: px(100.),
         account_min: px(60.),
-        dot: px(6.),
         end_min: px(120.),
         end_max: px(180.),
         // A long machine name: wider than the checkout's label, as on the reporter's machine.
@@ -18,7 +17,7 @@ fn widths() -> Widths {
 }
 
 fn count(l: Labels) -> u8 {
-    u8::from(l.account) + u8::from(l.machine) + u8::from(l.checkout)
+    u8::from(l.machine) + u8::from(l.checkout)
 }
 
 #[test]

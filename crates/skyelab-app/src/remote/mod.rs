@@ -101,6 +101,16 @@ impl Status {
         }
     }
 
+    /// The status bar's word for it; `label` has the details.
+    pub fn short_label(&self) -> &'static str {
+        match self {
+            Status::Off => "Not sharing",
+            Status::Starting => "Starting…",
+            Status::Sharing { .. } => "Sharing",
+            Status::Failed(_) => "Sharing failed",
+        }
+    }
+
     pub fn color(&self, theme: &Theme) -> Hsla {
         match self {
             Status::Sharing { .. } => theme.success,

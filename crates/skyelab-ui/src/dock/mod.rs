@@ -47,7 +47,7 @@ pub use area::{DockArea, DockEvent, DockLayout};
 pub use group::{DockAreaRenderer, TabGroupContext, TabGroupRenderer};
 pub use handle::HANDLE_DEPTH;
 pub use overlay::OVERLAY_CONTEXT;
-pub use resize::{CLOSED_BOTTOM_STRIP, DockContext, PANEL_MIN_SIZE};
+pub use resize::{DockContext, PANEL_MIN_SIZE};
 pub use skin::Skin;
 
 use super::PopupMenu;

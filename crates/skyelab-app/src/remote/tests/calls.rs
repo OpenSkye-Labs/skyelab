@@ -21,6 +21,17 @@ pub(super) fn sharing_workspace(
     claude_bin: PathBuf,
     cx: &mut TestAppContext,
 ) -> (Fixture, &mut VisualTestContext) {
+    sharing_workspace_named(bound, claude_bin, "Acme Team", "demo", cx)
+}
+
+/// [`sharing_workspace`] with the account's label and the project folder's name given (long-name fit tests).
+pub(super) fn sharing_workspace_named<'a>(
+    bound: bool,
+    claude_bin: PathBuf,
+    label: &str,
+    project: &str,
+    cx: &'a mut TestAppContext,
+) -> (Fixture, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
         crate::settings::init(cx);
@@ -29,14 +40,14 @@ pub(super) fn sharing_workspace(
     });
     let dir = tempfile::tempdir().expect("tempdir");
     let root = std::fs::canonicalize(dir.path()).expect("canonicalize");
-    let project_dir = root.join("demo");
+    let project_dir = root.join(project);
     std::fs::create_dir_all(&project_dir).expect("project dir");
     let account_dir = root.join(".claude-acme");
     let mut config = AccountsConfig::default();
     config
         .add_account(Account {
             id: "acme".into(),
-            label: "Acme Team".into(),
+            label: label.into(),
             config_dir: account_dir.clone(),
             provider: Default::default(),
             gh_config_dir: None,

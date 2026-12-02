@@ -39,7 +39,7 @@ fn settings_and_dialogs_hide_what_they_cover(cx: &mut TestAppContext) {
     cx.dispatch_action(OpenSettings);
     let with_settings = nodes(cx);
     assert!(hidden(&with_settings, "Toggle sidebar"), "BEHIND_SETTINGS: the workspace");
-    assert!(hidden(&with_settings, "Account: No account"), "BEHIND_SETTINGS: the status bar");
+    assert!(hidden(&with_settings, "Terminal"), "BEHIND_SETTINGS: the status bar's Terminal");
     assert!(!hidden(&with_settings, "Home"), "RAIL: beside Settings, not under it");
     assert!(!hidden(&with_settings, "Search settings"), "SETTINGS_REACHABLE");
 

@@ -1,7 +1,7 @@
-//! Which of the footer's chips keep their label. A label cut to "All…", "Lo…" or "● …" says nothing (#175, #184), so
-//! a chip that can't show its whole label (a long machine name: up to the chip's cap) shows only its icon, and the
-//! account shows its dot alone where its name can't keep `MIN_SHOWN` letters, with the full text in the tooltip and
-//! the accessible name. Room goes out in the footer's order (#178): the account,
+//! Which of the footer's chips keep their label. A label cut to "All…" or "Lo…" says nothing (#175, #184), so a chip
+//! that can't show its whole label (a long machine name: up to the chip's cap) shows only its icon. The account is
+//! the only place a window shows it (#69), so it always keeps at least `MIN_SHOWN` letters of its name, whatever the
+//! width. Room goes out in the footer's order (#178): the account,
 //! then the git state, then the machine, then the checkout. The chips' widths are measured in render; the row's comes
 //! from the last frame, so the view redraws only when the choice changes (docs/gpui/fitting.md).
 
@@ -15,7 +15,6 @@ pub(in crate::workspace) const CHECKOUT_FLOOR: Pixels = px(48.);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::workspace) struct Labels {
-    pub account: bool,
     pub machine: bool,
     pub checkout: bool,
 }
@@ -24,9 +23,8 @@ pub(in crate::workspace) struct Labels {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(in crate::workspace) struct Widths {
     pub account: Pixels,
-    /// The account's readable form (its name's first letters) and its dot alone.
+    /// The account's readable form: its name's first letters.
     pub account_min: Pixels,
-    pub dot: Pixels,
     pub end_min: Pixels,
     pub end_max: Pixels,
     pub machine: Option<(Pixels, Pixels)>,
@@ -43,7 +41,6 @@ pub(in crate::workspace) struct FooterRoom {
 fn choose(row: Pixels, w: Widths) -> Labels {
     if row <= Pixels::ZERO {
         return Labels {
-            account: true,
             machine: true,
             checkout: true,
         };
@@ -54,14 +51,9 @@ fn choose(row: Pixels, w: Widths) -> Labels {
         (4., 1.)
     };
     let mut room = row - PAD - GAP * (items - 1.) - px(dividers);
-    // The account keeps a readable name if everything else at its narrowest leaves room for it; else its dot.
+    // The account takes its room first: everything else at its narrowest, then at least its readable name.
     let others = w.end_min + w.machine.map_or(Pixels::ZERO, |(_, icon)| icon) + w.checkout.1;
-    let account = room - others >= w.account_min;
-    room -= if account {
-        w.account.min(room - others)
-    } else {
-        w.dot
-    };
+    room -= w.account.min(room - others).max(w.account_min);
     room -= w.end_max.min(room).max(w.end_min);
     // The checkout gives way first, then the machine (#211: the old floor let the two swap as the row narrowed).
     let machine = w
@@ -71,7 +63,6 @@ fn choose(row: Pixels, w: Widths) -> Labels {
         room -= if machine { whole } else { icon };
     }
     Labels {
-        account,
         machine,
         checkout: (machine || w.machine.is_none()) && room >= w.checkout.0,
     }
@@ -109,7 +100,6 @@ mod tests {
         Widths {
             account: px(100.),
             account_min: px(60.),
-            dot: px(6.),
             end_min: px(120.),
             end_max: px(180.),
             machine: Some((px(150.), px(42.))),
@@ -118,19 +108,19 @@ mod tests {
     }
 
     #[test]
-    fn the_account_keeps_a_readable_name_or_shows_its_dot() {
-        // Chrome 58, end 120, machine icon 42, checkout icon 30: 250 before the account.
-        let readable = choose(px(250. + 60.), widths());
-        assert!(readable.account, "room for six letters: the name stays");
-        let dot = choose(px(250. + 59.), widths());
-        assert!(
-            !dot.account,
-            "less than six letters' room: the dot alone, never a stub (#184)"
-        );
-        assert!(
-            !dot.machine && !dot.checkout,
+    fn the_machine_and_checkout_give_way_before_the_account() {
+        // Chrome 58, end 120, machine icon 42, checkout icon 30: 250 before the account; its readable form is 60.
+        let tight = choose(px(250. + 59.), widths());
+        assert_eq!(
+            tight,
+            Labels {
+                machine: false,
+                checkout: false
+            },
             "the chips went to their icons first"
         );
+        let tiny = choose(px(200.), widths());
+        assert!(!tiny.machine && !tiny.checkout, "{tiny:?}");
     }
 
     #[test]
@@ -140,7 +130,6 @@ mod tests {
         assert_eq!(
             wide,
             Labels {
-                account: true,
                 machine: true,
                 checkout: true
             }
@@ -149,7 +138,6 @@ mod tests {
         assert_eq!(
             mid,
             Labels {
-                account: true,
                 machine: true,
                 checkout: false
             }
@@ -158,7 +146,6 @@ mod tests {
         assert_eq!(
             narrow,
             Labels {
-                account: true,
                 machine: false,
                 checkout: false
             },
@@ -168,7 +155,6 @@ mod tests {
         assert_eq!(
             tight,
             Labels {
-                account: true,
                 machine: false,
                 checkout: false
             }

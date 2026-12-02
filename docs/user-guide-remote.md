@@ -27,13 +27,14 @@ own accounts.
 ### Turn sharing on
 
 Click **Not sharing** in the status bar to open Settings at **Sharing**, then turn on **Share this machine on my tailnet**.
-The status bar then reads `Sharing on <machine>.example.ts.net:7287` with the certificate's expiry date, or tells
-you why it couldn't start (Tailscale not installed, not running, logged out, or no certificate).
+The status bar then reads **● Sharing**, or **Sharing failed** when it couldn't start (Tailscale not installed, not
+running, logged out, or no certificate). Hover it for the details: the machine's address and port and the
+certificate's expiry date, or why it failed. The bar keeps the address out of sight on a shared screen.
 
 Only your own devices can connect: same Tailscale user, not tagged, and not this machine. Each one must also be
 allowed here once:
 
-- The first time a device connects, the status bar reads **<device> (<you>) wants to connect**, and Settings → Sharing & access
+- The first time a device connects, the status bar reads **Device waiting** (hover for **<device> (<you>) wants to connect**), and Settings → Sharing & access
   lists it under **Waiting for approval** with a code of four groups of four characters. The device shows the same code. Click
   **Allow** only if the codes match; any program on one of your devices can ask, and a different code means it isn't
   the app you just opened. **Deny** turns it down until sharing restarts here.

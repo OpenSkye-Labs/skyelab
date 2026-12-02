@@ -397,6 +397,7 @@ fn free_port_below_ephemeral() -> u16 {
 #[cfg(unix)] // the fake agent is a shell script
 mod acks;
 mod approval;
+mod bottom_bar;
 mod calls;
 #[cfg(unix)] // the fake agent is a shell script
 mod permissions;

@@ -1,9 +1,7 @@
-//! Our dock look: each dock's resize handle and the closed bottom dock's strip. Tab groups are drawn by `tabs.rs`.
+//! Our dock look: each dock's resize handle; a closed dock takes no room. Tab groups are drawn by `tabs.rs`.
 
 use super::handle::Edge;
-use super::{
-    CLOSED_BOTTOM_STRIP, DockArea, DockAreaRenderer, DockContext, DockPlacement, TabGroupRenderer,
-};
+use super::{DockArea, DockAreaRenderer, DockContext, DockPlacement, TabGroupRenderer};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Empty, IntoElement, MouseButton, MouseMoveEvent,
     MouseUpEvent, ParentElement as _, Pixels, Render, StatefulInteractiveElement as _, Styled as _,
@@ -36,11 +34,8 @@ impl Render for ResizeDock {
 }
 
 impl DockAreaRenderer for Skin {
-    fn closed_dock_extent(&self, placement: DockPlacement) -> Pixels {
-        match placement {
-            DockPlacement::Bottom => CLOSED_BOTTOM_STRIP,
-            _ => px(0.),
-        }
+    fn closed_dock_extent(&self, _: DockPlacement) -> Pixels {
+        px(0.)
     }
 
     fn render_dock(

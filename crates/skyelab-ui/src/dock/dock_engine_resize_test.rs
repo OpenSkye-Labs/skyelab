@@ -99,13 +99,13 @@ fn side_docks_resize_within_the_area(cx: &mut TestAppContext) {
 fn the_bottom_dock_follows_the_pointer_and_snaps(cx: &mut TestAppContext) {
     let mut rig = three_docks(cx);
     assert_eq!(center_bottom(&mut rig), px(500.));
-    // One move to 10 px over the area's bottom, then the release: closed to the strip, its size kept.
+    // One move to 10 px over the area's bottom, then the release: closed, nothing left drawn, its size kept.
     drag(&mut rig, at(400., 501.), at(400., 690.));
     assert!(!open(&mut rig, BOTTOM));
     assert_eq!(
         center_bottom(&mut rig),
-        px(700. - 29.),
-        "the 29 px strip stays"
+        px(700.),
+        "a closed dock keeps no strip"
     );
     assert!(!rig.drawn("content-B"));
     assert_eq!(rig.toggle(BOTTOM), ["B active true"]);
@@ -115,18 +115,12 @@ fn the_bottom_dock_follows_the_pointer_and_snaps(cx: &mut TestAppContext) {
         "it reopens at its last size"
     );
 
-    // Under the minimum it follows the pointer; past the strip its panel is told it is hidden, mid-drag.
+    // Under the minimum it follows the pointer.
     press(&mut rig, at(400., 501.));
     move_to(&mut rig, at(403., 504.));
     assert_eq!(move_to(&mut rig, at(400., 640.)), [""; 0]);
     assert_eq!(center_bottom(&mut rig), px(640.), "60 px, drawn live");
-    assert_eq!(move_to(&mut rig, at(400., 680.)), ["B active false"]);
-    assert_eq!(center_bottom(&mut rig), px(671.), "never under the strip");
-    assert_eq!(
-        move_to(&mut rig, at(400., 630.)),
-        ["B active true"],
-        "and back"
-    );
+    assert_eq!(move_to(&mut rig, at(400., 630.)), [""; 0]);
     release(&mut rig, at(400., 630.));
     assert!(open(&mut rig, BOTTOM));
     assert_eq!(
@@ -136,12 +130,18 @@ fn the_bottom_dock_follows_the_pointer_and_snaps(cx: &mut TestAppContext) {
     );
     assert_eq!(center_bottom(&mut rig), px(600.));
 
-    // Nearer the strip than the minimum (60 < 64.5) it closes.
-    drag(&mut rig, at(400., 601.), at(400., 640.));
+    // Nearer the edge than the minimum (40 < 50) it closes; at the edge its panel is told it is hidden, mid-drag.
+    drag(&mut rig, at(400., 601.), at(400., 660.));
     assert!(!open(&mut rig, BOTTOM));
-    // The closed strip's edge drags it open again.
-    drag(&mut rig, at(400., 672.), at(400., 450.));
-    assert!(open(&mut rig, BOTTOM));
+    assert_eq!(rig.toggle(BOTTOM), ["B active true"]);
+    press(&mut rig, at(400., 601.));
+    move_to(&mut rig, at(403., 604.));
+    assert_eq!(move_to(&mut rig, at(400., 700.)), ["B active false"]);
+    release(&mut rig, at(400., 700.));
+    assert!(!open(&mut rig, BOTTOM));
+    assert_eq!(center_bottom(&mut rig), px(700.));
+    assert_eq!(rig.toggle(BOTTOM), ["B active true"]);
+    drag(&mut rig, at(400., 601.), at(400., 450.));
     assert_eq!(size(&mut rig, BOTTOM), px(250.));
     drag(&mut rig, at(400., 451.), at(400., 0.));
     assert_eq!(size(&mut rig, BOTTOM), px(600.), "100 px of center stay");
