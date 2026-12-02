@@ -25,6 +25,13 @@ All notable changes to SkyeLab are listed here. The format follows
   Dock, not the window (#197).
 - Shift+Tab from the message box reaches the conversation while a reply streams in (#190).
 - Show menu on a message taller than the conversation opens its menu (#194).
+- The sidebar's threads can be reached from the keyboard: the list is one Tab stop, ↓/↑ move, Return opens and
+  Shift+F10 or the menu key opens a thread's menu (#208).
+- Tab and Shift+Tab reach every turn's controls, "Worked for" included, even scrolled out of view (#209).
+- Answering a permission request from the keyboard puts the keyboard back in the message box, or on the next request
+  waiting (#210); closing Settings over the floating tools panel leaves the keyboard in it (#185).
+- The empty tools panel's Tab stop is named for screen readers (#206).
+- A focused button keeps its focus when its list scrolls it out of view (#194).
 
 ## [0.1.7]
 
