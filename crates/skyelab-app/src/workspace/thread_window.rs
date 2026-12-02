@@ -79,6 +79,7 @@ pub(super) fn prompt_subscription(
             }
             TextInputEvent::Change => {
                 this.card_follows = false; // typing keeps the focus where it is
+                this.composer.attach_error = None; // an edit moves on from a refused attach (#237)
                 follow_send_shortcut(prompt, cx);
                 this.prompt_changed(cx);
                 this.restore_draft(window, cx);
