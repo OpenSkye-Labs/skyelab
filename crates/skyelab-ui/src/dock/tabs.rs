@@ -23,12 +23,11 @@ pub(super) const TAB_PAD_X: Pixels = px(12.);
 /// #104, #188): past that the strip scrolls (#179). A title narrower than this keeps its whole width.
 pub(super) const TAB_TITLE_FLOOR: Pixels = px(80.);
 /// The toolbar's ghost button at the old kit's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
-/// so the tab bar keeps its look: smaller than our smallest `Size`, and not a tab stop.
+/// so the tab bar keeps its look: smaller than our smallest `Size`. A tab stop, so the keys reach the menu (#227).
 fn tool_button(id: &'static str, icon: SkyeIcon, cx: &App) -> Button {
     Button::new(id)
         .ghost()
         .xsmall()
-        .tab_stop(false)
         .size(rems(1.25))
         .px_0()
         .rounded(cx.theme().radius)

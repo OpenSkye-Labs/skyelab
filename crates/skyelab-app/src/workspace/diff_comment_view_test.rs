@@ -140,3 +140,63 @@ fn gutter_drag_comments_follow_reloads_and_send_as_one_chip(cx: &mut gpui::TestA
         );
     });
 }
+
+/// The gutter buttons' accessible names, as drawn.
+fn gutter_names(cx: &mut VisualTestContext) -> Vec<String> {
+    cx.run_until_parked();
+    cx.update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .filter(|l| l.starts_with("Comment on"))
+        .collect()
+}
+
+/// #227: a gutter button is named by the line number the gutter shows, never by its row in the list.
+#[gpui::test]
+fn gutter_buttons_are_named_by_the_line_numbers_shown(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = open_thread(&f, cx);
+    let dir = f.project.clone();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        ChangesView::new(dir, None, "app".into(), Some(&thread), window, cx)
+    });
+    cx.run_until_parked();
+    view.update(cx, |v, cx| {
+        v.set_loaded(diff(9));
+        cx.notify();
+    });
+    let unified = gutter_names(cx);
+    for want in [
+        "Comment on line 19",
+        "Comment on old line 11",
+        "Comment on line 20",
+        "Comment on line 21",
+    ] {
+        assert!(
+            unified.iter().any(|n| n == want),
+            "unified: {want:?} in {unified:?}"
+        );
+    }
+    assert!(
+        !unified.iter().any(|n| n.contains("row")),
+        "unified names a row: {unified:?}"
+    );
+
+    view.update(cx, |v, cx| v.set_prefs(|p| p.split = true, cx));
+    let split = gutter_names(cx);
+    for want in [
+        "Comment on old line 10",
+        "Comment on line 19",
+        "Comment on old line 11",
+        "Comment on line 20",
+    ] {
+        assert!(
+            split.iter().any(|n| n == want),
+            "split: {want:?} in {split:?}"
+        );
+    }
+    let mut unique = split.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), split.len(), "split names repeat: {split:?}");
+}

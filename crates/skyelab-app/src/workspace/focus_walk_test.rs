@@ -120,6 +120,9 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();
     }
+    // At rest: mid-slide the header's menu button is past the window's edge (#227).
+    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
+    cx.run_until_parked();
     walk(cx, "Open a surface sheet", "tab", &mut found, &mut used);
     walk(cx, "Open a surface sheet", "shift-tab", &mut found, &mut used);
 
@@ -232,12 +235,45 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
     super::side_chat::follow_test::with_side_chat(&ws, &thread, cx);
     let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    let (mut found, mut used) = (Vec::new(), Vec::new());
+    // #227: the panel's header buttons are stops beside the page as in the sheet, so its menu (Split, Close) and
+    // Maximize aren't mouse-only.
+    let inline = walk(cx, "side chat beside the page", "tab", &mut found, &mut used);
+    if !inline.iter().any(|n| n.contains("More actions: Side chat")) {
+        found.push(format!("beside the page, Tab never reached the panel's menu: {inline:?}"));
+    }
+    side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(800.)));
     ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    // The sheet slides in from past the window's edge: walk it at rest.
+    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
     cx.run_until_parked();
     assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
-    let (mut found, mut used) = (Vec::new(), Vec::new());
-    walk(cx, "side chat sheet", "tab", &mut found, &mut used);
+    let sheet = walk(cx, "side chat sheet", "tab", &mut found, &mut used);
+    if !sheet.iter().any(|n| n.contains("More actions: Side chat")) {
+        found.push(format!("in the sheet, Tab never reached the panel's menu: {sheet:?}"));
+    }
+    // On the menu button, Enter opens the menu (Maximize, Split); Esc then closes it.
+    for _ in 0..sheet.len() {
+        if stop(cx).is_some_and(|s| s.name.contains("More actions")) {
+            break;
+        }
+        cx.simulate_keystrokes("tab");
+        cx.run_until_parked();
+    }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let items: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .filter(|s| s.role() == Some(gpui::accesskit::Role::MenuItem))
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    if !items.iter().any(|n| n == "Maximize Panel") {
+        found.push(format!("Enter on the panel's menu button opened no menu: {items:?}"));
+    }
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
