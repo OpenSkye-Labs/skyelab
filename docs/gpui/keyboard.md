@@ -167,7 +167,7 @@ the cycle: F6 to it focused the thread's bare root, and assistive tech reported 
    Tab is the root's. `land_focus` checks its target two frames later (next-frame callbacks run before their draw),
    and leaves a focus that moved on. `focus_rehome_test.rs` is the ratchet.
 5. **No key reaches anything under a modal (#230).** A layer that covers the page is a `modal_trap` (the tools sheet,
-   Settings, the dock tab's menu) or a dialog. The kit's guard (`ui::modal_guard`, installed by `WindowRoot` in every
+   Settings, the dock tab's and machine menus; the sheet only while open, not sliding out) or a dialog. The kit's guard (`ui::modal_guard`, installed by `WindowRoot` in every
    window) runs before any binding: a key pressed while the focus sits outside the open layer moves the focus in (its
    `on_land`, else its first stop) and is swallowed; navigation and Esc replay. A menu opened from a modal but drawn
    elsewhere is a `modal_trap` of its own, or the guard takes its keys. The guard is the backstop, not the fix: a
