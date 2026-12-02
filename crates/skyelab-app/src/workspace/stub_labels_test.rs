@@ -89,6 +89,15 @@ fn no_stubs(account: &str, model: Option<&str>, cx: &mut gpui::TestAppContext) {
             });
             cx.run_until_parked();
             found.extend(stubs(cx).into_iter().map(|s| format!("{w} pt, side chat: {s}")));
+            // #227: the status bar's path is cut from its start, so the folder's own name stays.
+            let paths = shown_text::shown("status-path-text");
+            assert!(!paths.is_empty(), "precondition: the status bar draws its path at {w} pt");
+            for (text, _) in paths {
+                assert!(
+                    text.ends_with("/orbit-planner") && (!text.contains('…') || text.starts_with('…')),
+                    "the status bar's path at {w} pt drew {text:?}: it must end with the folder's name, any cut at its start"
+                );
+            }
             let names = shown_text::shown("model-name").len();
             assert!(
                 model.is_none() || w > 900. || names < 2,

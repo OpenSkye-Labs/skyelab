@@ -148,7 +148,7 @@ impl DockArea {
             .into_any_element()
     }
 
-    fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_overlay() {
             self.toggle_dock(DockPlacement::Right, window, cx);
         }

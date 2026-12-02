@@ -7,8 +7,9 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, TextField, TextInput, TextInputEvent, h_flex, v_flex};
-use crate::workspace::diff_comments::{DiffComment, DiffComments};
+use crate::workspace::diff_comments::{DiffComment, DiffComments, gutter_name};
 use crate::workspace::thread::composer::composer_context::ChipKind;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, MouseButton, MouseMoveEvent, Subscription,
@@ -260,6 +261,7 @@ impl ChangesView {
     ) -> AnyElement {
         let hover = cx.theme().primary.opacity(0.14);
         let id = if left { "diff-gutter-l" } else { "diff-gutter" };
+        let name = gutter_name(self.changes.as_ref(), row, left);
         div()
             .id((id, row))
             .debug_selector(move || format!("{id}-{row}"))
@@ -271,11 +273,7 @@ impl ChangesView {
             .when(self.commentable(), |d| {
                 let view = cx.entity().downgrade();
                 d.role(gpui::accesskit::Role::Button)
-                    .aria_label(format!(
-                        "Comment on {} row {}",
-                        if left { "old" } else { "new" },
-                        row + 1
-                    ))
+                    .aria_label(name)
                     // A press with no drag: the same draft a click without moving opens.
                     .on_a11y_action(gpui::accesskit::Action::Click, move |_, window, cx| {
                         let _ = view.update(cx, |this, cx| {
@@ -293,6 +291,7 @@ impl ChangesView {
                         }),
                     )
             })
+            .test_support()
             .into_any_element()
     }
 

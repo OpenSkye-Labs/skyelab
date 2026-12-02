@@ -160,3 +160,9 @@ snapshot. A keyboard click fires on key-up, and `simulate_keystrokes` sends only
 button with `focus_rig::press`. The rig installs no window-bounds observer: after `simulate_resize`, call
 `focus_rig::resize`, which refits the right dock as the app does. A one-panel dock group draws no tab strip, so its
 keys rest on the panel's root (rule 1).
+
+A control reachable only by mouse is a keyboard gap even when a menu item or binding duplicates part of it: the dock
+header's Maximize and "…" buttons were `tab_stop(false)`, so the panel's menu (Split, Restore) had no keyboard path
+(#227). Header buttons are stops, and a sheet's menu offers the sheet's own close ("Close tools panel"): its
+backdrop is outside the focus trap, so without the item Esc was the only keyboard close. A test that walks a sheet advances the clock past `motion::SHEET` first: mid-slide
+the sheet sits `SHEET_SLIDE` px past the window's edge, and its rightmost stop reads as outside the window.
