@@ -220,3 +220,31 @@ fn hiding_a_side_chat_with_the_focus_inside_lands_on_the_prompt(cx: &mut TestApp
     hidden_lands_on_the_prompt("side chat sheet after a reply", true, &thread, cx, &mut found);
     assert!(found.is_empty(), "focus after a hide:\n{}", found.join("\n"));
 }
+
+/// A dead focus lands on the prompt, but Return, Space and typed text aren't run again there: a Return meant for a
+/// control that went away must not send the draft. In a thread whose Return sends (the fake agent's).
+#[cfg(unix)] // the thread's agent is the fake shell script
+#[gpui::test]
+fn return_on_a_dead_focus_does_not_send_the_draft(cx: &mut TestAppContext) {
+    let f = super::worktree_thread_test::fixture();
+    let (_ws, view, cx) = super::worktree_thread_test::open_thread_with(&f, true, cx);
+    cx.update(|window, _| window.activate_window());
+    view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("keep this draft");
+    cx.run_until_parked();
+    let draft = |cx: &mut VisualTestContext| view.read_with(cx, |v, cx| v.prompt.read(cx).value().to_string());
+    assert_eq!(draft(cx), "keep this draft", "precondition: the draft is typed");
+    for key in ["enter", "space", "x"] {
+        let _ghost = kill_focus(cx);
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        assert!(prompt_focused(&view, cx), "{key}: the focus landed on the prompt");
+        assert_eq!(draft(cx), "keep this draft", "{key}: the draft is unsent and untouched");
+        assert!(view.read_with(cx, |v, _| v.thread.is_none()), "{key}: nothing was sent");
+    }
+    // Control: on a live focus the same Return sends, so the check above can fail.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(draft(cx), "", "control: a Return on the prompt sends the draft");
+}

@@ -67,8 +67,9 @@ impl Workspace {
     }
 
     /// Before a key dispatches: a focus that isn't drawn would send it from the window's root, where no workspace
-    /// binding (⌘K, F6, ⌘B) matches. Land the focus and run the key again from there. Tab and Shift-Tab are the
-    /// window root's: they start the walk at the top.
+    /// binding (⌘K, F6, ⌘B) matches. Land the focus and run a navigation key or a ⌘/⌃/⌥ chord again from there;
+    /// Return, Space and typed text only land it, so a key meant for a control that went away can't send or edit
+    /// the prompt's draft. Tab and Shift-Tab are the window root's: they start the walk at the top.
     pub(in crate::workspace) fn revive_keys(
         &mut self,
         key: &gpui::Keystroke,
@@ -88,9 +89,29 @@ impl Workspace {
             return; // a dialog, or a window in the background: the key goes on as it was
         }
         cx.stop_propagation();
+        if !replays(key) {
+            return;
+        }
         let key = key.clone();
         window.defer(cx, move |window, cx| {
             window.dispatch_keystroke(key, cx);
         });
     }
+}
+
+/// Whether a key that met a dead focus runs again once the focus landed: navigation keys and ⌘/⌃/⌥ chords. Return,
+/// Space and typed text activate or edit what has the focus, which isn't what the user aimed them at (#225).
+fn replays(key: &gpui::Keystroke) -> bool {
+    let m = &key.modifiers;
+    m.platform
+        || m.control
+        || m.alt
+        || matches!(
+            key.key.as_str(),
+            "escape" | "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown"
+        )
+        || key
+            .key
+            .strip_prefix('f')
+            .is_some_and(|n| n.parse::<u8>().is_ok())
 }
