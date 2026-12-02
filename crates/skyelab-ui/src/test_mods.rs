@@ -3,6 +3,10 @@
 #[cfg(test)]
 mod button_test;
 #[cfg(test)]
+mod keyboard_ring_test;
+#[cfg(test)]
+mod tooltip_wrap_test;
+#[cfg(test)]
 mod contrast_test;
 #[cfg(test)]
 mod context_menu_test;
