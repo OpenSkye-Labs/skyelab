@@ -12,7 +12,9 @@ fn the_diff_lines_ring_spans_the_row(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    let gutter = cx.debug_bounds("diff-gutter-1").or_else(|| cx.debug_bounds("diff-gutter-0")).expect("a gutter");
+    let gutter = (0..64)
+        .find_map(|row| cx.debug_bounds(Box::leak(format!("diff-gutter-{row}").into_boxed_str())))
+        .expect("a gutter");
     let ring = cx.debug_bounds("focus-ring").expect("the focused line draws a ring");
     assert!(
         ring.size.width > gutter.size.width + px(100.),

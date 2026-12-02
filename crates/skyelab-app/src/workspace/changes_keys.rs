@@ -8,7 +8,7 @@
 use super::ChangesView;
 use crate::workspace::changes_model::{LineKind, Row};
 use crate::workspace::changes_tree::TreeRow;
-use gpui::{App, Context, FocusHandle, KeyBinding, Window, actions};
+use gpui::{App, Context, FocusHandle, IntoElement as _, KeyBinding, Styled as _, Window, actions};
 use std::ops::Range;
 use std::path::PathBuf;
 
@@ -126,6 +126,27 @@ impl ChangesView {
 
     /// Whether the gutter of unified row `row` on the `left` half (unified rows draw theirs as the right) carries the
     /// diff's stop: the cursor's row, on the half a split layout shows it (a removed line's on the left).
+    /// The focused diff line's ring, over its whole row: drawn last in the row, it takes no clicks.
+    pub(super) fn diff_ring(
+        &self,
+        shown: &[usize],
+        window: &Window,
+        cx: &App,
+    ) -> Option<gpui::AnyElement> {
+        let at = shown.iter().any(|&i| self.keys.diff_cursor == Some(i));
+        let focused = at && self.commentable() && self.keys.diff.is_focused(window);
+        let ring = crate::ui::ActiveTheme::theme(cx).ring;
+        focused.then(|| {
+            crate::ui::keyboard_ring::ring(
+                gpui::div().absolute().inset_0(),
+                true,
+                window,
+                move |r| r.border_1().border_color(ring),
+            )
+            .into_any_element()
+        })
+    }
+
     pub(super) fn gutter_has_stop(&self, row: usize, left: bool) -> bool {
         let removed = matches!(
             self.changes.as_ref().and_then(|c| c.rows.get(row)),
