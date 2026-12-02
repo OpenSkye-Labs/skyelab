@@ -111,7 +111,7 @@ pub(in crate::workspace) use composer_machine::machine_name;
 use crate::ui::SkyeIcon;
 #[cfg(test)]
 use crate::workspace::*;
-use crate::workspace::{lock, thread, thread_worktree};
+use crate::workspace::{lock, thread};
 pub(in crate::workspace) use composer_keys::bind_keys;
 pub(in crate::workspace) use composer_popover::{hint, popover};
 pub(in crate::workspace) use composer_state::{Composer, SteerPrompt, Submit, shown_prompt};

@@ -28,6 +28,7 @@ struct Toggle {
     disabled: bool,
     small: bool,
     decorative: bool,
+    focus: Option<gpui::FocusHandle>,
     on_click: Option<OnToggle>,
 }
 
@@ -42,6 +43,7 @@ impl Toggle {
             disabled: false,
             small: false,
             decorative: false,
+            focus: None,
             on_click: None,
         }
     }
@@ -121,7 +123,9 @@ impl Toggle {
             .when_some(self.on_click.filter(|_| interactive), |d, f| {
                 d.on_click(move |_: &ClickEvent, window, cx| f(&!checked, window, cx))
             });
-        crate::focus_scroll::track_button(id, button).into_any_element()
+        crate::focus_scroll::track_button(id, button)
+            .focus(self.focus)
+            .into_any_element()
     }
 }
 
@@ -155,6 +159,11 @@ macro_rules! toggle_builders {
             /// The compact size: smaller control, 12 px label.
             pub fn xsmall(mut self) -> Self {
                 self.0.small = true;
+                self
+            }
+            /// Takes the caller's focus handle, so the caller can move the keys onto it.
+            pub fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
+                self.0.focus = Some(focus.clone());
                 self
             }
             /// Gets the value the control flips to.

@@ -15,6 +15,8 @@ use gpui::{
 pub struct RemotePanel {
     remote: Entity<Remote>,
     focus: FocusHandle,
+    /// The on/off switch's: opening Sharing puts the keys there (#235).
+    pub(crate) switch: FocusHandle,
     _observe: Subscription,
 }
 
@@ -24,6 +26,7 @@ impl RemotePanel {
             _observe: cx.observe(&remote, |_, _, cx| cx.notify()),
             remote,
             focus: cx.focus_handle(),
+            switch: cx.focus_handle(),
         }
     }
 }
@@ -253,6 +256,7 @@ impl Render for RemotePanel {
                                 )
                                 .child(
                                     Switch::new("share-on-tailnet")
+                                        .track_focus(&self.switch)
                                         .checked(remote.enabled)
                                         .accessibility_label("Share this machine on my tailnet")
                                         .on_click(|_, window, cx| {

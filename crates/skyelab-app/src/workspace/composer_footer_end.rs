@@ -1,7 +1,6 @@
 //! The right end of the composer footer: the context meter, the changes button and the branch.
 
 use super::thread::ThreadView;
-use super::thread_worktree::OpenChanges;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -74,8 +73,8 @@ impl ThreadView {
                     .accessibility_label(format!("Open Changes ({shown})"))
                     .when_some(label, |b, l| b.label(l))
                     .tooltip("Open Changes")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_changes(&OpenChanges, window, cx)
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        cx.emit(super::thread::ThreadViewEvent::OpenChangesFocused)
                     }))
             }))
             .when(floor && !side && footer.branch.is_some(), |el| {
