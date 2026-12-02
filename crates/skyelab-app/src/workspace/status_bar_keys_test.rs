@@ -14,6 +14,7 @@ fn f6_stops_on_the_status_bar(cx: &mut TestAppContext) {
         let node = cx.update(|window, _| crate::ui::test_support::focused_node(window));
         let at = node.map(|n| (n.role(), n.label().unwrap_or_default().to_owned()));
         if at.as_ref().is_some_and(|(role, name)| *role == Some(gpui::accesskit::Role::Toolbar) && name == "Status bar") {
+            assert!(cx.debug_bounds("status-ring").is_some(), "NO_RING: F6 landed on the bar with no ring drawn");
             return;
         }
         seen.push(at);

@@ -125,9 +125,6 @@ impl Workspace {
             .relative()
             .w_full()
             .flex_shrink_0()
-            .when(ringed, |d| {
-                d.child(div().absolute().inset_0().border_2().border_color(ring))
-            })
             .child(
                 ui::StatusBar::new()
                     .when(!remote || self.store_error.is_some(), |bar| {
@@ -176,7 +173,17 @@ impl Workspace {
                     ),
             )
             .children(self.settings_open.then(|| self.rail_scrim(cx)))
-            .test_support()
+            // Last, so the bar's own fill doesn't paint over it.
+            .when(ringed, |d| {
+                d.child(
+                    div()
+                        .debug_selector(|| "status-ring".into())
+                        .absolute()
+                        .inset_0()
+                        .border_2()
+                        .border_color(ring),
+                )
+            })
     }
 
     /// Settings' backdrop over the status bar's part under the rail: the modal's own starts right of the rail, which
