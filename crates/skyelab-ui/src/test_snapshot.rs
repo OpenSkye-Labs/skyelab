@@ -152,6 +152,15 @@ pub fn snapshots(window: &Window) -> Vec<ElementSnapshot> {
     })
 }
 
+/// The innermost observed element holding the focus. `focused` is true on every observed ancestor of the focus too (a
+/// named region's root), so the first focused node found can be one of them.
+pub fn focused_node(window: &Window) -> Option<ElementSnapshot> {
+    snapshots(window)
+        .into_iter()
+        .filter(|s| s.focused == Some(true))
+        .max_by_key(|s| s.path.len())
+}
+
 /// The one drawn element below `scope` whose id is `id`. Panics when more than one matches.
 pub fn find(window: &Window, scope: &[ElementId], id: &ElementId) -> Option<ElementSnapshot> {
     let mut found: Vec<_> = snapshots(window)

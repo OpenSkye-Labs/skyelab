@@ -105,3 +105,32 @@ fn the_toggle_slides_the_sheet_out(cx: &mut gpui::TestAppContext) {
 fn the_backdrop_slides_the_sheet_out(cx: &mut gpui::TestAppContext) {
     close_slides_over_the_page(Close::Backdrop, cx);
 }
+
+/// #222: the window narrowed while the keys were in the inline side chat's prompt, so the sheet had no focus to hand
+/// back; Esc closed it onto the workspace root, which has no accessibility node (the OS reported the window).
+#[cfg(unix)] // the side chat's agent is the fake shell script
+#[gpui::test]
+fn esc_in_a_side_chat_narrowed_into_a_sheet_lands_on_the_composer(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (ws, thread, cx) = open_thread_with(&f, true, cx);
+    cx.update(|window, cx| {
+        window.activate_window();
+        cx.set_reduce_motion(false);
+    });
+    super::side_chat::follow_test::with_side_chat(&ws, &thread, cx);
+    let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
+    side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    settle(cx);
+    cx.simulate_resize(size(px(900.), px(800.)));
+    // The window's bounds observer refits on a real resize; the test platform's needs the call (as `focus_rig`).
+    ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
+    settle(cx);
+    assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
+    let in_side = side.update_in(cx, |t, window, cx| t.prompt.read(cx).focus_handle(cx).is_focused(window));
+    assert!(in_side, "precondition: the keys stay in the side chat's prompt");
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert!(!ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Right)), "Esc closed the sheet");
+    let in_composer = thread.update_in(cx, |t, window, cx| t.prompt.read(cx).focus_handle(cx).is_focused(window));
+    assert!(in_composer, "the focus didn't land on the thread's composer");
+}

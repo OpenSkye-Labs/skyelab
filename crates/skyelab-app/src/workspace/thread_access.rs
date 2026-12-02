@@ -52,12 +52,38 @@ impl ThreadView {
     /// Where the focus lands in this thread when the focused control went away (`Workspace::land_focus`): the
     /// docked ask's Deny when the focus was in this thread (`to_card`), so a stray Return can only refuse; else the
     /// prompt.
-    pub(in crate::workspace) fn land(&self, to_card: bool, window: &mut Window, cx: &mut App) {
+    pub(in crate::workspace) fn land(&mut self, to_card: bool, window: &mut Window, cx: &mut App) {
         if to_card && self.dock().is_some() && self.ask_focus.is_rendered(window) {
             self.ask_focus.focus(window, cx);
         } else {
             self.focus_prompt(window, cx);
+            self.card_follows = to_card
+                && self.prompt.read(cx).value().is_empty()
+                && self.composer.attachments.is_empty();
         }
+    }
+
+    /// A card arrived. If `land` left the focus on the empty composer waiting for it (`card_follows`) and the prompt
+    /// still has it, empty, the focus moves on to the approval's Deny, drawn with the dock this frame; never to an
+    /// Allow, and never into a question, which has no Deny (#219).
+    pub(in crate::workspace) fn card_arrived(&mut self, cx: &mut Context<Self>) {
+        let follows =
+            std::mem::take(&mut self.card_follows) && self.composer.attachments.is_empty();
+        if !follows
+            || self
+                .dock()
+                .is_none_or(|a| a.tool == skyelab_agent::QUESTION_TOOL)
+        {
+            return;
+        }
+        let (prompt, ask) = (self.prompt.clone(), self.ask_focus.clone());
+        // A window that no longer shows this thread fails the update and keeps its own focus.
+        let _ = self.window.update(cx, |_, window, cx| {
+            let p = prompt.read(cx);
+            if p.focus_handle(cx).is_focused(window) && p.value().is_empty() {
+                ask.focus(window, cx);
+            }
+        });
     }
 
     /// Puts `text` (an `@path ` mention) at the prompt's caret, after a space when the caret follows a word, and

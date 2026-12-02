@@ -115,8 +115,10 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 ## Focus model
 
 Four rules, one owner each. `workspace/focus_walk_test.rs` (the ratchet) walks Tab and Shift-Tab over the sidebar,
-a thread with four turns, the empty tools sheet and Settings closed with Esc, and F6 round the empty new-thread
-page; a new surface goes in there. An F6 area with nothing to land on (a conversation with no rows) is left out of
+a thread with four turns (also scrolled to its top with the Scroll to end pill showing), the empty tools sheet, a side
+chat narrowed into a sheet while its prompt has the keys, and Settings closed with Esc; and F6 round the empty
+new-thread page, a thread with turns and one with a side chat; a new surface goes in there. An F6 landing that isn't a
+kit stop must be the area's root as a named region with a role ("Sidebar", "Conversation", "Side chat", #218). An F6 area with nothing to land on (a conversation with no rows) is left out of
 the cycle: F6 to it focused the thread's bare root, and assistive tech reported the window (#214).
 
 1. **Every Tab stop is a named, visible kit control.** It reports itself through `focus_scroll::track_focused` (kit
@@ -126,7 +128,10 @@ the cycle: F6 to it focused the thread's bare root, and assistive tech reported 
    `ListState::splice_focusable`; GPUI then keeps a row holding the focus drawn after it scrolls out, so its control
    keeps the focus, its ring and its AX node. Every `reset`/`splice` of such a list goes through `FocusableRows`, or the
    handles drift off their rows. GPUI draws the kept row after the visible ones, so a Tab from it would follow paint
-   order: `list_walk` first scrolls it back in, then steps.
+   order: `list_walk` first scrolls it back in, then steps. At a list's end that slot is inside its bottom padding (the
+   timeline's room for the composer), so the kept row was painted there as a ghost reply (#221): rows go through
+   `FocusableRows::wrap`, which draws the kept row far below, clipped, and `note_kept` (a canvas ahead of the list) says
+   which one it is.
 3. **Tab walks a list as if every row were drawn (#209).** `ListWalk::walks_tab` registers a list. A step that starts
    in it and would leave it while undrawn rows remain that way scrolls the list (half a view down, one row up),
    puts the focus back and steps again after the frame, up to 8 times per press; a press made meanwhile waits its turn.
@@ -135,15 +140,23 @@ the cycle: F6 to it focused the thread's bare root, and assistive tech reported 
    the focused row out steps on from the entry stop, never from the kept row. The sidebar's thread list is one roving
    stop instead (`panels/sidebar_keys.rs`): Up/Down move, Return opens, the menu key and Shift-F10 open the row's menu.
    Tab back in lands on the row that last held the focus; the shown thread's row only before any did, or once that
-   row is gone.
+   row is gone. Shift-Tab from the composer of a thread scrolled up goes to the list's end first, so it starts at the
+   last row as it does at the end, not on the Scroll to end pill or the last row drawn; that climb back goes on past its
+   cap until it reaches the rows the reader was at (#220).
 4. **The focus never ends on nothing (#210, #185).** `Workspace::land_focus` (`focus_landing.rs`, on GPUI's
    `on_focus_lost`) puts it in the thread whose view holds `window.focus_lost_restore_target()`: its next waiting
    card's Deny (`ThreadView::land`; never an Allow, so a double Return or a card swapped in under the focus can't
    approve a command unread), else its prompt; else the floating tools panel's shown control; else the shown
    thread's prompt (a focus lost outside any thread never lands on a card). It does nothing while the window is inactive (`on_focus_lost` sees a background window
-   too; a fixture window is inactive until `activate_window()`) or a dialog is open.
+   too; a fixture window is inactive until `activate_window()`) or a dialog is open. Claude Code asks one call at a
+   time: the next card arrives after the answer's focus landed on the prompt, so `ThreadView::card_arrived` moves it
+   on to that card's Deny only while the prompt still has it, empty and untouched since (#219). A sheet that began to
+   float with the keys already in it has no focus to give back: its close lands on the thread's prompt (#222).
 
-Test notes: a keyboard click fires on key-up, and `simulate_keystrokes` sends only the key-down, so press a focused
+Test notes: a fake agent replays the real one's event order (`fake-replies.sh`'s `two` asks one call at a time as
+Claude Code does; `two-upfront` is the order it never sends). A snapshot's `focused` is true on every observed
+ancestor of the focus, so take the focused element with `test_support::focused_node`, never the first focused
+snapshot. A keyboard click fires on key-up, and `simulate_keystrokes` sends only the key-down, so press a focused
 button with `focus_rig::press`. The rig installs no window-bounds observer: after `simulate_resize`, call
 `focus_rig::resize`, which refits the right dock as the app does. A one-panel dock group draws no tab strip, so its
 keys rest on the panel's root (rule 1).

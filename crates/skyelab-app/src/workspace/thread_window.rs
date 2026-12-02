@@ -72,17 +72,19 @@ pub(super) fn prompt_subscription(
                 secondary: false, ..
             } if this.composer.dictation.active() => {}
             TextInputEvent::PressEnter { .. } => {
+                this.card_follows = false; // a send or a new line: the user acted
                 if enter_sends(e, prompt, cx) {
                     this.send_prompt(&SendPrompt, window, cx);
                 }
             }
             TextInputEvent::Change => {
+                this.card_follows = false; // typing keeps the focus where it is
                 follow_send_shortcut(prompt, cx);
                 this.prompt_changed(cx);
                 this.restore_draft(window, cx);
             }
             TextInputEvent::Focus => follow_send_shortcut(prompt, cx),
-            TextInputEvent::Blur => {}
+            TextInputEvent::Blur => this.card_follows = false,
         },
     )
 }

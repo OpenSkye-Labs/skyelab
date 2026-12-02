@@ -21,15 +21,9 @@ pub(super) fn table_reply(paragraphs: usize) -> Record {
     })
 }
 
-/// The label of the focused observed control, if any. A node whose focus binding wasn't observed (the sidebar's
-/// hover buttons) panics when asked; it is skipped.
+/// The label of the innermost focused observed node, if any (its observed ancestors report focused too).
 pub(super) fn focused(cx: &mut VisualTestContext) -> Option<String> {
-    cx.update(|window, _| crate::ui::test_support::snapshots(window))
-        .into_iter()
-        .find(|s| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.focused())).ok().flatten()
-                == Some(true)
-        })
+    cx.update(|window, _| crate::ui::test_support::focused_node(window))
         .and_then(|s| s.label().map(str::to_owned))
 }
 

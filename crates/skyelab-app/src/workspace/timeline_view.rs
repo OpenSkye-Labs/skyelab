@@ -108,7 +108,10 @@ impl Render for TimelineView {
             .flex_col()
             // Before the list lays out: a reader kept through a change of the rows above it.
             .child(gpui::canvas(
-                move |_, window, cx| keep_reader(&keep_for.0, &keep_for.1, window, cx),
+                move |_, window, cx| {
+                    keep_reader(&keep_for.0, &keep_for.1, window, cx);
+                    keep_for.0.rows.note_kept(&keep_for.0.list, window, cx);
+                },
                 |_, _, _, _| {},
             ))
             // Rows are built on the thread view (their clicks and inputs are its); the list draws them here.
@@ -127,12 +130,7 @@ impl Render for TimelineView {
                             let id = gpui::ElementId::NamedInteger("appear".into(), key);
                             let row = crate::ui::motion::appear_while(row, fading, id);
                             // The row's own handle: GPUI keeps a row holding the focus drawn when it scrolls out (#194).
-                            match row_focus.handle(ix) {
-                                Some(h) => {
-                                    div().w_full().track_focus(&h).child(row).into_any_element()
-                                }
-                                None => row,
-                            }
+                            row_focus.wrap(ix, row)
                         })
                         .unwrap_or_else(|_| div().into_any_element())
                 })
@@ -142,13 +140,18 @@ impl Render for TimelineView {
             )
             // After the list's layout: the glide's next frame, and where the list drew, as a `scroll` trace event.
             .child(gpui::canvas(
-                move |_, window, _| {
+                move |_, window, cx| {
                     super::timeline_list::after_layout(
                         &timeline,
                         (pads, f32::from(stack.0)),
                         window,
                     );
                     super::timeline_list::trace_scroll(&timeline.list, running);
+                    // Where the list drew: a kept row decided on the end anchor of a `scroll_to_end` redraws.
+                    if timeline.rows.note_kept(&timeline.list, window, cx) {
+                        let view = window.current_view();
+                        window.on_next_frame(move |_, cx| cx.notify(view));
+                    }
                 },
                 |_, _, _, _| {},
             ))

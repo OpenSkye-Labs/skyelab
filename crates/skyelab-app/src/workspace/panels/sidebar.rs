@@ -7,6 +7,7 @@ use super::sidebar_search::search_row;
 use super::*;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{TextInput, TextInputEvent};
 use crate::workspace::dispatch;
 use gpui::{AnyElement, ListAlignment, ListOffset, ListState, Subscription, list};
@@ -308,6 +309,7 @@ impl Render for Sidebar {
             .role(gpui::accesskit::Role::Complementary)
             .aria_label("Sidebar")
             .accessibility_id("sidebar")
+            .test_support()
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::next_row))
             .on_action(cx.listener(Self::prev_row))

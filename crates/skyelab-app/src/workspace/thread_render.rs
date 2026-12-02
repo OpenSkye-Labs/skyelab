@@ -380,7 +380,15 @@ impl Render for ThreadView {
             .into_any_element();
         v_flex()
             .id("thread")
+            // F6 lands here: a named region, as the sidebar's, so assistive tech says where (#218).
+            .role(gpui::accesskit::Role::Group)
+            .aria_label(if self.is_side_chat() {
+                "Side chat"
+            } else {
+                "Conversation"
+            })
             .key_context(CONTEXT)
+            .test_support()
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::tab_prev_into_timeline))
             .on_action(cx.listener(Self::send_prompt))

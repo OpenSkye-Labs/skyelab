@@ -167,6 +167,7 @@ while IFS= read -r line; do
     *'"content":"permit long heredoc'*) sh "$R" long-heredoc ;;
     *'"content":"permit json'*) sh "$R" json ;;
     *'"content":"permit queue'*) sh "$R" queue ;;
+    *'"content":"permit two upfront'*) sh "$R" two-upfront ;;
     *'"content":"permit two'*) sh "$R" two ;;
     *'"content":"write '*) sh "$R" write "$line" ;;
     *'"content":"permit edit'*)
