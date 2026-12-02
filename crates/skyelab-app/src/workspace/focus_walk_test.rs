@@ -120,6 +120,7 @@ fn every_tab_stop_is_a_named_visible_control(cx: &mut TestAppContext) {
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();
     }
+    super::focus_rig::settle_sheet(cx);
     walk(cx, "Open a surface sheet", "tab", &mut found, &mut used);
     walk(cx, "Open a surface sheet", "shift-tab", &mut found, &mut used);
 
@@ -232,12 +233,53 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
     super::side_chat::follow_test::with_side_chat(&ws, &thread, cx);
     let side = ws.read_with(cx, |ws, cx| ws.side_chats[0].read(cx).view.clone());
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    let (mut found, mut used) = (Vec::new(), Vec::new());
+    let inline = walk(cx, "side chat beside the page", "tab", &mut found, &mut used);
+    if !inline.iter().any(|n| n.contains("More actions: Side chat")) {
+        found.push(format!("beside the page, Tab never reached the panel's menu: {inline:?}"));
+    }
+    side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(800.)));
     ws.update_in(cx, |ws, window, cx| ws.fit_right_dock(false, window, cx));
-    cx.run_until_parked();
+    super::focus_rig::settle_sheet(cx);
     assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
-    let (mut found, mut used) = (Vec::new(), Vec::new());
-    walk(cx, "side chat sheet", "tab", &mut found, &mut used);
+    let sheet = walk(cx, "side chat sheet", "tab", &mut found, &mut used);
+    if !sheet.iter().any(|n| n.contains("More actions: Side chat")) {
+        found.push(format!("in the sheet, Tab never reached the panel's menu: {sheet:?}"));
+    }
+    for _ in 0..sheet.len() {
+        if stop(cx).is_some_and(|s| s.name.contains("More actions")) {
+            break;
+        }
+        cx.simulate_keystrokes("tab");
+        cx.run_until_parked();
+    }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let items: Vec<String> = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .filter(|s| s.role() == Some(gpui::accesskit::Role::MenuItem))
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    for want in ["Maximize Panel", "Close tools panel"] {
+        if !items.iter().any(|n| n == want) {
+            found.push(format!("Enter on the panel's menu button opened no {want:?}: {items:?}"));
+        }
+    }
+    // Its last item, the sheet's own close (else only the backdrop, outside the trap, and Esc), works from the keys.
+    cx.simulate_keystrokes("up enter");
+    cx.run_until_parked();
+    if ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()) {
+        found.push("Close tools panel, picked from the keyboard, left the sheet open".into());
+    }
+    if let Some(p) = stop_problem(cx) {
+        found.push(format!("after the menu closed the side chat sheet: {p}"));
+    }
+    // Opened again, Esc closes it too.
+    ws.update_in(cx, |ws, window, cx| ws.toggle(DockPlacement::Right, window, cx));
+    super::focus_rig::settle_sheet(cx);
+    assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the sheet opened again");
     side.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -246,3 +288,4 @@ fn a_side_chat_narrowed_into_a_sheet_walks_and_closes_onto_named_stops(cx: &mut 
     }
     assert!(found.is_empty(), "focus problems:\n{}", found.join("\n"));
 }
+

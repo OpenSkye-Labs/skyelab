@@ -91,7 +91,7 @@ impl Workspace {
                                         .role(gpui::accesskit::Role::Label)
                                         .aria_label(folder.clone())
                                         .min_w_0()
-                                        .truncate()
+                                        .overflow_hidden()
                                         .text_color(theme.muted_foreground)
                                         .tooltip({
                                             let folder = folder.clone();
@@ -99,7 +99,12 @@ impl Workspace {
                                                 ui::Tooltip::new(folder.clone()).build(window, cx)
                                             }
                                         })
-                                        .child(folder)
+                                        // Cut from the start: the folder's own name is at the end (#227).
+                                        .child(
+                                            super::shown_text::label("status-path-text", folder)
+                                                .min_w_0()
+                                                .text_ellipsis_start(),
+                                        )
                                         .test_support(),
                                 )
                             })

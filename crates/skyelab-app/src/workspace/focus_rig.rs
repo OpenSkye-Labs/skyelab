@@ -19,6 +19,13 @@ pub(super) fn stop(cx: &mut VisualTestContext) -> Option<FocusedStop> {
     cx.update(|window, cx| focused_stop(window, cx))
 }
 
+/// Ends the sheet's slide: mid-slide it sits `SHEET_SLIDE` px past the window's edge, so its rightmost stop reads as
+/// outside the window.
+pub(super) fn settle_sheet(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(crate::ui::motion::SHEET * 2);
+    cx.run_until_parked();
+}
+
 /// Resizes the window and refits the tools panel, as the app's window-bounds observer does (the rig never restores a
 /// saved layout, which is what installs it).
 pub(super) fn resize(r: &Rig, w: f32, h: f32, cx: &mut VisualTestContext) {

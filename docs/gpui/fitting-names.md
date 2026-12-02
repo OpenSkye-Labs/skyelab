@@ -2,7 +2,7 @@
 
 Part of [fitting.md](fitting.md); the same rules apply.
 
-- **Cut a name where it differs, not at its end**: `text_ellipsis_start()` for branches and paths (the end is what
+- **Cut a name where it differs, not at its end**: `text_ellipsis_start()` for branches and paths (the status bar's path lost its folder name to an end cut, #227; the end is what
   differs). GPUI's middle cut counts characters, so it cuts `name-one.ts` and `name-one.test.ts` to the same
   `name-o….ts`: split the label instead. A file name is its stem (`flex_shrink(100.)`, a 16 px floor, cut in the
   middle) and its extension chain; a folder chain is its head and its last folder. The second part is

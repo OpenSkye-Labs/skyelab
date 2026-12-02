@@ -9,8 +9,8 @@ and double-click it to maximize. Shortcut hints read Ctrl, Shift and Enter where
 ## A narrow window
 
 On a narrow window the right panel gives up width so the thread keeps its room. When there is no room for it beside
-the thread, it floats over the thread instead of closing: <kbd>Esc</kbd> or a click on the thread around it closes it,
-and the focus goes back where it was. Once the window is wide again it sits beside the thread at the width you gave it.
+the thread, it floats over the thread instead of closing: <kbd>Esc</kbd>, a click on the thread around it, or **Close
+tools panel** in its **…** menu closes it, and the focus goes back where it was. Once the window is wide again it sits beside the thread at the width you gave it.
 
 ## Several windows
 

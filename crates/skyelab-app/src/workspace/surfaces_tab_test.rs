@@ -15,6 +15,7 @@ fn tab_in_the_empty_sheet_lands_only_on_named_surface_controls(cx: &mut TestAppC
         cx.dispatch_action(ToggleRightPanel);
         cx.run_until_parked();
     }
+    super::focus_rig::settle_sheet(cx);
     let mut names = Vec::new();
     for _ in 0..12 {
         cx.simulate_keystrokes("tab");

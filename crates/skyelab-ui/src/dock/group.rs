@@ -4,8 +4,8 @@
 use super::{DockArea, DockContext, DockPlacement, PanelId, PanelView};
 use gpui::{
     AnyElement, AnyView, App, Context, Div, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Render, RenderOnce, Stateful, Styled as _, WeakEntity, Window,
-    canvas, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, Render, RenderOnce, SharedString, Stateful, Styled as _,
+    WeakEntity, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 use std::{rc::Rc, sync::Arc};
 
@@ -69,6 +69,8 @@ pub struct TabGroupContext {
     collapsed: bool,
     closable: bool,
     focus_tab: bool,
+    /// The sheet's name ("Close tools panel") while this group floats as one.
+    sheet_close: Option<SharedString>,
 }
 
 impl TabGroupContext {
@@ -114,6 +116,16 @@ impl TabGroupContext {
     /// Whether the shown tab may close.
     pub fn is_closable(&self) -> bool {
         self.closable
+    }
+
+    /// While the group floats as a sheet: the name of the action that closes it, which its menu offers.
+    pub fn sheet_close(&self) -> Option<&SharedString> {
+        self.sheet_close.as_ref()
+    }
+
+    /// Closes the sheet the group floats in, as its backdrop and Esc do.
+    pub fn close_sheet(&self, window: &mut Window, cx: &mut App) {
+        _ = self.area.update(cx, |a, cx| a.close_overlay(window, cx));
     }
 
     /// Shows tab `ix` and focuses its panel; nothing changes when it already shows.
@@ -193,6 +205,9 @@ impl DockArea {
                 collapsed: self.is_collapsed(at),
                 closable: self.may_close(at),
                 focus_tab: self.tab_focus == Some(at),
+                sheet_close: (at == DockPlacement::Right && self.is_overlay())
+                    .then(|| self.overlay.clone())
+                    .flatten(),
             },
         }
         .into_any_element()
