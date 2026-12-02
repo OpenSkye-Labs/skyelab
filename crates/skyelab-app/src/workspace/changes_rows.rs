@@ -133,11 +133,11 @@ impl ChangesView {
                                 let n = if left { old } else { new };
                                 el.child(line_parts(
                                     h_flex().w_full().items_start(),
-                                    n,
-                                    None,
+                                    (n, None),
                                     kind,
                                     text.into(),
                                     wrap,
+                                    mark_bg(mark, theme),
                                     theme,
                                 ))
                             }
@@ -157,10 +157,7 @@ impl ChangesView {
             (self.full_row(base, ix, cx), self.find.mark(ix))
         };
         let theme = cx.theme();
-        let (picked_bg, mark_bg) = (
-            theme.primary.opacity(0.08),
-            mark.map(|current| theme.warning.opacity(if current { 0.22 } else { 0.08 })),
-        );
+        let (picked_bg, mark_bg) = (theme.primary.opacity(0.08), mark_bg(mark, theme));
         let row = row
             .when_some(mark_bg, |d, bg| d.bg(bg))
             // Over the row, so the added and removed tints still show under it.
@@ -250,11 +247,11 @@ impl ChangesView {
                 text,
             }) => line_parts(
                 base,
-                *old,
-                Some(*new),
+                (*old, Some(*new)),
                 *kind,
                 text.clone().into(),
                 self.prefs.wrap,
+                mark_bg(self.find.mark(ix), theme),
                 theme,
             ),
             None => base,
@@ -411,6 +408,11 @@ pub(in crate::workspace) fn file_rows_built() -> usize {
     FILE_ROWS_BUILT.with(|n| n.get())
 }
 
+/// The tint of a row holding a find match (`Some(true)`: the current one).
+fn mark_bg(mark: Option<bool>, theme: &crate::ui::Theme) -> Option<Hsla> {
+    mark.map(|current| theme.warning.opacity(if current { 0.22 } else { 0.08 }))
+}
+
 fn kind_badge(kind: ChangeKind, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let (letter, color) = match kind {
@@ -434,11 +436,12 @@ fn kind_badge(kind: ChangeKind, cx: &App) -> impl IntoElement {
 /// one column, a split half). `wrap` lets the text wrap under itself.
 fn line_parts<E: ParentElement + Styled>(
     base: E,
-    first: Option<u32>,
-    second: Option<Option<u32>>,
+    (first, second): (Option<u32>, Option<Option<u32>>),
     kind: LineKind,
     text: SharedString,
     wrap: bool,
+    // A find match's tint on the row: in a unified row it replaces the line's own, in a split half it lies under it.
+    mark: Option<Hsla>,
     theme: &crate::ui::Theme,
 ) -> E {
     let num = |n: Option<u32>| {
@@ -459,7 +462,11 @@ fn line_parts<E: ParentElement + Styled>(
     };
     let bg: Option<Hsla> = tint.map(|t| t.0);
     // A line cut at the pane's edge fades out there instead of stopping mid-letter (#211), into what is under it.
-    let under = bg.map_or(theme.background, |bg| theme.background.blend(bg));
+    let page = mark.map_or(theme.background, |m| theme.background.blend(m));
+    let under = match (bg, mark, second) {
+        (_, Some(_), Some(_)) | (None, _, _) => page,
+        (Some(bg), _, _) => page.blend(bg),
+    };
     let text = div()
         .relative()
         .flex_1()

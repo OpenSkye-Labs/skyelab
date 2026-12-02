@@ -143,3 +143,20 @@ fn a_cut_diff_line_fades_at_the_edge(cx: &mut gpui::TestAppContext) {
     });
     assert_eq!(fades, 1, "FADE: one cut line, one fade (the short line has none)");
 }
+
+#[gpui::test]
+fn a_long_extension_chain_stays_in_the_side_column(cx: &mut gpui::TestAppContext) {
+    // Side by side at 700, the column is 280 px; a deep file's stem keeps its floor and the chain still fits.
+    let path = "src/features/dashboard/widgets/Widget.component.stories.tsx";
+    let (_dir, _view, cx) = changes_window(&[path], 700., cx);
+    assert!(cx.debug_bounds("changes-side").is_some(), "NOT_SIDE at 700");
+    let list = cx.debug_bounds("changed-files-tree").expect("the file list");
+    let tail = cx
+        .debug_bounds(Box::leak(format!("file:{path}").into_boxed_str()))
+        .expect("the extension chain");
+    assert!(
+        tail.right() <= list.right() + px(0.5),
+        "OVERRUN: the chain {tail:?} passes the column {list:?}"
+    );
+    shown_fitting(cx, &format!("file:{path}"));
+}
