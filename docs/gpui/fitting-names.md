@@ -19,6 +19,11 @@ Part of [fitting.md](fitting.md); the same rules apply.
 - **In a group that doesn't wrap, say who gives way first and how far**: a slot with `min_w_0` lets its item draw
   past it (the account chip's "Claude" drew over Local checkout); give the account's slot `flex_shrink_0`, let the
   machine name truncate, and give Local checkout `flex_shrink(100.)` so it goes first.
+- **A list row whose names share a prefix gives the name its own line** (#247, T3's device list): beside the
+  version and state chips, the Devices panel at 291 pt cut every simulator to "iPhone…" / "iPad…", six letters that
+  pass the stub rule and still tell no row apart. The name now spans its row (`shown_text::label`, end cut) with the
+  chips on the line below; `devices_names_test` checks each real-length name draws whole at that width. The row
+  is a `Group` named by the device, and each action names it too (`Boot iPhone 17 Pro`, accessibility.md's repeated-button rule).
 - **A stub of a label says nothing.** The footer's machine chip cut to "All…" and Local checkout to "Lo…" at 900 pt
   (#175). Decide from the measured room whether the whole label fits (a long name: a capped share of it), and draw the
   icon alone otherwise, with the full text kept in the tooltip and the accessible name
