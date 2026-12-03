@@ -115,7 +115,6 @@ impl Workspace {
     pub(super) fn render_rail(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let active = self.rail_active(cx);
-        let remote = self.is_remote();
         let sidebar_open = self.dock.read(cx).is_dock_open(DockPlacement::Left);
         let alert = usage_alert(&self.details.read(cx).usage, ui::now_ms());
         let dot_color = alert.map(|level| match level {
@@ -130,17 +129,14 @@ impl Workspace {
         };
         let usage_btn = div()
             .relative()
-            .child(
-                rail_button(
-                    "rail-usage",
-                    rail_icon(RailItem::Usage),
-                    usage_tip,
-                    Box::new(OpenUsage),
-                    active == RailItem::Usage,
-                    theme,
-                )
-                .disabled(remote),
-            )
+            .child(rail_button(
+                "rail-usage",
+                rail_icon(RailItem::Usage),
+                usage_tip,
+                Box::new(OpenUsage),
+                active == RailItem::Usage,
+                theme,
+            ))
             .children(dot_color.map(|color| {
                 div()
                     .debug_selector(|| "rail-usage-dot".into())
@@ -177,39 +173,30 @@ impl Workspace {
                 active == RailItem::Bots,
                 theme,
             ))
-            .child(
-                rail_button(
-                    "rail-prs",
-                    rail_icon(RailItem::PullRequests),
-                    "Pull requests".into(),
-                    Box::new(OpenPullRequests),
-                    active == RailItem::PullRequests,
-                    theme,
-                )
-                .disabled(remote),
-            )
-            .child(
-                rail_button(
-                    "rail-issues",
-                    rail_icon(RailItem::Issues),
-                    "Issues".into(),
-                    Box::new(OpenIssues),
-                    active == RailItem::Issues,
-                    theme,
-                )
-                .disabled(remote),
-            )
-            .child(
-                rail_button(
-                    "rail-scheduled",
-                    rail_icon(RailItem::Scheduled),
-                    "Scheduled tasks".into(),
-                    Box::new(OpenScheduledTasks),
-                    active == RailItem::Scheduled,
-                    theme,
-                )
-                .disabled(remote),
-            )
+            .child(rail_button(
+                "rail-prs",
+                rail_icon(RailItem::PullRequests),
+                "Pull requests".into(),
+                Box::new(OpenPullRequests),
+                active == RailItem::PullRequests,
+                theme,
+            ))
+            .child(rail_button(
+                "rail-issues",
+                rail_icon(RailItem::Issues),
+                "Issues".into(),
+                Box::new(OpenIssues),
+                active == RailItem::Issues,
+                theme,
+            ))
+            .child(rail_button(
+                "rail-scheduled",
+                rail_icon(RailItem::Scheduled),
+                "Scheduled tasks".into(),
+                Box::new(OpenScheduledTasks),
+                active == RailItem::Scheduled,
+                theme,
+            ))
             .child(div().flex_1())
             .child(usage_btn)
             .child(

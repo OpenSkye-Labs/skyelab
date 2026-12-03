@@ -46,9 +46,6 @@ mod handoff_chain_test;
 #[cfg(all(test, unix))]
 #[path = "handoff_rebind_explicit_test.rs"]
 mod handoff_rebind_explicit_test;
-#[cfg(all(test, unix))]
-#[path = "handoff_remote_test.rs"]
-mod handoff_remote_test;
 #[cfg(all(test, unix))] // the fake codex is a shell script
 #[path = "handoff_test.rs"]
 mod handoff_test;

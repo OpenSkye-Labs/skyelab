@@ -22,8 +22,8 @@ fn remote_connecting_connected_reconnecting_recovered(cx: &mut TestAppContext) {
     wait_until(cx, "reconnecting", |cx| {
         state(&ws, cx).starts_with("Reconnecting")
     });
-    let badge = ws
-        .read_with(cx, |ws, cx| ws.env_badge_text(cx))
+    let (_, badge, _) = ws
+        .read_with(cx, |ws, cx| ws.machines_status(cx))
         .expect("badge");
     assert!(badge.contains("Reconnecting"), "{badge}");
 
@@ -31,7 +31,7 @@ fn remote_connecting_connected_reconnecting_recovered(cx: &mut TestAppContext) {
     wait_until(cx, "recovered", |cx| state(&ws, cx) == "Connected");
     // And it lists again after the reconnect.
     wait_until(cx, "projects", |cx| {
-        sidebar(&ws, cx)[0].1 == vec!["app".to_owned()]
+        remote_project_names(&ws, cx) == ["app"]
     });
 }
 

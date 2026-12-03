@@ -23,7 +23,7 @@ impl Workspace {
     /// While another machine is shown: a hint to type a port (or why it can't forward), then each forward's open,
     /// copy and stop.
     pub(super) fn forward_entries(&self, cx: &mut Context<Self>) -> Vec<Entry> {
-        let Some(env) = self.remote_env() else {
+        let Some(env) = self.remote_env(cx) else {
             return Vec::new();
         };
         let ws = cx.entity().downgrade();
@@ -75,7 +75,7 @@ impl Workspace {
 
     /// While another machine is shown: a typed port number it can forward becomes "Forward Port N from <machine>".
     pub(super) fn forward_search(&self, cx: &App) -> Option<palette::Search> {
-        let env = self.remote_env()?;
+        let env = self.remote_env(cx)?;
         let host = env.read(cx).host.clone();
         let env = env.downgrade();
         Some(Rc::new(move |query: String, cx: &mut App| {

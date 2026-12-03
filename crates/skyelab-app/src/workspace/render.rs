@@ -63,6 +63,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::import_sessions))
             .on_action(cx.listener(Self::import_from_t3))
             .on_action(cx.listener(Self::toggle_project_scope))
+            .on_action(cx.listener(Self::toggle_remote_scope))
             .on_action(cx.listener(Self::save_sidebar_view))
             .on_action(cx.listener(Self::apply_sidebar_view))
             .on_action(cx.listener(Self::delete_sidebar_view))

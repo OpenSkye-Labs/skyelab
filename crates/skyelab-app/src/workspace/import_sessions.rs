@@ -331,9 +331,6 @@ impl Workspace {
 
     /// Lists project `id`'s sessions off the UI thread, then opens the picker.
     pub(super) fn open_import(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_remote() {
-            return; // another machine's sessions live there
-        }
         let Some(project) = self.projects.iter().find(|p| p.id == id).cloned() else {
             return;
         };

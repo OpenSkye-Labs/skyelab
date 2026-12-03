@@ -198,7 +198,7 @@ git worktree at `<project>/.skyelab/worktrees/<slug>` on a new branch `skyelab/<
 thread details card's branch row shows as **From <branch>** (the current branch unless you pick another). The `.skyelab` folder is
 added to the repo's local `info/exclude`, so it never shows up in `git status`.
 After the first send the footer says where the thread runs: **Local** (the project folder) or **Worktree**.
-A narrow footer moves the machine and the checkout menu into its **…** menu. A side chat's footer has no machine switcher.
+A narrow footer moves the machine and the checkout menu into its **…** menu. A side chat's footer has no machine chip.
 
 The thread details card then has:
 
@@ -219,7 +219,7 @@ The branch picker, project scripts, and per-turn checkpoints with rewind: [user-
 
 ## Other machines
 
-Sharing this machine over Tailscale, device approval, the environment switcher and turning on agent delegation: [user-guide-remote.md](user-guide-remote.md).
+Sharing this machine over Tailscale, device approval, your other machines in this window and turning on agent delegation: [user-guide-remote.md](user-guide-remote.md).
 Apps outside SkyeLab (Claude Code, Codex) driving threads: [user-guide-outside-apps.md](user-guide-outside-apps.md).
 
 ## Device hub

@@ -365,9 +365,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.is_remote() {
-            self.show(Page::Github(Kind::Prs), window, cx);
-        }
+        self.show(Page::Github(Kind::Prs), window, cx);
     }
 
     pub(super) fn open_issues(
@@ -376,9 +374,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.is_remote() {
-            self.show(Page::Github(Kind::Issues), window, cx);
-        }
+        self.show(Page::Github(Kind::Issues), window, cx);
     }
 
     /// The page for `kind`, made on first use, given the projects and accounts as they are now.
@@ -507,9 +503,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Entity<ThreadView>> {
-        if self.is_remote() {
-            return None;
-        }
         self.new_thread_in(&NewThreadIn { id: project }, window, cx);
         self.current_thread()
             .filter(|v| v.read(cx).thread.is_none() && v.read(cx).project_id == project)

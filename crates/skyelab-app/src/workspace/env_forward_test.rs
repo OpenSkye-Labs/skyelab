@@ -75,7 +75,7 @@ fn search(
 
 fn forwards(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<(u16, u16)> {
     ws.read_with(cx, |ws, cx| {
-        ws.remote_env()
+        ws.linked_envs().first().cloned()
             .map(|e| {
                 e.read(cx)
                     .forwards
@@ -161,7 +161,7 @@ fn forwards_end_with_the_connection(cx: &mut TestAppContext) {
     let dev = echo_server();
     let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
-    let env = ws.read_with(cx, |ws, _| ws.remote_env()).expect("remote");
+    let env = ws.read_with(cx, |ws, _| ws.linked_envs().first().cloned()).expect("remote");
     env.update(cx, |env, cx| env.forward_port(dev, cx));
     wait_until(cx, "the forward", |cx| forwards(&ws, cx).len() == 1);
     let local = forwards(&ws, cx)[0].1;

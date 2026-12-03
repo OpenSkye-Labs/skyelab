@@ -17,9 +17,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return;
-        }
         let id = a.id;
         let Some(project) = self.projects.iter().find(|p| p.id == id).cloned() else {
             return;

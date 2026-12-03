@@ -1,5 +1,5 @@
-//! The machine menu: it opens where the chip was clicked (the palette's Switch Machine opens it unanchored), the
-//! second open closes it, a pick closes it, and it is drawn over the window while open.
+//! The machine menu: it opens where the chip was clicked (the palette opens it unanchored), the second open closes
+//! it, adding a machine closes it, and it is drawn over the window while open.
 
 use super::env_harness::*;
 use super::env_picker::{ShowEnvironments, ToggleEnvironments};
@@ -50,13 +50,10 @@ fn the_chip_opens_the_menu_at_the_click_and_a_pick_closes_it(cx: &mut TestAppCon
 
     switch(&ws, Some(NODE_NAME), cx);
     cx.run_until_parked();
-    assert!(!open(cx).0, "picking a machine closes the menu");
+    assert!(!open(cx).0, "adding a machine from the menu closes it");
     picker.read_with(cx, |p, _| {
-        assert_eq!(p.current.as_deref(), Some(NODE_NAME));
-        assert!(
-            p.remote.is_some(),
-            "the row's status dot follows the connection"
-        );
+        assert_eq!(p.saved, [NODE_NAME]);
+        assert_eq!(p.envs.len(), 1, "the row's status dot follows the connection");
     });
 }
 

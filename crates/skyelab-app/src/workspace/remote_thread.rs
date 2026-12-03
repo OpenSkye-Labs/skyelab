@@ -122,7 +122,7 @@ impl RemoteThreadView {
                     .into_owned()
                     .into(),
             ),
-            None => (None, "New remote thread".into()),
+            None => (None, "New thread".into()),
         };
         let account = thread_id.and_then(|id| {
             let env = env.read(cx);
@@ -409,7 +409,7 @@ impl Render for RemoteThreadView {
                 .child(if self.thread_id.is_some() {
                     "Loading the thread from the other machine…"
                 } else {
-                    "Write a prompt below. It runs on the other machine, under its bound account there."
+                    "Write a prompt below to start the thread."
                 })
                 .into_any_element()
         } else {

@@ -6,8 +6,8 @@ use super::panels::{
     SidebarSection,
 };
 use super::thread_rows::row_state;
-use super::{AddProject, OpenThread, ShowAllProjects, Workspace, lock};
-use gpui::{Action, AppContext as _, Context, SharedString, Window};
+use super::{AddProject, OpenThread, Workspace, lock};
+use gpui::{Action, AppContext as _, Context, SharedString};
 use skyelab_agent::thread_list::{DAYS, day_starts};
 pub(super) use skyelab_agent::thread_list::{day_bucket, preview_text};
 use skyelab_store::Thread;
@@ -21,14 +21,10 @@ mod shelves;
 
 #[path = "thread_list_listed.rs"]
 mod listed;
+#[path = "thread_list_scope.rs"]
+mod scope;
+pub(super) use scope::{ToggleProjectScope, ToggleRemoteScope};
 pub(super) use shelves::*;
-
-/// Adds the project to the sidebar's scope filter, or takes it out.
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct ToggleProjectScope {
-    pub id: i64,
-}
 
 /// New thread in this project (the project picker's entries).
 #[derive(Clone, PartialEq, Action)]
@@ -40,18 +36,6 @@ pub struct NewThreadIn {
 impl Workspace {
     pub(super) fn refresh_sidebar(&mut self, cx: &mut Context<Self>) {
         let _span = tracing::info_span!("sidebar.refresh").entered();
-        if let Some((sections, marks, shelves)) = self.remote_sections(cx) {
-            self.sidebar.update(cx, |sidebar, cx| {
-                sidebar.sections = sections;
-                sidebar.marks = marks;
-                sidebar.archived = None;
-                sidebar.shelves = shelves;
-                sidebar.searchable = false;
-                sidebar.scope = None;
-                sidebar.rows_changed(cx);
-            });
-            return self.arm_wake(cx);
-        }
         // An open tab knows its thread's state now; the row is only as fresh as the last load.
         for v in &self.open_threads {
             if let Some(t) = &v.read(cx).thread
@@ -211,7 +195,20 @@ impl Workspace {
                     id: p.id,
                     name: p.name.clone().into(),
                     checked: self.scope.contains(&p.id),
+                    host: None,
                 })
+                .chain(self.remote_projects(cx).into_iter().map(|(host, p)| {
+                    ScopeProject {
+                        checked: self
+                            .env
+                            .remote_scope
+                            .iter()
+                            .any(|(h, id)| *id == p.id && h.eq_ignore_ascii_case(&host)),
+                        id: p.id,
+                        name: p.name.into(),
+                        host: Some((host.clone().into(), super::env_linked::short(&host))),
+                    }
+                }))
                 .collect(),
             views: super::saved_views::views(cx)
                 .iter()
@@ -245,7 +242,7 @@ impl Workspace {
             }
         }
         let searching = self.thread_search.is_some();
-        let no_projects = self.projects.is_empty();
+        let no_projects = self.projects.is_empty() && self.remote_projects(cx).is_empty();
         let section = plain_section;
         let mut sections = flat_sections(pinned, working, rest);
         // Every listed thread is archived: the list isn't empty, its rows are put away.
@@ -340,36 +337,6 @@ impl Workspace {
         }
         super::compare_sidebar::keep_groups_together(&mut groups);
         groups
-    }
-
-    /// The scope filter's check row: the project joins the filter, or leaves it.
-    pub(super) fn toggle_project_scope(
-        &mut self,
-        a: &ToggleProjectScope,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match self.scope.iter().position(|&id| id == a.id) {
-            Some(at) => {
-                self.scope.remove(at);
-            }
-            None => self.scope.push(a.id),
-        }
-        // Narrowed to one project: the workspace (status bar, terminals, project actions) follows it.
-        if let [id] = self.scope[..] {
-            return self.select(id, cx);
-        }
-        self.refresh_sidebar(cx);
-    }
-
-    pub(super) fn show_all_projects(
-        &mut self,
-        _: &ShowAllProjects,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.scope.clear();
-        self.refresh_sidebar(cx);
     }
 
     /// The order thread keys walk (previous/next, 1–9): the sidebar's, shelved and archived ones left out.

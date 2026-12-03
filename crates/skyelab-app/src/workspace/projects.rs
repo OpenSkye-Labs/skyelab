@@ -2,9 +2,7 @@
 
 use super::center::Page;
 use super::thread::{ThreadView, ThreadViewEvent};
-use super::{
-    AddProject, NewThread, NewThreadIn, OpenThread, SelectProject, Workspace, account_label, lock,
-};
+use super::{NewThreadIn, OpenThread, SelectProject, Workspace, account_label, lock};
 use gpui::{AppContext as _, Context, Entity, Window};
 
 use skyelab_store::Thread;
@@ -17,6 +15,9 @@ fn shell(local: &skyelab_env::LocalSource) -> anyhow::Result<skyelab_protocol::S
 
 #[path = "projects_add.rs"]
 mod projects_add;
+
+#[path = "projects_new_thread.rs"]
+mod projects_new_thread;
 
 #[path = "project_name.rs"]
 mod project_name;
@@ -66,6 +67,7 @@ impl Workspace {
     ) {
         // "Switch to project" narrows the list to it, as the scope filter would.
         self.scope = vec![a.id];
+        self.env.remote_scope.clear();
         self.select(a.id, cx);
     }
 
@@ -116,31 +118,6 @@ impl Workspace {
         }));
     }
 
-    pub(super) fn new_thread(
-        &mut self,
-        _: &NewThread,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.is_remote() {
-            return; // `project` is still the last local one: an agent would start here, not on the shown machine
-        }
-        match self.new_thread_target() {
-            Some(id) => self.new_thread_in(&NewThreadIn { id }, window, cx),
-            None if self.projects.is_empty() => self.pick_project(&AddProject, window, cx),
-            None => self.pick_new_thread_project(window, cx),
-        }
-    }
-
-    /// T3's rule: the one project the list is narrowed to, else the only project; `None`: ask which.
-    pub(super) fn new_thread_target(&self) -> Option<i64> {
-        match (self.scope.as_slice(), self.projects.as_slice()) {
-            ([id], _) => Some(*id),
-            (_, [only]) => Some(only.id),
-            _ => None,
-        }
-    }
-
     /// The project picker's opening row: the project of the thread or draft on screen, else none, since the first
     /// row would be another project's account (#80).
     pub(super) fn new_thread_highlight(&self, cx: &gpui::App) -> crate::palette::Highlight {
@@ -154,10 +131,14 @@ impl Workspace {
     }
 
     /// The palette as a project picker: "New thread in: <project>" for each one, then Add project….
-    fn pick_new_thread_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn pick_new_thread_project(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Nothing focused (onboarding just closed): Back returns to the workspace.
         let prev = window.focused(cx).unwrap_or_else(|| self.focus.clone());
-        let mut entries = self.new_thread_in_entries();
+        let mut entries = self.new_thread_in_entries(cx);
         entries.push(
             crate::palette::Entry::new(
                 "Add project…",
@@ -180,9 +161,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return;
-        }
         if self.project.as_ref().map(|p| p.id) != Some(a.id) {
             self.select(a.id, cx);
         }
@@ -388,9 +366,6 @@ impl Workspace {
             _subs: [observe, events],
         };
         self.thread_subs.insert(view.entity_id(), subs);
-        view.update(cx, |v, cx| {
-            v.remote_window = super::env_mode::shows_remote(cx, v.window)
-        });
         self.open_threads.push(view.clone());
     }
 

@@ -198,7 +198,7 @@ impl Workspace {
             let options = options.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 let opened = options.and_then(|(o, account)| {
-                    if this.is_remote() || !wanted(this, &o) {
+                    if !wanted(this, &o) {
                         return Ok(());
                     }
                     let panel = this.add_terminal_tab(o, account, tab, window, cx)?;

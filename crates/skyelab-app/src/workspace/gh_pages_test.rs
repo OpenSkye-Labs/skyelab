@@ -425,19 +425,3 @@ fn palette_lists_both_pages(cx: &mut gpui::TestAppContext) {
         "github:issues"
     );
 }
-
-#[gpui::test]
-fn remote_view_ignores_the_actions(cx: &mut gpui::TestAppContext) {
-    use super::super::env_harness::{
-        FakeTailnet, RemoteSideExt as _, connect, local_workspace, remote_side,
-    };
-    let remote = remote_side(FakeTailnet::default());
-    let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
-    connect(&ws, &remote, cx);
-    let before = ws.read_with(cx, |ws, _| ws.page.clone());
-    assert!(ws.read_with(cx, |ws, _| ws.is_remote()));
-    cx.dispatch_action(OpenPullRequests);
-    cx.dispatch_action(OpenIssues);
-    cx.run_until_parked();
-    assert_eq!(ws.read_with(cx, |ws, _| ws.page.clone()), before);
-}

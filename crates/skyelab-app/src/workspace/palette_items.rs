@@ -1,6 +1,5 @@
 //! What the command palette lists for this workspace: actions, projects, threads and the docks' tabs.
 
-use super::env_mode::{OpenRemoteThread, SelectRemoteProject};
 use super::{OpenThread, SelectProject, Workspace};
 use crate::palette::{self, Entry, Kind, OpenCommandPalette};
 use crate::ui::dock::DockPlacement;
@@ -46,11 +45,22 @@ impl Workspace {
         };
         crate::analytics::open_page(skyelab_core::analytics::Page::Palette);
         let entries = self.palette_entries(&prev, window, cx);
-        let search = match self.is_remote() {
-            true => self.forward_search(cx),
-            false => Some(self.palette_search()),
+        // A typed port number also offers forwarding it from the machine the page shows.
+        let search = match self.forward_search(cx) {
+            None => self.palette_search(),
+            Some(forward) => {
+                let threads = self.palette_search();
+                Rc::new(move |query: String, cx: &mut App| {
+                    let (a, b) = (threads(query.clone(), cx), forward(query, cx));
+                    cx.spawn(async move |_| {
+                        let mut out = a.await;
+                        out.extend(b.await);
+                        out
+                    })
+                }) as palette::Search
+            }
         };
-        palette::open(entries, search, prev, window, cx);
+        palette::open(entries, Some(search), prev, window, cx);
     }
 
     /// Threads of every project whose title or message text matches, as "Open thread" entries. The selected
@@ -131,7 +141,7 @@ impl Workspace {
                 _ => {}
             }
             // T3's "New thread in **project**", only when New thread starts there without asking (#80).
-            let target = self.new_thread_target();
+            let target = self.new_thread_target(cx);
             let target = target.and_then(|id| self.projects.iter().find(|p| p.id == id));
             if let (Some(p), "skyelab::NewThread") = (target, name) {
                 let title = format!("New thread in {}", p.name);
@@ -145,75 +155,55 @@ impl Workspace {
         actions.sort_by(|a, b| a.label.cmp(&b.label));
 
         let mut out = actions;
-        // Another machine shown: its projects and the selected one's threads, as the switcher lists them.
-        if let Some(env) = self.remote_env() {
-            let forwards = self.forward_entries(cx);
-            if !forwards.is_empty() {
-                out.push(submenu("Forwarded ports", SkyeIcon::Plug, forwards));
-            }
-            let env = env.read(cx);
-            out.extend(env.projects.iter().map(|p| {
-                let label = format!("Switch to project: {}", p.name);
-                dispatch(
-                    label,
-                    Kind::Project,
-                    Box::new(SelectRemoteProject { id: p.id }),
-                )
+        // The forwards of the machine the page shows (or the only one connected).
+        let forwards = self.forward_entries(cx);
+        if !forwards.is_empty() {
+            out.push(submenu("Forwarded ports", SkyeIcon::Plug, forwards));
+        }
+        let items = self.new_thread_in_entries(cx);
+        if !items.is_empty() {
+            // Opened, the page highlights as New thread's own picker does; the items stay searchable from the root.
+            let page = palette::PageSpec::new("New thread in…", items.clone())
+                .highlight(self.new_thread_highlight(cx));
+            out.push(submenu("New thread in…", SkyeIcon::NewThread, items).page(page));
+        }
+        out.extend(self.projects.iter().map(|p| {
+            let label = format!("Switch to project: {}", p.name);
+            dispatch(label, Kind::Project, Box::new(SelectProject { id: p.id }))
                 .title(p.name.clone())
-            }));
-            out.extend(env.threads.iter().map(|t| {
-                let label = format!("Open thread: {}", t.title);
-                dispatch(label, Kind::Thread, Box::new(OpenRemoteThread { id: t.id }))
-                    .title(t.title.clone())
-            }));
-        } else {
-            if !self.projects.is_empty() {
-                let items = self.new_thread_in_entries();
-                // Opened, the page highlights as New thread's own picker does; the items stay searchable from the root.
-                let page = palette::PageSpec::new("New thread in…", items.clone())
-                    .highlight(self.new_thread_highlight(cx));
-                out.push(submenu("New thread in…", SkyeIcon::NewThread, items).page(page));
+                .subtitle(short(&p.path))
+        }));
+        out.extend(self.scripts.iter().map(|s| {
+            let label = format!("Run script: {}", s.name);
+            let action = super::scripts::RunProjectScript { id: s.id };
+            dispatch(
+                label,
+                Kind::Action("skyelab::RunProjectScript"),
+                Box::new(action),
+            )
+            .title(s.name.clone())
+        }));
+        // Every project's threads; another project's name their project, as search results do.
+        let current = self.project.as_ref().map(|p| p.id);
+        out.extend(self.threads.iter().map(|t| {
+            let other = self
+                .projects
+                .iter()
+                .find(|p| p.id == t.project_id && Some(p.id) != current);
+            let label = match other {
+                Some(p) => format!("Open thread: {} · {}", t.title, p.name),
+                None => format!("Open thread: {}", t.title),
+            };
+            let entry = dispatch(label, Kind::Thread, Box::new(OpenThread { id: t.id }))
+                .title(t.title.clone())
+                .recency(t.updated_at);
+            match other {
+                Some(p) => entry.subtitle(p.name.clone()),
+                None => entry,
             }
-            out.extend(self.projects.iter().map(|p| {
-                let label = format!("Switch to project: {}", p.name);
-                dispatch(label, Kind::Project, Box::new(SelectProject { id: p.id }))
-                    .title(p.name.clone())
-                    .subtitle(short(&p.path))
-            }));
-            out.extend(self.scripts.iter().map(|s| {
-                let label = format!("Run script: {}", s.name);
-                let action = super::scripts::RunProjectScript { id: s.id };
-                dispatch(
-                    label,
-                    Kind::Action("skyelab::RunProjectScript"),
-                    Box::new(action),
-                )
-                .title(s.name.clone())
-            }));
-            // Every project's threads; another project's name their project, as search results do.
-            let current = self.project.as_ref().map(|p| p.id);
-            out.extend(self.threads.iter().map(|t| {
-                let other = self
-                    .projects
-                    .iter()
-                    .find(|p| p.id == t.project_id && Some(p.id) != current);
-                let label = match other {
-                    Some(p) => format!("Open thread: {} · {}", t.title, p.name),
-                    None => format!("Open thread: {}", t.title),
-                };
-                let entry = dispatch(label, Kind::Thread, Box::new(OpenThread { id: t.id }))
-                    .title(t.title.clone())
-                    .recency(t.updated_at);
-                match other {
-                    Some(p) => entry.subtitle(p.name.clone()),
-                    None => entry,
-                }
-            }));
-        }
-        // Linked machines' toggles and threads; only on this machine, where their rows show.
-        if !self.is_remote() {
-            out.extend(self.linked_palette_entries(cx));
-        }
+        }));
+        // Saved machines' Connect toggles and threads.
+        out.extend(self.linked_palette_entries(cx));
         out.extend(self.tabs(cx));
         out.push(submenu(
             "Change theme",
@@ -261,8 +251,21 @@ impl Workspace {
         ]
     }
 
-    /// "New thread in: <project>" for each project: the "New thread in…" page.
-    pub(super) fn new_thread_in_entries(&self) -> Vec<Entry> {
+    /// "New thread in: <project>" for each project, a saved machine's marked "On <machine>": the "New thread in…"
+    /// page.
+    pub(super) fn new_thread_in_entries(&self, cx: &App) -> Vec<Entry> {
+        let remote = self.remote_projects(cx).into_iter().map(|(host, p)| {
+            let short = super::env_linked::short(&host);
+            let action = Box::new(super::env_mode::NewThreadOn { host, id: p.id });
+            // Its folder's account is resolved on that machine, from its own bindings, when the thread starts.
+            dispatch(
+                format!("New thread in: {} · On {short}", p.name),
+                Kind::Project,
+                action,
+            )
+            .title(p.name.clone())
+            .subtitle(format!("On {short} · {}", p.path))
+        });
         self.projects
             .iter()
             .map(|p| {
@@ -276,6 +279,7 @@ impl Workspace {
                     .title(p.name.clone())
                     .subtitle(format!("{} · {account}", short(&p.path)))
             })
+            .chain(remote)
             .collect()
     }
 

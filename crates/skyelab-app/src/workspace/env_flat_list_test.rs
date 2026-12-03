@@ -1,4 +1,4 @@
-//! Another machine's view at parity with this one: its sidebar is the same flat list (Pinned, Working, then by day,
+//! Another machine's rows at parity with this one's: the same flat list (Pinned, Working, then by day,
 //! with each row's project, reply preview, status and account), mod+F finds in a remote thread, and an image the
 //! other machine's store dropped reads "not kept".
 
@@ -67,12 +67,9 @@ fn remote_sidebar_lists_every_projects_threads_flat(cx: &mut TestAppContext) {
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
     wait_until(cx, "every project's threads", |cx| {
-        raw_sidebar(&ws, cx)
+        remote_project_names(&ws, cx) == ["app", "web"]
+            && raw_sidebar(&ws, cx)
             == [
-                (
-                    "Projects".to_owned(),
-                    vec!["app".to_owned(), "web".to_owned()],
-                ),
                 ("Pinned".to_owned(), vec!["ship the release".to_owned()]),
                 ("Working".to_owned(), vec!["migrate the db".to_owned()]),
                 ("Today".to_owned(), vec!["fix the login bug".to_owned()]),
@@ -105,7 +102,6 @@ fn remote_sidebar_lists_every_projects_threads_flat(cx: &mut TestAppContext) {
             row("migrate the db").status,
             Some(crate::ui::Status::Running)
         );
-        assert_eq!(row("app").project, None, "project rows stay plain");
     });
 }
 

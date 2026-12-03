@@ -25,11 +25,29 @@ pub(super) fn scope_button(scope: ScopeMenu, focus: &FocusHandle) -> impl IntoEl
                 )
                 .separator();
             for p in &scope.projects {
-                let toggle = super::super::ToggleProjectScope { id: p.id };
-                menu = menu.menu_with_check(p.name.clone(), p.checked, Box::new(toggle));
+                menu = match &p.host {
+                    None => {
+                        let toggle = super::super::ToggleProjectScope { id: p.id };
+                        menu.menu_with_check(p.name.clone(), p.checked, Box::new(toggle))
+                    }
+                    Some((host, short)) => {
+                        let toggle = super::super::ToggleRemoteScope {
+                            host: host.to_string(),
+                            id: p.id,
+                        };
+                        let label = format!("{} · On {short}", p.name);
+                        menu.menu_with_check(label, p.checked, Box::new(toggle))
+                    }
+                };
             }
-            if !scope.projects.is_empty() {
-                let projects = scope.projects.clone();
+            // Project actions are this machine's (open its folder, rebind it): a saved machine's projects have none.
+            let projects: Vec<_> = scope
+                .projects
+                .iter()
+                .filter(|p| p.host.is_none())
+                .cloned()
+                .collect();
+            if !projects.is_empty() {
                 menu = menu.separator().submenu(
                     "Manage projects",
                     window,

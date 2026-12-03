@@ -131,14 +131,20 @@ fn the_tree_shows_a_worktree_threads_worktree(cx: &mut gpui::TestAppContext) {
 }
 
 #[gpui::test]
-fn a_remote_workspace_opens_no_tree(cx: &mut gpui::TestAppContext) {
+fn a_remote_thread_page_opens_no_tree(cx: &mut gpui::TestAppContext) {
     use super::super::env_harness::*;
     let remote = remote_side(FakeTailnet::default());
     let (ws, _, cx) = local_workspace(std::sync::Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
+    wait_until(cx, "the remote row", |cx| {
+        raw_sidebar(&ws, cx)
+            .iter()
+            .any(|(_, r)| r.iter().any(|r| r == "fix the login bug"))
+    });
+    click_row(&ws, "fix the login bug", cx);
     assert!(
-        ws.read_with(cx, |ws, _| ws.is_remote()),
-        "showing the other machine"
+        ws.read_with(cx, |ws, _| ws.shows_remote_thread()),
+        "showing the other machine's thread"
     );
     cx.dispatch_action(super::OpenFileTree);
     cx.run_until_parked();
@@ -255,7 +261,7 @@ fn opening_a_link_row_that_leaves_the_folder_is_refused(cx: &mut gpui::TestAppCo
 }
 
 #[gpui::test]
-fn an_open_tree_empties_when_the_window_shows_another_machine(cx: &mut gpui::TestAppContext) {
+fn an_open_tree_empties_when_the_page_shows_another_machines_thread(cx: &mut gpui::TestAppContext) {
     use super::super::env_harness::*;
     let remote = remote_side(FakeTailnet::default());
     let (ws, _, cx) = local_workspace(std::sync::Arc::default(), None, remote.options(), cx);
@@ -274,6 +280,12 @@ fn an_open_tree_empties_when_the_window_shows_another_machine(cx: &mut gpui::Tes
         tree.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "local.rs"))
     });
     connect(&ws, &remote, cx);
+    wait_until(cx, "the remote row", |cx| {
+        raw_sidebar(&ws, cx)
+            .iter()
+            .any(|(_, r)| r.iter().any(|r| r == "fix the login bug"))
+    });
+    click_row(&ws, "fix the login bug", cx);
     wait_until(cx, "the local files gone", |cx| {
         tree.read_with(cx, |t, _| {
             t.rows.is_empty() && t.root.as_os_str().is_empty()

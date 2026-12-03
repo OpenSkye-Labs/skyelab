@@ -51,11 +51,9 @@ fn backoff(failures: u32) -> Duration {
 
 impl Workspace {
     pub(super) fn usage_shown(&self, _cx: &gpui::App) -> bool {
-        // A remote's accounts live on its machine; only this machine's CLIs are asked.
-        !self.is_remote()
-            // The card isn't drawn on a page with no thread (#262).
-            && ((self.details_open && !self.page.is_full())
-                || self.utility() == Some(super::settings_tab::Utility::Usage))
+        // The card isn't drawn on a page with no thread (#262).
+        (self.details_open && !self.page.is_full())
+            || self.utility() == Some(super::settings_tab::Utility::Usage)
     }
 
     /// Starts polling if usage is shown and nothing polls yet; it stops by itself once neither is shown.

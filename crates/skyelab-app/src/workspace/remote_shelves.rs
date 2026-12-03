@@ -11,11 +11,9 @@ use skyelab_core::snooze;
 use skyelab_protocol::{ErrorCode, RpcError};
 
 impl Workspace {
-    /// The connection to `host` that lists its threads here: the machine shown, else a linked one.
+    /// The connection to `host` that lists its threads here.
     fn env_on(&self, host: &str, cx: &gpui::App) -> Option<Entity<RemoteEnv>> {
-        self.remote_env()
-            .filter(|e| e.read(cx).host.eq_ignore_ascii_case(host))
-            .or_else(|| self.linked_envs_of(host, cx).pop())
+        self.linked_envs_of(host, cx).pop()
     }
 
     /// A row's settle or snooze button on another machine's thread. Settling and snoozing offer an Undo.

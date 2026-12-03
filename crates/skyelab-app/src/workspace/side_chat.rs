@@ -299,9 +299,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // side chats are this machine's only
-        }
         let Some(row) = parent
             .read(cx)
             .thread

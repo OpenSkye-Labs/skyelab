@@ -1,4 +1,4 @@
-//! The environment picker: which tailnet devices it offers, adding one by name, and recents in settings.toml.
+//! The machine menu: which tailnet devices it offers, adding one by name, and saved machines in settings.toml.
 
 use super::env_harness::*;
 use super::*;
@@ -39,19 +39,19 @@ fn picker_offers_this_mac_and_only_your_online_devices(cx: &mut TestAppContext) 
         assert_eq!(p.entries(cx), ["This Mac", "laptop.example.ts.net"]);
     });
 
-    // Add by MagicDNS name: the typed name becomes the remote environment, and it connects.
+    // Add by MagicDNS name: the typed name is saved, and it connects.
     picker.update_in(cx, |p, window, cx| p.set_typed(NODE_NAME, window, cx));
     cx.dispatch_action(env_picker::ConnectTyped);
     wait_until(cx, "connected", |cx| state(&ws, cx) == "Connected");
     let host = ws.read_with(cx, |ws, cx| {
-        ws.remote_env().map(|e| e.read(cx).host.clone())
+        ws.linked_envs().first().cloned().map(|e| e.read(cx).host.clone())
     });
     assert_eq!(host.as_deref(), Some(NODE_NAME));
-    picker.read_with(cx, |p, _| assert_eq!(p.current.as_deref(), Some(NODE_NAME)));
+    picker.read_with(cx, |p, _| assert_eq!(p.saved, [NODE_NAME]));
 }
 
 #[gpui::test]
-fn picker_remembers_recent_environments_and_keeps_other_settings(cx: &mut TestAppContext) {
+fn picker_saves_machines_and_keeps_other_settings(cx: &mut TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("settings.toml");
@@ -66,20 +66,19 @@ fn picker_remembers_recent_environments_and_keeps_other_settings(cx: &mut TestAp
 
     switch(&ws, Some(NODE_NAME), cx);
     wait_until(cx, "saved", |_| {
-        AppSettings::load(&path).expect("load").recent_environments == [NODE_NAME]
+        AppSettings::load(&path).expect("load").linked_environments == [NODE_NAME]
     });
-    switch(&ws, None, cx);
     switch(&ws, Some("laptop.example.ts.net"), cx);
     switch(&ws, Some(NODE_NAME), cx);
-    wait_until(cx, "reordered", |_| {
-        AppSettings::load(&path).expect("load").recent_environments
+    wait_until(cx, "both saved, in order", |_| {
+        AppSettings::load(&path).expect("load").linked_environments
             == [NODE_NAME, "laptop.example.ts.net"]
     });
     assert!(
         AppSettings::load(&path).expect("load").share_on_tailnet,
         "kept"
     );
-    // Recents show in the picker.
+    // Saved machines show in the menu.
     let picker = ws.read_with(cx, |ws, _| ws.env_picker().expect("picker"));
     picker.read_with(cx, |p, cx| {
         assert!(p.entries(cx).contains(&"laptop.example.ts.net".to_owned()))

@@ -1,14 +1,17 @@
-//! Settings → Machines (T3's Connections settings): whether this machine is shared, every machine you can drive with
-//! its status and Connect / Disconnect / Forget, and adding one by its MagicDNS name. It reads the machine menu's
-//! list (`EnvPicker`) and dispatches the same actions, so what connects and how a machine is trusted don't change.
+//! Settings → Machines (T3's saved environments): whether this machine is shared, every saved machine with its
+//! status, an on/off switch, Retry and Forget, online devices to add, and adding one by its MagicDNS name. It reads
+//! the machine menu's list (`EnvPicker`) and dispatches the workspace's actions, so what connects and how a machine is
+//! trusted don't change.
 
-use super::env_mode::SwitchEnvironment;
+use super::env_linked::ToggleLinkedEnvironment;
+use super::env_mode::{RetryEnvironment, TrustRemoteNode};
 use super::env_picker::{ConnectTyped, EnvPicker, ForgetEnvironment, MachineKind, machine_icon};
+use crate::environment::ConnState;
 use crate::remote::Remote;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
-use crate::ui::{Button, TextField};
+use crate::ui::{Button, Switch, TextField};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{Context, Entity, IntoElement, SharedString, Subscription, Window, div, prelude::*};
 
@@ -64,7 +67,19 @@ impl Render for MachinesPage {
         let _render = crate::debug_renders::count("MachinesPage");
         let picker = self.picker.read(cx);
         let machines = picker.machines(cx);
-        let recents = picker.recents.clone();
+        // (state, node it presents) of each connection, for Retry and Trust it.
+        let states: Vec<(String, ConnState, Option<String>)> = picker
+            .envs
+            .iter()
+            .map(|e| {
+                let e = e.read(cx);
+                (
+                    e.host.clone(),
+                    e.state.clone(),
+                    e.presented_node().map(str::to_owned),
+                )
+            })
+            .collect();
         let (typed, error, peers_error) = (
             picker.typed_input().clone(),
             picker.error.clone(),
@@ -123,14 +138,11 @@ impl Render for MachinesPage {
         });
         let rows = machines.into_iter().enumerate().map(|(n, m)| {
             let id = SharedString::from(format!("machine-{}", m.label));
-            let status: SharedString = match m.kind {
-                MachineKind::This if m.current => "This machine · shown now".into(),
-                MachineKind::This => "This machine".into(),
-                _ if m.current => m.status.1.clone(),
-                MachineKind::Device => m.status.1.clone(),
-                MachineKind::Recent => "Recent · not among your online devices".into(),
-            };
-            let host = m.host.clone();
+            let host = m.host.clone().unwrap_or_default();
+            let state = states
+                .iter()
+                .find(|(h, ..)| h.eq_ignore_ascii_case(&host))
+                .map(|(_, s, node)| (s.clone(), node.clone()));
             let button = |id: &str, label: &'static str| {
                 Button::new(SharedString::from(format!("{id}-{}", m.label)))
                     .small()
@@ -138,16 +150,24 @@ impl Render for MachinesPage {
                     .label(label)
                     .accessibility_label(format!("{label}: {}", m.label))
             };
-            let switch_to = |target: Option<String>| {
+            let send = |action: Box<dyn gpui::Action>| {
                 move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut gpui::App| {
-                    crate::workspace::dispatch(
-                        Box::new(SwitchEnvironment {
-                            host: target.clone(),
-                        }),
-                        window,
-                        cx,
-                    )
+                    crate::workspace::dispatch(action.boxed_clone(), window, cx)
                 }
+            };
+            // Retry while on and not up (the client also retries by itself, with a growing wait).
+            let retry = m.kind == MachineKind::Saved
+                && m.on
+                && !matches!(
+                    state,
+                    Some((ConnState::Connected | ConnState::Connecting, _))
+                );
+            // Only a node the connection really presents can be trusted (none: an old server sent no id).
+            let trust = match &state {
+                Some((ConnState::NodeChanged { now, .. }, Some(shown))) if now == shown => {
+                    Some(now.clone())
+                }
+                _ => None,
             };
             ui::group_row(n == 0, theme)
                 .id(id)
@@ -166,42 +186,49 @@ impl Render for MachinesPage {
                             h_flex()
                                 .gap_1p5()
                                 .child(ui::StatusDot::new(m.status.0))
-                                .child(muted(status).min_w_0().truncate()),
+                                .child(muted(m.status.1.clone()).min_w_0().truncate()),
                         ),
                 )
-                .map(|row| match (&host, m.current) {
-                    // On another machine now: Disconnect goes back to this one.
-                    (Some(_), true) => row.child(
-                        button("machine-disconnect", "Disconnect").on_click(switch_to(None)),
-                    ),
-                    (Some(_), false) => row.child(
-                        button("machine-connect", "Connect")
-                            .outline()
-                            .on_click(switch_to(host.clone())),
-                    ),
-                    (None, false) => row
-                        .child(button("machine-connect", "Switch back").on_click(switch_to(None))),
-                    (None, true) => row,
+                .when_some(trust, |row, node_id| {
+                    row.child(button("machine-trust", "Trust it").outline().on_click(send(
+                        Box::new(TrustRemoteNode {
+                            host: host.clone(),
+                            node_id,
+                        }),
+                    )))
                 })
-                // A recent name can also be online now, listed among your devices.
-                .when(
-                    !m.current
-                        && host
-                            .as_ref()
-                            .is_some_and(|h| recents.iter().any(|r| r.eq_ignore_ascii_case(h))),
-                    |row| {
-                        let host = host.clone().unwrap_or_default();
-                        row.child(button("machine-forget", "Forget").on_click(
-                            move |_, window, cx| {
-                                crate::workspace::dispatch(
-                                    Box::new(ForgetEnvironment { host: host.clone() }),
-                                    window,
-                                    cx,
-                                )
-                            },
-                        ))
-                    },
-                )
+                .when(retry, |row| {
+                    row.child(
+                        button("machine-retry", "Retry")
+                            .on_click(send(Box::new(RetryEnvironment { host: host.clone() }))),
+                    )
+                })
+                .when(m.kind == MachineKind::Saved, |row| {
+                    row.child(
+                        button("machine-forget", "Forget")
+                            .on_click(send(Box::new(ForgetEnvironment { host: host.clone() }))),
+                    )
+                    .child(
+                        Switch::new(SharedString::from(format!("machine-on-{}", m.label)))
+                            .checked(m.on)
+                            .accessibility_label(format!("Connect to {}", m.label))
+                            .on_click({
+                                let toggle = ToggleLinkedEnvironment { host: host.clone() };
+                                move |_, window, cx| {
+                                    crate::workspace::dispatch(Box::new(toggle.clone()), window, cx)
+                                }
+                            }),
+                    )
+                })
+                .when(m.kind == MachineKind::Device, |row| {
+                    row.child(
+                        button("machine-connect", "Add")
+                            .outline()
+                            .on_click(send(Box::new(ToggleLinkedEnvironment {
+                                host: host.clone(),
+                            }))),
+                    )
+                })
         });
         let add = ui::group_row(true, theme)
             .items_start()
@@ -260,8 +287,8 @@ impl Render for MachinesPage {
                     .text_size(ui::BODY)
                     .child(crate::settings::widgets::heading(
                         "Machines",
-                        "Drive your other machines from this window. The composer's machine chip switches between \
-                         them.",
+                        "Every machine you add stays connected: its projects and threads show in the sidebar with \
+                         this machine's, each marked with where it runs.",
                         cx,
                     ))
                     .children(sharing.map(|row| {

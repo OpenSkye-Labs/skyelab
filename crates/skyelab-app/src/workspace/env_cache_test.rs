@@ -139,7 +139,7 @@ fn cached_rows_of_a_linked_machine_show_while_connecting(cx: &mut TestAppContext
     assert!(
         raw_sidebar(&ws, cx)
             .iter()
-            .any(|(t, r)| t == "Linked machines" && r.iter().any(|r| r.contains("Connecting"))),
+            .any(|(t, r)| t == "Machines" && r.iter().any(|r| r.contains("Connecting"))),
         "{:?}",
         raw_sidebar(&ws, cx)
     );
@@ -161,7 +161,7 @@ fn live_rows_replace_the_cache_and_are_saved(cx: &mut TestAppContext) {
 
     // A cache read that finishes after live rows came never replaces them.
     write_cache(&d.cache, NODE);
-    let env = ws.read_with(cx, |ws, _| ws.remote_env().expect("remote").clone());
+    let env = ws.read_with(cx, |ws, _| ws.linked_envs().first().cloned().expect("remote").clone());
     env.update(cx, |e, cx| e.load_cache(cx));
     for _ in 0..20 {
         cx.run_until_parked();

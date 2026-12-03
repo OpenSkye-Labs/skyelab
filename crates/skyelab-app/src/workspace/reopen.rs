@@ -34,14 +34,6 @@ pub(crate) fn remember(window: &Window, closed: Closed, cx: &mut App) {
     }
 }
 
-/// How many closed tabs `window` can reopen.
-#[cfg(test)]
-pub(crate) fn pending(window: &Window, cx: &App) -> usize {
-    let here = window.window_handle();
-    cx.try_global::<ClosedViews>()
-        .map_or(0, |c| c.0.iter().filter(|(w, _)| *w == here).count())
-}
-
 impl Workspace {
     /// Reopens this window's latest closed tab that can still come back (a Changes tab whose thread view is gone is
     /// skipped and forgotten).
@@ -52,9 +44,6 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         // A remote machine's view has no local tabs to reopen; keep the list for when it's local again.
-        if self.is_remote() {
-            return;
-        }
         let here = window.window_handle();
         loop {
             let latest = cx

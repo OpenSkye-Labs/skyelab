@@ -20,17 +20,9 @@ fn remote_send_while_reconnecting_keeps_the_prompt(cx: &mut TestAppContext) {
         ws.remote_tabs().into_iter().next().expect("tab")
     });
 
-    // The account pill stays when another project (or none) is listed.
     wait_until(cx, "account", |cx| {
-        view.read_with(cx, |v, cx| v.account(cx).is_some())
+        view.read_with(cx, |v, cx| v.account(cx)).as_deref() == Some("work")
     });
-    ws.read_with(cx, |ws, _| ws.remote_env().expect("env"))
-        .update(cx, |e, cx| e.select_project(-1, cx));
-    cx.run_until_parked();
-    assert_eq!(
-        view.read_with(cx, |v, cx| v.account(cx)).as_deref(),
-        Some("work")
-    );
 
     // Picking the machine you're on keeps the connection and its tabs.
     switch(&ws, Some(NODE_NAME), cx);

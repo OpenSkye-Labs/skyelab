@@ -257,15 +257,12 @@ impl Workspace {
     /// Wakes at the next scheduled limit resume. Like the snooze timer, it reads the wall clock again at least each
     /// minute, since the monotonic timer stops while the machine sleeps.
     pub(in crate::workspace) fn arm_limit_resume(&mut self, cx: &mut Context<Self>) {
-        let next = if self.is_remote() {
-            None // the rows shown are another machine's; its own app resumes them
-        } else {
-            self.threads
-                .iter()
-                .filter(|t| t.archived_at.is_none())
-                .filter_map(|t| t.limit_resume_at)
-                .min()
-        };
+        let next = self
+            .threads
+            .iter()
+            .filter(|t| t.archived_at.is_none())
+            .filter_map(|t| t.limit_resume_at)
+            .min();
         if self.previews.limit_resume.as_ref().map(|w| w.0) == next {
             return;
         }

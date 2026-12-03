@@ -60,11 +60,10 @@ fn a_pinned_name_without_a_node_id_is_refused(cx: &mut TestAppContext) {
     settle(cx);
     assert!(state(&ws, cx).contains("different machine"));
     assert!(sidebar(&ws, cx)[0].1.is_empty(), "no projects from it");
-    // No node to trust, so no Trust button.
-    let button = ws.read_with(cx, |ws, cx| {
-        ws.sidebar.read(cx).sections[0].button.is_some()
-    });
-    assert!(!button, "nothing to trust without a node id");
+    // No node to trust, so Settings → Machines offers no Trust it.
+    let env = remote_env(&ws, cx).expect("a connection");
+    let node = env.read_with(cx, |e, _| e.presented_node().map(str::to_owned));
+    assert_eq!(node, None, "nothing to trust without a node id");
 }
 
 #[gpui::test]

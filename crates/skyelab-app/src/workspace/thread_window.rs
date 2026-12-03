@@ -426,7 +426,6 @@ impl ThreadView {
             return;
         }
         self.window = window.window_handle();
-        self.remote_window = super::super::env_mode::shows_remote(cx, self.window);
         self.lists.add(self.window, cx);
         self.prompt.update(cx, |p, cx| p.rebind(window, cx));
         // The prompt's subscription is always the first.

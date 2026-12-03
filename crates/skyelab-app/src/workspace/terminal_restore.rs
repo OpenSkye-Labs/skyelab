@@ -46,7 +46,7 @@ impl Workspace {
 
     /// Opens the saved tabs that show now: those with no thread, and the shown thread's.
     pub(super) fn open_saved_terminals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.terms.saved.is_empty() || self.is_remote() {
+        if self.terms.saved.is_empty() {
             return;
         }
         let shown = self.launch_thread(cx); // a Compare page's tabs are its first column's
@@ -135,10 +135,6 @@ impl Workspace {
             mut index,
         } = pending;
         self.terms.restoring.retain(|(k, _)| *k != key);
-        if self.is_remote() {
-            self.terms.saved.push(tab); // back to waiting: this window shows another machine now
-            return;
-        }
         let mut panes = Vec::new();
         for (i, opened) in options.into_iter().enumerate() {
             let view = opened.and_then(|(o, account)| {

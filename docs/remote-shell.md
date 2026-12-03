@@ -1,6 +1,6 @@
 # The shell stream (protocol 1.7)
 
-Part of [remote.md](remote.md). A remote or linked machine's sidebar stays current without polling, like T3's shell
+Part of [remote.md](remote.md). A saved machine's rows stay current without polling, like T3's shell
 snapshot and events:
 
 - `subscribe_shell` answers `Reply::Shell { seq, projects, threads }`: every listed project and thread (removed
@@ -38,7 +38,7 @@ snapshot and events:
 
 ## Cached shell snapshots
 
-A linked or switched-to machine's rows show at launch, before its `wss://` handshake finishes, from the last ones
+A saved machine's rows show at launch, before its `wss://` handshake finishes, from the last ones
 saved (`skyelab_env::cache`, app glue in `environment_cache.rs`):
 
 - One file per MagicDNS name in `<cache dir>/<APP_DIR>/remote-shells/` (`~/Library/Caches/skyelab-dev/...` for a
@@ -48,8 +48,8 @@ saved (`skyelab_env::cache`, app glue in `environment_cache.rs`):
 - Read at `RemoteEnv::new`, off the UI thread, only when the name has a pinned node (`environment_nodes` in
   `settings.toml`) and the file names both that host and that node. A missing, broken, other-schema or over-8 MiB
   file is no cache, never an error. The rows show with the connecting state; every action stays refused until the
-  connection is `Connected`, as with any rows of a machine not connected. A linked machine shows them in This
-  Mac's list next to its "Connecting" row (also while reconnecting).
+  connection is `Connected`, as with any rows of a machine not connected. A saved machine shows them in the
+  list next to its "Connecting" row (also while reconnecting).
 - Live rows always win: the first snapshot, delta or 1.6 listing marks the rows live, and a cache read finishing
   later is dropped. Live rows are saved 2 s after a change (once however many come), only while `Connected` on the
   pinned node.

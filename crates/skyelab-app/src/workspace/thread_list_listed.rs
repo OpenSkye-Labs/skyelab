@@ -16,12 +16,43 @@ impl Workspace {
                     || hits.as_ref().is_some_and(|hits| hits.contains_key(&t.id))
             }
         };
-        let in_scope = |t: &&Thread| self.scope.is_empty() || self.scope.contains(&t.project_id);
+        let in_scope = |t: &&Thread| !self.scoped() || self.scope.contains(&t.project_id);
         self.threads
             .iter()
             .filter(in_scope)
             .filter(matches)
             .partition(|t| t.archived_at.is_none())
+    }
+
+    /// The list is narrowed to some projects, of this machine or a saved one.
+    pub(in crate::workspace) fn scoped(&self) -> bool {
+        !self.scope.is_empty() || !self.env.remote_scope.is_empty()
+    }
+
+    /// Whether a saved machine's thread lists: in the scope, matching the filter.
+    // shortcut: a remote row matches on its title and last reply, client-side over the rows that machine listed; a
+    // protocol search call running the store's full-text search there would also match older messages.
+    pub(in crate::workspace) fn lists_remote(
+        &self,
+        host: &str,
+        t: &skyelab_client::Thread,
+    ) -> bool {
+        let in_scope = !self.scoped()
+            || self
+                .env
+                .remote_scope
+                .iter()
+                .any(|(h, id)| *id == t.project_id && h.eq_ignore_ascii_case(host));
+        let matches = match &self.thread_search {
+            None => true,
+            Some((q, _)) => {
+                skyelab_store::title_matches(&t.title, q)
+                    || t.preview
+                        .as_deref()
+                        .is_some_and(|p| skyelab_store::title_matches(p, q))
+            }
+        };
+        in_scope && matches
     }
 
     /// Every listed thread (archived ones while shown) is in one project, so rows leave its name out; their

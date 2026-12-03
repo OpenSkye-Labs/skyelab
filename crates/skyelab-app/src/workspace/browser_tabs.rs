@@ -47,8 +47,10 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Entity<BrowserView> {
         let forwarded = url.is_some_and(|url| {
-            self.remote_env()
-                .is_some_and(|env| env.read(cx).forwards_page(url))
+            self.env
+                .linked
+                .iter()
+                .any(|l| l.env.read(cx).forwards_page(url))
         });
         match forwarded {
             true => cx.new(|cx| BrowserView::new_private(url, window, cx)),

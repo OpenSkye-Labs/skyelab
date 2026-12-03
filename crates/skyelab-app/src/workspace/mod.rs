@@ -135,7 +135,7 @@ mod thread_items;
 mod thread_list;
 mod thread_search;
 mod timeline_list;
-use thread_list::{NewThreadIn, Previews, ToggleProjectScope};
+use thread_list::{NewThreadIn, Previews, ToggleProjectScope, ToggleRemoteScope};
 mod cached_workspace;
 mod click;
 mod diff_view;

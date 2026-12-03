@@ -39,9 +39,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // the folder and binding would land on this machine, not the one shown
-        }
         if self.config.accounts.is_empty() {
             return self.open_onboarding(&super::OpenOnboarding, window, cx);
         }
@@ -83,9 +80,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return;
-        }
         let Some(root) = self.scratch_root.clone() else {
             return self.scratch_failed(
                 "no data folder on this OS for scratch threads",
@@ -121,6 +115,7 @@ impl Workspace {
             let _ = this.update_in(cx, |this, window, cx| match stored {
                 Ok(project) => {
                     this.scope.clear();
+                    this.env.remote_scope.clear();
                     this.load_projects(Some(project.id), cx);
                     let (config, backend) = (this.config.clone(), this.backend.clone());
                     let view = cx.new(|cx| ThreadView::new(&project, config, backend, window, cx));

@@ -1,9 +1,9 @@
-//! The machine menu (T3's environment selector): this machine, your online tailnet devices and recent ones. It opens
-//! from the composer footer's machine chip, the status bar's Remote badge and the palette, as a floating card at the
-//! point clicked. Adding a machine by name and forgetting one live in Settings → Machines (`machines_page.rs`).
-//! Picking a row dispatches `SwitchEnvironment`; the workspace does the switching.
+//! The machine menu: this machine, your saved machines with their connection state, and online devices not saved yet.
+//! It opens from the composer footer's machine chip and the palette, as a floating card at the point clicked. It
+//! never switches the window: every saved machine is part of it (`env_linked.rs`). A saved row opens Settings →
+//! Machines (on/off, Retry, Forget); an online device's row saves and connects it.
 
-use super::env_mode::SwitchEnvironment;
+use super::env_linked::ToggleLinkedEnvironment;
 use crate::environment::RemoteEnv;
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
@@ -38,7 +38,7 @@ impl ShowEnvironments {
     }
 }
 
-/// Drops a remembered name from the recents (Settings → Machines).
+/// Drops a saved machine (Settings → Machines' Forget).
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = skyelab, no_json)]
 pub struct ForgetEnvironment {
@@ -54,8 +54,10 @@ pub(super) const MENU_W: f32 = 340.;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MachineKind {
     This,
+    /// A saved machine, on or off.
+    Saved,
+    /// One of your online devices, not saved.
     Device,
-    Recent,
 }
 
 /// One row of the machine list, shared by the menu and Settings → Machines.
@@ -64,8 +66,8 @@ pub struct Machine {
     pub host: Option<String>,
     pub label: SharedString,
     pub kind: MachineKind,
-    /// The window shows this machine now.
-    pub current: bool,
+    /// A saved machine that is on (connecting or connected).
+    pub on: bool,
     /// The status dot and what it means.
     pub status: (Hsla, SharedString),
 }
@@ -74,16 +76,16 @@ pub struct EnvPicker {
     pub open: bool,
     /// Where the menu's bottom-left corner sits; `None` (the palette) puts it over the bottom of the window.
     pub anchor: Option<Point<Pixels>>,
-    /// The remote host in use; `None` is this machine.
-    pub current: Option<String>,
-    /// The connection to `current`, for its status dot.
-    pub(super) remote: Option<Entity<RemoteEnv>>,
+    /// Saved machines, in the order saved, and those of them turned off.
+    pub saved: Vec<String>,
+    pub off: Vec<String>,
+    /// The connections of the saved machines that are on, for their status.
+    pub envs: Vec<Entity<RemoteEnv>>,
     /// MagicDNS names of your online devices.
     pub peers: Vec<String>,
-    pub recents: Vec<String>,
     /// Why the device list is empty (Tailscale off, not installed).
     pub peers_error: Option<SharedString>,
-    /// Why the last pick, connection start or recents save failed.
+    /// Why the last typed name, connection start or save failed.
     pub error: Option<SharedString>,
     typed: Entity<TextInput>,
     /// The menu's modal layer: drawn over the whole window, it sits outside a sheet's own trap.
@@ -108,10 +110,10 @@ impl EnvPicker {
             open: false,
             trap: cx.focus_handle(),
             anchor: None,
-            current: None,
-            remote: None,
+            saved: Vec::new(),
+            off: Vec::new(),
+            envs: Vec::new(),
             peers: Vec::new(),
-            recents: Vec::new(),
             peers_error: None,
             error: None,
             typed,
@@ -130,49 +132,44 @@ impl EnvPicker {
             .into()
     }
 
-    /// Every row, in order: this machine, your online devices, then recent names not already listed.
+    /// Every row, in order: this machine, the saved machines, then online devices not saved.
     pub fn machines(&self, cx: &gpui::App) -> Vec<Machine> {
         let theme = cx.theme();
-        let is = |h: &str| {
-            self.current
-                .as_deref()
-                .is_some_and(|c| c.eq_ignore_ascii_case(h))
-        };
-        let status = |host: &str, online: bool| -> (Hsla, SharedString) {
-            match &self.remote {
-                Some(env) if is(host) => {
-                    let state = &env.read(cx).state;
-                    (state.color(theme), state.label())
-                }
-                _ if online => (theme.success, "Online".into()),
-                _ => (
-                    theme.muted_foreground.opacity(0.5),
-                    "Not among your online devices".into(),
-                ),
-            }
-        };
+        let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
         let mut rows = vec![Machine {
             host: None,
             label: Self::this_machine(),
             kind: MachineKind::This,
-            current: self.current.is_none(),
+            on: true,
             status: (theme.success, "This machine".into()),
         }];
-        rows.extend(self.peers.iter().map(|p| Machine {
-            host: Some(p.clone()),
-            label: p.clone().into(),
-            kind: MachineKind::Device,
-            current: is(p),
-            status: status(p, true),
-        }));
-        for r in &self.recents {
-            if !self.peers.iter().any(|p| p.eq_ignore_ascii_case(r)) {
+        for host in &self.saved {
+            let off = self.off.iter().any(|o| same(o, host));
+            let env = self.envs.iter().find(|e| same(&e.read(cx).host, host));
+            let status = match env {
+                _ if off => (theme.muted_foreground.opacity(0.5), "Off".into()),
+                Some(env) => {
+                    let state = &env.read(cx).state;
+                    (state.color(theme), state.label())
+                }
+                None => (theme.danger, "Couldn't start the connection".into()),
+            };
+            rows.push(Machine {
+                host: Some(host.clone()),
+                label: host.clone().into(),
+                kind: MachineKind::Saved,
+                on: !off,
+                status,
+            });
+        }
+        for p in &self.peers {
+            if !self.saved.iter().any(|h| same(h, p)) {
                 rows.push(Machine {
-                    host: Some(r.clone()),
-                    label: r.clone().into(),
-                    kind: MachineKind::Recent,
-                    current: is(r),
-                    status: status(r, false),
+                    host: Some(p.clone()),
+                    label: p.clone().into(),
+                    kind: MachineKind::Device,
+                    on: false,
+                    status: (theme.success, "Online · not added".into()),
                 });
             }
         }
@@ -277,7 +274,7 @@ fn caption(text: &'static str, cx: &gpui::App) -> gpui::Div {
 pub(super) fn machine_icon(kind: MachineKind) -> SkyeIcon {
     match kind {
         MachineKind::This => SkyeIcon::Monitor,
-        MachineKind::Device | MachineKind::Recent => SkyeIcon::Remote,
+        MachineKind::Saved | MachineKind::Device => SkyeIcon::Remote,
     }
 }
 
@@ -287,46 +284,54 @@ impl Render for EnvPicker {
         let machines = self.machines(cx);
         let theme = cx.theme();
         let row = |m: Machine| {
-            let action = SwitchEnvironment {
-                host: m.host.clone(),
+            // A saved machine opens its settings; an online device not added yet is added and connected.
+            let action: Box<dyn gpui::Action> = match (&m.kind, &m.host) {
+                (MachineKind::Device, Some(host)) => {
+                    Box::new(ToggleLinkedEnvironment { host: host.clone() })
+                }
+                _ => Box::new(super::keys::OpenSettingsSection {
+                    section: crate::settings::Section::Machines,
+                }),
             };
             let tip: SharedString = match &m.host {
+                Some(h) if m.kind == MachineKind::Device => format!("{h} · click to add it").into(),
                 Some(h) => format!("{h} · {}", m.status.1).into(),
                 None => format!("{} · this machine", m.label).into(),
             };
             let row_label = format!("{} · {}", m.label, m.status.1);
-            ui::row(
-                SharedString::from(format!("env-{}", m.label)),
-                m.current,
-                theme,
-            )
-            .aria_label(row_label)
-            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            .on_click(move |_, window, cx| {
-                crate::workspace::dispatch(action.boxed_clone(), window, cx)
-            })
-            .child(
-                Icon::new(machine_icon(m.kind))
-                    .size_3p5()
-                    .text_color(theme.muted_foreground),
-            )
-            .child(div().flex_1().min_w_0().truncate().child(m.label))
-            .when(m.kind != MachineKind::This, |r| {
-                r.child(ui::StatusDot::new(m.status.0))
-            })
-            .child(div().w(px(14.)).flex_shrink_0().when(m.current, |d| {
-                d.child(Icon::new(SkyeIcon::Check).size_3p5())
-            }))
+            ui::row(SharedString::from(format!("env-{}", m.label)), false, theme)
+                .aria_label(row_label)
+                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                .on_click(move |_, window, cx| {
+                    crate::workspace::dispatch(action.boxed_clone(), window, cx)
+                })
+                .child(
+                    Icon::new(machine_icon(m.kind))
+                        .size_3p5()
+                        .text_color(theme.muted_foreground),
+                )
+                .child(div().flex_1().min_w_0().truncate().child(m.label))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(ui::META)
+                        .text_color(theme.muted_foreground)
+                        .child(m.status.1.clone()),
+                )
+                .when(m.kind != MachineKind::This, |r| {
+                    r.child(ui::StatusDot::new(m.status.0))
+                })
         };
         let mut this = None;
-        let (mut devices, mut recents) = (Vec::new(), Vec::new());
+        let (mut saved, mut devices) = (Vec::new(), Vec::new());
         for m in machines {
             match m.kind {
                 MachineKind::This => this = Some(m),
+                MachineKind::Saved => saved.push(m),
                 MachineKind::Device => devices.push(m),
-                MachineKind::Recent => recents.push(m),
             }
         }
+        let no_devices = devices.is_empty();
         let note = |text: SharedString| {
             div()
                 .px_2p5()
@@ -362,18 +367,17 @@ impl Render for EnvPicker {
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(caption("This machine", cx))
             .children(this.map(row))
-            .child(caption("Your devices", cx))
-            .when(devices.is_empty(), |l| {
-                l.child(note(
-                    self.peers_error
-                        .clone()
-                        .unwrap_or("No other devices online".into()),
-                ))
+            .child(caption("Your machines", cx))
+            .when(saved.is_empty(), |l| {
+                l.child(note("None added yet. Pick an online device below, or add one in Settings → Machines.".into()))
             })
-            .children(devices.into_iter().map(row))
-            .when(!recents.is_empty(), |l| {
-                l.child(caption("Recent", cx))
-                    .children(recents.into_iter().map(row))
+            .children(saved.into_iter().map(row))
+            .when(!devices.is_empty(), |l| {
+                l.child(caption("Online, not added", cx))
+                    .children(devices.into_iter().map(row))
+            })
+            .when(no_devices && self.peers_error.is_some(), |l| {
+                l.child(note(self.peers_error.clone().unwrap_or_default()))
             })
             .children(
                 self.error

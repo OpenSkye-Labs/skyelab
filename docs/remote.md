@@ -135,19 +135,29 @@ Disconnect button.
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).
 
-**Driving another machine (the environment switcher).** The composer footer's machine chip (also the palette's
-Switch Machine and the status bar's Remote badge) opens a menu that picks which machine the window shows: this
-machine, your own online tailnet devices (same ownership rule as the gate: your user, untagged, not this node) and
-recent ones. Settings → Machines lists the same machines with Connect / Disconnect / Forget and takes a MagicDNS name
-typed by hand. Recents are saved as `recent_environments` in `settings.toml`; Forget removes one there (and its cached
-shell, below) and leaves its trusted node in `environment_nodes`.
-On a remote machine the sidebar comes from its daemon through `skyelab-client`, in the local flat list's sections,
-with each thread's pin and last reply (1.4: `Thread.pinned`, `Thread.preview`, the reply's first 400 chars), then its
-projects. **The shell stream (1.7)** keeps it current without polling, and the last one is cached on disk so a
-machine's threads show at launch before its connection is up: see [remote-shell.md](remote-shell.md).
-Opening a thread watches its events (the client fills gaps and replays after reconnects) into a remote thread page that draws
-items with the same renderer as a local thread. Send starts a thread or sends a follow-up there; Stop interrupts it.
-The status bar and the thread header say which machine you are on and its connection state (connecting, connected,
+**Machines are part of the app (no switching).** Every saved machine (`linked_environments` in `settings.toml`,
+except those in `disabled_environments`) gets its own `RemoteEnv` at launch (`workspace/env_linked.rs`), made by
+`Workspace::dial` (approve each connection, peer verifier, node pin, Trust it), and reconnects with the client's
+backoff. The window never becomes one machine: its projects join the sidebar's project filter with an "On <machine>"
+badge (a `remote_scope` of (host, project id) beside the local `scope`), its thread rows (built by
+`env_sidebar.rs::remote_row`) mix into the day groups with the machine in their meta line, and search filters them by
+title and last reply on the client (shortcut: a server-side search call would also match older messages). New thread
+aimed at one of its projects (a one-project scope, or the "New thread in…" picker) opens a `RemoteThreadView` that
+starts the thread with `start_thread`; that machine resolves the folder's account from its own accounts.toml. Settings
+→ Machines lists the saved machines with an on/off switch (`ToggleLinkedEnvironment`), Retry (`RetryEnvironment`:
+drop and dial again, so the node and this device's approval are checked afresh), Trust it and Forget, plus online
+devices to add and a MagicDNS name field. Only MagicDNS names can be saved (`skyelab_protocol::is_magicdns_name`,
+shared with mobile). Older files' `recent_environments` (machines switched to before) are moved into the saved list on
+the first launch. Forget removes a machine and its cached shell (below) and leaves its trusted node in
+`environment_nodes`; turning one off drops its connection, pages and cache but keeps it saved.
+Each machine's rows come from its daemon through `skyelab-client`, with each thread's pin and last reply (1.4:
+`Thread.pinned`, `Thread.preview`, the reply's first 400 chars). **The shell stream (1.7)** keeps them current without
+polling, and the last one is cached on disk so a machine's threads show at launch before its connection is up: see
+[remote-shell.md](remote-shell.md). Opening a thread watches its events (the client fills gaps and replays after
+reconnects) into a remote thread page that draws items with the same renderer as a local thread. Send starts a thread
+or sends a follow-up there; Stop interrupts it. The palette's port forwarding acts on the machine whose thread the page
+shows, else the only connected one (with several and none shown, none).
+The status bar's Machines item and the remote thread header say each machine's connection state (connecting, connected,
 reconnecting, version mismatch, "that machine didn't accept this device" when its whois refuses you, or
 "not connected" when your own whois refuses it, below). The remote's refusal is the client's typed
 `DisconnectKind::Refused`: TCP connected, then the server hung up before sending a byte
@@ -155,16 +165,10 @@ reconnecting, version mismatch, "that machine didn't accept this device" when it
 The account shows as "Label · id" from the remote's own accounts.toml (protocol 1.1), or the id from a 1.0 server.
 Only MagicDNS names can be typed (`skyelab_protocol::is_magicdns_name`, shared with mobile).
 
-**Linked machines (one list for several).** Settings' `linked_environments` names machines whose threads also show
-in This Mac's sidebar (`workspace/env_linked.rs`). Each gets its own `RemoteEnv`, made by the same `Workspace::dial`
-as the switcher's (approve each connection, peer verifier, node pin, Trust it), so a linked machine can do exactly
-what the switcher can there. Rows are built by the switcher's `remote_row`, plus the machine's short name in the
-meta line, and open a `RemoteThreadView` on that machine's env as the page, without switching (`is_remote()` stays
-false, so local-only actions still see this machine). Linking is a command palette toggle (`ToggleLinkedEnvironment`) over the
-recents and linked names. A refused or untrusted connection closes that machine's pages; a machine not connected
-shows one short "Linked machines" row whose hover card holds the full state (it doesn't switch). Its rows follow the
-machine's shell stream, so a thread started, renamed, settled or finished there shows here at once. Its listings rebuild the sidebar only when a hash
-of everything its rows draw changed; a "Done" mark is kept in memory for a thread that stopped working unseen.
+A machine not connected shows one short "Machines" row in the sidebar whose hover card holds the full state, and opens
+Settings → Machines. A refused or untrusted connection closes that machine's pages. Its listings rebuild the sidebar
+only when a hash of everything its rows draw changed; a "Done" mark is kept in memory for a thread that stopped
+working unseen.
 
 **A name that moves.** In a shared tailnet a device name can be reused by another node. So the desktop client checks
 the dialled address with its own Tailscale: right after the TCP connect, before TLS, `Options::verify_peer` (backed by
@@ -190,8 +194,9 @@ an embedded libtailscale/tsnet node, or the app's LocalAPI if exposed. See [mobi
 **Nothing before the check, nothing after a refusal.** Both apps set `Options::approve_each_connection`: after
 hello the client sends nothing (watch refills and requests wait or fail `NotConnected`, pushes are dropped and
 refetched) until `Client::approve(hello)` for that exact hello, on every reconnect. A refusal or identity failure (a certificate failure included)
-clears the remote projects and threads (mobile: the empty projects screen). Local-only actions don't apply: no local terminal for a remote project, no
-worktree controls. Switching machines closes every remote thread view and drops the client, so local and remote data never mix.
+clears the remote projects and threads (mobile: the empty projects screen). Local-only actions don't apply to a remote
+thread page: no local terminal, files or worktree controls. Local and remote stores never mix: a remote row's id only
+ever goes back to its own machine's connection.
 
 **Restrict the port in your tailnet policy.** The gate already refuses other users and tagged nodes, but an ACL keeps
 them from reaching the port at all. A grant that lets only your own devices reach SkyeLab on each other:
