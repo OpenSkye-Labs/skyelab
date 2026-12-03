@@ -28,12 +28,14 @@ impl Workspace {
     }
 
     /// As before the first project load: no projects, and the load still running. Returns them for `finish_load`.
+    #[cfg(unix)] // only the unix-only remote tests use them
     pub(crate) fn unload_projects(&mut self) -> Vec<skyelab_store::Project> {
         self.starts = super::StartQueue::new();
         std::mem::take(&mut self.projects)
     }
 
     /// The first project load ends with `projects`.
+    #[cfg(unix)]
     pub(crate) fn finish_load(&mut self, projects: Vec<skyelab_store::Project>) {
         self.projects = projects;
         self.starts.loaded();
