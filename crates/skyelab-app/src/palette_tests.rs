@@ -66,20 +66,31 @@ fn rank_keeps_input_order_on_ties_and_drops_misses() {
 
 #[test]
 fn humanize_drops_the_namespace_and_splits_camel_case() {
-    assert_eq!(humanize("skyelab::OpenSettings"), "Open Settings");
-    assert_eq!(humanize("skyelab::ToggleSidebar"), "Toggle Sidebar");
+    assert_eq!(humanize("skyelab::OpenSettings"), "Open settings");
+    assert_eq!(humanize("skyelab::ToggleSidebar"), "Toggle sidebar");
     assert_eq!(humanize("terminal::Paste"), "Paste");
-    assert_eq!(humanize("skyelab::BrowserCopyUrl"), "Browser Copy URL");
-    assert_eq!(humanize("skyelab::OpenPrDiff"), "Open PR Diff");
+    assert_eq!(humanize("skyelab::BrowserCopyUrl"), "Browser copy URL");
+    assert_eq!(humanize("skyelab::OpenPrDiff"), "Open PR diff");
+}
+
+/// #253: one case for every label, as "New thread in…" and the rest of the app write them.
+#[test]
+fn humanize_writes_sentence_case() {
+    assert_eq!(humanize("skyelab::NewThread"), "New thread");
+    assert_eq!(humanize("skyelab::ContinueInCodex"), "Continue in Codex");
+    assert_eq!(
+        humanize("skyelab::ImportFromT3Code"),
+        "Import from T3 Code…"
+    );
 }
 
 #[test]
 fn humanize_prefers_the_explicit_table() {
-    assert_eq!(humanize("skyelab::ToggleEnvironments"), "Switch Machine");
-    assert_eq!(humanize("skyelab::Stop"), "Stop Agent");
+    assert_eq!(humanize("skyelab::ToggleEnvironments"), "Switch machine");
+    assert_eq!(humanize("skyelab::Stop"), "Stop agent");
     // The palette names the docks as their header buttons' tooltips do.
-    assert_eq!(humanize("skyelab::ToggleBottomPanel"), "Toggle Terminal");
-    assert_eq!(humanize("skyelab::ToggleRightPanel"), "Toggle Tools Panel");
+    assert_eq!(humanize("skyelab::ToggleBottomPanel"), "Toggle terminal");
+    assert_eq!(humanize("skyelab::ToggleRightPanel"), "Toggle tools panel");
 }
 
 #[test]

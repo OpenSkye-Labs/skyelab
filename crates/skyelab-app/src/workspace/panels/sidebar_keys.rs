@@ -232,11 +232,12 @@ impl Sidebar {
             .map(|(l, a)| (l.clone(), a.boxed_clone()))
             .collect();
         let shelf = marks.shelf.clone();
+        let delete = marks.delete.as_ref().map(|a| a.boxed_clone());
         let at = self.list.bounds_for_item(ix).map_or_else(
             || self.list.viewport_bounds().origin,
             |b| gpui::point(b.left() + gpui::px(16.), b.bottom()),
         );
-        self.open_row_menu(entries, shelf, at, window, cx);
+        self.open_row_menu(entries, shelf, delete, at, window, cx);
     }
 }
 

@@ -81,3 +81,8 @@ Part of [docs/gpui.md](../gpui.md).
   then sets `Motion::keep` to it and stops the glide; `keep_reader` scrolls there before the next layout, which also
   stops the tail follow. Read the offset **before** the splice: `remeasure_items` drops the rows' bounds, so
   `bounds_for_item` is `None` right after it. The reveal that follows stops at the header's top.
+- **"More rows below" on a `list`: ask whether the last item is laid out inside the viewport**
+  (`bounds_for_item(last)` against `viewport_bounds()`), not `is_scrolled_to_end()`, which is `None` while any row is
+  unmeasured, as a long list's always are. Before the first layout (a zero viewport) say no: guessing yes redraws every
+  new view once, which the sidebar spinner tests caught (`edge_fade::list_bottom_fade`, #253). Scroll it in a test with
+  wheel events (`ScrollEvent`); `scroll_by` and `scroll_to_reveal_item` over unmeasured rows didn't move it.

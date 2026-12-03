@@ -408,9 +408,7 @@ impl Render for ScheduledPage {
                 .child(
                     ui::group(cx.theme())
                         .p_6()
-                        .child(ui::EmptyState::new("No scheduled tasks").hint(
-                            "Create one, or pick \"Schedule this prompt…\" from a composer.",
-                        )),
+                        .child(ui::EmptyState::new("No scheduled tasks").hint(empty_hint())),
                 )
                 .into_any_element()
         } else {
@@ -433,3 +431,11 @@ impl Render for ScheduledPage {
 }
 
 use gpui::Focusable as _;
+
+/// Where "Schedule this prompt…" lives: the command palette, while a thread is shown (#253: not a composer menu).
+pub(super) fn empty_hint() -> String {
+    format!(
+        "Create one, or pick \"Schedule this prompt…\" from the command palette ({}) while in a thread.",
+        ui::keys("⌘K")
+    )
+}

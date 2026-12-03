@@ -376,41 +376,41 @@ fn suggested(top: &[Entry]) -> Vec<usize> {
 }
 
 const HUMAN_NAME_OVERRIDES: &[(&str, &str)] = &[
-    ("skyelab::ToggleEnvironments", "Switch Machine"),
-    ("skyelab::Stop", "Stop Agent"),
+    ("skyelab::ToggleEnvironments", "Switch machine"),
+    ("skyelab::Stop", "Stop agent"),
     ("skyelab::SchedulePrompt", "Schedule this prompt…"),
-    ("skyelab::Interrupt", "Interrupt Agent"),
-    ("skyelab::RemoteStop", "Stop Remote Agent"),
-    ("skyelab::SendRemotePrompt", "Send Prompt to Remote"),
-    ("skyelab::ToggleSharing", "Toggle Sharing on Tailnet"),
-    ("skyelab::CheckForUpdates", "Check for Updates"),
-    ("skyelab::OpenRemote", "Open Sharing & Access"),
-    ("skyelab::BindFolder", "Bind Folder to Account"),
+    ("skyelab::Interrupt", "Interrupt agent"),
+    ("skyelab::RemoteStop", "Stop remote agent"),
+    ("skyelab::SendRemotePrompt", "Send prompt to remote"),
+    ("skyelab::ToggleSharing", "Toggle sharing on Tailnet"),
+    ("skyelab::CheckForUpdates", "Check for updates"),
+    ("skyelab::OpenRemote", "Open sharing & access"),
+    ("skyelab::BindFolder", "Bind folder to account"),
     ("skyelab::ImportFromT3Code", "Import from T3 Code…"),
     ("skyelab::ContinueInCodex", "Continue in Codex"),
     ("skyelab::ContinueInClaude", "Continue in Claude"),
     ("skyelab::ContinueInCursor", "Continue in Cursor"),
     ("skyelab::ContinueInAntigravity", "Continue in Antigravity"),
-    ("skyelab::ToggleWorktree", "Toggle Thread Worktree"),
+    ("skyelab::ToggleWorktree", "Toggle thread worktree"),
     // The names the header buttons' tooltips use.
-    ("skyelab::ToggleBottomPanel", "Toggle Terminal"),
-    ("skyelab::ToggleRightPanel", "Toggle Tools Panel"),
-    ("skyelab::HideRightPanel", "Hide Tools Panel"),
-    ("skyelab::OpenThreadPr", "Open Thread Pull Request"),
-    ("skyelab::OpenUiGallery", "Open UI Gallery"),
-    ("skyelab::OpenInEditor", "Open in Editor"),
-    ("skyelab::OpenFilePicker", "Go to File"),
-    ("skyelab::SearchFiles", "Search in Files"),
+    ("skyelab::ToggleBottomPanel", "Toggle terminal"),
+    ("skyelab::ToggleRightPanel", "Toggle tools panel"),
+    ("skyelab::HideRightPanel", "Hide tools panel"),
+    ("skyelab::OpenThreadPr", "Open thread pull request"),
+    ("skyelab::OpenUiGallery", "Open UI gallery"),
+    ("skyelab::OpenInEditor", "Open in editor"),
+    ("skyelab::OpenFilePicker", "Go to file"),
+    ("skyelab::SearchFiles", "Search in files"),
     ("skyelab::OpenFileTree", "Files"),
-    ("skyelab::JumpToThread1", "Jump to Thread 1"),
-    ("skyelab::JumpToThread2", "Jump to Thread 2"),
-    ("skyelab::JumpToThread3", "Jump to Thread 3"),
-    ("skyelab::JumpToThread4", "Jump to Thread 4"),
-    ("skyelab::JumpToThread5", "Jump to Thread 5"),
-    ("skyelab::JumpToThread6", "Jump to Thread 6"),
-    ("skyelab::JumpToThread7", "Jump to Thread 7"),
-    ("skyelab::JumpToThread8", "Jump to Thread 8"),
-    ("skyelab::JumpToThread9", "Jump to Thread 9"),
+    ("skyelab::JumpToThread1", "Jump to thread 1"),
+    ("skyelab::JumpToThread2", "Jump to thread 2"),
+    ("skyelab::JumpToThread3", "Jump to thread 3"),
+    ("skyelab::JumpToThread4", "Jump to thread 4"),
+    ("skyelab::JumpToThread5", "Jump to thread 5"),
+    ("skyelab::JumpToThread6", "Jump to thread 6"),
+    ("skyelab::JumpToThread7", "Jump to thread 7"),
+    ("skyelab::JumpToThread8", "Jump to thread 8"),
+    ("skyelab::JumpToThread9", "Jump to thread 9"),
 ];
 
 const HIDDEN: &[&str] = &[
@@ -426,7 +426,7 @@ const HIDDEN: &[&str] = &[
     "skyelab::OpenSurfaceTerminal",
 ];
 
-/// `skyelab::OpenSettings` → "Open Settings": the table, else the CamelCase name split into words.
+/// `skyelab::OpenSettings` → "Open settings": the table, else the CamelCase name split into words, in sentence case.
 pub fn humanize(name: &str) -> String {
     if let Some((_, human)) = HUMAN_NAME_OVERRIDES.iter().find(|(n, _)| *n == name) {
         return (*human).to_owned();
@@ -441,11 +441,14 @@ pub fn humanize(name: &str) -> String {
         prev_lower = c.is_lowercase();
         out.push(c);
     }
-    // Acronyms split as words ("Copy Url") read in capitals.
+    // Sentence case, as T3 and the rest of the app write labels (#253); acronyms split as words ("Copy Url") read in
+    // capitals.
     out.split(' ')
-        .map(|w| match w {
+        .enumerate()
+        .map(|(i, w)| match w {
             "Url" | "Pr" | "Ui" | "Mcp" | "Html" | "Ssh" | "Api" | "Cli" => w.to_uppercase(),
-            _ => w.to_owned(),
+            _ if i == 0 => w.to_owned(),
+            _ => w.to_lowercase(),
         })
         .collect::<Vec<_>>()
         .join(" ")

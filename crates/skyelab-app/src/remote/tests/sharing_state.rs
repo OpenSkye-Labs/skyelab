@@ -8,7 +8,7 @@ fn sharing_entry(f: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<bo
         let focus = gpui::Focusable::focus_handle(ws, cx);
         ws.palette_entries(&focus, window, cx)
             .into_iter()
-            .find(|e| e.label == "Toggle Sharing on Tailnet")
+            .find(|e| e.label == "Toggle sharing on Tailnet")
             .expect("the sharing entry is listed")
             .checked
     })

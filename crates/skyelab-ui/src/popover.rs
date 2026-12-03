@@ -87,6 +87,8 @@ pub(super) struct PopoverState {
     focus: FocusHandle,
     restore: Option<FocusHandle>,
     bounds: Bounds<Pixels>,
+    /// The open content's bounds, last frame.
+    content_bounds: Bounds<Pixels>,
     pub(super) menu: Option<gpui::Entity<super::PopupMenu>>,
     _dismiss: Option<gpui::Subscription>,
     on_change: Option<OnOpenChange>,
@@ -101,6 +103,7 @@ impl PopoverState {
             focus: cx.focus_handle(),
             restore: None,
             bounds: Bounds::default(),
+            content_bounds: Bounds::default(),
             menu: None,
             _dismiss: None,
             on_change: None,
@@ -113,6 +116,18 @@ impl PopoverState {
         }
         self.open = open;
         if open {
+            // Before the focus is noted: a popover this closes gives focus back first.
+            let (hit, close) = (cx.entity().downgrade(), cx.entity().downgrade());
+            super::one_open::claim(
+                self.focus.clone(),
+                self.bounds.center(),
+                move |p, cx| hit.upgrade().is_some_and(|s| s.read(cx).contains(p, cx)),
+                move |window, cx| {
+                    let _ = close.update(cx, |s, cx| s.set_open(false, window, cx));
+                },
+                window,
+                cx,
+            );
             self.restore = window.focused(cx);
             self.focus.focus(window, cx);
         } else {
@@ -122,6 +137,8 @@ impl PopoverState {
                 });
             self.menu = None;
             self._dismiss = None;
+            self.content_bounds = Bounds::default();
+            super::one_open::release(&self.focus, window, cx);
             if inside {
                 match self.restore.take() {
                     Some(restore) => restore.focus(window, cx),
@@ -133,6 +150,15 @@ impl PopoverState {
             on_change(&open, window, cx);
         }
         cx.notify();
+    }
+
+    /// Whether `p` falls on the open content or its menu.
+    fn contains(&self, p: Point<Pixels>, cx: &App) -> bool {
+        self.content_bounds.contains(&p)
+            || self
+                .menu
+                .as_ref()
+                .is_some_and(|m| m.read(cx).chain_contains(p, cx))
     }
 
     /// Closes the popover when `menu` dismisses itself, and keeps it for later frames.
@@ -245,6 +271,7 @@ impl RenderOnce for Popover {
             let body = content(&state, window, cx);
             let close = state.clone();
             let outside = state.clone();
+            let measure = state.clone();
             v_flex()
                 .id("content")
                 .role(Role::Dialog)
@@ -270,6 +297,16 @@ impl RenderOnce for Popover {
                 })
                 .when(self.appearance, |d| popover_surface(d, cx).p_3())
                 .child(body)
+                .child(
+                    canvas(
+                        move |b, _, cx| measure.update(cx, |s, _| s.content_bounds = b),
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full()
+                    .top_0()
+                    .left_0(),
+                )
                 .into_any_element()
         });
         let toggle = state.clone();

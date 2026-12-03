@@ -95,7 +95,7 @@ fn done_saves_onboarded_and_open_onboarding_reopens_at_welcome(cx: &mut TestAppC
     assert!(rig.shown(cx));
     assert_eq!(step(&rig, cx), Step::Welcome);
     assert!(cx.update(|_, cx| cx.all_action_names().contains(&"skyelab::OpenOnboarding")));
-    assert_eq!(crate::palette::humanize("skyelab::OpenOnboarding"), "Open Onboarding");
+    assert_eq!(crate::palette::humanize("skyelab::OpenOnboarding"), "Open onboarding");
 }
 
 #[gpui::test]

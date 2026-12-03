@@ -110,7 +110,9 @@ impl RenderOnce for DropdownMenu {
                     return menu.into_any_element();
                 }
                 let build = build.clone();
-                let menu = PopupMenu::build(window, cx, move |m, window, cx| build(m, window, cx));
+                let menu = PopupMenu::build_unclaimed(window, cx, move |m, window, cx| {
+                    build(m, window, cx)
+                });
                 menu.focus_handle(cx).focus(window, cx);
                 state.update(cx, |s, cx| s.hold_menu(menu.clone(), window, cx));
                 menu.into_any_element()
