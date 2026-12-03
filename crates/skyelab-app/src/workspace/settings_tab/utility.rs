@@ -49,6 +49,7 @@ impl Workspace {
             Utility::Usage => {
                 self.reload_accounts();
                 self.push_config(cx);
+                self.refresh_logins(cx);
                 let page = self
                     .usage
                     .get_or_insert_with(|| cx.new(usage_page::UsagePage::new))
@@ -70,7 +71,10 @@ impl Workspace {
                         })
                     })
                     .clone();
-                page.update(cx, |page, cx| page.reload(cx));
+                page.update(cx, |page, cx| {
+                    page.reload(cx);
+                    page.open_pending(window, cx);
+                });
                 page.read(cx).focus_handle(cx).focus(window, cx);
             }
         }
@@ -122,7 +126,7 @@ impl Workspace {
                 if let Some(page) = &self.scheduled {
                     page.update(cx, |p, cx| {
                         if p.editor.is_some() {
-                            p.cancel(cx);
+                            p.leave_editor(window, cx);
                         } else {
                             p.selected = None;
                             cx.notify();

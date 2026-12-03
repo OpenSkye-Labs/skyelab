@@ -86,3 +86,5 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   first (one `agent-desktop snapshot`), or GPUI answers with empty groups.
 
 A standalone modal drawn in the workspace uses its own key context for Escape and registers a modal trap on the element that holds its focus handle. The workspace's Escape binding can otherwise take the focus back to the composer before a raw key handler sees it.
+
+For a custom hover treatment on a kit Button, put the group on its wrapper and use `group_hover` on the button. GPUI allows one direct hover refinement and the Button already supplies it.

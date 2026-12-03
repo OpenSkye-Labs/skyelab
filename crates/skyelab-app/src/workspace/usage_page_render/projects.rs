@@ -7,15 +7,17 @@ pub(super) fn projects_table(
     metric: Metric,
     theme: &Theme,
     cx: &Context<UsagePage>,
+    show_share: bool,
 ) -> AnyElement {
     let head = |t: &'static str| div().w(px(96.)).flex().justify_end().child(t);
     let header = h_flex()
-        .py_2()
-        .px_2()
+        .h(px(34.))
+        .px_4()
+        .bg(theme.table_head)
         .border_b_1()
         .border_color(theme.border)
         .text_size(ui::META)
-        .text_color(theme.muted_foreground)
+        .text_color(theme.table_head_foreground)
         .child(div().flex_1().child("Project"))
         .child(div().w(px(180.)).child("Account"))
         .child(head(match metric {
@@ -26,7 +28,8 @@ pub(super) fn projects_table(
             Metric::Cost => "Tokens",
             Metric::Tokens => "Cost",
         }))
-        .child(head("Turns"));
+        .child(head("Turns"))
+        .children(show_share.then(|| head("Share").w(px(108.))));
     let rows: Vec<AnyElement> = view
         .projects
         .iter()
@@ -45,19 +48,21 @@ pub(super) fn projects_table(
             h_flex()
                 .id(("usage-project", i))
                 .py_2()
-                .px_2()
+                .px_4()
                 .border_b_1()
                 .border_color(theme.border.opacity(0.5))
                 .text_size(ui::BODY)
                 .text_color(theme.muted_foreground)
-                .hover(|el| el.bg(theme.muted))
+                .hover(|el| el.bg(theme.table_hover))
                 .child(
-                    div()
+                    h_flex()
+                        .gap_2()
                         .flex_1()
                         .min_w_0()
                         .truncate()
                         .text_color(theme.foreground)
-                        .child(p.project.clone()),
+                        .child(ui::Monogram::new(&p.project))
+                        .child(div().truncate().child(p.project.clone())),
                 )
                 .child(
                     h_flex()
@@ -69,6 +74,18 @@ pub(super) fn projects_table(
                 .child(cell(value(metric, &p.spend)).text_color(theme.foreground))
                 .child(cell(other))
                 .child(cell(p.spend.turns.to_string()))
+                .children(show_share.then(|| {
+                    let total = metric.of(&view.total);
+                    cell(format!(
+                        "{:.0}%",
+                        if total > 0. {
+                            100. * metric.of(&p.spend) / total
+                        } else {
+                            0.
+                        }
+                    ))
+                    .w(px(108.))
+                }))
                 .into_any_element()
         })
         .collect();
@@ -86,5 +103,35 @@ pub(super) fn projects_table(
     } else {
         rows
     };
-    v_flex().child(header).children(body).into_any_element()
+    let total = (view.projects.len() >= 2).then(|| {
+        h_flex()
+            .px_4()
+            .py_2()
+            .text_size(ui::META)
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .child(div().flex_1().child("Total"))
+            .child(div().w(px(180.)))
+            .child(head_box(value(metric, &view.total)))
+            .child(head_box(match metric {
+                Metric::Cost => count(view.total.tokens()),
+                Metric::Tokens => usd(view.total.cost_usd),
+            }))
+            .child(head_box(view.total.turns.to_string()))
+            .children(show_share.then(|| {
+                head_box(if metric.of(&view.total) > 0. {
+                    "100%".into()
+                } else {
+                    "0%".into()
+                })
+                .w(px(108.))
+            }))
+    });
+    ui::Card::new()
+        .flush()
+        .child(v_flex().child(header).children(body).children(total))
+        .into_any_element()
+}
+
+fn head_box(text: String) -> gpui::Div {
+    div().w(px(96.)).flex().justify_end().child(text)
 }

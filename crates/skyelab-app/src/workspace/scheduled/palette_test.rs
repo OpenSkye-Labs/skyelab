@@ -50,3 +50,41 @@ fn schedule_this_prompt_prefills_a_new_task(cx: &mut TestAppContext) {
     assert_eq!(prompt, "triage new issues");
     assert_eq!(project, Some(rig.project));
 }
+
+#[gpui::test]
+fn composer_request_waits_for_the_open_draft(cx: &mut TestAppContext) {
+    let rig = rig(true);
+    let (ws, cx) = open(&rig, cx);
+    cx.dispatch_action(super::compose::ScheduleText {
+        prompt: "First draft".into(),
+        project: rig.project,
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(super::compose::ScheduleText {
+        prompt: "Second request".into(),
+        project: rig.project,
+    });
+    cx.run_until_parked();
+    let page = ws
+        .read_with(cx, |ws, _| ws.scheduled.clone())
+        .expect("scheduled dialog");
+    page.read_with(cx, |p, cx| {
+        assert_eq!(
+            p.editor
+                .as_ref()
+                .expect("original draft")
+                .prompt
+                .read(cx)
+                .value()
+                .as_ref(),
+            "First draft"
+        );
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    page.read_with(cx, |p, cx| {
+        let editor = p.editor.as_ref().expect("queued editor");
+        assert_eq!(editor.prompt.read(cx).value().as_ref(), "Second request");
+        assert_eq!(editor.draft.project, Some(rig.project));
+    });
+}

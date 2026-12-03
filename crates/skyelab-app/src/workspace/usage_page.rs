@@ -165,12 +165,18 @@ pub struct UsagePage {
     pub loading: bool,
     pub view: UsageView,
     pub(super) account: Option<String>,
+    pub(super) hovered_day: Option<usize>,
+    pub(super) configured: Vec<skyelab_core::Account>,
+    pub(super) scroll: gpui::ScrollHandle,
+    _login_changes: gpui::Subscription,
     /// The read in flight; a newer one replaces it.
     _load: Option<Task<()>>,
 }
 
 impl UsagePage {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        let login = super::login_status::LoginStatus::shared(cx);
+        let changes = cx.observe(&login, |_, _, cx| cx.notify());
         Self {
             focus: cx.focus_handle(),
             range: Range::default(),
@@ -180,6 +186,10 @@ impl UsagePage {
             loading: false,
             view: UsageView::default(),
             account: None,
+            hovered_day: None,
+            configured: Vec::new(),
+            scroll: Default::default(),
+            _login_changes: changes,
             _load: None,
         }
     }
@@ -192,7 +202,8 @@ impl UsagePage {
         errors: HashMap<String, String>,
         cx: &mut Context<Self>,
     ) {
-        let accounts = config.accounts.clone();
+        self.configured.clone_from(&config.accounts);
+        let accounts = self.configured.clone();
         self.reading = accounts.iter().map(|a| a.label.clone().into()).collect();
         self.loading = true;
         let since = usage::since(today_start());

@@ -46,7 +46,7 @@ impl Kind {
         }
     }
 
-    fn spec(self, value: &str) -> String {
+    pub(super) fn spec(self, value: &str) -> String {
         let v = value.trim();
         match self {
             Kind::Minutes => format!("every {v}m"),

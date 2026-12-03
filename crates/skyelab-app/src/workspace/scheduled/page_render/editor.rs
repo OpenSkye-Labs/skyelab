@@ -73,6 +73,18 @@ impl ScheduledPage {
             .iter()
             .map(|&(w, l)| (l.to_owned(), d.worktree == w, Pick::Worktree(w)))
             .collect();
+        let now = super::super::now_ms(cx);
+        let schedule = d.kind.spec(e.value.read(cx).value().as_ref());
+        let preview = super::super::next_run(&schedule, now).map_or_else(
+            || "Enter a valid schedule".to_owned(),
+            |at| {
+                format!(
+                    "Next run: {} · {}",
+                    super::overview::clock(at, now),
+                    super::until(now, at)
+                )
+            },
+        );
         let where_label = if d.worktree {
             "New worktree"
         } else {
@@ -134,6 +146,10 @@ impl ScheduledPage {
                                 .into_any_element(),
                         )),
                     )
+                    .child(div().pb_1().text_size(ui::META).text_color(muted).child(preview)),
+            )
+            .child(
+                h_flex().gap_3().flex_wrap().items_end()
                     .child(field(
                         "Runs in",
                         menu("sched-where", "Runs in", where_label.to_owned(), places).into_any_element(),
@@ -194,8 +210,7 @@ impl ScheduledPage {
                     .small()
                     .label("Cancel")
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.cancel(cx);
-                        this.focus_handle(cx).focus(window, cx);
+                        this.leave_editor(window, cx);
                     })),
             )
             .child(
@@ -210,6 +225,7 @@ impl ScheduledPage {
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.save(cx);
                         if this.editor.is_none() {
+                            this.open_pending(window, cx);
                             this.focus_handle(cx).focus(window, cx);
                         }
                     })),

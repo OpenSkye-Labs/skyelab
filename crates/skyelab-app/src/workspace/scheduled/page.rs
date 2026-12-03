@@ -52,6 +52,9 @@ pub(crate) struct ScheduledPage {
     pub(in crate::workspace) selected: Option<i64>,
     pub(crate) projects: Vec<Project>,
     pub(crate) editor: Option<Editor>,
+    pending_drafts: std::collections::VecDeque<Draft>,
+    pub(super) scroll: gpui::ScrollHandle,
+    pub(super) inspector_scroll: gpui::ScrollHandle,
     /// Why the last action failed (a store write, Run now refused).
     pub(crate) error: Option<SharedString>,
     /// The task whose Delete was clicked once: the next click deletes.
@@ -82,6 +85,9 @@ impl ScheduledPage {
             selected: None,
             projects: Vec::new(),
             editor: None,
+            pending_drafts: Default::default(),
+            scroll: Default::default(),
+            inspector_scroll: Default::default(),
             error: None,
             deleting: None,
             seen: 0,
@@ -163,10 +169,8 @@ impl ScheduledPage {
         let value = input(&draft.value, draft.kind.hint(), window, cx);
         let model = input(&draft.model, "Agent default", window, cx);
         let clear = |this: &mut Self, changed: bool, cx: &mut Context<Self>| {
-            if changed
-                && let Some(editor) = this.editor.as_mut()
-                && editor.error.take().is_some()
-            {
+            if changed && let Some(editor) = this.editor.as_mut() {
+                editor.error = None;
                 cx.notify();
             }
         };
@@ -211,12 +215,17 @@ impl ScheduledPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let from_composer = prompt.is_some();
         let draft = Draft {
             prompt: prompt.unwrap_or_default(),
             project: project.or_else(|| self.projects.first().map(|p| p.id)),
             ..Draft::default()
         };
-        self.open_editor(draft, window, cx);
+        if from_composer && self.editor.is_some() {
+            self.pending_drafts.push_back(draft);
+        } else {
+            self.open_editor(draft, window, cx);
+        }
     }
 
     pub(crate) fn edit(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
@@ -289,6 +298,28 @@ impl ScheduledPage {
                 cx.notify();
             }
         }
+    }
+
+    pub(in crate::workspace) fn open_pending(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editor.is_none()
+            && let Some(draft) = self.pending_drafts.pop_front()
+        {
+            self.open_editor(draft, window, cx);
+        }
+    }
+
+    pub(in crate::workspace) fn leave_editor(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cancel(cx);
+        self.open_pending(window, cx);
+        self.focus.focus(window, cx);
     }
 
     pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
