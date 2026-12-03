@@ -148,6 +148,7 @@ impl Workspace {
                     started_ms: state.started_ms.filter(|_| state.running()),
                     card: Some(std::rc::Rc::new(card)),
                     menu: super::manage::thread_menu(t),
+                    delete: Some(super::manage::thread_delete(t)),
                     preview: super::thread_search::row_preview(matched, &previews.replies, t.id),
                     branch,
                     pr: t

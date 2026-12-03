@@ -536,8 +536,15 @@ pub(super) fn thread_menu(t: &skyelab_store::Thread) -> Vec<(SharedString, Box<d
         } else {
             entry("Archive", ThreadOp::Archive)
         },
-        entry("Delete", ThreadOp::Delete),
     ]
+}
+
+/// A thread row's Delete: the menu's last entry, behind a separator, in the danger color (T3's destructive item).
+pub(super) fn thread_delete(t: &skyelab_store::Thread) -> Box<dyn Action> {
+    Box::new(ManageThread {
+        id: t.id,
+        op: ThreadOp::Delete,
+    })
 }
 
 /// The menu a project row offers.

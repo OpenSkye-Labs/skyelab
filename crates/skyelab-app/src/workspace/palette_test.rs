@@ -132,7 +132,7 @@ fn lists_only_named_skyelab_actions_with_their_bindings(cx: &mut TestAppContext)
         .iter()
         .find(|e| matches!(e.kind, Kind::Action("skyelab::OpenSettings")))
         .expect("Open Settings listed");
-    assert_eq!(settings.label.as_ref(), "Open Settings");
+    assert_eq!(settings.label.as_ref(), "Open settings");
     assert!(settings.binding.is_some(), "its keybinding is shown");
 }
 

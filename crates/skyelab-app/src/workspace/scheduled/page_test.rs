@@ -201,3 +201,14 @@ fn typing_clears_the_error_and_the_form_replaces_the_empty_card(cx: &mut TestApp
         "no empty card under the form"
     );
 }
+
+/// #253: the empty state sends the user where "Schedule this prompt…" is: the command palette in a thread.
+#[test]
+fn the_empty_hint_points_at_the_command_palette() {
+    let hint = super::page_render::empty_hint();
+    assert!(
+        hint.contains("command palette") && hint.contains("while in a thread"),
+        "{hint}"
+    );
+    assert!(!hint.contains("from a composer"), "{hint}");
+}

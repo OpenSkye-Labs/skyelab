@@ -412,7 +412,7 @@ fn palette_lists_both_pages(cx: &mut gpui::TestAppContext) {
             .map(|e| e.label.to_string())
             .collect()
     });
-    for want in ["Open Pull Requests", "Open Issues"] {
+    for want in ["Open pull requests", "Open issues"] {
         assert!(labels.iter().any(|l| l == want), "{want}: {labels:?}");
     }
     cx.dispatch_action(OpenIssues);

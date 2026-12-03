@@ -103,8 +103,8 @@ pub(super) fn row(entry: &Entry, query: &str) -> CommandRow {
         .submenu(entry.submenu.is_some() || entry.page.is_some())
 }
 
-/// A key cap with T3's words ("Enter", not ↩).
-fn cap(key: &str, label: &'static str) -> Kbd {
+/// A key cap labelled `label`.
+fn cap(key: &str, label: impl Into<SharedString>) -> Kbd {
     Kbd::new(Keystroke {
         modifiers: Default::default(),
         key: key.into(),
@@ -114,7 +114,12 @@ fn cap(key: &str, label: &'static str) -> Kbd {
     .strong()
 }
 
-/// T3's footer: ↑ ↓ Navigate, (Tab Complete), Enter Select, (Backspace Back), Esc Close (Back on a page).
+/// The footer's Select key: ↩ on macOS as everywhere else in the app (#253), Enter elsewhere.
+fn select_cap() -> Kbd {
+    cap("enter", crate::ui::keys("↩"))
+}
+
+/// T3's footer: ↑ ↓ Navigate, (Tab Complete), ↩ Select (Enter off macOS, as every other hint in the app), (Backspace Back), Esc Close (Back on a page).
 pub(crate) fn footer(paged: bool, completes: bool, cx: &App) -> gpui::Div {
     let theme = cx.theme();
     // T3's CommandFooter: `px-4 py-2.5 gap-x-3 text-sm`, each hint a KbdGroup (`gap-1`). Written in px: the
@@ -135,7 +140,7 @@ pub(crate) fn footer(paged: bool, completes: bool, cx: &App) -> gpui::Div {
         .when(completes, |f| {
             f.child(hint(vec![cap("tab", "Tab")], "Complete"))
         })
-        .child(hint(vec![cap("enter", "Enter")], "Select"))
+        .child(hint(vec![select_cap()], "Select"))
         .when(paged, |f| {
             f.child(hint(vec![cap("backspace", "Backspace")], "Back"))
         })
@@ -216,6 +221,16 @@ pub(crate) fn search_field(
 mod icon_test {
     use super::*;
     use crate::palette::Kind;
+
+    #[test]
+    fn the_footer_names_select_as_the_rest_of_the_app_does() {
+        let want = if cfg!(target_os = "macos") {
+            "↩"
+        } else {
+            "Enter"
+        };
+        assert_eq!(super::select_cap().label().as_ref(), want);
+    }
 
     #[test]
     fn action_icons_match_whole_words_not_prefixes() {

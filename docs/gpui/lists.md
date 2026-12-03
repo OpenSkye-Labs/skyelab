@@ -75,3 +75,8 @@ Part of [docs/gpui.md](../gpui.md).
 - **What floats over a list hides rows but must not pass presses to them**: the page behind the stack takes
   `block_mouse_except_scroll()` (presses stop, the wheel scrolls the list), and absolute overlays of the list (the
   minimap rail) stop at the stack's top (`.bottom(inset)`), or its newest ticks sit hidden under it and still take clicks.
+- **"More rows below" on a `list`: ask whether the last item is laid out inside the viewport**
+  (`bounds_for_item(last)` against `viewport_bounds()`), not `is_scrolled_to_end()`, which is `None` while any row is
+  unmeasured, as a long list's always are. Before the first layout (a zero viewport) say no: guessing yes redraws every
+  new view once, which the sidebar spinner tests caught (`edge_fade::list_bottom_fade`, #253). Scroll it in a test with
+  wheel events (`ScrollEvent`); `scroll_by` and `scroll_to_reveal_item` over unmeasured rows didn't move it.
