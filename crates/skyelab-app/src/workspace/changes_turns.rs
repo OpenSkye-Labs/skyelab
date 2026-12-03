@@ -219,10 +219,14 @@ impl ChangesView {
         }
         // One button and its menu, as T3's diff panel: a row of chips wrapped onto two or three lines (#251).
         let current = self.scope;
-        let options: Vec<Scope> = [Scope::Working, Scope::SinceStart]
+        let mut options: Vec<Scope> = [Scope::Working, Scope::SinceStart]
             .into_iter()
             .chain(turns.into_iter().map(Scope::Turn))
             .collect();
+        // A turn picked before its checkpoints were read stays in the menu, checked.
+        if !options.contains(&current) {
+            options.push(current);
+        }
         let view = cx.entity().downgrade();
         let picker = Button::new("change-scope")
             .ghost()

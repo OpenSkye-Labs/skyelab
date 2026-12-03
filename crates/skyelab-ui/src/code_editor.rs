@@ -179,6 +179,14 @@ impl TextInput {
     /// The caret to the start of `line` (from 0, held to the last), shown about a third of the way down, as an
     /// editor opens a link's line, and highlighted for [`LINE_FLASH`] (#251).
     pub fn jump_to_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // Open a fold hiding the line, or the highlight lands on its header.
+        let text = self.buffer.text();
+        let line_of = |b: usize| text[..b.min(text.len())].matches('\n').count();
+        if let Some(code) = self.code.as_mut() {
+            code.folds
+                .folded
+                .retain(|f| !(line_of(f.start) < line && line <= line_of(f.end)));
+        }
         self.set_cursor_line(line, window, cx);
         let (at, line) = (self.buffer.head(), self.cursor_line());
         let clear = cx.spawn(async move |this, cx| {
