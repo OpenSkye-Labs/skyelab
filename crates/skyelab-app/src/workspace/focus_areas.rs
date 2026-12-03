@@ -168,11 +168,12 @@ impl Workspace {
         out
     }
 
-    /// The status bar draws its own F6 ring, inside it: the window's edge would clip one drawn over it.
+    /// The status bar draws its own F6 ring, inside it: the window's edge would clip one drawn over it. Only while
+    /// the bar itself has focus: a control inside wears its own ring (#248).
     pub(super) fn status_ringed(&self, window: &Window, cx: &App) -> bool {
         cx.try_global::<FocusRing>()
             .and_then(|r| r.0.as_ref())
-            .is_some_and(|(area, h)| *area == Area::Status && h.contains_focused(window, cx))
+            .is_some_and(|(area, h)| *area == Area::Status && h.is_focused(window))
     }
 
     fn step_area(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {

@@ -264,6 +264,7 @@ impl ThreadView {
                         .xsmall()
                         .icon(Icon::new(SkyeIcon::X))
                         .tooltip("Remove")
+                        .accessibility_label(format!("Remove {}", c.label))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.composer.contexts.retain(|c| c.id != id);

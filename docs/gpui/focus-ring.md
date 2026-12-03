@@ -14,7 +14,9 @@ Part of [docs/gpui.md](../gpui.md), beside [keyboard.md](keyboard.md); the same 
 - **The status bar is an F6 area and Tab's last group** (#238). It is a named Toolbar that tracks the workspace's
   `status_focus`, and it draws its own F6 ring inside itself, because a ring over it would be clipped at the window
   edge. Tab order sorts by tab-group path, so `.tab_group().tab_index(1)` puts its controls after every index-0
-  stop (rail, docks, page). Without it, Tab went from the rail's Settings to the bar.
+  stop (rail, docks, page). Without it, Tab went from the rail's Settings to the bar. The bar's ring shows only while
+  the bar itself has focus (`is_focused`, not `contains_focused`): once Tab moves to a control inside, that control
+  wears its own ring, and both at once read as two places for the keys (#248).
 - **A surface opened from the status bar or a button puts the keys on a named stop inside it** (#235). Devices lands
   on its named group root. Sharing lands on its switch, and Changes opened by the composer's button lands on the
   Changes panel. A key-bound action used while typing (`OpenChanges` from the prompt) leaves the keys where they

@@ -18,13 +18,14 @@ to a default account: no pick, no thread. Remove the project or its binding like
 
 - **Attach** (the paperclip), drag files onto the composer, or paste an image or copied files. Images (PNG, JPEG,
   GIF, WebP), PDFs and text files work, up to 5 MB each and 10 per message; each shows as a chip you can remove.
+  An image's chip shows the image, and a click opens it large, so you can check it before sending.
   Claude gets them as image and document blocks. Codex gets images and text files, not PDFs.
 - **Long pastes become files.** Pasting text of 8 KB or more, or 200 lines or more, attaches it as `pasted-text.txt`
   (`pasted-text-2.txt`, … after that) instead of filling the prompt. **Paste as text** under the composer puts the
   last one back into the prompt. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
   your text.
-- **Images you sent** show as thumbnails on your message while the thread stays open in this window (SkyeLab doesn't
-  store image files). Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
+- **Images you sent** show as thumbnails inside your message, in place of their names, while the thread stays open
+  in this window (SkyeLab doesn't store image files). Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
   <kbd>Esc</kbd> or a click outside closes it. An image over 16,384 pixels a side, or one that would take more than
   256 MB to show (a long animation or a 16-bit image counts what it really decodes to), reads **Too large to
   preview** instead, and one SkyeLab can't read says **Can't be previewed**; images in replies, the Preview tab and

@@ -208,23 +208,30 @@ pub(super) fn prompt_row<V: ItemsView>(
     use crate::ui::v_flex;
     use gpui::relative;
     let theme = cx.theme();
+    let images = this.sent_images(text);
+    // Its images draw inside the bubble, so the "Attached:" line drops their names (T3's user message).
+    let body = images.map_or_else(
+        || text.to_owned(),
+        |images| super::image_viewer::without_images(text, images),
+    );
+    let named = if body.is_empty() { text } else { &body };
     v_flex()
         .w_full()
         .items_end()
         .gap_1p5()
-        .children(
-            this.sent_images(text)
-                .map(|images| super::image_viewer::thumbnails(key, images, cx)),
-        )
         .child(on_message(
-            div()
+            v_flex()
                 // Named for a screen reader, and AXShowMenu opens its menu (#168), as on the reply.
                 .id(("prompt", key))
-                .role(gpui::accesskit::Role::Label)
+                // A bubble holding image buttons is a group: a label's children aren't reachable.
+                .role(match images {
+                    Some(_) => gpui::accesskit::Role::Group,
+                    None => gpui::accesskit::Role::Label,
+                })
                 // From the text as drawn: a hidden character shows as its token (#129).
                 .aria_label(format!(
                     "Prompt: {}",
-                    super::timeline_text::first_words(&skyelab_core::hidden_text::reveal(text))
+                    super::timeline_text::first_words(&skyelab_core::hidden_text::reveal(named))
                 ))
                 .accessibility_id(format!("{}prompt-{key}", ui::MENU_ID_PREFIX))
                 .debug_selector(|| "prompt-text".into())
@@ -233,11 +240,15 @@ pub(super) fn prompt_row<V: ItemsView>(
                 .rounded(ui::RADIUS_XL)
                 .bg(theme.secondary)
                 .text_size(ui::BODY)
-                .child(super::find_marks::prompt_text(
-                    text,
-                    this.find_words(ix),
-                    theme.warning,
-                ))
+                .gap_2()
+                .when(!body.is_empty(), |d| {
+                    d.child(super::find_marks::prompt_text(
+                        &body,
+                        this.find_words(ix),
+                        theme.warning,
+                    ))
+                })
+                .children(images.map(|images| super::image_viewer::thumbnails(key, images, cx)))
                 .test_support(),
             false,
             text,
