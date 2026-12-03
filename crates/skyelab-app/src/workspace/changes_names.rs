@@ -74,6 +74,23 @@ fn whole_or_gone(label: gpui::Div) -> gpui::Div {
         .child(label)
 }
 
+/// A heading cut at its end, given only the room its row leaves (zero basis): it keeps about `MIN_SHOWN` letters
+/// or wraps out of sight, never a stub like "P…" (the stub rule, #184). The tab's tooltip keeps the whole title.
+pub(in crate::workspace) fn readable_or_gone(label: gpui::Div) -> gpui::Div {
+    // About six letters and the ellipsis at the heading's body size.
+    const READABLE: gpui::Pixels = px(56.);
+    gpui::div()
+        .flex()
+        .flex_wrap()
+        .h(LINE)
+        .overflow_hidden()
+        .flex_basis(px(0.))
+        .flex_grow(1.)
+        .min_w_0()
+        .child(gpui::div().h(LINE))
+        .child(label.flex_1().min_w(READABLE).text_ellipsis())
+}
+
 /// The Changes heading's folder: its name (T3's repository name), whole or not at all; cut from its start it read
 /// "…tics" (#184). The heading's tooltip keeps the whole path.
 pub(in crate::workspace) fn heading_folder(dir: &std::path::Path, color: gpui::Hsla) -> gpui::Div {

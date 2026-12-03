@@ -21,6 +21,7 @@ fn entry(state: Option<PrState>, checked_ms: i64) -> PrEntry {
                 review: Review::None,
                 failed: Vec::new(),
                 head: None,
+                title: String::new(),
             }),
             None => PrView::SignIn,
         },

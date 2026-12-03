@@ -141,7 +141,7 @@ mod fake {
         assert_eq!(
             calls.trim(),
             format!(
-                "pr view {URL} --json state,isDraft,mergedAt,reviewDecision,statusCheckRollup,headRefOid"
+                "pr view {URL} --json state,isDraft,mergedAt,reviewDecision,statusCheckRollup,headRefOid,title"
             )
         );
         let env = std::fs::read_to_string(dir.join("fake-gh.fullenv")).expect("env");
@@ -188,4 +188,20 @@ mod fake {
         };
         assert!(skyelab_git::pr_status(&gh, URL).is_err());
     }
+}
+
+#[test]
+fn title_is_read_and_cleaned() {
+    let s = parse("{\"state\":\"OPEN\",\"title\":\"Fix the \\u202eparser\\u200b\"}");
+    assert_eq!(
+        s.title, "Fix the parser",
+        "the title, without bidi or zero-width characters"
+    );
+    assert_eq!(parse(r#"{"state":"OPEN"}"#).title, "", "no title: empty");
+    let long = "x".repeat(skyelab_git::MAX_TITLE + 50);
+    let s = parse(&format!(r#"{{"state":"OPEN","title":"{long}"}}"#));
+    assert!(
+        s.title.chars().count() <= skyelab_git::MAX_TITLE,
+        "capped like the PR list's titles"
+    );
 }
