@@ -25,9 +25,20 @@ fn a_clipped_settings_nav_and_body_show_a_scroll_cue(cx: &mut TestAppContext) {
         about.bottom() > nav.bottom(),
         "the test needs About below the nav's edge: {about:?} in {nav:?}"
     );
+    let fade = cx
+        .debug_bounds("settings-nav-fade-bottom")
+        .expect("nothing says the nav goes on below its edge");
+    // A fade over the gap between groups says nothing: it must dim a row the edge cuts or nears.
+    let dims_a_row = Section::ALL.iter().any(|s| {
+        cx.debug_bounds(format!("settings-nav-{}", s.key()).leak())
+            .is_some_and(|row| row.bottom() > fade.top() && row.top() < nav.bottom())
+    });
+    assert!(dims_a_row, "the fade {fade:?} covers no visible row");
+    // Wherever the edge falls, past the group gap (16) and the nav's bottom padding (12) a row starts: a 24 px fade
+    // covered only that gap at the reporter's 900 × 720 on macOS's fonts.
     assert!(
-        cx.debug_bounds("settings-nav-fade-bottom").is_some(),
-        "nothing says the nav goes on below its edge"
+        fade.size.height > gpui::px(16. + 12.),
+        "the fade {fade:?} can sit wholly in the gap between groups"
     );
     assert!(
         cx.debug_bounds("settings-nav-fade-top").is_none(),

@@ -55,12 +55,16 @@ pub fn edge_fades(
     (fade(left, true), fade(right, false), check)
 }
 
-/// How tall the top and bottom fades draw: up to [`EDGE_FADE`] of what hides past each edge; 0 where nothing hides.
+/// The tallest a top or bottom fade draws: two [`EDGE_FADE`]s, so it dims the last row it cuts even when the edge
+/// falls in the gap between groups (a 24 px fade at 900 × 720 covered only the Settings nav's empty gap, #254).
+pub const VERTICAL_FADE: Pixels = px(48.);
+
+/// How tall the top and bottom fades draw: up to [`VERTICAL_FADE`] of what hides past each edge; 0 where nothing hides.
 pub fn heights(scroll: &ScrollHandle) -> (Pixels, Pixels) {
     let (gone, max) = (-scroll.offset().y, scroll.max_offset().y);
     let fade = |hidden: Pixels| {
         if hidden > px(0.5) {
-            hidden.min(EDGE_FADE)
+            hidden.min(VERTICAL_FADE)
         } else {
             px(0.)
         }
