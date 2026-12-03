@@ -4,9 +4,10 @@
 //! report during turns stays the other source. Nothing is asked while neither is shown.
 
 use super::Workspace;
-use gpui::{AppContext as _, Context, Task};
+use super::login_status::Bins;
+use gpui::{App, AppContext as _, Context, Global, Task};
 use skyelab_agent::Limits;
-use skyelab_core::Provider;
+use skyelab_core::{Account, Provider};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -25,23 +26,93 @@ struct AccountPoll {
     error: Option<String>,
 }
 
-// shortcut: each window's workspace polls on its own, so two windows showing usage ask twice as often; make it a
-// Global like LoginStatus if that matters.
+/// When each account is next asked, shared by every window and by the machine-resources publisher
+/// (`machine_resources.rs`), so an account is never asked more often however many of them want its limits.
+#[derive(Default)]
+struct Schedule(HashMap<String, AccountPoll>);
+impl Global for Schedule {}
+
+/// A window's own ticker; the schedule it follows is the app's [`Schedule`].
 #[derive(Default)]
 pub(super) struct UsagePoll {
-    accounts: HashMap<String, AccountPoll>,
     ticking: bool,
     _tick: Option<Task<()>>,
 }
 
-impl UsagePoll {
-    /// The last poll's failure per account id, for the Usage page.
-    pub(super) fn errors(&self) -> HashMap<String, String> {
-        self.accounts
-            .iter()
+/// The last poll's failure per account id, for the Usage page.
+pub(crate) fn errors(cx: &App) -> HashMap<String, String> {
+    cx.try_global::<Schedule>().map_or_else(HashMap::new, |s| {
+        s.0.iter()
             .filter_map(|(id, p)| Some((id.clone(), p.error.clone()?)))
             .collect()
+    })
+}
+
+/// Asks each of `accounts` that is due for its limits and stores the readings; `polled` runs after each answer.
+pub(crate) fn ask_due(
+    accounts: &[Account],
+    bins: &Bins,
+    store: &super::SharedStore,
+    polled: impl Fn(&mut App) + Clone + 'static,
+    cx: &mut App,
+) {
+    let now = Instant::now();
+    for account in accounts.iter().cloned() {
+        let poll = cx
+            .default_global::<Schedule>()
+            .0
+            .entry(account.id.clone())
+            .or_default();
+        if poll.in_flight || poll.next.is_some_and(|n| n > now) {
+            continue;
+        }
+        poll.in_flight = true;
+        let bin = match account.provider {
+            Provider::Claude => bins.claude.clone(),
+            Provider::Codex => bins.codex.clone(),
+            Provider::Cursor => bins.cursor.clone(),
+            Provider::Antigravity => bins.antigravity.clone(),
+        };
+        let (store, id, polled) = (store.clone(), account.id.clone(), polled.clone());
+        let read = cx.background_spawn(async move {
+            let Limits::Readings(events) = skyelab_agent::usage_limits(&bin, &account)? else {
+                return anyhow::Ok(false);
+            };
+            let payloads = events
+                .iter()
+                .map(serde_json::to_string)
+                .collect::<Result<Vec<_>, _>>()?;
+            super::lock(&store)?.record_usage(&account.id, &payloads, crate::ui::now_ms())?;
+            Ok(true)
+        });
+        cx.spawn(async move |cx| {
+            let got = read.await;
+            cx.update(|cx| {
+                answered(&id, got, cx);
+                polled(cx);
+            });
+        })
+        .detach();
     }
+}
+
+fn answered(id: &str, got: anyhow::Result<bool>, cx: &mut App) {
+    let Some(poll) = cx.default_global::<Schedule>().0.get_mut(id) else {
+        return;
+    };
+    poll.in_flight = false;
+    let wait = match got {
+        Ok(read) => {
+            (poll.failures, poll.error) = (0, None);
+            if read { EVERY } else { MAX }
+        }
+        Err(e) => {
+            poll.failures += 1;
+            poll.error = Some(format!("{e:#}"));
+            backoff(poll.failures)
+        }
+    };
+    poll.next = Some(Instant::now() + wait);
 }
 
 /// The wait after `failures` failures in a row: doubling from [`EVERY`], never past [`MAX`].
@@ -80,65 +151,17 @@ impl Workspace {
             self.usage_poll.ticking = false;
             return false;
         }
-        let bins = self.login_bins(cx);
-        let now = Instant::now();
-        for account in self.config.accounts.clone() {
-            let poll = self
-                .usage_poll
-                .accounts
-                .entry(account.id.clone())
-                .or_default();
-            if poll.in_flight || poll.next.is_some_and(|n| n > now) {
-                continue;
-            }
-            poll.in_flight = true;
-            let bin = match account.provider {
-                Provider::Claude => bins.claude.clone(),
-                Provider::Codex => bins.codex.clone(),
-                Provider::Cursor => bins.cursor.clone(),
-                Provider::Antigravity => bins.antigravity.clone(),
-            };
-            let store = self.backend.store.clone();
-            let id = account.id.clone();
-            let read = cx.background_spawn(async move {
-                let Limits::Readings(events) = skyelab_agent::usage_limits(&bin, &account)? else {
-                    return anyhow::Ok(false);
-                };
-                let payloads = events
-                    .iter()
-                    .map(serde_json::to_string)
-                    .collect::<Result<Vec<_>, _>>()?;
-                super::lock(&store)?.record_usage(&account.id, &payloads, crate::ui::now_ms())?;
-                Ok(true)
+        let (accounts, bins) = (self.config.accounts.clone(), self.login_bins(cx));
+        let store = self.backend.store.clone();
+        let ws = cx.entity().downgrade();
+        let polled = move |cx: &mut App| {
+            let _ = ws.update(cx, |ws, cx| {
+                ws.refresh_usage(cx);
+                ws.reload_usage(cx);
             });
-            cx.spawn(async move |this, cx| {
-                let got = read.await;
-                let _ = this.update(cx, |ws, cx| ws.usage_polled(&id, got, cx));
-            })
-            .detach();
-        }
+        };
+        ask_due(&accounts, &bins, &store, polled, cx);
         true
-    }
-
-    fn usage_polled(&mut self, id: &str, got: anyhow::Result<bool>, cx: &mut Context<Self>) {
-        let Some(poll) = self.usage_poll.accounts.get_mut(id) else {
-            return;
-        };
-        poll.in_flight = false;
-        let wait = match got {
-            Ok(read) => {
-                (poll.failures, poll.error) = (0, None);
-                if read { EVERY } else { MAX }
-            }
-            Err(e) => {
-                poll.failures += 1;
-                poll.error = Some(format!("{e:#}"));
-                backoff(poll.failures)
-            }
-        };
-        poll.next = Some(Instant::now() + wait);
-        self.refresh_usage(cx);
-        self.reload_usage(cx);
     }
 }
 

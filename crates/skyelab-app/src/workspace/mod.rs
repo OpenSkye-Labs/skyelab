@@ -79,7 +79,7 @@ mod terminal_tab;
 mod terminals;
 pub(crate) mod usage_page;
 pub(crate) mod usage_page_render;
-mod usage_poll;
+pub(crate) mod usage_poll;
 use terminal_launch::{terminal_env, unbound_root};
 pub(crate) mod accounts_file;
 mod add_project;

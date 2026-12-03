@@ -84,3 +84,53 @@ fn an_unfinished_sign_in_check_is_unknown() {
     assert_eq!(signed_in(Some(&Status::Checking)), None);
     assert_eq!(signed_in(Some(&Status::Unknown("boom".into()))), None);
 }
+
+/// QA (R3): a serving machine nobody looks at (a headless Mac mini) checks sign-in and asks for limits while another
+/// machine watches it, on the local Usage view's schedule: a second round right after asks the CLI nothing more.
+#[cfg(unix)] // the fake agent is a shell script
+#[gpui::test]
+fn a_watched_machine_keeps_sign_in_and_limits_fresh(cx: &mut gpui::TestAppContext) {
+    cx.executor().allow_parking(); // the fake CLI runs on background threads
+    let cx = cx.add_empty_window();
+    let dir = tempfile::tempdir().expect("dir");
+    let config_dir = dir.path().join(".claude-work");
+    std::fs::create_dir_all(&config_dir).expect("account dir");
+    std::fs::write(config_dir.join("fake-login"), "someone@example.com").expect("login");
+    std::fs::write(
+        config_dir.join("fake-usage.json"),
+        r#"{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00Z"}}}"#,
+    )
+    .expect("usage");
+    let accounts = [Account {
+        config_dir: config_dir.clone(),
+        gh_config_dir: None,
+        ..account("work", Provider::Claude)
+    }];
+    let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let bins = Bins {
+        claude: fake,
+        codex: "/nonexistent/codex".into(),
+        cursor: "/nonexistent/cursor-agent".into(),
+        antigravity: "/nonexistent/antigravity".into(),
+    };
+    let store: crate::workspace::SharedStore = Arc::new(Mutex::new(
+        skyelab_store::Store::open_in_memory().expect("store"),
+    ));
+    cx.update(|_, cx| keep_fresh(&accounts, &bins, &store, cx));
+    crate::test_wait::wait_until(cx, "sign-in and limits", |cx| {
+        let signed = cx.update(|_, cx| {
+            signed_in(LoginStatus::shared(cx).read(cx).get(&accounts[0])) == Some(true)
+        });
+        let read = !store
+            .lock()
+            .expect("store")
+            .usage_readings("work")
+            .expect("readings")
+            .is_empty();
+        signed && read
+    });
+    cx.update(|_, cx| keep_fresh(&accounts, &bins, &store, cx));
+    cx.run_until_parked();
+    let calls = std::fs::read_to_string(config_dir.join("fake-usage.calls")).expect("asked");
+    assert_eq!(calls.lines().count(), 1, "asked once, not again right after");
+}

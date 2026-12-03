@@ -3,7 +3,7 @@
 //! token: an account's sign-in goes out as yes or no.
 
 use crate::workspace::details_panel::AccountUsage;
-use crate::workspace::login_status::{LoginStatus, Status};
+use crate::workspace::login_status::{Bins, LoginStatus, Status};
 use gpui::{App, AppContext as _};
 use skyelab_agent::ModelInfo;
 use skyelab_core::{Account, Provider};
@@ -121,6 +121,18 @@ pub(crate) fn signed_in(status: Option<&Status>) -> Option<bool> {
     }
 }
 
+/// While another machine watches this one: sign-in checks and the limit asks that are due, on the schedule this
+/// machine's own Usage view keeps (never more often), so a machine nobody looks at still reports real values.
+pub(crate) fn keep_fresh(
+    accounts: &[Account],
+    bins: &Bins,
+    store: &crate::workspace::SharedStore,
+    cx: &mut App,
+) {
+    LoginStatus::shared(cx).update(cx, |l, cx| l.refresh(accounts, bins, cx));
+    crate::workspace::usage_poll::ask_due(accounts, bins, store, |_| {}, cx);
+}
+
 /// Keeps the daemon's resources current: built once now, then again every [`EVERY`] while another machine watches.
 /// `claude` is the Claude CLI the app runs; the others come from their globals.
 pub fn install(
@@ -136,24 +148,27 @@ pub fn install(
     else {
         return;
     };
-    let bins = [
+    let bins = Bins {
         claude,
-        crate::workspace::github::codex_bin(cx),
-        crate::workspace::github::cursor_bin(cx),
-        crate::workspace::github::antigravity_bin(cx),
-    ];
+        codex: crate::workspace::github::codex_bin(cx),
+        cursor: crate::workspace::github::cursor_bin(cx),
+        antigravity: crate::workspace::github::antigravity_bin(cx),
+    };
     let login = LoginStatus::shared(cx);
     cx.spawn(async move |cx| {
+        let all = [&bins.claude, &bins.codex, &bins.cursor, &bins.antigravity].map(|b| b.clone());
         let versions = cx
             .background_spawn(async move {
-                bins.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec()
+                all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec()
             })
             .await;
         let mut first = true;
         loop {
-            if first || resources.is_watched() {
+            let watched = resources.is_watched();
+            if first || watched {
                 first = false;
-                let (store, file) = (store.clone(), accounts_file.clone());
+                let (shared, file) = (store.clone(), accounts_file.clone());
+                let store = shared.clone();
                 let read = cx
                     .background_spawn(async move {
                         // A file mid-save that doesn't parse keeps the last good set, never an empty one.
@@ -184,6 +199,9 @@ pub fn install(
                     continue;
                 };
                 let built = cx.update(|cx| {
+                    if watched {
+                        keep_fresh(&accounts, &bins, &shared, cx);
+                    }
                     let login = login.read(cx);
                     let codex = cx
                         .try_global::<crate::settings::KnownCodexModels>()
