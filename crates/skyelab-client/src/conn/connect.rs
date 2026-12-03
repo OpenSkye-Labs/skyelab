@@ -39,9 +39,21 @@ pub(super) struct Target {
 
 pub(super) async fn connect(cx: Target) -> Result<(Ws, Hello), End> {
     let port = cx.options.port;
-    let addrs = match cx.resolve_to {
-        Some(ip) => guard::allowed(&cx.host, [SocketAddr::new(ip, port)], cx.allow_loopback),
-        None => guard::resolve(&cx.host, port, cx.allow_loopback).await,
+    // The live-check hook: a listed name dials its own loopback address and port, never DNS.
+    #[cfg(debug_assertions)]
+    let hooked = cx
+        .options
+        .verify_remote
+        .as_ref()
+        .and_then(|v| v.addr(&cx.host));
+    #[cfg(not(debug_assertions))]
+    let hooked: Option<SocketAddr> = None;
+    let addrs = match (hooked, cx.resolve_to) {
+        (Some(addr), _) => guard::allowed(&cx.host, [addr], true),
+        (None, Some(ip)) => {
+            guard::allowed(&cx.host, [SocketAddr::new(ip, port)], cx.allow_loopback)
+        }
+        (None, None) => guard::resolve(&cx.host, port, cx.allow_loopback).await,
     }
     .map_err(lost)?;
     // Each address gets a share of the budget, so a black-holed first one can't starve the rest.

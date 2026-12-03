@@ -50,6 +50,9 @@ pub struct Options {
     /// Tests only: dial this address instead of resolving the host (the name is still checked by TLS).
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) resolve_to: Option<std::net::IpAddr>,
+    /// Debug builds only: the live-check hook ([`crate::VerifyRemote`]). Absent from a release build.
+    #[cfg(debug_assertions)]
+    pub(crate) verify_remote: Option<Arc<crate::VerifyRemote>>,
 }
 
 impl Default for Options {
@@ -76,6 +79,8 @@ impl Default for Options {
             plaintext: false,
             #[cfg(any(test, feature = "test-support"))]
             resolve_to: None,
+            #[cfg(debug_assertions)]
+            verify_remote: None,
         }
     }
 }
@@ -116,6 +121,22 @@ impl PeerVerifier {
 impl std::fmt::Debug for PeerVerifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("PeerVerifier")
+    }
+}
+
+impl Options {
+    /// The roots `host`'s certificate must chain to: the Mozilla ones, unless a test or the live-check hook (for its
+    /// listed names only) says otherwise.
+    pub(crate) fn roots_for(&self, host: &str) -> Arc<rustls::RootCertStore> {
+        #[cfg(debug_assertions)]
+        if let Some(roots) = self.verify_remote.as_ref().and_then(|v| v.roots(host)) {
+            return roots;
+        }
+        let _ = host;
+        #[cfg(any(test, feature = "test-support"))]
+        return self.roots.clone().unwrap_or_else(crate::tls::webpki_roots);
+        #[cfg(not(any(test, feature = "test-support")))]
+        crate::tls::webpki_roots()
     }
 }
 

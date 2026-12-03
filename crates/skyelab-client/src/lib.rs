@@ -27,6 +27,8 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 mod tls;
+#[cfg(debug_assertions)]
+mod verify_rig;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -43,6 +45,8 @@ pub use skyelab_protocol::{
     ErrorCode, Hello, PermissionAnswer, Project, RpcError, ShellChange, ShellDelta, ShellSnapshot,
     Thread, ThreadEvent, Version, is_magicdns_name,
 };
+#[cfg(debug_assertions)]
+pub use verify_rig::VerifyRemote;
 
 /// [`Client::subscribe_shell`]'s answer: the environment's projects and threads, then each change after them, in
 /// seq order. `changes` ends when the connection drops or a change was missed: subscribe again for a new snapshot.
@@ -192,11 +196,7 @@ impl Client {
                 "{host:?} isn't a MagicDNS name; connect by name (machine.tailnet.ts.net) so TLS can check the server"
             )));
         }
-        #[cfg(any(test, feature = "test-support"))]
-        let roots = options.roots.clone().unwrap_or_else(tls::webpki_roots);
-        #[cfg(not(any(test, feature = "test-support")))]
-        let roots = tls::webpki_roots();
-        let tls = tls::config(roots)?;
+        let tls = tls::config(options.roots_for(&host))?;
         let device_key = options.device_key.clone();
         let (commands, commands_rx) = flume::unbounded();
         let (updates_tx, updates) = flume::unbounded();
