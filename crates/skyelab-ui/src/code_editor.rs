@@ -15,6 +15,9 @@ use gpui::{
 };
 use std::ops::Range;
 
+/// How long a line opened from a link stays highlighted.
+const LINE_FLASH: std::time::Duration = std::time::Duration::from_millis(1500);
+
 /// What code mode adds to a text input.
 #[derive(Default)]
 pub(super) struct Code {
@@ -32,6 +35,10 @@ pub(super) struct Code {
     pub view_start: usize,
     /// A place to bring into view on the next frame (a find step).
     pub reveal: Option<usize>,
+    /// A place to show a third of the way down on the next frame (a link's line, #251).
+    pub jump: Option<usize>,
+    /// The line [`TextInput::jump_to_line`] highlights, until its task clears it.
+    pub flash: Option<(usize, gpui::Task<()>)>,
     pub overscroll: super::overscroll::Overscroll,
     /// Where an Alt press started a column block: its offset and the columns past its line's end.
     pub column: Option<(usize, usize)>,
@@ -164,6 +171,31 @@ impl TextInput {
     /// The caret to the start of `line` (from 0, held to the last), brought into view.
     pub fn set_cursor_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.set_cursor_position(line, 0, window, cx);
+    }
+
+    /// The caret to the start of `line` (from 0, held to the last), shown about a third of the way down, as an
+    /// editor opens a link's line, and highlighted for [`LINE_FLASH`] (#251).
+    pub fn jump_to_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_cursor_line(line, window, cx);
+        let (at, line) = (self.buffer.head(), self.cursor_line());
+        let clear = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(LINE_FLASH).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(code) = this.code.as_mut() {
+                    code.flash = None;
+                }
+                cx.notify();
+            });
+        });
+        if let Some(code) = self.code.as_mut() {
+            (code.jump, code.flash) = (Some(at), Some((line, clear)));
+        }
+        cx.notify();
+    }
+
+    /// The line [`Self::jump_to_line`] highlights now, if any.
+    pub fn flashed_line(&self) -> Option<usize> {
+        self.code.as_ref()?.flash.as_ref().map(|(line, _)| *line)
     }
 
     /// Finds `query` and highlights every match; the current one is the first that ends in view or after it.

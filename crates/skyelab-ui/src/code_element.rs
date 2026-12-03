@@ -237,6 +237,10 @@ impl Element for CodeElement {
             if let Some(at) = code.reveal.take() {
                 reveal(area, code.map.row_of(at));
             }
+            if let Some(at) = code.jump.take() {
+                let top = line_height * code.map.row_of(at) as f32;
+                area.scroll.set_y((top - shown / 3.).max(Pixels::ZERO));
+            }
             area.scroll.set_y(area.scroll.y());
             let scroll_y = area.scroll.y();
             let page = (shown / line_height) as usize;

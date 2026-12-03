@@ -231,6 +231,8 @@ mod code_editor_passed_keys_test;
 #[cfg(test)]
 mod code_editor_find_test;
 #[cfg(test)]
+mod code_editor_jump_test;
+#[cfg(test)]
 mod code_editor_large_test;
 #[cfg(test)]
 mod code_editor_reload_test;

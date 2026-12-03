@@ -38,6 +38,8 @@ pub(super) struct Painted {
     guide_color: Hsla,
     numbers: Vec<(Point<Pixels>, ShapedLine)>,
     matches: Vec<(Bounds<Pixels>, bool)>,
+    /// The line a link opened, across the text's width, and its color.
+    flash: Option<(Bounds<Pixels>, Hsla)>,
     /// Every selection's row boxes.
     pub fills: Vec<Bounds<Pixels>>,
     /// The primary's caret is `Lines::caret`.
@@ -225,6 +227,20 @@ pub(super) fn layout_painted(
         );
         last_indents = indents;
     }
+    if let Some((line, _)) = &code.flash
+        && *line < map.lines()
+    {
+        let first = map.row_of(map.line_start(*line));
+        let rows = (first..map.total_rows())
+            .take_while(|r| map.line_of_row(*r).0 == *line)
+            .count()
+            .max(1);
+        let band = Bounds::from_corners(
+            point(lines.bounds.left(), top(first)),
+            point(bounds.right(), top(first + rows)),
+        );
+        painted.flash = Some((band, theme.selection.opacity(0.45)));
+    }
     let first = lines.row(lines.first).range.start;
     let last = lines.row(lines.last_built()).range.end;
     let matches = code.search.matches();
@@ -325,6 +341,9 @@ pub(super) fn paint(
         window.paint_quad(fill(gutter, gutter_color));
         // Matches and selections are clipped to the text too, as theirs: an edge at the gutter doesn't bleed into it.
         window.with_content_mask(Some(gpui::ContentMask { bounds: text }), |window| {
+            if let Some((band, color)) = painted.flash {
+                window.paint_quad(fill(band, color));
+            }
             if active {
                 let faded = Hsla {
                     s: 0.1,
