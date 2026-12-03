@@ -1,5 +1,5 @@
-//! This machine owns its threads: a client's follow-up, interrupt and approval reach a thread whose tab was closed
-//! here, through one background view (never a second agent for one thread).
+//! This machine owns its threads: a client's follow-up resumes a thread whose tab was closed in one background view
+//! (never a second agent), and interrupts and approvals then reach it there.
 
 use super::thread::ThreadView;
 use super::thread_model::Item;
@@ -129,10 +129,26 @@ fn calls_on_a_closed_or_unknown_thread_open_nothing(cx: &mut TestAppContext) {
     });
     assert_eq!(answer_of(&answer, cx).map_err(|e| e.code), Err(ErrorCode::NotFound));
 
-    // A thread that isn't listed here is refused without a view.
     let answer = send(&ws, id + 100, "hello", cx);
     assert_eq!(answer_of(&answer, cx).map_err(|e| e.code), Err(ErrorCode::NotFound));
-    assert!(views_of(id, cx).is_empty() && views_of(id + 100, cx).is_empty());
+    // A side chat isn't listed to clients either, so a guessed id can't start one.
+    let side = {
+        let mut store = f.store.lock().expect("lock");
+        let parent = store.thread(id).expect("read").expect("row");
+        let new = skyelab_store::NewThread {
+            project_id: parent.project_id,
+            title: "side",
+            cwd: &parent.cwd,
+            account_id: &parent.account_id,
+            status: "exited",
+        };
+        store.create_side_chat(&new, id, "ctx").expect("side chat").id
+    };
+    let answer = send(&ws, side, "hello", cx);
+    assert_eq!(answer_of(&answer, cx).map_err(|e| e.code), Err(ErrorCode::NotFound));
+    for id in [id, id + 100, side] {
+        assert!(views_of(id, cx).is_empty(), "no view for {id}");
+    }
 }
 
 /// A thread a client started keeps running when every window closes: the hidden hub serves the client's calls on it,

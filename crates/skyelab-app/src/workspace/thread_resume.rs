@@ -91,8 +91,7 @@ pub(in crate::workspace) fn history_refusal(t: &Thread) -> Option<String> {
     })
 }
 
-/// Whether a stopped thread can take another prompt: it has a session to resume, or (a fork or side chat) its first
-/// send starts one. Never a history-only import.
+/// A fork or side chat has no session until its first send starts one.
 pub(in crate::workspace) fn can_continue(t: &Thread) -> bool {
     t.history_only.is_none()
         && (t.agent_session_id.is_some() || t.forked_from.is_some() || t.side_of.is_some())

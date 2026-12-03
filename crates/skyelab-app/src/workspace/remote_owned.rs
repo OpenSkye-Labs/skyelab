@@ -1,7 +1,4 @@
-//! This machine owns its threads (as T3's server does): a client's follow-up reaches any listed thread here, whether
-//! a tab shows it or not. A thread with no view opens in the background (no focus, as a remote start does) and
-//! resumes through the same `ThreadView` launch a local resume takes, under its folder's binding. Views are found
-//! app-wide first, so one thread never gets a second view or agent.
+//! A client's follow-up reaches any thread clients are listed, whether a tab shows it or not (docs/remote.md).
 
 use super::Workspace;
 use super::remote::refused;
@@ -11,13 +8,11 @@ use gpui::{AppContext as _, Context, Entity, Window};
 use skyelab_protocol::{ErrorCode, RpcError};
 
 impl Workspace {
-    /// Thread `id`'s view in this window, else in any other window on this store.
     pub(super) fn live_view(&self, id: i64, cx: &gpui::App) -> Option<Entity<ThreadView>> {
         self.open_view(id, cx).or_else(|| self.shared_view(id, cx))
     }
 
-    /// A follow-up to a thread no window has open: reads its row, opens it in the background, and sends once the row
-    /// loaded. Refused at once when it isn't listed here or can never be continued.
+    /// A follow-up to a thread no window has open: it opens in the background and resumes under its binding.
     pub(super) fn remote_send_unopened(
         &mut self,
         id: i64,
@@ -26,26 +21,30 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The sharing session it arrived in: turned off (or off and on again) meanwhile, that access was revoked.
         let session = self.sharing_session(cx);
         let store = self.backend.store.clone();
         let row = cx.background_spawn(async move { super::lock(&store)?.listed_thread(id) });
         cx.spawn_in(window, async move |this, cx| {
             let row = row.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                // Its client stopped waiting, or sharing went off meanwhile: it doesn't run.
-                if reply.is_disconnected() || this.sharing_session(cx) != session {
+                if !this.still_wanted(&reply, session, cx) {
                     return;
                 }
                 let row = match row {
-                    Ok(Some(row)) => row,
-                    Ok(None) => return drop(reply.send(Err(not_listed(id)))),
+                    // Only what clients are listed: no side chats, no thread of a removed project.
+                    Ok(Some(row))
+                        if row.side_of.is_none()
+                            && this.projects.iter().any(|p| p.id == row.project_id) =>
+                    {
+                        row
+                    }
+                    Ok(_) => return drop(reply.send(Err(not_listed(id)))),
                     Err(e) => {
                         eprintln!("skyelab: reading thread {id} for another machine: {e:#}");
                         return drop(reply.send(Err(crate::remote::internal("store error"))));
                     }
                 };
-                // Another call or the user opened it while the row was read.
+                // Another call or the user opened it during the read.
                 if this.live_view(id, cx).is_some() {
                     return this.remote_send(id, &text, reply, window, cx);
                 }
@@ -58,14 +57,19 @@ impl Workspace {
                 let view = cx.new(|cx| ThreadView::open(row, config, backend, window, cx));
                 super::projects::name_project(&this.projects, &view, cx);
                 this.add_thread_tab(view.clone(), false, window, cx);
-                this.send_when_loaded(&view, (id, text, session), reply, window, cx);
+                this.send_when_ready(&view, (id, text, session), reply, window, cx);
             });
         })
-        .detach(); // one short read; `this` is weak, so a closed window drops it (the client hears it timed out)
+        .detach(); // `this` is weak: a closed window drops the call
     }
 
-    /// Runs the follow-up once `view`'s row has loaded (it is read-only until then).
-    fn send_when_loaded(
+    /// The client still waits, in the sharing session it arrived in (sharing off, or off and on, revoked it).
+    fn still_wanted(&self, reply: &Reply<()>, session: Option<u64>, cx: &Context<Self>) -> bool {
+        !reply.is_disconnected() && self.sharing_session(cx) == session
+    }
+
+    /// Sends once `view`'s row has loaded and no launch is under way; a load that fails is answered with that.
+    pub(super) fn send_when_ready(
         &mut self,
         view: &Entity<ThreadView>,
         (id, text, session): (i64, String, Option<u64>),
@@ -76,18 +80,28 @@ impl Workspace {
         let handle = window.window_handle();
         let mut pending = Some((text, reply));
         self.wait_on(view, cx, move |_, view, cx| {
-            if view.read(cx).read_only {
+            let v = view.read(cx);
+            if not_ready(v) {
                 return false;
             }
             let Some((text, reply)) = pending.take() else {
                 return true;
             };
+            if v.read_only {
+                // The details (paths, store errors) stay in this machine's tab.
+                let why = match v.error {
+                    Some(_) => "the thread couldn't be loaded here",
+                    None => "this thread has ended",
+                };
+                let _ = reply.send(Err(refused(why)));
+                return true;
+            }
             let ws = cx.weak_entity();
-            // The observer has no Window, and sending needs one.
+            // `wait_on` observes without a Window, and sending needs one.
             cx.defer(move |cx| {
                 let _ = handle.update(cx, |_, window, cx| {
                     ws.update(cx, |ws, cx| {
-                        if !reply.is_disconnected() && ws.sharing_session(cx) == session {
+                        if ws.still_wanted(&reply, session, cx) {
                             ws.remote_send(id, &text, reply, window, cx);
                         }
                     })
@@ -96,6 +110,13 @@ impl Workspace {
             true
         });
     }
+}
+
+/// Its row is still loading (read-only, though it can continue and no load error showed), or its agent is starting:
+/// a follow-up now would be refused as ended or still starting, so it waits.
+pub(super) fn not_ready(v: &ThreadView) -> bool {
+    let loading = v.read_only && v.error.is_none();
+    v.starting || loading && v.thread.as_ref().is_some_and(super::thread::can_continue)
 }
 
 fn not_listed(id: i64) -> RpcError {

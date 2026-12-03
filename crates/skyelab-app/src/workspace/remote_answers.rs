@@ -3,7 +3,7 @@
 //! AskUserQuestion. Each is replied to once the agent took it, or with why it didn't.
 
 use super::Workspace;
-use super::remote::{decision_of, not_open, refused};
+use super::remote::{decision_of, no_agent_running, refused};
 use crate::remote::Reply;
 use gpui::Context;
 use skyelab_protocol::PermissionAnswer;
@@ -19,7 +19,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let Some(view) = self.live_view(thread_id, cx) else {
-            let _ = reply.send(Err(not_open(thread_id)));
+            let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };
         let late = reply.clone();
@@ -50,7 +50,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let Some(view) = self.live_view(thread_id, cx) else {
-            let _ = reply.send(Err(not_open(thread_id)));
+            let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };
         let late = reply.clone();
