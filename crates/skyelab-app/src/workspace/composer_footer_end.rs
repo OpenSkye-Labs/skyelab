@@ -110,7 +110,22 @@ impl ThreadView {
                     .clone()
                     .filter(|_| !picks && !side && !floor)
                     .map(|b| {
-                        let tip = b.clone();
+                        // The thread's own branch (its sidebar row's: the worktree's, else the recorded one), when the
+                        // folder has another checked out now (#261). Both are already read: no git call here.
+                        let ran_on = self
+                            .thread
+                            .as_ref()
+                            .and_then(|t| t.worktree_branch.as_deref().or(t.branch.as_deref()))
+                            .filter(|own| *own != b.as_ref())
+                            .map(str::to_owned);
+                        let (tip, name) = match &ran_on {
+                            Some(own) => (
+                                format!("Checked out: {b}. This thread ran on {own}").into(),
+                                format!("Branch: {b}, thread ran on {own}"),
+                            ),
+                            None => (b.clone(), format!("Branch: {b}")),
+                        };
+                        let warn = crate::ui::ink(theme, theme.warning);
                         h_flex()
                             .id("footer-branch")
                             .tooltip(move |window, cx| {
@@ -118,7 +133,8 @@ impl ThreadView {
                             })
                             .test_support()
                             .role(gpui::accesskit::Role::Label)
-                            .aria_label(format!("Branch: {b}"))
+                            .aria_label(name)
+                            .when(ran_on.is_some(), |d| d.text_color(warn))
                             // Keeps the end of its name in a full footer, like the machine chip (#83).
                             .min_w(branch_floor)
                             .gap_1p5()

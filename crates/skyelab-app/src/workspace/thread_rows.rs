@@ -244,10 +244,18 @@ impl Workspace {
             store.set_thread_branch(id, &branch)?;
             anyhow::Ok(Some(branch))
         });
+        let view = view.downgrade();
         // shortcut: one finished task per thread stays in the map until the next read; prune if it ever matters.
         let read = cx.spawn(async move |this, cx| {
             let Ok(Some(branch)) = task.await else { return };
             _ = this.update(cx, |this, cx| {
+                // The view's copy too: its footer compares it with the folder's branch (#261).
+                _ = view.update(cx, |v, cx| {
+                    if let Some(t) = v.thread.as_mut() {
+                        t.branch = Some(branch.clone());
+                        cx.notify();
+                    }
+                });
                 this.update_row(id, |t| t.branch = Some(branch), cx)
             });
         });

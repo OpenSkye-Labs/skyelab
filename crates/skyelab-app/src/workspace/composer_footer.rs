@@ -347,8 +347,9 @@ impl ThreadView {
                     .flex_basis(px(0.))
                     .flex_grow(1.)
                     // Icon only, it needs no more than its icon (#184: a 48 px floor left the account a stub).
+                    // After the first send the narrow form is the word itself, never cut.
                     .min_w(match labels.checkout {
-                        true => super::composer_footer_fit::CHECKOUT_FLOOR,
+                        true => super::composer_footer_fit::CHECKOUT_FLOOR.max(icon),
                         false => icon,
                     })
             }))
@@ -373,8 +374,8 @@ impl ThreadView {
         self.thread.is_none() && !self.starting && !self.is_side_chat()
     }
 
-    /// The checkout item: before the first send its menu, else what it runs in; `label` false shows the icon only,
-    /// with the label on hover and in its name.
+    /// The checkout item: before the first send its menu (`label` false: its icon only, the label on hover and in
+    /// its name), else what it runs in, in one word.
     fn render_checkout(&self, picks: bool, label: bool, cx: &mut Context<Self>) -> AnyElement {
         let worktree = self
             .thread
@@ -383,9 +384,18 @@ impl ThreadView {
         if picks && !worktree {
             return self.render_checkout_menu(label, cx);
         }
-        let (icon, text) = match worktree {
-            true => (SkyeIcon::FolderGit2, "Worktree"),
-            false => (SkyeIcon::Folder, "Local checkout"),
+        // One word, so it fits where "Local checkout" left a bare folder icon (#261).
+        let (icon, text, tip) = match worktree {
+            true => (
+                SkyeIcon::FolderGit2,
+                "Worktree",
+                "Checkout: Worktree. This thread runs in its own git worktree",
+            ),
+            false => (
+                SkyeIcon::Folder,
+                "Local",
+                "Checkout: Local. This thread runs in the project folder",
+            ),
         };
         h_flex()
             .id("footer-checkout")
@@ -395,14 +405,12 @@ impl ThreadView {
             .min_w_0()
             .gap_1p5()
             .child(Icon::new(icon).size_3())
-            .when(!label, |d| {
-                d.tooltip(ui::Tooltip::text(format!("Checkout: {text}")))
-            })
-            .when(label, |d| {
-                d.child(
-                    crate::workspace::shown_text::label("footer-checkout-text", text).truncate(),
-                )
-            })
+            .tooltip(ui::Tooltip::text(tip))
+            // Always the word: a bare folder icon said nothing (#261), and the branch gives way before it.
+            .child(crate::workspace::shown_text::label(
+                "footer-checkout-text",
+                text,
+            ))
             .into_any_element()
     }
 }

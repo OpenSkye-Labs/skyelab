@@ -45,7 +45,7 @@ fn the_terminal_menu_lists_its_controls_and_splits(cx: &mut gpui::TestAppContext
     cx.run_until_parked();
     assert_eq!(
         menu_items(cx),
-        ["Split right", "Split down", "New terminal", "Close terminal", "Maximize Panel"]
+        ["Split right", "Split down", "New terminal", "Close terminal", "Hide terminal", "Maximize Panel"]
     );
     let split = cx
         .update(|window, _| snapshots(window))
