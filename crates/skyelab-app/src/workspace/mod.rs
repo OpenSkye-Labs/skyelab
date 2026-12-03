@@ -81,7 +81,7 @@ pub(crate) mod usage_page;
 pub(crate) mod usage_page_render;
 pub(crate) mod usage_poll;
 use terminal_launch::{terminal_env, unbound_root};
-pub(crate) mod accounts_file;
+mod accounts_file;
 mod add_project;
 mod delegate_remote;
 mod delegated_label;
