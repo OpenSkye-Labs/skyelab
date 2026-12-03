@@ -158,6 +158,13 @@ The mobile app remembers the machine for the name too, with the same **Trust it*
 you connected to before"). It can't ask a local Tailscale, so it goes by the node id the machine reports about itself:
 that catches a reused name or a replaced machine, but not a machine that lies about its id.
 
+## Other machines' accounts and usage
+
+While a machine is connected, **Usage** lists its accounts under your own as **On <machine>**: each one's limit bars,
+**Limited** and **Not signed in**, as that machine last read them. Spend stays on each machine. **Settings → Accounts**
+shows the same machines read-only, with the agent CLIs installed there; change them in SkyeLab on that machine. The
+other machine must run a SkyeLab that speaks protocol 1.9 or newer; an older one is simply not listed.
+
 ## Letting agents delegate to another machine
 
 An agent can start and drive threads on another of your machines, under that machine's own account for each folder.

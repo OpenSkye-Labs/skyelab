@@ -270,6 +270,10 @@ impl UsagePage {
                 .into_any_element();
         }
         if view.accounts.is_empty() {
+            // Other machines' accounts still show when this one has none.
+            if let Some(machines) = self.machines(cx) {
+                return scroll(content.child(machines).into_any_element());
+            }
             return div()
                 .size_full()
                 .flex()

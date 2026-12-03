@@ -129,6 +129,7 @@ pub fn install(
     accounts_file: Option<PathBuf>,
     cx: &mut App,
 ) {
+    verify_machine(cx);
     let Some(resources) = cx
         .try_global::<crate::workspace::LocalBackend>()
         .and_then(|b| b.0.resources())
@@ -198,6 +199,31 @@ pub fn install(
         }
     })
     .detach();
+}
+
+/// Debug builds: `SKYELAB_VERIFY_MACHINE_RESOURCES=<file>`, a JSON `{"host": "<name>", "resources": {..}}`, shows that
+/// machine as connected with those resources, so a live check needs no second machine.
+fn verify_machine(cx: &mut App) {
+    #[derive(serde::Deserialize)]
+    struct Fake {
+        host: String,
+        resources: MachineResources,
+    }
+    let Some(path) =
+        std::env::var_os("SKYELAB_VERIFY_MACHINE_RESOURCES").filter(|_| cfg!(debug_assertions))
+    else {
+        return;
+    };
+    let fake = std::fs::read(&path)
+        .map_err(anyhow::Error::from)
+        .and_then(|b| Ok(serde_json::from_slice::<Fake>(&b)?));
+    match fake {
+        Ok(fake) => crate::environment::Machines::shared(cx).update(cx, |m, cx| {
+            let writer = gpui::EntityId::from(u64::MAX);
+            m.put(&fake.host, writer, Some(fake.resources.bounded()), cx)
+        }),
+        Err(e) => eprintln!("SKYELAB_VERIFY_MACHINE_RESOURCES: {e:#}"),
+    }
 }
 
 #[cfg(test)]
