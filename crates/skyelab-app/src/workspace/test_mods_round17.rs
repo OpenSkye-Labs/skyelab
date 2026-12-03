@@ -16,3 +16,4 @@ mod status_ring_inner_test;
 mod sent_image_find_test;
 #[cfg(all(test, unix))]
 mod composer_thumbs_test;
+include!("test_mods_round18.rs");

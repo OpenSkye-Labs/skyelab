@@ -39,5 +39,7 @@ fn a_new_side_chat_explains_itself_and_bring_back(cx: &mut gpui::TestAppContext)
     }
     cx.run_until_parked();
     let bring_back = node_id(cx, "side-chat-bring-back");
-    assert_eq!(bring_back.description(), Some(super::copy::BRING_BACK));
+    // Not answered yet: it says why it waits, then what it does (#251).
+    let said = bring_back.description().unwrap_or_default();
+    assert!(said.ends_with(super::copy::BRING_BACK), "{said:?}");
 }
