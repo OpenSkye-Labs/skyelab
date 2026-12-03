@@ -757,3 +757,4 @@ mod sidebar_list_button_enter_test;
 #[cfg(all(test, unix))]
 mod sidebar_down_selected_test;
 include!("test_mods_focus.rs");
+include!("test_mods_footer.rs");

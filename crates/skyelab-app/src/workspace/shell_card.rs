@@ -49,9 +49,14 @@ pub(super) fn render_bash<V: ItemsView>(
         .cursor_pointer()
         .hover(|s| s.bg(theme.accent))
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&key, cx)))
-        .child(Icon::new(icon).size_3p5().text_color(color))
         .child(
             div()
+                .debug_selector(|| "bash-icon".into())
+                .child(Icon::new(icon).size_3p5().text_color(color)),
+        )
+        .child(
+            div()
+                .debug_selector(|| "bash-prompt".into())
                 .flex_shrink_0()
                 .text_color(theme.muted_foreground)
                 .child("$"),
