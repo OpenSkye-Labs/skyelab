@@ -107,7 +107,7 @@ fn the_machine_shows_its_name_or_moves_into_the_overflow(cx: &mut gpui::TestAppC
     cx.run_until_parked();
     let names = names(cx);
     assert!(
-        names.iter().any(|n| n == &format!("Switch machine ({MACHINE})")),
+        names.iter().any(|n| n == &format!("Machines ({MACHINE})")),
         "the \"…\" menu offers the machine: {names:?}"
     );
     // A wide window keeps the chip with its name and no "…".

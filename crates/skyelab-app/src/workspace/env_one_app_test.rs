@@ -102,7 +102,7 @@ fn remote_rows_mix_in_and_open_in_place(cx: &mut TestAppContext) {
     remote.store_texts(remote.thread_id, &["two", "three", "four"], true);
     wait_until(cx, "the gap to fill", |cx| texts(&view, cx).len() == 4);
     view.read_with(cx, |v, cx| {
-        assert_eq!(v.env_badge(), format!("Remote · {NODE_NAME}"));
+        assert_eq!(v.env_badge(), format!("On {}", NODE_NAME.split('.').next().expect("a label")));
         assert_eq!(v.account(cx).as_deref(), Some("work"));
     });
 
@@ -394,4 +394,57 @@ fn a_machine_that_cant_start_still_counts_as_on(cx: &mut TestAppContext) {
     let (text, detail, _) = ws.read_with(cx, |ws, cx| ws.machines_status(cx)).expect("an item");
     assert_eq!(text, "0 of 1 machines");
     assert_eq!(detail, format!("{NODE_NAME}: not connected"));
+}
+
+#[gpui::test]
+fn a_new_thread_on_a_saved_machine_reads_like_a_local_one(cx: &mut TestAppContext) {
+    let (remote, ws, _local, cx) = local_and_remote(cx);
+    let project = remote.project_id;
+    ws.update_in(cx, |ws, window, cx| {
+        ws.toggle_remote_scope(
+            &ToggleRemoteScope {
+                host: NODE_NAME.into(),
+                id: project,
+            },
+            window,
+            cx,
+        )
+    });
+    // The palette's New thread names the project, as it does for this machine's.
+    let title = ws.update_in(cx, |ws, window, cx| {
+        let focus = ws.focus.clone();
+        ws.palette_entries(&focus, window, cx)
+            .into_iter()
+            .find(|e| e.kind == crate::palette::Kind::Action("skyelab::NewThread"))
+            .and_then(|e| e.title.map(|t| t.to_string()))
+    });
+    assert_eq!(title.as_deref(), Some("New thread in app"));
+    ws.update_in(cx, |ws, window, cx| ws.new_thread(&NewThread, window, cx));
+    // The kit reads a placeholder back on unix test builds only.
+    #[cfg(unix)]
+    {
+        let page = ws.read_with(cx, |ws, _| ws.remote_tabs().into_iter().last().expect("a page"));
+        page.read_with(cx, |v, cx| {
+            assert_eq!(v.prompt.read(cx).placeholder_text(), super::thread::PLACEHOLDER);
+        });
+    }
+}
+
+#[gpui::test]
+fn settings_delegation_follows_an_added_machine(cx: &mut TestAppContext) {
+    let remote = remote_side(FakeTailnet::default());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("settings.toml");
+    let (ws, _local, cx) = local_workspace(Arc::default(), Some(path), remote.options(), cx);
+    cx.dispatch_action(OpenSettingsSection {
+        section: crate::settings::Section::Machines,
+    });
+    cx.run_until_parked();
+    switch(&ws, Some(NODE_NAME), cx);
+    cx.run_until_parked();
+    let page = ws.read_with(cx, |ws, cx| {
+        ws.settings.as_ref().and_then(|s| s.read(cx).machines.clone()).expect("the page")
+    });
+    let rows = page.read_with(cx, |p, _| p.delegation.clone());
+    assert_eq!(rows, [(NODE_NAME.to_owned(), false)]);
 }

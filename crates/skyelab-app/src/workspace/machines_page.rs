@@ -20,7 +20,7 @@ pub struct MachinesPage {
     /// This machine's sharing; `None` without a tailnet hook.
     remote: Option<Entity<Remote>>,
     /// Linked machines and whether this machine's agents may delegate to each (`machines_delegation.rs`).
-    delegation: Vec<(String, bool)>,
+    pub(super) delegation: Vec<(String, bool)>,
     /// Linked machines waiting to approve this device, with this device's code (`machines_waiting.rs`).
     pub(super) waiting: Vec<(String, String)>,
     /// Its page's scroller, for the fades at its edges (#254).
@@ -156,6 +156,7 @@ impl Render for MachinesPage {
                 }
             };
             // Retry while on and not up (the client also retries by itself, with a growing wait).
+            let off = m.kind == MachineKind::Saved && !m.on;
             let retry = m.kind == MachineKind::Saved
                 && m.on
                 && !matches!(
@@ -174,14 +175,22 @@ impl Render for MachinesPage {
                 .child(
                     Icon::new(machine_icon(m.kind))
                         .size_4()
-                        .text_color(theme.muted_foreground),
+                        .text_color(theme.muted_foreground)
+                        .when(off, |i| i.opacity(0.5)),
                 )
                 .child(
                     v_flex()
                         .flex_1()
                         .min_w_0()
                         .gap_0p5()
-                        .child(div().min_w_0().truncate().child(m.label.clone()))
+                        // T3 dims a turned-off machine's row, not only its dot.
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .when(off, |d| d.text_color(theme.muted_foreground))
+                                .child(m.label.clone()),
+                        )
                         .child(
                             h_flex()
                                 .gap_1p5()

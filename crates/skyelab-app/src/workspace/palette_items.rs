@@ -141,13 +141,18 @@ impl Workspace {
                 _ => {}
             }
             // T3's "New thread in **project**", only when New thread starts there without asking (#80).
-            let target = self.new_thread_target(cx);
-            let target = target.and_then(|id| self.projects.iter().find(|p| p.id == id));
+            let local = self.new_thread_target(cx);
+            let local = local.and_then(|id| self.projects.iter().find(|p| p.id == id));
+            let target = local.map(|p| p.name.clone()).or_else(|| {
+                let on = self.remote_new_thread_target(cx)?;
+                self.remote_projects(cx)
+                    .into_iter()
+                    .find(|(h, p)| p.id == on.id && h.eq_ignore_ascii_case(&on.host))
+                    .map(|(_, p)| p.name)
+            });
             if let (Some(p), "skyelab::NewThread") = (target, name) {
-                let title = format!("New thread in {}", p.name);
-                entry = entry
-                    .bold(title.len() - p.name.len()..title.len())
-                    .title(title);
+                let title = format!("New thread in {p}");
+                entry = entry.bold(title.len() - p.len()..title.len()).title(title);
             }
             actions.push(entry);
         }

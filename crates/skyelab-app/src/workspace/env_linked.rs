@@ -241,6 +241,15 @@ impl Workspace {
         self.sync_picker(error, cx);
         self.refresh_sidebar(cx);
         self.push_waiting(cx);
+        // Settings → Machines → Delegation lists the saved machines, also while it is open.
+        let rows = self.delegation_rows();
+        if let Some(page) = self
+            .settings
+            .as_ref()
+            .and_then(|s| s.read(cx).machines.clone())
+        {
+            page.update(cx, |p, cx| p.set_delegation(rows, cx));
+        }
     }
 
     /// Hands the machine menu and Settings → Machines the saved machines and their connections.
