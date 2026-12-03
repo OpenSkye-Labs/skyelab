@@ -93,14 +93,14 @@ thread is named as soon as it starts, so its row, the line and Subagents show it
 parent's conversation, SkyeLab's own delegation tools read as actions (**Started a thread**, **Waiting for a
 thread**, **Listed projects**) with the thread they acted on as a link; expanding one shows the prompt it sent.
 Tools open in the right panel beside the
-thread: **Changes**, browsers and **Devices**. The right panel's first tab (**+**) is **Open a surface**: Browser
+thread: **Changes**, browsers and **Devices**. The right panel's last tab (**+**, after the others) is **Open a surface**: Browser
 (<kbd>B</kbd>), Terminal (<kbd>T</kbd>), Files (<kbd>F</kbd>), Search (<kbd>/</kbd>), Diff (<kbd>D</kbd>), Pull request (<kbd>P</kbd>),
 Linked items (<kbd>L</kbd>), Device (<kbd>M</kbd>) and Side chat (<kbd>S</kbd>). Press the letter while that tab has
 focus (<kbd>Esc</kbd> hides the panel), or click the row; a greyed-out surface says why under its name. Terminal opens in the drawer.
 On a narrow window the panel floats over the thread: **Close panel** (×) at its top right, <kbd>Esc</kbd> or a click
 on the dimmed thread closes it. A `file:line` link opens the file with that line a third of the way down, highlighted
 for a moment.
-The expand button at the panel's top right fills the window with it; press it again or <kbd>Esc</kbd> to put it back. Every right-panel and terminal tab has **Maximize Panel** / **Restore Panel** in its **…** menu; a terminal's also holds Split right, Split down, New terminal and Close terminal. **Reopen Closed View** (<kbd>⇧⌘T</kbd>) brings
+The expand button at the panel's top right (**Maximize Panel**, on every tab that can fill the window) fills the window with it; press it again or <kbd>Esc</kbd> to put it back. A tab you can close shows a close × on the shown tab and when you hover it. Every right-panel and terminal tab has **Maximize Panel** / **Restore Panel** in its **…** menu; a terminal's also holds Split right, Split down, New terminal and Close terminal. **Reopen Closed View** (<kbd>⇧⌘T</kbd>) brings
 back the tab you closed last in this window: a browser tab on its page, the file preview on its file, or a Changes
 tab while its thread is open. Terminals, side chats and agents' browser tabs don't come back.
 
