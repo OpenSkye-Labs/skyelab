@@ -9,7 +9,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, Checkbox};
 use crate::ui::{h_flex, v_flex};
 use anyhow::Context as _;
-use gpui::{AnyElement, Context, FontWeight, SharedString, Window, div, prelude::*};
+use gpui::{AnyElement, Context, FontWeight, Window, div, prelude::*};
 
 /// A rewind asked for while a turn runs: `_watch` asks it again once the turn ends.
 pub(super) struct RewindWait {
@@ -205,7 +205,7 @@ impl ChangesView {
         }));
     }
 
-    /// The scope chips, shown once the thread has a checkpointed turn (or a turn scope is picked).
+    /// The scope picker and Rewind, shown once the thread has a checkpointed turn (or a turn scope is picked).
     pub(super) fn render_scopes(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let changes = self.changes.as_ref()?;
         // Only the followed thread's own turns, never ones read for another (#183).
@@ -217,15 +217,32 @@ impl ChangesView {
         if turns.is_empty() && self.scope == Scope::Working {
             return None;
         }
-        let chip = |id: SharedString, label: String, scope: Scope| {
-            Button::new(id)
-                .ghost()
-                .xsmall()
-                .label(label)
-                .selected(self.scope == scope)
-                .toggled(self.scope == scope)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_scope(scope, cx)))
-        };
+        // One button and its menu, as T3's diff panel: a row of chips wrapped onto two or three lines (#251).
+        let current = self.scope;
+        let options: Vec<Scope> = [Scope::Working, Scope::SinceStart]
+            .into_iter()
+            .chain(turns.into_iter().map(Scope::Turn))
+            .collect();
+        let view = cx.entity().downgrade();
+        let picker = Button::new("change-scope")
+            .ghost()
+            .xsmall()
+            .label(scope_label(current))
+            .accessibility_label(format!("Scope: {}", scope_label(current)))
+            .tooltip("What the diff compares")
+            .dropdown_menu(move |mut menu, _, _| {
+                for &scope in &options {
+                    let view = view.clone();
+                    menu = menu.item(
+                        ui::PopupMenuItem::new(scope_label(scope))
+                            .checked(scope == current)
+                            .on_click(move |_, _, cx| {
+                                let _ = view.update(cx, |this, cx| this.set_scope(scope, cx));
+                            }),
+                    );
+                }
+                menu
+            });
         let theme = cx.theme();
         let rewind = match self.scope {
             Scope::Turn(n) => Some(
@@ -234,8 +251,12 @@ impl ChangesView {
                     .ghost()
                     .xsmall()
                     .icon(crate::ui::SkyeIcon::Undo2)
-                    .label(format!("Rewind to before turn {n}…"))
-                    .tooltip("Shows every file it would change and asks before touching any")
+                    // Short, so the scope row stays one line in the panel (#251); the full action is its name.
+                    .label("Rewind…")
+                    .accessibility_label(format!("Rewind to before turn {n}…"))
+                    .tooltip(format!(
+                        "Rewind to before turn {n}: shows every file it would change and asks before touching any"
+                    ))
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, _, cx| this.ask_rewind(n, cx))),
             ),
@@ -247,26 +268,9 @@ impl ChangesView {
                 .px_4()
                 .py_1p5()
                 .gap_1()
-                .flex_wrap()
                 .border_b_1()
                 .border_color(theme.border)
-                .child(chip(
-                    "scope-working".into(),
-                    "Working tree".into(),
-                    Scope::Working,
-                ))
-                .child(chip(
-                    "scope-start".into(),
-                    "Since thread start".into(),
-                    Scope::SinceStart,
-                ))
-                .children(turns.into_iter().map(|n| {
-                    chip(
-                        format!("scope-turn-{n}").into(),
-                        format!("Turn {n}"),
-                        Scope::Turn(n),
-                    )
-                }))
+                .child(picker)
                 .child(div().flex_1())
                 .children(rewind)
                 .into_any_element(),
@@ -412,5 +416,14 @@ impl ChangesView {
                     .on_click(cx.listener(|this, _, window, cx| this.stop_for_rewind(window, cx))),
             )
             .into_any_element()
+    }
+}
+
+/// What a scope is called in its picker.
+fn scope_label(scope: Scope) -> String {
+    match scope {
+        Scope::Working => "Working tree".into(),
+        Scope::SinceStart => "Since thread start".into(),
+        Scope::Turn(n) => format!("Turn {n}"),
     }
 }

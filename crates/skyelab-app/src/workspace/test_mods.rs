@@ -222,6 +222,8 @@ mod dock_fit_test;
 mod panel_narrow_test;
 #[cfg(all(test, unix))]
 mod panel_restore_floor_test;
+#[cfg(all(test, unix))]
+mod changes_heading_row_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod panel_sheet_close_button_test;
 #[cfg(all(test, unix))]
