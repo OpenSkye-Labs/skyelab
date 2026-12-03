@@ -293,6 +293,8 @@ mod analytics_git_test;
 mod remote_owned_test;
 #[cfg(all(test, unix))]
 mod remote_owned_race_test;
+#[cfg(all(test, unix))]
+mod remote_owned_gate_test;
 #[cfg(test)]
 mod remote_resume_reply_test;
 #[cfg(test)]

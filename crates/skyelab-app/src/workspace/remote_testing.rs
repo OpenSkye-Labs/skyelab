@@ -26,4 +26,16 @@ impl Workspace {
             .filter_map(|t| t.read(cx).thread.as_ref().map(|t| t.id))
             .collect()
     }
+
+    /// As before the first project load: no projects, and the load still running. Returns them for `finish_load`.
+    pub(crate) fn unload_projects(&mut self) -> Vec<skyelab_store::Project> {
+        self.starts = super::StartQueue::new();
+        std::mem::take(&mut self.projects)
+    }
+
+    /// The first project load ends with `projects`.
+    pub(crate) fn finish_load(&mut self, projects: Vec<skyelab_store::Project>) {
+        self.projects = projects;
+        self.starts.loaded();
+    }
 }

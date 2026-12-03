@@ -18,7 +18,11 @@ impl Workspace {
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.live_view(thread_id, cx) else {
+        // A plan written for review settles without its agent; anything else needs one running.
+        let Some(view) = self.live_view(thread_id, cx).filter(|v| {
+            let v = v.read(cx);
+            v.session.is_some() || v.review_plan(request_id).is_some()
+        }) else {
             let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };
@@ -49,7 +53,8 @@ impl Workspace {
         reply: Reply<()>,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.live_view(thread_id, cx) else {
+        let running = self.live_view(thread_id, cx);
+        let Some(view) = running.filter(|v| v.read(cx).session.is_some()) else {
             let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };

@@ -2,10 +2,14 @@
 
 use super::Workspace;
 use super::remote::refused;
+use super::remote_queue::FIRST_LOAD_WAIT;
 use super::thread::ThreadView;
 use crate::remote::Reply;
 use gpui::{AppContext as _, Context, Entity, Window};
 use skyelab_protocol::{ErrorCode, RpcError};
+
+/// A follow-up's answer and its daemon call's gate, cancelled once the device is revoked or disconnected.
+pub(super) type SendCall = (Reply<()>, skyelab_daemon::CallGate);
 
 impl Workspace {
     pub(super) fn live_view(&self, id: i64, cx: &gpui::App) -> Option<Entity<ThreadView>> {
@@ -17,19 +21,42 @@ impl Workspace {
         &mut self,
         id: i64,
         text: String,
-        reply: Reply<()>,
+        call: SendCall,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let session = self.sharing_session(cx);
+        // Its project may not be loaded yet: wait for the first load (bounded, as a held start does).
+        if self.starts.loading.is_some() {
+            let (wait, timer) = (
+                self.starts.wait.clone(),
+                cx.background_executor().timer(FIRST_LOAD_WAIT),
+            );
+            cx.spawn_in(window, async move |this, cx| {
+                use futures::FutureExt as _;
+                futures::select! {
+                    _ = wait.recv_async().fuse() => {},
+                    () = timer.fuse() => {},
+                }
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.starts.loaded();
+                    if this.still_wanted(&call, session, cx) {
+                        this.remote_send(id, &text, call, window, cx);
+                    }
+                });
+            })
+            .detach();
+            return;
+        }
         let store = self.backend.store.clone();
         let row = cx.background_spawn(async move { super::lock(&store)?.listed_thread(id) });
         cx.spawn_in(window, async move |this, cx| {
             let row = row.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                if !this.still_wanted(&reply, session, cx) {
+                if !this.still_wanted(&call, session, cx) {
                     return;
                 }
+                let reply = &call.0;
                 let row = match row {
                     // Only what clients are listed: no side chats, no thread of a removed project.
                     Ok(Some(row))
@@ -46,7 +73,7 @@ impl Workspace {
                 };
                 // Another call or the user opened it during the read.
                 if this.live_view(id, cx).is_some() {
-                    return this.remote_send(id, &text, reply, window, cx);
+                    return this.remote_send(id, &text, call, window, cx);
                 }
                 if !super::thread::can_continue(&row) {
                     let why = super::thread::history_refusal(&row);
@@ -57,15 +84,20 @@ impl Workspace {
                 let view = cx.new(|cx| ThreadView::open(row, config, backend, window, cx));
                 super::projects::name_project(&this.projects, &view, cx);
                 this.add_thread_tab(view.clone(), false, window, cx);
-                this.send_when_ready(&view, (id, text, session), reply, window, cx);
+                this.send_when_ready(&view, (id, text, session), call, window, cx);
             });
         })
         .detach(); // `this` is weak: a closed window drops the call
     }
 
-    /// The client still waits, in the sharing session it arrived in (sharing off, or off and on, revoked it).
-    fn still_wanted(&self, reply: &Reply<()>, session: Option<u64>, cx: &Context<Self>) -> bool {
-        !reply.is_disconnected() && self.sharing_session(cx) == session
+    /// The client still waits, its device wasn't cut off, and sharing stayed on in the session it arrived in.
+    fn still_wanted(
+        &self,
+        (reply, gate): &SendCall,
+        session: Option<u64>,
+        cx: &Context<Self>,
+    ) -> bool {
+        !reply.is_disconnected() && !gate.cancelled() && self.sharing_session(cx) == session
     }
 
     /// Sends once `view`'s row has loaded and no launch is under way; a load that fails is answered with that.
@@ -73,18 +105,18 @@ impl Workspace {
         &mut self,
         view: &Entity<ThreadView>,
         (id, text, session): (i64, String, Option<u64>),
-        reply: Reply<()>,
+        call: SendCall,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let handle = window.window_handle();
-        let mut pending = Some((text, reply));
+        let mut pending = Some((text, call));
         self.wait_on(view, cx, move |_, view, cx| {
             let v = view.read(cx);
             if not_ready(v) {
                 return false;
             }
-            let Some((text, reply)) = pending.take() else {
+            let Some((text, call)) = pending.take() else {
                 return true;
             };
             if v.read_only {
@@ -93,7 +125,7 @@ impl Workspace {
                     Some(_) => "the thread couldn't be loaded here",
                     None => "this thread has ended",
                 };
-                let _ = reply.send(Err(refused(why)));
+                let _ = call.0.send(Err(refused(why)));
                 return true;
             }
             let ws = cx.weak_entity();
@@ -101,8 +133,8 @@ impl Workspace {
             cx.defer(move |cx| {
                 let _ = handle.update(cx, |_, window, cx| {
                     ws.update(cx, |ws, cx| {
-                        if ws.still_wanted(&reply, session, cx) {
-                            ws.remote_send(id, &text, reply, window, cx);
+                        if ws.still_wanted(&call, session, cx) {
+                            ws.remote_send(id, &text, call, window, cx);
                         }
                     })
                 });

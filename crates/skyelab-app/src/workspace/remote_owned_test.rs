@@ -9,15 +9,15 @@ use super::*;
 use gpui::{TestAppContext, VisualTestContext};
 use skyelab_protocol::{ErrorCode, PermissionAnswer, RpcError};
 
-type Answer = flume::Receiver<Result<(), RpcError>>;
+pub(super) type Answer = flume::Receiver<Result<(), RpcError>>;
 
-fn answer_of(answer: &Answer, cx: &mut VisualTestContext) -> Result<(), RpcError> {
+pub(super) fn answer_of(answer: &Answer, cx: &mut VisualTestContext) -> Result<(), RpcError> {
     wait_until(cx, "the remote call's answer", |_| !answer.is_empty());
     answer.try_recv().expect("answered")
 }
 
 /// Views of thread `id` app-wide.
-fn views_of(id: i64, cx: &mut VisualTestContext) -> Vec<Entity<ThreadView>> {
+pub(super) fn views_of(id: i64, cx: &mut VisualTestContext) -> Vec<Entity<ThreadView>> {
     cx.update(|_, cx| {
         let all = cx.try_global::<windows::Windows>().map(|w| w.threads.clone());
         all.unwrap_or_default()
@@ -28,7 +28,7 @@ fn views_of(id: i64, cx: &mut VisualTestContext) -> Vec<Entity<ThreadView>> {
 }
 
 /// A stopped thread whose tab was then closed: no view of it is left anywhere.
-fn closed_thread<'a>(
+pub(super) fn closed_thread<'a>(
     f: &threads_test::Fixture,
     cx: &'a mut TestAppContext,
 ) -> (i64, Entity<Workspace>, &'a mut VisualTestContext) {
@@ -40,9 +40,10 @@ fn closed_thread<'a>(
     (row.id, ws, cx)
 }
 
-fn send(ws: &Entity<Workspace>, id: i64, text: &str, cx: &mut VisualTestContext) -> Answer {
+pub(super) fn send(ws: &Entity<Workspace>, id: i64, text: &str, cx: &mut VisualTestContext) -> Answer {
     let (reply, answer) = flume::bounded(1);
-    ws.update_in(cx, |ws, window, cx| ws.remote_send(id, text, reply, window, cx));
+    let call = (reply, Default::default());
+    ws.update_in(cx, |ws, window, cx| ws.remote_send(id, text, call, window, cx));
     answer
 }
 

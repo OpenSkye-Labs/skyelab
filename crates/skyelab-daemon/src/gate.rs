@@ -27,6 +27,12 @@ impl CallGate {
         self.0.store(true, Ordering::SeqCst);
     }
 
+    /// What revoking or disconnecting the call's device does to it, for the app's tests.
+    #[cfg(feature = "test-support")]
+    pub fn cancel_for_test(&self) {
+        self.cancel();
+    }
+
     /// Runs `f` as this gate's call: [`CallGate::current`] inside it returns this gate.
     pub(crate) fn run<T>(&self, f: impl FnOnce() -> T) -> T {
         /// Clears the thread's gate however `f` ends, since blocking threads are reused.

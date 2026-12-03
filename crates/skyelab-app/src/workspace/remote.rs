@@ -188,8 +188,8 @@ impl Workspace {
                 thread_id,
                 text,
                 reply,
-                ..
-            } => self.remote_send(thread_id, &text, reply, window, cx),
+                gate,
+            } => self.remote_send(thread_id, &text, (reply, gate), window, cx),
             RemoteCall::Interrupt {
                 thread_id, reply, ..
             } => self.remote_interrupt(thread_id, reply, cx),
@@ -227,12 +227,12 @@ impl Workspace {
         &mut self,
         thread_id: i64,
         text: &str,
-        reply: Reply<()>,
+        call: super::remote_owned::SendCall,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(view) = self.live_view(thread_id, cx) else {
-            return self.remote_send_unopened(thread_id, text.to_owned(), reply, window, cx);
+            return self.remote_send_unopened(thread_id, text.to_owned(), call, window, cx);
         };
         if !self.open_threads.contains(&view) {
             self.track_thread(&view, window, cx);
@@ -240,9 +240,10 @@ impl Workspace {
         // Just opened or resuming (another call's, or the user's): it takes the text once that settles.
         if super::remote_owned::not_ready(view.read(cx)) {
             let session = self.sharing_session(cx);
-            let call = (thread_id, text.to_owned(), session);
-            return self.send_when_ready(&view, call, reply, window, cx);
+            let send = (thread_id, text.to_owned(), session);
+            return self.send_when_ready(&view, send, call, window, cx);
         }
+        let (reply, _) = call;
         let (sent, delivered) = flume::bounded(1);
         let (taken, unused) = view.update(cx, |v, cx| {
             v.on_sent = Some(sent);
@@ -282,12 +283,11 @@ impl Workspace {
         reply: Reply<()>,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.live_view(thread_id, cx) else {
+        let running = self.live_view(thread_id, cx);
+        let Some((view, session)) =
+            running.and_then(|v| Some((v.clone(), v.read(cx).session.clone()?)))
+        else {
             let _ = reply.send(Err(no_agent_running(thread_id)));
-            return;
-        };
-        let Some(session) = view.read(cx).session.clone() else {
-            let _ = reply.send(Err(refused("the agent isn't running")));
             return;
         };
         let work = cx.background_spawn(async move { super::lock(&session)?.interrupt() });
