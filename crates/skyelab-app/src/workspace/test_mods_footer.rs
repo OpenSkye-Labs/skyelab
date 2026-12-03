@@ -16,3 +16,5 @@ mod composer_footer_overflow_test;
 mod composer_footer_overflow_draft_test;
 #[cfg(all(test, unix))]
 mod side_chat_no_machine_test;
+#[cfg(all(test, unix))]
+mod composer_footer_more_keys_test;

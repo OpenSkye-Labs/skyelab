@@ -87,12 +87,14 @@ fn choose(row: Pixels, w: Widths) -> Labels {
     // The checkout gives way first, then the machine (#211): the machine stays only with room for the "…" the
     // checkout then moves into.
     let menu_more = w.checkout_menu.map_or(Pixels::ZERO, |_| more);
-    let machine = w.machine.is_some_and(|m| room >= chip(m) + menu_more);
+    // Both come after the meter's word, or a wider row would give the word the machine's room and hide it.
+    let machine = meter && w.machine.is_some_and(|m| room >= chip(m) + menu_more);
     if let Some(m) = w.machine.filter(|_| machine) {
         room -= chip(m);
     }
-    let checkout =
-        (machine || w.machine.is_none()) && w.checkout_menu.is_some_and(|c| room >= chip(c));
+    let checkout = meter
+        && (machine || w.machine.is_none())
+        && w.checkout_menu.is_some_and(|c| room >= chip(c));
     Labels {
         machine,
         checkout,
@@ -124,6 +126,10 @@ impl FooterRoom {
 #[cfg(test)]
 #[path = "composer_footer_order_test.rs"]
 mod order_test;
+
+#[cfg(test)]
+#[path = "composer_footer_meter_order_test.rs"]
+mod meter_order_test;
 
 #[cfg(test)]
 mod tests {

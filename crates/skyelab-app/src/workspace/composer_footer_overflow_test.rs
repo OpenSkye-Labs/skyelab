@@ -81,6 +81,10 @@ fn the_machine_shows_its_name_or_moves_into_the_overflow(cx: &mut gpui::TestAppC
                 chip.is_none() || !text.is_empty(),
                 "BARE_ICON: the machine chip draws without its name at {at}"
             );
+            assert!(
+                text.iter().all(|(t, _)| !crate::ui::shown_text::is_stub(t)),
+                "STUB: the machine chip draws a stub of its name at {at}: {text:?}"
+            );
             if chip.is_none() {
                 moved += 1;
                 let more = more_name(cx);

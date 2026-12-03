@@ -50,13 +50,15 @@ impl ThreadView {
                         ui::PopupMenuItem::new(format!("Switch machine ({m})"))
                             .icon(Icon::new(SkyeIcon::Monitor))
                             .on_click(|e, window, cx| {
-                                crate::workspace::dispatch(
-                                    Box::new(crate::workspace::env_picker::ShowEnvironments::at(
-                                        e.position(),
-                                    )),
-                                    window,
-                                    cx,
-                                )
+                                use crate::workspace::env_picker as env;
+                                // A keyboard press has no point (0, 0): open it unanchored, as the palette does.
+                                let action: Box<dyn gpui::Action> = match e {
+                                    gpui::ClickEvent::Keyboard(_) => {
+                                        Box::new(env::ToggleEnvironments)
+                                    }
+                                    _ => Box::new(env::ShowEnvironments::at(e.position())),
+                                };
+                                crate::workspace::dispatch(action, window, cx)
                             }),
                     );
                 }

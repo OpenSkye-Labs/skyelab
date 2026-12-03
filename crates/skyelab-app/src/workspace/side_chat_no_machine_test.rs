@@ -1,5 +1,5 @@
 //! #260 item 6: a side chat runs in its thread's folder and on its machine, so its footer offers no machine switcher
-//! (and so no "…" for it either). The thread's own footer keeps its machine.
+//! (and so no "…" for it either). The thread's own footer keeps its machine (`composer_footer_overflow_test.rs`).
 
 use super::side_chat_account_cut_test::{by, side_chat};
 use crate::workspace::worktree_thread_test::fixture;
