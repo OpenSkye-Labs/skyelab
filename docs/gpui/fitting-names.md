@@ -17,8 +17,10 @@ Part of [fitting.md](fitting.md); the same rules apply.
   (`flex_shrink(100.)`) and make a labelled button icon-only (with a tooltip and an accessible name) before the
   title shrinks.
 - **In a group that doesn't wrap, say who gives way first and how far**: a slot with `min_w_0` lets its item draw
-  past it (the account chip's "Claude" drew over Local checkout); give the account's slot `flex_shrink_0`, let the
-  machine name truncate, and give Local checkout `flex_shrink(100.)` so it goes first.
+  past it (the account chip's "Claude" drew over Local checkout); give the account's slot `flex_shrink_0` and let the
+  machine name truncate. After the first send the composer footer's checkout is one word ("Local", "Worktree") that
+  never collapses to its icon: a bare folder said nothing (#261), so its floor is the word and the branch gives way
+  to its own floor before it.
 - **A list row whose names share a prefix gives the name its own line** (#247, T3's device list): beside the
   version and state chips, the Devices panel at 291 pt cut every simulator to "iPhone…" / "iPad…", six letters that
   pass the stub rule and still tell no row apart. The name now spans its row (`shown_text::label`, end cut) with the

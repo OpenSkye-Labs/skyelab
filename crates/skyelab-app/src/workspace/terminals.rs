@@ -202,6 +202,12 @@ impl Workspace {
                     this.split_pane(panel.clone(), at, *axis, window, cx)
                 }
                 TabEvent::New => this.new_terminal(&NewTerminal, window, cx),
+                // Closes the drawer only: every shell keeps running, and ⌘J brings it back (#261).
+                TabEvent::Hide => {
+                    if this.dock.read(cx).is_dock_open(DockPlacement::Bottom) {
+                        this.toggle(DockPlacement::Bottom, window, cx);
+                    }
+                }
                 TabEvent::CloseActive => {
                     let p = panel.read(cx);
                     if let Some(id) = p.panes.get(p.active).map(|p| p.view.entity_id()) {
