@@ -351,6 +351,7 @@ const SUGGESTED: &[&str] = &[
     "skyelab::AddProject",
     "skyelab::OpenPullRequests",
     "skyelab::OpenIssues",
+    "skyelab::OpenScheduledTasks",
     "skyelab::OpenUsage",
     "skyelab::OpenSettings",
     "Change theme",

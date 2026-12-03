@@ -111,6 +111,17 @@ pub struct RowMarks {
     pub nested: bool,
     /// A linked machine's row: that machine's short name, drawn in the meta line (T3's environment label).
     pub machine: Option<SharedString>,
+    /// Every listed thread is in this row's project: the meta line leaves the name out (every row would repeat it),
+    /// while the row's accessible name keeps it (#262).
+    pub same_project: bool,
+}
+
+impl RowMarks {
+    /// Whether the meta line prints `project`: not under a comparison group's row, which names it, nor when every
+    /// listed row shares it.
+    pub(super) fn shows_project(&self, project: &str) -> bool {
+        !project.is_empty() && !self.nested && !self.same_project
+    }
 }
 
 /// A thread row's hover card (T3's thread tooltip): where it runs and on which account.

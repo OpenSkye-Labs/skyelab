@@ -495,6 +495,8 @@ mod keys_order_test;
 #[cfg(test)]
 mod keys_test;
 #[cfg(test)]
+mod keys_words_test;
+#[cfg(test)]
 mod login_button_test;
 #[cfg(test)]
 mod restore_error_test;

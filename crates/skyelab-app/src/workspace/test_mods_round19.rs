@@ -1,5 +1,4 @@
-// The acceptance tests for round 19 (#260, the right panel), kept out of test_mods.rs (its size cap); pulled in
-// with include!.
+// The acceptance tests for round 19, kept out of test_mods.rs (its size cap); pulled in with include!.
 
 // #260 item 2: "Open turn N diff" lands on that turn.
 #[cfg(all(test, unix))]
@@ -28,3 +27,9 @@ mod side_chat_header_test;
 // #260 item 4: a tab's × closes it in the app's locked dock.
 #[cfg(all(test, unix))]
 mod tab_close_locked_test;
+
+// #262: navigation.
+#[cfg(all(test, unix))] // the rig's fake agent is a shell script
+mod nav_round19_test;
+#[cfg(all(test, unix))] // the rig's fake agent is a shell script
+mod nav_round19_review_test;

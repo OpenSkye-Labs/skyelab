@@ -472,7 +472,7 @@ impl Render for GhPage {
                     .tooltip("Refresh")
                     .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             )
-            .child(super::layout::panel_toggles(window, cx));
+            .child(super::layout::panel_toggles(window, cx, false));
         let body = if groups.is_empty() {
             div()
                 .size_full()

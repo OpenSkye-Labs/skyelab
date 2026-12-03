@@ -10,6 +10,7 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn rows_keep_the_end_of_their_branch_and_a_readable_project(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
+    r.other_project_thread(cx); // one shared project leaves the label out (#262)
     let project = r.project;
     r.ws.update(cx, |ws, _| {
         let p = ws.projects.iter_mut().find(|p| p.id == project).expect("project");
@@ -49,6 +50,7 @@ fn names(
     rows: [(i64, &str); 2],
     cx: &mut gpui::VisualTestContext,
 ) {
+    r.other_project_thread(cx); // one shared project leaves the label out (#262)
     let id = r.project;
     r.ws.update(cx, |ws, _| {
         let p = ws.projects.iter_mut().find(|p| p.id == id).expect("project");

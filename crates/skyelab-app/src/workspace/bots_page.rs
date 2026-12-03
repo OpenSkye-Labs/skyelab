@@ -52,7 +52,7 @@ impl Render for BotsPage {
                             .child("Bots"),
                     ),
             )
-            .child(super::layout::panel_toggles(window, cx));
+            .child(super::layout::panel_toggles(window, cx, false));
 
         let hero = v_flex()
             .gap_3()

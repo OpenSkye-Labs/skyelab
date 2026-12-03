@@ -9,6 +9,7 @@ use gpui::TestAppContext;
 #[gpui::test]
 fn project_keeps_its_name_beside_a_branch(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
+    r.other_project_thread(cx); // one shared project leaves the label out (#262)
     let id = r.project;
     r.ws.update(cx, |ws, _| {
         let p = ws.projects.iter_mut().find(|p| p.id == id).expect("project");
