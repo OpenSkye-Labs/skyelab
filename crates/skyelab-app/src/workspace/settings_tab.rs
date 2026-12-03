@@ -216,7 +216,7 @@ impl Workspace {
         let page = self.usage.clone();
         if let Some(page) = page {
             let (store, config) = (self.backend.store.clone(), self.config.clone());
-            let errors = self.usage_poll.errors();
+            let errors = super::usage_poll::errors(cx);
             page.update(cx, |p, cx| p.reload(store, &config, errors, cx));
         }
     }

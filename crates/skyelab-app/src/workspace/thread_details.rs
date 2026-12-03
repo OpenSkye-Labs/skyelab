@@ -437,7 +437,7 @@ impl Workspace {
     /// Every account's newest usage readings, read off the UI thread; a newer read replaces an older one.
     pub(super) fn refresh_usage(&mut self, cx: &mut Context<Self>) {
         let (store, accounts) = (self.backend.store.clone(), self.config.accounts.clone());
-        let errors = self.usage_poll.errors();
+        let errors = super::usage_poll::errors(cx);
         let task = cx.background_spawn(async move {
             let store = super::lock(&store)?;
             anyhow::Ok(

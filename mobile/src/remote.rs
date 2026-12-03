@@ -240,6 +240,8 @@ impl RemoteSource {
                 }
             }
             Update::Event(_) => {}
+            // The phone never subscribes to a machine's resources (1.9).
+            Update::Resources(_) => {}
             Update::Fatal(Error::UnsupportedVersion(why)) => {
                 self.hello = None;
                 self.refuse(Connection::VersionMismatch(why));

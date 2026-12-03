@@ -134,6 +134,8 @@ client's 16 MiB message limit), and the client asks again from the last seq unti
 over 8 MiB keeps its seq but arrives as a short notice to open the thread on its own machine. Settings → Sharing & access lists connected devices (MagicDNS name, login, address) with a
 Disconnect button.
 
+**Machine resources (1.9)**: each machine's agent CLIs, models, accounts and usage limits, in [remote-resources.md](remote-resources.md).
+
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).
 
