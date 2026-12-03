@@ -1,6 +1,6 @@
 //! How a `threads` row reads into a [`Thread`].
 
-use crate::Thread;
+use crate::{Project, Thread};
 use rusqlite::Row;
 use std::path::PathBuf;
 
@@ -40,5 +40,14 @@ pub(crate) fn thread_from_row(r: &Row) -> rusqlite::Result<Thread> {
         limit_resume_at: r.get(25)?,
         branch: r.get(26)?,
         history_only: r.get(27)?,
+    })
+}
+
+pub(crate) fn project_from_row(r: &Row) -> rusqlite::Result<Project> {
+    Ok(Project {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        path: PathBuf::from(r.get::<_, String>(2)?),
+        created_at: r.get(3)?,
     })
 }
