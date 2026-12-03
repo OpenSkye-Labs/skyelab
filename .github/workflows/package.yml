@@ -204,9 +204,12 @@ jobs:
           else
             auth=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
           fi
-          for dmg in target/release/*.dmg; do
+          shopt -s nullglob
+          dmgs=(target/release/*.dmg)
+          [ ${#dmgs[@]} -gt 0 ] || { echo "::error::no dmg under target/release"; exit 1; }
+          for dmg in "${dmgs[@]}"; do
             # notarytool's exit code alone doesn't say Accepted: read the status from its JSON.
-            out=$(xcrun notarytool submit "$dmg" "${auth[@]}" --wait --output-format json) || true
+            out=$(xcrun notarytool submit "$dmg" "${auth[@]}" --wait --timeout 1h --output-format json) || true
             echo "$out"
             id=$(jq -r '.id // empty' <<<"$out" 2>/dev/null || true)
             status=$(jq -r '.status // empty' <<<"$out" 2>/dev/null || true)

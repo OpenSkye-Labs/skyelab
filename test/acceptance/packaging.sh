@@ -143,11 +143,11 @@ FAKE
   }
   local dmg=target/release/SkyeLab_0.1.8_aarch64.dmg
   run_notarize Accepted NOTARY=api APPLE_API_KEY=KID APPLE_API_ISSUER=ISS || fail "api route failed: $(cat "$t/out")"
-  grep -qxF "notarytool submit $dmg --key $t/notary-api-key.p8 --key-id KID --issuer ISS --wait --output-format json" "$t/log" \
+  grep -qxF "notarytool submit $dmg --key $t/notary-api-key.p8 --key-id KID --issuer ISS --wait --timeout 1h --output-format json" "$t/log" \
     || fail "api route submit: $(cat "$t/log")"
   grep -qxF "stapler staple $dmg" "$t/log" && grep -qxF "stapler validate $dmg" "$t/log" || fail "api route didn't staple and validate"
   run_notarize Accepted NOTARY=appleid APPLE_ID=me APPLE_PASSWORD=pw APPLE_TEAM_ID=TEAM || fail "appleid route failed: $(cat "$t/out")"
-  grep -qxF "notarytool submit $dmg --apple-id me --password pw --team-id TEAM --wait --output-format json" "$t/log" \
+  grep -qxF "notarytool submit $dmg --apple-id me --password pw --team-id TEAM --wait --timeout 1h --output-format json" "$t/log" \
     || fail "appleid route submit: $(cat "$t/log")"
   grep -qxF "stapler validate $dmg" "$t/log" || fail "appleid route didn't validate"
   ! grep -q pw "$t/out" || fail "the dmg step printed the password"
