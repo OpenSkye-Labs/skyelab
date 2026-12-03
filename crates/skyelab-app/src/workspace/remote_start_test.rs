@@ -32,8 +32,8 @@ fn remote_start_before_projects_load_waits_for_them(cx: &mut TestAppContext) {
         ws.remote_start(
             project_id,
             "hello",
-            reply,
-            skyelab_daemon::CallGate::default(),
+            Default::default(),
+            (reply, skyelab_daemon::CallGate::default()),
             window,
             cx,
         );

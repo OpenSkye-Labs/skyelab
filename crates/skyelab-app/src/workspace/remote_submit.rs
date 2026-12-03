@@ -1,0 +1,59 @@
+//! A remote client's text, sent through a thread view as cmd-enter sends it.
+
+use super::ThreadView;
+use gpui::{Context, Window};
+
+impl ThreadView {
+    /// A remote client's prompt or follow-up, sent exactly as cmd-enter sends it. The user's draft is kept.
+    /// `Err` says why it was refused (unbound folder, ended thread, rebound folder).
+    pub(in crate::workspace) fn submit_remote(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        if text.trim().is_empty() {
+            return Err("the prompt is empty".into());
+        }
+        if let Some(why) = self
+            .thread
+            .as_ref()
+            .and_then(crate::workspace::thread::history_refusal)
+        {
+            return Err(why);
+        }
+        let draft = self.prompt.read(cx).value().to_string();
+        // Cleared so a refusal that sets the same message again (a rebound folder) still shows up as new.
+        let error = self.error.take();
+        let refused = self.resume_refused.take();
+        self.prompt
+            .update(cx, |p, cx| p.set_value(text, window, cx));
+        self.submit_external(window, cx);
+        // It clears the prompt exactly when it took the text.
+        let taken = self.prompt.read(cx).value().is_empty();
+        self.set_prompt(draft, window, cx);
+        if taken {
+            return Ok(());
+        }
+        // A stopped thread's resume was refused: its folder no longer resolves to the thread's account.
+        if let Some(why) = &self.resume_refused {
+            self.error = error;
+            return Err(why.to_string());
+        }
+        self.resume_refused = refused;
+        let rebound = self.error.is_some(); // the only refusal send_prompt explains in `error`
+        if !rebound {
+            self.error = error;
+        }
+        Err(if self.needs_binding {
+            "this folder isn't bound to an account on this machine; bind it there first"
+        } else if rebound {
+            "this folder is now bound to another account; start a new thread"
+        } else if self.read_only {
+            "this thread has ended"
+        } else {
+            "this thread is still starting; try again"
+        }
+        .into())
+    }
+}

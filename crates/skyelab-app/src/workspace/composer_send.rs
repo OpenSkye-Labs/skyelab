@@ -33,10 +33,10 @@ impl ThreadView {
         }
     }
 
-    /// The composer's files for a send; an outside sender's message never takes them.
+    /// The composer's files for a send; an outside sender's message never takes them, only the files it brought.
     pub(in crate::workspace) fn take_attachments(&mut self, external: bool) -> Vec<Attachment> {
         if external {
-            Vec::new()
+            std::mem::take(&mut self.composer.external_attachments)
         } else {
             self.composer.pasted = None;
             std::mem::take(&mut self.composer.attachments)
@@ -333,7 +333,8 @@ impl ThreadView {
                 }
                 let text = self.take_contexts(text, external);
                 if external {
-                    self.composer.queue.push(text, Vec::new());
+                    let files = self.take_attachments(true);
+                    self.composer.queue.push(text, files);
                     self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
                     if let Some(reply) = self.on_sent.take() {
                         let _ = reply.send(Ok(()));

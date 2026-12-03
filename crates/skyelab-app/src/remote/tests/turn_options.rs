@@ -1,0 +1,119 @@
+//! A start from another machine carrying the composer's choices (1.10): the agent runs with that model, effort and
+//! mode, under this machine's bound account, and gets the files; anything this machine doesn't offer is refused
+//! before a thread exists.
+
+use super::calls::{connect_hello, error_of, sharing_workspace};
+use super::*;
+use skyelab_protocol::{TurnOptions, WireAttachment};
+
+fn start(
+    client: &Client,
+    id: u64,
+    project_id: i64,
+    options: TurnOptions,
+    events: &mut Vec<skyelab_protocol::ThreadEvent>,
+    cx: &mut VisualTestContext,
+) -> ServerMessage {
+    client.send(
+        id,
+        Call::StartThread {
+            project_id,
+            prompt: "hello from the phone".into(),
+            options: Some(options),
+        },
+    );
+    client.reply(id, events, cx)
+}
+
+#[cfg(unix)] // the fake agent is a shell script
+#[gpui::test]
+fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, fake_bin(), cx);
+    let client = connect_hello(&f, cx);
+    let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
+    let mut events = Vec::new();
+    let options = TurnOptions {
+        model: Some("sonnet".into()),
+        effort: Some("high".into()),
+        mode: Some("plan".into()),
+        attachments: vec![WireAttachment::new("notes.txt", b"remote-notes-content")],
+    };
+    let thread_id = match start(&client, 2, project_id, options, &mut events, cx) {
+        ServerMessage::Response {
+            result: Answer::ThreadStarted { thread_id },
+            ..
+        } => thread_id,
+        other => panic!("start failed: {other:?}"),
+    };
+    let account = f.account_dir.to_str().expect("utf-8").to_owned();
+    wait_until(cx, "the fake's env event pushed", |_| {
+        while let Ok(msg) = client.inbox.try_recv() {
+            if let ServerMessage::Event(e) = msg {
+                events.push(e);
+            }
+        }
+        events.iter().any(|e| e.payload_json.contains("argv"))
+    });
+    let env = events
+        .iter()
+        .find(|e| e.payload_json.contains("argv"))
+        .expect("env event");
+    let argv = &env.payload_json;
+    assert!(argv.contains(r#""--model","sonnet""#), "{argv}");
+    assert!(argv.contains(r#""--permission-mode","plan""#), "{argv}");
+    assert!(argv.contains(&account), "the bound account: {argv}");
+    let row = f
+        .store
+        .lock()
+        .expect("lock")
+        .thread(thread_id)
+        .expect("read")
+        .expect("row");
+    assert_eq!(row.account_id, "acme");
+    assert_eq!(row.permission_mode, "plan");
+    wait_until(cx, "the file reached the agent", |_| {
+        while let Ok(msg) = client.inbox.try_recv() {
+            if let ServerMessage::Event(e) = msg {
+                events.push(e);
+            }
+        }
+        events.iter().any(|e| e.payload_json.contains("notes.txt"))
+    });
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn choices_not_offered_here_are_refused_before_a_thread_exists(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, fake_bin(), cx);
+    let client = connect_hello(&f, cx);
+    let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
+    let mut events = Vec::new();
+    let bad = [
+        TurnOptions {
+            model: Some("gpt-9".into()),
+            ..Default::default()
+        },
+        TurnOptions {
+            mode: Some("bypass".into()),
+            ..Default::default()
+        },
+        TurnOptions {
+            attachments: vec![WireAttachment::new("a.bin", &[0, 159, 146, 150, 0])],
+            ..Default::default()
+        },
+    ];
+    for (n, options) in bad.into_iter().enumerate() {
+        let reply = start(&client, 10 + n as u64, project_id, options, &mut events, cx);
+        assert_eq!(
+            error_of(reply).code,
+            skyelab_protocol::ErrorCode::BadRequest
+        );
+    }
+    let threads = f
+        .store
+        .lock()
+        .expect("lock")
+        .list_threads(project_id)
+        .expect("list");
+    assert!(threads.is_empty(), "no thread was created: {threads:?}");
+}

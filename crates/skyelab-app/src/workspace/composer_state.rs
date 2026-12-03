@@ -67,6 +67,8 @@ pub(crate) enum Submit {
 #[derive(Default)]
 pub(crate) struct Composer {
     pub attachments: Vec<Attachment>,
+    /// Files another machine sent with the message being sent now (protocol 1.10); never the composer's own.
+    pub external_attachments: Vec<Attachment>,
     /// The image chips' thumbnails, decoded once through the shared gate (`composer_attach.rs`).
     pub thumbs: super::composer_chips::Thumbs,
     /// Terminal output added with "Add to prompt", sent after the text.

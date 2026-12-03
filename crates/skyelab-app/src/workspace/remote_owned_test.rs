@@ -43,7 +43,7 @@ pub(super) fn closed_thread<'a>(
 pub(super) fn send(ws: &Entity<Workspace>, id: i64, text: &str, cx: &mut VisualTestContext) -> Answer {
     let (reply, answer) = flume::bounded(1);
     let call = (reply, Default::default());
-    ws.update_in(cx, |ws, window, cx| ws.remote_send(id, text, call, window, cx));
+    ws.update_in(cx, |ws, window, cx| ws.remote_send(id, text, Default::default(), call, window, cx));
     answer
 }
 
@@ -160,7 +160,7 @@ fn a_client_started_thread_outlives_its_window(cx: &mut TestAppContext) {
     let (reply, answer) = flume::bounded(1);
     r.ws.update_in(vcx, |ws, window, cx| {
         let gate = skyelab_daemon::CallGate::default();
-        ws.remote_start(r.project, "cut", reply, gate, window, cx)
+        ws.remote_start(r.project, "cut", Default::default(), (reply, gate), window, cx)
     });
     wait_until(vcx, "the start's answer", |_| !answer.is_empty());
     let id = answer.try_recv().expect("answered").expect("started");

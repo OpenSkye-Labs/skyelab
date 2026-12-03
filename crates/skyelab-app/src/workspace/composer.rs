@@ -120,7 +120,7 @@ use crate::workspace::*;
 use crate::workspace::{lock, thread};
 pub(in crate::workspace) use composer_keys::bind_keys;
 pub(in crate::workspace) use composer_popover::{hint, popover};
-pub(in crate::workspace) use composer_state::{Composer, SteerPrompt, Submit, shown_prompt};
+pub(in crate::workspace) use composer_state::{Composer, SteerPrompt, Submit, shown_prompt, unfit};
 
 use crate::ui;
 use crate::ui::ActiveTheme as _;

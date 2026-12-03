@@ -23,7 +23,15 @@ pub(super) struct RemoteHook {
 }
 
 pub(super) use super::remote_reply::{answer_within, decision_of, no_agent_running, refused};
-use skyelab_protocol::{ErrorCode, RpcError};
+use skyelab_protocol::{ErrorCode, RpcError, TurnOptions};
+
+/// A start's answer and its daemon call's gate, as [`super::remote_owned::SendCall`] for a follow-up.
+pub(super) type StartCall = (crate::remote::Reply<i64>, skyelab_daemon::CallGate);
+
+#[path = "remote_submit.rs"]
+mod submit;
+#[path = "remote_turn_options.rs"]
+mod turn_options;
 
 impl Workspace {
     /// Hooks up sharing: the status bar follows `remote`, and every call on `calls` runs on this window.
@@ -181,15 +189,17 @@ impl Workspace {
             RemoteCall::Start {
                 project_id,
                 prompt,
+                options,
                 reply,
                 gate,
-            } => self.remote_start(project_id, &prompt, reply, gate, window, cx),
+            } => self.remote_start(project_id, &prompt, options, (reply, gate), window, cx),
             RemoteCall::Send {
                 thread_id,
                 text,
+                options,
                 reply,
                 gate,
-            } => self.remote_send(thread_id, &text, (reply, gate), window, cx),
+            } => self.remote_send(thread_id, &text, options, (reply, gate), window, cx),
             RemoteCall::Interrupt {
                 thread_id, reply, ..
             } => self.remote_interrupt(thread_id, reply, cx),
@@ -227,18 +237,19 @@ impl Workspace {
         &mut self,
         thread_id: i64,
         text: &str,
+        options: TurnOptions,
         call: super::remote_owned::SendCall,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let view = self.live_view(thread_id, cx);
         let Some(view) = view.filter(|_| !self.must_queue(thread_id, cx)) else {
-            return self.queue_send(thread_id, text.to_owned(), call, cx);
+            return self.queue_send(thread_id, text.to_owned(), options, call, cx);
         };
         if !self.open_threads.contains(&view) {
             self.track_thread(&view, window, cx);
         }
-        self.remote_send_now(&view, text, call.0, window, cx);
+        self.remote_send_now(&view, text, &options, call.0, window, cx);
     }
 
     /// Sends a follow-up to a view that can take it now.
@@ -246,6 +257,7 @@ impl Workspace {
         &mut self,
         view: &Entity<ThreadView>,
         text: &str,
+        options: &TurnOptions,
         reply: Reply<()>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -254,7 +266,7 @@ impl Workspace {
         let (sent, delivered) = flume::bounded(1);
         let (taken, unused) = view.update(cx, |v, cx| {
             v.on_sent = Some(sent);
-            let taken = v.submit_remote(text, window, cx);
+            let taken = v.submit_remote_with(text, options, window, cx);
             (taken, v.on_sent.take())
         });
         match (taken, unused) {
@@ -321,13 +333,13 @@ impl Workspace {
         &mut self,
         project_id: i64,
         prompt: &str,
-        reply: crate::remote::Reply<i64>,
-        gate: skyelab_daemon::CallGate,
+        options: TurnOptions,
+        (reply, gate): StartCall,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.starts.loading.is_some() {
-            return self.queue_start(project_id, prompt, reply, gate, window, cx);
+            return self.queue_start(project_id, prompt, options, (reply, gate), window, cx);
         }
         let Some(project) = self.projects.iter().find(|p| p.id == project_id).cloned() else {
             let _ = reply.send(Err(RpcError::new(ErrorCode::NotFound, "no such project")));
@@ -335,7 +347,9 @@ impl Workspace {
         };
         let (config, backend) = (self.config.clone(), self.backend.clone());
         let view = cx.new(|cx| ThreadView::new(&project, config, backend, window, cx));
-        if let Err(why) = view.update(cx, |v, cx| v.submit_remote(prompt, window, cx)) {
+        if let Err(why) = view.update(cx, |v, cx| {
+            v.submit_remote_with(prompt, &options, window, cx)
+        }) {
             let _ = reply.send(Err(refused(why)));
             return;
         }
@@ -382,8 +396,8 @@ impl Workspace {
         &mut self,
         project_id: i64,
         prompt: &str,
-        reply: crate::remote::Reply<i64>,
-        gate: skyelab_daemon::CallGate,
+        options: TurnOptions,
+        (reply, gate): StartCall,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -396,6 +410,7 @@ impl Workspace {
         let call = HeldStart {
             project_id,
             prompt: prompt.to_owned(),
+            options,
             reply,
             session,
             gate,
@@ -420,6 +435,7 @@ impl Workspace {
                     let HeldStart {
                         project_id: id,
                         prompt,
+                        options,
                         reply,
                         session,
                         gate,
@@ -429,7 +445,7 @@ impl Workspace {
                         let _ = reply.send(Err(refused("sharing was turned off on this machine")));
                         continue;
                     }
-                    this.remote_start(id, &prompt, reply, gate, window, cx);
+                    this.remote_start(id, &prompt, options, (reply, gate), window, cx);
                 }
             });
         }));
@@ -461,61 +477,6 @@ impl Workspace {
             )
             .on_click(|_, window, cx| crate::workspace::dispatch(Box::new(OpenRemote), window, cx)),
         )
-    }
-}
-
-impl ThreadView {
-    /// A remote client's prompt or follow-up, sent exactly as cmd-enter sends it. The user's draft is kept.
-    /// `Err` says why it was refused (unbound folder, ended thread, rebound folder).
-    pub(super) fn submit_remote(
-        &mut self,
-        text: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<(), String> {
-        if text.trim().is_empty() {
-            return Err("the prompt is empty".into());
-        }
-        if let Some(why) = self
-            .thread
-            .as_ref()
-            .and_then(crate::workspace::thread::history_refusal)
-        {
-            return Err(why);
-        }
-        let draft = self.prompt.read(cx).value().to_string();
-        // Cleared so a refusal that sets the same message again (a rebound folder) still shows up as new.
-        let error = self.error.take();
-        let refused = self.resume_refused.take();
-        self.prompt
-            .update(cx, |p, cx| p.set_value(text, window, cx));
-        self.submit_external(window, cx);
-        // It clears the prompt exactly when it took the text.
-        let taken = self.prompt.read(cx).value().is_empty();
-        self.set_prompt(draft, window, cx);
-        if taken {
-            return Ok(());
-        }
-        // A stopped thread's resume was refused: its folder no longer resolves to the thread's account.
-        if let Some(why) = &self.resume_refused {
-            self.error = error;
-            return Err(why.to_string());
-        }
-        self.resume_refused = refused;
-        let rebound = self.error.is_some(); // the only refusal send_prompt explains in `error`
-        if !rebound {
-            self.error = error;
-        }
-        Err(if self.needs_binding {
-            "this folder isn't bound to an account on this machine; bind it there first"
-        } else if rebound {
-            "this folder is now bound to another account; start a new thread"
-        } else if self.read_only {
-            "this thread has ended"
-        } else {
-            "this thread is still starting; try again"
-        }
-        .into())
     }
 }
 

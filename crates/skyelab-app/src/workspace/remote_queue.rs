@@ -12,6 +12,7 @@ pub(super) const MAX_WAITING_STARTS: usize = 16;
 pub(super) struct HeldStart {
     pub(super) project_id: i64,
     pub(super) prompt: String,
+    pub(super) options: skyelab_protocol::TurnOptions,
     pub(super) reply: crate::remote::Reply<i64>,
     /// The sharing session it arrived in.
     pub(super) session: Option<u64>,
