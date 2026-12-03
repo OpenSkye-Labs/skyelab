@@ -16,6 +16,7 @@ mod forward;
 mod gate;
 mod peers;
 mod pose;
+mod resources;
 mod serve;
 mod serve_delegate;
 mod shell;
@@ -54,6 +55,7 @@ pub use peers::Peer;
 use peers::{Entry, Peers, Registered, lock_peers};
 #[cfg(debug_assertions)]
 pub use pose::pose_protocol_minor;
+pub use resources::Resources;
 use serve::serve;
 pub use serve_delegate::{DelegationRequest, Origin};
 pub use shell::ShellFeed;

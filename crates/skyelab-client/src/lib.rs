@@ -22,6 +22,7 @@ mod options;
 pub mod release;
 #[cfg(test)]
 mod release_test;
+mod subscribe;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 #[cfg(test)]
@@ -40,11 +41,12 @@ pub use device_key::{LazyDeviceKey, load_or_create_device_key};
 pub use device_key::{keychain_device_key, keychain_device_key_in};
 pub use guard::is_tailnet_ip;
 pub use options::{Options, PeerVerifier};
-use skyelab_protocol::{Call, Reply};
 pub use skyelab_protocol::{
-    ErrorCode, Hello, PermissionAnswer, Project, RpcError, ShellChange, ShellDelta, ShellSnapshot,
-    Thread, ThreadEvent, Version, is_magicdns_name,
+    AccountInfo, ErrorCode, Hello, MachineResources, ModelOption, PermissionAnswer, Project,
+    ProviderInfo, RpcError, ShellChange, ShellDelta, ShellSnapshot, Thread, ThreadEvent,
+    UsageLimit, Version, is_magicdns_name,
 };
+use skyelab_protocol::{Call, Reply};
 #[cfg(debug_assertions)]
 pub use verify_rig::VerifyRemote;
 
@@ -87,6 +89,9 @@ pub enum Update {
     /// The connection is gone (or never came up), with why. The client retries after a backoff.
     Disconnected(Disconnect),
     Event(ThreadEvent),
+    /// The machine's resources changed (1.9), after [`Client::subscribe_resources`]; already
+    /// [`MachineResources::bounded`].
+    Resources(MachineResources),
     /// The client stopped for good.
     Fatal(Error),
 }
@@ -360,16 +365,6 @@ impl Client {
             snoozed_until,
         };
         self.call(call, ok)
-    }
-
-    /// The environment's projects and threads, then every change to them (protocol 1.7), so a list never polls.
-    /// One stream per client: the newest subscribe wins, an older one's changes end at once. An environment older
-    /// than 1.7 is never asked (checked on the connection the call goes out on): it fails with a `NotWired` error;
-    /// list it with `list_projects` and `list_threads` instead.
-    pub fn subscribe_shell(&self) -> Pending<ShellFeed> {
-        let (reply, rx) = flume::bounded(1);
-        self.command(conn::Command::SubscribeShell { reply });
-        Pending(rx)
     }
 
     /// Delegates to the environment (protocol 1.8): `caller` is the local thread whose agent asks. An environment

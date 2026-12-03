@@ -43,6 +43,10 @@ pub trait Backend: Send + Sync + 'static {
     fn delegate(&self, _: &Origin, _: Delegator, _: DelegateOp) -> Result<Value, RpcError> {
         NotWired::err()
     }
+    /// This machine's providers, accounts and usage (1.9), which the app keeps current. `None`: not shared.
+    fn resources(&self) -> Option<crate::Resources> {
+        None
+    }
 }
 
 /// Runs agents for remote requests. The daemon never launches anything itself. An implementation resolves the
@@ -106,6 +110,7 @@ pub struct StoreBackend<A> {
     accounts: Option<PathBuf>,
     /// Started by the first `subscribe_shell`, so a backend nobody streams from runs no worker.
     hub: OnceLock<Hub>,
+    resources: crate::Resources,
 }
 
 impl<A: Agents> StoreBackend<A> {
@@ -122,7 +127,14 @@ impl<A: Agents> StoreBackend<A> {
             agents,
             accounts,
             hub: OnceLock::new(),
+            resources: crate::Resources::default(),
         }
+    }
+
+    /// Shares `resources` instead of a value of its own, so a caller holding them can set what this serves.
+    pub fn with_resources(mut self, resources: crate::Resources) -> Self {
+        self.resources = resources;
+        self
     }
 
     fn accounts(&self) -> AccountsConfig {
@@ -147,6 +159,10 @@ fn internal(message: &str) -> RpcError {
 }
 
 impl<A: Agents> Backend for StoreBackend<A> {
+    fn resources(&self) -> Option<crate::Resources> {
+        Some(self.resources.clone())
+    }
+
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {
         let projects = self.with_store(|s| s.list_projects())?;
         Ok(projects.into_iter().map(wire_project).collect())

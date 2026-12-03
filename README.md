@@ -55,7 +55,7 @@ that impossible: **every folder is bound to exactly one account (Claude, Codex, 
   messages); <kbd>⌘P</kbd> finds a file. Every shortcut can be rebound.
 - **Side tools**: an embedded terminal with splits, a browser pane agents can drive, and a device hub for iOS
   Simulators and Android emulators.
-- **Usage and Scheduled tasks** open in their own dialogs from the left rail to compare account usage or manage recurring prompts.
+- **Usage and Scheduled tasks** open in their own dialogs from the left rail to compare account usage (including each connected machine's accounts) or manage recurring prompts.
 - **Many threads at once**: one list across projects, scheduled tasks, side chats, sending one prompt to several
   models, and agents that start and drive other threads (on the same account only).
 - **Use it from another app**: Claude Code in a terminal, Codex or another outside app can start, drive and stop

@@ -169,6 +169,8 @@ pub struct UsagePage {
     pub(super) configured: Vec<skyelab_core::Account>,
     pub(super) scroll: gpui::ScrollHandle,
     _login_changes: gpui::Subscription,
+    /// Other machines' accounts come and go as they connect and report.
+    _machines: gpui::Subscription,
     /// The read in flight; a newer one replaces it.
     _load: Option<Task<()>>,
 }
@@ -177,6 +179,8 @@ impl UsagePage {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let login = super::login_status::LoginStatus::shared(cx);
         let changes = cx.observe(&login, |_, _, cx| cx.notify());
+        let machines = crate::environment::Machines::shared(cx);
+        let machines = cx.observe(&machines, |_, _, cx| cx.notify());
         Self {
             focus: cx.focus_handle(),
             range: Range::default(),
@@ -190,6 +194,7 @@ impl UsagePage {
             configured: Vec::new(),
             scroll: Default::default(),
             _login_changes: changes,
+            _machines: machines,
             _load: None,
         }
     }

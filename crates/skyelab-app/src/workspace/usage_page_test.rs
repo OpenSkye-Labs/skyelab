@@ -139,3 +139,45 @@ fn shown_usage_asks_each_account_for_its_limits(cx: &mut gpui::TestAppContext) {
         "acme's CLI ran once, with acme's own config dir"
     );
 }
+
+/// CodeRabbit (#274): readings another asker stored (the machine-resources publisher, while another machine watches)
+/// reach an open Usage page at once, not at its next own poll an hour later.
+#[gpui::test]
+fn readings_another_asker_stores_reach_an_open_usage_page(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    std::fs::create_dir_all(&f.account_dir).expect("acme dir");
+    let (ws, _thread, cx) = open_thread(&f, cx);
+    cx.dispatch_action(OpenUsage);
+    let page = ws
+        .read_with(cx, |ws, _| ws.usage.clone())
+        .expect("usage page");
+    // The page's own poll finds nothing to read, so it won't ask acme again for an hour.
+    wait_until(cx, "the page's own poll", |cx| {
+        page.read_with(cx, |p: &UsagePage, _| p.data.is_some())
+            && f.account_dir.join("fake-usage.calls").exists()
+    });
+    std::fs::write(
+        f.account_dir.join("fake-usage.json"),
+        r#"{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00Z"}}}"#,
+    )
+    .expect("acme usage");
+    let (accounts, bins, store) = ws.read_with(cx, |ws, cx| {
+        (
+            ws.config.accounts.clone(),
+            ws.login_bins(cx),
+            ws.backend.store.clone(),
+        )
+    });
+    cx.update(|_, cx| {
+        crate::workspace::usage_poll::forget_schedule(cx);
+        crate::workspace::usage_poll::ask_due(&accounts, &bins, &store, cx);
+    });
+    wait_until(cx, "the other asker's readings shown", |cx| {
+        page.read_with(cx, |p: &UsagePage, _| {
+            p.view
+                .accounts
+                .first()
+                .is_some_and(|a| !a.usage.windows.is_empty())
+        })
+    });
+}

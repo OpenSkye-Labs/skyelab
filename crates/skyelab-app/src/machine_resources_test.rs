@@ -1,0 +1,214 @@
+use super::*;
+use crate::workspace::details_panel::UsageWindow;
+
+fn account(id: &str, provider: Provider) -> Account {
+    Account {
+        id: id.into(),
+        label: format!("{id} label"),
+        provider,
+        config_dir: PathBuf::from("/Users/someone/.claude-secret-dir"),
+        gh_config_dir: Some(PathBuf::from("/Users/someone/gh-secret-dir")),
+        ssh_agent: false,
+    }
+}
+
+#[test]
+fn the_set_names_accounts_sign_in_and_limits_but_no_paths_or_emails() {
+    let accounts = [
+        account("work", Provider::Claude),
+        account("codex", Provider::Codex),
+    ];
+    let usage = [AccountUsage {
+        id: "work".into(),
+        label: "work label".into(),
+        provider: Provider::Claude,
+        windows: vec![UsageWindow {
+            label: "5h",
+            used: 0.426,
+            resets_at: Some(99),
+            at_ms: 5,
+        }],
+        limited: Some(Some(1234)),
+        limited_ms: Some(1),
+        refresh_error: None,
+    }];
+    let login = |a: &Account| {
+        signed_in(Some(&match a.provider {
+            Provider::Claude => Status::SignedIn(Some("someone@example.com".into())),
+            _ => Status::SignedOut,
+        }))
+    };
+    let r = build(&Inputs {
+        accounts: &accounts,
+        signed_in: &login,
+        usage: &usage,
+        versions: &[Some("2.1.0 (Claude Code)".into()), None, None, None],
+        codex_models: &[],
+        now_ms: 1000,
+    });
+
+    let work = &r.accounts[0];
+    assert_eq!(
+        (work.id.as_str(), work.provider.as_str()),
+        ("work", "claude")
+    );
+    assert_eq!(work.signed_in, Some(true));
+    assert_eq!(work.usage[0].label, "5h");
+    assert_eq!(work.usage[0].used_percent, 43);
+    assert!(work.limited);
+    assert_eq!(work.limited_until, Some(1234));
+    assert_eq!(r.accounts[1].signed_in, Some(false));
+    assert!(r.accounts[1].usage.is_empty());
+
+    let claude = &r.providers[0];
+    assert_eq!(claude.kind, "claude");
+    assert_eq!(claude.version.as_deref(), Some("2.1.0 (Claude Code)"));
+    assert!(
+        claude
+            .models
+            .iter()
+            .any(|m| m.id == "opus" && !m.efforts.is_empty())
+    );
+    assert!(claude.permission_modes.contains(&"plan".to_owned()));
+    assert_eq!(r.providers[1].version, None, "codex not installed");
+
+    let wire = serde_json::to_string(&r).expect("serializes");
+    for secret in ["/Users/someone", "secret-dir", "someone@example.com"] {
+        assert!(!wire.contains(secret), "{secret} went out: {wire}");
+    }
+}
+
+#[test]
+fn an_unfinished_sign_in_check_is_unknown() {
+    assert_eq!(signed_in(None), None);
+    assert_eq!(signed_in(Some(&Status::Checking)), None);
+    assert_eq!(signed_in(Some(&Status::Unknown("boom".into()))), None);
+}
+
+/// QA (R3): a serving machine nobody looks at (a headless Mac mini) checks sign-in and asks for limits while another
+/// machine watches it, on the local Usage view's schedule: a second round right after asks the CLI nothing more.
+#[cfg(unix)] // the fake agent is a shell script
+#[gpui::test]
+fn a_watched_machine_keeps_sign_in_and_limits_fresh(cx: &mut gpui::TestAppContext) {
+    cx.executor().allow_parking(); // the fake CLI runs on background threads
+    let cx = cx.add_empty_window();
+    let dir = tempfile::tempdir().expect("dir");
+    let config_dir = dir.path().join(".claude-work");
+    std::fs::create_dir_all(&config_dir).expect("account dir");
+    std::fs::write(config_dir.join("fake-login"), "someone@example.com").expect("login");
+    std::fs::write(
+        config_dir.join("fake-usage.json"),
+        r#"{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00Z"}}}"#,
+    )
+    .expect("usage");
+    let accounts = [Account {
+        config_dir: config_dir.clone(),
+        gh_config_dir: None,
+        ..account("work", Provider::Claude)
+    }];
+    let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let bins = Bins {
+        claude: fake,
+        codex: "/nonexistent/codex".into(),
+        cursor: "/nonexistent/cursor-agent".into(),
+        antigravity: "/nonexistent/antigravity".into(),
+    };
+    let store: crate::workspace::SharedStore = Arc::new(Mutex::new(
+        skyelab_store::Store::open_in_memory().expect("store"),
+    ));
+    cx.update(|_, cx| keep_fresh(&accounts, &bins, &store, cx));
+    crate::test_wait::wait_until(cx, "sign-in and limits", |cx| {
+        let signed = cx.update(|_, cx| {
+            signed_in(LoginStatus::shared(cx).read(cx).get(&accounts[0])) == Some(true)
+        });
+        let read = !store
+            .lock()
+            .expect("store")
+            .usage_readings("work")
+            .expect("readings")
+            .is_empty();
+        signed && read
+    });
+    cx.update(|_, cx| keep_fresh(&accounts, &bins, &store, cx));
+    cx.run_until_parked();
+    let calls = std::fs::read_to_string(config_dir.join("fake-usage.calls")).expect("asked");
+    assert_eq!(
+        calls.lines().count(),
+        1,
+        "asked once, not again right after"
+    );
+}
+
+/// QA (R3): a watched machine checks sign-in at most every 5 minutes (the usage poll's cadence), not on every 15 s
+/// tick past the 60 s an open Settings page allows: a tick two minutes after the last answer asks nothing.
+#[gpui::test]
+fn a_watched_tick_soon_after_asks_no_sign_in_again(cx: &mut gpui::TestAppContext) {
+    let accounts = [account("work", Provider::Claude)];
+    let bins = Bins {
+        claude: "/nonexistent/claude".into(),
+        codex: "/nonexistent/codex".into(),
+        cursor: "/nonexistent/cursor-agent".into(),
+        antigravity: "/nonexistent/antigravity".into(),
+    };
+    cx.update(|cx| {
+        let login = LoginStatus::shared(cx);
+        login.update(cx, |l, _| {
+            l.set_for_test(&accounts[0], Status::SignedIn(None));
+            l.age_for_test(&accounts[0], Duration::from_secs(120));
+        });
+        refresh_logins(&accounts, &bins, cx);
+        assert!(
+            !login.read(cx).checking(&accounts[0]),
+            "two minutes old: not asked again"
+        );
+        login.update(cx, |l, _| {
+            l.age_for_test(&accounts[0], Duration::from_secs(6 * 60))
+        });
+        refresh_logins(&accounts, &bins, cx);
+        assert!(
+            login.read(cx).checking(&accounts[0]),
+            "past five minutes: asked"
+        );
+    });
+}
+
+/// What another machine sends is cleaned of every character this app treats as hidden text anywhere else.
+#[test]
+fn bounded_strips_every_hidden_character() {
+    let hidden = (0..=0x10FFFF_u32)
+        .filter_map(char::from_u32)
+        .filter(|&c| skyelab_core::hidden_text::invisible(c));
+    for c in hidden {
+        let one = MachineResources {
+            accounts: vec![AccountInfo {
+                label: format!("a{c}b"),
+                ..AccountInfo::default()
+            }],
+            ..MachineResources::default()
+        };
+        assert_eq!(
+            one.bounded().accounts[0].label,
+            "ab",
+            "U+{:04X} survived",
+            c as u32
+        );
+    }
+}
+
+/// Security first: a label that holds an email address never leaves this machine; its id goes in its place.
+#[test]
+fn a_label_with_an_email_goes_out_as_the_account_id() {
+    let mut a = account("work", Provider::Claude);
+    a.label = "someone@example.com".into();
+    let r = build(&Inputs {
+        accounts: &[a],
+        signed_in: &|_| None,
+        usage: &[],
+        versions: &[],
+        codex_models: &[],
+        now_ms: 0,
+    });
+    assert_eq!(r.accounts[0].label, "work");
+    let wire = serde_json::to_string(&r).expect("serializes");
+    assert!(!wire.contains('@'), "{wire}");
+}
