@@ -148,7 +148,7 @@ impl DevicesPanel {
             let _ = this.update(cx, |this, cx| {
                 let first = this.listing.is_none();
                 this.prune_ops(&listing, cx);
-                this.listing = Some(listing);
+                this.listing = Some(listing.running_first());
                 this.refreshing = None;
                 if first {
                     this.verify_screenshot(cx);
