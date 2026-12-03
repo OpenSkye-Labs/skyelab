@@ -1,5 +1,5 @@
-//! #254: at 900 pt, Machines → This machine's sharing status is cut with an ellipsis inside its row (named by its whole
-//! text), never clipped mid-word; an allowed device on Sharing & access shows its name on one line and "user · code"
+//! #254: at 900 pt, Machines → This machine's sharing status (a short pill named by its whole text, its long part on a
+//! line under it: sharing_status_details) stays inside its row; an allowed device on Sharing & access shows its name on one line and "user · code"
 //! under it; Revoke is a destructive button.
 
 use super::calls::sharing_workspace;

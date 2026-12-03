@@ -86,8 +86,8 @@ impl Render for MachinesPage {
                         .flex_1()
                         .min_w_0()
                         .gap_1()
-                        // A long status ("… certificate valid until … UTC") wraps to its own line and ends in "…",
-                        // its whole text the tooltip and name, as on Sharing & access (#254, #156).
+                        // The short pill beside the title, its long part ("On … · certificate valid until … UTC")
+                        // on the line under it, as on Sharing & access (#254, #156).
                         .child(
                             h_flex()
                                 .flex_wrap()
@@ -96,11 +96,9 @@ impl Render for MachinesPage {
                                 .child(div().font_weight(gpui::FontWeight::MEDIUM).child(
                                     format!("Share {} on my tailnet", EnvPicker::this_machine()),
                                 ))
-                                .child(crate::remote::status_chip(
-                                    r.status.label(),
-                                    r.status.color(theme),
-                                )),
+                                .child(crate::remote::status_chip(&r.status, theme)),
                         )
+                        .children(crate::remote::status_details(&r.status, theme))
                         .child(muted(
                             "Lets your other devices drive this machine. Turn it on and choose who may connect in Sharing & access."
                                 .into(),
