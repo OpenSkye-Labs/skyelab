@@ -1,7 +1,7 @@
 //! The large image dialog (T3's `chat/ExpandedImageDialog.tsx`): an image the thread still holds, on the dimmed
 //! backdrop, fitted to the window, with zoom steps over that fit. Esc or a click on the backdrop closes it
-//! (the old kit's `Dialog`). Sources: a user message's image attachments sent this session (kept in memory
-//! only, never stored) and the Preview tab's image file.
+//! (the old kit's `Dialog`). Sources: a user message's image attachments (kept with the thread in the store, #252)
+//! and the Preview tab's image file.
 
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
@@ -30,6 +30,50 @@ pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
         .iter()
         .filter_map(|a| Some((a.name.clone().into(), image_of(a)?)))
         .collect()
+}
+
+/// A message's image attachments as the store keeps them with its thread (#252).
+pub(in crate::workspace) fn to_store(
+    shown: &str,
+    attachments: &[Attachment],
+) -> Vec<skyelab_store::SentImage> {
+    attachments
+        .iter()
+        .filter(|a| matches!(a.kind, AttachmentKind::Image(_)))
+        .map(|a| skyelab_store::SentImage {
+            shown: shown.to_owned(),
+            name: a.name.clone(),
+            data: a.data.clone(),
+        })
+        .collect()
+}
+
+/// Keeps `images` with thread `thread`. Best effort: a store that refuses them leaves the message's file names.
+pub(in crate::workspace) fn save(
+    store: &super::SharedStore,
+    thread: i64,
+    images: &[skyelab_store::SentImage],
+) {
+    if let Err(e) = super::lock(store).and_then(|s| s.save_sent_images(thread, images)) {
+        eprintln!("skyelab: the sent images weren't kept: {e:#}");
+    }
+}
+
+/// Stored sent images by message, as the thumbnails draw them: each checked again as an attachment (its size cap
+/// and kind by content) and decoded through the image limits.
+pub(in crate::workspace) fn from_store(
+    rows: Vec<skyelab_store::SentImage>,
+) -> std::collections::HashMap<String, Sent> {
+    let mut by: std::collections::HashMap<String, Sent> = Default::default();
+    for r in rows {
+        let Ok(a) = Attachment::new(r.name, r.data) else {
+            continue;
+        };
+        if let Some(image) = image_of(&a) {
+            by.entry(r.shown).or_default().push((a.name.into(), image));
+        }
+    }
+    by
 }
 
 /// An image attachment as GPUI may draw it, through the shared decode gate; `None` for other kinds.

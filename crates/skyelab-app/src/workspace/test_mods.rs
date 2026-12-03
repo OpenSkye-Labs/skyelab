@@ -403,6 +403,8 @@ mod timeline_focus_follow_test;
 mod timeline_keep_reader_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod timeline_disclosure_anchor_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod sent_images_relaunch_test;
 #[cfg(all(test, unix))]
 mod timeline_send_follow_proof_test;
 #[cfg(test)]
