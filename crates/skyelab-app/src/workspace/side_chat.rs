@@ -8,7 +8,6 @@ use super::thread::{ThreadView, ThreadViewEvent};
 use super::thread_model::Item;
 use super::{Workspace, lock};
 use crate::ui::ActiveTheme as _;
-use crate::ui::Button;
 use crate::ui::dock::Panel;
 use crate::ui::{h_flex, v_flex};
 use anyhow::{Result, bail};
@@ -26,6 +25,9 @@ mod allow_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_blink_test.rs"]
 mod blink_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "side_chat_bring_back_test.rs"]
+mod bring_back_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_close_test.rs"]
 mod close_test;
@@ -70,7 +72,6 @@ mod turn_line_fit_test;
 mod copy;
 #[path = "side_chat_follow.rs"]
 mod follow;
-use copy::BRING_BACK;
 
 actions!(skyelab, [NewSideChat]);
 
@@ -277,13 +278,7 @@ impl Render for SideChatPanel {
             .border_b_1()
             .border_color(theme.border)
             .child(
-                Button::new("side-chat-bring-back")
-                    .ghost()
-                    .xsmall()
-                    .label("Bring back")
-                    .disabled(!answered)
-                    .tooltip(BRING_BACK)
-                    .accessibility_description(BRING_BACK)
+                copy::bring_back_button(answered)
                     .on_click(cx.listener(|this, _, _, cx| this.bring_back(cx))),
             );
         v_flex()

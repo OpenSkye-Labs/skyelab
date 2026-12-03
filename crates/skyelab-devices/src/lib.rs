@@ -100,6 +100,15 @@ pub struct Listing {
 }
 
 impl Listing {
+    /// Running devices (booted, booting) first in each platform, the rest after, each group in its listed order
+    /// (#251: a booted simulator was lost among shut-down ones).
+    pub fn running_first(mut self) -> Self {
+        for list in [&mut self.ios, &mut self.android].into_iter().flatten() {
+            list.sort_by_key(|d| !matches!(d.state, DeviceState::Booted | DeviceState::Booting));
+        }
+        self
+    }
+
     /// Every device listed, iOS first, skipping a platform that failed.
     pub fn devices(&self) -> Vec<&Device> {
         [&self.ios, &self.android]
@@ -508,3 +517,7 @@ fn not_a_flag(value: &OsStr) -> Result<&OsStr, Error> {
 fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
+
+#[cfg(test)]
+#[path = "running_first_test.rs"]
+mod running_first_test;

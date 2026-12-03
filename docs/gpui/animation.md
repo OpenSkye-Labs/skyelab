@@ -171,3 +171,7 @@ things that switch, get selected or go away change at once.
   opacity computed from `motion::Appeared` and a `request_animation_frame` per frame. `with_animation` needs an
   element id, and an id that comes and goes changes every child's element id, which resets their scroll and element
   state when the fade starts and again when it ends (#238).
+- **A test that clicks inside the tools sheet settles its slide-in first** (#251). Mid-slide the sheet sits up to
+  `SHEET_SLIDE` right of its rest, so a control at its right edge (the sheet's Close panel button) was laid out past
+  the window and the click missed. Advance the executor clock and draw frames until the motion ends
+  (`dock_sheet_close_test::settle`), then read bounds.

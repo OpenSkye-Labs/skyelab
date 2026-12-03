@@ -22,7 +22,7 @@ const DEVICES: &[(&str, &str, DeviceState)] = &[
     ("A6", "iPad mini (A17 Pro)", DeviceState::Booting),
 ];
 
-struct Sims;
+pub(super) struct Sims;
 
 impl DeviceSource for Sims {
     fn list(&self) -> Listing {
@@ -62,7 +62,7 @@ impl DeviceSource for Sims {
     }
 }
 
-fn opened(cx: &mut TestAppContext) -> &mut gpui::VisualTestContext {
+pub(super) fn opened(cx: &mut TestAppContext) -> &mut gpui::VisualTestContext {
     let (ws, _, cx) = open(cx, Arc::new(Sims));
     cx.simulate_resize(size(px(1940.), px(1290.)));
     // The tools panel's width in the report (and the other fit tests): ~291 pt.
