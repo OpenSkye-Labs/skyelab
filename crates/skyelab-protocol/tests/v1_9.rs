@@ -41,7 +41,7 @@ fn sample() -> MachineResources {
 
 #[test]
 fn the_call_reply_and_push_round_trip() {
-    assert!(VERSION.minor >= RESOURCES_SINCE_MINOR);
+    const { assert!(VERSION.minor >= RESOURCES_SINCE_MINOR) };
     let req = Request {
         id: 7,
         call: Call::SubscribeResources,

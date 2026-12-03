@@ -5,7 +5,7 @@ use crate::workspace::login_status::{LoginStatus, Status};
 use crate::workspace::usage_page::AccountLine;
 use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*, px};
 
-fn limit(w: &UsageWindow, now: i64, compact: bool, theme: &Theme) -> AnyElement {
+pub(super) fn limit(w: &UsageWindow, now: i64, compact: bool, theme: &Theme) -> AnyElement {
     let reset = w.is_reset(now / 1000);
     let ratio = if reset { 0. } else { w.used.clamp(0., 1.) };
     let tone = if reset {

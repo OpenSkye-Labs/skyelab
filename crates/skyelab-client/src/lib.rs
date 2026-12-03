@@ -19,10 +19,10 @@ mod conn;
 mod device_key;
 mod guard;
 mod options;
-mod subscribe;
 pub mod release;
 #[cfg(test)]
 mod release_test;
+mod subscribe;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 #[cfg(test)]

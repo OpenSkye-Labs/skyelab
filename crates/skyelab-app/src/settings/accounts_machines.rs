@@ -1,0 +1,135 @@
+//! Settings → Accounts: each connected machine's agent CLIs and accounts (protocol 1.9), read-only under its name.
+//! They are that machine's own: edit them there.
+
+use super::widgets::heading;
+use super::*;
+use crate::environment::Machines;
+use crate::ui;
+use crate::ui::{TestSupportExt as _, h_flex, v_flex};
+use crate::workspace::usage_page_render::{provider, short_host};
+use gpui::px;
+use skyelab_protocol::{AccountInfo, MachineResources};
+
+/// "Claude 2.1.0 · Codex not installed": what each provider's CLI said there.
+pub(crate) fn providers_line(r: &MachineResources) -> String {
+    r.providers
+        .iter()
+        .map(|p| match &p.version {
+            Some(v) => format!("{} {}", p.label, v.split_whitespace().next().unwrap_or(v)),
+            None => format!("{} not installed", p.label),
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+fn sign_in(a: &AccountInfo) -> &'static str {
+    match a.signed_in {
+        Some(true) => "Signed in",
+        Some(false) => "Not signed in",
+        None => "Sign-in not checked",
+    }
+}
+
+impl Settings {
+    fn machine_account(&self, host: &str, a: &AccountInfo, cx: &App) -> gpui::AnyElement {
+        let theme = cx.theme();
+        h_flex()
+            .id(SharedString::from(format!(
+                "machine-account-{host}-{}",
+                a.id
+            )))
+            .test_support()
+            .role(gpui::accesskit::Role::Group)
+            .aria_label(format!(
+                "{} on {}: {}, {}",
+                a.label,
+                short_host(host),
+                provider(&a.provider).map_or(a.provider.as_str(), |p| p.label()),
+                sign_in(a)
+            ))
+            .gap_3()
+            .px_4()
+            .py_2p5()
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .size_8()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(ui::RADIUS)
+                    .bg(theme.secondary)
+                    .border_1()
+                    .border_color(theme.border)
+                    .children(provider(&a.provider).map(|p| ui::provider_logo(p, px(16.), cx))),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(ui::BODY)
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .child(a.label.clone()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child(format!(
+                                "{} · {} · {}",
+                                provider(&a.provider).map_or(a.provider.as_str(), |p| p.label()),
+                                a.id,
+                                sign_in(a)
+                            )),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// One read-only group per connected machine; nothing while none is connected.
+    pub(super) fn render_machines(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        let machines = Machines::shared(cx);
+        let machines = machines.read(cx);
+        machines
+            .all()
+            .map(|(host, r)| {
+                let name = short_host(host);
+                let theme = cx.theme();
+                let mut card = ui::Card::new().flush();
+                for (i, a) in r.accounts.iter().enumerate() {
+                    card = card.child(
+                        div()
+                            .when(i != 0, |el| el.border_t_1().border_color(theme.border))
+                            .child(self.machine_account(host, a, cx)),
+                    );
+                }
+                v_flex()
+                    .gap_2()
+                    .pt_3()
+                    .child(heading(
+                        &format!("On {name}"),
+                        &format!(
+                            "{}. Read-only here: change them in SkyeLab on {name}.",
+                            providers_line(r)
+                        ),
+                        cx,
+                    ))
+                    .child(if r.accounts.is_empty() {
+                        div()
+                            .px_1()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child(format!("No accounts on {name}"))
+                            .into_any_element()
+                    } else {
+                        card.into_any_element()
+                    })
+                    .into_any_element()
+            })
+            .collect()
+    }
+}

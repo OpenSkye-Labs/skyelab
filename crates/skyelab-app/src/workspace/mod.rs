@@ -34,7 +34,7 @@ pub(crate) mod outside_mcp;
 mod outside_prompt;
 pub(crate) mod outside_ui;
 pub(crate) use debug_hud::ToggleDebugOverlay;
-mod details_panel;
+pub(crate) mod details_panel;
 mod device_agent;
 mod devices;
 mod diff_comments;
@@ -78,10 +78,10 @@ mod terminal_split;
 mod terminal_tab;
 mod terminals;
 pub(crate) mod usage_page;
-mod usage_page_render;
+pub(crate) mod usage_page_render;
 mod usage_poll;
 use terminal_launch::{terminal_env, unbound_root};
-mod accounts_file;
+pub(crate) mod accounts_file;
 mod add_project;
 mod delegate_remote;
 mod delegated_label;
@@ -202,7 +202,7 @@ pub struct LocalBackend(pub Arc<dyn skyelab_daemon::Backend>);
 
 impl gpui::Global for LocalBackend {}
 
-pub(super) fn lock<T>(m: &Mutex<T>) -> anyhow::Result<std::sync::MutexGuard<'_, T>> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> anyhow::Result<std::sync::MutexGuard<'_, T>> {
     m.lock()
         .map_err(|_| anyhow::anyhow!("a background task panicked holding the lock"))
 }

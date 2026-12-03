@@ -1,0 +1,205 @@
+//! This machine's resources (protocol 1.9) for the machines it shares with: the agent CLIs installed here, their
+//! models and modes, the accounts in accounts.toml with their sign-in and usage limits. Never a path, an email or a
+//! token: an account's sign-in goes out as yes or no.
+
+use crate::workspace::details_panel::AccountUsage;
+use crate::workspace::login_status::{LoginStatus, Status};
+use gpui::{App, AppContext as _};
+use skyelab_agent::ModelInfo;
+use skyelab_core::{Account, Provider};
+use skyelab_protocol::{AccountInfo, MachineResources, ModelOption, ProviderInfo, UsageLimit};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// How often the set is rebuilt while another machine watches it (usage and sign-in change on their own).
+const EVERY: Duration = Duration::from_secs(15);
+
+/// What [`build`] reads. Versions are per [`Provider::ALL`], `None` for a CLI that isn't installed.
+pub(crate) struct Inputs<'a> {
+    pub accounts: &'a [Account],
+    pub signed_in: &'a dyn Fn(&Account) -> Option<bool>,
+    pub usage: &'a [AccountUsage],
+    pub versions: &'a [Option<String>],
+    pub codex_models: &'a [ModelInfo],
+    pub now_ms: i64,
+}
+
+pub(crate) fn kind(p: Provider) -> String {
+    p.label().to_lowercase()
+}
+
+fn option(m: &ModelInfo) -> ModelOption {
+    ModelOption {
+        id: m.id.clone(),
+        label: m.label.clone(),
+        efforts: m.efforts.clone(),
+        default_effort: m.default_effort.clone(),
+        is_default: m.is_default,
+    }
+}
+
+pub(crate) fn build(i: &Inputs) -> MachineResources {
+    let modes: Vec<String> = skyelab_agent::Mode::ALL
+        .iter()
+        .map(|m| m.as_str().to_owned())
+        .collect();
+    let providers = Provider::ALL
+        .iter()
+        .enumerate()
+        .map(|(n, &p)| ProviderInfo {
+            kind: kind(p),
+            label: p.label().to_owned(),
+            version: i.versions.get(n).cloned().flatten(),
+            models: match p {
+                Provider::Claude => skyelab_agent::CLAUDE_MODELS
+                    .iter()
+                    .map(|(id, label)| ModelOption {
+                        id: (*id).to_owned(),
+                        label: (*label).to_owned(),
+                        efforts: skyelab_agent::CLAUDE_EFFORTS
+                            .iter()
+                            .map(|e| (*e).to_owned())
+                            .collect(),
+                        ..ModelOption::default()
+                    })
+                    .collect(),
+                Provider::Codex => i.codex_models.iter().map(option).collect(),
+                // shortcut: Cursor and Antigravity list models per account by running their CLI; R4 may ask for them.
+                Provider::Cursor | Provider::Antigravity => Vec::new(),
+            },
+            permission_modes: modes.clone(),
+        })
+        .collect();
+    let accounts = i
+        .accounts
+        .iter()
+        .map(|a| {
+            let usage = i.usage.iter().find(|u| u.id == a.id);
+            // Only a refusal the details card would still show: an old one with no reset time ages out.
+            let limited = usage
+                .filter(|u| {
+                    crate::workspace::details_panel::limit_text(u.limited, u.limited_ms, i.now_ms)
+                        .is_some()
+                })
+                .and_then(|u| u.limited);
+            AccountInfo {
+                id: a.id.clone(),
+                label: a.label.clone(),
+                provider: kind(a.provider),
+                signed_in: (i.signed_in)(a),
+                usage: usage
+                    .map(|u| {
+                        u.windows
+                            .iter()
+                            .map(|w| UsageLimit {
+                                label: w.label.to_owned(),
+                                used_percent: (w.used.max(0.) * 100.).round().min(1000.) as u16,
+                                resets_at: w.resets_at,
+                                at_ms: w.at_ms,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                limited: limited.is_some(),
+                limited_until: limited.flatten(),
+            }
+        })
+        .collect();
+    MachineResources {
+        providers,
+        accounts,
+    }
+}
+
+/// Yes or no from the cached sign-in check; anything else (checking, not found, failed) is unknown.
+pub(crate) fn signed_in(status: Option<&Status>) -> Option<bool> {
+    match status? {
+        Status::SignedIn(_) => Some(true),
+        Status::SignedOut => Some(false),
+        _ => None,
+    }
+}
+
+/// Keeps the daemon's resources current: built once now, then again every [`EVERY`] while another machine watches.
+/// `claude` is the Claude CLI the app runs; the others come from their globals.
+pub fn install(
+    claude: PathBuf,
+    store: Arc<Mutex<skyelab_store::Store>>,
+    accounts_file: Option<PathBuf>,
+    cx: &mut App,
+) {
+    let Some(resources) = cx
+        .try_global::<crate::workspace::LocalBackend>()
+        .and_then(|b| b.0.resources())
+    else {
+        return;
+    };
+    let bins = [
+        claude,
+        crate::workspace::github::codex_bin(cx),
+        crate::workspace::github::cursor_bin(cx),
+        crate::workspace::github::antigravity_bin(cx),
+    ];
+    let login = LoginStatus::shared(cx);
+    cx.spawn(async move |cx| {
+        let versions = cx
+            .background_spawn(async move {
+                bins.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec()
+            })
+            .await;
+        let mut first = true;
+        loop {
+            if first || resources.is_watched() {
+                first = false;
+                let (store, file) = (store.clone(), accounts_file.clone());
+                let (accounts, usage) = cx
+                    .background_spawn(async move {
+                        let config = crate::workspace::accounts_file::accounts_now(
+                            file.as_deref(),
+                            &Default::default(),
+                        );
+                        let usage = crate::workspace::lock(&store)
+                            .map(|s| {
+                                config
+                                    .accounts
+                                    .iter()
+                                    .map(|a| {
+                                        crate::workspace::details_panel::account_usage(
+                                            &s,
+                                            a,
+                                            &Default::default(),
+                                        )
+                                    })
+                                    .collect::<Vec<_>>()
+                            })
+                            .unwrap_or_default();
+                        (config.accounts, usage)
+                    })
+                    .await;
+                let built = cx.update(|cx| {
+                    let login = login.read(cx);
+                    let codex = cx
+                        .try_global::<crate::settings::KnownCodexModels>()
+                        .map(|k| k.0.clone())
+                        .unwrap_or_default();
+                    build(&Inputs {
+                        accounts: &accounts,
+                        signed_in: &|a| signed_in(login.get(a)),
+                        usage: &usage,
+                        versions: &versions,
+                        codex_models: &codex,
+                        now_ms: crate::ui::now_ms(),
+                    })
+                });
+                resources.set(built);
+            }
+            cx.background_executor().timer(EVERY).await;
+        }
+    })
+    .detach();
+}
+
+#[cfg(test)]
+#[path = "machine_resources_test.rs"]
+mod tests;

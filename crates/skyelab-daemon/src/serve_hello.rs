@@ -40,7 +40,6 @@ pub(super) fn hello_checked(
     }
 }
 
-
 fn hello(
     id: skyelab_protocol::RequestId,
     protocol: skyelab_protocol::Version,
@@ -73,7 +72,9 @@ fn hello(
 }
 
 /// The next pushed event; `None` if this connection fell behind and missed some. Pends forever before hello.
-pub(super) async fn next_event(events: &mut Option<broadcast::Receiver<ThreadEvent>>) -> Option<ThreadEvent> {
+pub(super) async fn next_event(
+    events: &mut Option<broadcast::Receiver<ThreadEvent>>,
+) -> Option<ThreadEvent> {
     if let Some(rx) = events {
         match rx.recv().await {
             Ok(event) => return Some(event),

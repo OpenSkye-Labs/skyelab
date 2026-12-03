@@ -10,6 +10,7 @@ use skyelab_ui::debug_renders;
 mod environment;
 mod keymap;
 mod login_cache;
+mod machine_resources;
 mod palette;
 #[cfg(test)]
 #[path = "quit_key_test.rs"]
@@ -288,6 +289,12 @@ pub fn run() {
                 "claude",
             ),
         };
+        machine_resources::install(
+            backend.claude_bin.clone(),
+            backend.store.clone(),
+            path.clone(),
+            cx,
+        );
         if let (Some(settings), Some(data)) = (
             AppSettings::default_path(),
             skyelab_core::outside_clients::data_dir(),

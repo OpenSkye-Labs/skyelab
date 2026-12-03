@@ -1,0 +1,101 @@
+//! Acceptance (R3): a connected machine's accounts show in the Usage dialog and in Settings → Accounts, read-only under
+//! its name, and leave once it disconnects.
+
+use crate::environment::Machines;
+use crate::settings::Section;
+use crate::ui::test_support::snapshots;
+use crate::workspace::threads_test::{fixture, open_workspace, setup};
+use crate::workspace::{OpenSettingsSection, OpenUsage};
+use gpui::{EntityId, TestAppContext, VisualTestContext};
+use skyelab_protocol::{AccountInfo, MachineResources, ProviderInfo, UsageLimit};
+
+const HOST: &str = "lab.example-tailnet.ts.net";
+
+fn lab() -> MachineResources {
+    MachineResources {
+        providers: vec![ProviderInfo {
+            kind: "claude".into(),
+            label: "Claude".into(),
+            version: Some("2.1.0 (Claude Code)".into()),
+            ..ProviderInfo::default()
+        }],
+        accounts: vec![AccountInfo {
+            id: "remote-work".into(),
+            label: "Lab Work".into(),
+            provider: "claude".into(),
+            signed_in: Some(false),
+            usage: vec![UsageLimit {
+                label: "5h".into(),
+                used_percent: 42,
+                resets_at: None,
+                at_ms: 1,
+            }],
+            ..AccountInfo::default()
+        }],
+    }
+}
+
+fn names(cx: &mut VisualTestContext) -> Vec<String> {
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx.update(|window, _| snapshots(window))
+        .into_iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect()
+}
+
+fn put(resources: Option<MachineResources>, cx: &mut VisualTestContext) {
+    cx.update(|_, cx| {
+        let machines = Machines::shared(cx);
+        machines.update(cx, |m, cx| m.put(HOST, EntityId::from(7u64), resources, cx));
+    });
+}
+
+#[gpui::test]
+fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    // Tall enough that the machines' groups under the local accounts are drawn without scrolling.
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(2400.)));
+    put(Some(lab()), cx);
+
+    cx.dispatch_action(OpenUsage);
+    let page = ws
+        .read_with(cx, |ws, _| ws.usage.clone())
+        .expect("usage page");
+    crate::test_wait::wait_until(cx, "usage read", |cx| {
+        page.read_with(cx, |p, _| p.data.is_some())
+    });
+    let usage_row = "Lab Work on lab: 5h 42% used, not signed in";
+    let shown = names(cx);
+    assert!(
+        shown.iter().any(|n| n == usage_row),
+        "the lab's account shows in Usage: {shown:?}"
+    );
+
+    put(None, cx);
+    let shown = names(cx);
+    assert!(
+        !shown.iter().any(|n| n == usage_row),
+        "a machine that disconnected leaves: {shown:?}"
+    );
+
+    put(Some(lab()), cx);
+    cx.dispatch_action(OpenSettingsSection {
+        section: Section::Accounts,
+    });
+    let shown = names(cx);
+    assert!(
+        shown
+            .iter()
+            .any(|n| n == "Lab Work on lab: Claude, Not signed in"),
+        "and in Settings → Accounts: {shown:?}"
+    );
+    assert!(
+        shown
+            .iter()
+            .any(|n| n == "Claude 2.1.0. Read-only here: change them in SkyeLab on lab."),
+        "with what that machine has installed: {shown:?}"
+    );
+}

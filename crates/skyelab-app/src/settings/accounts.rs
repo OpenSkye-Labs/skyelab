@@ -234,6 +234,7 @@ impl Settings {
                 cx,
             ))
             .child(v_flex().gap_2p5().children(cards).child(add))
+            .children(self.render_machines(cx))
             .into_any_element()
     }
 

@@ -2,6 +2,8 @@
 
 mod accounts;
 mod chart;
+mod machines;
+pub(crate) use machines::{provider, short_host};
 mod projects;
 
 use super::timeline_text::count;
@@ -434,6 +436,7 @@ impl UsagePage {
             content
                 .child(ui::group(&theme).p_5().child(overview))
                 .child(accounts)
+                .children(self.machines(cx))
                 .child(
                     v_flex()
                         .gap_2()
