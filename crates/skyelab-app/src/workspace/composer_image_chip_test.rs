@@ -1,0 +1,45 @@
+//! #248.1: an image chip in the composer shows the image and opens the viewer; the chip is named after it.
+
+use gpui::{Modifiers, TestAppContext};
+
+pub(super) fn names(cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    crate::ui::test_support::tree(cx)
+        .iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect()
+}
+
+pub(super) fn composer_with(
+    files: Vec<skyelab_agent::Attachment>,
+    cx: &mut TestAppContext,
+) -> (super::claude_folded_turns_test::One, &mut gpui::VisualTestContext) {
+    let bin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let (one, cx) = super::claude_folded_turns_test::one_view(cx, skyelab_core::Provider::Claude, bin, None);
+    one.view.update(cx, |v, cx| {
+        v.composer.attachments = files;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    (one, cx)
+}
+
+#[gpui::test]
+fn an_image_chip_shows_the_image_and_opens_the_viewer(cx: &mut TestAppContext) {
+    let png = crate::ui::image_bombs::real(image::ImageFormat::Png, 8);
+    let file = skyelab_agent::Attachment::new("pasted-1.png", png).expect("a PNG");
+    let (_one, cx) = composer_with(vec![file], cx);
+    let thumb = cx
+        .debug_bounds("composer-image-thumb")
+        .expect("NO_THUMB: the chip draws no thumbnail of the image");
+    let names = names(cx);
+    assert!(
+        names.iter().any(|n| n == "Open image pasted-1.png"),
+        "CHIP_UNNAMED: no chip named after the image: {names:?}"
+    );
+    cx.simulate_click(thumb.center(), Modifiers::none());
+    cx.run_until_parked();
+    assert!(
+        cx.update(crate::ui::has_active_dialog),
+        "NO_VIEWER: clicking the thumbnail opened nothing"
+    );
+}
