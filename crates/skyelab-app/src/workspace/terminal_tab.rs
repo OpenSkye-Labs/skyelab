@@ -175,8 +175,9 @@ impl TerminalPanel {
 }
 
 impl TerminalPanel {
-    /// T3's drawer controls (`ThreadTerminalDrawer.tsx`): Split right, Split down, New terminal and Close terminal (the
-    /// active pane), each naming its key. They act on this tab, wherever focus is; the tab's × closes the whole tab.
+    /// T3's drawer controls (`ThreadTerminalDrawer.tsx`): Split right, Split down, New terminal, Close terminal (the
+    /// active pane) and Hide terminal (ours: the drawer closes, the shells keep running), each naming its key. They
+    /// act on this tab, wherever focus is; the tab's × closes the whole tab.
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         use super::terminal_panel::{SplitTerminal, SplitTerminalDown};
         use skyelab_core::terminal_layout::Axis;
@@ -233,6 +234,15 @@ impl TerminalPanel {
                 "Terminal",
                 || TabEvent::CloseActive,
             ))
+            // Without it the trash looked like the way to put the drawer away (#261).
+            .child(button(
+                "terminal-hide",
+                SkyeIcon::ChevronDown,
+                "Hide terminal",
+                &super::ToggleBottomPanel,
+                super::CONTEXT,
+                || TabEvent::Hide,
+            ))
     }
 }
 
@@ -270,11 +280,12 @@ impl Panel for TerminalPanel {
     ) -> PopupMenu {
         use skyelab_core::terminal_layout::Axis;
         type Event = fn() -> TabEvent;
-        let items: [(&str, Event); 4] = [
+        let items: [(&str, Event); 5] = [
             ("Split right", || TabEvent::Split(Axis::Row)),
             ("Split down", || TabEvent::Split(Axis::Column)),
             ("New terminal", || TabEvent::New),
             ("Close terminal", || TabEvent::CloseActive),
+            ("Hide terminal", || TabEvent::Hide),
         ];
         items.into_iter().fold(menu, |menu, (label, event)| {
             let panel = cx.weak_entity();

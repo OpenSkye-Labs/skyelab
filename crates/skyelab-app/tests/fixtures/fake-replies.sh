@@ -1,11 +1,16 @@
 #!/bin/sh
 # Replies the fake agent (fake-claude.sh) gives for one prompt, kept apart for its size: `links` (#32's file names),
 # `read` (Read calls by absolute path), `mermaid`, `table`, `testtable` (#199's 3-column test table), `filetable` (#187's file:line table, then 30 lines),
-# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `json` (an MCP tool ask whose 60-field
+# `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `shell-lines` (a Bash call whose command spans three lines, run), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
 # call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
 # folder.
 case "$1" in
+  shell-lines)
+    printf '{"type":"assistant","message":{"id":"msg_sl","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_sl","name":"Bash","input":{"command":"node -e %s\\nconsole.log(1)\\nconsole.log(2)%s"}}]},"session_id":"fake-sess-1"}\n' "'" "'"
+    printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_sl","content":"1\\n2","is_error":false}]},"session_id":"fake-sess-1"}\n'
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":50,"result":"Ran it.","session_id":"fake-sess-1","total_cost_usd":0}\n'
+    ;;
   write)
   # "write <items>" ($2 is the prompt's stream-json line): each item in order. `wait:<flag>` waits while the folder
   # has `.fake-<flag>`, `!<path>` creates <path> through a Bash call, any other item is a path (relative to the

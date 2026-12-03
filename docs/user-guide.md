@@ -39,7 +39,7 @@ now, even on a page you're not looking at), then the rest by when they last chan
 waiting for your answer is your turn, not the agent's: it lists by time, its row saying what it waits for. Each row
 shows the title, then a line with the project (left out while the list is narrowed to one project), the account the
 project's folder is bound to (**No account** in the warning color if it has none), the pull request opened from the
-thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch that thread works on, by the part after its last `/` (`feature/alpha-one` shows **alpha-one**, the part that tells threads apart; hover the row for the whole name) (its worktree's branch, else the branch its folder had checked out at its last turn or its own branch switch; another thread switching the folder doesn't change it, and a thread from before SkyeLab recorded branches shows none until its next turn).
+thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch that thread works on, by the part after its last `/` (`feature/alpha-one` shows **alpha-one**, the part that tells threads apart; hover the row for the whole name) (its worktree's branch, else the branch its folder had checked out at its last turn or its own branch switch; another thread switching the folder doesn't change it, and a thread from before SkyeLab recorded branches shows none until its next turn). The composer's footer shows the branch the folder has checked out now; when that isn't the thread's own, it turns amber and its tooltip says which branch the thread ran on.
 Beside the title is the thread's state (**Working 1m 12s**, counting up while the turn runs,
 **Approval** while the agent waits for a permission, **Input** for its question, **Plan ready** for a plan to approve, **Failed**, **Interrupted**, **Done** for a finished turn you
 haven't seen) or how long ago its last activity was (updates live while active): your last message or the agent's last finished turn, as in T3 Code (a status change, a rename or a relaunch doesn't move it, and the list is ordered by it). In the thread itself the line above the composer says **Working for 1m 12s**. Until a newly launched agent
@@ -100,7 +100,7 @@ focus (<kbd>Esc</kbd> hides the panel), or click the row; a greyed-out surface s
 On a narrow window the panel floats over the thread: **Close panel** (×) at its top right, <kbd>Esc</kbd> or a click
 on the dimmed thread closes it. A `file:line` link opens the file with that line a third of the way down, highlighted
 for a moment.
-The expand button at the panel's top right (**Maximize Panel**, on every tab that can fill the window) fills the window with it; press it again or <kbd>Esc</kbd> to put it back. A tab you can close shows a close × on the shown tab and when you hover it. Every right-panel and terminal tab has **Maximize Panel** / **Restore Panel** in its **…** menu; a terminal's also holds Split right, Split down, New terminal and Close terminal. **Reopen Closed View** (<kbd>⇧⌘T</kbd>) brings
+The expand button at the panel's top right (**Maximize Panel**, on every tab that can fill the window) fills the window with it; press it again or <kbd>Esc</kbd> to put it back. A tab you can close shows a close × on the shown tab and when you hover it. Every right-panel and terminal tab has **Maximize Panel** / **Restore Panel** in its **…** menu; a terminal's also holds Split right, Split down, New terminal, Close terminal and Hide terminal. **Reopen Closed View** (<kbd>⇧⌘T</kbd>) brings
 back the tab you closed last in this window: a browser tab on its page, the file preview on its file, or a Changes
 tab while its thread is open. Terminals, side chats and agents' browser tabs don't come back.
 
@@ -197,6 +197,7 @@ Click **Local checkout** under the composer and pick **New worktree** before you
 git worktree at `<project>/.skyelab/worktrees/<slug>` on a new branch `skyelab/<slug>`, started from the branch the
 thread details card's branch row shows as **From <branch>** (the current branch unless you pick another). The `.skyelab` folder is
 added to the repo's local `info/exclude`, so it never shows up in `git status`.
+After the first send the footer says where the thread runs: **Local** (the project folder) or **Worktree**.
 
 The thread details card then has:
 

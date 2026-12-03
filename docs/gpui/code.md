@@ -12,3 +12,6 @@ Drawing code line by line: the timeline's diffs (`workspace/diff_view.rs`) and a
   (`diff_view::prepared`): a frame then builds only the visible rows of a `uniform_list`.
 - A view's `render` holds its entity leased: `cx.entity().read(cx)` inside a render helper panics. Pass `this: &V`
   in (`diff_view::body`), and give a `uniform_list` closure a `cx.weak_entity()` for its clicks.
+- `items_center()` centers an icon on the whole text block, so beside text that can wrap or hold newlines (a shell
+  row's multi-line command) the icon floats between lines. Use `items_start()`, a set `line_height`, and put each
+  icon in a box one line tall (`shell_card.rs`, #261).

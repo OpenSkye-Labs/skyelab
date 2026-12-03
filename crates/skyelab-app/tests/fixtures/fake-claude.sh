@@ -232,25 +232,21 @@ while IFS= read -r line; do
       sh "$(dirname "$0")/fake-timeline.sh" ;;
     *'"content":"stream'*|*'Question:\nstream'*) # `/side stream`: a side chat's first prompt ends `Question:\n`
       sh "$(dirname "$0")/fake-stream.sh" ;;
-    *'"content":"mermaid'*)
-      sh "$R" mermaid ;;
-    *'"content":"read'*)
-      sh "$R" read ;;
-    *'"content":"deeplink'*)
-      sh "$R" deeplink ;;
-    *'"content":"links'*)
-      sh "$R" links ;;
+    *'"content":"mermaid'*) sh "$R" mermaid ;;
+    *'"content":"read'*) sh "$R" read ;;
+    *'"content":"deeplink'*) sh "$R" deeplink ;;
+    *'"content":"links'*) sh "$R" links ;;
     *'"content":"filetable'*|*'Question:\nfiletable'*)
       sh "$R" filetable ;;
     *'"content":"testtable'*|*'Question:\ntesttable'*)
       sh "$R" testtable ;;
-    *'"content":"table'*)
-      sh "$R" table ;;
+    *'"content":"table'*) sh "$R" table ;;
     *'"content":"subagent'*)
       sh "$(dirname "$0")/fake-subagent.sh" ;;
     *'"content":"context'*)
       printf '{"type":"assistant","parent_tool_use_id":null,"message":{"id":"msg_c","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Context is filling up."}],"usage":{"input_tokens":2,"cache_creation_input_tokens":1000,"cache_read_input_tokens":168598,"output_tokens":400}},"session_id":"fake-sess-1"}\n'
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":50,"result":"Context is filling up.","session_id":"fake-sess-1","total_cost_usd":0,"modelUsage":{"claude-opus-5-5":{"inputTokens":170000,"outputTokens":400,"contextWindow":200000}}}\n' ;;
+    *'"content":"shell lines'*) sh "$R" shell-lines ;;
     *'"content":"login'*)
       printf '{"type":"result","subtype":"success","is_error":true,"duration_ms":40,"total_cost_usd":0,"result":"Not logged in \\u00b7 Please run /login"}\n' ;;
     *'"content":"partial'*)
