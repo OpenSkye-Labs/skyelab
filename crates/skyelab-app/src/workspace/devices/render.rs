@@ -288,7 +288,7 @@ impl DevicesPanel {
             .id(SharedString::from(format!("shut-down-group-{ix}")))
             .border_t_1()
             .border_color(theme.border)
-            .child(div().px_2().py_1p5().child(toggle))
+            .child(h_flex().px_2().py_1p5().child(toggle))
             .children(filter)
             .children(rows)
             .into_any_element()

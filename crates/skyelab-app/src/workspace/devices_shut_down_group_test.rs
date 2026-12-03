@@ -36,6 +36,9 @@ fn shut_down_devices_fold_into_one_group_while_one_runs(cx: &mut TestAppContext)
     let boot = node(cx, Role::Button, "Boot iPhone 17 Pro").expect("its Boot").bounds();
     assert!(row.size.height < px(44.), "ONE_LINE: a shut-down row is {:?} tall", row.size.height);
     assert!(row.contains(&boot.center()), "Boot sits in the row");
+    // A disclosure header at the row's start, as wide as its label: stretched, it read as a centered button.
+    let header = node(cx, Role::Button, "Shut down (3)").expect("the group").bounds();
+    assert!(header.size.width + px(40.) < row.size.width, "STRETCHED: {header:?} in a {row:?} row");
 }
 
 /// Twelve shut-down simulators and nothing running.
