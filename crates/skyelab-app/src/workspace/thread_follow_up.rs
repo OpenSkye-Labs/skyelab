@@ -49,6 +49,7 @@ impl ThreadView {
         // Claude folds any message sent into a running turn into that turn (one result answers both), so one sent
         // from another device or agent mid-turn is a steer too.
         let joins = self.turn_running() && account.provider == skyelab_core::Provider::Claude;
+        let images = crate::workspace::image_viewer::to_store(&shown, &attachments);
         let record = if steer || joins {
             Record::Steer(shown)
         } else {
@@ -124,10 +125,9 @@ impl ThreadView {
                         return Err(e);
                     }
                     // Behind any held replies, and held itself if the store refuses it.
-                    Ok((
-                        unsaved.push_and_save(&store, id, Some(record), None).0,
-                        idle,
-                    ))
+                    let held = unsaved.push_and_save(&store, id, Some(record), None).0;
+                    crate::workspace::image_viewer::save(&store, id, &images);
+                    Ok((held, idle))
                 })
                 .await;
             if let Some(reply) = on_sent {

@@ -28,7 +28,7 @@ fn migrates_empty_db() {
     let version: i64 = raw
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .expect("test setup");
-    assert_eq!(version, 31);
+    assert_eq!(version, 32);
     let tables: Vec<String> = raw
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'event_text%' ORDER BY name")
         .expect("test setup")
@@ -48,6 +48,7 @@ fn migrates_empty_db() {
             "projects",
             "remote_children",
             "scheduled_tasks",
+            "sent_images",
             "store_meta",
             "threads",
             "turn_usage",

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
-use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 mod events;
 mod extras;
@@ -22,13 +22,15 @@ mod import_t3;
 pub use import_t3::T3Thread;
 mod manage;
 mod search;
+mod sent_images;
 pub use search::{SearchHit, title_matches};
+pub use sent_images::{MAX_SENT_IMAGE_BYTES, SentImage};
 mod model;
 pub mod project_rules;
 pub mod scheduled;
 mod thread_row;
 pub use model::ModelChoice;
-pub(crate) use thread_row::{THREAD_COLS, thread_from_row};
+pub(crate) use thread_row::{THREAD_COLS, project_from_row, thread_from_row};
 mod migrations;
 mod recover;
 mod remote_delegation;
@@ -163,6 +165,8 @@ impl Store {
 
     fn init(mut conn: Connection) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", true)?;
+        // A deleted thread's prompts and sent images are zeroed, not left in free pages of the file.
+        conn.pragma_update(None, "secure_delete", true)?;
         search::register(&conn)?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let latest = MIGRATIONS.len() as i64;
@@ -489,15 +493,6 @@ impl Store {
             .execute("DELETE FROM threads WHERE id = ?1", [id])?;
         expect_one(n, "thread", id)
     }
-}
-
-fn project_from_row(r: &Row) -> rusqlite::Result<Project> {
-    Ok(Project {
-        id: r.get(0)?,
-        name: r.get(1)?,
-        path: PathBuf::from(r.get::<_, String>(2)?),
-        created_at: r.get(3)?,
-    })
 }
 
 /// Paths are stored as TEXT; a lossy conversion could make two folders collide on `UNIQUE`.

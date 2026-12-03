@@ -87,7 +87,9 @@ impl ThreadView {
         self.stop_requested = false;
         self.launches += 1;
         self.tick_while_working(cx); // a rerun pushes no prompt, so nothing else restarts it
-        let record = Record::Prompt(super::composer::shown_prompt(&text, &attachments));
+        let shown = super::composer::shown_prompt(&text, &attachments);
+        let images = crate::workspace::image_viewer::to_store(&shown, &attachments);
+        let record = Record::Prompt(shown);
         let pick = self.composer.pick.clone();
 
         let bin = match account.provider {
@@ -244,6 +246,7 @@ impl ThreadView {
                             .context("earlier events of this thread aren't saved yet")?;
                         if !again {
                             append(&mut *lock(&store)?, thread.id, &record)?;
+                            crate::workspace::image_viewer::save(&store, thread.id, &images);
                         }
                         if is_new {
                             lock(&store)?.set_thread_model(thread.id, &pick)?;

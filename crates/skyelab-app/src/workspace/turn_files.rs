@@ -239,12 +239,12 @@ fn stat_label(
         .text_size(ui::META)
         .child(
             div()
-                .text_color(ui::ink(theme, theme.success))
+                .text_color(ui::count_ink(theme, added as u64, theme.success))
                 .child(format!("+{added}")),
         )
         .child(
             div()
-                .text_color(ui::ink(theme, theme.danger))
+                .text_color(ui::count_ink(theme, removed as u64, theme.danger))
                 .child(format!("−{removed}")),
         );
     Some(stat.into_any_element())
