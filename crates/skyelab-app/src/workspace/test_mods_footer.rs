@@ -7,3 +7,5 @@ mod footer_branch_mismatch_test;
 mod shell_row_first_line_test;
 #[cfg(all(test, unix))]
 mod terminal_hide_test;
+#[cfg(all(test, unix))]
+mod footer_branch_record_test;

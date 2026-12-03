@@ -110,12 +110,12 @@ impl ThreadView {
                     .clone()
                     .filter(|_| !picks && !side && !floor)
                     .map(|b| {
-                        // The thread's own branch (its sidebar row's), when the folder has another checked out now
-                        // (#261). Both are already read: no git call here.
+                        // The thread's own branch (its sidebar row's: the worktree's, else the recorded one), when the
+                        // folder has another checked out now (#261). Both are already read: no git call here.
                         let ran_on = self
                             .thread
                             .as_ref()
-                            .and_then(|t| t.branch.as_deref())
+                            .and_then(|t| t.worktree_branch.as_deref().or(t.branch.as_deref()))
                             .filter(|own| *own != b.as_ref())
                             .map(str::to_owned);
                         let (tip, name) = match &ran_on {

@@ -82,6 +82,6 @@ fn footer_chips_draw_their_whole_label_or_only_their_icon(cx: &mut gpui::TestApp
     cx.simulate_resize(size(px(1940.), px(1290.)));
     let (machine, checkout) = drawn(&thread, cx);
     assert!(machine.is_some(), "a wide window shows the name");
-    // With the meter real Claude draws, the 736 px lane is a pixel short of every label: the checkout's goes first.
+    // After the first send the checkout keeps its word (#261).
     assert!(checkout.as_deref().is_none_or(|c| c == "Local"), "CUT checkout label: {checkout:?}");
 }

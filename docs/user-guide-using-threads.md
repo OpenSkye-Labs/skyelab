@@ -94,12 +94,14 @@ to a default account: no pick, no thread. Remove the project or its binding like
   Messages from another device or another agent are sent at once, as before.
 - **When the composer is narrow** (the right panel open), the permission chip shows only its icon and the model chip
   only the model.
-- **The strip under the composer** shows this machine's name, the account, **Local checkout** or **Worktree** (before
+- **The strip under the composer** shows this machine's name, the account, **Local** or **Worktree** (before
   the first send it opens a menu: **Local checkout** runs in the project folder, **New worktree** in a new git worktree
   on its own branch), how many files changed (click it to open Changes, refreshed after each turn) and the current
   branch (before the first send, click it to switch or create a branch in a list that opens on the chip) (cut at its
   start when there's no room, so the end of the name shows; hover it for the whole name). The strip stays on one line:
-  when it's narrow, the machine name and the checkout shorten first, and the branch last. A side chat's strip leaves out
+  when it's narrow, the machine name shortens to its icon (hover it for the name) and the branch is cut to its
+  end before the account or the checkout's word. When the folder has another branch checked out than the one the
+  thread ran on (its sidebar row's), the branch shows in amber and its tooltip names the thread's. A side chat's strip leaves out
   the changes and the branch, which are its thread's and show in the thread's own strip.
 
 The thread header is a breadcrumb (the project's name as the sidebar shows it / parent thread / title; hover it for
