@@ -296,6 +296,7 @@ impl DevicesPanel {
 
     /// A shut-down device on one line: its name, its version while it fits whole, and Boot.
     fn render_off_device(&self, device: &Device, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let holder = self.holder_row(device, cx);
         let ops = self.ops.get(&device.id);
         let busy = ops.and_then(|o| o.busy);
         let emulated = device.kind != DeviceKind::Physical;
@@ -359,6 +360,7 @@ impl DevicesPanel {
                     .child(div().flex_1().min_w_0().children(version))
                     .children(boot),
             )
+            .children(holder)
             .children(ops.and_then(|o| o.error.clone()).map(|e| {
                 div()
                     .text_size(ui::META)

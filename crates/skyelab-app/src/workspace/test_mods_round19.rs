@@ -25,3 +25,6 @@ mod devices_shut_down_group_test;
 // #260 item 6: the side chat's header and footer.
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod side_chat_header_test;
+// #260 item 4: a tab's × closes it in the app's locked dock.
+#[cfg(all(test, unix))]
+mod tab_close_locked_test;

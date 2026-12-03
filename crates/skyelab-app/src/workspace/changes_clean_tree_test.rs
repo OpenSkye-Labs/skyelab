@@ -53,4 +53,6 @@ fn a_clean_tree_signed_in_shows_push_and_pull_request_on_one_row(cx: &mut TestAp
     let push = drawn_id(cx, "push").expect("Push stays: commits may wait to be pushed");
     let pr = drawn_id(cx, "pr-form-open").expect("Pull request… stays");
     assert!((push.center().y - pr.center().y).abs() < gpui::px(2.), "ONE_ROW: {push:?} vs {pr:?}");
+    // The account Push runs under stays named: binding a folder to one account is the point of the app.
+    assert!(cx.debug_bounds("pushes-as").is_some(), "NO_ACCOUNT: a clean tree hides who pushes");
 }

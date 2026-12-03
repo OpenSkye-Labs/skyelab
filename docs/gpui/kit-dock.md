@@ -59,5 +59,8 @@ Part of [kit.md](kit.md).
   A tab's width is its title's plus `chrome`, so `chrome` must count every pixel around the title, the tab's `gap`
   included: a 4 px gap it missed cut "Changes" to "Cha…s" in a roomy strip. `dock_tab_close_test` reads the drawn
   title back.
+  In a locked area (the app's dock always is) the × closes nothing itself: it emits `DockEvent::CloseRequested`, and
+  the workspace closes the tab the way its menu's Close tab does, so a busy shell or an unsaved Preview asks first. A
+  kit test whose rig never locks can't see a dead ×: `tab_close_locked_test` clicks it in the app.
 - The app opens right-panel tabs before the "+" tab (`Workspace::add_right_panel`), so "+" stays last; tests that
   find a tab by `dock-tab-<ix>` count from the first tool, not from "+".

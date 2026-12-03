@@ -361,7 +361,16 @@ impl ChangesView {
         // Push and Open PR run under the thread's account (re-checked when they run); say which, up front.
         let thread = self.thread.as_ref().and_then(|t| t.upgrade());
         let account = thread.as_ref().filter(|_| out.is_none());
-        let account = account.map(|t| t.read(cx).account_badge().chip());
+        let muted = cx.theme().muted_foreground;
+        let account = account.map(|t| {
+            h_flex()
+                .debug_selector(|| "pushes-as".into())
+                .gap_2()
+                .text_size(ui::META)
+                .text_color(muted)
+                .child("Pushes and opens PRs as")
+                .child(t.read(cx).account_badge().chip())
+        });
         let signed_out = out.clone().map(|id| self.render_signed_out(id, cx));
         // Once the thread has a PR, the PR row opens it instead (as the details card's menu does).
         let pr_url = thread.and_then(|t| t.read(cx).thread.as_ref()?.pr_url.clone());
@@ -393,6 +402,7 @@ impl ChangesView {
                 .border_b_1()
                 .border_color(theme.border)
                 .children(signed_out)
+                .children(account)
                 .children(row)
                 .children(lines)
                 .into_any_element();
@@ -405,14 +415,7 @@ impl ChangesView {
             .border_b_1()
             .border_color(theme.border)
             .children(signed_out)
-            .children(account.map(|badge| {
-                h_flex()
-                    .gap_2()
-                    .text_size(ui::META)
-                    .text_color(theme.muted_foreground)
-                    .child("Pushes and opens PRs as")
-                    .child(badge)
-            }))
+            .children(account)
             .child(
                 h_flex()
                     .items_start()

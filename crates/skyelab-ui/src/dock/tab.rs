@@ -101,7 +101,7 @@ impl Tabs {
                         .child(crate::Icon::new(crate::SkyeIcon::X).size_3())
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
-                            group.close(id, window, cx);
+                            group.close_from_tab(id, window, cx);
                         }),
                 )
         });

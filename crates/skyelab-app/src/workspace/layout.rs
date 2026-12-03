@@ -5,7 +5,7 @@ use super::{CONTEXT, ToggleBottomPanel, ToggleSidebar, Workspace};
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
-use crate::ui::dock::{DockEvent, DockPlacement, Panel, panel_handle};
+use crate::ui::dock::{DockEvent, DockPlacement, Panel, PanelId, panel_handle};
 use crate::ui::h_flex;
 use gpui::{
     App, AppContext as _, Context, Div, Entity, Global, IntoElement, KeyBinding, NoAction, Pixels,
@@ -326,10 +326,24 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if matches!(e, DockEvent::LayoutChanged) {
-            self.sync_floating(window, cx);
-            self.sync_toggles(cx);
-            self.schedule_layout_save(window, cx);
+        match e {
+            DockEvent::LayoutChanged => {
+                self.sync_floating(window, cx);
+                self.sync_toggles(cx);
+                self.schedule_layout_save(window, cx);
+            }
+            // A tab's ×: closed the way its menu's Close tab does, so a busy shell or an unsaved Preview asks first.
+            DockEvent::CloseRequested(group, id) => {
+                let terminal = self
+                    .terminals
+                    .iter()
+                    .find(|t| PanelId::from(t.entity_id()) == *id)
+                    .cloned();
+                match terminal {
+                    Some(t) => self.close_terminal_tab(&t, window, cx),
+                    None => self.close_right_panels(vec![*id], group.clone(), window, cx),
+                }
+            }
         }
     }
 

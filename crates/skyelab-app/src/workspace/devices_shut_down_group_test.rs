@@ -115,3 +115,17 @@ fn a_long_shut_down_group_opens_with_a_filter(cx: &mut TestAppContext) {
     assert_eq!(boots(cx), 1, "FILTER_DEAD: \"mini\" leaves one row");
     assert!(node(cx, Role::Button, "Boot iPad mini (A17 Pro)").is_some());
 }
+
+/// A shut-down device an agent held or the user took back keeps its "Take back" / "Let agents use" row.
+#[gpui::test]
+fn a_shut_down_device_keeps_its_hold_row(cx: &mut TestAppContext) {
+    let cx = opened(cx);
+    cx.update(|_, cx| super::device_agent::DeviceClaims::take_back("A2", true, cx));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    click(cx, Role::Button, "Shut down (3)");
+    assert!(
+        node(cx, Role::Button, "Let agents use iPhone 17 Pro").is_some(),
+        "NO_HOLD: the shut-down row dropped its Let agents use"
+    );
+}

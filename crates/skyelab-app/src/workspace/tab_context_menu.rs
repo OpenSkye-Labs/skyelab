@@ -382,7 +382,7 @@ impl Workspace {
     }
 
     /// Closes right-panel tabs `ids`, respecting `closable()` and prompting before closing an unsaved Preview tab.
-    fn close_right_panels(
+    pub(super) fn close_right_panels(
         &mut self,
         ids: Vec<PanelId>,
         group: TabGroupContext,
