@@ -75,3 +75,9 @@ Part of [docs/gpui.md](../gpui.md).
 - **What floats over a list hides rows but must not pass presses to them**: the page behind the stack takes
   `block_mouse_except_scroll()` (presses stop, the wheel scrolls the list), and absolute overlays of the list (the
   minimap rail) stop at the stack's top (`.bottom(inset)`), or its newest ticks sit hidden under it and still take clicks.
+- **A disclosure the user opens keeps its header where they clicked it** (T3's `anchorVisibleContent`, #252). A list
+  following its end keeps the end pinned, so the rows that open under a header near the bottom push it (and its
+  collapse control) above the view. `Lists::splice_anchored` reads the header's offset from the view's top, splices,
+  then sets `Motion::keep` to it and stops the glide; `keep_reader` scrolls there before the next layout, which also
+  stops the tail follow. Read the offset **before** the splice: `remeasure_items` drops the rows' bounds, so
+  `bounds_for_item` is `None` right after it. The reveal that follows stops at the header's top.
