@@ -144,7 +144,7 @@ type Thumb = Option<Result<Arc<gpui::Image>, Refused>>;
 
 impl Thumbs {
     /// The images held now, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, unix))] // its tests run the fake agent, a shell script
     pub(crate) fn held(&self) -> Vec<Arc<gpui::Image>> {
         self.0
             .borrow()
