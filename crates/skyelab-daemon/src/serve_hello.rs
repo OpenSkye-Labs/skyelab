@@ -2,7 +2,6 @@
 
 use skyelab_protocol::{
     ErrorCode, Hello, MachineResources, Reply, RpcError, ServerMessage, ShellChange, ThreadEvent,
-    negotiate,
 };
 use tokio::sync::{broadcast, watch};
 
@@ -47,7 +46,7 @@ fn hello(
     shared: &Shared,
     events: &mut Option<broadcast::Receiver<ThreadEvent>>,
 ) -> Step {
-    match negotiate(protocol) {
+    match crate::pose::negotiate(protocol) {
         Ok(protocol) => {
             // A tunnel gets no pushed events: its next frame must be the `open_tunnel` reply. A receiver whose
             // sender is gone never yields one.
