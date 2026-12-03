@@ -48,3 +48,15 @@ fn image_dialog_opens_and_escape_closes_it(cx: &mut TestAppContext) {
         "escape closes it"
     );
 }
+
+#[test]
+fn an_image_named_with_a_comma_leaves_the_attached_line_whole() {
+    use crate::ui::image_limits::Refused;
+    let sent: image_viewer::Sent = vec![
+        ("a, b.png".into(), Err(Refused::Unreadable)),
+        ("a".into(), Err(Refused::Unreadable)),
+    ];
+    let shown = "fix it\n\nAttached: notes, v2.txt, a, b.png, a, c.txt";
+    assert_eq!(image_viewer::without_images(shown, &sent), "fix it\n\nAttached: notes, v2.txt, c.txt");
+    assert_eq!(image_viewer::without_images("Attached: a, b.png", &sent), "");
+}

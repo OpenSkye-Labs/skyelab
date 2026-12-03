@@ -10,9 +10,8 @@ use crate::ui::SkyeIcon;
 use crate::ui::{Icon, h_flex};
 use gpui::{
     AnyElement, AppContext as _, ClipboardEntry, ClipboardItem, Context, SharedString, Window, div,
-    prelude::*, px,
+    prelude::*,
 };
-use skyelab_agent::AttachmentKind;
 use skyelab_agent::{Attachment, MAX_ATTACHMENTS};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -293,52 +292,6 @@ impl ThreadView {
                         .tooltip("Dismiss")
                         .on_click(cx.listener(|this, _, _, cx| this.dismiss_attach_error(cx))),
                 )
-                .into_any_element(),
-        )
-    }
-
-    /// Removable chips for the attached files, above the prompt.
-    pub(super) fn render_attachments(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.composer.attachments.is_empty() {
-            return None;
-        }
-        let theme = cx.theme();
-        Some(
-            h_flex()
-                .flex_wrap()
-                .gap_1p5()
-                .px_3()
-                .pt_3()
-                .children(self.composer.attachments.iter().enumerate().map(|(ix, a)| {
-                    let icon = match a.kind {
-                        AttachmentKind::Image(_) => SkyeIcon::Image,
-                        AttachmentKind::Pdf | AttachmentKind::Text => SkyeIcon::File,
-                    };
-                    h_flex()
-                        .id(SharedString::from(format!("attachment-{ix}")))
-                        .h(px(28.))
-                        .max_w(px(220.))
-                        .pl_2()
-                        .gap_1()
-                        .rounded(ui::RADIUS)
-                        .border_1()
-                        .border_color(theme.border)
-                        .bg(theme.muted)
-                        .text_size(ui::META)
-                        .child(Icon::new(icon).size_3().text_color(theme.muted_foreground))
-                        .child(div().min_w_0().truncate().child(a.name.clone()))
-                        .child(
-                            Button::new(SharedString::from(format!("remove-attachment-{ix}")))
-                                .ghost()
-                                .xsmall()
-                                .icon(Icon::new(SkyeIcon::X))
-                                .tooltip("Remove")
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.remove_attachment(ix, cx);
-                                    this.restore_draft(window, cx);
-                                })),
-                        )
-                }))
                 .into_any_element(),
         )
     }

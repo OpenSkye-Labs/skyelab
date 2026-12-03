@@ -28,15 +28,61 @@ pub(in crate::workspace) type Sent = Vec<(SharedString, Result<Arc<Image>, Refus
 pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
     attachments
         .iter()
-        .filter_map(|a| match a.kind {
-            AttachmentKind::Image(mime) => {
-                let format = ImageFormat::from_mime_type(mime)?;
-                let image = crate::ui::image_limits::image(format, a.data.clone());
-                Some((a.name.clone().into(), image))
-            }
-            _ => None,
-        })
+        .filter_map(|a| Some((a.name.clone().into(), image_of(a)?)))
         .collect()
+}
+
+/// An image attachment as GPUI may draw it, through the shared decode gate; `None` for other kinds.
+pub(in crate::workspace) fn image_of(a: &Attachment) -> Option<Result<Arc<Image>, Refused>> {
+    match a.kind {
+        AttachmentKind::Image(mime) => {
+            let format = ImageFormat::from_mime_type(mime)?;
+            Some(crate::ui::image_limits::image(format, a.data.clone()))
+        }
+        _ => None,
+    }
+}
+
+/// What a tile shows in place of an image it won't decode.
+pub(in crate::workspace) fn refused_why(refused: Refused) -> &'static str {
+    match refused {
+        Refused::TooLarge(_) => "Too large to preview",
+        Refused::Unreadable => "Can't be previewed",
+    }
+}
+
+/// A shown prompt (`shown_prompt`) without the names of the images its bubble draws: they'd show twice (#248).
+/// Other files keep their "Attached:" line.
+pub(in crate::workspace) fn without_images(shown: &str, images: &Sent) -> String {
+    let (text, files) = match shown.rsplit_once("\n\nAttached: ") {
+        Some((text, files)) => (text, files),
+        None => match shown.strip_prefix("Attached: ") {
+            Some(files) => ("", files),
+            None => return shown.to_owned(),
+        },
+    };
+    // Image names are matched whole before splitting, so a name holding ", " is still dropped (longest first).
+    let mut names: Vec<&str> = images.iter().map(|(name, _)| name.as_ref()).collect();
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    let mut rest: Vec<&str> = Vec::new();
+    let mut left = files;
+    while !left.is_empty() {
+        if let Some(name) = names
+            .iter()
+            .find(|n| left == **n || left.strip_prefix(**n).is_some_and(|t| t.starts_with(", ")))
+        {
+            left = left[name.len()..].strip_prefix(", ").unwrap_or("");
+            continue;
+        }
+        let (head, tail) = left.split_once(", ").unwrap_or((left, ""));
+        rest.push(head);
+        left = tail;
+    }
+    match (text.is_empty(), rest.is_empty()) {
+        (_, true) => text.to_owned(),
+        (true, false) => format!("Attached: {}", rest.join(", ")),
+        (false, false) => format!("{text}\n\nAttached: {}", rest.join(", ")),
+    }
 }
 
 /// The next zoom step from `ix` toward `dir` (−1 out, +1 in), held at the ends.
@@ -71,12 +117,14 @@ pub(in crate::workspace) fn open(
 ) {
     let viewer = cx.new(|_| ImageViewer {
         shown,
-        name,
+        name: name.clone(),
         zoom: 0,
     });
+    let label = SharedString::from(format!("Image: {name}"));
     crate::ui::open_dialog(window, cx, move |dialog, window, _| {
         let viewer = viewer.clone();
         dialog
+            .accessibility_label(label.clone())
             .w(window.viewport_size().width * 0.92)
             .margin_top(px(24.))
             .p_2()
@@ -167,11 +215,10 @@ impl Render for ImageViewer {
     }
 }
 
-/// A message's image thumbnails; a click opens the image in the viewer.
+/// A message's image thumbnails, inside its bubble; a click opens the image in the viewer.
 pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent, cx: &App) -> AnyElement {
     h_flex()
         .flex_wrap()
-        .justify_end()
         .gap_1p5()
         .children(images.iter().enumerate().map(|(i, (name, image))| {
             let (name, image) = (name.clone(), image.clone());
@@ -193,6 +240,7 @@ pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent, cx: &App) -> AnyE
                         .object_fit(ObjectFit::Cover),
                 )
                 .on_click(move |_, window, cx| open(image.clone(), name.clone(), window, cx))
+                .test_support()
                 .into_any_element()
         }))
         .into_any_element()
@@ -200,10 +248,7 @@ pub(in crate::workspace) fn thumbnails(id: u64, images: &Sent, cx: &App) -> AnyE
 
 fn refused_tile(id: u64, i: usize, name: &str, refused: Refused, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let why = match refused {
-        Refused::TooLarge(_) => "Too large to preview",
-        Refused::Unreadable => "Can't be previewed",
-    };
+    let why = refused_why(refused);
     div()
         .id(SharedString::from(format!("sent-image-{id}-{i}")))
         .debug_selector(|| "sent-image-refused".into())

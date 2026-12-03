@@ -36,13 +36,14 @@ pub(super) fn answer_files<V: ItemsView>(
                     .size_3()
                     .text_color(theme.muted_foreground),
             )
-            .child(div().min_w_0().truncate().child(name))
+            .child(div().min_w_0().truncate().child(name.clone()))
             .child(
                 Button::new(SharedString::from(format!("unattach-{id}-{qi}-{ix}")))
                     .ghost()
                     .xsmall()
                     .icon(Icon::new(crate::ui::SkyeIcon::X))
                     .tooltip("Remove")
+                    .accessibility_label(format!("Remove {name}"))
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.remove_answer_file(&id, qi, ix, cx)),
                     ),

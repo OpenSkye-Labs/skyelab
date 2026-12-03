@@ -67,6 +67,8 @@ pub(crate) enum Submit {
 #[derive(Default)]
 pub(crate) struct Composer {
     pub attachments: Vec<Attachment>,
+    /// The image chips' thumbnails, decoded once through the shared gate (`composer_attach.rs`).
+    pub thumbs: super::composer_chips::Thumbs,
     /// Terminal output added with "Add to prompt", sent after the text.
     pub contexts: Vec<super::composer_context::ContextChip>,
     /// The next excerpt chip's id: never reused, so no chip inherits another's element state.

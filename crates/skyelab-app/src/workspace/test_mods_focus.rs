@@ -30,3 +30,4 @@ mod bottom_bar_test;
 #[cfg(all(test, unix))]
 mod status_bar_sheet_keys_test;
 include!("test_mods_round16.rs");
+include!("test_mods_round17.rs");
