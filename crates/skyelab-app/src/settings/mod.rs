@@ -491,6 +491,10 @@ mod claude_login_test;
 #[cfg(test)]
 mod codex_test;
 #[cfg(test)]
+mod account_dot_once_test;
+#[cfg(test)]
+mod keys_areas_test;
+#[cfg(test)]
 mod keys_order_test;
 #[cfg(test)]
 mod keys_test;

@@ -411,6 +411,7 @@ mod sharing_open_focus;
 mod sharing_open_unchanged;
 mod sharing_scroll_cue;
 mod sharing_state;
+mod sharing_status_details;
 mod sharing_waiting_names;
 mod shelve;
 mod status_bar_fit;
