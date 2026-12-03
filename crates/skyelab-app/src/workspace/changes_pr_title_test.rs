@@ -58,6 +58,23 @@ fn the_header_shows_the_branch_prs_title(cx: &mut TestAppContext) {
         titles()
     );
 
+    // A read that brings the same title (every open PR is read again every few minutes) leaves the diff alone.
+    let reads = || std::fs::read_to_string(gh_dir.join("fake-gh.prview")).map_or(0, |t| t.lines().count());
+    let before = reads();
+    cx.update(|_, cx| {
+        if let Some(e) = cx.global_mut::<super::pr_watch::PrStatuses>().0.get_mut(&id) {
+            e.checked_ms = 0;
+        }
+    });
+    shown_text::clear();
+    ws.update(cx, |ws, cx| ws.poll_prs(true, cx));
+    wait_until(cx, "the second PR read", |_| reads() > before);
+    cx.run_until_parked();
+    assert!(
+        shown_text::shown("button:change-scope").is_empty(),
+        "REDRAW: a PR read that changed nothing redrew the Changes tab"
+    );
+
     // At 1100 pt with the panel docked narrow, a long title gives way: the scope picker keeps its whole label, and
     // the title keeps its readable first letters or goes. The live check saw the picker squeezed to a bare caret.
     cx.simulate_resize(gpui::size(gpui::px(1100.), gpui::px(800.)));
@@ -79,4 +96,15 @@ fn the_header_shows_the_branch_prs_title(cx: &mut TestAppContext) {
         let stubs: Vec<String> = titles().into_iter().filter(|t| !t.is_empty() && !of_title(t)).collect();
         assert!(stubs.is_empty(), "STUB at a {width} pt panel: the PR title drew {stubs:?}");
     }
+
+    // Unlinked (the details card's Unlink, or a relink elsewhere): the tab redraws without its old title, though no PR
+    // read lands for an unlinked thread.
+    shown_text::clear();
+    thread.update(cx, |t, cx| t.set_pr_url(None, cx));
+    cx.run_until_parked();
+    assert!(
+        !shown_text::shown("button:change-scope").is_empty(),
+        "STALE: the Changes tab didn't redraw when the PR link went"
+    );
+    assert!(titles().is_empty(), "STALE: the header still draws {:?} after the unlink", titles());
 }

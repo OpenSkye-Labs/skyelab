@@ -1,6 +1,7 @@
 //! The thread view's small setters and getters: accounts, PR link, focus, title, folded tool rows.
 
 use super::ThreadView;
+use super::ThreadViewEvent;
 use gpui::{App, Context, Focusable as _, SharedString, Window};
 use skyelab_core::AccountsConfig;
 
@@ -41,6 +42,7 @@ impl ThreadView {
         if let Some(t) = self.thread.as_mut() {
             t.pr_url = url;
             t.pr_state = None; // the store clears it with the link
+            cx.emit(ThreadViewEvent::PrLinked);
             cx.notify();
         }
     }

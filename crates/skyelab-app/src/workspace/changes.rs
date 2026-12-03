@@ -107,6 +107,8 @@ pub struct ChangesView {
     pub(super) annotated: bool,
     /// Set when this tab shows a pull request's diff (`changes_pr.rs`) instead of the folder's.
     pub(super) pr: Option<pr::PrSource>,
+    /// The branch PR's title the header last drew: a PR read redraws the tab only when it changes it.
+    pr_heading: Option<SharedString>,
     _load: Option<Task<()>>,
     /// Reloads when the folder changes on disk (`folder_watch`).
     _watch: Option<Task<()>>,
@@ -147,9 +149,14 @@ impl ChangesView {
                 .auto_grow(2, 6)
                 .placeholder("Pull request description (optional)")
         });
-        // The branch's PR title in the header comes from the workspace's PR reads.
-        cx.observe_global::<super::pr_watch::PrStatuses>(|_, cx| cx.notify())
-            .detach();
+        // The branch's PR title in the header comes from the workspace's PR reads; a batch that leaves it alone (every
+        // PR read lands as one) doesn't redraw the diff.
+        cx.observe_global::<super::pr_watch::PrStatuses>(|this, cx| {
+            if this.pr.is_none() && this.branch_pr_title(cx) != this.pr_heading {
+                cx.notify();
+            }
+        })
+        .detach();
         Self {
             focus: cx.focus_handle(),
             keys: keys::RowKeys::new(cx),
@@ -190,6 +197,7 @@ impl ChangesView {
             draft: None,
             annotated: false,
             pr: None,
+            pr_heading: None,
             _load: None,
             _watch: None,
         }
@@ -328,8 +336,12 @@ impl Render for ChangesView {
         // A PR's tab names its PR; a thread's tab, the PR on its branch once one is read (#251).
         let heading = match self.pr {
             Some(_) => Some(self.title()),
-            None => self.branch_pr_title(cx),
+            None => {
+                self.pr_heading = self.branch_pr_title(cx);
+                self.pr_heading.clone()
+            }
         };
+        let titled = heading.is_some();
         let theme = cx.theme();
         let header = ui::header(theme)
             .h(px(40.))
@@ -353,7 +365,8 @@ impl Render for ChangesView {
                     // The scope picker in the folder's place: the tab follows the thread, so its folder is known.
                     .children(scopes.map(|s| div().flex_none().child(s)))
                     // A PR names its repo. The folder's whole path shows on hover, until the picker takes its place.
-                    .when(self.pr.is_none() && !has_scopes, |d| {
+                    // A PR title takes the folder's place too: side by side they split the row and cut the title.
+                    .when(self.pr.is_none() && !has_scopes && !titled, |d| {
                         let home = dirs::home_dir();
                         d.tooltip(ui::Tooltip::text(ui::short_path(
                             &self.dir,
