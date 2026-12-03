@@ -1,6 +1,7 @@
 //! #142: the composer footer stays on one row, as T3's does: at the default window size with the sidebar and the
 //! tools panel open, and in a side chat in the narrow tools panel. Items give way by truncating, never by wrapping,
-//! overlapping or running past the footer.
+//! overlapping or running past the footer. Since #252 a chip with no room for its label moves into the "…"; since
+//! #260 a side chat's footer has no machine chip, so it holds only the account and its meter.
 
 use crate::ui::dock::DockPlacement;
 use crate::workspace::side_chat::SideAsk;
@@ -22,10 +23,16 @@ fn parts(cx: &mut VisualTestContext, view: gpui::EntityId) -> Vec<Bounds<Pixels>
         .collect()
 }
 
-/// The parts on one row, apart, and none past `right_edge` (the footer's own edge, or the window's for a side chat).
-fn one_row(parts: &[Bounds<Pixels>], right_edge: Pixels) {
+/// View `view`'s own footer row.
+fn footer(cx: &mut VisualTestContext, view: gpui::EntityId) -> Bounds<Pixels> {
+    cx.debug_bounds(Box::leak(format!("composer-footer-{view}").into_boxed_str()))
+        .expect("the footer")
+}
+
+/// The parts (at least `min`) on one row, apart, and none past `right_edge`, the footer's own edge.
+fn one_row(parts: &[Bounds<Pixels>], min: usize, right_edge: Pixels) {
     assert!(
-        parts.len() >= 4,
+        parts.len() >= min,
         "precondition: the footer is drawn ({parts:?})"
     );
     let lines = parts
@@ -68,12 +75,12 @@ fn a_new_threads_footer_is_one_row_at_the_default_size(cx: &mut gpui::TestAppCon
     });
     cx.run_until_parked();
     let view = thread.entity_id();
-    let footer = cx.debug_bounds("composer-footer").expect("the footer");
-    one_row(&parts(cx, view), footer.right());
+    let footer = footer(cx, view);
+    one_row(&parts(cx, view), 4, footer.right());
 }
 
-/// A draft's checkout and branch are menu buttons: with a long branch in a narrow footer, the machine name and the
-/// checkout ellipsize and nothing draws over another.
+/// A draft's checkout and branch are menu buttons: with a long branch in a narrow footer, the machine and the checkout
+/// move into the "…" (#252) and nothing draws over another.
 #[gpui::test]
 fn a_drafts_footer_is_one_row_in_a_narrow_window(cx: &mut gpui::TestAppContext) {
     let f = fixture();
@@ -99,15 +106,24 @@ fn a_drafts_footer_is_one_row_in_a_narrow_window(cx: &mut gpui::TestAppContext) 
         thread.read_with(cx, |t, _| t.composer.footer.branch.is_some())
     });
     cx.run_until_parked();
-    let footer = cx.debug_bounds("composer-footer").expect("the footer");
-    one_row(&parts(cx, thread.entity_id()), footer.right());
-    let checkout = cx.debug_bounds(Box::leak(format!("footer-item-2-{}", thread.entity_id()).into_boxed_str()));
-    let menu = cx.debug_bounds("checkout-mode").or_else(|| {
-        let s = cx.update(|w, _| crate::ui::test_support::snapshots(w));
-        s.into_iter().find(|s| s.label() == Some("Checkout: Local checkout")).map(|s| s.bounds())
-    });
-    let (checkout, menu) = (checkout.expect("the checkout slot"), menu.expect("the checkout menu"));
-    assert!(menu.right() <= checkout.right() + px(0.5), "CHECKOUT_CLIPPED: {menu:?} past {checkout:?}");
+    let view = thread.entity_id();
+    let footer = footer(cx, view);
+    // The account, the git state, and the checkout menu or the "…" holding it.
+    one_row(&parts(cx, view), 3, footer.right());
+    let snaps = cx.update(|w, _| crate::ui::test_support::snapshots(w));
+    let menu = snaps.iter().find(|s| s.label() == Some("Checkout: Local checkout")).map(|s| s.bounds());
+    let more = snaps
+        .iter()
+        .find(|s| s.label().is_some_and(|l| l.starts_with("More footer controls") && l.contains("Local checkout")));
+    match menu {
+        Some(menu) => {
+            let checkout = cx
+                .debug_bounds(Box::leak(format!("footer-item-2-{view}").into_boxed_str()))
+                .expect("the checkout slot");
+            assert!(menu.right() <= checkout.right() + px(0.5), "CHECKOUT_CLIPPED: {menu:?} past {checkout:?}");
+        }
+        None => assert!(more.is_some(), "the checkout is neither in the footer nor in its \"…\""),
+    }
 }
 
 #[gpui::test]
@@ -131,5 +147,7 @@ fn a_side_chats_footer_is_one_row_in_the_tools_panel(cx: &mut gpui::TestAppConte
             ws.side_chats.first().map(|s| s.read(cx).view.entity_id())
         })
         .expect("the side chat's thread view");
-    one_row(&parts(cx, view), px(1200.));
+    // The account and the (empty) git state: a side chat has no machine (#260) and no checkout (#236).
+    let footer = footer(cx, view);
+    one_row(&parts(cx, view), 2, footer.right());
 }

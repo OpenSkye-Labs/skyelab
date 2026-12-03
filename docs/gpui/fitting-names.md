@@ -27,10 +27,12 @@ Part of [fitting.md](fitting.md); the same rules apply.
   chips on the line below; `devices_names_test` checks each real-length name draws whole at that width. The row
   is a `Group` named by the device, and each action names it too (`Boot iPhone 17 Pro`, accessibility.md's repeated-button rule).
 - **A stub of a label says nothing.** The footer's machine chip cut to "All…" and Local checkout to "Lo…" at 900 pt
-  (#175). Decide from the measured room whether the whole label fits (a long name: a capped share of it), and draw the
-  icon alone otherwise, with the full text kept in the tooltip and the accessible name
-  (`workspace/composer_footer_fit.rs`). Measure the row and the parts that never give way, never the chip's own slot:
-  an icon-only chip shrinks its slot, so the slot would never report room for the label again.
+  (#175). Decide from the measured room whether the whole label fits (a long name: a capped share of it). A bare icon
+  says little more than a stub (#252: at 1100 pt the footer was icons and "9%"), so a low-priority chip without room
+  for its label moves into the strip's "…" menu (T3's "More composer controls"), named after what it holds
+  ("More footer controls (Machine: …)"), and the fit holds the "…"'s width whenever a chip may move into it, or the
+  row flips back and forth (`workspace/composer_footer_fit.rs`). Measure the row and the parts that never give way,
+  never the chip's own slot: a moved chip has no slot, so it would never report room for the label again.
 - **The stub rule (#184): a cut label keeps `ui::shown_text::MIN_SHOWN` (6) letters, or shows its short form.** "● …",
   "…" and "…tics" slipped through because every check asked whether the text stayed in its box, never whether it
   still said anything, and each surface's floor was a few pixels ("its dot and a few letters", 32 px). Each label

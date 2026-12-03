@@ -1,7 +1,8 @@
 //! Acceptance (#175): the composer footer never shows a machine or checkout label cut to a stub ("All…", "Lo…").
 //! Across window widths around the reporter's 900 pt, with the sidebar open and closed and a long machine name, each
 //! chip draws its whole label (a long machine name: at least its capped width) or none, and its accessible name
-//! always holds the whole text.
+//! always holds the whole text. Since #252 a machine with no room for its name moves into the footer's "…", whose name
+//! holds it.
 
 use super::ThreadView;
 use super::worktree_thread_test::{fixture, open_thread, send, wait_until};
@@ -38,7 +39,7 @@ fn names(cx: &mut VisualTestContext) -> Vec<String> {
 }
 
 #[gpui::test]
-fn footer_chips_draw_their_whole_label_or_only_their_icon(cx: &mut gpui::TestAppContext) {
+fn footer_chips_draw_their_whole_label_or_move_into_the_overflow(cx: &mut gpui::TestAppContext) {
     let f = fixture();
     let (ws, thread, cx) = open_thread(&f, cx);
     send(cx);
@@ -46,7 +47,7 @@ fn footer_chips_draw_their_whole_label_or_only_their_icon(cx: &mut gpui::TestApp
     cx.run_until_parked();
     super::side_chat_account_cut_test::with_meter(&thread, cx);
     super::side_chat_account_cut_test::assert_meter_drew(thread.entity_id(), cx);
-    let mut icon_only = 0;
+    let mut moved = 0;
     for sidebar in [true, false] {
         ws.update_in(cx, |ws, window, cx| {
             if ws.dock.read(cx).is_dock_open(DockPlacement::Right) {
@@ -69,16 +70,17 @@ fn footer_chips_draw_their_whole_label_or_only_their_icon(cx: &mut gpui::TestApp
                 checkout.as_deref().is_none_or(|c| c == "Local"),
                 "CUT checkout label at {at}: {checkout:?}"
             );
-            icon_only += usize::from(machine.is_none());
+            moved += usize::from(machine.is_none());
             let names = names(cx);
             assert!(
-                names.iter().any(|n| n == &format!("Switch machine ({MACHINE})")),
-                "the machine chip's name keeps the whole name at {at}"
+                names.iter().any(|n| n == &format!("Switch machine ({MACHINE})")
+                    || (n.starts_with("More footer controls") && n.contains(&format!("Machine: {MACHINE}")))),
+                "the machine chip, or the \"…\" holding it, keeps the whole name at {at}"
             );
             assert!(names.iter().any(|n| n == "Checkout: Local"), "at {at}: {names:?}");
         }
     }
-    assert!(icon_only > 0, "precondition: some widths have no room for the whole machine name");
+    assert!(moved > 0, "precondition: some widths have no room for the whole machine name");
     cx.simulate_resize(size(px(1940.), px(1290.)));
     let (machine, checkout) = drawn(&thread, cx);
     assert!(machine.is_some(), "a wide window shows the name");

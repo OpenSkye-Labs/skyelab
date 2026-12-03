@@ -50,8 +50,6 @@ pub(in crate::workspace) fn machine_chip(
     name: SharedString,
     icon: SkyeIcon,
     hover: gpui::Hsla,
-    // Without room for the whole name (up to the chip's cap), only the icon: a stub of it says nothing (#175).
-    name_shown: bool,
 ) -> crate::ui::ObservedElement<gpui::Stateful<gpui::Div>> {
     let tip: SharedString = format!("Runs on {name}. Click to switch machine").into();
     h_flex()
@@ -78,13 +76,12 @@ pub(in crate::workspace) fn machine_chip(
             )
         })
         .child(Icon::new(icon).size_3().flex_shrink_0())
-        .when(name_shown, |d| {
-            d.child(
-                crate::workspace::shown_text::label("footer-machine-text", name)
-                    .min_w(px(28.))
-                    .truncate(),
-            )
-        })
+        // Without room for the whole name (up to the chip's cap) the footer moves the chip into its "…" (#252).
+        .child(
+            crate::workspace::shown_text::label("footer-machine-text", name)
+                .min_w(px(28.))
+                .truncate(),
+        )
         .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
@@ -178,18 +175,11 @@ impl ThreadView {
         let badge = self.account_badge();
         let account_w = measure(badge.clone(), whole, &family, window, cx).min(ACCOUNT_MAX);
         let account_min = measure(badge.readable(), whole, &family, window, cx).min(account_w);
-        let machine_w = self.composer.footer.machine.clone().map(|m| {
-            let chip = machine_chip(
-                m.clone(),
-                SkyeIcon::Monitor,
-                gpui::transparent_black(),
-                true,
-            );
-            let icon = machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black(), false);
-            (
-                measure(chip, whole, &family, window, cx).clamp(MACHINE_FLOOR, MACHINE_MAX),
-                measure(icon, whole, &family, window, cx),
-            )
+        // A side chat runs on its thread's machine (#260): no switcher there.
+        let machine = self.composer.footer.machine.clone().filter(|_| !side);
+        let machine_w = machine.clone().map(|m| {
+            let chip = machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black());
+            measure(chip, whole, &family, window, cx).clamp(MACHINE_FLOOR, MACHINE_MAX)
         });
         // The branch keeps the end of its name, six letters at least (#238: a fixed 60 px held "…6-dur").
         let branch_floor = self
@@ -210,17 +200,14 @@ impl ThreadView {
         let end_short = measure(end, whole, &family, window, cx).min(end_min);
         let end = self.render_footer_end(true, false, true, branch_floor, cx);
         let end_max = measure(end, whole, &family, window, cx).max(end_min);
-        // The label rule (#175): a chip shows its whole label or only its icon, in the order room goes out.
-        let with_label = self.render_checkout(picks, true, cx);
-        let icon_only = self.render_checkout(picks, false, cx);
-        // A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to the
-        // account).
+        // The label rule (#175, #252): a chip shows its whole label or moves into the "…", in the order room goes
+        // out. A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to
+        // the account).
         let checkout_w = (!side).then(|| {
-            (
-                measure(with_label, whole, &family, window, cx),
-                measure(icon_only, whole, &family, window, cx),
-            )
+            let el = self.render_checkout(picks, cx);
+            measure(el, whole, &family, window, cx)
         });
+        let more_w = measure(Self::more_button(String::new()), whole, &family, window, cx);
         let room = self.composer.footer_room.clone();
         let labels = room.labels(super::composer_footer_fit::Widths {
             account: account_w,
@@ -229,9 +216,19 @@ impl ThreadView {
             end_short,
             end_max,
             machine: machine_w,
-            checkout: checkout_w,
+            checkout_menu: checkout_w.filter(|_| picks),
+            checkout_word: checkout_w.filter(|_| !picks),
+            more: more_w,
         });
-        let checkout = self.render_checkout(picks, labels.checkout, cx);
+        // The checkout's word after a send is always drawn (#261); a draft's menu only with its label.
+        let checkout_shown = checkout_w.filter(|_| !picks || labels.checkout);
+        let more = labels.more.then(|| {
+            self.render_more(
+                machine.clone().filter(|_| !labels.machine),
+                picks && !labels.checkout,
+                cx,
+            )
+        });
         let (end_floor, end_ceil) = match labels.meter {
             true => (end_min, end_max),
             false => (end_short, end_max - (end_min - end_short)),
@@ -248,15 +245,19 @@ impl ThreadView {
             },
             |_, _, _, _| {},
         )
-        .absolute()
         .size_full();
+        // Tests find each view's footer by it (a thread and its side chat each draw one).
+        let measure_row = div()
+            .debug_selector(move || format!("composer-footer-{view_id}"))
+            .absolute()
+            .size_full()
+            .child(measure_row);
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
         } else {
             theme.foreground.opacity(0.7)
         };
-        let footer = &self.composer.footer;
         let view = cx.entity_id();
         let divider = |i: usize| {
             div()
@@ -292,25 +293,27 @@ impl ThreadView {
             // Room goes out in order (#178): each slot starts at its floor and grows to its measured width, the
             // account first (see the `*_GROW` weights). None shrinks by weight: shrink weights cut the protected item
             // a fraction of a pixel too (docs/gpui/fitting.md).
-            .children(footer.machine.clone().zip(machine_w).map(|(m, (w, icon))| {
-                let (floor, w) = match labels.machine {
-                    true => (MACHINE_FLOOR, w),
-                    false => (icon, icon),
-                };
-                // The chip keeps a letter or two of the name (#83), and a long Computer Name never takes the row.
-                tag(
-                    0,
-                    machine_chip(m, SkyeIcon::Monitor, theme.accent, labels.machine)
-                        .debug_selector(move || format!("footer-machine-{view}"))
-                        .into_any_element(),
-                )
-                .flex_basis(floor)
-                .flex_grow(MACHINE_GROW)
-                .flex_shrink_0()
-                .min_w(floor)
-                .max_w(w)
-            }))
-            .children(machine_w.map(|_| divider(0)))
+            .children(
+                machine
+                    .zip(machine_w)
+                    .filter(|_| labels.machine)
+                    .map(|(m, w)| {
+                        // The chip keeps a letter or two of the name (#83), and a long Computer Name never takes the
+                        // row.
+                        tag(
+                            0,
+                            machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                                .debug_selector(move || format!("footer-machine-{view}"))
+                                .into_any_element(),
+                        )
+                        .flex_basis(MACHINE_FLOOR)
+                        .flex_grow(MACHINE_GROW)
+                        .flex_shrink_0()
+                        .min_w(MACHINE_FLOOR)
+                        .max_w(w)
+                    }),
+            )
+            .children(machine_w.filter(|_| labels.machine).map(|_| divider(0)))
             // The account gives way last, its name capped here, as an inline badge doesn't cap it (fitting.md).
             // It is the window's only account chip (#69): never a dot alone or a stub ("● …"), whatever the width.
             .child(
@@ -340,18 +343,20 @@ impl ThreadView {
                         .max_w(account_w)
                 }),
             )
-            .children(checkout_w.map(|_| divider(1)))
+            .children(checkout_shown.map(|_| divider(1)))
             // Only the room left over: it never makes the branch give way.
-            .children(checkout_w.map(|(_, icon)| {
-                tag(2, checkout)
+            .children(checkout_shown.map(|w| {
+                tag(2, self.render_checkout(picks, cx))
                     .flex_basis(px(0.))
                     .flex_grow(1.)
-                    // Icon only, it needs no more than its icon (#184: a 48 px floor left the account a stub).
-                    // After the first send the narrow form is the word itself, never cut.
-                    .min_w(match labels.checkout {
-                        true => super::composer_footer_fit::CHECKOUT_FLOOR.max(icon),
-                        false => icon,
-                    })
+                    // Whole, never cut: the fit moves a draft's menu into the "…" before it would be.
+                    .min_w(w)
+            }))
+            .children(more.map(|m| {
+                let m = div()
+                    .debug_selector(move || format!("footer-more-{view}"))
+                    .child(m);
+                tag(4, m.into_any_element()).flex_shrink_0()
             }))
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
@@ -374,15 +379,14 @@ impl ThreadView {
         self.thread.is_none() && !self.starting && !self.is_side_chat()
     }
 
-    /// The checkout item: before the first send its menu (`label` false: its icon only, the label on hover and in
-    /// its name), else what it runs in, in one word.
-    fn render_checkout(&self, picks: bool, label: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The checkout item: before the first send its menu, else what it runs in, in one word.
+    fn render_checkout(&self, picks: bool, cx: &mut Context<Self>) -> AnyElement {
         let worktree = self
             .thread
             .as_ref()
             .is_some_and(|t| t.worktree_branch.is_some());
         if picks && !worktree {
-            return self.render_checkout_menu(label, cx);
+            return self.render_checkout_menu(cx);
         }
         // One word, so it fits where "Local checkout" left a bare folder icon (#261).
         let (icon, text, tip) = match worktree {
