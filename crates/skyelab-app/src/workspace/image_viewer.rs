@@ -61,10 +61,23 @@ pub(in crate::workspace) fn without_images(shown: &str, images: &Sent) -> String
             None => return shown.to_owned(),
         },
     };
-    let rest: Vec<&str> = files
-        .split(", ")
-        .filter(|f| !images.iter().any(|(name, _)| name == f))
-        .collect();
+    // Image names are matched whole before splitting, so a name holding ", " is still dropped (longest first).
+    let mut names: Vec<&str> = images.iter().map(|(name, _)| name.as_ref()).collect();
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    let mut rest: Vec<&str> = Vec::new();
+    let mut left = files;
+    while !left.is_empty() {
+        if let Some(name) = names
+            .iter()
+            .find(|n| left == **n || left.strip_prefix(**n).is_some_and(|t| t.starts_with(", ")))
+        {
+            left = left[name.len()..].strip_prefix(", ").unwrap_or("");
+            continue;
+        }
+        let (head, tail) = left.split_once(", ").unwrap_or((left, ""));
+        rest.push(head);
+        left = tail;
+    }
     match (text.is_empty(), rest.is_empty()) {
         (_, true) => text.to_owned(),
         (true, false) => format!("Attached: {}", rest.join(", ")),
