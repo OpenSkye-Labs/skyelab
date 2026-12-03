@@ -269,19 +269,19 @@ pub struct Workspace {
     /// Tests' fake page engine for agent tabs (see `browser_tabs`).
     #[cfg(test)]
     browser_engine: Option<browser_tabs::FakeEngineFactory>,
-    /// Created on first open, then kept, so its form and section survive switching pages.
     settings: Option<Entity<Settings>>,
+    usage: Option<Entity<usage_page::UsagePage>>,
+    scheduled: Option<Entity<scheduled::ScheduledPage>>,
+    utility_modal: Option<(settings_tab::Utility, Option<FocusHandle>)>,
     pub(crate) settings_open: bool,
     backend: Backend,
-    /// This machine as an environment: the sidebar's projects and threads are read through it.
     local: Arc<skyelab_env::LocalSource>,
     pub(crate) store_error: Option<SharedString>,
-    /// Where scratch threads' per-account folders go (`<data dir>/skyelab/scratch`).
     scratch_root: Option<PathBuf>,
     sidebar: Entity<Sidebar>,
     projects: Vec<Project>,
     project: Option<Project>,
-    /// Every listed project's threads, most recently updated first.
+    /// Threads in recency order.
     threads: Vec<Thread>,
     previews: Previews,
     /// The project's scripts, for the palette.
@@ -489,6 +489,9 @@ impl Workspace {
             #[cfg(test)]
             browser_engine: None,
             settings: None,
+            usage: None,
+            scheduled: None,
+            utility_modal: None,
             settings_open: false,
             backend,
             local,

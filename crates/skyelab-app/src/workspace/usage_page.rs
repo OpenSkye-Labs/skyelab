@@ -1,4 +1,4 @@
-//! Settings → Usage (T3's Usage page): every account side by side, from what this machine stored. Each account's
+//! Usage (T3's Usage page): every account side by side, from what this machine stored. Each account's
 //! newest limit readings, and what its turns cost and used today, in 7 and in 30 days, per account and per project,
 //! with a daily chart. Spend is the agents' own reports (Result events); limits are their RateLimit events plus what
 //! the usage poll (`usage_poll.rs`) asks each account's CLI while this page or the details card is shown.
@@ -164,6 +164,7 @@ pub struct UsagePage {
     /// A read is under way.
     pub loading: bool,
     pub view: UsageView,
+    pub(super) account: Option<String>,
     /// The read in flight; a newer one replaces it.
     _load: Option<Task<()>>,
 }
@@ -178,6 +179,7 @@ impl UsagePage {
             reading: Vec::new(),
             loading: false,
             view: UsageView::default(),
+            account: None,
             _load: None,
         }
     }
@@ -194,7 +196,12 @@ impl UsagePage {
         self.reading = accounts.iter().map(|a| a.label.clone().into()).collect();
         self.loading = true;
         let since = usage::since(today_start());
+        let executor = cx.background_executor().clone();
         let read = cx.background_spawn(async move {
+            if cfg!(debug_assertions) && std::env::var_os("SKYELAB_VERIFY_USAGE_LOADING").is_some()
+            {
+                executor.timer(std::time::Duration::from_secs(6)).await;
+            }
             let s = super::lock(&store)?;
             let projects = s
                 .list_projects()?
@@ -240,12 +247,25 @@ impl UsagePage {
         self.rederive(cx);
     }
 
+    pub(super) fn set_account(&mut self, account: Option<String>, cx: &mut Context<Self>) {
+        self.account = account;
+        self.rederive(cx);
+    }
+
     fn rederive(&mut self, cx: &mut Context<Self>) {
-        self.view = self
-            .data
-            .as_ref()
-            .map(|d| derive(d, self.range, self.metric))
-            .unwrap_or_default();
+        if let Some(data) = &self.data {
+            if let Some(id) = &self.account
+                && data.accounts.iter().any(|account| &account.id == id)
+            {
+                let mut filtered = data.clone();
+                filtered.accounts.retain(|account| &account.id == id);
+                filtered.rows.retain(|row| &row.account_id == id);
+                self.view = derive(&filtered, self.range, self.metric);
+            } else {
+                self.account = None;
+                self.view = derive(data, self.range, self.metric);
+            }
+        }
         cx.notify();
     }
 }

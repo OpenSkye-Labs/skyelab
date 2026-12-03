@@ -214,7 +214,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.step_area(false, window, cx);
+        if self.utility().is_none() {
+            self.step_area(false, window, cx);
+        }
     }
 
     pub(super) fn focus_previous_area(
@@ -223,7 +225,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.step_area(true, window, cx);
+        if self.utility().is_none() {
+            self.step_area(true, window, cx);
+        }
     }
 
     /// Esc outside a text field: back to the message input. Without one, Esc goes on to whoever else wants it.

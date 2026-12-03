@@ -18,6 +18,8 @@ actions!(
         GoForward,
         OpenOnboarding,
         OpenUsage,
+        CloseUtility,
+        EscapeUtility,
         OpenScheduledTasks,
         OpenHome,
         OpenBots

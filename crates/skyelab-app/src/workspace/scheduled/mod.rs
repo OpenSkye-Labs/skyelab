@@ -46,7 +46,7 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const TICK: Duration = Duration::from_secs(15);
-const MISSED: &str = "Missed while SkyeLab wasn't running; skipped (Settings → Scheduled tasks).";
+const MISSED: &str = "Missed while SkyeLab wasn't running; skipped (Scheduled tasks).";
 const STILL_RUNNING: &str = "Its last run was still going, so this one was skipped.";
 
 /// Opens a workspace window, as the dock does with none open.
@@ -60,6 +60,7 @@ pub(crate) struct Scheduler {
     fake_now: Option<i64>,
     /// Runs started here whose row may not exist yet, by task.
     launching: HashMap<i64, WeakEntity<ThreadView>>,
+    running: HashSet<i64>,
     /// The last tick's time: a task can only have been missed if no tick ran for a while (start, or a wake).
     last_tick: Option<i64>,
     /// Bumped whenever a tick or a run changed a task, so an open task list reads the store again.
@@ -255,8 +256,10 @@ pub(super) fn tick(cx: &mut App) {
         }
         changed = true;
     }
-    if changed {
-        cx.default_global::<Scheduler>().changes += 1;
+    let scheduler = cx.default_global::<Scheduler>();
+    if changed || scheduler.running != busy {
+        scheduler.running = busy;
+        scheduler.changes += 1;
     }
 }
 

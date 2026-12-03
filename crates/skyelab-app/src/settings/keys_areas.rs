@@ -205,6 +205,8 @@ const TABLE: &[(Area, &[&str])] = &[
             "OpenSettings",
             "OpenSettingsSection",
             "OpenUsage",
+            "CloseUtility",
+            "EscapeUtility",
             "OpenScheduledTasks",
             "OpenBots",
             "OpenPullRequests",

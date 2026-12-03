@@ -3,13 +3,12 @@
 use super::center::Page;
 use super::details_panel::{AccountUsage, limit_text};
 use super::gh_pages::{Kind as GhKind, OpenIssues, OpenPullRequests};
-use super::{CONTEXT, OpenBots, OpenHome, OpenSettings, OpenSettingsSection, OpenUsage, Workspace};
-use crate::settings::Section;
+use super::{CONTEXT, OpenBots, OpenHome, OpenScheduledTasks, OpenSettings, OpenUsage, Workspace};
 use crate::ui::dock::DockPlacement;
 use crate::ui::v_flex;
 use crate::ui::{self, Button, SkyeIcon};
 use crate::ui::{ActiveTheme as _, Theme};
-use gpui::{Action, App, Context, IntoElement, SharedString, WeakEntity, div, prelude::*, px};
+use gpui::{Action, App, Context, IntoElement, SharedString, div, prelude::*, px};
 
 /// Which primary destination in the left rail is currently active.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,21 +61,18 @@ pub(super) fn rail_icon(item: RailItem) -> SkyeIcon {
         RailItem::Bots => SkyeIcon::Bot,
         RailItem::PullRequests => SkyeIcon::GitPullRequest,
         RailItem::Issues => SkyeIcon::CircleDot,
-        RailItem::Scheduled => Section::Scheduled.skye_icon(),
-        RailItem::Usage => Section::Usage.skye_icon(),
+        RailItem::Scheduled => SkyeIcon::Clock,
+        RailItem::Usage => SkyeIcon::ChartPie,
         RailItem::Settings => SkyeIcon::Settings,
     }
 }
 
-/// A rail item. `close` (the item of the Settings section shown now): a second click closes Settings, as a page
-/// toggle would, instead of opening it again.
 fn rail_button(
     id: &'static str,
     icon: SkyeIcon,
     tip: SharedString,
     action: Box<dyn Action>,
     selected: bool,
-    close: Option<WeakEntity<Workspace>>,
     theme: &Theme,
 ) -> Button {
     Button::new(id)
@@ -93,22 +89,18 @@ fn rail_button(
             b.bg(theme.sidebar_accent)
                 .border_color(theme.sidebar_border.opacity(0.7))
         })
-        .on_click(move |_, window, cx| match &close {
-            Some(ws) => {
-                let _ = ws.update(cx, |ws, cx| ws.close_settings(window, cx));
-            }
-            None => crate::workspace::dispatch(action.boxed_clone(), window, cx),
-        })
+        .on_click(move |_, window, cx| crate::workspace::dispatch(action.boxed_clone(), window, cx))
 }
 
 impl Workspace {
-    pub(super) fn rail_active(&self, cx: &App) -> RailItem {
+    pub(super) fn rail_active(&self, _cx: &App) -> RailItem {
         if self.settings_open {
-            return match self.settings.as_ref().map(|s| s.read(cx).section) {
-                Some(Section::Scheduled) => RailItem::Scheduled,
-                Some(Section::Usage) => RailItem::Usage,
-                _ => RailItem::Settings,
-            };
+            return RailItem::Settings;
+        }
+        match self.utility() {
+            Some(super::settings_tab::Utility::Usage) => return RailItem::Usage,
+            Some(super::settings_tab::Utility::Scheduled) => return RailItem::Scheduled,
+            None => {}
         }
         match &self.page {
             Page::Bots => RailItem::Bots,
@@ -136,20 +128,19 @@ impl Workspace {
             Some(UsageAlert::Low) => "Usage · an account is past 75% of a limit".into(),
             None => "Usage".into(),
         };
-        let ws = cx.entity().downgrade();
-        let close = |item: RailItem| (active == item && self.settings_open).then(|| ws.clone());
-
         let usage_btn = div()
             .relative()
-            .child(rail_button(
-                "rail-usage",
-                rail_icon(RailItem::Usage),
-                usage_tip,
-                Box::new(OpenUsage),
-                active == RailItem::Usage,
-                close(RailItem::Usage),
-                theme,
-            ))
+            .child(
+                rail_button(
+                    "rail-usage",
+                    rail_icon(RailItem::Usage),
+                    usage_tip,
+                    Box::new(OpenUsage),
+                    active == RailItem::Usage,
+                    theme,
+                )
+                .disabled(remote),
+            )
             .children(dot_color.map(|color| {
                 div()
                     .debug_selector(|| "rail-usage-dot".into())
@@ -176,7 +167,6 @@ impl Workspace {
                 "Home".into(),
                 Box::new(OpenHome),
                 active == RailItem::Home,
-                None,
                 theme,
             ))
             .child(rail_button(
@@ -185,7 +175,6 @@ impl Workspace {
                 "Bots".into(),
                 Box::new(OpenBots),
                 active == RailItem::Bots,
-                None,
                 theme,
             ))
             .child(
@@ -195,7 +184,6 @@ impl Workspace {
                     "Pull requests".into(),
                     Box::new(OpenPullRequests),
                     active == RailItem::PullRequests,
-                    None,
                     theme,
                 )
                 .disabled(remote),
@@ -207,33 +195,23 @@ impl Workspace {
                     "Issues".into(),
                     Box::new(OpenIssues),
                     active == RailItem::Issues,
-                    None,
                     theme,
                 )
                 .disabled(remote),
             )
-            // Settings' own section nav names these two, so under Settings the rail's leave the tree (#188).
-            .child(ui::a11y_hidden(
-                "rail-scheduled-under-settings",
-                self.settings_open,
+            .child(
                 rail_button(
                     "rail-scheduled",
                     rail_icon(RailItem::Scheduled),
                     "Scheduled tasks".into(),
-                    Box::new(OpenSettingsSection {
-                        section: Section::Scheduled,
-                    }),
+                    Box::new(OpenScheduledTasks),
                     active == RailItem::Scheduled,
-                    close(RailItem::Scheduled),
                     theme,
-                ),
-            ))
+                )
+                .disabled(remote),
+            )
             .child(div().flex_1())
-            .child(ui::a11y_hidden(
-                "rail-usage-under-settings",
-                self.settings_open,
-                usage_btn,
-            ))
+            .child(usage_btn)
             .child(
                 rail_button(
                     "rail-settings",
@@ -241,7 +219,6 @@ impl Workspace {
                     "Settings".into(),
                     Box::new(OpenSettings),
                     active == RailItem::Settings,
-                    close(RailItem::Settings),
                     theme,
                 )
                 .tooltip_with_action("Settings", &OpenSettings, Some(CONTEXT)),

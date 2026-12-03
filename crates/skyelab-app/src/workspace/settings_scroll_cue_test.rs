@@ -12,7 +12,7 @@ fn a_clipped_settings_nav_and_body_show_a_scroll_cue(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (ws, cx) = open_workspace(&f, cx);
-    cx.simulate_resize(size(px(900.), px(720.)));
+    cx.simulate_resize(size(px(900.), px(675.)));
     cx.dispatch_action(OpenSettingsSection {
         section: Section::Accounts,
     });

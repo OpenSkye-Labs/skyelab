@@ -45,7 +45,7 @@ pub struct AppSettings {
     pub updates: crate::update::UpdateSettings,
     /// Settings → Appearance: theme, accent, density and text sizes.
     pub appearance: AppearanceSettings,
-    /// Settings → Scheduled tasks: missed runs and how many run at once.
+    /// Settings → General: missed runs and how many run at once.
     pub scheduled: ScheduledSettings,
     /// Settings → General: the terminal.
     pub terminal: TerminalSettings,

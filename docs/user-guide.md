@@ -72,8 +72,7 @@ row): see [user-guide-managing-threads.md](user-guide-managing-threads.md#settle
 
 A slim rail on the far left of the window switches what the window shows: **Home** (your threads; it reopens the
 sidebar and the last thread you had open), **Bots** (coming soon), **Pull requests**, **Issues** and **Scheduled
-tasks** at the top, and **Usage** and **Settings** at the bottom. Scheduled tasks, Usage and Settings open the Settings
-window; clicking the highlighted one again closes it. Usage shows a yellow dot when an account is at 75%
+tasks** at the top, and **Usage** and **Settings** at the bottom. Scheduled tasks, Usage and Settings each open a separate dialog. Click outside the dialog to close it, or use ⌘K to switch dialogs. Usage shows a yellow dot when an account is at 75%
 of a usage window and a red one at 90% or when it is limited; its tooltip says which. The sidebar's bottom row keeps **Refresh threads**, which reloads
 the thread list.
 
@@ -150,7 +149,7 @@ Motion is brief and mostly instant: the palette opens and closes at once, dialog
 you hide slides shut. With **Reduce motion** on in macOS (System Settings → Accessibility → Display), SkyeLab
 shows every change at once. It reads that setting when it starts.
 
-**Settings → Usage** compares every account: its 5-hour and weekly limits, and what its turns cost and used today,
+**Usage** in the left rail compares every account: its 5-hour and weekly limits, and what its turns cost and used today,
 in 7 and in 30 days, per account and per project, with a daily chart of the chosen range (Today charts the last 7 days). Each limit bar says how old its reading is.
 Readings come from the agents during turns, and also, while Usage or the thread details card is open, from asking
 each account's own agent CLI every 5 minutes (`claude` or `codex`, with that account's config folder only; Cursor

@@ -47,6 +47,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::new_window))
             .on_action(|_: &crate::updates::CheckForUpdates, _, cx| crate::updates::check(true, cx))
             .on_action(cx.listener(Self::open_usage))
+            .on_action(cx.listener(Self::close_utility_action))
+            .on_action(cx.listener(Self::escape_utility))
             .on_action(cx.listener(Self::open_scheduled_tasks))
             .on_action(cx.listener(Self::schedule_text))
             .on_action(cx.listener(Self::open_pull_requests))
@@ -106,16 +108,15 @@ impl Render for Workspace {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(
+            .child(crate::ui::a11y_hidden(
+                "behind-settings",
+                self.workspace_modal_open(),
                 crate::ui::h_flex()
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .child(self.render_rail(cx))
-                    // Under Settings (all but the rail): drawn, but out of the accessibility tree (#125).
-                    .child(crate::ui::a11y_hidden(
-                        "behind-settings",
-                        self.settings_open,
+                    .child(
                         div()
                             .flex_1()
                             .min_w_0()
@@ -126,13 +127,13 @@ impl Render for Workspace {
                             .children(self.sidebar_restore_edge(cx))
                             .children(self.details_card(window, cx))
                             .children(ring)
-                            // Windows: minimize, maximize and close over the top row's end (no separate title strip).
+                            // Windows: caption buttons sit over the top row.
                             .child(crate::ui::WindowControls),
-                    )),
-            )
+                    ),
+            ))
             .child(crate::ui::a11y_hidden(
                 "status-behind-settings",
-                self.settings_open,
+                self.workspace_modal_open(),
                 self.render_status(window, cx),
             ))
             .children(self.env_menu(window, cx))

@@ -37,9 +37,8 @@ fn every_open_path_shows_the_modal_and_keeps_the_page(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (ws, cx) = open_workspace(&f, cx);
-    let opens: [(Box<dyn gpui::Action>, Section); 4] = [
+    let opens: [(Box<dyn gpui::Action>, Section); 3] = [
         (Box::new(OpenSettings), Section::Accounts),
-        (Box::new(OpenUsage), Section::Usage),
         (Box::new(crate::remote::OpenRemote), Section::Sharing),
         (
             Box::new(OpenSettingsSection {

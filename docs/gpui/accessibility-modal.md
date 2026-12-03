@@ -41,7 +41,7 @@ Part of [accessibility.md](accessibility.md); the same rules apply.
 - **What a modal covers leaves the tree.** GPUI answers an AXPress on any node it built, so Send behind an open
   Settings still pressed (#125). Wrap covered content in `ui::a11y_hidden(id, covered, child)`: one hidden node
   whose subtree AccessKit drops (no node at all while not covered). The window root hides its content under a dialog,
-  the dialog layer every dialog but the top one, and the workspace everything beside the rail under Settings (and
+  the dialog layer every dialog but the top one, and the workspace and its rail under Settings (and
   Settings under a dialog). A deferred child (menu, dialog, Settings) is drawn under the window's root, never under
   the wrapper it was opened from, so each overlay that can be covered wraps itself. Tests read it as
   `ElementSnapshot::hidden()`.

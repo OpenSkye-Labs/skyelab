@@ -120,7 +120,7 @@ Each entry is dated; newest at the bottom.
   checked on 2.1.332, which answers without `initialize`), or `codex app-server` sent `initialize`, `initialized`
   and `account/rateLimits/read` (stdin stays open: on EOF Codex exits without answering; checked on 0.172.0). The
   CLI makes the HTTP call with its own login, so SkyeLab adds no HTTP client and no credential handling. Each call has
-  a 20 s deadline; the child is killed after it. Polling (`workspace/usage_poll.rs`) runs only while Settings → Usage
+  a 20 s deadline; the child is killed after it. Polling (`workspace/usage_poll.rs`) runs only while the Usage dialog
   or the details card is shown, on a local workspace: each account every 5 minutes, an hour when it has no limits to
   read (signed out, an API key, `rate_limits_available: false`, Codex's "authentication required"), and after a
   failure (a timeout, an error answer, or Claude's empty `rate_limits`, which is how its own read failing or being

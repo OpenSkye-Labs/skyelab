@@ -1,5 +1,5 @@
 //! Acceptance (#125): what an open modal covers is out of the accessibility tree, so no assistive tool can press it.
-//! Settings hides the workspace beside the rail (Send, the status bar); a dialog hides the window under it, Settings
+//! Settings hides the workspace including the rail and status bar; a dialog hides the window under it, Settings
 //! included; the modal itself stays reachable.
 
 use super::threads_test::{fixture, open_workspace, setup};
@@ -40,14 +40,20 @@ fn settings_and_dialogs_hide_what_they_cover(cx: &mut TestAppContext) {
     let with_settings = nodes(cx);
     assert!(hidden(&with_settings, "Toggle sidebar"), "BEHIND_SETTINGS: the workspace");
     assert!(hidden(&with_settings, "Terminal"), "BEHIND_SETTINGS: the status bar's Terminal");
-    assert!(!hidden(&with_settings, "Home"), "RAIL: beside Settings, not under it");
+    assert!(hidden(&with_settings, "Home"), "BEHIND_SETTINGS: the rail");
     assert!(!hidden(&with_settings, "Search settings"), "SETTINGS_REACHABLE");
+    let backdrop_hidden = |nodes: &[ElementSnapshot]| {
+        nodes.iter().find(|s| s.label() == Some("Dismiss dialog"))
+            .expect("the backdrop is drawn").hidden()
+    };
+    assert!(!backdrop_hidden(&with_settings));
 
     cx.update(|window, cx| {
         crate::ui::open_dialog(window, cx, |d, _, _| d.title("Probe").child("probe"))
     });
     let with_dialog = nodes(cx);
     assert!(hidden(&with_dialog, "Search settings"), "UNDER_DIALOG: Settings");
+    assert!(backdrop_hidden(&with_dialog), "UNDER_DIALOG: backdrop");
     assert!(hidden(&with_dialog, "Home"), "UNDER_DIALOG: the rail");
     assert!(!hidden(&with_dialog, "Close Probe"), "DIALOG_REACHABLE");
 

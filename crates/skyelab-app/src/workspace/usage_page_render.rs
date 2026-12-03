@@ -1,20 +1,22 @@
-//! Drawing the Usage page (T3's `UsagePage.tsx`): a total and one line per account on the left, the daily chart on
-//! the right, then the projects table. Values come precomputed in [`UsageView`]; render only reads.
+//! Usage dialog and account summary cards.
+
+mod chart;
+mod projects;
 
 use super::details_panel::{limit_text, usage_bar};
 use super::timeline_text::count;
 use super::usage_page::{Metric, UsagePage, UsageView};
 use crate::ui;
-use crate::ui::TestSupportExt as _;
+use crate::ui::{A11yScrollArea as _, Button, FocusTrapExt as _, SkyeIcon, TestSupportExt as _};
 use crate::ui::{ActiveTheme as _, Theme};
 use crate::ui::{h_flex, v_flex};
+use chart::chart;
 use gpui::{
-    AnyElement, Context, FontWeight, Hsla, IntoElement, Render, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, Context, Focusable as _, FontWeight, Hsla, IntoElement, Render, SharedString,
+    Window, div, prelude::*, px,
 };
+use projects::projects_table;
 use skyelab_store::usage::{Range, Spend};
-
-const CHART_H: f32 = 140.;
 
 pub(super) fn usd(v: f64) -> String {
     if v > 0.0 && v < 0.01 {
@@ -184,53 +186,6 @@ fn account_line(
         .into_any_element()
 }
 
-/// One stacked column per day of the chosen range (today on the right), each account in its own color.
-fn chart(view: &UsageView, colors: &[Hsla], theme: &Theme) -> AnyElement {
-    let peak = view.peak;
-    let bars =
-        view.days.iter().enumerate().map(|(d, values)| {
-            let total: f64 = values.iter().sum();
-            let h = if peak > 0.0 { total / peak } else { 0.0 } as f32;
-            v_flex()
-                .id(("usage-day", d))
-                .flex_1()
-                .h_full()
-                .justify_end()
-                .child(
-                    v_flex()
-                        .w_full()
-                        .h(gpui::relative(h))
-                        .min_h(if total > 0.0 { px(2.) } else { px(0.) })
-                        .rounded_t(px(2.))
-                        .overflow_hidden()
-                        .flex_col_reverse()
-                        .children(values.iter().zip(colors).filter(|(v, _)| **v > 0.0).map(
-                            |(v, c)| div().w_full().h(gpui::relative((v / total) as f32)).bg(*c),
-                        )),
-                )
-        });
-    v_flex()
-        .gap_1()
-        .child(
-            h_flex()
-                .h(px(CHART_H))
-                .gap(px(3.))
-                .items_end()
-                .border_b_1()
-                .border_color(theme.border)
-                .children(bars),
-        )
-        .child(
-            h_flex()
-                .justify_between()
-                .text_size(ui::MICRO)
-                .text_color(theme.muted_foreground)
-                .child(format!("{} days ago", view.days.len().saturating_sub(1)))
-                .child("Today"),
-        )
-        .into_any_element()
-}
-
 /// The first read's status: a spinner and the accounts it reads (each account's limits can take seconds).
 fn reading(accounts: &[gpui::SharedString], theme: &Theme) -> impl IntoElement {
     let text = if accounts.is_empty() {
@@ -259,7 +214,6 @@ impl Render for UsagePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("UsagePage");
         let (range, metric) = (self.range, self.metric);
-        // Wrapped under the heading, they start where its text does (`heading`'s 4 px inset).
         let toggles = h_flex()
             .pl_1()
             .gap_2()
@@ -287,21 +241,76 @@ impl Render for UsagePage {
             .map(|a| ui::account_color_in(cx, &a.usage.id))
             .collect();
         let now = ui::now_ms();
-        let header = h_flex()
-            .justify_between()
-            .gap_4()
-            .flex_wrap()
+        let account = self
+            .account
+            .as_ref()
+            .and_then(|_| self.view.accounts.first())
+            .map(|a| {
+                Button::new("usage-clear-account")
+                    .ghost()
+                    .small()
+                    .icon(SkyeIcon::Close)
+                    .label(a.usage.label.clone())
+                    .accessibility_label(format!("Clear {} account filter", a.usage.label))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_account(None, cx)))
+            });
+        let header = ui::header(theme)
             .child(
-                crate::settings::widgets::heading(
-                    "Usage",
-                    "What this machine's agents reported, per account. Limits refresh from each account's own CLI while shown.",
-                    cx,
-                )
-                // A definite width, so its line wraps and the toggles drop under it on a narrow dialog.
-                .flex_1()
-                .min_w(px(280.)),
+                div()
+                    .id("usage-title")
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("Usage"),
             )
-            .child(toggles);
+            .children(account)
+            .child(toggles)
+            .child(
+                Button::new("usage-refresh")
+                    .ghost()
+                    .small()
+                    .icon(SkyeIcon::RefreshCw)
+                    .tooltip("Refresh usage")
+                    .on_click(|_, window, cx| {
+                        super::dispatch(Box::new(super::OpenUsage), window, cx)
+                    }),
+            )
+            .child(
+                Button::new("close-utility")
+                    .ghost()
+                    .small()
+                    .icon(SkyeIcon::Close)
+                    .accessibility_label("Close Usage")
+                    .tooltip("Close (Esc)")
+                    .on_click(|_, window, cx| {
+                        crate::workspace::dispatch(
+                            Box::new(crate::workspace::CloseUtility),
+                            window,
+                            cx,
+                        )
+                    }),
+            );
+        let focus = self.focus_handle(cx);
+        let shell = v_flex()
+            .id("usage-page")
+            .key_context("WorkspaceUtility")
+            .role(gpui::accesskit::Role::Dialog)
+            .aria_label("Usage")
+            .size_full()
+            .bg(theme.background)
+            .child(header);
+        let scroll = div()
+            .id("usage-scroll")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .a11y_scroll_area();
+        let content = v_flex()
+            .max_w(px(1120.))
+            .w_full()
+            .mx_auto()
+            .px_6()
+            .py_6()
+            .gap_6();
         let Some(_) = &self.data else {
             let status = if self.loading {
                 reading(&self.reading, cx.theme()).into_any_element()
@@ -310,13 +319,44 @@ impl Render for UsagePage {
                     .hint("It reads again when you reopen Usage.")
                     .into_any_element()
             };
-            return v_flex()
-                .gap_8()
-                .child(header)
-                .child(status)
+            return shell
+                .child(scroll.child(content.child(status)))
+                .modal_trap("usage-trap", &focus)
                 .into_any_element();
         };
         let view = &self.view;
+        if view.accounts.is_empty() {
+            return shell
+                .child(
+                    scroll.child(
+                        content
+                            .child(
+                                ui::EmptyState::new("No accounts configured")
+                                    .hint("Add an account to compare usage and rate limits.")
+                                    .page(),
+                            )
+                            .child(
+                                Button::new("usage-manage-accounts")
+                                    .label("Manage accounts")
+                                    .on_click(|_, window, cx| {
+                                        super::dispatch(
+                                            Box::new(super::OpenSettingsSection {
+                                                section: crate::settings::Section::Accounts,
+                                            }),
+                                            window,
+                                            cx,
+                                        )
+                                    }),
+                            ),
+                    ),
+                )
+                .modal_trap("usage-trap", &focus)
+                .into_any_element();
+        }
+        let average = match metric {
+            Metric::Cost => usd(view.total.cost_usd / range.days() as f64),
+            Metric::Tokens => count(view.total.tokens() / range.days() as u64),
+        };
         let left = v_flex()
             .w(px(300.))
             .flex_shrink_0()
@@ -324,6 +364,15 @@ impl Render for UsagePage {
             .child(
                 v_flex()
                     .gap_1()
+                    .child(div().child(format!(
+                        "Total {} · {}",
+                        if metric == Metric::Cost {
+                            "cost"
+                        } else {
+                            "tokens"
+                        },
+                        range.label()
+                    )))
                     .child(
                         div()
                             .id("usage-total")
@@ -346,11 +395,21 @@ impl Render for UsagePage {
                             )),
                     ),
             )
-            .children(
-                view.accounts
-                    .iter()
-                    .zip(&colors)
-                    .map(|(a, c)| account_line(a, metric, now, theme, *c)),
+            .child(
+                div()
+                    .text_size(ui::META)
+                    .text_color(theme.muted_foreground)
+                    .child(format!("Daily average · {average}")),
+            )
+            .child(
+                div()
+                    .text_size(ui::META)
+                    .text_color(theme.muted_foreground)
+                    .child(format!(
+                        "{} input · {} output",
+                        count(view.total.input),
+                        count(view.total.output)
+                    )),
             );
         let right = v_flex()
             .flex_1()
@@ -367,6 +426,22 @@ impl Render for UsagePage {
                 ),
                 theme,
             ))
+            .child(
+                h_flex().gap_3().flex_wrap().children(
+                    view.accounts
+                        .iter()
+                        .zip(&colors)
+                        .filter(|(account, _)| account.share > 0.0)
+                        .map(|(account, color)| {
+                            h_flex()
+                                .gap_1p5()
+                                .text_size(ui::MICRO)
+                                .text_color(theme.muted_foreground)
+                                .child(ui::StatusDot::new(*color))
+                                .child(account.usage.label.clone())
+                        }),
+                ),
+            )
             .child(chart(view, &colors, theme));
         let projects = v_flex()
             .gap_3()
@@ -375,106 +450,52 @@ impl Render for UsagePage {
                 theme,
             ))
             .child(projects_table(view, metric, theme, cx));
-        v_flex()
-            .id("usage-page")
-            .gap_8()
-            .child(header)
+        let accounts =
+            v_flex()
+                .gap_3()
+                .child(section_title("Accounts & limits", theme))
+                .child(h_flex().gap_3().flex_wrap().children(
+                    view.accounts.iter().zip(&colors).map(|(a, c)| {
+                        ui::group(theme)
+                            .flex_1()
+                            .min_w(px(360.))
+                            .p_4()
+                            .child(account_line(a, metric, now, theme, *c))
+                            .children(self.account.is_none().then(|| {
+                                let id = a.usage.id.clone();
+                                Button::new(SharedString::from(format!("usage-filter-{id}")))
+                                    .ghost()
+                                    .xsmall()
+                                    .label("View account")
+                                    .accessibility_label(format!(
+                                        "View usage for {}",
+                                        a.usage.label
+                                    ))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.set_account(Some(id.clone()), cx);
+                                    }))
+                            }))
+                    }),
+                ));
+        shell
             .child(
-                h_flex()
-                    .gap_6()
-                    .items_start()
-                    .flex_wrap()
-                    .child(left)
-                    .child(right),
+                scroll.child(
+                    content
+                        .child(
+                            ui::group(theme).p_5().child(
+                                h_flex()
+                                    .gap_6()
+                                    .items_start()
+                                    .flex_wrap()
+                                    .child(left)
+                                    .child(right),
+                            ),
+                        )
+                        .child(accounts)
+                        .child(projects),
+                ),
             )
-            .child(projects)
+            .modal_trap("usage-trap", &focus)
             .into_any_element()
     }
-}
-
-fn projects_table(
-    view: &UsageView,
-    metric: Metric,
-    theme: &Theme,
-    cx: &Context<UsagePage>,
-) -> AnyElement {
-    let head = |t: &'static str| div().w(px(96.)).flex().justify_end().child(t);
-    let header = h_flex()
-        .py_2()
-        .px_2()
-        .border_b_1()
-        .border_color(theme.border)
-        .text_size(ui::META)
-        .text_color(theme.muted_foreground)
-        .child(div().flex_1().child("Project"))
-        .child(div().w(px(180.)).child("Account"))
-        .child(head(match metric {
-            Metric::Cost => "Cost",
-            Metric::Tokens => "Tokens",
-        }))
-        .child(head(match metric {
-            Metric::Cost => "Tokens",
-            Metric::Tokens => "Cost",
-        }))
-        .child(head("Turns"));
-    let rows: Vec<AnyElement> = view
-        .projects
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            let account = view
-                .accounts
-                .iter()
-                .find(|a| a.usage.id == p.account_id)
-                .map_or_else(|| p.account_id.clone(), |a| a.usage.label.clone());
-            let cell = |t: String| div().w(px(96.)).flex().justify_end().child(t);
-            let other = match metric {
-                Metric::Cost => count(p.spend.tokens()),
-                Metric::Tokens => usd(p.spend.cost_usd),
-            };
-            h_flex()
-                .id(("usage-project", i))
-                .py_2()
-                .px_2()
-                .border_b_1()
-                .border_color(theme.border.opacity(0.5))
-                .text_size(ui::BODY)
-                .text_color(theme.muted_foreground)
-                .hover(|el| el.bg(theme.muted))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(theme.foreground)
-                        .child(p.project.clone()),
-                )
-                .child(
-                    h_flex()
-                        .w(px(180.))
-                        .gap_2()
-                        .child(ui::StatusDot::new(ui::account_color_in(cx, &p.account_id)))
-                        .child(div().truncate().child(account)),
-                )
-                .child(cell(value(metric, &p.spend)).text_color(theme.foreground))
-                .child(cell(other))
-                .child(cell(p.spend.turns.to_string()))
-                .into_any_element()
-        })
-        .collect();
-    let body = if rows.is_empty() {
-        vec![
-            div()
-                .py_6()
-                .flex()
-                .justify_center()
-                .text_size(ui::BODY)
-                .text_color(theme.muted_foreground)
-                .child("No turns in this range")
-                .into_any_element(),
-        ]
-    } else {
-        rows
-    };
-    v_flex().child(header).children(body).into_any_element()
 }

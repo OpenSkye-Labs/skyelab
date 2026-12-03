@@ -2,8 +2,7 @@
 
 Part of the [user guide](user-guide.md).
 
-A scheduled task is a saved prompt that starts a new thread in a project on a schedule. Open **Settings → Scheduled
-tasks**, or pick **Schedule this prompt…** in the command palette while a composer has focus: that opens the editor
+A scheduled task is a saved prompt that starts a new thread in a project on a schedule. Open **Scheduled tasks** in the left rail, or pick **Schedule this prompt…** in the command palette while a composer has focus: that opens the editor
 with the composer's text and project.
 
 ## The editor

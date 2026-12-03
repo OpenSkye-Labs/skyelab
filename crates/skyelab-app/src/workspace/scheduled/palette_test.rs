@@ -1,9 +1,8 @@
-//! Acceptance 9: "Schedule this prompt…" is offered from a composer and opens Settings → Scheduled tasks with the
+//! Acceptance 9: "Schedule this prompt…" is offered from a composer and opens Scheduled tasks with the
 //! composer's text and project in a new task.
 
 use super::super::{NewThread, SelectProject};
 use super::test_util::{open, rig};
-use crate::settings::Section;
 use gpui::TestAppContext;
 
 #[gpui::test]
@@ -36,17 +35,13 @@ fn schedule_this_prompt_prefills_a_new_task(cx: &mut TestAppContext) {
 
     cx.dispatch_action(super::compose::SchedulePrompt);
     cx.run_until_parked();
-    let shown = ws.read_with(cx, |ws, cx| {
-        ws.settings_open
-            && ws.settings.as_ref().map(|s| s.read(cx).section) == Some(Section::Scheduled)
+    let shown = ws.read_with(cx, |ws, _| {
+        !ws.settings_open
+            && ws.utility() == Some(crate::workspace::settings_tab::Utility::Scheduled)
     });
-    assert!(shown, "Settings → Scheduled tasks is shown");
+    assert!(shown, "Scheduled tasks is shown");
     let page = ws
-        .read_with(cx, |ws, cx| {
-            ws.settings
-                .as_ref()
-                .and_then(|s| s.read(cx).scheduled.clone())
-        })
+        .read_with(cx, |ws, _| ws.scheduled.clone())
         .expect("the page");
     let (prompt, project) = page.read_with(cx, |p, cx| {
         let e = p.editor.as_ref().expect("the editor is open");

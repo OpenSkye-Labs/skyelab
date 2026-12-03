@@ -1,20 +1,20 @@
-//! Settings → Scheduled tasks, drawn in T3's shape: a header with "New task", the missed-runs setting, the editor
+//! Scheduled tasks, drawn in T3's shape: a header with "New task", the missed-runs setting, the editor
 //! card while open, then one row per task (title, prompt, schedule · next run, last run, its thread, the controls).
 
-use super::form::Kind;
-use super::page::{Editor, Pick, Row, ScheduledPage};
+mod editor;
+mod overview;
+
+use super::page::{Editor, Row, ScheduledPage};
 use crate::ui;
-use crate::ui::ActiveTheme as _;
-use crate::ui::PopupMenuItem;
 use crate::ui::SkyeIcon;
-use crate::ui::{Button, Checkbox, Switch, TextField};
+use crate::ui::{A11yScrollArea as _, ActiveTheme as _, FocusTrapExt as _};
+use crate::ui::{Button, Switch};
 use crate::ui::{Icon, h_flex, v_flex};
 use crate::workspace::OpenThread;
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
     Window, div, prelude::*,
 };
-use skyelab_agent::Mode;
 use skyelab_core::schedule::Schedule;
 
 /// "in 5m", "in 3h": a future time, the way the sidebar shows past ones.
@@ -54,19 +54,24 @@ impl ScheduledPage {
         });
         let link = row.thread.clone().map(|(thread, title)| {
             div()
-                .id(SharedString::from(format!("sched-thread-{id}")))
-                .role(gpui::accesskit::Role::Link)
-                .aria_label(format!("Open thread {title}"))
+                .id(SharedString::from(format!("sched-thread-wrap-{id}")))
                 .debug_selector(move || format!("sched-thread-{id}"))
-                .max_w(gpui::px(240.))
-                .truncate()
-                .underline()
-                .cursor_pointer()
-                .hover(|d| d.text_color(cx.theme().foreground))
-                .child(title)
-                .on_click(move |_, window, cx| {
-                    crate::workspace::dispatch(Box::new(OpenThread { id: thread }), window, cx)
-                })
+                .child(
+                    Button::new(SharedString::from(format!("sched-thread-{id}")))
+                        .ghost()
+                        .xsmall()
+                        .role(gpui::accesskit::Role::Link)
+                        .accessibility_label(format!("Open thread {title}"))
+                        .label(title)
+                        .max_w(gpui::px(240.))
+                        .on_click(move |_, window, cx| {
+                            crate::workspace::dispatch(
+                                Box::new(OpenThread { id: thread }),
+                                window,
+                                cx,
+                            )
+                        }),
+                )
         });
         let armed = self.deleting == Some(id);
         let page = cx.entity().downgrade();
@@ -86,7 +91,13 @@ impl ScheduledPage {
                     .ghost()
                     .xsmall()
                     .icon(SkyeIcon::Play)
-                    .tooltip("Run now")
+                    .tooltip(if row.running {
+                        "Already running"
+                    } else {
+                        "Run now"
+                    })
+                    .disabled(row.running)
+                    .accessibility_label(format!("Run {} now", t.title))
                     .on_click(cx.listener(move |this, _, _, cx| this.run_now(id, cx))),
             )
             .child(
@@ -120,14 +131,27 @@ impl ScheduledPage {
                         div()
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .truncate()
-                            .child(t.title.clone()),
+                            .child(
+                                Button::new(SharedString::from(format!("sched-select-{id}")))
+                                    .ghost()
+                                    .xsmall()
+                                    .label(t.title.clone())
+                                    .justify_start()
+                                    .px_0()
+                                    .accessibility_selected(self.selected == Some(id))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.selected = (this.selected != Some(id)).then_some(id);
+                                        this.deleting = None;
+                                        cx.notify();
+                                    })),
+                            ),
                     )
                     .child(
                         div()
                             .id(SharedString::from(format!("sched-prompt-{id}")))
                             .text_size(ui::META)
                             .text_color(muted)
-                            .line_clamp(2)
+                            .when(self.selected != Some(id), |el| el.line_clamp(2))
                             .text_ellipsis()
                             .child(t.prompt.clone()),
                     )
@@ -138,7 +162,11 @@ impl ScheduledPage {
                             .text_size(ui::META)
                             .text_color(muted)
                             .child(format!("{} · {schedule} · {when}", row.project))
-                            .children(status)
+                            .children(
+                                row.running
+                                    .then(|| ui::Pill::new("Running").color(theme.info)),
+                            )
+                            .children(status.filter(|_| !row.running))
                             .children(link),
                     )
                     .children(
@@ -149,190 +177,6 @@ impl ScheduledPage {
                     ),
             )
             .child(controls)
-            .into_any_element()
-    }
-
-    fn render_editor(&self, e: &Editor, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-        let (muted, danger) = (theme.muted_foreground, ui::ink(theme, theme.danger));
-        let d = &e.draft;
-        let field = |label: &str, control: AnyElement| {
-            v_flex()
-                .gap_1p5()
-                .child(
-                    div()
-                        .text_size(ui::META)
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .text_color(muted)
-                        .child(label.to_owned()),
-                )
-                .child(control)
-        };
-        let page = cx.entity().downgrade();
-        // `what` is the field it sits under: the button itself shows only the value.
-        let menu =
-            |id: &'static str, what: &str, label: String, items: Vec<(String, bool, Pick)>| {
-                let page = page.clone();
-                Button::new(id)
-                    .outline()
-                    .small()
-                    .accessibility_label(format!("{what}: {label}"))
-                    .label(label)
-                    .dropdown_caret(true)
-                    .dropdown_menu(move |mut menu, _, _| {
-                        for (label, on, pick) in items.clone() {
-                            let page = page.clone();
-                            menu = menu.item(PopupMenuItem::new(label).checked(on).on_click(
-                                move |_, window, cx| {
-                                    let _ = page.update(cx, |this, cx| this.pick(pick, window, cx));
-                                },
-                            ));
-                        }
-                        menu
-                    })
-            };
-        let project_name = d
-            .project
-            .and_then(|id| self.projects.iter().find(|p| p.id == id))
-            .map_or_else(|| "Pick a project".to_owned(), |p| p.name.clone());
-        let projects = self
-            .projects
-            .iter()
-            .map(|p| (p.name.clone(), d.project == Some(p.id), Pick::Project(p.id)))
-            .collect();
-        let kinds = Kind::ALL
-            .iter()
-            .map(|&k| (k.label().to_owned(), d.kind == k, Pick::Kind(k)))
-            .collect();
-        let modes = Mode::ALL
-            .iter()
-            .map(|&m| {
-                (
-                    ScheduledPage::mode_label(m).to_owned(),
-                    d.mode == m,
-                    Pick::Mode(m),
-                )
-            })
-            .collect();
-        let places = [(false, "Local checkout"), (true, "New worktree")]
-            .iter()
-            .map(|&(w, l)| (l.to_owned(), d.worktree == w, Pick::Worktree(w)))
-            .collect();
-        let where_label = if d.worktree {
-            "New worktree"
-        } else {
-            "Local checkout"
-        };
-        v_flex()
-            .id("sched-editor")
-            .gap_4()
-            .p_4()
-            .rounded(ui::RADIUS_LG)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
-            .child(ui::section_title(if d.id == 0 { "New task" } else { "Edit task" }, theme))
-            .child(
-                h_flex()
-                    .gap_3()
-                    .child(
-                        div().flex_1().child(field(
-                            "Name",
-                            TextField::new(&e.title)
-                                .small()
-                                .accessibility_label("Task name")
-                                .into_any_element(),
-                        )),
-                    )
-                    .child(field(
-                        "Project",
-                        menu("sched-project", "Project", project_name, projects).into_any_element(),
-                    )),
-            )
-            .child(field(
-                "Prompt",
-                TextField::new(&e.prompt)
-                    .accessibility_label("Task prompt")
-                    .into_any_element(),
-            ))
-            .child(
-                h_flex()
-                    .gap_3()
-                    .items_end()
-                    .child(field(
-                        "Schedule",
-                        menu("sched-kind", "Schedule", d.kind.label().to_owned(), kinds).into_any_element(),
-                    ))
-                    .child(
-                        div().w(gpui::px(160.)).child(field(
-                            if d.kind == Kind::Cron {
-                                "Expression"
-                            } else {
-                                "Value"
-                            },
-                            TextField::new(&e.value)
-                                .small()
-                                .accessibility_label(if d.kind == Kind::Cron {
-                                    "Cron expression"
-                                } else {
-                                    "Schedule value"
-                                })
-                                .into_any_element(),
-                        )),
-                    )
-                    .child(field(
-                        "Runs in",
-                        menu("sched-where", "Runs in", where_label.to_owned(), places).into_any_element(),
-                    ))
-                    .child(field(
-                        "Permissions",
-                        menu("sched-mode", "Permissions", ScheduledPage::mode_label(d.mode).to_owned(), modes)
-                            .into_any_element(),
-                    ))
-                    .child(
-                        div().w(gpui::px(160.)).child(field(
-                            "Model",
-                            TextField::new(&e.model)
-                                .small()
-                                .accessibility_label("Task model")
-                                .into_any_element(),
-                        )),
-                    ),
-            )
-            .when(d.mode == Mode::Bypass, |this| {
-                this.child(
-                    Checkbox::new("sched-bypass-confirm")
-                        .checked(d.bypass_confirmed)
-                        .label("Run this task with Full access: no permission checks, and nobody watching")
-                        .on_click(cx.listener(|this, on: &bool, _, cx| {
-                            let on = *on;
-                            this.update_draft(|d| d.bypass_confirmed = on, cx)
-                        })),
-                )
-            })
-            // Beside the buttons, not above them: showing it never moves Create task from under the pointer.
-            .child(
-                h_flex()
-                    .gap_2()
-                    .justify_end()
-                    .child(
-                        div()
-                            .id("sched-error")
-                            .flex_1()
-                            .min_w_0()
-                            .text_size(ui::META)
-                            .text_color(danger)
-                            .children(e.error.clone()),
-                    )
-                    .child(Button::new("sched-cancel").ghost().small().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel(cx))))
-                    .child(
-                        Button::new("sched-save")
-                            .primary()
-                            .small()
-                            .label(if d.id == 0 { "Create task" } else { "Save task" })
-                            .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
-                    ),
-            )
             .into_any_element()
     }
 }
@@ -347,31 +191,17 @@ fn capitalize(s: &str) -> String {
 impl Render for ScheduledPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = super::now_ms(cx);
-        let skip = super::settings(cx).skip_missed;
-        let theme = cx.theme();
-        let (muted, danger) = (theme.muted_foreground, ui::ink(theme, theme.danger));
-        let header = h_flex()
-            .gap_4()
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_1()
-                    .child(ui::section_title("Scheduled tasks", theme))
-                    .child(div().px_1().text_size(ui::BODY).text_color(muted).child(
-                        "A saved prompt that starts a new thread on a schedule, while SkyeLab is running. Each run uses \
-                         the account its folder is bound to.",
-                    )),
-            )
-            .child(
-                Button::new("sched-new")
-                    .primary()
-                    .small()
-                    .icon(Icon::new(SkyeIcon::Plus))
-                    .label("New task")
-                    .on_click(cx.listener(|this, _, window, cx| this.new_task(None, None, window, cx))),
-            );
-        let missed = ui::group(theme).child(
+        let theme = cx.theme().clone();
+        let (muted, danger) = (theme.muted_foreground, ui::ink(&theme, theme.danger));
+        let prefs = ui::Popover::new("sched-prefs")
+            .trigger(|open| Button::new("sched-prefs-button").ghost().small()
+                .icon(SkyeIcon::Settings).tooltip("Scheduler settings")
+                .accessibility_expanded(open))
+            .content(|_, cx| {
+                let skip = super::settings(cx).skip_missed;
+                let theme = cx.theme();
+                let muted = theme.muted_foreground;
+                ui::group(theme).child(
             ui::group_row(true, theme)
                 .child(
                     v_flex()
@@ -391,42 +221,174 @@ impl Render for ScheduledPage {
                             super::save_settings(s, cx).detach();
                         }),
                 ),
-        );
+        )
+            });
+        let filter = (!self.rows.is_empty()).then(|| {
+            crate::workspace::usage_page_render::segments(
+                "sched-filter",
+                "Filter scheduled tasks",
+                &[
+                    (None, "All"),
+                    (Some(true), "Active"),
+                    (Some(false), "Paused"),
+                ],
+                self.filter,
+                |this: &mut Self, filter, cx| {
+                    this.filter = filter;
+                    this.deleting = None;
+                    cx.notify();
+                },
+                cx,
+            )
+        });
+        let header = ui::header(&theme)
+            .child(
+                div()
+                    .id("scheduled-title")
+                    .flex_1()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .child(if let Some(editor) = &self.editor {
+                        if editor.draft.id == 0 {
+                            "New scheduled task"
+                        } else {
+                            "Edit scheduled task"
+                        }
+                    } else {
+                        "Scheduled tasks"
+                    }),
+            )
+            .children(self.editor.is_none().then_some(filter).flatten())
+            .children(self.editor.is_none().then_some(prefs))
+            .children(self.editor.is_none().then(|| {
+                Button::new("sched-new")
+                    .primary()
+                    .small()
+                    .icon(Icon::new(SkyeIcon::Plus))
+                    .label("New task")
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.new_task(None, None, window, cx)),
+                    )
+            }))
+            .child(
+                Button::new("close-utility")
+                    .ghost()
+                    .small()
+                    .icon(SkyeIcon::Close)
+                    .accessibility_label("Close Scheduled tasks")
+                    .tooltip("Close (Esc)")
+                    .on_click(|_, window, cx| {
+                        crate::workspace::dispatch(
+                            Box::new(crate::workspace::CloseUtility),
+                            window,
+                            cx,
+                        )
+                    }),
+            );
         let editor = self.editor.as_ref().map(|e| self.render_editor(e, cx));
+        let footer = self.editor.as_ref().map(|e| self.editor_footer(e, cx));
         let rows: Vec<AnyElement> = self
             .rows
             .iter()
+            .filter(|r| self.filter.is_none_or(|enabled| r.task.enabled == enabled))
             .enumerate()
             .map(|(i, r)| self.render_row(i == 0, r, now, cx))
             .collect();
-        // The open New task form is the empty state's answer: the card would only repeat "No scheduled tasks" under it.
         let list = if rows.is_empty() && self.editor.is_some() {
             div().into_any_element()
         } else if rows.is_empty() {
             div()
                 .debug_selector(|| "sched-empty".into())
                 .child(
-                    ui::group(cx.theme())
-                        .p_6()
-                        .child(ui::EmptyState::new("No scheduled tasks").hint(empty_hint())),
+                    ui::group(cx.theme()).p_6().child(
+                        ui::EmptyState::new(if self.rows.is_empty() {
+                            "No scheduled tasks"
+                        } else {
+                            "No tasks match this filter"
+                        })
+                        .hint(if self.rows.is_empty() {
+                            empty_hint()
+                        } else {
+                            "Choose All to show every task.".into()
+                        }),
+                    ),
                 )
                 .into_any_element()
         } else {
             ui::group(cx.theme()).children(rows).into_any_element()
         };
+        let count = self.rows.len();
+        let active = self.rows.iter().filter(|r| r.task.enabled).count();
+        let next = self
+            .rows
+            .iter()
+            .filter(|r| r.task.enabled)
+            .filter_map(|r| Some((r.task.next_run_at?, r.task.title.as_str())))
+            .min_by_key(|(at, _)| *at)
+            .map_or_else(
+                || "No upcoming runs".to_owned(),
+                |(at, title)| format!("Next: {title} · {}", until(now, at)),
+            );
+        let pulse = (count > 0).then(|| {
+            ui::group(&theme).px_4().py_3().child(
+                h_flex()
+                    .gap_5()
+                    .text_size(ui::META)
+                    .text_color(muted)
+                    .child(format!("{count} tasks"))
+                    .child(format!("{active} active"))
+                    .child(format!("{} paused", count - active))
+                    .child(format!(
+                        "{} running",
+                        self.rows.iter().filter(|r| r.running).count()
+                    ))
+                    .child(div().truncate().child(next)),
+            )
+        });
+        let context = self.overview(&theme, now);
+        let list = h_flex()
+            .gap_4()
+            .items_start()
+            .flex_wrap()
+            .child(div().flex_1().min_w(gpui::px(475.)).child(list))
+            .children(context.map(|card| div().w(gpui::px(280.)).flex_shrink_0().child(card)));
         v_flex()
             .id("scheduled-page")
-            .track_focus(&self.focus_handle(cx))
-            .gap_6()
+            .key_context("WorkspaceUtility")
+            .role(gpui::accesskit::Role::Dialog)
+            .aria_label("Scheduled tasks")
+            .size_full()
+            .bg(theme.background)
             .child(header)
-            .children(
-                self.error
-                    .clone()
-                    .map(|e| div().text_size(ui::META).text_color(danger).child(e)),
+            .child(
+                div()
+                    .id("scheduled-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .a11y_scroll_area()
+                    .child(
+                        v_flex()
+                            .w_full()
+                            .max_w(gpui::px(if self.editor.is_some() { 688. } else { 1120. }))
+                            .mx_auto()
+                            .px_6()
+                            .py_6()
+                            .gap_5()
+                            .children(editor)
+                            .children(self.editor.is_none().then_some(pulse).flatten())
+                            .children(self.error.clone().map(|e| {
+                                div()
+                                    .id("scheduled-error")
+                                    .role(gpui::accesskit::Role::Alert)
+                                    .text_size(ui::META)
+                                    .text_color(danger)
+                                    .child(e)
+                            }))
+                            .children(self.editor.is_none().then_some(list)),
+                    ),
             )
-            .child(missed)
-            .children(editor)
-            .child(list)
+            .children(footer)
+            .modal_trap("scheduled-trap", &self.focus_handle(cx))
     }
 }
 
