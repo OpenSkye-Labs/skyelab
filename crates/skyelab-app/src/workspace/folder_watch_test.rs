@@ -8,6 +8,7 @@ use gpui::{AppContext as _, Task, TestAppContext};
 use super::folder_watch::{self, FolderWatches};
 use super::thread::ThreadViewEvent;
 use super::worktree_thread_test::{fixture, open_thread, wait_until};
+use crate::test_wait::settle;
 
 #[gpui::test]
 fn an_edit_on_disk_reaches_footer_details_and_changes(cx: &mut TestAppContext) {
@@ -15,7 +16,7 @@ fn an_edit_on_disk_reaches_footer_details_and_changes(cx: &mut TestAppContext) {
     let f = fixture();
     let (ws, thread, cx) = open_thread(&f, cx);
     thread.update(cx, |_, cx| cx.emit(ThreadViewEvent::OpenChanges));
-    cx.run_until_parked();
+    settle(cx, "the Changes tab opened");
     let changes = ws
         .read_with(&*cx, |ws, _| {
             ws.changes_views.last().and_then(|c| c.upgrade())
@@ -100,11 +101,11 @@ fn one_watch_per_folder_ended_with_its_last_view(cx: &mut TestAppContext) {
     assert_eq!(cx.read(FolderWatches::live), 2);
     drop(one);
     cx.update(|_| {});
-    cx.run_until_parked();
+    settle(cx, "the dropped view released");
     assert_eq!(cx.read(FolderWatches::live), 2, "a view still shows it");
     drop((two, other));
     cx.update(|_| {}); // releases the dropped entities
-    cx.run_until_parked();
+    settle(cx, "the dropped views released");
     assert_eq!(cx.read(FolderWatches::live), 0, "no view, no watch");
 }
 

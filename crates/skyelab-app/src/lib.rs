@@ -19,6 +19,8 @@ mod settings;
 mod startup;
 #[cfg(test)]
 mod test_wait;
+#[cfg(test)]
+mod test_wait_watch_test;
 mod ui;
 mod updates;
 #[cfg(test)]

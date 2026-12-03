@@ -129,15 +129,14 @@ pub(super) fn open_thread_on<'a>(
         let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
         (made.expect("the window was built"), cx)
     } else {
-        cx.add_window_view(build)
+        crate::test_wait::window_view(cx, build)
     };
     let dir = f.project.clone();
     ws.update(cx, |ws, cx| ws.add_project(dir, cx));
     wait_until(cx, "project stored", |cx| {
         ws.read_with(cx, |ws, _| ws.project.is_some())
     });
-    cx.dispatch_action(NewThread);
-    cx.run_until_parked();
+    crate::test_wait::act(cx, NewThread);
     let thread = ws
         .read_with(cx, |ws, _| ws.open_threads.last().cloned())
         .expect("thread tab");
