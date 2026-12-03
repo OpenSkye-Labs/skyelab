@@ -22,7 +22,7 @@ pub(super) struct RemoteHook {
     _observe: Subscription,
 }
 
-pub(super) use super::remote_reply::{answer_within, decision_of, not_open, refused};
+pub(super) use super::remote_reply::{answer_within, decision_of, no_agent_running, refused};
 use skyelab_protocol::{ErrorCode, RpcError};
 
 impl Workspace {
@@ -188,8 +188,8 @@ impl Workspace {
                 thread_id,
                 text,
                 reply,
-                ..
-            } => self.remote_send(thread_id, &text, reply, window, cx),
+                gate,
+            } => self.remote_send(thread_id, &text, (reply, gate), window, cx),
             RemoteCall::Interrupt {
                 thread_id, reply, ..
             } => self.remote_interrupt(thread_id, reply, cx),
@@ -222,19 +222,35 @@ impl Workspace {
     }
 
     /// Answers once the follow-up reached the agent (its store write and the session's input queue), or with why it
-    /// didn't. A stopped thread resumes, and is answered once its agent runs.
-    fn remote_send(
+    /// didn't. A stopped thread resumes, and is answered once its agent runs. One that can't take it yet queues.
+    pub(super) fn remote_send(
         &mut self,
         thread_id: i64,
+        text: &str,
+        call: super::remote_owned::SendCall,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.live_view(thread_id, cx);
+        let Some(view) = view.filter(|_| !self.must_queue(thread_id, cx)) else {
+            return self.queue_send(thread_id, text.to_owned(), call, cx);
+        };
+        if !self.open_threads.contains(&view) {
+            self.track_thread(&view, window, cx);
+        }
+        self.remote_send_now(&view, text, call.0, window, cx);
+    }
+
+    /// Sends a follow-up to a view that can take it now.
+    pub(super) fn remote_send_now(
+        &mut self,
+        view: &Entity<ThreadView>,
         text: &str,
         reply: Reply<()>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.open_view(thread_id, cx) else {
-            let _ = reply.send(Err(not_open(thread_id)));
-            return;
-        };
+        let view = view.clone();
         let (sent, delivered) = flume::bounded(1);
         let (taken, unused) = view.update(cx, |v, cx| {
             v.on_sent = Some(sent);
@@ -274,15 +290,11 @@ impl Workspace {
         reply: Reply<()>,
         cx: &mut Context<Self>,
     ) {
-        let session = match self.open_view(thread_id, cx) {
-            Some(view) => view.read(cx).session.clone(),
-            None => {
-                let _ = reply.send(Err(not_open(thread_id)));
-                return;
-            }
-        };
-        let (Some(session), Some(view)) = (session, self.open_view(thread_id, cx)) else {
-            let _ = reply.send(Err(refused("the agent isn't running")));
+        let running = self.live_view(thread_id, cx);
+        let Some((view, session)) =
+            running.and_then(|v| Some((v.clone(), v.read(cx).session.clone()?)))
+        else {
+            let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };
         let work = cx.background_spawn(async move { super::lock(&session)?.interrupt() });

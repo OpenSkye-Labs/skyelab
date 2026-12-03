@@ -3,7 +3,7 @@
 //! AskUserQuestion. Each is replied to once the agent took it, or with why it didn't.
 
 use super::Workspace;
-use super::remote::{decision_of, not_open, refused};
+use super::remote::{decision_of, no_agent_running, refused};
 use crate::remote::Reply;
 use gpui::Context;
 use skyelab_protocol::PermissionAnswer;
@@ -18,8 +18,12 @@ impl Workspace {
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.open_view(thread_id, cx) else {
-            let _ = reply.send(Err(not_open(thread_id)));
+        // A plan written for review settles without its agent; anything else needs one running.
+        let Some(view) = self.live_view(thread_id, cx).filter(|v| {
+            let v = v.read(cx);
+            v.session.is_some() || v.review_plan(request_id).is_some()
+        }) else {
+            let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };
         let late = reply.clone();
@@ -49,8 +53,9 @@ impl Workspace {
         reply: Reply<()>,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.open_view(thread_id, cx) else {
-            let _ = reply.send(Err(not_open(thread_id)));
+        let running = self.live_view(thread_id, cx);
+        let Some(view) = running.filter(|v| v.read(cx).session.is_some()) else {
+            let _ = reply.send(Err(no_agent_running(thread_id)));
             return;
         };
         let late = reply.clone();

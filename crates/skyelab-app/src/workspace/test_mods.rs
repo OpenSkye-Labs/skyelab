@@ -289,6 +289,12 @@ mod prompt_handoff_test;
 mod publish_test;
 #[cfg(all(test, unix))]
 mod analytics_git_test;
+#[cfg(all(test, unix))]
+mod remote_owned_test;
+#[cfg(all(test, unix))]
+mod remote_owned_gate_test;
+#[cfg(all(test, unix))]
+mod remote_owned_queue_test;
 #[cfg(test)]
 mod remote_resume_reply_test;
 #[cfg(test)]
