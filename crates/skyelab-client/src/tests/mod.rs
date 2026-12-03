@@ -19,6 +19,8 @@ mod rpc;
 mod shell;
 mod shelve;
 mod tls;
+#[cfg(debug_assertions)]
+mod verify_rig;
 mod watch_handles;
 
 use std::sync::Arc;
