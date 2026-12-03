@@ -79,6 +79,7 @@ fn usage_names_what_it_reads_beside_a_spinner(cx: &mut TestAppContext) {
     page.update(cx, |p: &mut UsagePage, cx| {
         p.data = None;
         p.reading = vec!["Acme Team".into()];
+        p.loading = true;
         cx.notify();
     });
     cx.run_until_parked();

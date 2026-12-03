@@ -2,3 +2,5 @@
 
 #[cfg(all(test, unix))] // the rig's fake agent is a shell script
 mod nav_round19_test;
+#[cfg(all(test, unix))] // the rig's fake agent is a shell script
+mod nav_round19_review_test;

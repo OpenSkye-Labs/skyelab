@@ -303,10 +303,17 @@ impl Render for UsagePage {
             )
             .child(toggles);
         let Some(_) = &self.data else {
+            let status = if self.loading {
+                reading(&self.reading, cx.theme()).into_any_element()
+            } else {
+                ui::EmptyState::new("Usage couldn't be read")
+                    .hint("It reads again when you reopen Usage.")
+                    .into_any_element()
+            };
             return v_flex()
                 .gap_8()
                 .child(header)
-                .child(reading(&self.reading, cx.theme()))
+                .child(status)
                 .into_any_element();
         };
         let view = &self.view;

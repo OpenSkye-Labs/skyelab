@@ -53,7 +53,8 @@ impl Workspace {
     pub(super) fn usage_shown(&self, cx: &gpui::App) -> bool {
         // A remote's accounts live on its machine; only this machine's CLIs are asked.
         !self.is_remote()
-            && (self.details_open
+            // The card isn't drawn on a page with no thread (#262).
+            && ((self.details_open && !self.page.is_full())
                 || (self.settings_open
                     && self
                         .settings

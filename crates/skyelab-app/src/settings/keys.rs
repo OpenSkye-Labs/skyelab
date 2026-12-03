@@ -59,6 +59,8 @@ pub(super) fn rows(cx: &App) -> Vec<KeyRow> {
                 }
                 haystack.push(' ');
                 haystack.push_str(&b.context);
+                haystack.push(' ');
+                haystack.push_str(&context_words(&b.context)); // the words the row shows ("voice input")
             }
             Some(KeyRow {
                 name: label.into(),
@@ -200,7 +202,7 @@ impl Settings {
                     v_flex()
                         .items_end()
                         .gap_1()
-                        .children(row.binds.iter().map(|b| {
+                        .children(row.binds.iter().enumerate().map(|(i, b)| {
                             h_flex()
                                 .gap_1()
                                 .when(b.custom, |el| {
@@ -216,13 +218,13 @@ impl Settings {
                                 })
                                 // Where the key works, as words: a raw context name read like another key. The
                                 // raw one (what keybindings.toml takes) shows on hover.
-                                .when(b.context.as_ref() != "Workspace", |el| {
+                                // No context (a global key such as ⌘Q) works everywhere, as Workspace does.
+                                .when(!matches!(b.context.as_ref(), "" | "Workspace"), |el| {
+                                    let key = format!("key-context:{}:{i}", row.id);
                                     el.child(
                                         div()
-                                            .id(SharedString::from(format!(
-                                                "key-context:{}:{}",
-                                                row.id, b.context
-                                            )))
+                                            .id(SharedString::from(key.clone()))
+                                            .debug_selector(move || key)
                                             .text_size(ui::META)
                                             .text_color(muted)
                                             .tooltip(ui::Tooltip::text(format!(

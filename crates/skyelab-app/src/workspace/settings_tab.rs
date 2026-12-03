@@ -214,16 +214,16 @@ impl Workspace {
         }
     }
 
-    /// Settings → Usage has neither its data nor a read under way.
+    /// Settings shows Usage, which has neither its data nor a read under way.
     fn usage_unread(&self, cx: &App) -> bool {
-        let page = self
-            .settings
-            .as_ref()
-            .and_then(|s| s.read(cx).usage.clone());
-        page.is_some_and(|p| {
-            let p = p.read(cx);
-            p.data.is_none() && p.reading.is_empty()
-        })
+        let Some(s) = self.settings.as_ref().map(|s| s.read(cx)) else {
+            return false;
+        };
+        s.section == crate::settings::Section::Usage
+            && s.usage.as_ref().is_some_and(|p| {
+                let p = p.read(cx);
+                p.data.is_none() && !p.loading
+            })
     }
 
     /// The Settings view, created on first use with the accounts as they are on disk now.
@@ -275,7 +275,7 @@ impl Workspace {
             this.refresh_logins(cx); // an account added or its folder changed; cached answers aren't asked again
             this.poll_usage(cx); // Usage picked in the nav
             // ...which also reads what the store has now, not only after the first limits poll answers (#262).
-            if this.usage_shown(cx) && this.usage_unread(cx) {
+            if this.settings_open && this.usage_unread(cx) {
                 this.reload_usage(cx);
             }
             cx.notify();
