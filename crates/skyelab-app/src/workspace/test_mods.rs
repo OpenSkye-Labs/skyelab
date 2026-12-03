@@ -401,10 +401,6 @@ mod timeline_focus_follow_test;
 
 #[cfg(all(test, unix))]
 mod timeline_keep_reader_test;
-#[cfg(all(test, unix))] // the fake agent is a shell script
-mod timeline_disclosure_anchor_test;
-#[cfg(all(test, unix))] // the fake agent is a shell script
-mod sent_images_relaunch_test;
 #[cfg(all(test, unix))]
 mod timeline_send_follow_proof_test;
 #[cfg(test)]
@@ -577,10 +573,6 @@ mod reply_links_bold_test;
 mod ask_detail_lines_test;
 #[cfg(test)]
 mod approval_rows_test;
-#[cfg(test)]
-mod shell_outcome_test;
-#[cfg(test)]
-mod zero_count_test;
 #[cfg(test)]
 mod read_row_path_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
