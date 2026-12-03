@@ -22,6 +22,9 @@ pub(super) const TAB_PAD_X: Pixels = px(12.);
 /// How much of a title a tab keeps when the strip is short of room (a word like "Changes" whole, or "Side c…t 2";
 /// #104, #188): past that the strip scrolls (#179). A title narrower than this keeps its whole width.
 pub(super) const TAB_TITLE_FLOOR: Pixels = px(80.);
+/// The floating sheet's own close button; the backdrop is "Close tools panel", so a second button doesn't repeat it.
+const SHEET_CLOSE_LABEL: &str = "Close panel";
+
 /// The toolbar's ghost button at the old kit's extra-small size (1.25 rem, a 0.75 rem icon, the theme's radius),
 /// so the tab bar keeps its look: smaller than our smallest `Size`.
 fn tool_button(id: &'static str, icon: SkyeIcon, cx: &App) -> Button {
@@ -86,6 +89,15 @@ impl Tabs {
             (false, true) => Some(("zoom-in", SkyeIcon::Expand)),
             (false, false) => None,
         };
+        // Floating, the sheet covers the page header's toggle: it needs a close of its own, as T3's sheet (#251).
+        let close = sheet_close.as_ref().map(|(_, group)| {
+            let group = group.clone();
+            tool_button("sheet-close", SkyeIcon::X, cx)
+                .tooltip(SHEET_CLOSE_LABEL)
+                .accessibility_label(SHEET_CLOSE_LABEL)
+                .debug_selector(|| "dock-sheet-close".into())
+                .on_click(move |_, window, cx| group.close_sheet(window, cx))
+        });
         h_flex()
             .gap_1()
             .occlude()
@@ -141,6 +153,7 @@ impl Tabs {
                         }
                     }),
             )
+            .children(close)
     }
 
     /// A group of one panel: its title, the panel's suffix and the toolbar.
