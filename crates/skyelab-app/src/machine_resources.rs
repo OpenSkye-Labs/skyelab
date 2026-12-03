@@ -6,6 +6,7 @@ use crate::workspace::details_panel::AccountUsage;
 use crate::workspace::login_status::{Bins, LoginStatus, Status};
 use gpui::{App, AppContext as _};
 use skyelab_agent::ModelInfo;
+use skyelab_core::published_id::{is_private, published_id};
 use skyelab_core::{Account, Provider};
 use skyelab_protocol::{AccountInfo, MachineResources, ModelOption, ProviderInfo, UsageLimit};
 use std::path::PathBuf;
@@ -23,6 +24,8 @@ pub(crate) struct Inputs<'a> {
     pub versions: &'a [Option<String>],
     pub codex_models: &'a [ModelInfo],
     pub now_ms: i64,
+    /// Keys the opaque id an email-shaped account id goes out as (`skyelab_core::published_id`).
+    pub secret: &'a str,
 }
 
 pub(crate) fn kind(p: Provider) -> String {
@@ -84,11 +87,12 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                 })
                 .and_then(|u| u.limited);
             AccountInfo {
-                id: a.id.clone(),
-                // A label that looks like an email (an address used as the account's name) stays here.
-                label: match a.label.contains('@') {
-                    true => a.id.clone(),
-                    false => a.label.clone(),
+                // Nothing that looks like an email leaves: the id goes out keyed, the label as the id or a neutral name.
+                id: published_id(&a.id, i.secret),
+                label: match (a.label.contains('@'), is_private(&a.id)) {
+                    (false, _) => a.label.clone(),
+                    (true, false) => a.id.clone(),
+                    (true, true) => format!("{} account", a.provider.label()),
                 },
                 provider: kind(a.provider),
                 signed_in: (i.signed_in)(a),
@@ -172,10 +176,14 @@ pub fn install(
     let login = LoginStatus::shared(cx);
     cx.spawn(async move |cx| {
         let all = [&bins.claude, &bins.codex, &bins.cursor, &bins.antigravity].map(|b| b.clone());
-        let versions = cx
-            .background_spawn(
-                async move { all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec() },
-            )
+        let (versions, secret) = cx
+            .background_spawn(async move {
+                let data = skyelab_core::outside_clients::data_dir();
+                (
+                    all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec(),
+                    skyelab_core::published_id::secret_or_random(data.as_deref()),
+                )
+            })
             .await;
         let mut first = true;
         loop {
@@ -229,6 +237,7 @@ pub fn install(
                         versions: &versions,
                         codex_models: &codex,
                         now_ms: crate::ui::now_ms(),
+                        secret: &secret,
                     })
                 });
                 resources.set(built);

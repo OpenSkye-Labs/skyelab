@@ -45,6 +45,7 @@ fn the_set_names_accounts_sign_in_and_limits_but_no_paths_or_emails() {
         versions: &[Some("2.1.0 (Claude Code)".into()), None, None, None],
         codex_models: &[],
         now_ms: 1000,
+        secret: "",
     });
 
     let work = &r.accounts[0];
@@ -207,8 +208,34 @@ fn a_label_with_an_email_goes_out_as_the_account_id() {
         versions: &[],
         codex_models: &[],
         now_ms: 0,
+        secret: "",
     });
     assert_eq!(r.accounts[0].label, "work");
     let wire = serde_json::to_string(&r).expect("serializes");
     assert!(!wire.contains('@'), "{wire}");
+}
+
+/// Security first: an account whose id is an email goes out with an opaque keyed id and a neutral name, so nothing in
+/// the set carries an address.
+#[test]
+fn an_email_id_goes_out_opaque() {
+    let mut a = account("someone@example.com", Provider::Codex);
+    a.label = "someone@example.com".into();
+    let r = build(&Inputs {
+        accounts: &[a],
+        signed_in: &|_| None,
+        usage: &[],
+        versions: &[],
+        codex_models: &[],
+        now_ms: 0,
+        secret: "test-secret-test-secret-test-sec",
+    });
+    let wire = serde_json::to_string(&r).expect("serializes");
+    assert!(!wire.contains('@'), "{wire}");
+    assert!(
+        r.accounts[0].id.starts_with("acct-"),
+        "{:?}",
+        r.accounts[0].id
+    );
+    assert_eq!(r.accounts[0].label, "Codex account");
 }
