@@ -47,6 +47,13 @@ pub(super) struct Painted {
     pub gutter: super::code_gutter::Gutter,
 }
 
+impl Painted {
+    #[cfg(test)]
+    pub fn flash_band(&self) -> Option<(Bounds<Pixels>, Hsla)> {
+        self.flash
+    }
+}
+
 /// Columns of leading whitespace, a tab to the next multiple of the tab size.
 fn indent_count(line: &str) -> usize {
     let mut n = 0;
@@ -239,7 +246,14 @@ pub(super) fn layout_painted(
             point(lines.bounds.left(), top(first)),
             point(bounds.right(), top(first + rows)),
         );
-        painted.flash = Some((band, theme.selection.opacity(0.45)));
+        // The selection's hue at a set strength: the theme's selection is faint (0.2), and a flash must catch the eye.
+        painted.flash = Some((
+            band,
+            Hsla {
+                a: 0.35,
+                ..theme.selection
+            },
+        ));
     }
     let first = lines.row(lines.first).range.start;
     let last = lines.row(lines.last_built()).range.end;

@@ -317,6 +317,10 @@ impl Element for CodeElement {
                     .collect();
             }
             painted.fills = fills.into_iter().flatten().collect();
+            #[cfg(test)]
+            {
+                code.flash_band = painted.flash_band();
+            }
             if let Some(caret) = lines.caret {
                 // Extra carets off the built rows are not drawn (theirs skips those far outside the view).
                 painted.extra_carets = (input.buffer.extras().iter())

@@ -3,7 +3,7 @@
 //! highlights it briefly, the highlight ending on the executor clock.
 
 use super::code_editor_harness::{Engine, Spec, box_bounds, bounds_of, code_lines, open, ours};
-use gpui::TestAppContext;
+use gpui::{TestAppContext, px};
 use std::time::Duration;
 
 #[gpui::test]
@@ -24,6 +24,10 @@ fn a_jump_lands_the_line_a_third_down_and_flashes_it(cx: &mut TestAppContext) {
         row.top()
     );
     assert_eq!(input.read_with(vcx, |i, _| i.flashed_line()), Some(line), "the line is highlighted");
+    let (band, color) = input.read_with(vcx, |i, _| i.flash_band()).expect("NOT_PAINTED: no band drawn");
+    // At the theme's own selection strength (0.2, then 0.45 of it) the live check saw no band at all.
+    assert!(color.a >= 0.3, "FAINT: a band you can see: {color:?}");
+    assert!((band.top() - row.top()).abs() < px(1.), "the band is on the line: {band:?} vs {row:?}");
 
     vcx.executor().advance_clock(Duration::from_secs(3));
     vcx.run_until_parked();

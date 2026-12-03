@@ -48,6 +48,9 @@ pub(super) struct Code {
     /// Each selection's painted fill box in the last frame.
     #[cfg(test)]
     pub fills: Vec<gpui::Bounds<gpui::Pixels>>,
+    /// The flashed line's band and color in the last frame.
+    #[cfg(test)]
+    pub flash_band: Option<(gpui::Bounds<gpui::Pixels>, gpui::Hsla)>,
 }
 
 /// The find matches: ASCII case folded, as the old kit's matcher.
@@ -191,6 +194,12 @@ impl TextInput {
             (code.jump, code.flash) = (Some(at), Some((line, clear)));
         }
         cx.notify();
+    }
+
+    /// The flashed line's band and color as the last frame drew it.
+    #[cfg(test)]
+    pub(super) fn flash_band(&self) -> Option<(gpui::Bounds<gpui::Pixels>, gpui::Hsla)> {
+        self.code.as_ref()?.flash_band
     }
 
     /// The line [`Self::jump_to_line`] highlights now, if any.
