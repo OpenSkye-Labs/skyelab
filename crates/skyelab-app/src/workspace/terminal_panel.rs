@@ -96,6 +96,8 @@ pub enum TabEvent {
     New,
     /// The tab bar's Close terminal: the active pane, as its key closes the focused one.
     CloseActive,
+    /// The tab bar's Hide terminal: close the drawer, keeping every shell.
+    Hide,
 }
 
 pub struct TerminalPanel {

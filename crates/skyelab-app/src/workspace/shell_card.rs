@@ -34,6 +34,11 @@ pub(super) fn render_bash<V: ItemsView>(
         (Some(_), None) => (SkyeIcon::SquareTerminal, theme.muted_foreground),
     };
     let key = tool.id.clone();
+    // A command can span lines (`node -e '…'`): the icon, `$` and chevron sit on its first line, each icon in a box
+    // one line tall (#261).
+    // The text's own line height (GPUI's default, 1.618 × the row's META size), so the row keeps its height.
+    let line_h = gpui::rems(12. / 14. * 1.618);
+    let first_line = move |el: AnyElement| h_flex().flex_shrink_0().h(line_h).child(el);
     let line = h_flex()
         .id(SharedString::from(format!("bash-{}", tool.id)))
         .role(gpui::accesskit::Role::Button)
@@ -43,6 +48,7 @@ pub(super) fn render_bash<V: ItemsView>(
             format!("Shell command: {command}, {state}")
         })
         .aria_expanded(open)
+        .items_start()
         .gap_2()
         .px_3()
         .py_2()
@@ -50,9 +56,13 @@ pub(super) fn render_bash<V: ItemsView>(
         .hover(|s| s.bg(theme.accent))
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&key, cx)))
         .child(
-            div()
-                .debug_selector(|| "bash-icon".into())
-                .child(Icon::new(icon).size_3p5().text_color(color)),
+            first_line(
+                Icon::new(icon)
+                    .size_3p5()
+                    .text_color(color)
+                    .into_any_element(),
+            )
+            .debug_selector(|| "bash-icon".into()),
         )
         .child(
             div()
@@ -86,7 +96,7 @@ pub(super) fn render_bash<V: ItemsView>(
                     .child(state),
             )
         })
-        .child(chevron(open, cx));
+        .child(first_line(chevron(open, cx).into_any_element()));
     let theme = cx.theme();
     let output = tool.result.as_deref().filter(|_| open).map(|r| {
         let text = plain_output(r);

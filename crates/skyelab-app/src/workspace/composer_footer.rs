@@ -383,9 +383,18 @@ impl ThreadView {
         if picks && !worktree {
             return self.render_checkout_menu(label, cx);
         }
-        let (icon, text) = match worktree {
-            true => (SkyeIcon::FolderGit2, "Worktree"),
-            false => (SkyeIcon::Folder, "Local checkout"),
+        // One word, so it fits where "Local checkout" left a bare folder icon (#261).
+        let (icon, text, tip) = match worktree {
+            true => (
+                SkyeIcon::FolderGit2,
+                "Worktree",
+                "Checkout: Worktree. This thread runs in its own git worktree",
+            ),
+            false => (
+                SkyeIcon::Folder,
+                "Local",
+                "Checkout: Local. This thread runs in the project folder",
+            ),
         };
         h_flex()
             .id("footer-checkout")
@@ -395,9 +404,7 @@ impl ThreadView {
             .min_w_0()
             .gap_1p5()
             .child(Icon::new(icon).size_3())
-            .when(!label, |d| {
-                d.tooltip(ui::Tooltip::text(format!("Checkout: {text}")))
-            })
+            .tooltip(ui::Tooltip::text(tip))
             .when(label, |d| {
                 d.child(
                     crate::workspace::shown_text::label("footer-checkout-text", text).truncate(),
