@@ -22,3 +22,6 @@ mod surfaces_last_test;
 mod devices_actions_order_test;
 #[cfg(test)]
 mod devices_shut_down_group_test;
+// #260 item 6: the side chat's header and footer.
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod side_chat_header_test;

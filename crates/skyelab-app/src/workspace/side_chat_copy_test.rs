@@ -1,6 +1,5 @@
 //! #144: a new side chat says what it is and what Bring back does, in plain words; a new thread keeps its own copy.
 
-use crate::workspace::git_menu_signin_test::node_id;
 use crate::workspace::thread::composer::Submit;
 use crate::workspace::worktree_thread_test::{fixture, open_thread, send, wait_until};
 
@@ -37,9 +36,4 @@ fn a_new_side_chat_explains_itself_and_bring_back(cx: &mut gpui::TestAppContext)
     ] {
         assert!(hint.contains(words), "{words}: {hint}");
     }
-    cx.run_until_parked();
-    let bring_back = node_id(cx, "side-chat-bring-back");
-    // Not answered yet: it says why it waits, then what it does (#251).
-    let said = bring_back.description().unwrap_or_default();
-    assert!(said.ends_with(super::copy::BRING_BACK), "{said:?}");
 }

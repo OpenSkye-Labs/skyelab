@@ -26,9 +26,6 @@ mod allow_test;
 #[path = "side_chat_blink_test.rs"]
 mod blink_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
-#[path = "side_chat_bring_back_test.rs"]
-mod bring_back_test;
-#[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "side_chat_close_test.rs"]
 mod close_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
@@ -267,25 +264,28 @@ impl Render for SideChatPanel {
         let _render = crate::debug_renders::count("SideChatPanel");
         let answered = self.view.read(cx).last_answer().is_some();
         let theme = cx.theme();
-        // T3's side chat header: 36 tall, its actions on the right. The dock tab above already names the chat.
-        let header = h_flex()
-            .h(px(36.))
-            .flex_shrink_0()
-            .justify_end()
-            .pl_3()
-            .pr_1()
-            .gap_1()
-            .border_b_1()
-            .border_color(theme.border)
-            .child(
-                copy::bring_back_button(answered)
-                    .on_click(cx.listener(|this, _, _, cx| this.bring_back(cx))),
-            );
+        // T3's side chat header: 36 tall, its actions on the right. The dock tab above already names the chat, so
+        // with no answer to bring back there is no header at all (#260).
+        let header = answered.then(|| {
+            h_flex()
+                .h(px(36.))
+                .flex_shrink_0()
+                .justify_end()
+                .pl_3()
+                .pr_1()
+                .gap_1()
+                .border_b_1()
+                .border_color(theme.border)
+                .child(
+                    copy::bring_back_button()
+                        .on_click(cx.listener(|this, _, _, cx| this.bring_back(cx))),
+                )
+        });
         v_flex()
             .id(("side-chat", self.id as u64))
             .size_full()
             .bg(theme.background)
-            .child(header)
+            .children(header)
             .child(div().flex_1().min_h_0().child(self.view.clone()))
     }
 }
