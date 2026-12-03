@@ -51,6 +51,18 @@ impl ChangesView {
         }
     }
 
+    /// The title of the PR on the followed thread's branch, as the workspace last read it; `None` before a read.
+    pub(super) fn branch_pr_title(&self, cx: &gpui::App) -> Option<SharedString> {
+        let thread = self.thread.as_ref()?.upgrade()?;
+        let row = thread.read(cx).thread.as_ref()?;
+        match crate::workspace::pr_watch::PrStatuses::view(cx, row.id, row.pr_url.as_deref()?)? {
+            crate::workspace::pr_watch::PrView::Status(s) if !s.title.is_empty() => {
+                Some(s.title.clone().into())
+            }
+            _ => None,
+        }
+    }
+
     /// What the tab's tooltip says: the thread these changes follow (none for a PR's tab).
     pub fn tooltip(&self) -> Option<SharedString> {
         self.pr.is_none().then(|| self.title.clone())

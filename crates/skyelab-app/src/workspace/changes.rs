@@ -147,6 +147,9 @@ impl ChangesView {
                 .auto_grow(2, 6)
                 .placeholder("Pull request description (optional)")
         });
+        // The branch's PR title in the header comes from the workspace's PR reads.
+        cx.observe_global::<super::pr_watch::PrStatuses>(|_, cx| cx.notify())
+            .detach();
         Self {
             focus: cx.focus_handle(),
             keys: keys::RowKeys::new(cx),
@@ -322,6 +325,11 @@ impl Render for ChangesView {
         let empty = self.changes.as_ref().is_some_and(|c| c.files.is_empty());
         let scopes = self.render_scopes(cx);
         let has_scopes = scopes.is_some();
+        // A PR's tab names its PR; a thread's tab, the PR on its branch once one is read (#251).
+        let heading = match self.pr {
+            Some(_) => Some(self.title()),
+            None => self.branch_pr_title(cx),
+        };
         let theme = cx.theme();
         let header = ui::header(theme)
             .h(px(40.))
@@ -334,15 +342,13 @@ impl Render for ChangesView {
                     .min_w_0()
                     .gap_2()
                     // The folder gives way first (#83). The tab already says "Changes": only a PR's title shows (#251).
-                    .when(self.pr.is_some(), |d| {
-                        d.child(
-                            crate::workspace::shown_text::label("changes-title", self.title())
-                                .min_w_0()
-                                .text_ellipsis()
-                                .text_size(ui::BODY)
-                                .font_weight(FontWeight::MEDIUM),
-                        )
-                    })
+                    .children(heading.map(|title| {
+                        crate::workspace::shown_text::label("changes-title", title)
+                            .min_w_0()
+                            .text_ellipsis()
+                            .text_size(ui::BODY)
+                            .font_weight(FontWeight::MEDIUM)
+                    }))
                     // The scope picker in the folder's place: the tab follows the thread, so its folder is known.
                     .children(scopes)
                     // A PR names its repo. The folder's whole path shows on hover, until the picker takes its place.
