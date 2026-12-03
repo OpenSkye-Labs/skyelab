@@ -11,3 +11,6 @@ mod changes_one_header_test;
 mod changes_clean_tree_test;
 #[cfg(all(test, unix))]
 mod changes_pr_signed_out_test;
+// #260 item 3: a cut line in an Edit card fades at the edge.
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod diff_view_fade_test;
