@@ -91,6 +91,13 @@ pub(in crate::workspace) fn history_refusal(t: &Thread) -> Option<String> {
     })
 }
 
+/// Whether a stopped thread can take another prompt: it has a session to resume, or (a fork or side chat) its first
+/// send starts one. Never a history-only import.
+pub(in crate::workspace) fn can_continue(t: &Thread) -> bool {
+    t.history_only.is_none()
+        && (t.agent_session_id.is_some() || t.forked_from.is_some() || t.side_of.is_some())
+}
+
 /// Why a thread that ran under `account_id` can't continue under the folder's binding `now` (its session lives in
 /// that account's dir); `None` when it can. Never another account. No path: this text also goes to remote clients.
 pub(in crate::workspace) fn refusal(account_id: &str, now: Option<&Account>) -> Option<String> {

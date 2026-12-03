@@ -18,7 +18,7 @@ impl Workspace {
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.open_view(thread_id, cx) else {
+        let Some(view) = self.live_view(thread_id, cx) else {
             let _ = reply.send(Err(not_open(thread_id)));
             return;
         };
@@ -49,7 +49,7 @@ impl Workspace {
         reply: Reply<()>,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.open_view(thread_id, cx) else {
+        let Some(view) = self.live_view(thread_id, cx) else {
             let _ = reply.send(Err(not_open(thread_id)));
             return;
         };

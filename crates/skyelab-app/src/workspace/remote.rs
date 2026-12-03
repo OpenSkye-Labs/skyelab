@@ -222,8 +222,9 @@ impl Workspace {
     }
 
     /// Answers once the follow-up reached the agent (its store write and the session's input queue), or with why it
-    /// didn't. A stopped thread resumes, and is answered once its agent runs.
-    fn remote_send(
+    /// didn't. A stopped thread resumes, and is answered once its agent runs; one no window has open opens in the
+    /// background first.
+    pub(super) fn remote_send(
         &mut self,
         thread_id: i64,
         text: &str,
@@ -231,10 +232,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.open_view(thread_id, cx) else {
-            let _ = reply.send(Err(not_open(thread_id)));
-            return;
+        let Some(view) = self.live_view(thread_id, cx) else {
+            return self.remote_send_unopened(thread_id, text.to_owned(), reply, window, cx);
         };
+        // Another window's view this one hasn't picked up yet: follow it here, as the sidebar would.
+        if !self.open_threads.contains(&view) {
+            self.track_thread(&view, window, cx);
+        }
         let (sent, delivered) = flume::bounded(1);
         let (taken, unused) = view.update(cx, |v, cx| {
             v.on_sent = Some(sent);
@@ -274,14 +278,11 @@ impl Workspace {
         reply: Reply<()>,
         cx: &mut Context<Self>,
     ) {
-        let session = match self.open_view(thread_id, cx) {
-            Some(view) => view.read(cx).session.clone(),
-            None => {
-                let _ = reply.send(Err(not_open(thread_id)));
-                return;
-            }
+        let Some(view) = self.live_view(thread_id, cx) else {
+            let _ = reply.send(Err(not_open(thread_id)));
+            return;
         };
-        let (Some(session), Some(view)) = (session, self.open_view(thread_id, cx)) else {
+        let Some(session) = view.read(cx).session.clone() else {
             let _ = reply.send(Err(refused("the agent isn't running")));
             return;
         };

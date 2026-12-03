@@ -115,7 +115,9 @@ project, send follow-ups, interrupt, and answer a permission request the thread'
 ExitPlanMode request an allow approves the plan and moves the thread out of Plan, as Approve does there; the reply waits
 until the agent took it), and answer an AskUserQuestion (`answer_questions`, 1.4: one list of labels per question, sent
 as a Submit there; the agent refuses a count that doesn't match). Both go through `UiAgents` and its `CallGate` like
-every agent call. It can settle, snooze and restore a thread (`shelve_thread`, 1.6: settled, snoozed until a time, or
+every agent call. None needs the thread's tab open here: a follow-up to a thread with no view opens it in the background and resumes
+it under its binding (one view per thread, so never a second agent); an interrupt or answer with no agent running is
+`NotFound`. It can settle, snooze and restore a thread (`shelve_thread`, 1.6: settled, snoozed until a time, or
 neither, never both; the whole state, so an undo is one call), which also goes through `UiAgents` and its `CallGate`:
 the window applies it with the same store write and row change as its own sidebar, then answers, so this machine's
 store stays the source of truth. A thread not listed here (or archived) is `NotFound`. `Thread.settled_at` and

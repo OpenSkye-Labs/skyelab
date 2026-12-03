@@ -41,9 +41,11 @@ pub(super) fn decision_of(a: skyelab_protocol::PermissionAnswer) -> skyelab_agen
     }
 }
 
+/// An interrupt or an answer for a thread with no view anywhere here: no agent runs for it, so nothing waits on it.
+/// (A follow-up resumes such a thread instead: `remote_owned`.)
 pub(super) fn not_open(thread_id: i64) -> RpcError {
     RpcError::new(
         ErrorCode::NotFound,
-        format!("thread {thread_id} isn't running here (it ended, or it was closed)"),
+        format!("thread {thread_id} has no agent running here"),
     )
 }
