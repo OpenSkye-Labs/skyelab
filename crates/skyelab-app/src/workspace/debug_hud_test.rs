@@ -84,7 +84,7 @@ fn the_debug_actions_are_in_the_palette(cx: &mut TestAppContext) {
             .map(|e| e.label.to_string())
             .collect()
     });
-    for label in ["Toggle Debug Overlay", "Open Debug Log", "Dump Debug State"] {
+    for label in ["Toggle debug overlay", "Open debug log", "Dump debug state"] {
         assert!(
             labels.contains(&label.to_owned()),
             "{label} missing: {labels:?}"

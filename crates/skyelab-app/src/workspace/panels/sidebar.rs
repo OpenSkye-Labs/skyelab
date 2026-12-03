@@ -94,6 +94,8 @@ pub struct RowMarks {
     pub ask: Option<Ask>,
     /// The right-click menu: label and the action it dispatches.
     pub menu: Vec<(SharedString, Box<dyn Action>)>,
+    /// The menu's Delete, drawn last behind a separator in the danger color.
+    pub delete: Option<Box<dyn Action>>,
     /// The last reply as plain text; while searching, the matched line and where the typed words sit in it.
     pub preview: Option<super::sidebar_preview::Preview>,
     /// The thread's worktree branch, else its project folder's.
@@ -374,7 +376,13 @@ impl Render for Sidebar {
                             cx.processor(|this, ix, window, cx| this.render_entry(ix, window, cx)),
                         )
                         .size_full(),
-                    ),
+                    )
+                    // The row the list's edge cuts fades out above the footer instead of stopping mid-line (#253).
+                    .child(ui::edge_fade::list_bottom_fade(
+                        &self.list,
+                        theme.sidebar,
+                        window,
+                    )),
             )
             // T3's footer: the last thread action's Undo, else the update pill.
             .child(footer(self.render_undo(cx).or(pill)))

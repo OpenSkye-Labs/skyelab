@@ -158,8 +158,14 @@ impl PopupMenu {
                 }
             }));
         if pickable {
-            let (accent, accent_fg) = (theme.accent, theme.accent_foreground);
+            let accent = theme.accent;
+            let accent_fg = if item.danger {
+                super::ink(theme, theme.danger)
+            } else {
+                theme.accent_foreground
+            };
             row = row
+                .when(item.danger, |d| d.text_color(accent_fg))
                 .hover(move |s| s.bg(accent).text_color(accent_fg))
                 .when(selected, |d| d.bg(accent).text_color(accent_fg))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
