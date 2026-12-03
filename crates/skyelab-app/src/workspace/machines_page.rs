@@ -20,6 +20,8 @@ pub struct MachinesPage {
     delegation: Vec<(String, bool)>,
     /// Linked machines waiting to approve this device, with this device's code (`machines_waiting.rs`).
     pub(super) waiting: Vec<(String, String)>,
+    /// Its page's scroller, for the fades at its edges (#254).
+    scroll: gpui::ScrollHandle,
     _observe: Vec<Subscription>,
 }
 
@@ -37,6 +39,7 @@ impl MachinesPage {
             remote,
             delegation: Vec::new(),
             waiting: Vec::new(),
+            scroll: gpui::ScrollHandle::new(),
             _observe: observe,
         }
     }
@@ -57,7 +60,7 @@ impl MachinesPage {
 }
 
 impl Render for MachinesPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("MachinesPage");
         let picker = self.picker.read(cx);
         let machines = picker.machines(cx);
@@ -77,18 +80,26 @@ impl Render for MachinesPage {
         let sharing = self.remote.as_ref().map(|r| {
             let r = r.read(cx);
             ui::group_row(true, theme)
+                .debug_selector(|| "machines-sharing-row".into())
                 .child(
                     v_flex()
                         .flex_1()
                         .min_w_0()
                         .gap_1()
+                        // A long status ("… certificate valid until … UTC") wraps to its own line and ends in "…",
+                        // its whole text the tooltip and name, as on Sharing & access (#254, #156).
                         .child(
                             h_flex()
-                                .gap_2()
+                                .flex_wrap()
+                                .gap_x_2()
+                                .gap_y_1()
                                 .child(div().font_weight(gpui::FontWeight::MEDIUM).child(
                                     format!("Share {} on my tailnet", EnvPicker::this_machine()),
                                 ))
-                                .child(ui::Pill::new(r.status.label()).color(r.status.color(theme))),
+                                .child(crate::remote::status_chip(
+                                    r.status.label(),
+                                    r.status.color(theme),
+                                )),
                         )
                         .child(muted(
                             "Lets your other devices drive this machine. Turn it on and choose who may connect in Sharing & access."
@@ -231,8 +242,10 @@ impl Render for MachinesPage {
                     })),
             );
         let section = |title: &'static str| ui::subsection_title(title, theme);
+        ui::edge_fade::with_vertical_fades(
         div()
             .id("machines")
+            .track_scroll(&self.scroll)
             .size_full()
             .overflow_y_scroll()
             .a11y_scroll_area()
@@ -290,6 +303,11 @@ impl Render for MachinesPage {
                             .child(section("Add by MagicDNS name"))
                             .child(ui::group(theme).child(add)),
                     ),
-            )
+            ),
+            &self.scroll,
+            theme.background,
+            "settings-body",
+            window,
+        )
     }
 }

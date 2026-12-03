@@ -50,3 +50,12 @@ mod machine_menu_test;
 
 #[path = "machines_page_test.rs"]
 mod machines_page_test;
+
+#[path = "settings_scroll_cue_test.rs"]
+mod settings_scroll_cue_test;
+
+#[path = "settings_header_gap_test.rs"]
+mod settings_header_gap_test;
+
+#[path = "diff_tint_test.rs"]
+mod diff_tint_test;

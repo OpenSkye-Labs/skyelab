@@ -13,6 +13,8 @@ mod tooltip_wrap_test;
 #[cfg(test)]
 mod contrast_test;
 #[cfg(test)]
+mod light_contrast_test;
+#[cfg(test)]
 mod context_menu_test;
 #[cfg(test)]
 mod dialog_close_test;

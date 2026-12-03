@@ -199,6 +199,12 @@ In [command-list.md](command-list.md): `ui::CommandList`, its rows, `ListState` 
   `ui::edge_fade::cut_fade(text, color)` in a `relative` box the text fills shapes it at paint and draws the right
   fade only when it is cut. `color` is what is under the text (the page blended with a row tint), never the tint
   alone, or the fade reads as a lighter band.
+- **A tall column cut at the window's foot fades too** (#254, the Settings nav at 900 × 720 cut "Connected apps" in
+  half with Privacy and About below it, no sign of more): `ui::edge_fade::vertical_fades(handle, color, window)` is
+  the same cue top and bottom, up to 48 px (`VERTICAL_FADE`): a 24 px fade sat wholly in the gap between nav groups
+  and dimmed nothing. Wrap the scroller in a `relative` box with the fades and the check beside it; the
+  overlay scrollbar alone fades out when idle, so it doesn't count as a cue. Settings' nav and body use it. A `ListState`
+  list uses `list_bottom_fade` (#253) instead.
 - **A dock tab scrolled out sideways answers ScrollIntoView** by scrolling the strip to it (#201): its clipped AX
   bounds are zero-wide there, and a client such as agent-desktop scrolls a control in before it presses it. The
   kit's generic handler turns only a vertical wheel. The strip itself is a TabList named by its side

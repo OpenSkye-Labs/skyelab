@@ -26,7 +26,7 @@ turns on); the Open Changes key used while typing leaves you in the message box.
 **⌘F** (Ctrl+F) finds in whatever has the keyboard: a thread or a side chat, the Changes diff, a file preview or a
 browser tab. **Enter** / **Shift+Enter** step through the matches and **Esc** closes the bar.
 
-**Settings → Keybindings** lists every action with the keys that run it now (search by name or key), and
+**Settings → Keybindings** lists every action with the keys that run it now, bound actions first (search by name or key), and
 **Open keybindings file** opens `keybindings.toml` in SkyeLab's config folder (`~/Library/Application Support/skyelab`
 on macOS, `~/.config/skyelab` on Linux), creating it with a commented example. Each rule names a key, an action and,
 optionally, where it applies:

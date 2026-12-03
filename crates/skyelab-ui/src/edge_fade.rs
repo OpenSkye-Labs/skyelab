@@ -51,21 +51,96 @@ pub fn edge_fades(
                 ))
         })
     };
+    let check = stale_check(scroll, (left, right), move |s| widths(s, past), window);
+    (fade(left, true), fade(right, false), check)
+}
+
+/// The tallest a top or bottom fade draws: two [`EDGE_FADE`]s, so it dims the last row it cuts even when the edge
+/// falls in the gap between groups (a 24 px fade at 900 × 720 covered only the Settings nav's empty gap, #254).
+pub const VERTICAL_FADE: Pixels = px(48.);
+
+/// How tall the top and bottom fades draw: up to [`VERTICAL_FADE`] of what hides past each edge; 0 where nothing hides.
+pub fn heights(scroll: &ScrollHandle) -> (Pixels, Pixels) {
+    let (gone, max) = (-scroll.offset().y, scroll.max_offset().y);
+    let fade = |hidden: Pixels| {
+        if hidden > px(0.5) {
+            hidden.min(VERTICAL_FADE)
+        } else {
+            px(0.)
+        }
+    };
+    (fade(gone), fade(max - gone))
+}
+
+/// [`edge_fades`] for a vertical scroller (a Settings column cut at the window's foot, #254): the top and bottom fades
+/// (absolute, full width) and the same paint-time check.
+pub fn vertical_fades(
+    scroll: &ScrollHandle,
+    color: Hsla,
+    window: &Window,
+) -> (Option<Div>, Option<Div>, AnyElement) {
+    let (top, bottom) = heights(scroll);
+    let fade = |height: Pixels, at_top: bool| {
+        let (from, to) = if at_top { (1., 0.) } else { (0., 1.) };
+        (height > px(0.)).then(|| {
+            div()
+                .absolute()
+                .left_0()
+                .w_full()
+                .h(height)
+                .map(|d| if at_top { d.top_0() } else { d.bottom_0() })
+                .bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(color.opacity(from), 0.),
+                    gpui::linear_color_stop(color.opacity(to), 1.),
+                ))
+        })
+    };
+    let check = stale_check(scroll, (top, bottom), heights, window);
+    (fade(top, true), fade(bottom, false), check)
+}
+
+/// `scroller` (a column that tracks `scroll`) in a box that fills the rest of its column, with [`vertical_fades`] in
+/// `color` at its edges. Tests find the fades as `{name}-fade-top` and `{name}-fade-bottom`.
+pub fn with_vertical_fades(
+    scroller: impl gpui::IntoElement,
+    scroll: &ScrollHandle,
+    color: Hsla,
+    name: &'static str,
+    window: &Window,
+) -> Div {
+    let (top, bottom, check) = vertical_fades(scroll, color, window);
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(scroller)
+        .children(top.map(|d| d.debug_selector(move || format!("{name}-fade-top"))))
+        .children(bottom.map(|d| d.debug_selector(move || format!("{name}-fade-bottom"))))
+        .child(check)
+}
+
+/// A paint-time check that redraws the current view when `measure` no longer gives the `drawn` fades.
+fn stale_check(
+    scroll: &ScrollHandle,
+    drawn: (Pixels, Pixels),
+    measure: impl Fn(&ScrollHandle) -> (Pixels, Pixels) + 'static,
+    window: &Window,
+) -> AnyElement {
     let (scroll, view) = (scroll.clone(), window.current_view());
-    let check = gpui::canvas(
+    gpui::canvas(
         |_, _, _| {},
         move |_, _, window, _| {
-            let (l, r) = widths(&scroll, past);
+            let (a, b) = measure(&scroll);
             // Within a hair: a sub-pixel wobble must not ask for a frame every frame.
-            if (l - left).abs() > px(0.01) || (r - right).abs() > px(0.01) {
+            if (a - drawn.0).abs() > px(0.01) || (b - drawn.1).abs() > px(0.01) {
                 window.on_next_frame(move |_, cx| cx.notify(view));
             }
         },
     )
     .absolute()
     .size_0()
-    .into_any_element();
-    (fade(left, true), fade(right, false), check)
+    .into_any_element()
 }
 
 /// A fade over the right [`EDGE_FADE`] of a one-line text cut at its box's right edge (a diff line too long for its

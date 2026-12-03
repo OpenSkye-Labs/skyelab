@@ -68,8 +68,16 @@ pub(super) fn rows(cx: &App) -> Vec<KeyRow> {
             })
         })
         .collect();
-    rows.sort_by(|a, b| a.name.cmp(&b.name));
+    // Bound commands first (#254): A–Z alone opened the page on a wall of unbound ones.
+    rows.sort_by(|a, b| (a.binds.is_empty(), &a.name).cmp(&(b.binds.is_empty(), &b.name)));
     rows
+}
+
+impl KeyRow {
+    #[cfg(test)]
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
 }
 
 /// A binding's context as the page says it: "BrowserFind" → "in Browser Find"; a compound predicate stays as written.

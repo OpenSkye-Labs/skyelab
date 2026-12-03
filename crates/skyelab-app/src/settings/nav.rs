@@ -180,7 +180,7 @@ impl Settings {
         self.search_input.update(cx, |s, cx| s.focus(window, cx));
     }
 
-    pub(super) fn render_nav(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn render_nav(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = cx.theme();
         let query = self.search_input.read(cx).value();
         let item = |section: Section, selected: bool, cx: &Context<Self>| {
@@ -193,6 +193,7 @@ impl Settings {
             .role(gpui::accesskit::Role::Tab)
             .aria_label(section.label())
             .accessibility_id(format!("settings-nav-{}", section.key()))
+            .debug_selector(move || format!("settings-nav-{}", section.key()))
             .child(section.icon().size_4().text_color(theme.muted_foreground))
             .child(div().flex_1().min_w_0().truncate().child(section.label()))
             .on_click(cx.listener(move |this, _, window, cx| this.show(section, window, cx)))
@@ -300,17 +301,23 @@ impl Settings {
                         )),
                 ),
             )
-            .child(
+            // At 900 × 720 the sections run past the nav's foot (#254): a fade says so.
+            .child(crate::ui::edge_fade::with_vertical_fades(
                 div()
                     .id("settings-nav")
-                    .flex_1()
-                    .min_h_0()
+                    .debug_selector(|| "settings-nav".into())
+                    .size_full()
                     .overflow_y_scroll()
                     .a11y_scroll_area()
+                    .track_scroll(&self.nav_scroll)
                     .px_2()
                     .pb_3()
                     .child(list),
-            )
+                &self.nav_scroll,
+                theme.sidebar,
+                "settings-nav",
+                window,
+            ))
             .into_any_element()
     }
 }

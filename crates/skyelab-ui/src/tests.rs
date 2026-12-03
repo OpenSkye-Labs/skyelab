@@ -197,14 +197,18 @@ fn skyelab_theme_installs_for_both_modes(cx: &mut TestAppContext) {
         light.sidebar, light.background,
         "the sidebar is one step off the canvas"
     );
-    // Every dialog's backdrop: the canvas, dense enough to push the page back without a blur.
-    for t in [&light, &dark] {
-        assert!(t.overlay.a >= 0.7, "overlay {:?}", t.overlay);
-        assert!(
-            (t.overlay.l - t.background.l).abs() < 0.01,
-            "overlay is the canvas color"
-        );
-    }
+    // Every dialog's backdrop. Dark: the canvas, dense enough to push the page back without a blur. Light: a soft
+    // wash of the theme's ink, so a dialog's edge stands off the window (a canvas veil blended into it, #254).
+    assert!(dark.overlay.a >= 0.7, "overlay {:?}", dark.overlay);
+    assert!(
+        (dark.overlay.l - dark.background.l).abs() < 0.01,
+        "the dark overlay is the canvas color"
+    );
+    assert!(
+        light.overlay.l < 0.2 && (0.15..=0.35).contains(&light.overlay.a),
+        "the light overlay is a soft dark wash: {:?}",
+        light.overlay
+    );
 }
 
 #[test]

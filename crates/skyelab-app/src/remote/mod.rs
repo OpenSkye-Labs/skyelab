@@ -7,6 +7,7 @@ mod panel;
 pub(crate) use agents::internal;
 pub use agents::{RemoteCall, Reply, UiAgents};
 pub use panel::RemotePanel;
+pub(crate) use panel::status_chip;
 
 use crate::ui::Theme;
 use gpui::{Action, AppContext as _, Context, Hsla, SharedString, Task, actions};
