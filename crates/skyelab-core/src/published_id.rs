@@ -26,13 +26,26 @@ pub fn machine_secret(data: &Path) -> Result<String> {
     }
 }
 
-/// [`machine_secret`] under the data dir, or when it can't be read or made, a random one for this run: ids stay
-/// keyed, only not stable across launches.
-pub fn secret_or_random(data: Option<&Path>) -> String {
-    data.and_then(|d| machine_secret(d).ok())
-        .or_else(|| crate::instance::token().ok())
-        // shortcut: no system randomness at all; every private id then hashes with this fixed key, still never the address.
-        .unwrap_or_else(|| "no-randomness-fallback-key-000000".to_owned())
+/// [`machine_secret`] under the data dir, or when it can't be read or made, a random one for this run (ids stay keyed,
+/// only not stable across launches). `None` without system randomness: private ids then never go out.
+pub fn secret_or_random(data: Option<&Path>) -> Option<String> {
+    secret_from(
+        data.and_then(|d| machine_secret(d).ok()),
+        crate::instance::token,
+    )
+}
+
+fn secret_from(loaded: Option<String>, random: impl FnOnce() -> Result<String>) -> Option<String> {
+    loaded.or_else(|| random().ok())
+}
+
+/// `id` as it may go out, or `None` (leave it out) for a private id with no secret to key it.
+pub fn publish(id: &str, secret: Option<&str>) -> Option<String> {
+    match (is_private(id), secret) {
+        (false, _) => Some(id.to_owned()),
+        (true, Some(secret)) => Some(published_id(id, secret)),
+        (true, None) => None,
+    }
 }
 
 /// Whether `id` may go out as it is.
@@ -108,6 +121,18 @@ mod tests {
             account_by_published_id(&accounts, "work", "secret-one-secret-one-secret-one")
                 .map(|a| a.id.as_str()),
             Some("work")
+        );
+    }
+
+    #[test]
+    fn without_randomness_private_ids_never_go_out() {
+        let none = secret_from(None, || anyhow::bail!("no system randomness"));
+        assert_eq!(none, None, "no fixed key in its place");
+        assert_eq!(publish("someone@example.com", none.as_deref()), None);
+        assert_eq!(publish("work", None).as_deref(), Some("work"));
+        assert_eq!(
+            secret_from(Some("kept".into()), || anyhow::bail!("unused")).as_deref(),
+            Some("kept")
         );
     }
 

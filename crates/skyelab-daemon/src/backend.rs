@@ -111,6 +111,9 @@ pub struct StoreBackend<A> {
     /// Started by the first `subscribe_shell`, so a backend nobody streams from runs no worker.
     hub: OnceLock<Hub>,
     resources: crate::Resources,
+    /// Keys the id an email-shaped account id goes out as (`skyelab_core::published_id`); `None`: it goes out as
+    /// `private`.
+    secret: Option<String>,
 }
 
 impl<A: Agents> StoreBackend<A> {
@@ -128,12 +131,19 @@ impl<A: Agents> StoreBackend<A> {
             accounts,
             hub: OnceLock::new(),
             resources: crate::Resources::default(),
+            secret: None,
         }
     }
 
     /// Shares `resources` instead of a value of its own, so a caller holding them can set what this serves.
     pub fn with_resources(mut self, resources: crate::Resources) -> Self {
         self.resources = resources;
+        self
+    }
+
+    /// The secret that keys published account ids (the same one the app's resources use).
+    pub fn with_published_ids(mut self, secret: Option<String>) -> Self {
+        self.secret = secret;
         self
     }
 
@@ -181,7 +191,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
             .into_iter()
             .map(|t| {
                 let (preview, from) = (previews.remove(&t.id), from.remove(&t.id));
-                wire_thread(t, preview, &accounts, from)
+                wire_thread(t, preview, &accounts, from, self.secret.as_deref())
             })
             .collect())
     }
@@ -258,12 +268,12 @@ impl<A: Agents> Backend for StoreBackend<A> {
         let hub = match self.hub.get() {
             Some(hub) => hub,
             None => {
-                let path = self.accounts.clone();
+                let (path, secret) = (self.accounts.clone(), self.secret.clone());
                 let read = Box::new(move |s: &Mutex<Store>, rows: &[RowChange]| {
                     // Read before the store's lock, which the app's UI thread may be waiting on.
                     let accounts = accounts(path.as_deref());
                     match s.lock() {
-                        Ok(s) => read_rows(&s, rows, &accounts),
+                        Ok(s) => read_rows(&s, rows, &accounts, secret.as_deref()),
                         Err(_) => None,
                     }
                 });
@@ -293,7 +303,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
                     .into_iter()
                     .map(|t| {
                         let (preview, from) = (previews.remove(&t.id), from.remove(&t.id));
-                        wire_thread(t, preview, &accounts, from)
+                        wire_thread(t, preview, &accounts, from, self.secret.as_deref())
                     })
                     .collect(),
                 truncated: false,
@@ -330,7 +340,10 @@ fn wire_thread(
     preview: Option<String>,
     accounts: &AccountsConfig,
     from: Option<skyelab_store::DelegatedOrigin>,
+    secret: Option<&str>,
 ) -> Thread {
+    // No '@' leaves this machine: an email-shaped id goes out keyed, and a label or history note holding one stays here.
+    let plain = |s: &String| !s.contains('@');
     let path = |p: Option<PathBuf>| p.map(|p| p.to_string_lossy().into_owned());
     Thread {
         id: t.id,
@@ -342,8 +355,10 @@ fn wire_thread(
             .find(|a| a.id == t.account_id)
             .map(|a| a.label.clone())
             // History only: the account it ran under, as this machine shows it.
-            .or_else(|| t.history_only.clone()),
-        account_id: t.account_id,
+            .or_else(|| t.history_only.clone())
+            .filter(plain),
+        account_id: skyelab_core::published_id::publish(&t.account_id, secret)
+            .unwrap_or_else(|| "private".to_owned()),
         status: t.status,
         pinned: t.pinned_at.is_some(),
         preview,
@@ -370,7 +385,7 @@ fn wire_thread(
             compare_group: t.compare_group,
             scheduled_task_id: t.scheduled_task_id,
             limit_resume_at: t.limit_resume_at,
-            history_only: t.history_only,
+            history_only: t.history_only.filter(plain),
             delegated_from: from.map(|o| skyelab_protocol::DelegatedFrom {
                 machine: o.origin_machine,
                 parent_thread_id: o.parent_thread_id,
@@ -386,13 +401,14 @@ fn read_rows(
     store: &Store,
     rows: &[RowChange],
     accounts: &AccountsConfig,
+    secret: Option<&str>,
 ) -> Option<Vec<ShellDelta>> {
     // A preview that can't be read fails the batch too: an update without it would blank the row's last reply.
     let thread = |t: skyelab_store::Thread| {
         let preview = store.last_reply(t.id, PREVIEW_CHARS)?;
         let from = store.delegated_from(t.id)?;
         anyhow::Ok(ShellDelta::ThreadUpdated(Box::new(wire_thread(
-            t, preview, accounts, from,
+            t, preview, accounts, from, secret,
         ))))
     };
     let mut out = Vec::new();

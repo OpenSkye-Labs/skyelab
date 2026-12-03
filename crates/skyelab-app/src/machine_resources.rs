@@ -6,7 +6,7 @@ use crate::workspace::details_panel::AccountUsage;
 use crate::workspace::login_status::{Bins, LoginStatus, Status};
 use gpui::{App, AppContext as _};
 use skyelab_agent::ModelInfo;
-use skyelab_core::published_id::{is_private, published_id};
+use skyelab_core::published_id::{is_private, publish};
 use skyelab_core::{Account, Provider};
 use skyelab_protocol::{AccountInfo, MachineResources, ModelOption, ProviderInfo, UsageLimit};
 use std::path::PathBuf;
@@ -25,7 +25,8 @@ pub(crate) struct Inputs<'a> {
     pub codex_models: &'a [ModelInfo],
     pub now_ms: i64,
     /// Keys the opaque id an email-shaped account id goes out as (`skyelab_core::published_id`).
-    pub secret: &'a str,
+    /// `None` (no secret could be made): accounts with an email-shaped id are left out.
+    pub secret: Option<&'a str>,
 }
 
 pub(crate) fn kind(p: Provider) -> String {
@@ -77,7 +78,8 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
     let accounts = i
         .accounts
         .iter()
-        .map(|a| {
+        .filter_map(|a| {
+            let id = publish(&a.id, i.secret)?;
             let usage = i.usage.iter().find(|u| u.id == a.id);
             // Only a refusal the details card would still show: an old one with no reset time ages out.
             let limited = usage
@@ -86,9 +88,9 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                         .is_some()
                 })
                 .and_then(|u| u.limited);
-            AccountInfo {
+            Some(AccountInfo {
                 // Nothing that looks like an email leaves: the id goes out keyed, the label as the id or a neutral name.
-                id: published_id(&a.id, i.secret),
+                id,
                 label: match (a.label.contains('@'), is_private(&a.id)) {
                     (false, _) => a.label.clone(),
                     (true, false) => a.id.clone(),
@@ -111,7 +113,7 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     .unwrap_or_default(),
                 limited: limited.is_some(),
                 limited_until: limited.flatten(),
-            }
+            })
         })
         .collect();
     MachineResources {
@@ -158,6 +160,7 @@ pub fn install(
     claude: PathBuf,
     store: Arc<Mutex<skyelab_store::Store>>,
     accounts_file: Option<PathBuf>,
+    secret: Option<String>,
     cx: &mut App,
 ) {
     verify_machine(cx);
@@ -176,14 +179,10 @@ pub fn install(
     let login = LoginStatus::shared(cx);
     cx.spawn(async move |cx| {
         let all = [&bins.claude, &bins.codex, &bins.cursor, &bins.antigravity].map(|b| b.clone());
-        let (versions, secret) = cx
-            .background_spawn(async move {
-                let data = skyelab_core::outside_clients::data_dir();
-                (
-                    all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec(),
-                    skyelab_core::published_id::secret_or_random(data.as_deref()),
-                )
-            })
+        let versions = cx
+            .background_spawn(
+                async move { all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec() },
+            )
             .await;
         let mut first = true;
         loop {
@@ -237,7 +236,7 @@ pub fn install(
                         versions: &versions,
                         codex_models: &codex,
                         now_ms: crate::ui::now_ms(),
-                        secret: &secret,
+                        secret: secret.as_deref(),
                     })
                 });
                 resources.set(built);

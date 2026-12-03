@@ -45,7 +45,7 @@ fn the_set_names_accounts_sign_in_and_limits_but_no_paths_or_emails() {
         versions: &[Some("2.1.0 (Claude Code)".into()), None, None, None],
         codex_models: &[],
         now_ms: 1000,
-        secret: "",
+        secret: Some(""),
     });
 
     let work = &r.accounts[0];
@@ -208,7 +208,7 @@ fn a_label_with_an_email_goes_out_as_the_account_id() {
         versions: &[],
         codex_models: &[],
         now_ms: 0,
-        secret: "",
+        secret: Some(""),
     });
     assert_eq!(r.accounts[0].label, "work");
     let wire = serde_json::to_string(&r).expect("serializes");
@@ -228,7 +228,7 @@ fn an_email_id_goes_out_opaque() {
         versions: &[],
         codex_models: &[],
         now_ms: 0,
-        secret: "test-secret-test-secret-test-sec",
+        secret: Some("test-secret-test-secret-test-sec"),
     });
     let wire = serde_json::to_string(&r).expect("serializes");
     assert!(!wire.contains('@'), "{wire}");
@@ -238,4 +238,25 @@ fn an_email_id_goes_out_opaque() {
         r.accounts[0].id
     );
     assert_eq!(r.accounts[0].label, "Codex account");
+}
+
+/// Fail closed: with no secret to key it (no system randomness), an email-shaped account is left out, never sent.
+#[test]
+fn with_no_secret_an_email_id_is_left_out() {
+    let accounts = [
+        account("someone@example.com", Provider::Claude),
+        account("work", Provider::Claude),
+    ];
+    let r = build(&Inputs {
+        accounts: &accounts,
+        signed_in: &|_| None,
+        usage: &[],
+        versions: &[],
+        codex_models: &[],
+        now_ms: 0,
+        secret: None,
+    });
+    let ids: Vec<&str> = r.accounts.iter().map(|a| a.id.as_str()).collect();
+    assert_eq!(ids, ["work"]);
+    assert!(!serde_json::to_string(&r).expect("serializes").contains('@'));
 }
