@@ -97,7 +97,7 @@ fn the_page_draws_headings_and_search_keeps_rows_in_their_area(cx: &mut TestAppC
     cx.run_until_parked();
     let areas: Vec<Area> = view.read_with(cx, |v, _| v.keys.iter().map(|r| r.area).collect());
     assert!(
-        areas.iter().any(|a| *a == Area::Terminal) && areas.iter().any(|a| *a != Area::Terminal),
+        areas.contains(&Area::Terminal) && areas.iter().any(|a| *a != Area::Terminal),
         "the search spans areas: {areas:?}"
     );
     under(cx, "skyelab::NewTerminal", Area::Terminal);
