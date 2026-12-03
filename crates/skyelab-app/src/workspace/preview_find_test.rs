@@ -107,7 +107,9 @@ fn find_in_a_preview_after_a_tab_click(cx: &mut gpui::TestAppContext) {
     let p = preview(&ws, cx);
     thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     // The right dock draws last, so its tabs own these selectors.
-    let tab = cx.debug_bounds("dock-tab-1").expect("the Preview tab");
+    let tab = cx
+        .debug_bounds("dock-tab-0")
+        .expect("the Preview tab, before the \"+\"");
     cx.simulate_click(tab.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     cx.simulate_keystrokes(&format!("{M}-f"));

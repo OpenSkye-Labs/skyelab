@@ -14,3 +14,6 @@ mod changes_pr_signed_out_test;
 // #260 item 3: a cut line in an Edit card fades at the edge.
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod diff_view_fade_test;
+// #260 item 4: the "+" tab stays last.
+#[cfg(test)]
+mod surfaces_last_test;

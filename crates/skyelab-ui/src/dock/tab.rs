@@ -4,10 +4,15 @@ use super::TabGroupContext;
 use super::tabs::{TAB_H, TAB_INNER_H, TAB_PAD_X, TAB_TITLE_FLOOR, Tabs};
 use crate::{ActiveTheme as _, TabList, h_flex};
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
     relative,
 };
+
+/// The close ×'s box, the room between it and the title, and between it and the tab's end.
+const CLOSE_W: Pixels = px(16.);
+const CLOSE_GAP: Pixels = px(4.);
+const CLOSE_PAD: Pixels = px(6.);
 
 impl Tabs {
     pub(super) fn tab(
@@ -71,6 +76,40 @@ impl Tabs {
                 panel.panel_id(cx).as_u64()
             )
         });
+        // A close × after the title: on the shown tab, and on hover (T3's and Zed's tabs). Out of the Tab walk: the
+        // tab's own menu and the close key reach it from the keyboard.
+        let hover_group: gpui::SharedString = format!("dock-tab-hover-{ix}").into();
+        let close = (!collapsed && panel.closable(cx)).then(|| {
+            let (group, id, name) = (group.clone(), panel.panel_id(cx), format!("Close {label}"));
+            div()
+                .flex_none()
+                .pr(CLOSE_PAD)
+                .when(!selected, |d| {
+                    d.opacity(0.)
+                        .group_hover(hover_group.clone(), |s| s.opacity(1.))
+                })
+                .child(
+                    crate::Button::new("close")
+                        .ghost()
+                        .xsmall()
+                        .size(CLOSE_W)
+                        .px_0()
+                        .tab_stop(false)
+                        .debug_selector(move || format!("dock-tab-close-{ix}"))
+                        .accessibility_label(name.clone())
+                        .tooltip(name)
+                        .child(crate::Icon::new(crate::SkyeIcon::X).size_3())
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            group.close(id, window, cx);
+                        }),
+                )
+        });
+        let chrome = if close.is_some() {
+            chrome - TAB_PAD_X + CLOSE_GAP + CLOSE_W + CLOSE_PAD
+        } else {
+            chrome
+        };
         let focused = list.is_focused(ix, window);
         crate::keyboard_ring::ring(list.tab(ix, label), focused, window, move |t| {
             t.shadow(vec![gpui::BoxShadow {
@@ -111,6 +150,7 @@ impl Tabs {
                     .hover(move |s| s.text_color(hover_fg))
             }
         })
+        .group(hover_group)
         .debug_selector(move || format!("dock-tab-{ix}"))
         .when_some(menu_id, |t, id| t.accessibility_id(id))
         .child(
@@ -125,7 +165,12 @@ impl Tabs {
                 .text_ellipsis_middle()
                 .justify_center()
                 .overflow_hidden()
-                .px(TAB_PAD_X)
+                .pl(TAB_PAD_X)
+                .pr(if close.is_some() {
+                    CLOSE_GAP
+                } else {
+                    TAB_PAD_X
+                })
                 // A box that can shrink: a text that is itself the flex item keeps its whole width, so it would be
                 // clipped instead of cut with an ellipsis.
                 .child(
@@ -136,6 +181,7 @@ impl Tabs {
                         .child(title),
                 ),
         )
+        .children(close)
         // The change scrolls the tab fully in (#179): a click can land on the visible part of a cut tab, and a key
         // can pick one out of view. A whole tab doesn't move.
         .on_click(move |_, window, cx| click(window, cx))

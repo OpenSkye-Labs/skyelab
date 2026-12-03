@@ -54,16 +54,16 @@ fn dock_tabs_keep_their_order_and_active_tab_across_a_thread_switch(cx: &mut gpu
     assert_eq!(
         before.0.len(),
         4,
-        "precondition: \"+\", two side chats and Files {before:?}"
+        "precondition: two side chats, Files and \"+\" {before:?}"
     );
     assert_eq!(before.1, Some(second));
     let sides: Vec<PanelId> = ws.read_with(cx, |ws, _| {
         ws.side_chats.iter().map(|p| p.entity_id().into()).collect()
     });
     assert_eq!(
-        before.0[1..3],
+        before.0[0..2],
         sides[..],
-        "precondition: \"+\", the side chats, then Files"
+        "precondition: the side chats, then Files, then \"+\" (last, #260)"
     );
 
     a.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));

@@ -157,9 +157,10 @@ pub trait Panel: BasePanel {
         menu
     }
 
-    /// Where zoom is offered; `None` offers it nowhere.
+    /// Where zoom is offered; `None` offers it nowhere. A toolbar button by default, so every tab of a group
+    /// offers it the same way (#260: it showed only on the one panel that asked).
     fn zoom_control(&self, _: &App) -> Option<PanelControl> {
-        Some(PanelControl::Menu)
+        Some(PanelControl::Both)
     }
 
     /// `false` for a panel that draws its own chrome: alone in its group, it gets no title bar.
@@ -262,6 +263,8 @@ mod dock_tab_active_visible_test;
 #[cfg(test)]
 mod dock_tab_arrow_reveal_test;
 #[cfg(test)]
+mod dock_tab_close_test;
+#[cfg(test)]
 mod dock_tab_edge_cue_test;
 #[cfg(test)]
 mod dock_tab_fade_a11y_test;
@@ -273,3 +276,5 @@ mod dock_tab_keyboard_scroll_test;
 mod dock_tab_menu_id_test;
 #[cfg(test)]
 mod dock_tab_resize_test;
+#[cfg(test)]
+mod dock_tab_toolbar_test;

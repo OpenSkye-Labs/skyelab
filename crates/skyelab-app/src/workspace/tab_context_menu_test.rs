@@ -213,7 +213,8 @@ fn tab_context_menu_right_panel_respects_closable_and_unsaved_preview(cx: &mut T
     let (ws, _thread, cx) = open_thread_with(&f, true, cx);
     let root = f.project.clone();
 
-    // Open Changes, Devices, and Preview -> right dock tabs: [0: Surfaces, 1: Changes, 2: Devices, 3: Preview]
+    // Open Changes, Devices, and Preview -> right dock tabs: [0: Changes, 1: Devices, 2: Preview, 3: Surfaces] (the
+    // "+" stays last, #260)
     cx.dispatch_action(OpenThreadChanges);
     cx.dispatch_action(OpenDevices);
     ws.update_in(cx, |ws, window, cx| {
@@ -231,8 +232,8 @@ fn tab_context_menu_right_panel_respects_closable_and_unsaved_preview(cx: &mut T
     assert!(preview.read_with(cx, |p, _| p.unsaved()));
     assert_eq!(ws.read_with(cx, |ws, cx| ws.right_tab_count(cx)), 4);
 
-    // 1. Right-click Surfaces (dock-tab-0): menu paints, Escape dismisses, Surfaces stays unclosable.
-    let surfaces_at = cx.debug_bounds("dock-tab-0").expect("surfaces tab").center();
+    // 1. Right-click Surfaces (dock-tab-3): menu paints, Escape dismisses, Surfaces stays unclosable.
+    let surfaces_at = cx.debug_bounds("dock-tab-3").expect("surfaces tab").center();
     right_click(cx, surfaces_at);
     assert!(ws.read_with(cx, |ws, _| ws.tab_menu.is_open()));
     assert_menu_painted(cx);
@@ -240,16 +241,16 @@ fn tab_context_menu_right_panel_respects_closable_and_unsaved_preview(cx: &mut T
     draw(cx);
     assert!(!ws.read_with(cx, |ws, _| ws.tab_menu.is_open()));
 
-    // 2. Right-click Changes (dock-tab-1) -> Close tab (1st item).
-    let changes_at = cx.debug_bounds("dock-tab-1").expect("changes tab").center();
+    // 2. Right-click Changes (dock-tab-0) -> Close tab (1st item).
+    let changes_at = cx.debug_bounds("dock-tab-0").expect("changes tab").center();
     right_click(cx, changes_at);
     assert_menu_painted(cx);
     cx.simulate_keystrokes("down enter");
     draw(cx);
     assert_eq!(ws.read_with(cx, |ws, cx| ws.right_tab_count(cx)), 3);
 
-    // 3. Right-click dirty Preview (now dock-tab-2) -> Close tab must ask Save/Discard/Cancel.
-    let preview_at = cx.debug_bounds("dock-tab-2").expect("preview tab").center();
+    // 3. Right-click dirty Preview (now dock-tab-1) -> Close tab must ask Save/Discard/Cancel.
+    let preview_at = cx.debug_bounds("dock-tab-1").expect("preview tab").center();
     right_click(cx, preview_at);
     assert_menu_painted(cx);
     cx.simulate_keystrokes("down enter");
@@ -263,9 +264,9 @@ fn tab_context_menu_right_panel_respects_closable_and_unsaved_preview(cx: &mut T
     assert!(preview.read_with(cx, |p, _| p.unsaved()));
     assert_eq!(ws.read_with(cx, |ws, cx| ws.right_tab_count(cx)), 3);
 
-    // 4. Right-click Devices (dock-tab-1) -> Close all tabs (3rd item):
+    // 4. Right-click Devices (dock-tab-0) -> Close all tabs (3rd item):
     //    Devices closes immediately, dirty Preview asks, Discard closes it, Surfaces stays.
-    let devices_at = cx.debug_bounds("dock-tab-1").expect("devices tab").center();
+    let devices_at = cx.debug_bounds("dock-tab-0").expect("devices tab").center();
     right_click(cx, devices_at);
     assert_menu_painted(cx);
     cx.simulate_keystrokes("down down down enter");

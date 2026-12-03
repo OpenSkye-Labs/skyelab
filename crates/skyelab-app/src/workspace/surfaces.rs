@@ -11,7 +11,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Kbd;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
-use crate::ui::dock::{BasePanel, Panel, PanelControl};
+use crate::ui::dock::{BasePanel, Panel};
 use crate::ui::{Icon, v_flex};
 use gpui::{
     Action, App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
@@ -125,10 +125,6 @@ impl Panel for SurfacesPanel {
             cx.entity_id().into(),
             Icon::new(SkyeIcon::Plus).size_3p5(),
         )
-    }
-    // The expand button, and a working Zoom item in "…" (a menu-less control leaves that item disabled).
-    fn zoom_control(&self, _: &App) -> Option<PanelControl> {
-        Some(PanelControl::Both)
     }
     // The tools panel's tabs open `tab_context_menu`'s menu.
     fn tab_menu(&self, _: &App) -> bool {

@@ -261,8 +261,28 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let plus = crate::ui::dock::PanelId::from(self.surfaces.entity_id());
         self.dock.update(cx, |dock, cx| {
-            dock.add_panel_view(panel_handle(panel), DockPlacement::Right, None, window, cx);
+            let id = crate::ui::dock::PanelId::from(panel.entity_id());
+            // Before the "+" (Open a surface), which stays the last tab, as T3's and Zed's add button (#260).
+            let before = (dock.tabs(DockPlacement::Right))
+                .and_then(|g| g.panels.iter().position(|p| *p == plus))
+                .filter(|_| dock.panel(id).is_none());
+            match before {
+                Some(ix) => {
+                    dock.insert_panel_view(
+                        panel_handle(panel),
+                        DockPlacement::Right,
+                        ix,
+                        window,
+                        cx,
+                    );
+                    dock.select_panel(id, window, cx);
+                }
+                None => {
+                    dock.add_panel_view(panel_handle(panel), DockPlacement::Right, None, window, cx)
+                }
+            }
             if !dock.is_dock_open(DockPlacement::Right) {
                 dock.toggle_dock(DockPlacement::Right, window, cx);
             }

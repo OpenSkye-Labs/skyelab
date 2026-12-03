@@ -29,8 +29,9 @@ impl BasePanel for Tab {
     fn panel_name(&self) -> &'static str {
         self.name
     }
+    // `dock_tab_close_test`: a panel named "Doc …" stands for one the user may close.
     fn closable(&self, _: &App) -> bool {
-        false
+        self.name.starts_with("Doc")
     }
 }
 
