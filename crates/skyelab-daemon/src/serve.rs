@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures::{SinkExt, StreamExt};
 use skyelab_protocol::{
     Call, ErrorCode, Hello, Reply, Request, RpcError, ServerMessage, ShellChange,
-    TUNNEL_CAPABILITY, ThreadEvent, negotiate,
+    TUNNEL_CAPABILITY, ThreadEvent,
 };
 use tokio::sync::{Notify, Semaphore, broadcast, mpsc};
 use tokio::task::JoinSet;
@@ -447,7 +447,7 @@ fn hello(
     shared: &Shared,
     events: &mut Option<broadcast::Receiver<ThreadEvent>>,
 ) -> Step {
-    match negotiate(protocol) {
+    match crate::pose::negotiate(protocol) {
         Ok(protocol) => {
             // A tunnel gets no pushed events: its next frame must be the `open_tunnel` reply. A receiver whose
             // sender is gone never yields one.

@@ -41,6 +41,18 @@ and #122, #124, #125 and #127 once each.
 - **When a fake can't answer the way the real CLI or model does** (a multi-line reply, a prompt the real CLI
   shows), extend the fake first, then check. Name what the fake still can't do in the PR.
 - For a Usage loading capture, use `SKYELAB_VERIFY_USAGE_LOADING=1` in the debug bundle. It gives the normally brief store read six seconds on screen.
+- **Remote machines: two debug instances on one Mac**, never a real tailnet. Each gets its own throwaway `HOME` and a
+  fake `SKYELAB_TAILSCALE_BIN` whose `status --json`, `cert` and `whois` answer for loopback. Debug builds only, each
+  refused at launch (exit 2 with the reason) when malformed, never ignored:
+  - `SKYELAB_VERIFY_DAEMON_PORT=<1-65535>` on the sharing instance: its daemon's port, so several share at once.
+  - `SKYELAB_VERIFY_PROTOCOL_MINOR=<n>` on the sharing instance: its hello says protocol 1.n (n at most this build's),
+    to check how a client handles an older machine.
+  - `SKYELAB_VERIFY_REMOTE_HOSTS=<name=ip:port,...>` on the connecting instance: each listed MagicDNS name is dialled
+    at that loopback address (loopback only, no DNS). Names not listed resolve as usual, loopback still refused.
+  - `SKYELAB_VERIFY_REMOTE_CA=<ca.pem>` on the connecting instance: the listed names' certificates must chain to this
+    CA instead of the public roots. It needs `SKYELAB_VERIFY_REMOTE_HOSTS`; other names keep the public roots.
+
+  TLS 1.3, the exact-name check, whois on both sides and device approval all still run.
 - **Write it in the PR's "Live check" section**: the build, the window size, frontmost or not, the steps, and the
   data shape. A reviewer can then see what wasn't covered.
 - **`Fixes #N` only when every point of the issue is done.** Otherwise write `Refs #N` and list what's left, so

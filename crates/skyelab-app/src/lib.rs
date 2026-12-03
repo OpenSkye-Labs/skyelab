@@ -26,6 +26,8 @@ mod updates;
 #[cfg(test)]
 mod updates_test;
 mod verify_actions;
+#[cfg(debug_assertions)]
+mod verify_remote;
 mod window_layout;
 mod workspace;
 
@@ -272,10 +274,14 @@ pub fn run() {
         );
         // This machine's own source calls the very backend the daemon serves, so it gets the same checks.
         cx.set_global(workspace::LocalBackend(served.clone()));
+        let daemon_config = skyelab_daemon::Config::default();
+        #[cfg(debug_assertions)]
+        let daemon_config =
+            verify_remote::or_exit(verify_remote::daemon(daemon_config, &verify_remote::env));
         let host = remote::Host {
             settings_path: AppSettings::default_path(),
             tailnet: tailnet.clone(),
-            config: skyelab_daemon::Config::default(),
+            config: daemon_config,
             backend: served,
             slot,
         };
@@ -318,11 +324,17 @@ pub fn run() {
             cx.set_global(environment::ShellCacheDir(dir));
         }
         let setup_tailnet = tailnet.clone();
+        #[cfg(debug_assertions)]
+        let verify = verify_remote::or_exit(verify_remote::client(&verify_remote::env));
         cx.set_global(workspace::WindowKit {
             options: std::rc::Rc::new(window_options),
             setup: std::rc::Rc::new(move |ws, window, cx| {
                 ws.set_remote(remote.clone(), None, window, cx);
                 let mut options = environment::client_options(setup_tailnet.clone());
+                #[cfg(debug_assertions)]
+                if let Some(verify) = verify.clone() {
+                    options = options.verify_remote(verify);
+                }
                 options.device_key = Some(device_key.clone());
                 let tailnet = setup_tailnet.clone();
                 ws.set_environments(tailnet, AppSettings::default_path(), options, window, cx);
