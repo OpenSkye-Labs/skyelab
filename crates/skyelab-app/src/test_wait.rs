@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, AsyncApp, VisualTestContext};
+use gpui::{App, AsyncApp, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -28,10 +28,16 @@ pub(crate) fn wait_until(
     panic!("timed out waiting for {what}");
 }
 
+/// `run_until_parked` with [`DEADLINE`]: for a test that runs a real folder watch, whose thread can keep waking work
+/// (#267). `test_wait_watch_test` enforces it.
+pub(crate) fn settle(cx: &TestAppContext, what: &str) {
+    run_until_idle(cx, Instant::now() + DEADLINE, what);
+}
+
 /// `run_until_parked`, one task at a time against `until`: an app that never goes idle (work woken from another
 /// thread, such as a folder watch, faster than it runs) fails the test with a message, where `run_until_parked`
 /// spun past nextest's 180 s kill with none (#242).
-fn run_until_idle(cx: &mut VisualTestContext, until: Instant, what: &str) {
+fn run_until_idle(cx: &TestAppContext, until: Instant, what: &str) {
     let executor = cx.executor();
     while executor.tick() {
         if Instant::now() >= until {

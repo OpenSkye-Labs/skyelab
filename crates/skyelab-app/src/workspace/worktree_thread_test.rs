@@ -137,7 +137,7 @@ pub(super) fn open_thread_on<'a>(
         ws.read_with(cx, |ws, _| ws.project.is_some())
     });
     cx.dispatch_action(NewThread);
-    cx.run_until_parked();
+    crate::test_wait::settle(cx, "the thread tab opened");
     let thread = ws
         .read_with(cx, |ws, _| ws.open_threads.last().cloned())
         .expect("thread tab");

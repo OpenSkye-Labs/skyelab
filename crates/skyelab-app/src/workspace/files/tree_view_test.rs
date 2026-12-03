@@ -270,7 +270,7 @@ fn a_change_on_disk_keeps_open_folders_selection_and_scroll(cx: &mut TestAppCont
         t.scroll.scroll_to_item(150, gpui::ScrollStrategy::Top);
         cx.notify(); // the scroll applies when the list draws
     });
-    cx.run_until_parked();
+    crate::test_wait::settle(cx, "the scroll drawn");
     let offset = o
         .tree
         .read_with(cx, |t, _| t.scroll.0.borrow().base_handle.offset());

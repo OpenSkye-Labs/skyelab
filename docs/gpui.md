@@ -167,6 +167,11 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
   - `wait_until` runs the executor one task at a time against its deadline, never a bare `run_until_parked`: work
     woken from another thread (a folder watch) faster than it runs never parks, and `run_until_parked` then spun
     past nextest's 180 s kill with no message (#242, Windows). A test's own polling loop does the same.
+  - A test that runs a real folder watch (`folder_watch::init`) never calls `run_until_parked` or `advance_clock`,
+    in its body or in any helper it calls: settle with `crate::test_wait::settle` (the same thing with the 60 s
+    deadline) or wait with `wait_until`. One bare `run_until_parked` between two `wait_until`s hung the Files tree
+    test on Windows (#267) after #242 had fixed only the shared waits. `test_wait_watch_test` fails on any such call,
+    following the test's helpers into the `*_test` modules it imports.
   - A watcher's "ready" (or "not ready yet") must mean its OS watch is in place, and a watch added for a new path
     (a `.git` that just appeared) is followed by a read of what it covers: a change made before the watch sends no
     event. `git init` makes `.git` first and fills it later, so a check in between found no repo and nothing woke
