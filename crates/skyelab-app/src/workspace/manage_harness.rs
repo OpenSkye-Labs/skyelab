@@ -64,6 +64,34 @@ impl Rig {
         id
     }
 
+    /// A thread in a second project, so rows print their project again (one shared project drops it, #262).
+    #[cfg(unix)] // its tests run the fake agent, a shell script
+    pub fn other_project_thread(&self, cx: &mut VisualTestContext) -> i64 {
+        let other = self.f.project_dir.parent().expect("parent").join("other-app");
+        std::fs::create_dir_all(&other).expect("dir");
+        let id = {
+            let store = self.f.store.lock().expect("lock");
+            let p = store.create_project("other-app", &other).expect("project");
+            store
+                .create_thread(&NewRow {
+                    project_id: p.id,
+                    title: "Other work",
+                    cwd: &other,
+                    account_id: "acme",
+                    status: "idle",
+                })
+                .expect("thread")
+                .id
+        };
+        self.ws.update(cx, |ws, cx| ws.load_projects(None, cx));
+        let ws = self.ws.clone();
+        wait_until(cx, "second project", |cx| {
+            ws.read_with(cx, |ws, _| ws.projects.len() == 2)
+        });
+        self.reload(cx);
+        id
+    }
+
     pub fn reload(&self, cx: &mut VisualTestContext) {
         self.ws.update(cx, |ws, cx| ws.load_threads(cx));
         cx.run_until_parked();

@@ -331,9 +331,8 @@ fn thread_row(
                 .children(meta.recorder(marks.nested, snooze.sidebar.clone()))
                 .text_size(ui::META)
                 .text_color(muted)
-                // Empty under a one-project filter, and left out under a comparison group's row, which names it:
-                // every row would repeat it.
-                .when(!project.is_empty() && !marks.nested, |el| {
+                // Empty under a one-project filter; left out under a comparison group's row and when every row shares it.
+                .when(marks.shows_project(&project), |el| {
                     let w = meta_width(&project, window);
                     el.child(ui::Monogram::new(&project)).child(
                         crate::workspace::shown_text::label(

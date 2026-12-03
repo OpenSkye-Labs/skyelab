@@ -159,6 +159,10 @@ pub struct UsagePage {
     pub metric: Metric,
     /// `None` until the first read lands.
     pub data: Option<UsageData>,
+    /// The accounts the first read is reading, named beside its spinner.
+    pub reading: Vec<gpui::SharedString>,
+    /// A read is under way.
+    pub loading: bool,
     pub view: UsageView,
     /// The read in flight; a newer one replaces it.
     _load: Option<Task<()>>,
@@ -171,6 +175,8 @@ impl UsagePage {
             range: Range::default(),
             metric: Metric::default(),
             data: None,
+            reading: Vec::new(),
+            loading: false,
             view: UsageView::default(),
             _load: None,
         }
@@ -185,6 +191,8 @@ impl UsagePage {
         cx: &mut Context<Self>,
     ) {
         let accounts = config.accounts.clone();
+        self.reading = accounts.iter().map(|a| a.label.clone().into()).collect();
+        self.loading = true;
         let since = usage::since(today_start());
         let read = cx.background_spawn(async move {
             let s = super::lock(&store)?;
@@ -202,14 +210,23 @@ impl UsagePage {
                 projects,
             })
         });
-        self._load = Some(cx.spawn(async move |this, cx| match read.await {
-            Ok(data) => {
-                let _ = this.update(cx, |this, cx| {
-                    this.data = Some(data);
-                    this.rederive(cx);
-                });
-            }
-            Err(e) => eprintln!("reading usage failed: {e:#}"),
+        self._load = Some(cx.spawn(async move |this, cx| {
+            let read = read.await;
+            let _ = this.update(cx, |this, cx| {
+                this.loading = false;
+                match read {
+                    Ok(data) => {
+                        this.data = Some(data);
+                        this.rederive(cx);
+                    }
+                    // Not spinning on: the next open or poll reads again.
+                    Err(e) => {
+                        eprintln!("reading usage failed: {e:#}");
+                        this.reading.clear();
+                        cx.notify();
+                    }
+                }
+            });
         }));
     }
 

@@ -59,14 +59,14 @@ fn the_account_stays_whole_beside_the_context_meter(cx: &mut gpui::TestAppContex
         if w == 1940. && main_meter.iter().any(|(t, _)| t != "12% context") {
             found.push(format!("{w} pt: the main composer's meter drew {main_meter:?}, want \"12% context\""));
         }
+        // Sidebar rows draw the same badge, and a row may cut it to a readable start (#184's rule; with the project
+        // left out of rows that all share it, #262, the row has room for one): the two composers draw it whole.
         let drawn = shown_text::shown(&format!("account-name:{ACCOUNT}"));
-        if drawn.len() < 2 {
-            found.push(format!("{w} pt: {} account chips drawn, want the thread's and the side chat's", drawn.len()));
-        }
-        for (text, _) in drawn {
-            if text != ACCOUNT {
-                found.push(format!("{w} pt: an account chip drew {text:?} (meter {side_meter:?})"));
-            }
+        let whole = drawn.iter().filter(|(text, _)| text == ACCOUNT).count();
+        if whole < 2 {
+            found.push(format!(
+                "{w} pt: {whole} whole account chips of {drawn:?} (meter {side_meter:?}), want the thread's and the side chat's"
+            ));
         }
     }
     assert!(found.is_empty(), "CUT:\n{}", found.join("\n"));

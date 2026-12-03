@@ -55,6 +55,19 @@ pub(super) fn usage_alert(usage: &[AccountUsage], now_ms: i64) -> Option<UsageAl
     alert
 }
 
+/// The rail's icon for `item`: Settings' own for the two places that open there.
+pub(super) fn rail_icon(item: RailItem) -> SkyeIcon {
+    match item {
+        RailItem::Home => SkyeIcon::Home,
+        RailItem::Bots => SkyeIcon::Bot,
+        RailItem::PullRequests => SkyeIcon::GitPullRequest,
+        RailItem::Issues => SkyeIcon::CircleDot,
+        RailItem::Scheduled => Section::Scheduled.skye_icon(),
+        RailItem::Usage => Section::Usage.skye_icon(),
+        RailItem::Settings => SkyeIcon::Settings,
+    }
+}
+
 /// A rail item. `close` (the item of the Settings section shown now): a second click closes Settings, as a page
 /// toggle would, instead of opening it again.
 fn rail_button(
@@ -130,7 +143,7 @@ impl Workspace {
             .relative()
             .child(rail_button(
                 "rail-usage",
-                SkyeIcon::ChartNoAxesColumn,
+                rail_icon(RailItem::Usage),
                 usage_tip,
                 Box::new(OpenUsage),
                 active == RailItem::Usage,
@@ -159,7 +172,7 @@ impl Workspace {
             .border_color(theme.sidebar_border)
             .child(rail_button(
                 "rail-home",
-                SkyeIcon::Home,
+                rail_icon(RailItem::Home),
                 "Home".into(),
                 Box::new(OpenHome),
                 active == RailItem::Home,
@@ -168,7 +181,7 @@ impl Workspace {
             ))
             .child(rail_button(
                 "rail-bots",
-                SkyeIcon::Bot,
+                rail_icon(RailItem::Bots),
                 "Bots".into(),
                 Box::new(OpenBots),
                 active == RailItem::Bots,
@@ -178,7 +191,7 @@ impl Workspace {
             .child(
                 rail_button(
                     "rail-prs",
-                    SkyeIcon::GitPullRequest,
+                    rail_icon(RailItem::PullRequests),
                     "Pull requests".into(),
                     Box::new(OpenPullRequests),
                     active == RailItem::PullRequests,
@@ -190,7 +203,7 @@ impl Workspace {
             .child(
                 rail_button(
                     "rail-issues",
-                    SkyeIcon::CircleDot,
+                    rail_icon(RailItem::Issues),
                     "Issues".into(),
                     Box::new(OpenIssues),
                     active == RailItem::Issues,
@@ -205,7 +218,7 @@ impl Workspace {
                 self.settings_open,
                 rail_button(
                     "rail-scheduled",
-                    SkyeIcon::Clock,
+                    rail_icon(RailItem::Scheduled),
                     "Scheduled tasks".into(),
                     Box::new(OpenSettingsSection {
                         section: Section::Scheduled,
@@ -224,7 +237,7 @@ impl Workspace {
             .child(
                 rail_button(
                     "rail-settings",
-                    SkyeIcon::Settings,
+                    rail_icon(RailItem::Settings),
                     "Settings".into(),
                     Box::new(OpenSettings),
                     active == RailItem::Settings,

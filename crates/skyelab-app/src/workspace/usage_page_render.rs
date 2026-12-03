@@ -5,6 +5,7 @@ use super::details_panel::{limit_text, usage_bar};
 use super::timeline_text::count;
 use super::usage_page::{Metric, UsagePage, UsageView};
 use crate::ui;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{ActiveTheme as _, Theme};
 use crate::ui::{h_flex, v_flex};
 use gpui::{
@@ -230,6 +231,30 @@ fn chart(view: &UsageView, colors: &[Hsla], theme: &Theme) -> AnyElement {
         .into_any_element()
 }
 
+/// The first read's status: a spinner and the accounts it reads (each account's limits can take seconds).
+fn reading(accounts: &[gpui::SharedString], theme: &Theme) -> impl IntoElement {
+    let text = if accounts.is_empty() {
+        "Reading usage…".to_owned()
+    } else {
+        format!("Reading usage for {}…", accounts.join(", "))
+    };
+    h_flex()
+        .id("usage-reading")
+        .role(gpui::accesskit::Role::Status)
+        .aria_label(text.clone())
+        .gap_2()
+        .px_2()
+        .text_size(ui::BODY)
+        .text_color(theme.muted_foreground)
+        .child(
+            div()
+                .debug_selector(|| "usage-reading-spinner".into())
+                .child(ui::Spinner::new().size(gpui::rems(0.875))),
+        )
+        .child(text)
+        .test_support()
+}
+
 impl Render for UsagePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("UsagePage");
@@ -278,10 +303,17 @@ impl Render for UsagePage {
             )
             .child(toggles);
         let Some(_) = &self.data else {
+            let status = if self.loading {
+                reading(&self.reading, cx.theme()).into_any_element()
+            } else {
+                ui::EmptyState::new("Usage couldn't be read")
+                    .hint("It reads again when you reopen Usage.")
+                    .into_any_element()
+            };
             return v_flex()
                 .gap_8()
                 .child(header)
-                .child(ui::EmptyState::new("Reading usage…"))
+                .child(status)
                 .into_any_element();
         };
         let view = &self.view;

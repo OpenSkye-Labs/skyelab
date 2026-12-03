@@ -59,6 +59,8 @@ pub(super) fn rows(cx: &App) -> Vec<KeyRow> {
                 }
                 haystack.push(' ');
                 haystack.push_str(&b.context);
+                haystack.push(' ');
+                haystack.push_str(&context_words(&b.context)); // the words the row shows ("voice input")
             }
             Some(KeyRow {
                 name: label.into(),
@@ -80,13 +82,46 @@ impl KeyRow {
     }
 }
 
-/// A binding's context as the page says it: "BrowserFind" → "in Browser Find"; a compound predicate stays as written.
+/// A binding's context as the page says it, a place: "ComposerDictation > SkyeTextInput" → "in voice input" (the
+/// innermost place that isn't a plain text field). Any other predicate (`!`, `&&`, `==`) stays as written.
 pub(super) fn context_words(context: &str) -> String {
-    if context.chars().all(char::is_alphanumeric) {
-        format!("in {}", crate::palette::humanize(context))
-    } else {
-        format!("when {context}")
+    let parts: Vec<&str> = context.split(" > ").map(str::trim).collect();
+    let plain = |p: &&str| !p.is_empty() && p.chars().all(char::is_alphanumeric);
+    if !parts.iter().all(plain) {
+        return format!("when {context}");
     }
+    let place = parts
+        .iter()
+        .rev()
+        .find(|p| **p != "SkyeTextInput")
+        .or(parts.last())
+        .copied()
+        .unwrap_or(context);
+    format!("in {}", place_name(place))
+}
+
+/// A key context's name in words: the table, else its CamelCase split, lowercase, without the kit's "Skye".
+fn place_name(context: &str) -> String {
+    const NAMES: &[(&str, &str)] = &[
+        ("ComposerDictation", "voice input"),
+        ("ComposerPrompt", "the prompt"),
+        ("ComposerMenu", "the composer menu"),
+        ("Composer", "the composer"),
+        ("ModelPicker", "the model picker"),
+        ("SkyeTextInput", "a text field"),
+        ("SkyePalette", "the command palette"),
+        ("SkyeDiff", "a diff"),
+        ("SkyeDialog", "a dialog"),
+        ("Thread", "a thread"),
+    ];
+    if let Some((_, name)) = NAMES.iter().find(|(c, _)| *c == context) {
+        return (*name).to_owned();
+    }
+    let short = context
+        .strip_prefix("Skye")
+        .filter(|s| !s.is_empty())
+        .unwrap_or(context);
+    crate::palette::humanize(short).to_lowercase()
 }
 
 /// Whether every word of `query` is in the row.
@@ -167,7 +202,7 @@ impl Settings {
                     v_flex()
                         .items_end()
                         .gap_1()
-                        .children(row.binds.iter().map(|b| {
+                        .children(row.binds.iter().enumerate().map(|(i, b)| {
                             h_flex()
                                 .gap_1()
                                 .when(b.custom, |el| {
@@ -181,12 +216,21 @@ impl Settings {
                                             .child("Custom"),
                                     )
                                 })
-                                // Where the key works, as words: a raw context name read like another key.
-                                .when(b.context.as_ref() != "Workspace", |el| {
+                                // Where the key works, as words: a raw context name read like another key. The
+                                // raw one (what keybindings.toml takes) shows on hover.
+                                // No context (a global key such as ⌘Q) works everywhere, as Workspace does.
+                                .when(!matches!(b.context.as_ref(), "" | "Workspace"), |el| {
+                                    let key = format!("key-context:{}:{i}", row.id);
                                     el.child(
                                         div()
+                                            .id(SharedString::from(key.clone()))
+                                            .debug_selector(move || key)
                                             .text_size(ui::META)
                                             .text_color(muted)
+                                            .tooltip(ui::Tooltip::text(format!(
+                                                "context = \"{}\"",
+                                                b.context
+                                            )))
                                             .child(context_words(&b.context)),
                                     )
                                 })
@@ -196,16 +240,18 @@ impl Settings {
                 };
                 widgets::row(i == 0, cx)
                     .justify_between()
-                    .child(
-                        v_flex()
+                    // The raw action ID (what keybindings.toml takes) on hover, not under every label (#262).
+                    .child({
+                        let key = format!("key-name:{}", row.id);
+                        div()
+                            .id(SharedString::from(key.clone()))
+                            .debug_selector(move || key)
                             .min_w_0()
-                            .child(
-                                div()
-                                    .font_weight(gpui::FontWeight::MEDIUM)
-                                    .child(row.name.clone()),
-                            )
-                            .child(ui::mono(row.id.clone(), theme).text_size(ui::META)),
-                    )
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .aria_description(row.id.clone())
+                            .tooltip(ui::Tooltip::text(row.id.clone()))
+                            .child(row.name.clone())
+                    })
                     .child(keys)
                     .into_any_element()
             })

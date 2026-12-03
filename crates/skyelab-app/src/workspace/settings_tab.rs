@@ -36,6 +36,16 @@ impl Workspace {
         self.open_settings_at(crate::settings::Section::Usage, window, cx);
     }
 
+    /// Settings → Scheduled tasks (⌘K's entry; the Scheduled tasks empty state points there).
+    pub(super) fn open_scheduled_tasks(
+        &mut self,
+        _: &OpenScheduledTasks,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_at(crate::settings::Section::Scheduled, window, cx);
+    }
+
     /// Shows Settings as a modal over this window (T3's `AppRouteModal`) on `section`, or moves an open one there.
     /// One per window: each window's workspace has its own Settings view, drawn by [`Self::settings_modal`].
     pub(super) fn open_settings_at(
@@ -204,6 +214,18 @@ impl Workspace {
         }
     }
 
+    /// Settings shows Usage, which has neither its data nor a read under way.
+    fn usage_unread(&self, cx: &App) -> bool {
+        let Some(s) = self.settings.as_ref().map(|s| s.read(cx)) else {
+            return false;
+        };
+        s.section == crate::settings::Section::Usage
+            && s.usage.as_ref().is_some_and(|p| {
+                let p = p.read(cx);
+                p.data.is_none() && !p.loading
+            })
+    }
+
     /// The Settings view, created on first use with the accounts as they are on disk now.
     pub(super) fn ensure_settings(
         &mut self,
@@ -252,6 +274,10 @@ impl Workspace {
             this.push_config(cx);
             this.refresh_logins(cx); // an account added or its folder changed; cached answers aren't asked again
             this.poll_usage(cx); // Usage picked in the nav
+            // ...which also reads what the store has now, not only after the first limits poll answers (#262).
+            if this.settings_open && this.usage_unread(cx) {
+                this.reload_usage(cx);
+            }
             cx.notify();
             // Every window binds folders from the same file.
             this.each_other_window(cx, |ws, cx| {

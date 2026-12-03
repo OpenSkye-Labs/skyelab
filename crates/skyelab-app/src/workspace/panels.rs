@@ -113,7 +113,7 @@ impl Render for Welcome {
                         .text_color(theme.muted_foreground.opacity(0.5))
                         .child("Onboarding"),
                 )
-                .child(super::layout::panel_toggles(window, cx));
+                .child(super::layout::panel_toggles(window, cx, true));
             return v_flex()
                 .id("welcome")
                 .track_focus(&self.focus)
@@ -207,7 +207,7 @@ impl Render for Welcome {
                     .text_color(theme.muted_foreground.opacity(0.5))
                     .child("No active thread"),
             )
-            .child(super::layout::panel_toggles(window, cx));
+            .child(super::layout::panel_toggles(window, cx, true));
         v_flex()
             .id("welcome")
             .track_focus(&self.focus)

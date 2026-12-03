@@ -125,7 +125,12 @@ impl Section {
     }
 
     pub(super) fn icon(self) -> Icon {
-        Icon::new(match self {
+        Icon::new(self.skye_icon())
+    }
+
+    /// The section's icon; the rail and ⌘K draw the same one for the same place.
+    pub(crate) const fn skye_icon(self) -> SkyeIcon {
+        match self {
             Section::General => SkyeIcon::Settings2,
             Section::Appearance => SkyeIcon::Palette,
             Section::Chat => SkyeIcon::MessagesSquare,
@@ -142,7 +147,7 @@ impl Section {
             Section::ConnectedApps => SkyeIcon::Plug,
             Section::Privacy => SkyeIcon::Lock,
             Section::About => SkyeIcon::Info,
-        })
+        }
     }
 
     /// Whether Restore defaults has anything to reset here.

@@ -351,7 +351,7 @@ impl RemoteThreadView {
                     .child(l)
             }))
             .child(pill(self.env_badge().into(), state.color(theme)))
-            .child(super::layout::panel_toggles(window, cx))
+            .child(super::layout::panel_toggles(window, cx, true))
             .into_any_element()
     }
 }
