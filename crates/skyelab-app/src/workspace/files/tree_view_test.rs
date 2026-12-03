@@ -21,7 +21,8 @@ pub(super) fn open(root: PathBuf, cx: &mut TestAppContext) -> (Open, &mut Visual
         crate::ui::init(cx);
         bind_keys(cx);
     });
-    let (tree, cx) = cx.add_window_view(|window, cx| FileTreePanel::new(root, window, cx));
+    let (tree, cx) =
+        crate::test_wait::window_view(cx, |window, cx| FileTreePanel::new(root, window, cx));
     let opened = Rc::new(RefCell::new(Vec::new()));
     let sink = opened.clone();
     let sub = cx.update(|_, cx| {
@@ -262,7 +263,7 @@ fn a_change_on_disk_keeps_open_folders_selection_and_scroll(cx: &mut TestAppCont
         std::fs::write(root.join(format!("z{i:03}.txt")), "").expect("write");
     }
     let (o, cx) = open(root.clone(), cx);
-    cx.simulate_keystrokes("down down right");
+    crate::test_wait::keys(cx, "down down right");
     wait_until(cx, "src listed", |cx| {
         paths(&o, cx).contains(&"src/main.rs".to_string())
     });

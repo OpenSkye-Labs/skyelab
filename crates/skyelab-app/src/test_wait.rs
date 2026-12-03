@@ -3,7 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, AsyncApp, TestAppContext, VisualTestContext};
+use gpui::{
+    Action, App, AsyncApp, Context, Entity, Keystroke, Render, TestAppContext, VisualTestContext,
+    Window,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -32,6 +35,38 @@ pub(crate) fn wait_until(
 /// (#267). `test_wait_watch_test` enforces it.
 pub(crate) fn settle(cx: &TestAppContext, what: &str) {
     run_until_idle(cx, Instant::now() + DEADLINE, what);
+}
+
+// gpui's `add_window_view`, `dispatch_action`, `simulate_keystrokes` / `simulate_input` and `simulate_event` (every
+// `simulate_mouse_*`, `simulate_click`) end in a bare `run_until_parked`. These do the same through the non-draining
+// calls underneath (`add_window`, `Window::dispatch_action`, `Window::dispatch_keystroke`), then [`settle`].
+
+/// `add_window_view`, settled under the deadline.
+pub(crate) fn window_view<V: 'static + Render>(
+    cx: &mut TestAppContext,
+    build: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+) -> (Entity<V>, &mut VisualTestContext) {
+    let window = cx.add_window(build);
+    let view = window.root(cx).expect("a window just opened has its root");
+    let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    settle(cx, "the window opened");
+    (view, cx)
+}
+
+/// `dispatch_action`, settled under the deadline.
+pub(crate) fn act(cx: &mut VisualTestContext, action: impl Action) {
+    cx.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+    settle(cx, action.name());
+}
+
+/// `simulate_keystrokes` (space-separated, as gpui parses them), settled under the deadline.
+pub(crate) fn keys(cx: &mut VisualTestContext, keys: &str) {
+    let os = cx.update(|_, cx| cx.platform_info().os);
+    for key in keys.split(' ') {
+        let key = Keystroke::parse_with_os(key, os).expect("a valid keystroke");
+        cx.update(|window, cx| window.dispatch_keystroke(key, cx));
+    }
+    settle(cx, keys);
 }
 
 /// `run_until_parked`, one task at a time against `until`: an app that never goes idle (work woken from another
