@@ -262,12 +262,12 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
                 .font_family(theme.mono_font_family.clone())
                 .child(
                     div()
-                        .text_color(ui::ink(theme, theme.success))
+                        .text_color(ui::count_ink(theme, added as u64, theme.success))
                         .child(format!("+{added}")),
                 )
                 .child(
                     div()
-                        .text_color(ui::ink(theme, theme.danger))
+                        .text_color(ui::count_ink(theme, removed as u64, theme.danger))
                         .child(format!("−{removed}")),
                 ),
         );

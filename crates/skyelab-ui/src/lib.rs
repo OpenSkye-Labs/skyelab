@@ -404,6 +404,16 @@ pub fn ink(theme: &Theme, color: Hsla) -> Hsla {
     }
 }
 
+/// A diff count's colour (`+N` in success, `−N` in danger, as [`ink`]): a zero is muted, since a red "−0" reads as
+/// something removed (#252).
+pub fn count_ink(theme: &Theme, n: u64, color: Hsla) -> Hsla {
+    if n == 0 {
+        theme.muted_foreground
+    } else {
+        ink(theme, color)
+    }
+}
+
 /// A thread's state as the UI shows it: the store's status strings, plus a stale binding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {

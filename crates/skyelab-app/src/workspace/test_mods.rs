@@ -580,6 +580,8 @@ mod approval_rows_test;
 #[cfg(test)]
 mod shell_outcome_test;
 #[cfg(test)]
+mod zero_count_test;
+#[cfg(test)]
 mod read_row_path_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod thread_control_test;
