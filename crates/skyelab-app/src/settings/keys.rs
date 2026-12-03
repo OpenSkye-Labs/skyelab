@@ -277,7 +277,10 @@ impl Settings {
             areas.push(
                 v_flex()
                     .gap_3()
-                    .child(widgets::heading(area.title(), "", cx).debug_selector(move || key))
+                    // A subsection title, a step below the page's own heading.
+                    .child(
+                        ui::subsection_title(area.title(), cx.theme()).debug_selector(move || key),
+                    )
                     .child(ui::group(cx.theme()).children(group))
                     .into_any_element(),
             );
