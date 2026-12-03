@@ -29,3 +29,30 @@ fn the_checkout_says_local_at_the_reporters_window(cx: &mut gpui::TestAppContext
         .any(|s| s.label() == Some("Checkout: Local"));
     assert!(named, "the checkout is named by its word");
 }
+
+/// With a long branch and the meter (the live check's footer), the branch gives way to its floor before the
+/// checkout's word does, at both reporter windows.
+#[gpui::test]
+fn the_checkout_keeps_its_word_beside_a_long_branch(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = open_thread(&f, cx);
+    send(cx);
+    wait_until(cx, "the thread", |cx| thread.read_with(cx, |t, _| t.thread.is_some()));
+    super::side_chat_account_cut_test::with_meter(&thread, cx);
+    for (w, h) in [(1940., 1290.), (900., 720.)] {
+        cx.simulate_resize(size(px(w), px(h)));
+        thread.update(cx, |t, cx| {
+            t.composer.footer.branch = Some("feature/orbit-planner-export".into());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        super::shown_text::clear();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        let drawn: Vec<_> = super::shown_text::shown("footer-checkout-text")
+            .into_iter()
+            .map(|(t, _)| t)
+            .collect();
+        assert_eq!(drawn, ["Local"], "BARE_CHECKOUT_ICON at {w} x {h}: {drawn:?}");
+    }
+}
