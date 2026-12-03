@@ -186,6 +186,38 @@ jobs:
             [ -n "${!v}" ] || unset "$v"
           done
           cargo packager --release -p skyelab-app -f "$FORMATS"
+      # cargo-packager 0.11.8 notarizes only the .app: notarize and staple the dmg too, so Gatekeeper accepts the download.
+      # Runs before the API key file is removed. A rejected dmg fails the job and prints its notarytool log (no secrets).
+      - name: Notarize the dmg
+        if: runner.os == 'macOS' && steps.signing.outputs.macos == 'true'
+        shell: bash
+        env:
+          NOTARY: ${{ steps.signing.outputs.notary }}
+          APPLE_API_KEY: ${{ steps.signing.outputs.notary == 'api' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_ISSUER: ${{ steps.signing.outputs.notary == 'api' && secrets.APPLE_API_ISSUER || '' }}
+          APPLE_ID: ${{ steps.signing.outputs.notary == 'appleid' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ steps.signing.outputs.notary == 'appleid' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ steps.signing.outputs.notary == 'appleid' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          if [ "$NOTARY" = api ]; then
+            auth=(--key "$RUNNER_TEMP/notary-api-key.p8" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
+          else
+            auth=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
+          fi
+          for dmg in target/release/*.dmg; do
+            # notarytool's exit code alone doesn't say Accepted: read the status from its JSON.
+            out=$(xcrun notarytool submit "$dmg" "${auth[@]}" --wait --output-format json) || true
+            echo "$out"
+            id=$(jq -r '.id // empty' <<<"$out" 2>/dev/null || true)
+            status=$(jq -r '.status // empty' <<<"$out" 2>/dev/null || true)
+            if [ "$status" != Accepted ]; then
+              echo "::error::notarizing $dmg failed: ${status:-no status}"
+              if [ -n "$id" ]; then xcrun notarytool log "$id" "${auth[@]}" || true; fi
+              exit 1
+            fi
+            xcrun stapler staple "$dmg"
+            xcrun stapler validate "$dmg"
+          done
       - name: Remove App Store Connect API key
         if: always() && runner.os == 'macOS'
         run: rm -f "$RUNNER_TEMP/notary-api-key.p8"
