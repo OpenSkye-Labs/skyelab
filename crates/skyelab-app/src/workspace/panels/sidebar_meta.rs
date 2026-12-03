@@ -115,7 +115,7 @@ pub(super) fn meta_floors(
     let (icon, gap) = (px(12.), px(2.));
     let mut items = vec![px(0.)]; // the spacer
     let project = item.project.clone().unwrap_or_default();
-    if !project.is_empty() && !marks.nested {
+    if marks.shows_project(&project) {
         items.push(px(16.) + px(4.) + meta_width(&project, window).min(px(120.)));
     }
     if let Some(m) = &marks.machine {

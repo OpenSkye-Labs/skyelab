@@ -37,7 +37,7 @@ The **Files** tab (a tree of the thread's folder), **Go to File** (<kbd>⌘P</kb
 The sidebar lists the threads of all your projects in one list: **Pinned** first, then **Working** (agents running
 now, even on a page you're not looking at), then the rest by when they last changed: **Today**, **Yesterday**, **Previous 7 days** and **Older**. A thread
 waiting for your answer is your turn, not the agent's: it lists by time, its row saying what it waits for. Each row
-shows the title, then a line with the project (left out while the list is narrowed to one project), the account the
+shows the title, then a line with the project (left out while the list is narrowed to one project, or while every listed thread is in the same one; screen readers still hear it), the account the
 project's folder is bound to (**No account** in the warning color if it has none), the pull request opened from the
 thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch that thread works on, by the part after its last `/` (`feature/alpha-one` shows **alpha-one**, the part that tells threads apart; hover the row for the whole name) (its worktree's branch, else the branch its folder had checked out at its last turn or its own branch switch; another thread switching the folder doesn't change it, and a thread from before SkyeLab recorded branches shows none until its next turn).
 Beside the title is the thread's state (**Working 1m 12s**, counting up while the turn runs,
@@ -119,7 +119,7 @@ thread details card; one with a button (**Undo**, **Restart**) stays 10 seconds 
 and Windows, outside text fields), and so do a mouse's back and forward buttons.
 
 The page's top row shows where you are (project / thread) and its actions, and at its right end four buttons show
-and hide the thread details card (<kbd>⇧⌘B</kbd>), the sidebar (<kbd>⌘B</kbd>), the terminal drawer (<kbd>⌘J</kbd>) and the right panel (<kbd>⌥⌘R</kbd>). These buttons work wherever the focus is, a terminal included. The drawer and the status bar: [user-guide-terminal.md](user-guide-terminal.md).
+and hide the thread details card (on Bots, Pull requests and Issues, which show no thread, only the sidebar and terminal ones) (<kbd>⇧⌘B</kbd>), the sidebar (<kbd>⌘B</kbd>), the terminal drawer (<kbd>⌘J</kbd>) and the right panel (<kbd>⌥⌘R</kbd>). These buttons work wherever the focus is, a terminal included. The drawer and the status bar: [user-guide-terminal.md](user-guide-terminal.md).
 Drag
 a panel's edge to resize it. Drag the sidebar's edge almost to the window's left edge and it fades; let go there and
 it hides (anywhere else the drag only resizes it, down to its minimum width). A hidden sidebar comes back with
@@ -184,7 +184,8 @@ Starting threads, scratch threads, the composer, permissions, queueing and steer
 ## Scheduled tasks
 
 Saved prompts that start a thread on a schedule (intervals, daily, weekdays, cron), missed runs, and the account
-rule for unattended runs: [user-guide-scheduled.md](user-guide-scheduled.md).
+rule for unattended runs: [user-guide-scheduled.md](user-guide-scheduled.md). Open them from the rail's clock or
+**Open scheduled tasks** in ⌘K.
 
 ## Pull requests and issues
 

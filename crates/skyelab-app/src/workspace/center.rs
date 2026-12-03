@@ -27,6 +27,11 @@ pub(crate) enum Page {
 }
 
 impl Page {
+    /// A full-width page with no thread (Pull requests, Issues, Bots): no terminal drawer, tools panel or details card.
+    pub(crate) fn is_full(&self) -> bool {
+        matches!(self, Page::Github(_) | Page::Bots)
+    }
+
     /// How settings.toml remembers the page: `thread:<id>`, `settings:<section>`, `github:<page>` or `welcome`. A draft (no row yet)
     /// and a remote thread (another machine's id) come back as Welcome.
     pub(crate) fn key(&self, cx: &App) -> String {
@@ -256,7 +261,7 @@ impl Workspace {
     /// A full-width page (Pull requests, Issues, Bots) has no thread for the terminal drawer or the tools panel to
     /// serve: put them away while it shows, and bring back the ones that were open when a thread page returns.
     fn fit_docks_to_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let full = matches!(self.page, Page::Github(_) | Page::Bots);
+        let full = self.page.is_full();
         let docks = [DockPlacement::Right, DockPlacement::Bottom];
         let open = |this: &Self, at, cx: &App| this.dock.read(cx).is_dock_open(at);
         match (full, self.page_docks) {

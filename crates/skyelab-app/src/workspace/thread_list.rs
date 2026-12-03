@@ -18,6 +18,9 @@ mod row_text;
 pub(super) use row_text::pr_label;
 #[path = "shelves.rs"]
 mod shelves;
+
+#[path = "thread_list_listed.rs"]
+mod listed;
 pub(super) use shelves::*;
 
 /// Adds the project to the sidebar's scope filter, or takes it out.
@@ -70,6 +73,7 @@ impl Workspace {
             .as_ref()
             .and_then(|(_, hits)| hits.as_ref());
         let one_project = self.scope.len() == 1;
+        let same_project = self.lists_one_project();
         let mut marks = std::collections::HashMap::new();
         let mut item = |t: &Thread| {
             let id: SharedString = format!("thread-{}", t.id).into();
@@ -158,6 +162,7 @@ impl Workspace {
                     group: None,
                     nested: false,
                     machine: None,
+                    same_project,
                 },
             );
             SidebarItem {
@@ -216,6 +221,13 @@ impl Workspace {
         super::compare_sidebar::mark_groups(&mut marks, group_rows);
         // Linked machines' rows join the list after the comparison groups are marked, so none lands inside one.
         let ([lp, lw, lr, ls, lt], linked_state) = self.linked_rows(&mut marks, cx);
+        if [&lp, &lw, &lr, &ls, &lt]
+            .iter()
+            .any(|rows| !rows.is_empty())
+        {
+            // Another machine's rows list its own projects: the name tells them apart again.
+            marks.values_mut().for_each(|m| m.same_project = false);
+        }
         pinned.extend(lp);
         working.extend(lw);
         super::env_linked::merge_by_time(&mut rest, lr, &marks);
@@ -328,26 +340,6 @@ impl Workspace {
         }
         super::compare_sidebar::keep_groups_together(&mut groups);
         groups
-    }
-
-    /// The listed threads (in the scope, matching the filter) as (not archived, archived), newest first.
-    pub(super) fn listed_threads(&self) -> (Vec<&Thread>, Vec<&Thread>) {
-        // A title is checked live (rows change after a search ran); message matches come from the last search,
-        // which reruns whenever the thread list reloads.
-        let matches = |t: &&Thread| match &self.thread_search {
-            None => true,
-            Some((q, hits)) => {
-                // The store's rules (a short word starts a word, #79); a query of only quotes matches nothing.
-                skyelab_store::title_matches(&t.title, q)
-                    || hits.as_ref().is_some_and(|hits| hits.contains_key(&t.id))
-            }
-        };
-        let in_scope = |t: &&Thread| self.scope.is_empty() || self.scope.contains(&t.project_id);
-        self.threads
-            .iter()
-            .filter(in_scope)
-            .filter(matches)
-            .partition(|t| t.archived_at.is_none())
     }
 
     /// The scope filter's check row: the project joins the filter, or leaves it.

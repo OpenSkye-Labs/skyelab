@@ -47,6 +47,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::new_window))
             .on_action(|_: &crate::updates::CheckForUpdates, _, cx| crate::updates::check(true, cx))
             .on_action(cx.listener(Self::open_usage))
+            .on_action(cx.listener(Self::open_scheduled_tasks))
             .on_action(cx.listener(Self::schedule_text))
             .on_action(cx.listener(Self::open_pull_requests))
             .on_action(cx.listener(Self::open_issues))
@@ -201,7 +202,7 @@ impl Workspace {
     /// right dock when it is open. A deferred layer, so it paints over the dock's content. The card is the
     /// `DetailsPanel` entity drawn as a cached view: a streamed delta that redraws the thread doesn't redraw it.
     fn details_card(&self, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
-        if !self.details_open {
+        if !self.details_open || self.page.is_full() {
             return None;
         }
         let right = self.dock_width(DockPlacement::Right, cx);

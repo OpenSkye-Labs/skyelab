@@ -18,6 +18,7 @@ actions!(
         GoForward,
         OpenOnboarding,
         OpenUsage,
+        OpenScheduledTasks,
         OpenHome,
         OpenBots
     ]

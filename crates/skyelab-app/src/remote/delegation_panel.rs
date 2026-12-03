@@ -124,13 +124,13 @@ fn requests(remote: &Remote, theme: &Theme) -> Vec<AnyElement> {
         .collect()
 }
 
+const NO_LINKS_HINT: &str = "When an agent on another of your machines asks to start threads here, its request shows on this page for you to allow or deny.";
+
 fn links(remote: &Remote, theme: &Theme) -> Vec<AnyElement> {
     if remote.delegation_links.is_empty() {
         return vec![
             ui::group_row(true, theme)
-                .child(ui::EmptyState::new("No machines may delegate here").hint(
-                    "When an agent on another of your machines asks to start threads here, its request shows above.",
-                ))
+                .child(ui::EmptyState::new("No machines may delegate here").hint(NO_LINKS_HINT))
                 .into_any_element(),
         ];
     }

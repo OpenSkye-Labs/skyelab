@@ -50,7 +50,7 @@ fn backoff(failures: u32) -> Duration {
 }
 
 impl Workspace {
-    fn usage_shown(&self, cx: &gpui::App) -> bool {
+    pub(super) fn usage_shown(&self, cx: &gpui::App) -> bool {
         // A remote's accounts live on its machine; only this machine's CLIs are asked.
         !self.is_remote()
             && (self.details_open

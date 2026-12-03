@@ -112,16 +112,24 @@ pub(crate) fn page_header(window: &Window, cx: &App) -> Div {
         })
 }
 
-pub(crate) fn panel_toggles(window: &Window, cx: &App) -> impl IntoElement {
+/// The page header's panel toggles. `thread`: the page shows a thread; Bots, Pull requests and Issues don't, so they
+/// leave out Toggle thread details and Toggle tools panel, which only serve one (#262).
+pub(crate) fn panel_toggles(window: &Window, cx: &App, thread: bool) -> impl IntoElement {
     h_flex()
         .id("panel-toggles")
         .map(crate::ui::no_drag)
         .flex_shrink_0()
         .gap_0p5()
-        .children(dock_toggles(docks(window, cx)))
+        .children(
+            dock_toggles(docks(window, cx))
+                .into_iter()
+                .filter(move |(thread_only, _)| thread || !thread_only)
+                .map(|(_, b)| b),
+        )
 }
 
-fn dock_toggles(open: DockToggles) -> Vec<Button> {
+/// Each toggle, after whether it only serves a thread.
+fn dock_toggles(open: DockToggles) -> Vec<(bool, Button)> {
     // The tooltip shows the action's key binding for this OS.
     let toggle = |id: &'static str,
                   icon: SkyeIcon,
@@ -141,33 +149,45 @@ fn dock_toggles(open: DockToggles) -> Vec<Button> {
             })
     };
     vec![
-        toggle(
-            "toggle-details",
-            SkyeIcon::SquareMenu,
-            open.details,
-            "Toggle thread details",
-            &ToggleThreadDetails,
+        (
+            true,
+            toggle(
+                "toggle-details",
+                SkyeIcon::SquareMenu,
+                open.details,
+                "Toggle thread details",
+                &ToggleThreadDetails,
+            ),
         ),
-        toggle(
-            "toggle-sidebar",
-            SkyeIcon::PanelLeft,
-            open.left,
-            "Toggle sidebar",
-            &ToggleSidebar,
+        (
+            false,
+            toggle(
+                "toggle-sidebar",
+                SkyeIcon::PanelLeft,
+                open.left,
+                "Toggle sidebar",
+                &ToggleSidebar,
+            ),
         ),
-        toggle(
-            "toggle-bottom",
-            SkyeIcon::PanelBottom,
-            open.bottom,
-            "Toggle terminal",
-            &ToggleBottomPanel,
+        (
+            false,
+            toggle(
+                "toggle-bottom",
+                SkyeIcon::PanelBottom,
+                open.bottom,
+                "Toggle terminal",
+                &ToggleBottomPanel,
+            ),
         ),
-        toggle(
-            "toggle-right",
-            SkyeIcon::PanelRight,
-            open.right,
-            "Toggle tools panel",
-            &ToggleRightPanel,
+        (
+            true,
+            toggle(
+                "toggle-right",
+                SkyeIcon::PanelRight,
+                open.right,
+                "Toggle tools panel",
+                &ToggleRightPanel,
+            ),
         ),
     ]
 }
@@ -215,6 +235,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.page.is_full() {
+            return; // no thread for the tools panel to serve; its toggle isn't drawn either
+        }
         self.toggle(DockPlacement::Right, window, cx);
     }
 
@@ -226,6 +249,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.page.is_full() {
+            return;
+        }
         if self.details_open {
             self.close_details(window, cx);
         } else {

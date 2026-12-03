@@ -6,12 +6,21 @@ use gpui::TestAppContext;
 
 #[test]
 fn contexts_read_as_places() {
-    assert_eq!(context_words("ComposerDictation > SkyeTextInput"), "in voice input");
-    assert_eq!(context_words("ComposerPrompt > SkyeTextInput"), "in the prompt");
+    assert_eq!(
+        context_words("ComposerDictation > SkyeTextInput"),
+        "in voice input"
+    );
+    assert_eq!(
+        context_words("ComposerPrompt > SkyeTextInput"),
+        "in the prompt"
+    );
     assert_eq!(context_words("Thread > Composer"), "in the composer");
     assert_eq!(context_words("BrowserFind"), "in browser find");
     // A rule from the user's file that isn't a plain place stays as written.
-    assert_eq!(context_words("Editor && !Terminal"), "when Editor && !Terminal");
+    assert_eq!(
+        context_words("Editor && !Terminal"),
+        "when Editor && !Terminal"
+    );
 }
 
 #[gpui::test]
@@ -31,7 +40,8 @@ fn rows_keep_the_raw_id_for_hover(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let name = view.read_with(cx, |v, _| v.keys[0].id.to_string());
     assert!(
-        cx.debug_bounds(Box::leak(format!("key-name:{name}").into_boxed_str())).is_some(),
+        cx.debug_bounds(Box::leak(format!("key-name:{name}").into_boxed_str()))
+            .is_some(),
         "the row's name carries its ID for hover"
     );
 }

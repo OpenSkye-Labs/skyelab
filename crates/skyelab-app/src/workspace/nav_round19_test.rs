@@ -6,7 +6,6 @@ use super::gh_pages::{OpenIssues, OpenPullRequests};
 use super::layout::{ToggleRightPanel, ToggleThreadDetails};
 use super::left_rail::{RailItem, rail_icon};
 use super::manage_harness::rig;
-use super::threads_test::wait_until;
 use super::usage_page::UsagePage;
 use super::*;
 use crate::settings::Section;
@@ -91,6 +90,24 @@ fn usage_names_what_it_reads_beside_a_spinner(cx: &mut TestAppContext) {
     );
 }
 
+/// Item 3, the 4+ seconds: Usage picked in Settings' own nav reads the store at once, not only after the first
+/// limits poll answers.
+#[gpui::test]
+fn usage_picked_in_the_nav_reads_at_once(cx: &mut TestAppContext) {
+    let (r, cx) = rig(cx);
+    cx.dispatch_action(OpenSettings);
+    cx.run_until_parked();
+    let settings = r.ws.read_with(cx, |ws, _| ws.settings.clone()).expect("settings");
+    settings.update_in(cx, |s, window, cx| s.show(Section::Usage, window, cx));
+    let page = settings
+        .read_with(cx, |s, _| s.usage.clone())
+        .expect("usage page");
+    assert!(
+        page.read_with(cx, |p: &UsagePage, _| p.data.is_some() || !p.reading.is_empty()),
+        "UNREAD: Usage waits for the limits poll before reading the store"
+    );
+}
+
 /// Item 4: ⌘K offers Open scheduled tasks with no query, and it opens Settings → Scheduled tasks.
 #[gpui::test]
 fn palette_opens_scheduled_tasks(cx: &mut TestAppContext) {
@@ -136,25 +153,7 @@ fn rows_drop_a_project_every_listed_thread_shares(cx: &mut TestAppContext) {
     assert!(row.contains(&name), "the name lost the project: {row:?}");
 
     // A thread in a second project: now the label tells rows apart.
-    let other = r.f.project_dir.parent().expect("parent").join("other-app");
-    std::fs::create_dir_all(&other).expect("dir");
-    let third = {
-        let store = r.f.store.lock().expect("lock");
-        let p = store.create_project("other-app", &other).expect("project");
-        store
-            .create_thread(&skyelab_store::NewThread {
-                project_id: p.id,
-                title: "Other work",
-                cwd: &other,
-                account_id: "acme",
-                status: "idle",
-            })
-            .expect("thread")
-            .id
-    };
-    r.ws.update(cx, |ws, cx| ws.load_projects(None, cx));
-    wait_until(cx, "second project", |cx| r.ws.read_with(cx, |ws, _| ws.projects.len() == 2));
-    r.reload(cx);
+    let third = r.other_project_thread(cx);
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert!(drawn(cx, &format!("row-project:thread-{one}")), "two projects: label gone");

@@ -159,6 +159,8 @@ pub struct UsagePage {
     pub metric: Metric,
     /// `None` until the first read lands.
     pub data: Option<UsageData>,
+    /// The accounts the first read is reading, named beside its spinner.
+    pub reading: Vec<gpui::SharedString>,
     pub view: UsageView,
     /// The read in flight; a newer one replaces it.
     _load: Option<Task<()>>,
@@ -171,6 +173,7 @@ impl UsagePage {
             range: Range::default(),
             metric: Metric::default(),
             data: None,
+            reading: Vec::new(),
             view: UsageView::default(),
             _load: None,
         }
@@ -185,6 +188,7 @@ impl UsagePage {
         cx: &mut Context<Self>,
     ) {
         let accounts = config.accounts.clone();
+        self.reading = accounts.iter().map(|a| a.label.clone().into()).collect();
         let since = usage::since(today_start());
         let read = cx.background_spawn(async move {
             let s = super::lock(&store)?;

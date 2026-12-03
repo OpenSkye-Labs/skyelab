@@ -117,7 +117,7 @@ impl ThreadView {
                             .min_w(px(72.))
                     })),
             )
-            .child(super::layout::panel_toggles(window, cx))
+            .child(super::layout::panel_toggles(window, cx, true))
             .into_any_element()
     }
 
