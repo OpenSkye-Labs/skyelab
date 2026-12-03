@@ -158,9 +158,9 @@ pub fn install(
     cx.spawn(async move |cx| {
         let all = [&bins.claude, &bins.codex, &bins.cursor, &bins.antigravity].map(|b| b.clone());
         let versions = cx
-            .background_spawn(async move {
-                all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec()
-            })
+            .background_spawn(
+                async move { all.map(|b| skyelab_agent::agent_version(&b).ok()).to_vec() },
+            )
             .await;
         let mut first = true;
         loop {

@@ -132,5 +132,9 @@ fn a_watched_machine_keeps_sign_in_and_limits_fresh(cx: &mut gpui::TestAppContex
     cx.update(|_, cx| keep_fresh(&accounts, &bins, &store, cx));
     cx.run_until_parked();
     let calls = std::fs::read_to_string(config_dir.join("fake-usage.calls")).expect("asked");
-    assert_eq!(calls.lines().count(), 1, "asked once, not again right after");
+    assert_eq!(
+        calls.lines().count(),
+        1,
+        "asked once, not again right after"
+    );
 }

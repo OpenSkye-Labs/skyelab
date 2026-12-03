@@ -36,7 +36,7 @@ pub(crate) fn heading(title: &str, about: &str, cx: &App) -> gpui::Div {
 }
 
 /// A description as a named text node, so a screen reader reads it (Privacy's consent text, #157).
-fn about_text(title: &str, about: &str, color: gpui::Hsla) -> impl IntoElement {
+pub(super) fn about_text(title: &str, about: &str, color: gpui::Hsla) -> impl IntoElement {
     div()
         .id(SharedString::from(format!("about:{title}")))
         .role(gpui::accesskit::Role::Label)

@@ -19,19 +19,35 @@ fn lab() -> MachineResources {
             version: Some("2.1.0 (Claude Code)".into()),
             ..ProviderInfo::default()
         }],
-        accounts: vec![AccountInfo {
-            id: "remote-work".into(),
-            label: "Lab Work".into(),
-            provider: "claude".into(),
-            signed_in: Some(false),
-            usage: vec![UsageLimit {
-                label: "5h".into(),
-                used_percent: 42,
-                resets_at: None,
-                at_ms: 1,
-            }],
-            ..AccountInfo::default()
-        }],
+        accounts: vec![
+            AccountInfo {
+                id: "remote-work".into(),
+                label: "Lab Work".into(),
+                provider: "claude".into(),
+                signed_in: Some(false),
+                usage: vec![UsageLimit {
+                    label: "5h".into(),
+                    used_percent: 42,
+                    resets_at: None,
+                    at_ms: 1,
+                }],
+                ..AccountInfo::default()
+            },
+            AccountInfo {
+                id: "remote-limited".into(),
+                label: "Lab Limited".into(),
+                provider: "claude".into(),
+                limited: true,
+                // A window this machine doesn't know how to draw: left out, and no "no reading" next to Limited.
+                usage: vec![UsageLimit {
+                    label: "Monthly".into(),
+                    used_percent: 99,
+                    resets_at: None,
+                    at_ms: 1,
+                }],
+                ..AccountInfo::default()
+            },
+        ],
     }
 }
 
@@ -73,6 +89,10 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
         shown.iter().any(|n| n == usage_row),
         "the lab's account shows in Usage: {shown:?}"
     );
+    assert!(
+        shown.iter().any(|n| n == "Lab Limited on lab: Limited"),
+        "a limited account says so, and only that: {shown:?}"
+    );
 
     put(None, cx);
     let shown = names(cx);
@@ -93,9 +113,7 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
         "and in Settings → Accounts: {shown:?}"
     );
     assert!(
-        shown
-            .iter()
-            .any(|n| n == "Claude 2.1.0. Read-only here: change them in SkyeLab on lab."),
+        shown.iter().any(|n| n == "Claude 2.1.0"),
         "with what that machine has installed: {shown:?}"
     );
 }

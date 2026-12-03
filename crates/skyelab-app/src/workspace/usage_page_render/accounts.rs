@@ -326,7 +326,7 @@ impl UsagePage {
             .gap_2()
             .child(
                 ui::SectionHeader::new("Accounts & limits")
-                    .trailing(format!("{} accounts", self.view.accounts.len())),
+                    .trailing(super::account_count(self.view.accounts.len())),
             )
             .child(cards)
             .children(quiet)

@@ -35,6 +35,20 @@ fn value(metric: Metric, s: &Spend) -> String {
     }
 }
 
+fn account_count(n: usize) -> String {
+    match n {
+        1 => "1 account".into(),
+        n => format!("{n} accounts"),
+    }
+}
+
+#[test]
+fn one_account_is_singular() {
+    assert_eq!(account_count(1), "1 account");
+    assert_eq!(account_count(0), "0 accounts");
+    assert_eq!(account_count(2), "2 accounts");
+}
+
 fn turns(n: u64) -> String {
     match n {
         1 => "1 turn".into(),

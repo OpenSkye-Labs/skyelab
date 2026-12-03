@@ -104,16 +104,25 @@ impl Settings {
                             .child(a.label.clone()),
                     )
                     .child(
-                        div()
-                            .truncate()
+                        h_flex()
+                            .min_w_0()
+                            .gap_1p5()
                             .text_size(ui::META)
                             .text_color(theme.muted_foreground)
-                            .child(format!(
-                                "{} · {} · {}",
+                            .child(div().min_w_0().truncate().child(format!(
+                                "{} · {} ·",
                                 provider(&a.provider).map_or(a.provider.as_str(), |p| p.label()),
                                 a.id,
-                                sign_in(a)
-                            )),
+                            )))
+                            // Tinted like a local card's sign-in status.
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .when(a.signed_in == Some(false), |d| {
+                                        d.text_color(ui::ink(theme, theme.warning))
+                                    })
+                                    .child(sign_in(a)),
+                            ),
                     ),
             )
             .into_any_element()
@@ -141,12 +150,19 @@ impl Settings {
                     .pt_3()
                     .child(heading(
                         &format!("On {name}"),
-                        &format!(
-                            "{}. Read-only here: change them in SkyeLab on {name}.",
-                            providers_line(r)
-                        ),
+                        "Read-only here: change them in SkyeLab on that machine.",
                         cx,
                     ))
+                    .children({
+                        let line = providers_line(r);
+                        (!line.is_empty()).then(|| {
+                            div().px_1().child(super::widgets::about_text(
+                                &format!("{host} CLIs"),
+                                &line,
+                                theme.muted_foreground,
+                            ))
+                        })
+                    })
                     .child(if r.accounts.is_empty() {
                         div()
                             .px_1()

@@ -42,28 +42,29 @@ impl UsagePage {
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
-        let mut said: Vec<String> = a
-            .usage
-            .iter()
-            .filter_map(window)
-            .map(|w| format!("{} {}% used", w.label, (w.used * 100.).round()))
-            .collect();
-        if said.is_empty() {
+        // Windows this machine can't draw are left out, here and in the name.
+        let windows: Vec<UsageWindow> = a.usage.iter().filter_map(window).collect();
+        let limited = a
+            .limited
+            .then(|| limit_text(Some(a.limited_until), None, now))
+            .flatten();
+        let quiet = windows.is_empty() && limited.is_none();
+        let mut said: Vec<String> = limited.iter().cloned().collect();
+        said.extend(
+            windows
+                .iter()
+                .map(|w| format!("{} {}% used", w.label, (w.used * 100.).round())),
+        );
+        if quiet {
             said.push("no limit reading yet".into());
         }
         if a.signed_in == Some(false) {
             said.push("not signed in".into());
         }
         let name = format!("{} on {}: {}", a.label, short_host(host), said.join(", "));
-        let limits = a
-            .usage
+        let limits = windows
             .iter()
-            .filter_map(window)
-            .map(|w| super::accounts::limit(&w, now, true, theme));
-        let limited = a
-            .limited
-            .then(|| limit_text(Some(a.limited_until), None, now))
-            .flatten();
+            .map(|w| super::accounts::limit(w, now, true, theme));
         h_flex()
             .id(gpui::SharedString::from(format!(
                 "usage-machine-{host}-{i}-{}",
@@ -102,7 +103,7 @@ impl UsagePage {
                         limited.map(|t| div().text_color(ui::ink(theme, theme.danger)).child(t)),
                     )
                     .children(limits)
-                    .children(a.usage.is_empty().then(|| {
+                    .children(quiet.then(|| {
                         div()
                             .text_color(theme.muted_foreground)
                             .child("No limit reading yet")
@@ -138,7 +139,7 @@ impl UsagePage {
                     .gap_2()
                     .child(
                         ui::SectionHeader::new(format!("On {name}"))
-                            .trailing(format!("{} accounts", r.accounts.len())),
+                            .trailing(super::account_count(r.accounts.len())),
                     )
                     .child(if r.accounts.is_empty() {
                         div()
