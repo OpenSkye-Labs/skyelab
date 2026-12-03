@@ -13,6 +13,7 @@ fn started(f: &Fixture, client: &Client, cx: &mut VisualTestContext) -> (i64, u3
         Call::StartThread {
             project_id,
             prompt: "hello".into(),
+            options: None,
         },
     );
     let thread_id = match client.reply(2, &mut events, cx) {
@@ -59,7 +60,14 @@ impl Drop for Resume {
 }
 
 fn send_message(client: &Client, id: u64, thread_id: i64, text: String) {
-    client.send(id, Call::SendMessage { thread_id, text });
+    client.send(
+        id,
+        Call::SendMessage {
+            thread_id,
+            text,
+            options: None,
+        },
+    );
 }
 
 #[gpui::test]

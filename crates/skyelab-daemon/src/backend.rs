@@ -1,18 +1,23 @@
 //! What the daemon serves: [`Backend`] answers each RPC, [`StoreBackend`] is the real one.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use skyelab_core::AccountsConfig;
 
 use skyelab_protocol::{
     ErrorCode, PREVIEW_CHARS, PermissionAnswer, Project, RpcError, ShellDelta, ShellSnapshot,
-    Thread, ThreadEvent, ThreadRow,
+    Thread, ThreadEvent, ThreadRow, TurnOptions,
 };
 use skyelab_store::{RowChange, Store};
 
 use crate::Origin;
+pub use crate::not_wired::NotWired;
+use crate::not_wired::no_options;
+#[path = "backend_accounts.rs"]
+mod backend_accounts;
 use crate::shell::{Hub, ShellFeed};
+use backend_accounts::{accounts, wire_project};
 use serde_json::Value;
 use skyelab_protocol::{DelegateOp, Delegator};
 
@@ -24,6 +29,27 @@ pub trait Backend: Send + Sync + 'static {
     /// Returns the new thread's id.
     fn start_thread(&self, project_id: i64, prompt: &str) -> Result<i64, RpcError>;
     fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError>;
+    /// A start with the composer's model, effort, mode or attachments (1.10). A backend that can't honour them
+    /// refuses rather than run the thread without them.
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        o: TurnOptions,
+    ) -> Result<i64, RpcError> {
+        no_options(&o)?;
+        self.start_thread(project_id, prompt)
+    }
+    /// As [`Backend::start_thread_with`], for a follow-up.
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        o: TurnOptions,
+    ) -> Result<(), RpcError> {
+        no_options(&o)?;
+        self.send_message(thread_id, text)
+    }
     fn interrupt(&self, thread_id: i64) -> Result<(), RpcError>;
     fn answer_permission(&self, _: i64, _: &str, _: PermissionAnswer) -> Result<(), RpcError> {
         NotWired::err()
@@ -55,6 +81,26 @@ pub trait Backend: Send + Sync + 'static {
 pub trait Agents: Send + Sync + 'static {
     fn start_thread(&self, project_id: i64, prompt: &str) -> Result<i64, RpcError>;
     fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError>;
+    /// A start with the composer's choices (1.10): the app checks each against this machine's own providers.
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        o: TurnOptions,
+    ) -> Result<i64, RpcError> {
+        no_options(&o)?;
+        self.start_thread(project_id, prompt)
+    }
+    /// As [`Agents::start_thread_with`], for a follow-up.
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        o: TurnOptions,
+    ) -> Result<(), RpcError> {
+        no_options(&o)?;
+        self.send_message(thread_id, text)
+    }
     fn interrupt(&self, thread_id: i64) -> Result<(), RpcError>;
     /// Answers the permission request `request_id` the thread's agent waits on.
     fn answer_permission(&self, _: i64, _: &str, _: PermissionAnswer) -> Result<(), RpcError> {
@@ -71,30 +117,6 @@ pub trait Agents: Send + Sync + 'static {
     /// Runs a `delegate` call; this machine checks its own links, logins, binding and caps.
     fn delegate(&self, _: &Origin, _: Delegator, _: DelegateOp) -> Result<Value, RpcError> {
         NotWired::err()
-    }
-}
-
-/// Every call fails with [`ErrorCode::NotWired`].
-pub struct NotWired;
-
-impl NotWired {
-    fn err<T>() -> Result<T, RpcError> {
-        Err(RpcError::new(
-            ErrorCode::NotWired,
-            "running agents remotely is not wired up yet",
-        ))
-    }
-}
-
-impl Agents for NotWired {
-    fn start_thread(&self, _: i64, _: &str) -> Result<i64, RpcError> {
-        Self::err()
-    }
-    fn send_message(&self, _: i64, _: &str) -> Result<(), RpcError> {
-        Self::err()
-    }
-    fn interrupt(&self, _: i64) -> Result<(), RpcError> {
-        Self::err()
     }
 }
 
@@ -165,7 +187,11 @@ impl<A: Agents> Backend for StoreBackend<A> {
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {
         let projects = self.with_store(|s| s.list_projects())?;
-        Ok(projects.into_iter().map(wire_project).collect())
+        let accounts = self.accounts();
+        Ok(projects
+            .into_iter()
+            .map(|p| wire_project(p, &accounts))
+            .collect())
     }
 
     fn list_threads(&self, project_id: i64) -> Result<Vec<Thread>, RpcError> {
@@ -207,6 +233,24 @@ impl<A: Agents> Backend for StoreBackend<A> {
 
     fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError> {
         self.agents.send_message(thread_id, text)
+    }
+
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        options: TurnOptions,
+    ) -> Result<i64, RpcError> {
+        self.agents.start_thread_with(project_id, prompt, options)
+    }
+
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        options: TurnOptions,
+    ) -> Result<(), RpcError> {
+        self.agents.send_message_with(thread_id, text, options)
     }
 
     fn interrupt(&self, thread_id: i64) -> Result<(), RpcError> {
@@ -288,7 +332,10 @@ impl<A: Agents> Backend for StoreBackend<A> {
             let accounts = self.accounts();
             Ok(ShellSnapshot {
                 seq: 0,
-                projects: projects.into_iter().map(wire_project).collect(),
+                projects: projects
+                    .into_iter()
+                    .map(|p| wire_project(p, &accounts))
+                    .collect(),
                 threads: threads
                     .into_iter()
                     .map(|t| {
@@ -299,28 +346,6 @@ impl<A: Agents> Backend for StoreBackend<A> {
                 truncated: false,
             })
         })
-    }
-}
-
-/// Read on each listing, so a label edited in Settings shows on the next one. A file that doesn't load gives
-/// no labels, never stale ones.
-fn accounts(path: Option<&Path>) -> AccountsConfig {
-    let Some(path) = path else {
-        return AccountsConfig::default();
-    };
-    AccountsConfig::load(path).unwrap_or_else(|e| {
-        eprintln!("skyelab-daemon: no account labels: {e:#}");
-        AccountsConfig::default()
-    })
-}
-
-fn wire_project(p: skyelab_store::Project) -> Project {
-    Project {
-        id: p.id,
-        name: p.name,
-        // The store only accepts UTF-8 paths, so this is lossless.
-        path: p.path.to_string_lossy().into_owned(),
-        created_at: p.created_at,
     }
 }
 
@@ -403,7 +428,7 @@ fn read_rows(
                     return Ok(vec![ShellDelta::ProjectRemoved { id }]);
                 };
                 let threads = store.list_threads(id)?;
-                let mut deltas = vec![ShellDelta::ProjectUpdated(wire_project(p))];
+                let mut deltas = vec![ShellDelta::ProjectUpdated(wire_project(p, accounts))];
                 for t in threads {
                     deltas.push(thread(t)?);
                 }

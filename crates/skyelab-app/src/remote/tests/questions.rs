@@ -29,6 +29,7 @@ fn start_and_wait_for(
         Call::StartThread {
             project_id,
             prompt: prompt.into(),
+            options: None,
         },
     );
     let thread_id = match client.reply(2, events, cx) {

@@ -14,6 +14,7 @@ mod access;
 mod backend;
 mod forward;
 mod gate;
+mod not_wired;
 mod peers;
 mod pose;
 mod resources;
@@ -96,7 +97,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             port: skyelab_protocol::DEFAULT_PORT,
-            max_message_bytes: 1 << 20,
+            // A message's attachments (1.10) are up to 4 MB, about 5.4 MB as base64.
+            max_message_bytes: 8 << 20,
             max_in_flight: 16,
             idle_timeout: Duration::from_secs(300),
             gate_timeout: Duration::from_secs(10),

@@ -76,6 +76,7 @@ fn subscribe_snapshot_and_change_round_trip() {
             name: "app".into(),
             path: "/a".into(),
             created_at: 5,
+            provider: None,
         }],
         threads: vec![thread(3, 1, 2)],
         truncated: true,

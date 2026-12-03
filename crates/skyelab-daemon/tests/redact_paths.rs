@@ -57,10 +57,12 @@ fn backend_errors_reach_the_client_without_local_paths() {
         Call::StartThread {
             project_id: 1,
             prompt: "hi".into(),
+            options: None,
         },
         Call::SendMessage {
             thread_id: 1,
             text: "hi".into(),
+            options: None,
         },
         Call::Interrupt { thread_id: 1 },
     ];
