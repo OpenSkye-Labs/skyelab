@@ -1,6 +1,7 @@
 //! Settings → Keybindings (T3's Keybindings page): every SkyeLab action with the keys that run it now,
 //! searchable, and the button that opens keybindings.toml. Editing happens in the file; this page reads it back.
 
+pub(super) use super::keys_areas::{Area, area};
 use super::{Settings, SettingsEvent, widgets};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
@@ -12,6 +13,8 @@ use gpui::{AnyElement, App, AsKeystroke as _, Context, Keystroke, SharedString, 
 pub(super) struct KeyRow {
     name: SharedString,
     pub(super) id: SharedString,
+    /// Where it works; the page lists rows under their area's heading (#254).
+    pub(super) area: Area,
     pub(super) binds: Vec<Bind>,
     /// Name, id, keys and contexts, lowercased: what the search matches.
     haystack: String,
@@ -65,13 +68,17 @@ pub(super) fn rows(cx: &App) -> Vec<KeyRow> {
             Some(KeyRow {
                 name: label.into(),
                 id: name.into(),
+                // An action the table misses (its test names it) still lists, last.
+                area: area(name).unwrap_or(Area::App),
                 binds,
                 haystack: haystack.to_lowercase(),
             })
         })
         .collect();
-    // Bound commands first (#254): A–Z alone opened the page on a wall of unbound ones.
-    rows.sort_by(|a, b| (a.binds.is_empty(), &a.name).cmp(&(b.binds.is_empty(), &b.name)));
+    // By area, then bound commands first (#254): A–Z alone opened the page on a wall of unbound ones.
+    rows.sort_by(|a, b| {
+        (a.area, a.binds.is_empty(), &a.name).cmp(&(b.area, b.binds.is_empty(), &b.name))
+    });
     rows
 }
 
@@ -187,11 +194,12 @@ impl Settings {
             })
             .collect();
         let theme = cx.theme();
-        let rows: Vec<AnyElement> = self
+        let rows: Vec<(Area, AnyElement)> = self
             .keys
             .iter()
             .enumerate()
             .map(|(i, row)| {
+                let first = i == 0 || self.keys[i - 1].area != row.area;
                 let keys = if row.binds.is_empty() {
                     div()
                         .text_size(ui::META)
@@ -238,7 +246,7 @@ impl Settings {
                         }))
                         .into_any_element()
                 };
-                widgets::row(i == 0, cx)
+                let el = widgets::row(first, cx)
                     .justify_between()
                     // The raw action ID (what keybindings.toml takes) on hover, not under every label (#262).
                     .child({
@@ -253,10 +261,31 @@ impl Settings {
                             .child(row.name.clone())
                     })
                     .child(keys)
-                    .into_any_element()
+                    .into_any_element();
+                (row.area, el)
             })
             .collect();
-        let empty = rows.is_empty().then(|| {
+        // One heading and card per area that has rows, in the table's order (rows are sorted by area).
+        let mut areas: Vec<AnyElement> = Vec::new();
+        let mut rows = rows.into_iter().peekable();
+        while let Some((area, el)) = rows.next() {
+            let mut group = vec![el];
+            while let Some((_, el)) = rows.next_if(|(a, _)| *a == area) {
+                group.push(el);
+            }
+            let key = format!("keys-area-{}", area.title());
+            areas.push(
+                v_flex()
+                    .gap_3()
+                    // A subsection title, a step below the page's own heading.
+                    .child(
+                        ui::subsection_title(area.title(), cx.theme()).debug_selector(move || key),
+                    )
+                    .child(ui::group(cx.theme()).children(group))
+                    .into_any_element(),
+            );
+        }
+        let empty = areas.is_empty().then(|| {
             widgets::row(true, cx)
                 .justify_center()
                 .py_8()
@@ -275,7 +304,8 @@ impl Settings {
             .when(!problems.is_empty(), |el| {
                 el.child(widgets::section("Problems in your file", "", problems, cx))
             })
-            .child(ui::group(theme).children(rows).children(empty))
+            .children(areas)
+            .children(empty.map(|e| ui::group(cx.theme()).child(e)))
             .into_any_element()
     }
 }

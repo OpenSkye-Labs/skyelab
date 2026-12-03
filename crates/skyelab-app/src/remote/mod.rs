@@ -7,7 +7,7 @@ mod panel;
 pub(crate) use agents::internal;
 pub use agents::{RemoteCall, Reply, UiAgents};
 pub use panel::RemotePanel;
-pub(crate) use panel::status_chip;
+pub(crate) use panel::{status_chip, status_details};
 
 use crate::ui::Theme;
 use gpui::{Action, AppContext as _, Context, Hsla, SharedString, Task, actions};
@@ -99,6 +99,20 @@ impl Status {
                 cert_until,
             } => format!("Sharing on {name}:{port} · certificate valid until {cert_until}").into(),
             Status::Failed(e) => format!("Not sharing: {e}").into(),
+        }
+    }
+
+    /// The long part of `label`, shown on its own line under the short pill (#156): where it shares and until when
+    /// its certificate holds, or why it failed.
+    pub fn details(&self) -> Option<SharedString> {
+        match self {
+            Status::Sharing {
+                name,
+                port,
+                cert_until,
+            } => Some(format!("On {name}:{port} · certificate valid until {cert_until}").into()),
+            Status::Failed(e) => Some(e.clone().into()),
+            Status::Off | Status::Starting => None,
         }
     }
 

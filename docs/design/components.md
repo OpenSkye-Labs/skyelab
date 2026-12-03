@@ -71,7 +71,9 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
   wrap, syntax colors (`set_language`), indent guides, find matches (`set_search`, `search_step`), auto-closing pairs,
   brace folding with gutter chevrons (`toggle_fold`), `read_only`. It
   fills its parent; give it a bounded height. The Gallery's Code editor section shows both looks.
-- **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`.
+- **`Pill`**: T3's badge and SkyeLab's chip, neutral or tinted with `color`, with an optional `icon`. Keep its text
+  short (a state, not a sentence): a pill cut with "…" and its rest only in a tooltip read as a bug (#156). Put the
+  long part on a wrapping line under it, as the sharing status does (`remote::status_details`).
   **`AccountBadge`**, **`StatusDot`**, **`SectionHeader`**, **`EmptyState`**, **`KeyHint`** are in `ui/components.rs`.
 - **`body_text(id, text)`** (`ui/components.rs`): text a screen reader must read, such as a dialog's explanation: a
   `Label` node named by its text. A bare string makes no accessibility node, so a dialog of plain strings exposed
