@@ -199,6 +199,7 @@ git worktree at `<project>/.skyelab/worktrees/<slug>` on a new branch `skyelab/<
 thread details card's branch row shows as **From <branch>** (the current branch unless you pick another). The `.skyelab` folder is
 added to the repo's local `info/exclude`, so it never shows up in `git status`.
 After the first send the footer says where the thread runs: **Local** (the project folder) or **Worktree**.
+A narrow footer moves the machine and the checkout menu into its **…** menu. A side chat's footer has no machine switcher.
 
 The thread details card then has:
 

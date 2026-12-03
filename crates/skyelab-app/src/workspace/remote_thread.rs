@@ -503,7 +503,6 @@ impl Render for RemoteThreadView {
                         host.into(),
                         crate::ui::SkyeIcon::Remote,
                         theme.accent,
-                        true,
                     ))
                     .children(account.map(|a| format!("· {a}"))),
             )

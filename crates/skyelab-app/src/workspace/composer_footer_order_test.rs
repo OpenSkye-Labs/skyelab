@@ -1,6 +1,7 @@
 //! #211.2: the footer's chips give way in one order as the row narrows: the checkout's label first, then the
 //! machine's. The machine's label needed its width plus 48 px while the checkout's needed only its own, so a little
-//! less room swapped "my-long-machine-name" for "Local checkout" mid-turn ("1 changed" → "2 changed").
+//! less room swapped "my-long-machine-name" for "Local checkout" mid-turn ("1 changed" → "2 changed"). Since #252 a
+//! chip that gives way moves into the "…" menu.
 
 use super::*;
 
@@ -12,8 +13,10 @@ fn widths() -> Widths {
         end_short: px(120.),
         end_max: px(180.),
         // A long machine name: wider than the checkout's label, as on the reporter's machine.
-        machine: Some((px(190.), px(42.))),
-        checkout: Some((px(110.), px(30.))),
+        machine: Some(px(190.)),
+        checkout_menu: Some(px(110.)),
+        checkout_word: None,
+        more: px(24.),
     }
 }
 
@@ -28,9 +31,9 @@ fn labels_only_grow_with_the_row_and_never_swap() {
     for w in 300..=900 {
         let row = px(w as f32);
         let l = choose(row, widths());
-        // The band the old rule swapped in: the checkout's label fits, the machine's (plus 48) doesn't.
-        let room = row - px(338.);
-        hit_band |= room >= px(110.) && room < px(190. + 48.);
+        // The band the old rule swapped in: the checkout's chip fits, the machine's (plus the "…") doesn't.
+        let room = row - px(304.);
+        hit_band |= room >= px(127.) && room < px(207. + 32.);
         assert!(
             !(l.checkout && !l.machine),
             "at {w} px the checkout keeps its label while the machine lost its: {l:?}"
