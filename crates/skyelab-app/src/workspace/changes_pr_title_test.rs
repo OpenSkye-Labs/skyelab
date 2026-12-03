@@ -8,7 +8,13 @@ use gpui::TestAppContext;
 use std::path::Path;
 
 const URL: &str = "https://github.com/acme/demo/pull/42";
-const TITLE: &str = "Parse nested lists";
+const TITLE: &str = "Parse nested lists in the importer";
+
+/// The whole title, or a readable cut of it (the panel's width decides).
+fn of_title(drawn: &str) -> bool {
+    drawn == TITLE
+        || drawn.strip_suffix('…').is_some_and(|p| TITLE.starts_with(p) && !shown_text::is_stub(drawn))
+}
 
 #[gpui::test]
 fn the_header_shows_the_branch_prs_title(cx: &mut TestAppContext) {
@@ -24,6 +30,7 @@ fn the_header_shows_the_branch_prs_title(cx: &mut TestAppContext) {
     .expect("pr");
     f.config.accounts[0].gh_config_dir = Some(gh_dir.clone());
     let (ws, thread, cx) = open_thread(&f, cx);
+    cx.simulate_resize(gpui::size(gpui::px(1940.), gpui::px(1290.)));
     let fake_gh = Path::new(env!("CARGO_MANIFEST_DIR")).join("../skyelab-git/tests/fixtures/fake-gh.sh");
     cx.update(|_, cx| cx.set_global(super::GhBin(fake_gh)));
     send(cx);
@@ -46,8 +53,30 @@ fn the_header_shows_the_branch_prs_title(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert!(
-        titles().iter().any(|t| t == TITLE),
+        titles().iter().any(|t| of_title(t)),
         "NO_TITLE: the Changes header drew {:?}, not the branch's PR title",
         titles()
     );
+
+    // At 1100 pt with the panel docked narrow, a long title gives way: the scope picker keeps its whole label, and
+    // the title keeps its readable first letters or goes. The live check saw the picker squeezed to a bare caret.
+    cx.simulate_resize(gpui::size(gpui::px(1100.), gpui::px(800.)));
+    for width in [280., 320., 360., 400., 440.] {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.dock.update(cx, |dock, cx| {
+                dock.set_dock_size(crate::ui::dock::DockPlacement::Right, gpui::px(width), window, cx)
+            })
+        });
+        shown_text::clear();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        let picker = shown_text::shown("button:change-scope");
+        let whole = picker.first().map(|(_, w)| *w);
+        assert!(
+            picker.iter().map(|(t, _)| t.as_str()).eq(["Working tree"]) && whole.is_some_and(|w| w > gpui::px(60.)),
+            "SQUEEZED at a {width} pt panel: the scope picker drew {picker:?} beside the PR title"
+        );
+        let stubs: Vec<String> = titles().into_iter().filter(|t| !t.is_empty() && !of_title(t)).collect();
+        assert!(stubs.is_empty(), "STUB at a {width} pt panel: the PR title drew {stubs:?}");
+    }
 }

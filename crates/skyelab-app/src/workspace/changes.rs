@@ -342,15 +342,16 @@ impl Render for ChangesView {
                     .min_w_0()
                     .gap_2()
                     // The folder gives way first (#83). The tab already says "Changes": only a PR's title shows (#251).
+                    // A PR title takes what the scope picker leaves: the picker stays whole (#251).
                     .children(heading.map(|title| {
-                        crate::workspace::shown_text::label("changes-title", title)
-                            .min_w_0()
-                            .text_ellipsis()
-                            .text_size(ui::BODY)
-                            .font_weight(FontWeight::MEDIUM)
+                        rows::names::readable_or_gone(
+                            crate::workspace::shown_text::label("changes-title", title)
+                                .text_size(ui::BODY)
+                                .font_weight(FontWeight::MEDIUM),
+                        )
                     }))
                     // The scope picker in the folder's place: the tab follows the thread, so its folder is known.
-                    .children(scopes)
+                    .children(scopes.map(|s| div().flex_none().child(s)))
                     // A PR names its repo. The folder's whole path shows on hover, until the picker takes its place.
                     .when(self.pr.is_none() && !has_scopes, |d| {
                         let home = dirs::home_dir();
