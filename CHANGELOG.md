@@ -6,32 +6,42 @@ All notable changes to SkyeLab are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.8]
+
 ### Added
 
 - **Opt-in usage data.** SkyeLab asks once whether to share anonymous usage data with PostHog and sends nothing
-  unless you say yes; change it in **Settings → Privacy**. What is sent and never sent:
-  [docs/user-guide-privacy.md](docs/user-guide-privacy.md).
+  unless you say yes; change it in **Settings → Privacy** ([what is sent](docs/user-guide-privacy.md)).
+- **Import from T3 Code**: projects and threads, with nothing ticked by default.
+- The `skyelab` CLI (`project list`, `thread list|start|send|show|wait|interrupt|stop`) and `skyelab mcp`, so agents
+  outside SkyeLab can drive its threads.
+- A **Files** tree in the tools panel, with filter, reveal and drag to mention.
+- Images you sent stay in the thread after a relaunch (#252).
+
+### Changed
+
+- The macOS app and dmg are notarized and stapled, so a first launch shows Apple's standard prompt (#7).
+- T3's chat feel: a floating composer, smooth streaming, one status bar, one account chip.
+- One keyboard focus model: Tab and Shift+Tab reach every control, F6 moves between regions, and no key reaches the
+  page under a dialog.
+- The UI is built on SkyeLab's own kit; gpui-component is gone.
 
 ### Fixed
 
-- Thread details shows the folder's current branch as soon as the agent switches branches (#172).
-- Narrow tabs cut their titles in the middle, so "Side chat" and "Side chat 2" stay distinct; hover shows the
-  whole title (#174).
-- A side chat's footer cuts a long account name inside the window instead of running past it; hover shows the whole
-  name (#178).
-- A dock tab strip with more tabs than fit fades the edge that hides them, and a tab picked from the keyboard scrolls
-  into view (#179).
-- Screen readers and Accessibility clients see the focused control again when SkyeLab is opened from Finder or the
-  Dock, not the window (#197).
-- Shift+Tab from the message box reaches the conversation while a reply streams in (#190).
-- Show menu on a message taller than the conversation opens its menu (#194).
-- The sidebar's threads can be reached from the keyboard: the list is one Tab stop, ↓/↑ move, Return opens and
-  Shift+F10 or the menu key opens a thread's menu (#208).
-- Tab and Shift+Tab reach every turn's controls, "Worked for" included, even scrolled out of view (#209).
-- Answering a permission request from the keyboard puts the keyboard back in the message box, or on the next request
-  waiting (#210); closing Settings over the floating tools panel leaves the keyboard in it (#185).
-- The empty tools panel's Tab stop is named for screen readers (#206).
-- A focused button keeps its focus when its list scrolls it out of view (#194).
+- The right panel: a × to close it when it floats, file links land on their line, a narrow saved width no longer
+  comes back, one Changes heading (#251).
+- Light mode: the selected sidebar row, dialog backdrops and diff colors read clearly; Settings fades the edge that
+  hides content (#254).
+- Only one sidebar menu is open at a time, and Delete sits last in red (#253).
+- A disclosure you open at the end of a turn keeps its header in view (#252).
+- Untrusted images are checked before decoding, with capped memory; pasted TIFFs attach as PNGs.
+- Threads, turns and side chats never show or rewind another thread's edits, and launches always use the thread's
+  account.
+- Many accessibility, narrow-window and sidebar fixes from rounds 7–18 of dogfooding.
+
+### Known limits
+
+- The Windows installer is not code-signed yet.
 
 ## [0.1.7]
 
@@ -253,7 +263,8 @@ testing by hand.
 - **Debug mode** with an overlay, a redacted debug log, Perfetto traces and opt-in profilers.
 - Release packages: `.dmg` (macOS arm64), `-setup.exe` (Windows), `.deb` and `.AppImage` (Linux).
 
-[Unreleased]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.4...v0.1.5
