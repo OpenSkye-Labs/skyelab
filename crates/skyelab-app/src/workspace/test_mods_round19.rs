@@ -10,6 +10,11 @@ mod changes_one_header_test;
 mod changes_clean_tree_test;
 #[cfg(all(test, unix))]
 mod changes_pr_signed_out_test;
+// #251 (left by #257): the branch's PR title in the Changes header, and each Devices row's buttons.
+#[cfg(all(test, unix))] // the fake agent and the fake gh are shell scripts
+mod changes_pr_title_test;
+#[cfg(all(test, unix))] // the fake adb and xcrun are shell scripts
+mod devices_variants_test;
 // #260 item 3: a cut line in an Edit card fades at the edge.
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod diff_view_fade_test;

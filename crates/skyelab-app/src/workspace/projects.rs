@@ -369,6 +369,8 @@ impl Workspace {
                         this.reread_pr(id, cx);
                     }
                 }
+                // The Changes header names the branch's PR (#251).
+                ThreadViewEvent::PrLinked => this.retitle_changes(view, cx),
                 ThreadViewEvent::PrUnlinked(url) => {
                     if let Some(id) = view.read(cx).thread.as_ref().map(|t| t.id) {
                         this.pr_unlinked(id, url.clone(), window, cx);

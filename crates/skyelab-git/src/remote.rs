@@ -250,6 +250,8 @@ pub struct PrStatus {
     pub failed: Vec<FailedCheck>,
     /// The head commit these checks are for (a merge pins it); `None` when gh gave no valid sha.
     pub head: Option<String>,
+    /// Its title, cleaned and capped like the PR list's; empty when gh gave none.
+    pub title: String,
 }
 
 /// Whether `config_dir` holds a github.com login, read from gh's `hosts.yml` without running gh: an account that
@@ -264,7 +266,7 @@ pub fn pr_status(gh: &crate::GitHub, url: &str) -> Result<PrStatus> {
     if skyelab_core::github_pr_url(url).as_deref() != Some(url) {
         return Err(invalid("not a GitHub pull request link"));
     }
-    let fields = "state,isDraft,mergedAt,reviewDecision,statusCheckRollup,headRefOid";
+    let fields = "state,isDraft,mergedAt,reviewDecision,statusCheckRollup,headRefOid,title";
     let args = ["pr", "view", url, "--json", fields];
     // A gh that never answers (a keychain prompt, a dead network) is killed, so polls can't pile up behind it.
     let out = checked_within(
@@ -300,6 +302,7 @@ pub fn parse_pr_view(json: &[u8]) -> Result<PrStatus> {
         review,
         failed,
         head: head_sha(&v),
+        title: crate::gh_lists::text(&v, "title", crate::MAX_TITLE),
     })
 }
 

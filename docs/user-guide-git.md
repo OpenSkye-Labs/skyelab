@@ -100,7 +100,8 @@ SkyeLab records a checkpoint of the thread's folder right before each agent turn
 would see, untracked ones included and ignored ones not. Checkpoints live under `refs/skyelab/checkpoints/` in the
 repo; your branches, index and stashes are never touched. Once a turn has ended, the Changes tab's header shows a scope
 picker on its left, where the folder name was: **Working tree** (the diff it always showed), **Since thread start**,
-and **Turn 1**, **Turn 2** and so on. The view toggles and **Refresh** stay on the right, on the same row.
+and **Turn 1**, **Turn 2** and so on. The view toggles and **Refresh** stay on the right, on the same row. Once the
+thread's branch has a pull request, its title shows before the picker (read with the folder's account's GitHub login).
 
 On a turn, the rewind button beside the picker (named **Rewind to before turn N**) puts the files back as they were when that turn started. It lists every file
 it would restore and delete before it does anything, and changes nothing if the files moved since. It works whenever

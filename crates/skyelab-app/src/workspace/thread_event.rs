@@ -32,6 +32,8 @@ pub enum ThreadViewEvent {
     RunScript(Box<skyelab_store::ProjectScript>),
     /// The details card unlinked this pull request from the thread: the workspace offers to undo it.
     PrUnlinked(String),
+    /// The thread's pull request link changed (opened, unlinked, linked again): its Changes tabs redraw their header.
+    PrLinked,
     /// The PR actions dialog merged or reviewed the thread's pull request: read it again now.
     PrActed,
     /// The project's scripts were edited.
