@@ -223,12 +223,16 @@ pub(in crate::workspace) fn after_layout(
     let list = &timeline.list;
     let mut m = timeline.motion.get();
     check_held(list, &mut m, window);
-    if let Some(ix) = m.reveal.take()
-        && let Some(row) = list.bounds_for_item(ix)
+    if let Some((head, last)) = m.reveal.take()
+        && let Some(head) = list.bounds_for_item(head)
     {
         let view = list.viewport_bounds();
+        // A last row past the overdraw isn't laid out: reveal as far as the header allows.
+        let bottom = list
+            .bounds_for_item(last)
+            .map_or(f32::MAX, |r| f32::from(r.bottom()));
         let d = reveal_delta(
-            (f32::from(row.top()), f32::from(row.bottom())),
+            (f32::from(head.top()), bottom),
             (f32::from(view.top()), f32::from(view.bottom()) - cover),
         );
         if d > 0.5 {

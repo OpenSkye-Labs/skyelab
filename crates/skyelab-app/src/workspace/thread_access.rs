@@ -131,9 +131,9 @@ impl ThreadView {
         if let Some(rows) = crate::workspace::timeline_fold::rows_of(&self.items, tool_id) {
             let n = rows.len();
             if opened && n > 0 {
-                self.lists.reveal(rows.end - 1);
+                self.lists.reveal(rows.clone());
             }
-            self.lists.splice(rows, n, cx);
+            self.lists.splice_anchored(rows, n, cx);
         }
         cx.notify();
     }
