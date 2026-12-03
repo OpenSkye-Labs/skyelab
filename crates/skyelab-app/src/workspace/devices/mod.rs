@@ -33,6 +33,17 @@ pub(super) const MISSING_XCODE: &str = "Xcode not found. Install Xcode to use iO
 pub(super) const MISSING_ANDROID: &str =
     "Android SDK not found. Install Android Studio or set ANDROID_HOME.";
 
+/// Past this many shut-down devices, their group gets a filter.
+pub(super) const FILTER_FROM: usize = 8;
+
+/// A platform's slot in the per-platform arrays.
+pub(super) fn platform_ix(platform: Platform) -> usize {
+    match platform {
+        Platform::Ios => 0,
+        Platform::Android => 1,
+    }
+}
+
 /// One platform's block in the panel, as the render draws it.
 #[derive(Debug, PartialEq)]
 pub(super) enum SectionView<'a> {
@@ -76,7 +87,12 @@ pub struct DevicesPanel {
     /// Set by every render, cleared by every poll tick: a tick that finds it clear means the tab is hidden.
     rendered: bool,
     _pick: Option<Task<()>>,
+    /// Each platform's shut-down group (iOS, Android): opened or closed by hand, else open only when nothing runs.
+    pub(super) shut_open: [Option<bool>; 2],
+    /// Each platform's shut-down filter, shown past [`FILTER_FROM`] devices.
+    pub(super) filters: [Entity<TextInput>; 2],
     _url_enter: Subscription,
+    _filters: [Subscription; 2],
     _claims: Subscription,
 }
 
@@ -92,6 +108,9 @@ impl DevicesPanel {
                 this.submit_url(cx);
             }
         });
+        let filters =
+            [(); 2].map(|_| cx.new(|cx| TextInput::new(window, cx).placeholder("Filter")));
+        let _filters = [0, 1].map(|i| cx.observe(&filters[i], |_, _, cx| cx.notify()));
         // Agents claim and release devices from the orchestrating window: redraw on each change, not on a timer.
         let _claims = cx.observe_global::<super::device_agent::DeviceClaims>(|_, cx| cx.notify());
         let mut this = Self {
@@ -107,7 +126,10 @@ impl DevicesPanel {
             poll: None,
             rendered: false,
             _pick: None,
+            shut_open: [None; 2],
+            filters,
             _url_enter,
+            _filters,
         };
         this.refresh(cx);
         this

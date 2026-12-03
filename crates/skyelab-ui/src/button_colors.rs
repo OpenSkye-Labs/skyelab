@@ -18,6 +18,8 @@ pub enum Variant {
     Danger,
     /// Asks you to look again before going on (T3's `warning-outline`): Re-confirm.
     Warning,
+    /// Ends something but isn't the row's main action (T3's `destructive-outline`): Shut down beside Screenshot.
+    DangerOutline,
 }
 
 /// One variant's colors over theme fields. Geometry comes from [`crate::Size`]; this is where a variant's colors change.
@@ -101,6 +103,18 @@ pub fn colors(variant: Variant, selected: bool, theme: &Theme) -> Colors {
             fg: theme.danger_foreground,
             icon: theme.danger_foreground,
             border: theme.danger,
+        },
+        Variant::DangerOutline => Colors {
+            bg: theme
+                .danger
+                .opacity(if theme.is_dark() { 0.16 } else { 0.08 }),
+            hover: theme
+                .danger
+                .opacity(if theme.is_dark() { 0.24 } else { 0.16 }),
+            active: theme.danger.opacity(0.24),
+            fg: crate::ink(theme, theme.danger),
+            icon: crate::ink(theme, theme.danger),
+            border: theme.danger.opacity(0.32),
         },
         Variant::Warning => Colors {
             bg: theme

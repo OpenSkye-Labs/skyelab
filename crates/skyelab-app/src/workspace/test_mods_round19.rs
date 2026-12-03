@@ -17,3 +17,8 @@ mod diff_view_fade_test;
 // #260 item 4: the "+" tab stays last.
 #[cfg(test)]
 mod surfaces_last_test;
+// #260 item 5: Devices' actions and its shut-down group.
+#[cfg(test)]
+mod devices_actions_order_test;
+#[cfg(test)]
+mod devices_shut_down_group_test;

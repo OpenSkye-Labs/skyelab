@@ -10,13 +10,14 @@ use crate::ui::{
 use crate::ui::{h_flex, v_flex};
 use gpui::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div, prelude::*, px};
 
-const VARIANTS: [(Variant, &str); 6] = [
+const VARIANTS: [(Variant, &str); 7] = [
     (Variant::Primary, "Primary"),
     (Variant::Secondary, "Secondary"),
     (Variant::Ghost, "Ghost"),
     (Variant::Outline, "Outline"),
     (Variant::Danger, "Danger"),
     (Variant::Warning, "Warning"),
+    (Variant::DangerOutline, "Danger outline"),
 ];
 
 const SIZES: [(Size, &str); 3] = [(Size::Xs, "xs"), (Size::Sm, "sm"), (Size::Md, "md")];

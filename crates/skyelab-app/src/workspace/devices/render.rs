@@ -1,7 +1,7 @@
 //! Drawing the Devices tab: platform sections, device rows, inline URL row and screenshot.
 
 use super::super::device_agent::DeviceClaims;
-use super::{DevicesPanel, SectionView, badge};
+use super::{DevicesPanel, FILTER_FROM, SectionView, badge, platform_ix};
 use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
@@ -33,12 +33,13 @@ impl DevicesPanel {
         let emulated = device.kind != DeviceKind::Physical;
         let booted = device.state == DeviceState::Booted;
         // `spoken` names the device: with several listed, a bare "Boot" doesn't say which one it starts (#247).
-        // Outlined, so they read as buttons; Shut down stops the device, so it looks unlike the rest (#251).
+        // Outlined, so they read as buttons; Shut down stops the device, so it looks unlike the rest (#251), but
+        // quietly and last: a solid red first button was the loudest and the easiest to hit (#260).
         let button = |name: &str, label: &'static str, spoken: String| {
             Button::new(SharedString::from(format!("{name}-{}", device.id)))
                 .xsmall()
                 .variant(match name {
-                    "shutdown" => ui::Variant::Danger,
+                    "shutdown" => ui::Variant::DangerOutline,
                     _ => ui::Variant::Outline,
                 })
                 .label(label)
@@ -58,17 +59,6 @@ impl DevicesPanel {
                     .into_any_element(),
             );
         }
-        if emulated && matches!(device.state, DeviceState::Booted | DeviceState::Booting) {
-            actions.push(
-                button(
-                    "shutdown",
-                    "Shut down",
-                    format!("Shut down {}", device.name),
-                )
-                .on_click(on(|t, d, _, cx| t.shutdown(d, cx)))
-                .into_any_element(),
-            );
-        }
         if booted {
             actions.extend([
                 button("shot", "Screenshot", format!("Screenshot {}", device.name))
@@ -85,6 +75,17 @@ impl DevicesPanel {
                 .on_click(on(|t, d, w, cx| t.pick_app(d, w, cx)))
                 .into_any_element(),
             ]);
+        }
+        if emulated && matches!(device.state, DeviceState::Booted | DeviceState::Booting) {
+            actions.push(
+                button(
+                    "shutdown",
+                    "Shut down",
+                    format!("Shut down {}", device.name),
+                )
+                .on_click(on(|t, d, _, cx| t.shutdown(d, cx)))
+                .into_any_element(),
+            );
         }
         let url_row = (self.url_for.as_deref() == Some(device.id.as_str())).then(|| {
             h_flex()
@@ -234,6 +235,139 @@ impl DevicesPanel {
         )
     }
 
+    /// The shut-down devices as one group (#260): a disclosure, "Shut down (N)", closed while a device runs, then
+    /// one line per device with Boot, and a filter once the group holds more than [`FILTER_FROM`].
+    fn render_shut_down(
+        &self,
+        platform: Platform,
+        off: &[&Device],
+        alone: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let ix = platform_ix(platform);
+        let open = self.shut_open[ix].unwrap_or(alone);
+        let label = format!("Shut down ({})", off.len());
+        let toggle = Button::new(SharedString::from(format!("shut-down-{ix}")))
+            .ghost()
+            .xsmall()
+            .icon(if open {
+                crate::ui::SkyeIcon::ChevronDown
+            } else {
+                crate::ui::SkyeIcon::ChevronRight
+            })
+            .label(label)
+            .accessibility_expanded(open)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.shut_open[ix] = Some(!open);
+                cx.notify();
+            }));
+        let filter = (open && off.len() > FILTER_FROM).then(|| {
+            div().px_4().pb_2().child(
+                TextField::new(&self.filters[ix])
+                    .small()
+                    .accessibility_label("Filter shut-down devices"),
+            )
+        });
+        let words = self.filters[ix].read(cx).value().to_lowercase();
+        let rows: Vec<gpui::AnyElement> = if open {
+            off.iter()
+                .filter(|d| {
+                    filter.is_none()
+                        || d.name.to_lowercase().contains(&words)
+                        || d.os_version
+                            .as_ref()
+                            .is_some_and(|v| v.to_lowercase().contains(&words))
+                })
+                .map(|d| self.render_off_device(d, cx))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let theme = cx.theme();
+        v_flex()
+            .id(SharedString::from(format!("shut-down-group-{ix}")))
+            .border_t_1()
+            .border_color(theme.border)
+            .child(div().px_2().py_1p5().child(toggle))
+            .children(filter)
+            .children(rows)
+            .into_any_element()
+    }
+
+    /// A shut-down device on one line: its name, its version while it fits whole, and Boot.
+    fn render_off_device(&self, device: &Device, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let ops = self.ops.get(&device.id);
+        let busy = ops.and_then(|o| o.busy);
+        let emulated = device.kind != DeviceKind::Physical;
+        let boot = emulated.then(|| {
+            let d = device.clone();
+            Button::new(SharedString::from(format!("boot-{}", device.id)))
+                .xsmall()
+                .outline()
+                .label("Boot")
+                .accessibility_label(format!("Boot {}", device.name))
+                .loading(busy.is_some())
+                .disabled(busy.is_some())
+                .on_click(cx.listener(move |this, _, _, cx| this.boot(&d, cx)))
+        });
+        let theme = cx.theme();
+        let about = match &device.os_version {
+            Some(v) => format!("{v}, {}", badge(device.state)),
+            None => badge(device.state).to_owned(),
+        };
+        // The version shows whole or not at all: a one-line flex_wrap box hides it on a line of its own (#184).
+        let version = device.os_version.clone().map(|v| {
+            div()
+                .flex()
+                .flex_wrap()
+                .h(px(20.))
+                .overflow_hidden()
+                .min_w_0()
+                .child(div().h(px(20.)))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(ui::META)
+                        .line_height(px(20.))
+                        .text_color(theme.muted_foreground)
+                        .child(v),
+                )
+        });
+        v_flex()
+            .id(SharedString::from(format!("device-{}", device.id)))
+            .test_support()
+            .role(gpui::accesskit::Role::Group)
+            .aria_label(device.name.clone())
+            .aria_description(about)
+            .px_4()
+            .py_1()
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        ui::shown_text::label(
+                            format!("device-name:{}", device.id),
+                            device.name.clone(),
+                        )
+                        .flex_shrink_0()
+                        .max_w_full()
+                        .min_w_0()
+                        .text_ellipsis()
+                        .text_size(ui::BODY)
+                        .text_color(theme.foreground),
+                    )
+                    .child(div().flex_1().min_w_0().children(version))
+                    .children(boot),
+            )
+            .children(ops.and_then(|o| o.error.clone()).map(|e| {
+                div()
+                    .text_size(ui::META)
+                    .text_color(crate::ui::ink(theme, theme.danger))
+                    .child(e)
+            }))
+            .into_any_element()
+    }
+
     fn render_section(&self, platform: Platform, cx: &mut Context<Self>) -> impl IntoElement {
         // Copied out: the device rows below need `cx` mutably.
         let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
@@ -250,15 +384,20 @@ impl DevicesPanel {
             SectionView::Missing(text) => note(text.into(), muted).into_any_element(),
             SectionView::Failed(e) => note(e.into(), danger).into_any_element(),
             SectionView::Devices([]) => note("No devices".into(), muted).into_any_element(),
-            SectionView::Devices(devices) => v_flex()
-                .children(
-                    devices
-                        .iter()
-                        .enumerate()
-                        .map(|(i, d)| self.render_device(d, i == 0, cx).into_any_element())
-                        .collect::<Vec<_>>(),
-                )
-                .into_any_element(),
+            SectionView::Devices(devices) => {
+                let (on, off): (Vec<&Device>, Vec<&Device>) = devices
+                    .iter()
+                    .partition(|d| d.state != DeviceState::Shutdown);
+                let mut rows: Vec<gpui::AnyElement> = on
+                    .iter()
+                    .enumerate()
+                    .map(|(i, d)| self.render_device(d, i == 0, cx).into_any_element())
+                    .collect();
+                if !off.is_empty() {
+                    rows.push(self.render_shut_down(platform, &off, on.is_empty(), cx));
+                }
+                v_flex().children(rows).into_any_element()
+            }
         };
         let theme = cx.theme();
         v_flex()

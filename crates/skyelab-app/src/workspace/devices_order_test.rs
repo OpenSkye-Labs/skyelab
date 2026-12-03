@@ -1,14 +1,14 @@
 //! #251 item 6: booted and shut-down simulators were mixed in one list, in the order the platform tool gives. Running
 //! ones (booted, booting) come first in each platform's section, the rest after, each group in its listed order.
 
-use super::devices_names_test::opened;
+use super::devices_names_test::opened_all;
 use crate::ui::test_support::snapshots;
 use gpui::TestAppContext;
 use gpui::accesskit::Role;
 
 #[gpui::test]
 fn running_devices_list_first(cx: &mut TestAppContext) {
-    let cx = opened(cx);
+    let cx = opened_all(cx);
     let mut rows: Vec<(gpui::Pixels, String)> = cx
         .update(|window, _| snapshots(window))
         .into_iter()
