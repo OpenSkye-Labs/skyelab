@@ -15,6 +15,7 @@ mod backend;
 mod forward;
 mod gate;
 mod peers;
+mod resources;
 mod serve;
 mod serve_delegate;
 mod shell;
@@ -51,6 +52,7 @@ pub use backend::{
 pub use gate::CallGate;
 pub use peers::Peer;
 use peers::{Entry, Peers, Registered, lock_peers};
+pub use resources::Resources;
 use serve::serve;
 pub use serve_delegate::{DelegationRequest, Origin};
 pub use shell::ShellFeed;

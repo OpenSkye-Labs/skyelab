@@ -380,6 +380,10 @@ impl Live {
                 self.shell_change(change);
                 return Ok(());
             }
+            ServerMessage::Resources(resources) => {
+                let _ = cx.updates.send(Update::Resources(resources.bounded()));
+                return Ok(());
+            }
             ServerMessage::Response { id, result } => (id, Ok(result)),
             ServerMessage::Error {
                 id: Some(id),

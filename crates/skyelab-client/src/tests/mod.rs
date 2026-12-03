@@ -15,6 +15,7 @@ mod hostile;
 mod keepalive;
 mod keychain;
 mod reconnect;
+mod resources;
 mod rpc;
 mod shell;
 mod shelve;

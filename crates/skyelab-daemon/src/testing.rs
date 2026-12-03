@@ -371,6 +371,9 @@ impl Backend for Flaky {
         self.ask("subscribe_shell");
         self.inner.subscribe_shell()
     }
+    fn resources(&self) -> Option<crate::Resources> {
+        self.inner.resources()
+    }
     fn delegate(
         &self,
         origin: &crate::Origin,
@@ -401,6 +404,8 @@ pub struct Env {
     pub daemon: Option<Daemon>,
     /// This machine's accounts.toml, for account labels. Takes effect on the next `serve`.
     pub accounts: Option<PathBuf>,
+    /// What `subscribe_resources` serves (1.9), across restarts.
+    pub resources: crate::Resources,
     cwd: PathBuf,
     /// Holds the store; tests may put other files in it. Last, so the daemon and store let go first.
     pub _dir: tempfile::TempDir,
@@ -448,6 +453,7 @@ impl Env {
             port: 0,
             daemon: None,
             accounts: None,
+            resources: crate::Resources::default(),
             cwd,
         }
     }
@@ -463,7 +469,8 @@ impl Env {
                     cwd: self.cwd.clone(),
                 },
                 self.accounts.clone(),
-            ),
+            )
+            .with_resources(self.resources.clone()),
             fail_lists: self.fail_lists.clone(),
             asked: self.asked_log.clone(),
         })
