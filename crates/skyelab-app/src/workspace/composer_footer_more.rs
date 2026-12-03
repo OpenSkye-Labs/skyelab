@@ -47,7 +47,7 @@ impl ThreadView {
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {
                 if let Some(m) = &machine {
                     menu = menu.item(
-                        ui::PopupMenuItem::new(format!("Switch machine ({m})"))
+                        ui::PopupMenuItem::new(format!("Machines ({m})"))
                             .icon(Icon::new(SkyeIcon::Monitor))
                             .on_click(|e, window, cx| {
                                 use crate::workspace::env_picker as env;

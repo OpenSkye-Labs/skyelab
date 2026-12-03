@@ -1,4 +1,4 @@
-//! Review of #252: Switch machine in the footer's "…" menu, chosen with the keyboard, opened the machine menu at the
+//! Review of #252: Machines in the footer's "…" menu, chosen with the keyboard, opened the machine menu at the
 //! window's top-left corner (a keyboard click has no position). It now opens unanchored, as the palette's does.
 
 use super::composer_footer_overflow_test::{docks, redraw};
@@ -38,6 +38,6 @@ fn the_overflows_switch_machine_opens_the_menu_by_keyboard(cx: &mut gpui::TestAp
     cx.run_until_parked();
     let picker = ws.read_with(cx, |ws, _| ws.env_picker().expect("picker"));
     let (open, anchor) = picker.read_with(cx, |p, _| (p.open, p.anchor));
-    assert!(open, "the keyboard's Switch machine opens the machine menu");
+    assert!(open, "the keyboard's Machines opens the machine menu");
     assert_eq!(anchor, None, "CORNER: a keyboard press has no point, so the menu opens unanchored");
 }

@@ -39,6 +39,7 @@ impl Workspace {
                 Ok(id) => {
                     // The new project's threads must show, and New thread must not start in an older scope.
                     this.scope.clear();
+                    this.env.remote_scope.clear();
                     this.load_projects(Some(id), cx)
                 }
                 Err(e) => {

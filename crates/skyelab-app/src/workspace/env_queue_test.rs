@@ -47,40 +47,6 @@ fn background_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<
 }
 
 #[gpui::test]
-fn a_background_thread_waits_while_another_machine_is_shown(cx: &mut TestAppContext) {
-    let remote = remote_side(FakeTailnet::default());
-    let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
-    connect(&ws, &remote, cx);
-
-    let view = background_tab(&ws, cx);
-    cx.run_until_parked();
-    assert!(
-        ws.read_with(cx, |ws, _| ws.is_remote()),
-        "still on the remote machine"
-    );
-    assert!(!shown(&ws, &view, cx), "the page didn't change");
-    let sections = sidebar(&ws, cx);
-    let here = sections
-        .iter()
-        .find(|(title, _)| title == "This Mac")
-        .unwrap_or_else(|| panic!("no This Mac section: {sections:?}"));
-    assert_eq!(here.1, vec!["1 new thread here".to_owned()]);
-
-    click_row(&ws, "1 new thread here", cx);
-    wait_until(cx, "back on this machine", |cx| {
-        ws.read_with(cx, |ws, _| !ws.is_remote())
-    });
-    assert!(!shown(&ws, &view, cx), "still not the page");
-    assert!(unread(&ws, &view, cx), "listed unread until opened");
-    assert!(
-        !sidebar(&ws, cx)
-            .iter()
-            .any(|(title, _)| title == "This Mac"),
-        "nothing waits any more"
-    );
-}
-
-#[gpui::test]
 fn a_background_thread_on_this_machine_keeps_the_page(cx: &mut TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);

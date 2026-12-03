@@ -17,12 +17,6 @@ impl RemoteEnv {
         }));
     }
 
-    /// The project New thread starts in.
-    pub fn select_project(&mut self, id: i64, cx: &mut Context<Self>) {
-        self.project = Some(id);
-        cx.notify();
-    }
-
     /// Lists every project's threads again within a second, once however many events arrive meanwhile.
     pub(crate) fn refresh_soon(&mut self, cx: &mut Context<Self>) {
         if self._refresh.is_some() || self.streams() {

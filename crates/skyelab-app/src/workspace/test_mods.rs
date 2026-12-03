@@ -179,7 +179,7 @@ mod dock_motion_test;
 #[cfg(test)]
 mod sidebar_drag_test;
 #[cfg(test)]
-mod env_switch_test;
+mod env_one_app_test;
 #[cfg(test)]
 mod env_whois_test;
 #[cfg(all(test, unix))]

@@ -60,7 +60,7 @@ fn the_drafts_checkout_shows_its_label_or_moves_into_the_overflow(cx: &mut gpui:
         .map(|s| s.bounds())
         .expect("the \"…\" menu offers New worktree");
     assert!(
-        names(cx).iter().any(|n| n == &format!("Switch machine ({MACHINE})")) || {
+        names(cx).iter().any(|n| n == &format!("Machines ({MACHINE})")) || {
             cx.debug_bounds(Box::leak(format!("footer-machine-{id}").into_boxed_str())).is_some()
         },
         "the machine is in the footer or in the menu"

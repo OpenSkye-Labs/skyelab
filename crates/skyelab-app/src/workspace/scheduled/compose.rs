@@ -36,9 +36,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // tasks run on this machine; another machine's composer is not this one's project
-        }
         self.open_scheduled_tasks(&super::super::OpenScheduledTasks, window, cx);
         let page = self.scheduled.clone();
         if let Some(page) = page {

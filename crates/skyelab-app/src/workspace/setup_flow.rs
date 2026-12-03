@@ -25,7 +25,7 @@ impl Workspace {
         let missing = self.config.accounts.is_empty() || self.projects.is_empty();
         let s = &self.setup;
         let first = !s.dismissed && !onboarding::first_run::done(cx) && missing;
-        let show = !self.is_remote() && s.loaded && (s.forced || first);
+        let show = s.loaded && (s.forced || first);
         // Once open it stays until Done or Skip, even after the last missing piece is added.
         self.setup.forced |= show;
         let sync = Sync {
@@ -50,7 +50,7 @@ impl Workspace {
             }
         });
         // The analytics question waits until onboarding is out of the way.
-        if !show && self.setup.loaded && !self.is_remote() {
+        if !show && self.setup.loaded {
             let handle = self.window_handle;
             cx.defer(move |cx| {
                 let _ = handle.update(cx, |_, window, cx| {
@@ -84,9 +84,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // setup reads and binds this machine's folders, not the one shown
-        }
         self.setup.forced = true;
         self.setup.loaded = true; // asked for: no need to wait for the project list
         // Asked again while open: back to the first page.
@@ -100,9 +97,6 @@ impl Workspace {
     }
 
     fn setup_event(&mut self, e: &OnboardingEvent, cx: &mut Context<Self>) {
-        if self.is_remote() {
-            return; // the page is hidden for another machine; never write this one's accounts from it
-        }
         let result = match e {
             OnboardingEvent::Close => {
                 (self.setup.forced, self.setup.dismissed) = (false, true);

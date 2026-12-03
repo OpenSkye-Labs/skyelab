@@ -1,7 +1,6 @@
-//! Linked machines: other machines whose threads also show in This Mac's list (T3's sidebar across environments),
-//! each row marked with its machine and opened in place, without switching. Each linked name keeps its own
-//! `RemoteEnv`, made like the switcher's (same options, node pinning, approval), so it can do exactly what the
-//! switcher can there and nothing more. Its listings rebuild the sidebar only when something drawn changed.
+//! Saved machines (T3's saved environments): every one that is on keeps its own `RemoteEnv` (same options, node
+//! pinning, approval for each connection), and its projects and threads list in the one sidebar, each row marked
+//! with its machine and opened in place. Its listings rebuild the sidebar only when something drawn changed.
 
 use super::Workspace;
 use super::center::Page;
@@ -15,7 +14,7 @@ use skyelab_client::is_magicdns_name;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash as _, Hasher as _};
 
-/// Shows `host`'s threads in this machine's list, or stops showing them.
+/// Turns saved machine `host` off, or saves it and turns it on (Connect, Settings → Machines' switch, the palette).
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = skyelab, no_json)]
 pub struct ToggleLinkedEnvironment {
@@ -42,7 +41,7 @@ pub(super) struct Linked {
 }
 
 /// The name's first label: "desk" for desk.tail1.ts.net.
-fn short(host: &str) -> SharedString {
+pub(super) fn short(host: &str) -> SharedString {
     host.split('.').next().unwrap_or(host).to_owned().into()
 }
 
@@ -98,8 +97,28 @@ impl Workspace {
         self.env.linked.iter().map(|l| l.env.clone()).collect()
     }
 
-    fn linked_names(&self) -> Vec<String> {
-        self.env.linked_hosts.clone()
+    /// Every saved machine's projects as it last listed them (cached at launch until it connects), by machine.
+    pub(super) fn remote_projects(&self, cx: &gpui::App) -> Vec<(String, skyelab_client::Project)> {
+        self.env
+            .linked
+            .iter()
+            .flat_map(|l| {
+                let e = l.env.read(cx);
+                e.projects
+                    .iter()
+                    .map(|p| (e.host.clone(), p.clone()))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    /// Whether saved machine `host` is on.
+    pub(super) fn is_on(&self, host: &str) -> bool {
+        self.env
+            .linked_hosts
+            .iter()
+            .any(|h| h.eq_ignore_ascii_case(host))
+            && !self.env.off.iter().any(|h| h.eq_ignore_ascii_case(host))
     }
 
     /// The linked connections to `host` (one, or none).
@@ -130,65 +149,85 @@ impl Workspace {
         if !is_magicdns_name(&a.host) {
             return;
         }
-        let mut names = self.linked_names();
-        let before = names.len();
-        names.retain(|h| !h.eq_ignore_ascii_case(&a.host));
-        let link = names.len() == before;
-        if link {
-            names.push(a.host.clone());
-        }
-        self.sync_linked(names, window, cx);
+        self.close_env_menu(window, cx); // a pick in the machine menu closes it
+        let on = !self.is_on(&a.host);
         let host = a.host.clone();
+        self.env.off.retain(|h| !h.eq_ignore_ascii_case(&host));
+        if !on {
+            self.env.off.push(host.clone());
+        }
+        let mut saved = self.env.linked_hosts.clone();
+        if !saved.iter().any(|h| h.eq_ignore_ascii_case(&host)) {
+            saved.push(host.clone());
+        }
+        self.sync_linked(saved, window, cx);
         // Sets the state shown, rather than flipping the file's, so an edit made elsewhere can't invert it.
         self.save_env_settings(
-            move |s| {
-                if s.is_linked_environment(&host) != link {
-                    s.toggle_linked_environment(&host);
-                }
+            move |s| match on {
+                true => s.save_environment(&host),
+                false => s.set_environment_enabled(&host, false),
             },
             cx,
         );
     }
 
-    /// Connects to every name in `names` not linked yet and drops the ones no longer in it, with their tabs.
+    /// Makes `names` the saved machines: connects every one that is on and not connected yet, and drops the
+    /// connections (with their tabs) of the ones gone or turned off.
     pub(super) fn sync_linked(
         &mut self,
         names: Vec<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let off = self.env.off.clone();
+        let wanted = |h: &str| {
+            names.iter().any(|n| n.eq_ignore_ascii_case(h))
+                && !off.iter().any(|o| o.eq_ignore_ascii_case(h))
+        };
         let (keep, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut self.env.linked)
             .into_iter()
-            .partition(|l| {
-                let host = &l.env.read(cx).host;
-                names.iter().any(|n| n.eq_ignore_ascii_case(host))
-            });
+            .partition(|l| wanted(&l.env.read(cx).host));
         self.env.linked = keep;
+        // A project filter on a machine turned off or forgotten would hide every row with nothing left to uncheck.
+        self.env.remote_scope.retain(|(h, _)| wanted(h));
         for l in gone {
-            // Unlinked: its rows aren't kept for the next launch either.
+            // Off or forgotten: its rows aren't kept for the next launch either.
             crate::environment::forget_cache(&l.env.read(cx).host, cx);
+            l.env.update(cx, |env, _| env.drop_forwards());
             self.close_tabs_of(&l.env, window, cx);
         }
         let mut hosts: Vec<String> = Vec::new();
-        for name in names {
-            if hosts.iter().any(|h| h.eq_ignore_ascii_case(&name)) {
+        let mut error = None;
+        for name in &names {
+            if hosts.iter().any(|h| h.eq_ignore_ascii_case(name)) {
                 continue;
             }
             hosts.push(name.clone());
-            if !self.linked_envs_of(&name, cx).is_empty() {
+            if !wanted(name) || !self.linked_envs_of(name, cx).is_empty() {
                 continue;
             }
-            // A connection that can't even start shows nothing; the switcher says why when picked.
-            let Ok(env) = self.dial(&name, cx) else {
-                continue;
+            let env = match self.dial(name, cx) {
+                Ok(env) => env,
+                Err(e) => {
+                    error = Some(format!("{name}: {e}").into());
+                    continue;
+                }
             };
             let subs = [
                 cx.observe(&env, |this, env, cx| this.linked_changed(&env, cx)),
-                cx.subscribe_in(&env, window, |this, env, e: &EnvEvent, window, cx| {
-                    if let EnvEvent::Untrusted = e {
-                        this.close_tabs_of(env, window, cx);
-                    }
-                }),
+                cx.subscribe_in(
+                    &env,
+                    window,
+                    |this, env, e: &EnvEvent, window, cx| match e {
+                        EnvEvent::Untrusted => this.close_tabs_of(env, window, cx),
+                        EnvEvent::Note(note) => crate::ui::toast::push(
+                            window,
+                            crate::ui::toast::Toast::new(note.to_string()),
+                            cx,
+                        ),
+                        EnvEvent::Thread(_) => {}
+                    },
+                ),
             ];
             self.env.linked.push(Linked {
                 env,
@@ -199,12 +238,38 @@ impl Workspace {
             });
         }
         self.env.linked_hosts = hosts;
+        self.sync_picker(error, cx);
         self.refresh_sidebar(cx);
         self.push_waiting(cx);
+        // Settings → Machines → Delegation lists the saved machines, also while it is open.
+        let rows = self.delegation_rows();
+        if let Some(page) = self
+            .settings
+            .as_ref()
+            .and_then(|s| s.read(cx).machines.clone())
+        {
+            page.update(cx, |p, cx| p.set_delegation(rows, cx));
+        }
+    }
+
+    /// Hands the machine menu and Settings → Machines the saved machines and their connections.
+    fn sync_picker(&self, error: Option<SharedString>, cx: &mut Context<Self>) {
+        let Some(picker) = self.env.picker.clone() else {
+            return;
+        };
+        let (saved, off) = (self.env.linked_hosts.clone(), self.env.off.clone());
+        let envs: Vec<_> = self.env.linked.iter().map(|l| l.env.clone()).collect();
+        picker.update(cx, |p, cx| {
+            (p.saved, p.off, p.envs) = (saved, off, envs);
+            if error.is_some() {
+                p.error = error;
+            }
+            cx.notify();
+        });
     }
 
     /// Closes the thread views of `env`; the page falls back to Welcome if it showed one.
-    fn close_tabs_of(
+    pub(super) fn close_tabs_of(
         &mut self,
         env: &Entity<RemoteEnv>,
         window: &mut Window,
@@ -260,14 +325,18 @@ impl Workspace {
         l.drawn = sig;
         l.working = now;
         l.done.extend(finished);
-        if changed && !self.is_remote() {
+        if changed {
             self.refresh_sidebar(cx);
+            // The machine menu and Settings → Machines show its state.
+            if let Some(picker) = &self.env.picker {
+                picker.update(cx, |_, cx| cx.notify());
+            }
         }
         self.push_waiting(cx);
     }
 
-    /// The command palette's entries for linked machines: a link toggle for every machine this window knows (recent
-    /// or linked), and each linked machine's threads.
+    /// The command palette's entries for machines: a Connect toggle for every saved or online one, and each
+    /// connected machine's threads.
     pub(super) fn linked_palette_entries(&self, cx: &gpui::App) -> Vec<crate::palette::Entry> {
         use crate::palette::{Entry, Kind};
         let entry = |label: String, kind, checked, action: Box<dyn Action>| {
@@ -280,21 +349,20 @@ impl Workspace {
             )
             .checked(checked)
         };
-        let mut hosts = self.linked_names();
+        let mut hosts = self.env.linked_hosts.clone();
         if let Some(picker) = &self.env.picker {
-            for r in &picker.read(cx).recents {
+            for r in &picker.read(cx).peers {
                 if !hosts.iter().any(|h| h.eq_ignore_ascii_case(r)) {
                     hosts.push(r.clone());
                 }
             }
         }
-        let linked = self.linked_names();
         let mut out: Vec<Entry> = hosts
             .into_iter()
             .map(|host| {
-                let on = linked.iter().any(|h| h.eq_ignore_ascii_case(&host));
+                let on = self.is_on(&host);
                 entry(
-                    format!("Show threads from {host} in this list"),
+                    format!("Connect to {host}"),
                     Kind::Action("skyelab::ToggleLinkedEnvironment"),
                     Some(on),
                     Box::new(ToggleLinkedEnvironment { host }),
@@ -334,9 +402,9 @@ impl Workspace {
         self.open_thread_on(env, a.id, window, cx);
     }
 
-    /// This machine's list's rows from linked machines: (pinned, working, the rest newest first, snoozed, settled)
-    /// and a "Linked machines" section for those not connected, with each row's marks added to `marks`. Nothing while searching or
-    /// scoped to projects: those filter this machine's threads.
+    /// This machine's list's rows from saved machines: (pinned, working, the rest newest first, snoozed, settled)
+    /// and a "Machines" section for those not connected, with each row's marks added to `marks`. The search and the
+    /// project scope filter them as they do this machine's rows.
     pub(super) fn linked_rows(
         &self,
         marks: &mut HashMap<SharedString, RowMarks>,
@@ -345,13 +413,11 @@ impl Workspace {
         let mut out: [Vec<SidebarItem>; 5] = Default::default();
         let now = crate::ui::now_ms();
         let mut waiting = Vec::new();
-        if self.thread_search.is_some() || !self.scope.is_empty() {
-            return (out, None);
-        }
+        let filtered = self.thread_search.is_some() || self.scoped();
         for l in &self.env.linked {
             let e = l.env.read(cx);
             if e.state != ConnState::Connected {
-                // One short line; the full state (an error, a code to approve) is in its hover card.
+                // One short line (not while filtering: it isn't a match); the full state is in its hover card.
                 let id: SharedString = format!("linked-state-{}", e.host).into();
                 let card = RowCard {
                     title: e.host.clone().into(),
@@ -365,19 +431,21 @@ impl Workspace {
                         ..RowMarks::default()
                     },
                 );
-                waiting.push(SidebarItem {
-                    id,
-                    label: format!("{} · {}", short(&e.host), state_word(&e.state)).into(),
-                    selected: false,
-                    // Settings → Machines shows this device's code to compare while it waits.
-                    action: Box::new(super::OpenSettingsSection {
-                        section: crate::settings::Section::Machines,
-                    }),
-                    status: None,
-                    updated_ms: None,
-                    account: None,
-                    project: None,
-                });
+                if !filtered {
+                    waiting.push(SidebarItem {
+                        id,
+                        label: format!("{} · {}", short(&e.host), state_word(&e.state)).into(),
+                        selected: false,
+                        // Settings → Machines shows this device's code to compare while it waits.
+                        action: Box::new(super::OpenSettingsSection {
+                            section: crate::settings::Section::Machines,
+                        }),
+                        status: None,
+                        updated_ms: None,
+                        account: None,
+                        project: None,
+                    });
+                }
                 // Still being reached: its last rows (cached at launch) show meanwhile.
                 if !matches!(e.state, ConnState::Connecting | ConnState::Reconnecting(_)) {
                     continue;
@@ -386,16 +454,8 @@ impl Workspace {
             let shown = self.shown_on(&l.env, cx);
             let names: HashMap<i64, &skyelab_client::Project> =
                 e.projects.iter().map(|p| (p.id, p)).collect();
-            for t in &e.threads {
+            for t in e.threads.iter().filter(|t| self.lists_remote(&e.host, t)) {
                 let (item, m) = remote_row(e, &names, t, shown == Some(t.id));
-                let item = SidebarItem {
-                    id: format!("linked-{}-{}", e.host, t.id).into(),
-                    action: Box::new(OpenLinkedThread {
-                        host: e.host.clone(),
-                        id: t.id,
-                    }),
-                    ..item
-                };
                 marks.insert(
                     item.id.clone(),
                     RowMarks {
@@ -408,7 +468,7 @@ impl Workspace {
             }
         }
         out[2].sort_by_key(|i| std::cmp::Reverse(i.updated_ms));
-        let section = (!waiting.is_empty()).then(|| plain_section("Linked machines", waiting));
+        let section = (!waiting.is_empty()).then(|| plain_section("Machines", waiting));
         (out, section)
     }
 }

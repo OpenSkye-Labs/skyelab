@@ -48,3 +48,14 @@ fn same_titled_rows_get_different_action_names() {
         "nothing to add"
     );
 }
+
+/// A saved machine's thread row says where it runs, as its meta line shows.
+#[test]
+fn a_remote_rows_name_has_its_machine() {
+    let m = RowMarks {
+        machine: Some("desk".into()),
+        ..Default::default()
+    };
+    let name = super::thread_label(&item("Fix the login"), "app", &m, false);
+    assert_eq!(name, "Fix the login, app, on desk");
+}

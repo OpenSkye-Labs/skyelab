@@ -102,9 +102,9 @@ impl Workspace {
     }
 
     /// Where files come from: the shown thread's folder (its worktree, if it has one), else the project's. `None`
-    /// when the workspace shows another machine: its files aren't here.
+    /// while the page shows another machine's thread: its files aren't here.
     pub(super) fn files_root(&self, cx: &gpui::App) -> Option<PathBuf> {
-        if self.is_remote() {
+        if self.shows_remote_thread() {
             return None;
         }
         match self.current_thread() {
@@ -252,7 +252,7 @@ impl Workspace {
         tab.update(cx, |t, cx| t.set_mention_ok(thread, cx));
         match self.files_root(cx) {
             Some(root) => tab.update(cx, |t, cx| t.set_root(root, cx)),
-            None if self.is_remote() => tab.update(cx, |t, cx| t.unavailable(cx)),
+            None if self.shows_remote_thread() => tab.update(cx, |t, cx| t.unavailable(cx)),
             None => {}
         }
     }
@@ -276,9 +276,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return;
-        }
         let tab = match self.files.preview.as_ref().and_then(|t| t.upgrade()) {
             Some(tab) => {
                 self.show_right_panel(tab.entity_id().into(), window, cx);

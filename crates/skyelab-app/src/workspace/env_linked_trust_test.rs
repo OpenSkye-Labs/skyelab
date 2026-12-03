@@ -1,4 +1,4 @@
-//! Trusting a linked machine's new node through the switcher brings its threads back to This Mac's list.
+//! Trusting a saved machine's new node (Settings → Machines' Trust it) brings its threads back to the list.
 
 use super::env_harness::*;
 use super::env_linked::ToggleLinkedEnvironment;
@@ -11,7 +11,7 @@ use skyelab_daemon::testing::NODE_NAME;
 const ROW: &str = "fix the login bug";
 
 #[gpui::test]
-fn trusting_a_linked_machine_through_the_switcher_restores_its_rows(cx: &mut TestAppContext) {
+fn trusting_a_saved_machines_new_node_restores_its_rows(cx: &mut TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("settings.toml");
@@ -31,17 +31,16 @@ fn trusting_a_linked_machine_through_the_switcher_restores_its_rows(cx: &mut Tes
     wait_until(cx, "the linked machine's state row", |cx| {
         raw_sidebar(&ws, cx)
             .iter()
-            .any(|(t, r)| t == "Linked machines" && r.iter().any(|r| r.contains("Changed machine")))
+            .any(|(t, r)| t == "Machines" && r.iter().any(|r| r.contains("Changed machine")))
     });
 
-    // As the user guide says: switch to that machine and Trust it there.
-    switch(&ws, Some(NODE_NAME), cx);
     wait_until(cx, "the warning", |cx| {
         state(&ws, cx).contains("different machine")
     });
     ws.update_in(cx, |ws, window, cx| {
         ws.trust_remote_node(
             &TrustRemoteNode {
+                host: NODE_NAME.into(),
                 node_id: "nSelf".into(),
             },
             window,
@@ -53,10 +52,9 @@ fn trusting_a_linked_machine_through_the_switcher_restores_its_rows(cx: &mut Tes
         AppSettings::load(&path).is_ok_and(|s| s.environment_node(NODE_NAME) == Some("nSelf"))
     });
 
-    switch(&ws, None, cx);
     wait_until(
         cx,
-        "linked machine's threads back in This Mac's list",
+        "its threads back in the list",
         |cx| {
             raw_sidebar(&ws, cx)
                 .iter()

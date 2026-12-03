@@ -124,7 +124,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() || self.shows_remote_thread() {
+        if self.shows_remote_thread() {
             return;
         }
         let Some(script) = self.scripts.iter().find(|s| s.id == a.id).cloned() else {

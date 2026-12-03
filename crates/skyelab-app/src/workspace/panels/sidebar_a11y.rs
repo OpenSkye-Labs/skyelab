@@ -23,6 +23,9 @@ pub(super) fn thread_label(
     if !project.is_empty() {
         parts.push(project.to_owned());
     }
+    if let Some(m) = &marks.machine {
+        parts.push(format!("on {m}"));
+    }
     parts.extend(account(item));
     if let Some(ask) = marks.ask {
         parts.push(ask.label().to_owned());

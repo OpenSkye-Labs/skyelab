@@ -44,15 +44,12 @@ impl Workspace {
         }
         let settings = self.ensure_settings(window, cx);
         if !self.settings_open {
-            // Local projects only: a remote's folders are another machine's, and its menu can't open this page.
-            let projects = if self.is_remote() {
-                Vec::new()
-            } else {
-                self.projects
-                    .iter()
-                    .map(|p| (p.name.clone().into(), p.path.clone()))
-                    .collect()
-            };
+            // Local projects only: a saved machine's folders are bound there.
+            let projects = self
+                .projects
+                .iter()
+                .map(|p| (p.name.clone().into(), p.path.clone()))
+                .collect();
             // Before set_config, whose binding notes read them.
             settings.update(cx, |s, _| s.projects = projects);
             // The view lives all session: show the file as it is now (an edit elsewhere, a login since).

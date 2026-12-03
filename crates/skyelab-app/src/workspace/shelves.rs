@@ -105,9 +105,6 @@ impl Workspace {
         if let Some(host) = &a.host {
             return self.shelve_on(host.clone(), id, a.to, window, cx);
         }
-        if self.is_remote() {
-            return;
-        }
         match a.to {
             Shelf::Settle => self.settle(id, true, true, window, cx),
             Shelf::Unsettle => self.settle(id, false, false, window, cx),
@@ -240,9 +237,6 @@ impl Workspace {
 
     /// T3 clears Woke on a visit.
     pub(in crate::workspace) fn clear_woke(&mut self, id: i64, cx: &mut Context<Self>) {
-        if self.is_remote() {
-            return; // the shown thread is another machine's: its id means nothing here
-        }
         let now = crate::ui::now_ms();
         let Some(t) = self
             .threads
@@ -269,10 +263,7 @@ impl Workspace {
         self.arm_limit_resume(cx);
         let now = crate::ui::now_ms();
         // Other machines' snoozes wake here too: the row moves on this window's clock, as a local one does.
-        let envs = self
-            .remote_env()
-            .into_iter()
-            .chain(self.env.linked.iter().map(|l| l.env.clone()));
+        let envs = self.env.linked.iter().map(|l| l.env.clone());
         let remote: Vec<i64> = envs
             .flat_map(|e| {
                 e.read(cx)

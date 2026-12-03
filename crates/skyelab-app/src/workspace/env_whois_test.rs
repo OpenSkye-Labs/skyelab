@@ -96,7 +96,7 @@ fn refused(
     assert!(state(&ws, cx).contains(want), "{}", state(&ws, cx));
     assert!(sidebar(&ws, cx)[0].1.is_empty(), "nothing listed");
     let hello = ws.read_with(cx, |ws, cx| {
-        ws.remote_env().map(|e| e.read(cx).client().hello())
+        ws.linked_envs().first().cloned().map(|e| e.read(cx).client().hello())
     });
     assert_eq!(hello, Some(None), "no trusted connection");
     assert!(remote.ran().is_empty());

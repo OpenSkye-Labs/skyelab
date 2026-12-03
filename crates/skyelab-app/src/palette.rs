@@ -377,7 +377,7 @@ fn suggested(top: &[Entry]) -> Vec<usize> {
 }
 
 const HUMAN_NAME_OVERRIDES: &[(&str, &str)] = &[
-    ("skyelab::ToggleEnvironments", "Switch machine"),
+    ("skyelab::ToggleEnvironments", "Machines"),
     ("skyelab::Stop", "Stop agent"),
     ("skyelab::SchedulePrompt", "Schedule this prompt…"),
     ("skyelab::Interrupt", "Interrupt agent"),

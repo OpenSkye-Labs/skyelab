@@ -1,7 +1,6 @@
 //! Review fixes: the shown page follows projects that load after it, and Back never shows this machine's GitHub
 //! page while another machine is shown.
 
-use super::super::center::Page;
 use super::super::manage_harness::rig;
 use super::super::threads_test::wait_until;
 use super::tests::{git_repo, page, settled, setup};
@@ -37,25 +36,4 @@ fn the_shown_page_lists_a_project_that_loads_after_it(cx: &mut gpui::TestAppCont
     });
     cx.run_until_parked();
     assert_eq!(names(cx), ["demo", "tool"]);
-}
-
-#[gpui::test]
-fn back_never_shows_a_local_github_page_on_another_machine(cx: &mut gpui::TestAppContext) {
-    use super::super::env_harness::{
-        FakeTailnet, RemoteSideExt as _, connect, local_workspace, remote_side,
-    };
-    let remote = remote_side(FakeTailnet::default());
-    let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
-    cx.dispatch_action(OpenPullRequests);
-    cx.run_until_parked();
-    assert_eq!(
-        ws.read_with(cx, |ws, _| ws.page.clone()),
-        Page::Github(Kind::Prs)
-    );
-    connect(&ws, &remote, cx);
-    ws.update_in(cx, |ws, window, cx| ws.show(Page::Welcome, window, cx));
-    cx.dispatch_action(super::super::GoBack);
-    cx.run_until_parked();
-    let page = ws.read_with(cx, |ws, _| ws.page.clone());
-    assert!(!matches!(page, Page::Github(_)), "{page:?}");
 }

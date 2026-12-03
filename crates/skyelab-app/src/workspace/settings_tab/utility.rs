@@ -36,9 +36,6 @@ impl Workspace {
     }
 
     fn open_utility(&mut self, kind: Utility, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_remote() {
-            return;
-        }
         self.close_env_menu(window, cx);
         if self.utility() != Some(kind) {
             self.close_settings(window, cx);

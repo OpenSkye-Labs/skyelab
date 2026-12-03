@@ -41,9 +41,9 @@ pub mod published_id;
 pub mod scratch;
 pub mod snooze;
 pub use app_settings::{
-    AppSettings, AppearanceSettings, ApprovedDevice, ColorMode, DiffSettings,
-    MAX_RECENT_ENVIRONMENTS, MotionMode, ScheduledSettings, SendShortcut, SidebarView,
-    TerminalSettings, ThreadSettings, WindowLayout, same_locale,
+    AppSettings, AppearanceSettings, ApprovedDevice, ColorMode, DiffSettings, MotionMode,
+    ScheduledSettings, SendShortcut, SidebarView, TerminalSettings, ThreadSettings, WindowLayout,
+    same_locale,
 };
 pub mod visual_replies;
 pub use visual_replies::{HtmlWidth, MAX_HTML_WIDTH, MIN_HTML_WIDTH, VisualReplySettings};
@@ -534,9 +534,9 @@ mod binding_restore_test;
 mod tests;
 
 #[cfg(test)]
-mod linked_envs_test;
-#[cfg(test)]
 mod recent_envs_test;
+#[cfg(test)]
+mod saved_machines_test;
 
 #[cfg(test)]
 mod onboarding_test;

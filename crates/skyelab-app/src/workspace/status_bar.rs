@@ -26,7 +26,6 @@ impl Workspace {
         let folder_dir = folder.clone();
         let folder = ui::short_path(&folder, dirs::home_dir().as_deref());
         let theme = cx.theme();
-        let remote = self.is_remote();
         let devices_shown = self.devices_shown(cx);
         let terminal_shown = self
             .dock
@@ -127,16 +126,13 @@ impl Workspace {
             .flex_shrink_0()
             .child(
                 ui::StatusBar::new()
-                    .when(!remote || self.store_error.is_some(), |bar| {
-                        bar.left_floor(gpui::px(120.))
-                    })
+                    .left_floor(gpui::px(120.))
                     .left(
                         h_flex()
                             .min_w_0()
                             .gap_1()
                             .text_size(ui::META)
-                            .children(self.render_env_badge(cx))
-                            .when(!remote, |el| el.child(path_item))
+                            .child(path_item)
                             .children(self.store_error.clone().map(|e| {
                                 let msg = format!("Store error: {e}");
                                 div()
@@ -169,6 +165,7 @@ impl Workspace {
                             .child(terminal)
                             .child(devices)
                             .child(divider())
+                            .children(self.render_env_badge(cx))
                             .children(self.render_remote_status(cx)),
                     ),
             )

@@ -1,4 +1,4 @@
-//! Linked machines: another machine's threads in This Mac's list, each marked with its machine, opened in place.
+//! Saved machines: another machine's threads in the one list, each marked with its machine, opened in place.
 
 use super::center::Page;
 use super::env_harness::*;
@@ -117,10 +117,6 @@ fn linked_machine_threads_show_in_local_list(cx: &mut TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     linked_and_listed(&ws, cx);
-    assert!(
-        ws.read_with(cx, |ws, _| !ws.is_remote()),
-        "still on This Mac"
-    );
     let (machine, _) = marks_of(&ws, ROW, cx).expect("marks");
     assert_eq!(machine.as_deref(), Some("desktop"), "the machine's chip");
 }
@@ -134,7 +130,6 @@ fn linked_row_opens_in_place_and_sends(cx: &mut TestAppContext) {
     wait_until(cx, "the thread page", |cx| {
         ws.read_with(cx, |ws, _| matches!(ws.page, Page::RemoteThread(_)))
     });
-    assert!(ws.read_with(cx, |ws, _| !ws.is_remote()), "no switch");
     let view = ws.read_with(cx, |ws, _| ws.remote_tabs()[0].clone());
     assert_eq!(
         view.read_with(cx, |v, _| v.thread_id()),
@@ -163,7 +158,7 @@ fn linked_machine_waiting_shows_state_row(cx: &mut TestAppContext) {
     link(&ws, cx);
     wait_until(cx, "the state row", |cx| {
         raw_sidebar(&ws, cx).iter().any(|(title, rows)| {
-            title == "Linked machines"
+            title == "Machines"
                 && rows
                     .iter()
                     .any(|r| r.starts_with("desktop · Waiting for approval"))
@@ -190,9 +185,11 @@ fn linked_machine_waiting_shows_state_row(cx: &mut TestAppContext) {
     assert!(detail.starts_with("Waiting for approval: "), "{detail}");
     click_row(&ws, &label, cx);
     cx.run_until_parked();
-    assert!(
-        ws.read_with(cx, |ws, _| !ws.is_remote()),
-        "the row doesn't switch machines"
+    let section = ws.read_with(cx, |ws, cx| ws.settings.as_ref().map(|s| s.read(cx).section));
+    assert_eq!(
+        section,
+        Some(crate::settings::Section::Machines),
+        "the row opens Settings → Machines"
     );
 }
 
@@ -307,8 +304,8 @@ fn the_palette_links_machines_and_opens_their_threads(cx: &mut TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     let picker = ws.read_with(cx, |ws, _| ws.env_picker().expect("picker"));
-    picker.update(cx, |p, _| p.recents = vec![NODE_NAME.into()]);
-    let toggle = format!("Show threads from {NODE_NAME} in this list");
+    picker.update(cx, |p, _| p.peers = vec![NODE_NAME.into()]);
+    let toggle = format!("Connect to {NODE_NAME}");
     let find = |ws: &Entity<Workspace>, label: &str, cx: &mut VisualTestContext| {
         ws.read_with(cx, |ws, cx| {
             ws.linked_palette_entries(cx)
@@ -316,7 +313,7 @@ fn the_palette_links_machines_and_opens_their_threads(cx: &mut TestAppContext) {
                 .find(|e| e.label == label)
         })
     };
-    let entry = find(&ws, &toggle, cx).expect("a recent machine's toggle");
+    let entry = find(&ws, &toggle, cx).expect("an online device's toggle");
     assert_eq!(entry.checked, Some(false));
     ws.update_in(cx, |_, window, cx| (entry.run)(window, cx));
     wait_until(cx, "listed", |cx| rows(&ws, cx).contains(&ROW.to_owned()));
@@ -325,7 +322,6 @@ fn the_palette_links_machines_and_opens_their_threads(cx: &mut TestAppContext) {
     ws.update_in(cx, |_, window, cx| (open.run)(window, cx));
     cx.run_until_parked();
     assert_eq!(ws.read_with(cx, |ws, _| ws.remote_tabs().len()), 1);
-    assert!(ws.read_with(cx, |ws, _| !ws.is_remote()));
 }
 
 #[gpui::test]
@@ -366,9 +362,8 @@ fn leaving_machines_closes_every_connection(cx: &mut TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     linked_and_listed(&ws, cx);
-    connect(&ws, &remote, cx);
     let daemon = remote.daemon.as_ref().expect("served");
-    wait_until(cx, "both connections", |_| daemon.peers().len() == 2);
+    wait_until(cx, "the connection", |_| daemon.peers().len() == 1);
     // What a closing window does, even if the workspace outlives it a while.
     ws.update(cx, |ws, cx| ws.leave_machines(cx));
     wait_until(cx, "every connection to close", |_| {

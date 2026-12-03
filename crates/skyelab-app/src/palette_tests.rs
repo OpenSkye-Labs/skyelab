@@ -86,7 +86,7 @@ fn humanize_writes_sentence_case() {
 
 #[test]
 fn humanize_prefers_the_explicit_table() {
-    assert_eq!(humanize("skyelab::ToggleEnvironments"), "Switch machine");
+    assert_eq!(humanize("skyelab::ToggleEnvironments"), "Machines");
     assert_eq!(humanize("skyelab::Stop"), "Stop agent");
     // The palette names the docks as their header buttons' tooltips do.
     assert_eq!(humanize("skyelab::ToggleBottomPanel"), "Toggle terminal");
