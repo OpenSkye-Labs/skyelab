@@ -46,7 +46,7 @@ fn a_remote_thread_is_settled_snoozed_and_back_on_its_machine(cx: &mut TestAppCo
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
     wait_until(cx, "the remote thread", |cx| sidebar(&ws, cx)[1].1 == [TITLE]);
-    let row = SharedString::from(format!("remote-thread-{}", remote.thread_id));
+    let row = SharedString::from(format!("linked-{NODE_NAME}-{}", remote.thread_id));
     let host = ws.read_with(cx, |ws, cx| {
         let marks = &ws.sidebar.read(cx).marks;
         marks[&row].shelf.as_ref().and_then(|s| s.host.clone())

@@ -1,33 +1,39 @@
-//! Remote mode: which environment the window shows. On "This Mac" everything is local. On a remote one, the
-//! sidebar's projects and threads come from its daemon, thread tabs are `RemoteThreadView`s, and local-only
-//! actions (a terminal in the project, worktree Discard) don't apply. The two stores never mix: switching closes
-//! every remote tab and drops the client.
+//! Machines: every saved machine is linked (`env_linked.rs`), each on its own connection, and lists its projects and
+//! threads in the one sidebar. The window never switches to one machine: local and remote rows sit side by side, and a
+//! remote thread opens as a `RemoteThreadView` page on its own machine's connection.
 
 use super::Workspace;
 use super::center::Page;
+use super::env_linked::ToggleLinkedEnvironment;
 use super::env_picker::{
     ConnectTyped, EnvPicker, ForgetEnvironment, MENU_W, ShowEnvironments, ToggleEnvironments,
 };
 use super::remote_thread::{RemoteThreadEvent, RemoteThreadView};
-use crate::environment::{EnvEvent, RemoteEnv};
+use crate::environment::RemoteEnv;
 use crate::ui::ActiveTheme as _;
 use crate::ui::FocusTrapExt as _;
 use gpui::{
     Action, AnimationExt as _, App, AppContext as _, Context, Entity, InteractiveElement as _,
-    IntoElement, SharedString, Stateful, Subscription, Task, Window, actions, div, prelude::*, px,
+    IntoElement, SharedString, Stateful, Subscription, Task, Window, div, prelude::*, px,
 };
 use skyelab_client::{Options, is_magicdns_name};
 use skyelab_core::AppSettings;
 use skyelab_daemon::SharedTailnet;
 use std::path::PathBuf;
 
-actions!(skyelab, [NewRemoteThread]);
-
+/// New thread in project `id` of saved machine `host` (the New thread entry points aimed at a remote project).
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = skyelab, no_json)]
-pub struct SwitchEnvironment {
-    /// `None` is this machine.
-    pub host: Option<String>,
+pub struct NewThreadOn {
+    pub host: String,
+    pub id: i64,
+}
+
+/// Drops a saved machine's connection and dials it again (Settings → Machines' Retry).
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct RetryEnvironment {
+    pub host: String,
 }
 
 /// Trust the machine a remembered name now answers from. Carries the node id the warning showed, so a click
@@ -35,31 +41,8 @@ pub struct SwitchEnvironment {
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = skyelab, no_json)]
 pub struct TrustRemoteNode {
+    pub host: String,
     pub node_id: String,
-}
-
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct SelectRemoteProject {
-    pub id: i64,
-}
-
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = skyelab, no_json)]
-pub struct OpenRemoteThread {
-    pub id: i64,
-}
-
-/// The windows that show another machine.
-#[derive(Default)]
-struct RemoteWindows(std::collections::HashSet<gpui::AnyWindowHandle>);
-
-impl gpui::Global for RemoteWindows {}
-
-/// Whether `window` shows another machine.
-pub(super) fn shows_remote(cx: &gpui::App, window: gpui::AnyWindowHandle) -> bool {
-    cx.try_global::<RemoteWindows>()
-        .is_some_and(|w| w.0.contains(&window))
 }
 
 #[path = "env_mode_save.rs"]
@@ -68,17 +51,20 @@ mod save;
 #[derive(Default)]
 pub(super) struct EnvMode {
     pub(super) picker: Option<Entity<EnvPicker>>,
-    remote: Option<Entity<RemoteEnv>>,
-    /// Each remote thread view opened on this machine, with its subscription. Kept (and watching) while another page
-    /// shows; dropped when the machine changes.
+    /// Each remote thread view opened in this window, with its subscription. Kept (and watching) while another page
+    /// shows; dropped when its machine is turned off, forgotten or untrusted.
     pub(super) tabs: Vec<(Entity<RemoteThreadView>, Subscription)>,
-    /// Machines whose threads show in this machine's list (`env_linked.rs`), each on its own connection.
+    /// The saved machines that are on, each on its own connection (`env_linked.rs`).
     pub(super) linked: Vec<super::env_linked::Linked>,
-    /// The linked names as saved, also those whose connection couldn't start, so they can still be unlinked.
+    /// Every saved name, on or off, also those whose connection couldn't start, so they can still be managed.
     pub(super) linked_hosts: Vec<String>,
+    /// Saved names turned off in Settings → Machines: listed, not connected.
+    pub(super) off: Vec<String>,
+    /// Saved machines' projects the sidebar is narrowed to, as (machine, project id there), beside the workspace's
+    /// `scope` of this machine's projects; both empty means all.
+    pub(super) remote_scope: Vec<(String, i64)>,
     pub(super) settings_path: Option<PathBuf>,
     options: Options,
-    subs: Vec<Subscription>,
     _save: Option<Task<()>>,
 }
 
@@ -96,19 +82,37 @@ impl Workspace {
         // Kept as the first link of the save chain, so a save made right after startup can't be overwritten by it.
         let load = settings_path.clone().map(|path| {
             let load = cx.background_spawn(async move { AppSettings::load(&path) });
-            let weak = picker.downgrade();
             cx.spawn_in(window, async move |this, cx| {
-                // A broken file shows no recents (the save path then reports it, and leaves the file alone).
-                if let Ok(settings) = load.await {
-                    let _ = weak.update(cx, |p, cx| {
-                        p.recents = settings.recent_environments;
-                        p.recents.retain(|h| is_magicdns_name(h));
-                        cx.notify();
+                // A broken file shows no machines (the save path then reports it, and leaves the file alone).
+                if let Ok(mut settings) = load.await {
+                    // An older file's machines switched to become saved ones; names that can't be dialled (an older
+                    // file's tailnet IPs) are dropped, so none sits in the file where Settings can't list it.
+                    let absorbed = settings.absorb_recent_environments();
+                    let mut saved = settings.linked_environments;
+                    let before = saved.len();
+                    saved.retain(|h| is_magicdns_name(h));
+                    let tidy = absorbed || saved.len() != before;
+                    let off = settings.disabled_environments;
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        // A machine added before this read landed stays (its save is queued after this one).
+                        for h in std::mem::take(&mut this.env.linked_hosts) {
+                            if !saved.iter().any(|s| s.eq_ignore_ascii_case(&h)) {
+                                saved.push(h);
+                            }
+                        }
+                        this.env.off.extend(off);
+                        this.sync_linked(saved, window, cx);
+                        if tidy {
+                            this.save_env_settings(
+                                |s| {
+                                    s.absorb_recent_environments();
+                                    s.linked_environments.retain(|h| is_magicdns_name(h));
+                                    s.disabled_environments.retain(|h| is_magicdns_name(h));
+                                },
+                                cx,
+                            );
+                        }
                     });
-                    let mut linked = settings.linked_environments;
-                    linked.retain(|h| is_magicdns_name(h));
-                    let _ =
-                        this.update_in(cx, |this, window, cx| this.sync_linked(linked, window, cx));
                 }
             })
         });
@@ -130,35 +134,37 @@ impl Workspace {
             .on_action(cx.listener(Self::show_environments))
             .on_action(cx.listener(Self::forget_environment))
             .on_action(cx.listener(Self::connect_typed))
-            .on_action(cx.listener(Self::switch_environment))
-            .on_action(cx.listener(Self::select_remote_project))
-            .on_action(cx.listener(Self::open_remote_thread))
-            .on_action(cx.listener(Self::new_remote_thread))
+            .on_action(cx.listener(Self::new_thread_on))
+            .on_action(cx.listener(Self::retry_environment))
             .on_action(cx.listener(Self::trust_remote_node))
             .on_action(cx.listener(Self::toggle_linked))
             .on_action(cx.listener(Self::open_linked_thread))
     }
 
-    pub(crate) fn is_remote(&self) -> bool {
-        self.env.remote.is_some()
-    }
-
-    /// Drops the machine shown and every linked one, with their forwards, tabs and connections (a window closing:
-    /// the workspace may outlive it a while, and nothing remote may).
+    /// Drops every machine's connection, with their forwards and tabs (a window closing: the workspace may outlive
+    /// it a while, and nothing remote may).
     pub(super) fn leave_machines(&mut self, cx: &mut Context<Self>) {
-        let linked = self.env.linked.drain(..).map(|l| l.env);
-        for env in self.env.remote.take().into_iter().chain(linked) {
-            env.update(cx, |env, _| env.drop_forwards());
+        for l in self.env.linked.drain(..) {
+            l.env.update(cx, |env, _| env.drop_forwards());
         }
         self.env.tabs.clear();
-        self.env.subs.clear();
         if let Some(picker) = &self.env.picker {
-            picker.update(cx, |p, _| p.remote = None);
+            picker.update(cx, |p, _| p.envs.clear());
         }
     }
 
-    pub(crate) fn remote_env(&self) -> Option<Entity<RemoteEnv>> {
-        self.env.remote.clone()
+    /// The machine palette actions such as port forwarding act on: the one whose thread the page shows, else the only
+    /// machine connected. With several and none shown it is none, rather than a guess.
+    pub(crate) fn remote_env(&self, cx: &App) -> Option<Entity<RemoteEnv>> {
+        if let Page::RemoteThread(v) = &self.page
+            && let Some(v) = v.upgrade()
+        {
+            return Some(v.read(cx).env().clone());
+        }
+        match self.env.linked.as_slice() {
+            [one] => Some(one.env.clone()),
+            _ => None,
+        }
     }
 
     pub(crate) fn env_picker(&self) -> Option<Entity<EnvPicker>> {
@@ -257,6 +263,7 @@ impl Workspace {
         )
     }
 
+    /// Settings → Machines' typed name: saved and connected, as a picked device is.
     fn connect_typed(&mut self, _: &ConnectTyped, window: &mut Window, cx: &mut Context<Self>) {
         let Some(picker) = self.env.picker.clone() else {
             return;
@@ -271,95 +278,14 @@ impl Workspace {
             });
             return;
         }
-        picker.update(cx, |p, cx| p.clear_typed(window, cx));
-        self.switch_environment(&SwitchEnvironment { host: Some(host) }, window, cx);
-    }
-
-    pub(super) fn switch_environment(
-        &mut self,
-        a: &SwitchEnvironment,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let current = self.env.remote.as_ref().map(|e| e.read(cx).host.clone());
-        let same = match (&a.host, &current) {
-            (Some(new), Some(cur)) => new.eq_ignore_ascii_case(cur),
-            (None, None) => true,
-            _ => false,
-        };
-        if same {
-            // Already there: keep the connection and its tabs, just close the list.
-            if let Some(picker) = &self.env.picker {
-                picker.update(cx, |p, cx| p.close(window, cx));
-            }
-            return;
+        picker.update(cx, |p, cx| {
+            p.error = None;
+            p.clear_typed(window, cx)
+        });
+        if self.is_on(&host) {
+            return; // already saved and on: typing it again changes nothing
         }
-        // Leaving an environment closes all of its tabs and drops its client: nothing remote stays around.
-        self.close_remote_tabs(window, cx);
-        self.env.subs.clear();
-        if let Some(env) = self.env.remote.take() {
-            env.update(cx, |env, cx| {
-                env.drop_forwards();
-                cx.notify();
-            });
-        }
-        let mut error = None;
-        if let Some(host) = a.host.clone() {
-            match self.dial(&host, cx) {
-                Ok(env) => {
-                    self.env.subs.push(cx.observe(&env, |this, _, cx| {
-                        this.refresh_sidebar(cx);
-                        cx.notify();
-                    }));
-                    self.env.subs.push(cx.subscribe_in(
-                        &env,
-                        window,
-                        |this, _, e: &EnvEvent, window, cx| match e {
-                            EnvEvent::Untrusted => this.close_remote_tabs(window, cx),
-                            EnvEvent::Note(note) => crate::ui::toast::push(
-                                window,
-                                crate::ui::toast::Toast::new(note.to_string()),
-                                cx,
-                            ),
-                            EnvEvent::Thread(_) => {}
-                        },
-                    ));
-                    self.env.remote = Some(env);
-                    self.remember(host, cx);
-                }
-                Err(e) => error = Some(e),
-            }
-        }
-        // An open Files tab never keeps this machine's files on screen for another one.
-        self.files_follow_thread(cx);
-        let current = self.env.remote.as_ref().map(|e| e.read(cx).host.clone());
-        if let Some(picker) = &self.env.picker {
-            let remote = self.env.remote.clone();
-            picker.update(cx, |p, cx| {
-                (p.current, p.remote, p.error) = (current, remote, error);
-                p.close(window, cx);
-                cx.notify();
-            });
-        }
-        self.sync_setup(cx); // setup is for this machine only
-        let (remote, me) = (self.is_remote(), self.window_handle);
-        let windows = &mut cx.default_global::<RemoteWindows>().0;
-        if remote {
-            windows.insert(me);
-        } else {
-            windows.remove(&me);
-        }
-        // Views are shared between windows: only the ones this window owns follow it.
-        for view in &self.open_threads {
-            view.update(cx, |v, cx| {
-                if v.window == me {
-                    v.remote_window = remote;
-                    cx.notify();
-                }
-            });
-        }
-        self.refresh_sidebar(cx);
-        cx.notify();
+        self.toggle_linked(&ToggleLinkedEnvironment { host }, window, cx);
     }
 
     /// A connection to `host`, held until `RemoteEnv` checked its node (nothing is asked of it before).
@@ -376,69 +302,78 @@ impl Workspace {
         Ok(cx.new(|cx| RemoteEnv::new(host.to_owned(), client, settings, cx)))
     }
 
-    fn close_remote_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        for (tab, _) in std::mem::take(&mut self.env.tabs) {
-            tab.update(cx, |t, cx| t.closed(cx));
-        }
-        if matches!(self.page, Page::RemoteThread(_)) {
-            self.page = Page::Welcome;
-            self.apply_page(window, cx);
-        }
-    }
-
     pub(super) fn trust_remote_node(
         &mut self,
         a: &TrustRemoteNode,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(env) = self.env.remote.clone() else {
-            return;
-        };
-        env.update(cx, |e, cx| e.trust(&a.node_id, cx));
-        // The same machine's linked connection was refused on that node too; it isn't asked again by itself.
-        let host = env.read(cx).host.clone();
-        for linked in self.linked_envs_of(&host, cx) {
-            linked.update(cx, |e, cx| e.trust(&a.node_id, cx));
+        for env in self.linked_envs_of(&a.host, cx) {
+            env.update(cx, |e, cx| e.trust(&a.node_id, cx));
         }
     }
 
-    /// Saves `host` first in the recents, off the UI thread. A file that doesn't parse is left alone.
-    fn remember(&mut self, host: String, cx: &mut Context<Self>) {
-        self.save_env_settings(move |s| s.remember_environment(&host), cx);
-    }
-
-    fn forget_environment(
+    /// Retry: a fresh connection (its node and this device's approval checked again), the backoff starting over.
+    fn retry_environment(
         &mut self,
-        a: &ForgetEnvironment,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        crate::environment::forget_cache(&a.host, cx);
-        let host = a.host.clone();
-        self.save_env_settings(move |s| s.forget_environment(&host), cx);
-    }
-
-    pub(super) fn select_remote_project(
-        &mut self,
-        a: &SelectRemoteProject,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(env) = &self.env.remote {
-            env.update(cx, |e, cx| e.select_project(a.id, cx));
-        }
-    }
-
-    pub(super) fn open_remote_thread(
-        &mut self,
-        a: &OpenRemoteThread,
+        a: &RetryEnvironment,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(env) = self.env.remote.clone() {
-            self.open_thread_on(env, a.id, window, cx);
+        if !self.is_on(&a.host) {
+            return;
         }
+        let at = self
+            .env
+            .linked
+            .iter()
+            .position(|l| l.env.read(cx).host.eq_ignore_ascii_case(&a.host));
+        if let Some(at) = at {
+            let env = self.env.linked[at].env.clone();
+            if env.read(cx).state == crate::environment::ConnState::Connected {
+                return; // nothing to retry
+            }
+            // shortcut: its open pages hold the old connection and close; a page that swaps its client in place
+            // (the ThreadView rework) could keep them. The cached rows stay.
+            self.env.linked.remove(at);
+            env.update(cx, |env, _| env.drop_forwards());
+            self.close_tabs_of(&env, window, cx);
+        }
+        self.sync_linked(self.env.linked_hosts.clone(), window, cx);
+    }
+
+    /// Forget: the machine leaves the saved list, its connection and tabs close, and its cached rows go.
+    fn forget_environment(
+        &mut self,
+        a: &ForgetEnvironment,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let host = a.host.clone();
+        self.env.off.retain(|h| !h.eq_ignore_ascii_case(&host));
+        let mut saved = self.env.linked_hosts.clone();
+        saved.retain(|h| !h.eq_ignore_ascii_case(&host));
+        self.sync_linked(saved, window, cx);
+        crate::environment::forget_cache(&host, cx);
+        self.save_env_settings(move |s| s.forget_environment(&host), cx);
+    }
+
+    /// Opens a new thread page on `host` in its project `id`. Its first message starts the thread there
+    /// (`StartThread`), and that machine resolves the folder's account from its own bindings.
+    pub(super) fn new_thread_on(
+        &mut self,
+        a: &NewThreadOn,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(env) = self.linked_envs_of(&a.host, cx).pop() else {
+            return;
+        };
+        if !env.read(cx).projects.iter().any(|p| p.id == a.id) {
+            return;
+        }
+        let view = cx.new(|cx| RemoteThreadView::new(env, a.id, None, window, cx));
+        self.add_remote_tab(view, window, cx);
     }
 
     /// Shows thread `id` of `env`: its open view, else a new one.
@@ -470,22 +405,6 @@ impl Workspace {
         self.add_remote_tab(view, window, cx);
     }
 
-    pub(super) fn new_remote_thread(
-        &mut self,
-        _: &NewRemoteThread,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(env) = self.env.remote.clone() else {
-            return;
-        };
-        let Some(project_id) = env.read(cx).project else {
-            return;
-        };
-        let view = cx.new(|cx| RemoteThreadView::new(env, project_id, None, window, cx));
-        self.add_remote_tab(view, window, cx);
-    }
-
     fn add_remote_tab(
         &mut self,
         view: Entity<RemoteThreadView>,
@@ -502,25 +421,68 @@ impl Workspace {
         self.show(Page::RemoteThread(view.downgrade()), window, cx);
     }
 
-    /// "host · state" for the status bar; `None` on this machine.
-    pub(crate) fn env_badge_text(&self, cx: &gpui::App) -> Option<String> {
-        let env = self.env.remote.as_ref()?.read(cx);
-        Some(format!("{} · {}", env.host, env.state.label()))
+    /// The status bar's machines item: how many saved machines are on and connected. `None` with none saved.
+    pub(crate) fn machines_status(&self, cx: &App) -> Option<(String, String, gpui::Hsla)> {
+        if self.env.linked_hosts.is_empty() {
+            return None;
+        }
+        let theme = cx.theme();
+        // Every saved machine that is on, also one whose connection couldn't start.
+        let states: Vec<(String, Option<crate::environment::ConnState>)> = self
+            .env
+            .linked_hosts
+            .iter()
+            .filter(|h| self.is_on(h))
+            .map(|h| {
+                let env = self.linked_envs_of(h, cx).pop();
+                (h.clone(), env.map(|e| e.read(cx).state.clone()))
+            })
+            .collect();
+        let up = states
+            .iter()
+            .filter(|(_, s)| *s == Some(crate::environment::ConnState::Connected))
+            .count();
+        let on = states.len();
+        let text = match (on, up) {
+            (0, _) => "Machines off".to_owned(),
+            (1, 1) => "1 machine".to_owned(),
+            (n, u) if n == u => format!("{n} machines"),
+            (n, u) => format!("{u} of {n} machines"),
+        };
+        let mut detail: Vec<String> = states
+            .iter()
+            .map(|(h, s)| match s {
+                Some(s) => format!("{h}: {}", s.label()),
+                None => format!("{h}: not connected"),
+            })
+            .collect();
+        detail.extend(self.env.off.iter().map(|h| format!("{h}: off")));
+        let dot = match (on, up) {
+            (0, _) => theme.muted_foreground,
+            (n, u) if n == u => theme.success,
+            _ => theme.warning,
+        };
+        Some((text, detail.join(" · "), dot))
     }
 
     pub(super) fn render_env_badge(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
-        let text = self.env_badge_text(cx)?;
-        let dot = self.env.remote.as_ref()?.read(cx).state.color(cx.theme());
+        let (text, detail, dot) = self.machines_status(cx)?;
         Some(
             super::status_bar::status_item(
                 "status-env",
-                &format!("Remote: {text}"),
-                format!("Remote: {text}"),
-                format!("Remote: {text}. You are driving another machine. Click to switch."),
+                &text,
+                text.clone(),
+                format!("{text}. {detail}. Click to manage machines."),
                 dot,
             )
-            .on_click(|e, window, cx| {
-                crate::workspace::dispatch(Box::new(ShowEnvironments::at(e.position())), window, cx)
+            .on_click(|_, window, cx| {
+                crate::workspace::dispatch(
+                    Box::new(super::OpenSettingsSection {
+                        section: crate::settings::Section::Machines,
+                    }),
+                    window,
+                    cx,
+                )
             }),
         )
     }

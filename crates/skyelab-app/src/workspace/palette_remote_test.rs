@@ -1,4 +1,4 @@
-//! The command palette while another machine is shown lists that machine's projects and threads, and acts there.
+//! The command palette lists saved machines' threads and their projects as New thread targets, and acts there.
 
 use super::env_harness::*;
 use super::*;
@@ -30,19 +30,16 @@ fn palette_lists_remote_projects_and_threads(cx: &mut gpui::TestAppContext) {
     let remote = remote_side(FakeTailnet::default());
     let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
-
-    let shown = labels(&ws, cx);
-    assert!(
-        shown.contains(&"Switch to project: app".to_owned()),
-        "{shown:?}"
-    );
-
-    run(&ws, "Switch to project: app", cx);
-    wait_until(cx, "the remote threads in the palette", |cx| {
-        labels(&ws, cx).contains(&"Open thread: fix the login bug".to_owned())
+    let short = skyelab_daemon::testing::NODE_NAME.split('.').next().expect("a label").to_owned();
+    let open = format!("Open thread: fix the login bug · {short}");
+    wait_until(cx, "the remote thread in the palette", |cx| labels(&ws, cx).contains(&open));
+    // Its project is one of New thread's targets.
+    let entries = ws.read_with(cx, |ws, cx| {
+        ws.new_thread_in_entries(cx).into_iter().map(|e| e.label.to_string()).collect::<Vec<_>>()
     });
-    run(&ws, "Open thread: fix the login bug", cx);
-    wait_until(cx, "the remote thread's tab", |cx| {
+    assert!(entries.contains(&format!("New thread in: app · On {short}")), "{entries:?}");
+    run(&ws, &open, cx);
+    wait_until(cx, "the remote thread's page", |cx| {
         ws.read_with(cx, |ws, _| ws.remote_tabs().len()) == 1
     });
 }

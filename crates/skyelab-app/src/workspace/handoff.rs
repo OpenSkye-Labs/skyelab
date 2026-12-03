@@ -73,9 +73,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // a remote window's threads live on another machine; their history isn't here
-        }
         if !cx.default_global::<HandingOff>().0.insert(a.id) {
             return;
         }
@@ -363,11 +360,7 @@ impl ThreadView {
     /// The providers this thread can continue in: the others that have at least one account here (a provider with
     /// none could only ever say to add one).
     pub(in crate::workspace) fn handoff_targets(&self) -> Vec<Provider> {
-        let mut targets = self
-            .provider()
-            .filter(|_| !self.remote_window)
-            .map(others)
-            .unwrap_or_default();
+        let mut targets = self.provider().map(others).unwrap_or_default();
         targets.retain(|to| self.config.accounts.iter().any(|a| a.provider == *to));
         targets
     }

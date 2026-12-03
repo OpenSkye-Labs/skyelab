@@ -112,9 +112,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // another machine's threads fork there
-        }
         if !cx.default_global::<Forking>().0.insert(a.id) {
             return; // one already being made from this thread (in any window)
         }

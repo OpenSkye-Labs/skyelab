@@ -51,45 +51,66 @@ thread out of Plan mode here, as a click does). Each is answered once the agent 
 (within 20 seconds). It can't add projects, change accounts or
 bindings, or open terminals. Turning sharing off closes every connection.
 
-## The environment switcher
+## Your machines
 
-The machine chip at the start of the strip under the composer (**Studio Mac ⌃⌄**, your machine's name) picks which
-machine the window shows. Click it to see this machine, your online devices (a green dot) and recent ones, with full
-names; hover a row for its MagicDNS name and state. The palette's **Switch Machine** and the status bar's **Remote**
-badge open the same menu. Its last row, **Manage machines…**, opens **Settings → Machines**.
+Every machine you add is part of this window: it connects when SkyeLab starts, reconnects by itself after a drop
+(waiting a little longer after each failed try), and its projects and threads show next to this machine's. You don't
+switch to a machine, and nothing about a project tells you where it lives except a small **On <machine>** badge.
 
-**Settings → Machines** (under Connections) is where machines are managed: whether this machine is shared (its
-**Sharing & access…** button goes to the switch and who may connect), every machine with its status and **Connect**, **Disconnect** (back to this machine)
-or **Forget** (drops a recent name; connecting to it again still checks it is the same machine), and **Add by MagicDNS
-name**: type a name such as `desktop.example.ts.net` and click **Connect**. Only full MagicDNS names work, not IP
-addresses or short names. The other machine must have sharing turned on. The first
-time, it must also allow this device: the status bar says **Waiting for approval** with this device's code; check
-that the other machine shows the same code, click **Allow** there, and this window connects within a few seconds.
-On a Mac, the first connection after an update may ask for your keychain password: SkyeLab reads this device's key
-from the keychain then, and only then (never at startup, and never just to share this machine). If you deny it, that
-connection stops and says so, and SkyeLab asks again the next time you connect.
+**Settings → Machines** (under Connections) manages them: whether this machine is shared (its **Sharing &
+access…** button goes to the switch and who may connect), and under **Your machines** every machine you added, with
+its state, an on/off switch, **Retry** (while it is on and not connected: a fresh connection, its wait starting over; that machine's open thread pages close),
+**Trust it** (when the name now answers from another machine, below) and **Forget** (removes it and turns off delegating to it; adding it again still
+checks it is the same machine). Your online tailnet devices not added yet are listed there too, with **Add**. **Add by
+MagicDNS name**: type a name such as `desktop.example.ts.net` and click **Connect**. Only full MagicDNS names work,
+not IP addresses or short names. The other machine must have sharing turned on. The first time, it must also allow
+this device: Settings → Machines → **Waiting for approval** shows this device's code; check that the other machine
+shows the same code, click **Allow** there, and this window connects within a few seconds. On a Mac, the first
+connection after an update may ask for your keychain password: SkyeLab reads this device's key from the keychain
+then, and only then (never at startup, and never just to share this machine). If you deny it, that connection stops
+and says so, and SkyeLab asks again the next time it connects. Machines you switched to in older versions of SkyeLab
+are added (on) the first time this version starts.
 
-On a remote machine, the sidebar shows the same list as here: every project's threads under **Pinned**, **Working**,
-then **Today**, **Yesterday**, **Previous 7 days** and **Older**, each row with its project, the agent's last reply,
-its status and its account. A thread started, renamed, settled or finished there shows here at once (a machine on
-an older SkyeLab, without the live list, is listed again a second after it changes instead). Its projects follow; the selected one is where **New thread** starts. You can open threads,
-start new ones, send follow-ups and stop them, answer permission requests and questions, approve plans, and find in a
-thread with ⌘F (Ctrl+F). Settle and snooze work on its threads too, from the row's hover buttons and right-click menu,
-with **Undo**: the thread is settled or snoozed on that machine, so its own sidebar shows it there as well, and the row
-moves to the **Settled** or **Snoozed** shelf here. While the machine is offline, the buttons say so and change
-nothing; try again once it is back. A machine on an older SkyeLab answers with a note to update SkyeLab there. The
-thread filter, scope menu, unread and approval marks are local only, and a machine on an
-older SkyeLab shows no pins or reply previews and can't take question answers. A screenshot the other machine's
-store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app. The account shown is the one that machine resolved. Terminals and worktree controls are
-local only. A remote thread is shown as the page, like a local one. Switching back to this machine closes the remote
-threads. A thread that starts on this machine while you look at another one (a delegated thread, or one started from
-your phone) waits: the sidebar shows **This Mac · 1 new thread here**, and clicking it switches back, where the
-thread is marked unread.
+The machine chip at the start of the strip under the composer (**Studio Mac ⌃⌄**, your machine's name) opens a menu
+of this machine, your machines with their state, and online devices not added yet (picking one adds it). Its last
+row, **Manage machines…**, opens Settings → Machines, as does picking one of your machines. The status bar's
+**Machines** item (**1 machine**, **1 of 2 machines** while one is still connecting, **Machines off**) says how
+many are connected; hover it for each one's state, click it for Settings → Machines.
+
+- **One list.** A machine's threads join the sidebar under **Pinned**, **Working** and the days, mixed in by when
+  they last changed, each row with its project, the agent's last reply, its status and its account. Each row's bottom
+  line names the machine after a screen icon (`desktop` for `desktop.example.ts.net`), and its hover card says
+  **Runs on** the full name. A thread started, renamed, settled or finished there shows here at once (a machine on an
+  older SkyeLab, without the live list, is listed again a second after it changes instead).
+- **Projects and the filter.** The sidebar's project filter lists every machine's projects, another machine's as
+  **app · On desktop**, so you can narrow the list to them. The thread filter (search) covers other machines' rows
+  too, matching their titles and last replies (this machine's threads also match older messages).
+- **New thread** works the same for a project on another machine: with the list narrowed to it (or when it is your
+  only project), **New thread** and its shortcut open a new thread page aimed at that machine; otherwise the **New
+  thread in…** picker lists it as **New thread in: app · On desktop**. Your first message starts the thread there,
+  under the account that machine has bound to the folder (this machine never picks one for it).
+- Click a row to open the thread right here, as the page. You can send follow-ups, stop it, answer its permission
+  requests and questions, approve plans, and find in it with ⌘F (Ctrl+F). Its agent runs on that machine, on that
+  machine's accounts; nothing here can change its accounts, bindings or projects.
+- Settle and snooze its threads from the row's hover buttons and right-click menu, with **Undo**: the thread is
+  settled or snoozed on that machine, so its own sidebar shows it there as well, and the row moves to this list's
+  **Settled** or **Snoozed** shelf, after this machine's own shelved threads. While the machine is offline, the
+  buttons say so and change nothing. A machine on an older SkyeLab answers with a note to update SkyeLab there.
+- A thread that finishes while you look elsewhere reads **Done** until you open it. That mark is kept while SkyeLab
+  runs, not saved. A machine on an older SkyeLab shows no pins or reply previews and can't take question answers.
+- A machine that isn't connected shows one short row under **Machines** in the sidebar, such as
+  `desktop · Waiting for approval` or `desktop · Reconnecting`, with its last rows still listed while it is being
+  reached. Hover it for the full reason; click it for Settings → Machines.
+- Turning a machine off (or Forget) closes its threads' pages and drops its rows. The command palette lists
+  **Connect to <machine>** for each machine with a checkbox, and each connected machine's threads as **Open thread:
+  <title> · <machine>**.
+- Terminals, files, worktree controls, GitHub pages and usage are this machine's only for now. A screenshot the
+  other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.
 
 ### Forwarding a port from the other machine
 
 When an agent on the other machine starts a dev server (say on port 5173), you can open it here. Press ⌘K (Ctrl+K)
-while that machine is shown and type the port number. **Forward Port 5173 from <machine>** forwards it. A note then
+while one of that machine's threads is the page (or while it is the only machine you added) and type the port number. **Forward Port 5173 from <machine>** forwards it. A note then
 says which address it got on this machine: `127.0.0.1:5173` when nothing here uses that port, or another free port.
 For each forwarded port, the palette then lists **Open Forwarded Port** (a browser tab at its address),
 **Copy Forwarded Address** and **Stop Forwarding**. Type "forward" to find them.
@@ -103,7 +124,7 @@ For each forwarded port, the palette then lists **Open Forwarded Port** (a brows
 - The local end listens on 127.0.0.1 only, so other devices on your network can't use it. Any program on this
   machine can, as with any local port, and so can web pages open in your browser here (as with a dev server you
   run yourself).
-- Forwards stop when you stop them, switch machines, or the connection drops. After a reconnect, forward again.
+- Forwards stop when you stop them, turn the machine off, or the connection drops. After a reconnect, forward again.
 - A forwarded page opens in a private tab: its cookies and storage aren't shared with your other tabs or other
   forwards, and are gone when the tab closes. It stays private after the forward ends: Duplicate tab opens another
   private tab, Reopen Closed doesn't bring it back, and Open in system browser is off. A copied address pasted into
@@ -111,40 +132,12 @@ For each forwarded port, the palette then lists **Open Forwarded Port** (a brows
 - The other machine must run a SkyeLab that knows forwarding (protocol 1.5). For an older one, the palette says
   it runs an older SkyeLab.
 
-## Linked machines: other machines' threads in this list
-
-To see another machine's threads next to this one's without switching, link it: open the command palette and pick
-**Show threads from <machine> in this list** (it lists the machines you connected to before, and the ones already
-linked, with a checkbox). Pick it again to unlink. Linked machines are saved
-as `linked_environments` in `settings.toml` and connect again when SkyeLab starts.
-
-- On **This Mac**, the linked machine's threads join the list under **Pinned**, **Working** and the days, mixed in by
-  when they last changed. Each row's bottom line names the machine after a screen icon (`desktop` for
-  `desktop.example.ts.net`), and its hover card says **Runs on** the full name.
-- Click a row to open the thread right here, as the page. You can send follow-ups, stop it, answer its permission
-  requests and questions, as in the switcher. Its agent runs on that machine, on that machine's accounts; nothing
-  here can change its accounts, bindings or projects.
-- Settle and snooze a linked thread from its row, as a thread of this machine. It changes on its own machine, and
-  the row moves to this list's **Settled** or **Snoozed** shelf, after this machine's own shelved threads.
-- A linked thread that finishes while you look elsewhere reads **Done** until you open it. That mark is kept while
-  SkyeLab runs, not saved.
-- A linked machine that isn't connected shows one short row under **Linked machines**, such as
-  `desktop · Waiting for approval` or `desktop · Reconnecting`. Hover it for the full reason (the code to approve,
-  the error). To see the code to approve, or to **Trust it**, switch to that
-  machine; once it is approved or trusted there, the linked row comes back too.
-- The command palette also lists each linked machine's threads as **Open thread: <title> · <machine>**.
-- The thread filter and the project scope cover this machine's threads only, so linked rows hide while either is on.
-- Switching to another machine closes linked threads' pages too, as it closes every remote page. Unlinking closes
-  that machine's pages.
-- A linked machine keeps its own connection. If you also switch to it, the window holds two connections to it;
-  that is harmless.
-
 T3 Code can also show a thread on a machine reached only through another machine's link (read-only, "via"). SkyeLab
-machines don't link to each other yet, so every linked machine is one this app connects to directly.
+machines don't link to each other yet, so every machine you add is one this app connects to directly.
 
 Before connecting, SkyeLab asks this machine's own Tailscale who is at the address it dialled. It connects only to
 one of your own devices (same Tailscale user, not tagged), and it remembers that machine's Tailscale node for the
-name. If the name later answers from another node, its threads close and a warning offers **Trust it**: trust it only if
+name. If the name later answers from another node, its threads close and Settings → Machines offers **Trust it**: trust it only if
 you replaced or renamed that machine. If your Tailscale says the machine isn't yours or can't answer, the status says
 so and nothing is sent to it. If the machine claims to be a different node than your Tailscale sees, the status says
 so and nothing is listed or sent after the handshake. After a reconnect nothing is asked of the machine until it is

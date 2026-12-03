@@ -173,6 +173,9 @@ impl Workspace {
             .filter(|p| view.projects.contains(&p.path))
             .map(|p| p.id)
             .collect();
+        // shortcut: saved views keep this machine's projects only; save (machine, path) pairs if views should cover
+        // saved machines' projects too.
+        self.env.remote_scope.clear();
         // A programmatic set_value sends no change event: run the search here.
         let search = self.sidebar.read(cx).search.clone();
         search.update(cx, |s, cx| s.set_value(view.search.clone(), window, cx));

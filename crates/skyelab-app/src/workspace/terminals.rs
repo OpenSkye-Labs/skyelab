@@ -15,7 +15,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() || self.shows_remote_thread() {
+        if self.shows_remote_thread() {
             return; // the project is on another machine; a local shell here would be misleading
         }
         // The shown thread's (or draft's) folder under its own account, never the selected project's (#66): Add
@@ -85,9 +85,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return;
-        }
         let Some(pane) = panel.read(cx).panes.get(at) else {
             return;
         };
@@ -99,7 +96,7 @@ impl Workspace {
             let options = options.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 let opened = options.and_then(|(o, account)| {
-                    if this.is_remote() || !this.terminals.contains(&panel) {
+                    if !this.terminals.contains(&panel) {
                         return Ok(()); // the window moved on, or the tab closed, meanwhile
                     }
                     let p = panel.read(cx);

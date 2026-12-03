@@ -100,9 +100,6 @@ impl Workspace {
 
     /// Reads T3's data off the UI thread, then opens the preview.
     pub(super) fn open_t3_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_remote() {
-            return self.say("T3 Code's data is read on this machine only.", window, cx);
-        }
         crate::analytics::open_page(skyelab_core::analytics::Page::T3Import);
         let Some(paths) = self.t3_dirs() else {
             return self.say(

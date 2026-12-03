@@ -29,7 +29,7 @@ fn a_side_chat_in_the_tools_panel_fits_the_window(cx: &mut gpui::TestAppContext)
         .filter(|s| s.visible())
         .filter(|s| {
             s.label().is_some_and(|l| {
-                l.starts_with("Send") || l == "Local checkout" || l.starts_with("Switch machine")
+                l.starts_with("Send") || l == "Local checkout" || l.starts_with("Machines")
             })
         })
         .filter(|s| s.bounds().right() > px(1200.5))

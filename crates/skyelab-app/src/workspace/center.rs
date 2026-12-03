@@ -161,7 +161,7 @@ impl Workspace {
             Page::Welcome | Page::Bots => true,
             // Made on demand, so they can always show; but they list this machine's projects, never while another
             // machine is shown (Back, Forward, a restore).
-            Page::Github(_) => !self.is_remote(),
+            Page::Github(_) => true,
             Page::Thread(view) => view
                 .upgrade()
                 .is_some_and(|v| self.open_threads.contains(&v)),
@@ -356,11 +356,7 @@ impl Workspace {
         let target = self
             .last_home
             .clone()
-            .filter(|page| {
-                let remote_ok =
-                    !self.is_remote() || !matches!(page, Page::Thread(_) | Page::Compare(_));
-                remote_ok && self.alive(page, cx)
-            })
+            .filter(|page| self.alive(page, cx))
             .unwrap_or(Page::Welcome);
         self.show(target, window, cx);
     }

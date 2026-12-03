@@ -1,13 +1,12 @@
-//! The machine list's saves to settings.toml (recents, linked machines, Forget), chained in order.
+//! The machine list's saves to settings.toml (saved machines, on/off, Forget), chained in order.
 
 use super::super::Workspace;
 use gpui::Context;
-use skyelab_client::is_magicdns_name;
 use skyelab_core::AppSettings;
 
 impl Workspace {
-    /// Applies `change` to settings.toml off the UI thread, after any earlier save, and shows the saved recents. A
-    /// file that doesn't parse is left alone and the picker says so.
+    /// Applies `change` to settings.toml off the UI thread, after any earlier save. A file that doesn't parse is left
+    /// alone and the picker says so.
     pub(in crate::workspace) fn save_env_settings(
         &mut self,
         change: impl FnOnce(&mut AppSettings) + Send + 'static,
@@ -26,22 +25,16 @@ impl Workspace {
             }
             let saved = write
                 .spawn(async move {
-                    let (settings, ()) = AppSettings::update(&path, change)?;
-                    anyhow::Ok(settings.recent_environments)
+                    AppSettings::update(&path, change)?;
+                    anyhow::Ok(())
                 })
                 .await;
             let Some(picker) = picker else { return };
             let _ = picker.update(cx, |p, cx| {
-                match saved {
-                    Ok(recents) => {
-                        p.recents = recents;
-                        p.recents.retain(|h| is_magicdns_name(h));
-                    }
-                    Err(e) => {
-                        p.error = Some(format!("couldn't save the machine list: {e:#}").into())
-                    }
+                if let Err(e) = saved {
+                    p.error = Some(format!("couldn't save the machine list: {e:#}").into());
+                    cx.notify();
                 }
-                cx.notify();
             });
         }));
     }

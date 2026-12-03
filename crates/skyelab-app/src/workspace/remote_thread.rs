@@ -73,7 +73,7 @@ impl RemoteThreadView {
         let prompt = cx.new(|cx| {
             TextInput::new(window, cx)
                 .auto_grow(2, 10)
-                .placeholder("Ask the agent on the other machine…")
+                .placeholder(super::thread::PLACEHOLDER)
                 .submit_on_enter(
                     crate::workspace::thread_extras::prefs::get(cx)
                         .send_shortcut
@@ -122,7 +122,7 @@ impl RemoteThreadView {
                     .into_owned()
                     .into(),
             ),
-            None => (None, "New remote thread".into()),
+            None => (None, "New thread".into()),
         };
         let account = thread_id.and_then(|id| {
             let env = env.read(cx);
@@ -164,8 +164,9 @@ impl RemoteThreadView {
         &self.env
     }
 
+    /// T3's "On <machine>" badge: the machine's short name.
     pub fn env_badge(&self) -> String {
-        format!("Remote · {}", self.host)
+        format!("On {}", super::env_linked::short(&self.host))
     }
 
     /// The account the remote reports for this thread: "Label · id", or the id when the remote sends no label.
@@ -409,7 +410,7 @@ impl Render for RemoteThreadView {
                 .child(if self.thread_id.is_some() {
                     "Loading the thread from the other machine…"
                 } else {
-                    "Write a prompt below. It runs on the other machine, under its bound account there."
+                    "Write a prompt below to start the thread."
                 })
                 .into_any_element()
         } else {
@@ -463,7 +464,7 @@ impl Render for RemoteThreadView {
                     .items_end()
                     .child(
                         div().flex_1().child(
-                            TextField::new(&self.prompt).accessibility_label("Remote prompt"),
+                            TextField::new(&self.prompt).accessibility_label("Message prompt"),
                         ),
                     )
                     // Interrupt sits with the composer, as on a local thread; the header has no stop.

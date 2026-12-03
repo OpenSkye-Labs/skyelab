@@ -195,9 +195,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_remote() {
-            return; // these rows are this machine's; another machine's sidebar is shown
-        }
         let id = a.id;
         match a.op {
             ThreadOp::Rename => {
@@ -313,7 +310,7 @@ impl Workspace {
                         v.thread.iter_mut().for_each(|t| t.archived_at = at)
                     });
                 }
-                if reshow && !ws.is_remote() {
+                if reshow {
                     ws.open_thread(&OpenThread { id }, window, cx);
                 }
                 if on {
@@ -421,7 +418,7 @@ impl Workspace {
         let job: Job = Box::new(move |s| s.set_thread_deleted(id, false));
         let then = move |ws: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             ws.load_threads(cx);
-            if shown && !ws.is_remote() {
+            if shown {
                 ws.open_thread(&OpenThread { id }, window, cx);
             }
         };

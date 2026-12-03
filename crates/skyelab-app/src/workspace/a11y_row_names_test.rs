@@ -85,7 +85,7 @@ fn machine_rows_name_their_machine(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let names = labels(cx);
-    for want in ["Connect: laptop.example.ts.net", "Connect: desk.example.ts.net"] {
+    for want in ["Forget: laptop.example.ts.net", "Forget: desk.example.ts.net"] {
         assert!(names.iter().any(|l| l == want), "no control named {want:?} in {names:?}");
     }
     let shared = shared_names(cx);

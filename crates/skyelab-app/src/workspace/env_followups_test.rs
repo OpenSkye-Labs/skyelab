@@ -1,8 +1,9 @@
-//! Switcher follow-ups: MagicDNS-only typed names, the remote account's label, reopening a tab quickly, and a
+//! Machine follow-ups: MagicDNS-only typed names, the remote account's label, reopening a tab quickly, and a
 //! remembered name that now answers from a different machine.
 
 use super::env_harness::*;
-use super::env_mode::{OpenRemoteThread, TrustRemoteNode};
+use super::env_linked::OpenLinkedThread;
+use super::env_mode::TrustRemoteNode;
 use super::remote_thread::RemoteThreadView;
 use super::thread_model::Item;
 use super::*;
@@ -51,7 +52,7 @@ fn typed_names_must_be_magicdns_names(cx: &mut TestAppContext) {
         cx.dispatch_action(env_picker::ConnectTyped);
         cx.run_until_parked();
         assert!(
-            ws.read_with(cx, |ws, _| ws.remote_env().is_none()),
+            ws.read_with(cx, |ws, _| ws.linked_envs().first().cloned().is_none()),
             "{bad:?} must not start a connection"
         );
         picker.read_with(cx, |p, _| {
@@ -100,7 +101,7 @@ fn reopening_a_remote_thread_keeps_its_view_and_events(cx: &mut TestAppContext) 
     let id = remote.thread_id;
     ws.update_in(cx, move |ws, window, cx| {
         ws.show(super::center::Page::Welcome, window, cx);
-        ws.open_remote_thread(&OpenRemoteThread { id }, window, cx);
+        ws.open_linked_thread(&OpenLinkedThread { host: NODE_NAME.into(), id }, window, cx);
     });
     let tabs = ws.read_with(cx, |ws, _| ws.remote_tabs());
     assert_eq!(tabs.len(), 1, "one view after reopening");
@@ -162,6 +163,7 @@ fn a_name_that_moved_to_another_machine_is_refused_until_trusted(cx: &mut TestAp
     ws.update_in(cx, |ws, window, cx| {
         ws.trust_remote_node(
             &TrustRemoteNode {
+                host: NODE_NAME.into(),
                 node_id: "nSomethingElse".into(),
             },
             window,
@@ -176,6 +178,7 @@ fn a_name_that_moved_to_another_machine_is_refused_until_trusted(cx: &mut TestAp
     ws.update_in(cx, |ws, window, cx| {
         ws.trust_remote_node(
             &TrustRemoteNode {
+                host: NODE_NAME.into(),
                 node_id: "nImpostor".into(),
             },
             window,

@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+#[path = "app_settings_machines.rs"]
+mod machines;
+
 #[cfg(test)]
 #[path = "dictation_locales_test.rs"]
 mod dictation_locales_test;
@@ -21,10 +24,14 @@ mod sidebar_views_test;
 pub struct AppSettings {
     /// Serve this machine to the user's own tailnet devices. Off unless the user turns it on.
     pub share_on_tailnet: bool,
-    /// Remote environments (MagicDNS names or tailnet IPs) the user picked, most recent first.
+    /// Older files' machines the user switched to; [`AppSettings::absorb_recent_environments`] moves them into
+    /// `linked_environments` (there is no switching any more).
     pub recent_environments: Vec<String>,
-    /// Machines (MagicDNS names) whose threads also show in this machine's sidebar, in the order they were linked.
+    /// Saved machines (MagicDNS names): each connects at launch and lists its projects and threads in the one
+    /// sidebar, in the order they were saved, unless it is in `disabled_environments`.
     pub linked_environments: Vec<String>,
+    /// Saved machines turned off in Settings → Machines: kept (with their trusted node), not connected.
+    pub disabled_environments: Vec<String>,
     /// MagicDNS name (lowercase) → the Tailscale node StableID it answered from when it was trusted. A name that
     /// later answers from another node (a reused device name in a shared tailnet) is refused until trusted again.
     pub environment_nodes: BTreeMap<String, String>,
@@ -83,6 +90,7 @@ impl Default for AppSettings {
             share_on_tailnet: false,
             recent_environments: Vec::new(),
             linked_environments: Vec::new(),
+            disabled_environments: Vec::new(),
             environment_nodes: BTreeMap::new(),
             approved_devices: Vec::new(),
             window: None,
@@ -374,8 +382,6 @@ pub struct ApprovedDevice {
     pub user: String,
 }
 
-pub const MAX_RECENT_ENVIRONMENTS: usize = 8;
-
 impl AppSettings {
     pub fn default_path() -> Option<PathBuf> {
         crate::instance::config_file("settings.toml")
@@ -388,49 +394,6 @@ impl AppSettings {
         } else {
             self.windows.clone()
         }
-    }
-
-    /// Puts `host` first in the recents, once (names compare case-insensitively, as DNS does).
-    pub fn remember_environment(&mut self, host: &str) {
-        let host = host.trim();
-        if host.is_empty() {
-            return;
-        }
-        self.recent_environments
-            .retain(|h| !h.eq_ignore_ascii_case(host));
-        self.recent_environments.insert(0, host.to_owned());
-        self.recent_environments.truncate(MAX_RECENT_ENVIRONMENTS);
-    }
-
-    /// Links `host` (its threads show in this machine's list), or unlinks it when it already is. Returns whether it
-    /// is linked now. Names compare case-insensitively, as DNS does; a blank name changes nothing.
-    pub fn toggle_linked_environment(&mut self, host: &str) -> bool {
-        let host = host.trim();
-        if host.is_empty() {
-            return false;
-        }
-        let before = self.linked_environments.len();
-        self.linked_environments
-            .retain(|h| !h.eq_ignore_ascii_case(host));
-        let linked = self.linked_environments.len() == before;
-        if linked {
-            self.linked_environments.push(host.to_owned());
-        }
-        linked
-    }
-
-    pub fn is_linked_environment(&self, host: &str) -> bool {
-        let host = host.trim();
-        self.linked_environments
-            .iter()
-            .any(|h| h.eq_ignore_ascii_case(host))
-    }
-
-    /// Drops `host` from the recents. Its trusted node stays, so connecting again still checks the same machine.
-    pub fn forget_environment(&mut self, host: &str) {
-        let host = host.trim();
-        self.recent_environments
-            .retain(|h| !h.eq_ignore_ascii_case(host));
     }
 
     /// The node `host` was trusted as, if any.

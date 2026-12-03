@@ -27,10 +27,6 @@ impl Workspace {
                 cx.notify();
             })
         };
-        if self.is_remote() {
-            let e = anyhow::anyhow!("sign in on the machine the thread runs on");
-            return failed(&view, e, cx);
-        }
         let Some(account_id) = account_id else {
             return failed(&view, anyhow::anyhow!("the thread has no account yet"), cx);
         };

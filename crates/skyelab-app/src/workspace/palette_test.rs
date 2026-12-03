@@ -227,27 +227,6 @@ fn go_to_tab_opens_the_closed_bottom_dock_and_focuses_the_terminal(cx: &mut Test
 }
 
 #[gpui::test]
-fn new_thread_and_add_project_do_nothing_while_on_another_machine(cx: &mut TestAppContext) {
-    use super::env_harness::*;
-    let remote = remote_side(FakeTailnet::default());
-    let (ws, _, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
-    let dir = tempfile::tempdir().expect("tempdir").keep();
-    ws.update(cx, |ws, cx| ws.add_project(dir, cx));
-    wait_until(cx, "local project", |cx| {
-        ws.read_with(cx, |ws, _| !ws.projects.is_empty())
-    });
-    let id = ws.read_with(cx, |ws, _| ws.projects[0].id);
-    cx.dispatch_action(SelectProject { id });
-    cx.run_until_parked();
-    connect(&ws, &remote, cx);
-
-    cx.dispatch_action(NewThread);
-    cx.run_until_parked();
-    let local_tabs = ws.read_with(cx, |ws, _| ws.open_threads.len());
-    assert_eq!(local_tabs, 0, "no local agent starts while remote");
-}
-
-#[gpui::test]
 fn thread_actions_are_not_offered_without_a_shown_thread(cx: &mut TestAppContext) {
     setup(cx);
     let (ws, cx) = open(test_backend(), cx);

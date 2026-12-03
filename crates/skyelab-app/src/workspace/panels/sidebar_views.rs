@@ -62,6 +62,8 @@ pub struct ScopeProject {
     pub id: i64,
     pub name: SharedString,
     pub checked: bool,
+    /// The saved machine it lives on, with its short name (T3's "On <machine>" badge); `None`: this machine.
+    pub host: Option<(SharedString, SharedString)>,
 }
 
 impl ScopeMenu {

@@ -56,7 +56,7 @@ pub(in crate::workspace) fn machine_chip(
         .id("composer-machine")
         .test_support()
         .role(gpui::accesskit::Role::Button)
-        .aria_label(format!("Switch machine ({name})"))
+        .aria_label(format!("Machines ({name})"))
         // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
         .min_w_0()
         .gap_1p5()
