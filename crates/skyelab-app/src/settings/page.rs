@@ -212,6 +212,15 @@ impl Settings {
                             cx.listener(|this, _, window, cx| this.restore_defaults(window, cx)),
                         ),
                 )
+                // Set apart from ×, one slip from closing Settings (#254).
+                .child(
+                    div()
+                        .debug_selector(|| "settings-header-divider".into())
+                        .flex_shrink_0()
+                        .w_px()
+                        .h_5()
+                        .bg(theme.border),
+                )
             })
             .child(
                 Button::new("settings-close")
@@ -224,7 +233,7 @@ impl Settings {
             .into_any_element()
     }
 
-    fn render_section(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn render_section(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let body = match self.section {
             Section::Machines => {
                 return match &self.machines {
@@ -274,14 +283,28 @@ impl Settings {
                     .flatten(),
             )
             .child(body);
+        // A page longer than the window (Accounts' Add account card at 720 pt) says so at its foot (#254).
+        let (top, bottom, check) = crate::ui::edge_fade::vertical_fades(
+            self.body_scroll.handle(),
+            cx.theme().background,
+            window,
+        );
         div()
-            .id("settings-body")
+            .relative()
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .a11y_scroll_area()
-            .track_scroll(self.body_scroll.handle())
-            .child(self.body_scroll.wrap(content))
+            .child(
+                div()
+                    .id("settings-body")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .a11y_scroll_area()
+                    .track_scroll(self.body_scroll.handle())
+                    .child(self.body_scroll.wrap(content)),
+            )
+            .children(top.map(|d| d.debug_selector(|| "settings-body-fade-top".into())))
+            .children(bottom.map(|d| d.debug_selector(|| "settings-body-fade-bottom".into())))
+            .child(check)
             .into_any_element()
     }
 
@@ -297,11 +320,11 @@ impl Settings {
 }
 
 impl Render for Settings {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("Settings");
-        let nav = self.render_nav(cx);
+        let nav = self.render_nav(window, cx);
         let header = self.render_header(cx);
-        let section = self.render_section(cx);
+        let section = self.render_section(window, cx);
         let (bg, fg) = (cx.theme().background, cx.theme().foreground);
         div()
             .id("settings")

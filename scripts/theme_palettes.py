@@ -7,7 +7,7 @@ FAMILIES = {
     "skyelab": ("SkyeLab", "SkyeLab's own palette, from the launcher's porcelain and midnight slate", {
         "light": dict(
             bg="#fbfaf8", sidebar="#f4f3f0", card="#ffffff", fg="#16181d", muted="#5c616b", border="#e4e2dd",
-            accent="#3358d4", sidebar_pick="#ffffff",
+            accent="#3358d4",
             red="#c9372c", green="#1f7a4d", yellow="#a86400", blue="#2f62c9", cyan="#127a8a", magenta="#a3449c",
             ansi=["#16181d", "#c9372c", "#1f7a4d", "#a86400", "#3358d4", "#a3449c", "#127a8a", "#9a9ea6",
                   "#5c616b", "#a52c23", "#17633e", "#8a5200", "#2847b0", "#86377f", "#0e6370", "#d4d6db"],
@@ -40,7 +40,7 @@ FAMILIES = {
         "light": dict(
             bg="#faf4ed", sidebar="#f2e9e1", card="#fffaf3", fg="#575279", muted="#797593", border="#dfdad9",
             accent="#286983", red="#b4637a", green="#286983", yellow="#ea9d34", blue="#56949f", cyan="#56949f",
-            magenta="#907aa9", sidebar_pick="#fffaf3",
+            magenta="#907aa9",
             ansi=["#575279", "#b4637a", "#286983", "#ea9d34", "#56949f", "#907aa9", "#d7827e", "#f2e9e1",
                   "#9893a5", "#b4637a", "#286983", "#ea9d34", "#56949f", "#907aa9", "#d7827e", "#fffaf3"],
         ),
@@ -56,7 +56,7 @@ FAMILIES = {
         "light": dict(
             bg="#e1e2e7", sidebar="#e9e9ed", card="#f2f2f5", fg="#3760bf", muted="#6172b0", border="#c4c8da",
             accent="#2e7de9", red="#f52a65", green="#587539", yellow="#8c6c3e", blue="#2e7de9", cyan="#007197",
-            magenta="#9854f1", sidebar_pick="#f2f2f5",
+            magenta="#9854f1",
             ansi=["#3760bf", "#f52a65", "#587539", "#8c6c3e", "#2e7de9", "#9854f1", "#007197", "#e9e9ed",
                   "#a1a6c5", "#f52a65", "#587539", "#8c6c3e", "#2e7de9", "#9854f1", "#007197", "#ffffff"],
         ),
@@ -72,7 +72,7 @@ FAMILIES = {
         "light": dict(
             bg="#f2ecbc", sidebar="#e7dba0", card="#f6f1cf", fg="#545464", muted="#716e61", border="#d5cea3",
             accent="#4d699b", red="#c84053", green="#6f894e", yellow="#77713f", blue="#4d699b", cyan="#597b75",
-            magenta="#b35b79", sidebar_pick="#f6f1cf",
+            magenta="#b35b79",
             ansi=["#1f1f28", "#c84053", "#6f894e", "#77713f", "#4d699b", "#b35b79", "#597b75", "#545464",
                   "#8a8980", "#d7474b", "#6e915f", "#836f4a", "#6693bf", "#624c83", "#5e857a", "#43436c"],
         ),
@@ -88,7 +88,7 @@ FAMILIES = {
         "light": dict(
             bg="#fdf6e3", sidebar="#f4f0d9", card="#fffbef", fg="#5c6a72", muted="#829181", border="#e6e2cc",
             accent="#8da101", red="#f85552", green="#8da101", yellow="#dfa000", blue="#3a94c5", cyan="#35a77c",
-            magenta="#df69ba", sidebar_pick="#fffbef",
+            magenta="#df69ba",
             ansi=["#5c6a72", "#f85552", "#8da101", "#dfa000", "#3a94c5", "#df69ba", "#35a77c", "#dfddc8",
                   "#829181", "#f85552", "#8da101", "#dfa000", "#3a94c5", "#df69ba", "#35a77c", "#e6e2cc"],
         ),
@@ -104,7 +104,7 @@ FAMILIES = {
         "light": dict(
             bg="#fbf1c7", sidebar="#f2e5bc", card="#f9f5d7", fg="#3c3836", muted="#7c6f64", border="#d5c4a1",
             accent="#af3a03", red="#9d0006", green="#79740e", yellow="#b57614", blue="#076678", cyan="#427b58",
-            magenta="#8f3f71", sidebar_pick="#f9f5d7",
+            magenta="#8f3f71",
             ansi=["#3c3836", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", "#fbf1c7",
                   "#928374", "#9d0006", "#79740e", "#b57614", "#076678", "#8f3f71", "#427b58", "#f9f5d7"],
         ),
@@ -120,7 +120,7 @@ FAMILIES = {
         "light": dict(
             bg="#eceff4", sidebar="#e5e9f0", card="#f8f9fb", fg="#2e3440", muted="#4c566a", border="#d8dee9",
             accent="#5e81ac", red="#bf616a", green="#a3be8c", yellow="#d08770", blue="#5e81ac", cyan="#88c0d0",
-            magenta="#b48ead", sidebar_pick="#f8f9fb",
+            magenta="#b48ead",
             ansi=["#3b4252", "#a5444f", "#5d7a45", "#9a6a1e", "#4c6b93", "#86607f", "#3e7f8d", "#d8dee9",
                   "#4c566a", "#bf616a", "#6f8f55", "#b07d2a", "#5e81ac", "#9a7394", "#4e95a3", "#e5e9f0"],
         ),
@@ -136,7 +136,7 @@ FAMILIES = {
         "light": dict(
             bg="#fffcf0", sidebar="#f2f0e5", card="#ffffff", fg="#100f0f", muted="#6f6e69", border="#e6e4d9",
             accent="#205ea6", red="#af3029", green="#66800b", yellow="#ad8301", blue="#205ea6", cyan="#24837b",
-            magenta="#a02f6f", sidebar_pick="#fffcf0",
+            magenta="#a02f6f",
             ansi=["#100f0f", "#af3029", "#66800b", "#ad8301", "#205ea6", "#a02f6f", "#24837b", "#878580",
                   "#6f6e69", "#d14d41", "#879a39", "#d0a215", "#4385be", "#ce5d97", "#3aa99f", "#cecdc3"],
         ),

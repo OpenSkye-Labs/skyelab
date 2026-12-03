@@ -169,22 +169,41 @@ impl Render for RemotePanel {
                             "approved-{}-{}",
                             d.node_id, d.key_hash
                         )))
-                        .child(div().flex_1().min_w_0().truncate().child(d.name.clone()))
-                        .child(ui::mono(
-                            format!(
-                                "{} · code {}",
-                                d.user,
-                                skyelab_protocol::device_code(&d.key_hash)
-                            ),
-                            theme,
-                        ))
+                        // Name, then "user · code" under it: one line squeezed the name to nothing (#254).
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child({
+                                    let node = d.node_id.clone();
+                                    div()
+                                        .debug_selector(move || format!("approved-name-{node}"))
+                                        .truncate()
+                                        .child(d.name.clone())
+                                })
+                                .child({
+                                    let node = d.node_id.clone();
+                                    ui::mono(
+                                        format!(
+                                            "{} · code {}",
+                                            d.user,
+                                            skyelab_protocol::device_code(&d.key_hash)
+                                        ),
+                                        theme,
+                                    )
+                                    .debug_selector(move || format!("approved-meta-{node}"))
+                                    .text_size(ui::META)
+                                    .text_color(theme.muted_foreground)
+                                    .truncate()
+                                }),
+                        )
                         .child(
                             Button::new(SharedString::from(format!(
                                 "revoke-{}-{}",
                                 d.node_id, d.key_hash
                             )))
                             .small()
-                            .ghost()
+                            .variant(REVOKE)
                             .label("Revoke")
                             .accessibility_label(format!("Revoke: {}", d.name))
                             .on_click(move |_, window, cx| {
@@ -291,8 +310,11 @@ impl Render for RemotePanel {
     }
 }
 
+/// Revoke's look on an allowed device's row: destructive, not a ghost that read as plain text (#254).
+pub(crate) const REVOKE: ui::Variant = ui::Variant::Danger;
+
 /// The sharing status chip: cut with "…" inside its column, the whole status on hover and as its name.
-fn status_chip(status: SharedString, color: gpui::Hsla) -> impl IntoElement {
+pub(crate) fn status_chip(status: SharedString, color: gpui::Hsla) -> impl IntoElement {
     div()
         .id("sharing-status")
         .role(gpui::accesskit::Role::Label)

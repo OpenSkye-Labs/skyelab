@@ -32,7 +32,7 @@
       "shadow": false,
       "colors": {
         "background": "#fbfaf8",
-        "overlay": "#fbfaf8bf",
+        "overlay": "#16181d40",
         "foreground": "#16181d",
         "border": "#e4e2dd",
         "input.border": "#cbcac6",
@@ -62,7 +62,7 @@
         "sidebar.background": "#f4f3f0",
         "sidebar.foreground": "#16181d",
         "sidebar.border": "#e4e2dd",
-        "sidebar.accent.background": "#ffffff",
+        "sidebar.accent.background": "#e0dfdd",
         "sidebar.accent.foreground": "#16181d",
         "sidebar.primary.background": "#3358d4",
         "sidebar.primary.foreground": "#ffffff",

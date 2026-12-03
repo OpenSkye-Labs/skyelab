@@ -148,6 +148,8 @@ pub struct Settings {
     pub rules: Option<Entity<crate::workspace::ProjectRulesPage>>,
     pub(super) focus: FocusHandle,
     pub(crate) body_scroll: scroll::BodyScroll,
+    /// The nav's scroll, read for its edge fades.
+    pub(crate) nav_scroll: gpui::ScrollHandle,
     pub(super) _pick: Option<Task<()>>,
     /// Whether each account is signed in to its agent CLI (shared with the setup page).
     pub(super) login: Entity<crate::workspace::login_status::LoginStatus>,
@@ -324,6 +326,7 @@ impl Settings {
             rules: None,
             focus,
             body_scroll: scroll::BodyScroll::new(),
+            nav_scroll: gpui::ScrollHandle::new(),
             _pick: None,
             login,
             _subs: subs,
@@ -479,6 +482,8 @@ mod github_test;
 #[cfg(test)]
 mod antigravity_test;
 #[cfg(test)]
+mod appearance_fit_test;
+#[cfg(test)]
 mod bind_missing_test;
 #[cfg(test)]
 #[path = "claude_login_test.rs"]
@@ -486,7 +491,11 @@ mod claude_login_test;
 #[cfg(test)]
 mod codex_test;
 #[cfg(test)]
+mod keys_order_test;
+#[cfg(test)]
 mod keys_test;
+#[cfg(test)]
+mod login_button_test;
 #[cfg(test)]
 mod restore_error_test;
 #[cfg(test)]

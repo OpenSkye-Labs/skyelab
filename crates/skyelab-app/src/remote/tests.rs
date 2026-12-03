@@ -405,6 +405,7 @@ mod permissions;
 mod questions;
 mod revoke_queued;
 mod revoke_while_starting;
+mod settings_rows_fit;
 mod sharing_a11y;
 mod sharing_open_focus;
 mod sharing_open_unchanged;

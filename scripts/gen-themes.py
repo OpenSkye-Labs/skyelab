@@ -111,9 +111,19 @@ def variant(name, dark, p):
     side, card, border = p["sidebar"], p["card"], p["border"]
     w = name
     muted = p["muted"]
-    # The canvases plus the tinted fills muted text sits on (secondary, accent and muted backgrounds).
+    # The selected row's fill (#254): the sidebar pulled toward its ink until it stands 1.2:1 apart (a white pick on
+    # a near-white sidebar was 1.04:1). Dark themes keep their 8 % wash.
+    pick = mix(side, fg, 0.08)
+    if not dark:
+        t = 0.0
+        while ratio(pick, side) < 1.2 or ratio(pick, card) < 1.2:
+            t += 0.01
+            pick = mix(side, fg, t)
+    # The canvases plus the tinted fills muted text sits on (secondary, accent and muted backgrounds, the selected row).
     for s in (bg, side, card, mix(bg, fg, 0.06), mix(bg, fg, 0.03)):
         muted = fit(muted, s, 4.5, dark, f"{w} muted")
+    muted = fit(muted, pick, 4.6, dark, f"{w} muted on the selected row")
+    on_pick = fit(fg, pick, 4.6, dark, f"{w} selected row text")
     accent, on_accent = p["accent"], p.get("on_accent")
     if on_accent is None:
         on_accent = "#ffffff" if ratio("#ffffff", accent) >= ratio(bg, accent) else bg
@@ -169,7 +179,7 @@ def variant(name, dark, p):
     a = lambda c, alpha: c + alpha
     colors = {
         "background": bg,
-        "overlay": a(bg, "bf"),
+        "overlay": a(bg, "bf") if dark else a(fg, "40"),
         "foreground": fg,
         "border": border,
         "input.border": mix(border, fg, 0.12),
@@ -199,8 +209,8 @@ def variant(name, dark, p):
         "sidebar.background": side,
         "sidebar.foreground": fg,
         "sidebar.border": border,
-        "sidebar.accent.background": mix(side, fg, 0.08) if dark else p.get("sidebar_pick", card),
-        "sidebar.accent.foreground": fg,
+        "sidebar.accent.background": pick,
+        "sidebar.accent.foreground": on_pick,
         "sidebar.primary.background": accent,
         "sidebar.primary.foreground": on_accent,
         "tab_bar.background": side,

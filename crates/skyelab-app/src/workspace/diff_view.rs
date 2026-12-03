@@ -178,10 +178,11 @@ pub(in crate::workspace) fn colors(kind: LineKind, theme: &Theme) -> Option<(Hsl
         LineKind::Added => theme.success,
         LineKind::Removed => theme.danger,
     };
+    // Light rows at 0.10 were "an almost invisible green wash" (#254); diff_tint_test keeps 1.15:1 on every canvas.
     let (row, gutter) = if theme.is_dark() {
         (0.14, 0.26)
     } else {
-        (0.10, 0.20)
+        (0.16, 0.28)
     };
     Some((
         base.opacity(row),

@@ -40,6 +40,14 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   surface on the sidebar, wash the sidebar's own ink over it (`sidebar_foreground.opacity(0.06)`, 0.1 hovered): it
   contrasts in every theme.
 
+- **`line_clamp(n)` alone cuts with no "…"**: it limits the lines laid out, and only `text_overflow` (`.text_ellipsis()`)
+  adds the ellipsis. Appearance's theme blurbs (`line_clamp(2)`) showed "…midnight slate by ni" (#254). Let short
+  copy wrap in full; clamp only with an ellipsis and the whole text in a tooltip.
+- **Measure a wrap in a test with `text_system().line_wrapper(font, size).wrap_line(..)`, never `shape_text`**: the
+  shaped-line cache keys on text, size and wrap width but not the clamp, so `shape_text` answered with the clamped
+  layout the view had just drawn and the test passed against the bug. Test text metrics differ from macOS's, so
+  pick a size where the copy wraps past the clamp under any font (`appearance_fit_test` sets an 18 pt rem).
+
 ## Paged content in one scroll view
 
 - **A scroll view's offset outlives the content swapped into it.** Onboarding showed each step in the same

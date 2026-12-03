@@ -126,8 +126,19 @@ impl Settings {
                 cx,
             ),
         ];
+        // Mode first (#254): below fourteen theme cards it sat off-screen while the theme heading named it.
         v_flex()
             .gap_8()
+            .child(
+                div()
+                    .debug_selector(|| "appearance-display".into())
+                    .child(section(
+                        "Display",
+                        "Light or dark, the accent color, and how dense lists are.",
+                        display,
+                        cx,
+                    )),
+            )
             .child(
                 v_flex()
                     .gap_3()
@@ -147,12 +158,6 @@ impl Settings {
                             .children(cards),
                     ),
             )
-            .child(section(
-                "Display",
-                "Light or dark, the accent color, and how dense lists are.",
-                display,
-                cx,
-            ))
             .child(section(
                 "Text",
                 "Sizes in points; every window changes at once.",
@@ -272,9 +277,10 @@ impl Settings {
                         )
                         .child(
                             div()
+                                .debug_selector(move || format!("theme-about-{key}"))
                                 .text_size(ui::META)
                                 .text_color(theme.muted_foreground)
-                                .line_clamp(2)
+                                // Wrapped in full: a two-line clamp cut four blurbs mid-word with no "…" (#254).
                                 .child(f.about),
                         ),
                 )
