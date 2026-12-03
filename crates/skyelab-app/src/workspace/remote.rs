@@ -222,7 +222,7 @@ impl Workspace {
     }
 
     /// Answers once the follow-up reached the agent (its store write and the session's input queue), or with why it
-    /// didn't. A stopped thread resumes, and is answered once its agent runs.
+    /// didn't. A stopped thread resumes, and is answered once its agent runs. One that can't take it yet queues.
     pub(super) fn remote_send(
         &mut self,
         thread_id: i64,
@@ -231,19 +231,26 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = self.live_view(thread_id, cx) else {
-            return self.remote_send_unopened(thread_id, text.to_owned(), call, window, cx);
+        let view = self.live_view(thread_id, cx);
+        let Some(view) = view.filter(|_| !self.must_queue(thread_id, cx)) else {
+            return self.queue_send(thread_id, text.to_owned(), call, cx);
         };
         if !self.open_threads.contains(&view) {
             self.track_thread(&view, window, cx);
         }
-        // Just opened or resuming (another call's, or the user's): it takes the text once that settles.
-        if super::remote_owned::not_ready(view.read(cx)) {
-            let session = self.sharing_session(cx);
-            let send = (thread_id, text.to_owned(), session);
-            return self.send_when_ready(&view, send, call, window, cx);
-        }
-        let (reply, _) = call;
+        self.remote_send_now(&view, text, call.0, window, cx);
+    }
+
+    /// Sends a follow-up to a view that can take it now.
+    pub(super) fn remote_send_now(
+        &mut self,
+        view: &Entity<ThreadView>,
+        text: &str,
+        reply: Reply<()>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = view.clone();
         let (sent, delivered) = flume::bounded(1);
         let (taken, unused) = view.update(cx, |v, cx| {
             v.on_sent = Some(sent);

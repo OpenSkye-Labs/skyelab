@@ -43,8 +43,10 @@ fn a_revoked_device_s_follow_up_starts_nothing(cx: &mut TestAppContext) {
     });
 }
 
+/// Whether a thread is listed is read from the store with the thread, so a follow-up before the window's first
+/// project load isn't refused.
 #[gpui::test]
-fn a_follow_up_before_projects_load_waits_for_them(cx: &mut TestAppContext) {
+fn a_follow_up_before_projects_load_is_taken(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (id, ws, cx) = closed_thread(&f, cx);
@@ -52,10 +54,8 @@ fn a_follow_up_before_projects_load_waits_for_them(cx: &mut TestAppContext) {
     let (reply, answer) = flume::bounded(1);
     let call = (reply, CallGate::default());
     ws.update_in(cx, |ws, window, cx| ws.remote_send(id, "again", call, window, cx));
-    cx.run_until_parked();
-    assert!(answer.is_empty(), "held, not refused, while the projects load");
+    assert_eq!(answer_of(&answer, cx), Ok(()), "taken while the projects load");
     ws.update(cx, |ws, _| ws.finish_load(projects));
-    assert_eq!(answer_of(&answer, cx), Ok(()), "taken once the projects loaded");
 }
 
 #[gpui::test]
