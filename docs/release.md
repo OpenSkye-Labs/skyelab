@@ -26,6 +26,11 @@ Packaging uses [cargo-packager](https://github.com/crabnebula-dev/cargo-packager
     (the issuer ID) and `APPLE_API_KEY_P8` (the `.p8` file's text; the macOS leg writes it to a mode-600 file under
     `$RUNNER_TEMP` and deletes it after packaging). The alternative is an Apple ID: `APPLE_ID`, `APPLE_PASSWORD` (an
     app-specific password) and `APPLE_TEAM_ID`. When both logins are complete, the API key is used.
+    cargo-packager 0.11.8 notarizes only the `.app`, so a "Notarize the dmg" step then submits the `.dmg` with
+    `xcrun notarytool submit --wait` through the same login (either route), staples it (`xcrun stapler staple`) and
+    checks it (`xcrun stapler validate`), before the API key file is removed. A rejected dmg fails the job and prints
+    that submission's `notarytool log`. To check a release dmg: `xcrun stapler validate <dmg>` passes and
+    `spctl -a -vv -t open --context context:primary-signature <dmg>` says `source=Notarized Developer ID`.
   - Windows, through [Azure Artifact Signing](https://learn.microsoft.com/azure/trusted-signing/) (public code-signing
     keys must live in an HSM, so a `.pfx` secret is not an option): `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`,
     `AZURE_TENANT_ID` (an app registration with the signer role), `AZURE_ARTIFACT_SIGNING_ENDPOINT`
