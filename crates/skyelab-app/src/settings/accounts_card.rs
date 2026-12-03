@@ -70,8 +70,11 @@ impl Settings {
                                     .gap_x_1p5()
                                     .text_size(ui::META)
                                     .text_color(theme.muted_foreground)
-                                    .child(ui::StatusDot::new(color))
-                                    .child(a.provider.label())
+                                    // The account's dot is on the provider tile; a second one here repeated it (#254).
+                                    .child({
+                                        let key = format!("provider-label-{}", a.id);
+                                        div().debug_selector(move || key).child(a.provider.label())
+                                    })
                                     .child("·")
                                     .child(ui::mono(a.id.clone(), theme).text_size(ui::META))
                                     .child("·")
