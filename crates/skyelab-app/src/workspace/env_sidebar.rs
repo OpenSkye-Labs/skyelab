@@ -175,26 +175,30 @@ impl Workspace {
                 account: Some(RowAccount::Hidden),
             })
             .collect();
-        sections.push(SidebarSection {
-            empty_title: match (&env.error, connected) {
-                (Some(e), true) => format!("Couldn't list projects: {e}").into(),
-                (None, true) => "No projects there".into(),
-                _ => env.state.label(),
+        // Projects and their New thread lead, so a long thread list never pushes them off the bottom.
+        sections.insert(
+            0,
+            SidebarSection {
+                empty_title: match (&env.error, connected) {
+                    (Some(e), true) => format!("Couldn't list projects: {e}").into(),
+                    (None, true) => "No projects there".into(),
+                    _ => env.state.label(),
+                },
+                empty_hint: match (&trust, &env.error) {
+                    (Some(_), Some(e)) => e.clone(),
+                    _ => format!("Projects on {}. Add them on that machine.", env.host).into(),
+                },
+                button: trust.or_else(|| {
+                    env.project.map(|_| {
+                        (
+                            SharedString::from("New thread"),
+                            Box::new(NewRemoteThread) as Box<_>,
+                        )
+                    })
+                }),
+                ..plain_section("Projects", projects)
             },
-            empty_hint: match (&trust, &env.error) {
-                (Some(_), Some(e)) => e.clone(),
-                _ => format!("Projects on {}. Add them on that machine.", env.host).into(),
-            },
-            button: trust.or_else(|| {
-                env.project.map(|_| {
-                    (
-                        SharedString::from("New thread"),
-                        Box::new(NewRemoteThread) as Box<_>,
-                    )
-                })
-            }),
-            ..plain_section("Projects", projects)
-        });
+        );
         // Open local threads marked unread: background starts, and turns that finished unseen.
         let waiting = self
             .open_threads

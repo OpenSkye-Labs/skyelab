@@ -69,13 +69,13 @@ fn remote_sidebar_lists_every_projects_threads_flat(cx: &mut TestAppContext) {
     wait_until(cx, "every project's threads", |cx| {
         raw_sidebar(&ws, cx)
             == [
-                ("Pinned".to_owned(), vec!["ship the release".to_owned()]),
-                ("Working".to_owned(), vec!["migrate the db".to_owned()]),
-                ("Today".to_owned(), vec!["fix the login bug".to_owned()]),
                 (
                     "Projects".to_owned(),
                     vec!["app".to_owned(), "web".to_owned()],
                 ),
+                ("Pinned".to_owned(), vec!["ship the release".to_owned()]),
+                ("Working".to_owned(), vec!["migrate the db".to_owned()]),
+                ("Today".to_owned(), vec!["fix the login bug".to_owned()]),
             ]
     });
     ws.read_with(cx, |ws, cx| {
