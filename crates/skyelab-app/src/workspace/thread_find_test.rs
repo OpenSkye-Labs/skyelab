@@ -51,10 +51,10 @@ fn turn() -> Vec<Item> {
 #[test]
 fn matches_count_each_occurrence() {
     let items = turn();
-    assert_eq!(matches(&items, "NEEDLE"), [1, 2, 2]);
-    assert_eq!(matches(&items, "found"), [1], "a tool's result is searched");
-    assert!(matches(&items, "  ").is_empty());
-    assert!(matches(&items, "absent").is_empty());
+    assert_eq!(matches(&items, "NEEDLE", &str::to_owned), [1, 2, 2]);
+    assert_eq!(matches(&items, "found", &str::to_owned), [1], "a tool's result is searched");
+    assert!(matches(&items, "  ", &str::to_owned).is_empty());
+    assert!(matches(&items, "absent", &str::to_owned).is_empty());
 }
 
 #[test]
@@ -75,24 +75,24 @@ fn a_reply_is_counted_as_drawn() {
     use skyelab_agent::DeltaKind;
     let reply = |t: &str| vec![Item::Text(t.into())];
     assert!(
-        matches(&reply("see [docs](a.rs)"), "a.rs").is_empty(),
+        matches(&reply("see [docs](a.rs)"), "a.rs", &str::to_owned).is_empty(),
         "a link target isn't drawn, so it isn't counted"
     );
-    assert_eq!(matches(&reply("see [a.rs](a.rs)"), "a.rs"), [0], "its text is, once");
-    assert_eq!(matches(&reply("**bold** move"), "bold move"), [0], "markup left out");
-    assert_eq!(matches(&reply(r"a\_b"), "a_b"), [0], "an escape resolved");
+    assert_eq!(matches(&reply("see [a.rs](a.rs)"), "a.rs", &str::to_owned), [0], "its text is, once");
+    assert_eq!(matches(&reply("**bold** move"), "bold move", &str::to_owned), [0], "markup left out");
+    assert_eq!(matches(&reply(r"a\_b"), "a_b", &str::to_owned), [0], "an escape resolved");
     let live = vec![Item::Live {
         kind: DeltaKind::Text,
         text: "[x](needle.rs) needle".into(),
     }];
-    assert_eq!(matches(&live, "needle"), [0], "a streaming reply part too");
+    assert_eq!(matches(&live, "needle", &str::to_owned), [0], "a streaming reply part too");
 }
 
 #[test]
 fn the_greek_final_sigma_matches_either_way() {
     let items = vec![Item::Prompt("ΟΔΟΣ οδος".into())];
-    assert_eq!(matches(&items, "οδος"), [0, 0]);
-    assert_eq!(matches(&items, "ΟΔΟΣ"), [0, 0]);
+    assert_eq!(matches(&items, "οδος", &str::to_owned), [0, 0]);
+    assert_eq!(matches(&items, "ΟΔΟΣ", &str::to_owned), [0, 0]);
     assert_eq!(
         super::find_marks::word_ranges("ΟΔΟΣ οδος", "οδοσ").len(),
         2,
@@ -124,7 +124,7 @@ fn the_count_equals_the_marks_in_the_rendered_text(cx: &mut gpui::TestAppContext
         cx.run_until_parked();
         let rendered = state.read_with(cx, |s, _| s.rendered_text().as_str().to_owned());
         assert_eq!(
-            matches(&[Item::Text(source.into())], query).len(),
+            matches(&[Item::Text(source.into())], query, &str::to_owned).len(),
             super::find_marks::word_ranges(&rendered, query).len(),
             "{source:?} as {rendered:?}"
         );

@@ -215,7 +215,7 @@ fn find_skips_a_folded_ask() {
         Item::Approval(a),
     ]
     .into();
-    let found = super::thread_find::matches(&items, "deploy");
+    let found = super::thread_find::matches(&items, "deploy", &str::to_owned);
     assert!(!found.is_empty() && found.iter().all(|&ix| ix == 1), "{found:?}");
 }
 

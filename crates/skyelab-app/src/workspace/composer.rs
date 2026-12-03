@@ -5,6 +5,8 @@
 // The composer's parts. Their `super::` paths name the workspace's modules through the imports below.
 #[path = "composer_attach.rs"]
 mod composer_attach;
+#[path = "composer_chips.rs"]
+mod composer_chips;
 #[cfg(test)]
 pub(in crate::workspace) use composer_attach::composer_image::sendable;
 #[path = "composer_checkout_menu.rs"]

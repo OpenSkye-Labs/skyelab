@@ -12,3 +12,7 @@ mod sent_image_bubble_test;
 mod image_viewer_name_test;
 #[cfg(all(test, unix))]
 mod status_ring_inner_test;
+#[cfg(all(test, unix))]
+mod sent_image_find_test;
+#[cfg(all(test, unix))]
+mod composer_thumbs_test;

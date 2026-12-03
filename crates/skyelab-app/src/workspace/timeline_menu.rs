@@ -210,10 +210,7 @@ pub(super) fn prompt_row<V: ItemsView>(
     let theme = cx.theme();
     let images = this.sent_images(text);
     // Its images draw inside the bubble, so the "Attached:" line drops their names (T3's user message).
-    let body = images.map_or_else(
-        || text.to_owned(),
-        |images| super::image_viewer::without_images(text, images),
-    );
+    let body = super::thread_find::prompt_body(this, text);
     let named = if body.is_empty() { text } else { &body };
     v_flex()
         .w_full()

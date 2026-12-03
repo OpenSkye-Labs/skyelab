@@ -120,8 +120,9 @@ pub fn text_of(item: &Item) -> String {
     }
 }
 
-/// Each match's row, in order (case-insensitive, as the marks find them). An empty query matches nothing.
-pub fn matches(items: &[Item], query: &str) -> Vec<usize> {
+/// Each match's row, in order (case-insensitive, as the marks find them). An empty query matches nothing. `prompt`
+/// gives a prompt's text as its bubble draws it (its images' names dropped, #248).
+pub fn matches(items: &[Item], query: &str, prompt: &dyn Fn(&str) -> String) -> Vec<usize> {
     if query.trim().is_empty() {
         return Vec::new();
     }
@@ -136,8 +137,22 @@ pub fn matches(items: &[Item], query: &str) -> Vec<usize> {
             Item::Tool(t) => !super::shell_card::plan_call(items, t),
             _ => true,
         })
-        .flat_map(|(ix, i)| std::iter::repeat_n(ix, word_ranges(&text_of(i), query).len()))
+        .flat_map(|(ix, i)| {
+            let text = match i {
+                Item::Prompt(t) => skyelab_core::hidden_text::reveal(&prompt(t)).into_owned(),
+                _ => text_of(i),
+            };
+            std::iter::repeat_n(ix, word_ranges(&text, query).len())
+        })
         .collect()
+}
+
+/// A prompt's text as its bubble draws it: the names of the images it shows are left out of its "Attached:" line.
+pub(super) fn prompt_body<V: ItemsView>(view: &V, text: &str) -> String {
+    view.sent_images(text).map_or_else(
+        || text.to_owned(),
+        |images| super::image_viewer::without_images(text, images),
+    )
 }
 
 /// A view with a timeline the find bar searches: a local thread or another machine's.
@@ -192,7 +207,7 @@ pub(super) trait FindHost: ItemsView {
         if query == self.find().query {
             return;
         }
-        let found = matches(self.items(), &query);
+        let found = matches(self.items(), &query, &|t| prompt_body(self, t));
         let f = self.find_mut();
         f.matches = found;
         f.query = query;
@@ -219,7 +234,7 @@ pub(super) trait FindHost: ItemsView {
         if self.find().input.is_none() {
             return;
         }
-        let now = matches(self.items(), &self.find().query);
+        let now = matches(self.items(), &self.find().query, &|t| prompt_body(self, t));
         let f = self.find_mut();
         if now == f.matches {
             return;

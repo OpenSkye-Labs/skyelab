@@ -211,7 +211,7 @@ fn find_lands_on_the_plan_card_not_its_hidden_call() {
         }),
     ];
     assert_eq!(
-        super::thread_find::matches(&items, "zebra"),
+        super::thread_find::matches(&items, "zebra", &str::to_owned),
         vec![2],
         "HIDDEN_ROW_MATCH: find jumps only to rows that are drawn"
     );
