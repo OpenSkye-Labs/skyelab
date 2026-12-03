@@ -56,5 +56,8 @@ Part of [kit.md](kit.md).
   that changed display or size never lays out ([elements.md](elements.md)'s rule on
   `group_hover`). It is out of the Tab walk (`tab_stop(false)`): the strip is one roving stop, and the tab's menu and
   the close key close it from the keyboard. Its click stops propagation, or the tab's own click would select it first.
+  A tab's width is its title's plus `chrome`, so `chrome` must count every pixel around the title, the tab's `gap`
+  included: a 4 px gap it missed cut "Changes" to "Cha…s" in a roomy strip. `dock_tab_close_test` reads the drawn
+  title back.
 - The app opens right-panel tabs before the "+" tab (`Workspace::add_right_panel`), so "+" stays last; tests that
   find a tab by `dock-tab-<ix>` count from the first tool, not from "+".

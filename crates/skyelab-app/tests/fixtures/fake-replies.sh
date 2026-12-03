@@ -113,10 +113,12 @@ case "$1" in
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
   edit-run)
+  # "permit long edit": the result's patch also adds a line too long for the card (its cut fade).
+  long=; more=; case "$2" in *'permit long edit'*) long=',"+    // a long line that the card cuts at its edge, a long line that the card cuts at its edge, a long line that the card cuts at its edge, END"'; more='\\n    // a long line that the card cuts at its edge, a long line that the card cuts at its edge, a long line that the card cuts at its edge, END' ;; esac
   # The call's row, then Claude Code's Edit result, whose patch places it at line 7 (three lines of context from 4).
-  edit_input=$(printf '{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n}"}' "$PWD")
+  edit_input=$(printf '{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();'"$more"'\\n}"}' "$PWD")
   printf '{"type":"assistant","message":{"id":"msg_e","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_p","name":"Edit","input":%s}]},"session_id":"fake-sess-1"}\n' "$edit_input"
-  printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_p","content":"The file %s/src/main.rs has been updated."}]},"tool_use_result":{"filePath":"%s/src/main.rs","oldString":"fn main() {\\n    println!(\\"hi\\");\\n}","newString":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n}","structuredPatch":[{"oldStart":4,"oldLines":6,"newStart":4,"newLines":7,"lines":[" use std::io;"," "," // entry"," fn main() {","-    println!(\\"hi\\");","+    println!(\\"hello\\");","+    run();"," }"]}],"userModified":false,"replaceAll":false},"session_id":"fake-sess-1"}\n' "$PWD" "$PWD"
+  printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_p","content":"The file %s/src/main.rs has been updated."}]},"tool_use_result":{"filePath":"%s/src/main.rs","oldString":"fn main() {\\n    println!(\\"hi\\");\\n}","newString":"fn main() {\\n    println!(\\"hello\\");\\n    run();'"$more"'\\n}","structuredPatch":[{"oldStart":4,"oldLines":6,"newStart":4,"newLines":7,"lines":[" use std::io;"," "," // entry"," fn main() {","-    println!(\\"hi\\");","+    println!(\\"hello\\");","+    run();"'"$long"'," }"]}],"userModified":false,"replaceAll":false},"session_id":"fake-sess-1"}\n' "$PWD" "$PWD"
     ;;
   deeplink)
   # A file:line link deep in a file, as #251's dogfood clicked `dashboard/core.js:24` (the file is the check's own).

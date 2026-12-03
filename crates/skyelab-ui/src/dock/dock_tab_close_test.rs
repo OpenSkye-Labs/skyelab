@@ -39,3 +39,17 @@ fn a_closable_tab_closes_from_its_x(cx: &mut TestAppContext) {
     });
     assert_eq!(left, 2, "CLOSE_DEAD: the × didn't close its tab");
 }
+
+/// The live check saw "Cha…s" in a roomy strip: the × must not take the title's room.
+#[gpui::test]
+fn a_closable_tab_keeps_its_whole_title(cx: &mut TestAppContext) {
+    let _ = strip(cx, &["Doc one", "Doc two"], px(600.));
+    for name in ["Doc one", "Doc two"] {
+        let drawn = crate::shown_text::shown(&format!("tab-title:{name}"));
+        assert_eq!(
+            drawn.first().map(|(t, _)| t.as_str()),
+            Some(name),
+            "TITLE_CUT: {drawn:?}"
+        );
+    }
+}

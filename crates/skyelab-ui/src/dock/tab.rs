@@ -124,7 +124,7 @@ impl Tabs {
         .flex()
         .flex_row()
         .flex_wrap()
-        .gap_1()
+        .gap(CLOSE_GAP)
         .items_center()
         // Tabs shrink before the strip scrolls one out of sight, never below their floor (#104). They split a
         // crowded strip evenly, each capped at its own width (a zero basis, an equal grow): a long title gives
@@ -166,11 +166,8 @@ impl Tabs {
                 .justify_center()
                 .overflow_hidden()
                 .pl(TAB_PAD_X)
-                .pr(if close.is_some() {
-                    CLOSE_GAP
-                } else {
-                    TAB_PAD_X
-                })
+                // Before a ×, the tab's own gap (`CLOSE_GAP`) is the room: a padding there too would cut the title.
+                .pr(if close.is_some() { px(0.) } else { TAB_PAD_X })
                 // A box that can shrink: a text that is itself the flex item keeps its whole width, so it would be
                 // clipped instead of cut with an ellipsis.
                 .child(

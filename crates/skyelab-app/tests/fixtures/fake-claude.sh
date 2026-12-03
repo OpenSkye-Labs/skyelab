@@ -170,11 +170,11 @@ while IFS= read -r line; do
     *'"content":"permit two upfront'*) sh "$R" two-upfront ;;
     *'"content":"permit two'*) sh "$R" two ;;
     *'"content":"write '*) sh "$R" write "$line" ;;
-    *'"content":"permit edit'*)
+    *'"content":"permit '*'edit"'*)
       printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s/src/main.rs","old_string":"fn main() {\\n    println!(\\"hi\\");\\n}","new_string":"fn main() {\\n    println!(\\"hello\\");\\n    run();\\n    // a long line that must wrap, never clip, a long line that must wrap, never clip, a long line that must wrap, never clip, END\\n}"},"tool_use_id":"toolu_p"}}\n' "$PWD"
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
-      case "$reply" in *'"behavior":"allow"'*) sh "$R" edit-run ;; esac
+      case "$reply" in *'"behavior":"allow"'*) sh "$R" edit-run "$line" ;; esac
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
     *'"content":"permit'*)
       # Like Claude Code under bypassPermissions: the command runs without a can_use_tool ask.
