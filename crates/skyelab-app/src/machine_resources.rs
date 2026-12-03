@@ -129,8 +129,19 @@ pub(crate) fn keep_fresh(
     store: &crate::workspace::SharedStore,
     cx: &mut App,
 ) {
-    LoginStatus::shared(cx).update(cx, |l, cx| l.refresh(accounts, bins, cx));
+    refresh_logins(accounts, bins, cx);
     crate::workspace::usage_poll::ask_due(accounts, bins, store, |_| {}, cx);
+}
+
+/// How old a sign-in answer may get while another machine watches: the usage poll's cadence, not the 60 s an open
+/// Settings page allows (each check runs the account's CLI).
+const LOGIN_EVERY: Duration = Duration::from_secs(5 * 60);
+
+/// The sign-in checks a watched machine runs.
+fn refresh_logins(accounts: &[Account], bins: &Bins, cx: &mut App) {
+    LoginStatus::shared(cx).update(cx, |l, cx| {
+        l.refresh_older_than(accounts, bins, LOGIN_EVERY, cx)
+    });
 }
 
 /// Keeps the daemon's resources current: built once now, then again every [`EVERY`] while another machine watches.

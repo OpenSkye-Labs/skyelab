@@ -138,3 +138,36 @@ fn a_watched_machine_keeps_sign_in_and_limits_fresh(cx: &mut gpui::TestAppContex
         "asked once, not again right after"
     );
 }
+
+/// QA (R3): a watched machine checks sign-in at most every 5 minutes (the usage poll's cadence), not on every 15 s
+/// tick past the 60 s an open Settings page allows: a tick two minutes after the last answer asks nothing.
+#[gpui::test]
+fn a_watched_tick_soon_after_asks_no_sign_in_again(cx: &mut gpui::TestAppContext) {
+    let accounts = [account("work", Provider::Claude)];
+    let bins = Bins {
+        claude: "/nonexistent/claude".into(),
+        codex: "/nonexistent/codex".into(),
+        cursor: "/nonexistent/cursor-agent".into(),
+        antigravity: "/nonexistent/antigravity".into(),
+    };
+    cx.update(|cx| {
+        let login = LoginStatus::shared(cx);
+        login.update(cx, |l, _| {
+            l.set_for_test(&accounts[0], Status::SignedIn(None));
+            l.age_for_test(&accounts[0], Duration::from_secs(120));
+        });
+        refresh_logins(&accounts, &bins, cx);
+        assert!(
+            !login.read(cx).checking(&accounts[0]),
+            "two minutes old: not asked again"
+        );
+        login.update(cx, |l, _| {
+            l.age_for_test(&accounts[0], Duration::from_secs(6 * 60))
+        });
+        refresh_logins(&accounts, &bins, cx);
+        assert!(
+            login.read(cx).checking(&accounts[0]),
+            "past five minutes: asked"
+        );
+    });
+}

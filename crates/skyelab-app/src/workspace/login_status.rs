@@ -106,13 +106,38 @@ impl LoginStatus {
         self.statuses.insert(key(a), (status, Instant::now()));
     }
 
+    /// Makes `a`'s answer `age` old, as if its CLI gave it then.
+    #[cfg(test)]
+    pub fn age_for_test(&mut self, a: &Account, age: Duration) {
+        if let Some((_, at)) = self.statuses.get_mut(&key(a)) {
+            *at = Instant::now() - age;
+        }
+    }
+
+    /// Whether a check of `a` is running.
+    #[cfg(test)]
+    pub fn checking(&self, a: &Account) -> bool {
+        self.tasks.contains_key(&key(a))
+    }
+
     /// Checks every account whose answer is missing or older than [`FRESH`].
     pub fn refresh(&mut self, accounts: &[Account], bins: &Bins, cx: &mut Context<Self>) {
+        self.refresh_older_than(accounts, bins, FRESH, cx);
+    }
+
+    /// Checks every account whose answer is missing or older than `max_age`.
+    pub fn refresh_older_than(
+        &mut self,
+        accounts: &[Account],
+        bins: &Bins,
+        max_age: Duration,
+        cx: &mut Context<Self>,
+    ) {
         for a in accounts {
             let fresh = self
                 .statuses
                 .get(&key(a))
-                .is_some_and(|(s, at)| *s != Status::Checking && at.elapsed() < FRESH);
+                .is_some_and(|(s, at)| *s != Status::Checking && at.elapsed() < max_age);
             if !fresh && !self.tasks.contains_key(&key(a)) {
                 self.check(a, bins, cx);
             }
