@@ -376,7 +376,13 @@ impl Render for Sidebar {
                             cx.processor(|this, ix, window, cx| this.render_entry(ix, window, cx)),
                         )
                         .size_full(),
-                    ),
+                    )
+                    // The row the list's edge cuts fades out above the footer instead of stopping mid-line (#253).
+                    .child(ui::edge_fade::list_bottom_fade(
+                        &self.list,
+                        theme.sidebar,
+                        window,
+                    )),
             )
             // T3's footer: the last thread action's Undo, else the update pill.
             .child(footer(self.render_undo(cx).or(pill)))

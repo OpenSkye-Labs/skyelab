@@ -64,12 +64,12 @@ fn every_thread_key_is_unique_and_in_the_palette(cx: &mut TestAppContext) {
         ws.palette_entries(&focus, window, cx)
     });
     for name in [
-        "New Thread",
-        "Previous Thread",
-        "Next Thread",
-        "Open in Editor",
-        "Jump to Thread 1",
-        "Jump to Thread 9",
+        "New thread",
+        "Previous thread",
+        "Next thread",
+        "Open in editor",
+        "Jump to thread 1",
+        "Jump to thread 9",
     ] {
         let entry = entries
             .iter()

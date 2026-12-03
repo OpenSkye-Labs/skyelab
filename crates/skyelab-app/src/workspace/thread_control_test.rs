@@ -36,19 +36,19 @@ fn the_palette_offers_stop_and_restart_for_the_shown_thread(cx: &mut TestAppCont
     // From the composer, as before.
     thread.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     let rows = palette_rows("stop", cx);
-    assert_eq!(rows.first().map(String::as_str), Some("Stop Agent"), "{rows:?}");
+    assert_eq!(rows.first().map(String::as_str), Some("Stop agent"), "{rows:?}");
     // Focus outside the thread (the live repro was a terminal tab).
     let away = |cx: &mut VisualTestContext| {
         ws.update_in(cx, |ws, window, cx| ws.focus.focus(window, cx))
     };
     away(cx);
     let rows = palette_rows("restart", cx);
-    assert_eq!(rows.first().map(String::as_str), Some("Restart Agent Session"), "{rows:?}");
+    assert_eq!(rows.first().map(String::as_str), Some("Restart agent session"), "{rows:?}");
     away(cx);
     let rows = palette_rows("stop", cx);
-    assert_eq!(rows.first().map(String::as_str), Some("Stop Agent"), "{rows:?}");
+    assert_eq!(rows.first().map(String::as_str), Some("Stop agent"), "{rows:?}");
     assert_eq!(
-        rows.iter().filter(|r| *r == "Stop Agent").count(),
+        rows.iter().filter(|r| *r == "Stop agent").count(),
         1,
         "listed once: {rows:?}"
     );
