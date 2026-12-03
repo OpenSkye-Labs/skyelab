@@ -313,6 +313,8 @@ impl Lists {
             if let Some(below) = below {
                 t.update(|m| {
                     m.glide.stop();
+                    // A reader held through a merge would be put back over the anchor.
+                    m.hold = None;
                     m.keep = Some((old.start, below));
                 });
             }

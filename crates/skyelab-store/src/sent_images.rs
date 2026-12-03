@@ -26,12 +26,14 @@ CREATE TABLE IF NOT EXISTS sent_images (
 CREATE INDEX IF NOT EXISTS sent_images_by_thread ON sent_images(thread_id);
 ";
 
-/// One sent image: the message it was sent with (as the timeline shows it), its file name and bytes.
+/// One sent image: the message it was sent with (as the timeline shows it), its file name and bytes, and when it was
+/// saved (read back only: the images of one send share it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SentImage {
     pub shown: String,
     pub name: String,
     pub data: Vec<u8>,
+    pub saved_at: i64,
 }
 
 impl Store {
@@ -59,13 +61,14 @@ impl Store {
     /// Thread `thread_id`'s kept images, oldest first.
     pub fn sent_images(&self, thread_id: i64) -> Result<Vec<SentImage>> {
         let mut stmt = self.conn.prepare(
-            "SELECT shown, name, data FROM sent_images WHERE thread_id = ?1 ORDER BY id",
+            "SELECT shown, name, data, created_at FROM sent_images WHERE thread_id = ?1 ORDER BY id",
         )?;
         let rows = stmt.query_map([thread_id], |r| {
             Ok(SentImage {
                 shown: r.get(0)?,
                 name: r.get(1)?,
                 data: r.get(2)?,
+                saved_at: r.get(3)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

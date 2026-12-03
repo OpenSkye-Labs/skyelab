@@ -44,6 +44,7 @@ pub(in crate::workspace) fn to_store(
             shown: shown.to_owned(),
             name: a.name.clone(),
             data: a.data.clone(),
+            saved_at: 0,
         })
         .collect()
 }
@@ -64,16 +65,23 @@ pub(in crate::workspace) fn save(
 pub(in crate::workspace) fn from_store(
     rows: Vec<skyelab_store::SentImage>,
 ) -> std::collections::HashMap<String, Sent> {
-    let mut by: std::collections::HashMap<String, Sent> = Default::default();
+    // A message sent again with the same text shows the later send's images, as `keep_images` keeps them.
+    let mut by: std::collections::HashMap<String, (i64, Sent)> = Default::default();
     for r in rows {
         let Ok(a) = Attachment::new(r.name, r.data) else {
             continue;
         };
         if let Some(image) = image_of(&a) {
-            by.entry(r.shown).or_default().push((a.name.into(), image));
+            let (at, sent) = by.entry(r.shown).or_insert((r.saved_at, Vec::new()));
+            if *at != r.saved_at {
+                (*at, *sent) = (r.saved_at, Vec::new());
+            }
+            sent.push((a.name.into(), image));
         }
     }
-    by
+    by.into_iter()
+        .map(|(shown, (_, sent))| (shown, sent))
+        .collect()
 }
 
 /// An image attachment as GPUI may draw it, through the shared decode gate; `None` for other kinds.

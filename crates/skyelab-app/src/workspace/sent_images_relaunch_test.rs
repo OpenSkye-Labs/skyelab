@@ -94,6 +94,7 @@ fn the_store_keeps_the_newest_images_within_its_bound() {
         shown: format!("m{n}"),
         name: format!("{n}.png"),
         data: vec![n; 100],
+        saved_at: 0,
     };
     for n in 0..5 {
         store.save_sent_images(thread.id, &[image(n)]).expect("save");
@@ -109,4 +110,19 @@ fn the_store_keeps_the_newest_images_within_its_bound() {
     assert_eq!(MAX_SENT_IMAGE_BYTES, 256 << 20, "the bound the user guide names");
     store.delete_thread(thread.id).expect("delete");
     assert!(store.sent_images(thread.id).expect("read").is_empty());
+}
+
+/// Two messages with the same text each keep only their own images after a relaunch: the later one's, as in memory
+/// (`keep_images` replaces), never both sets on each bubble.
+#[test]
+fn a_repeated_message_shows_only_the_later_images() {
+    let row = |name: &str, saved_at: i64| SentImage {
+        shown: "fix this\n\nAttached: x.png".into(),
+        name: name.into(),
+        data: image_bombs::png(4, 4),
+        saved_at,
+    };
+    let by = super::image_viewer::from_store(vec![row("first.png", 1), row("second.png", 2)]);
+    let names: Vec<&str> = by["fix this\n\nAttached: x.png"].iter().map(|(n, _)| n.as_ref()).collect();
+    assert_eq!(names, ["second.png"]);
 }
