@@ -3,6 +3,9 @@
 use super::*;
 use crate::ui::SkyeIcon;
 
+/// What an empty Saved views menu says a view keeps.
+pub(super) const EMPTY_VIEWS: &str = "A view saves the search and the project filter.";
+
 /// The saved views menu (T3's `SavedViewsMenu`): each view (checked while the sidebar shows it), Save current view…,
 /// and Delete view.
 pub(super) fn views_button(scope: ScopeMenu, focus: &FocusHandle) -> impl IntoElement {
@@ -21,7 +24,10 @@ pub(super) fn views_button(scope: ScopeMenu, focus: &FocusHandle) -> impl IntoEl
                 let pick = ApplySidebarView { name: name.clone() };
                 menu = menu.menu_with_check(name.clone(), *on, Box::new(pick));
             }
-            if !scope.views.is_empty() {
+            if scope.views.is_empty() {
+                // T3 explains an empty list; a label row is muted and skipped by the keys.
+                menu = menu.label(EMPTY_VIEWS).separator();
+            } else {
                 menu = menu.separator();
             }
             menu = menu.menu_with_icon(

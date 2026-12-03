@@ -106,6 +106,7 @@ pub(super) fn sidebar_row(
         .collect();
     // The sidebar draws the menu above its list: a context menu inside a list row opens but never paints.
     let (sidebar, shelf) = (snooze.sidebar.clone(), menu.shelf.clone());
+    let delete = menu.delete.as_ref().map(|a| a.boxed_clone());
     let row = row.on_mouse_down(gpui::MouseButton::Right, move |e, window, cx| {
         cx.stop_propagation();
         let entries = entries
@@ -113,8 +114,9 @@ pub(super) fn sidebar_row(
             .map(|(l, a)| (l.clone(), a.boxed_clone()))
             .collect();
         let shelf = shelf.clone();
+        let delete = delete.as_ref().map(|a| a.boxed_clone());
         let _ = sidebar.update(cx, |s, cx| {
-            s.open_row_menu(entries, shelf, e.position, window, cx)
+            s.open_row_menu(entries, shelf, delete, e.position, window, cx)
         });
     });
     let row = super::sidebar::focusable(row, focus, window, theme.ring);

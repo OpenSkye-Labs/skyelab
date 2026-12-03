@@ -57,6 +57,8 @@ pub struct PopupMenuItem {
     pub(super) checked: bool,
     pub(super) checkable: bool,
     pub(super) disabled: bool,
+    /// Drawn in the danger color: an action that destroys something (Delete).
+    pub(super) danger: bool,
 }
 
 impl PopupMenuItem {
@@ -69,6 +71,7 @@ impl PopupMenuItem {
             checked: false,
             checkable: false,
             disabled: false,
+            danger: false,
         }
     }
 
@@ -99,6 +102,12 @@ impl PopupMenuItem {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Draws the row in the danger color (T3's destructive menu item).
+    pub fn danger(mut self) -> Self {
+        self.danger = true;
         self
     }
 
@@ -164,7 +173,49 @@ impl Focusable for PopupMenu {
 }
 
 impl PopupMenu {
+    /// A menu about to open at the pointer: any other menu or popover open in the window closes first, unless the
+    /// pointer is on it (a field's menu inside a picker).
     pub fn build(
+        window: &mut Window,
+        cx: &mut App,
+        f: impl FnOnce(Self, &mut Window, &mut Context<Self>) -> Self,
+    ) -> Entity<Self> {
+        let focus = cx.focus_handle();
+        let slot = std::rc::Rc::new(std::cell::RefCell::new(None::<WeakEntity<Self>>));
+        let (hit, close) = (slot.clone(), slot.clone());
+        // shortcut: a menu opened by key is placed by the pointer's spot too; pass the opener's bounds if that misleads.
+        super::one_open::claim(
+            focus.clone(),
+            window.mouse_position(),
+            move |p, cx| {
+                let menu = hit.borrow().as_ref().and_then(|m| m.upgrade());
+                menu.is_some_and(|m| m.read(cx).chain_contains(p, cx))
+            },
+            move |window, cx| {
+                if let Some(menu) = close.borrow().as_ref().and_then(|m| m.upgrade()) {
+                    menu.update(cx, |m, cx| m.dismiss(&Cancel, window, cx));
+                }
+            },
+            window,
+            cx,
+        );
+        let menu = Self::build_with(focus, window, cx, f);
+        *slot.borrow_mut() = Some(menu.downgrade());
+        menu
+    }
+
+    /// [`Self::build`] for a menu something else already claimed (a dropdown's popover) or a submenu.
+    pub(super) fn build_unclaimed(
+        window: &mut Window,
+        cx: &mut App,
+        f: impl FnOnce(Self, &mut Window, &mut Context<Self>) -> Self,
+    ) -> Entity<Self> {
+        let focus = cx.focus_handle();
+        Self::build_with(focus, window, cx, f)
+    }
+
+    fn build_with(
+        focus: FocusHandle,
         window: &mut Window,
         cx: &mut App,
         f: impl FnOnce(Self, &mut Window, &mut Context<Self>) -> Self,
@@ -172,7 +223,7 @@ impl PopupMenu {
         let restore_focus = window.focused(cx);
         cx.new(|cx| {
             let menu = Self {
-                focus: cx.focus_handle(),
+                focus,
                 items: Vec::new(),
                 action_context: None,
                 restore_focus,
@@ -213,6 +264,17 @@ impl PopupMenu {
     /// A row that dispatches `action`.
     pub fn menu(self, label: impl Into<SharedString>, action: Box<dyn Action>) -> Self {
         self.item(PopupMenuItem::new(label).action(action))
+    }
+
+    /// [`Self::menu`] in the danger color, for an action that destroys something; T3 puts it last, behind a separator.
+    pub fn menu_danger(self, label: impl Into<SharedString>, action: Box<dyn Action>) -> Self {
+        self.item(PopupMenuItem::new(label).action(action).danger())
+    }
+
+    /// The rows top to bottom: each one's name (`None` for a separator) and whether it draws in the danger color.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn rows(&self) -> Vec<(Option<SharedString>, bool)> {
+        self.items.iter().map(|i| (i.name(), i.danger)).collect()
     }
 
     /// [`Self::menu`], greyed out and skipped by the keys while `disabled`.
@@ -272,7 +334,7 @@ impl PopupMenu {
     ) -> Self {
         let parent = cx.entity().downgrade();
         let depth = self.depth + 1;
-        let menu = Self::build(window, cx, f);
+        let menu = Self::build_unclaimed(window, cx, f);
         menu.update(cx, |m, _| {
             m.parent = Some(parent);
             m.depth = depth;
@@ -474,6 +536,9 @@ impl PopupMenu {
             focus.focus(window, cx);
         }
         cx.emit(DismissEvent);
+        if self.parent.is_none() {
+            super::one_open::release(&self.focus, window, cx);
+        }
         if let Some(parent) = self.parent.as_ref().and_then(|p| p.upgrade()) {
             parent.update(cx, |p, cx| p.dismiss_up(window, cx));
         }

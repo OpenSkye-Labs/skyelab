@@ -80,11 +80,12 @@ impl Sidebar {
         self.show_menu(id, at, menu, window, cx);
     }
 
-    /// A row's right-click menu at `at`: its entries, then (a thread row) settle and snooze.
+    /// A row's right-click menu at `at`: its entries, then (a thread row) settle and snooze, then Delete.
     pub(in crate::workspace) fn open_row_menu(
         &mut self,
         entries: Vec<(SharedString, Box<dyn gpui::Action>)>,
         shelf: Option<RowShelf>,
+        delete: Option<Box<dyn gpui::Action>>,
         at: gpui::Point<gpui::Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -96,8 +97,12 @@ impl Sidebar {
             for (label, action) in &entries {
                 menu = menu.menu(label.clone(), action.boxed_clone());
             }
-            match &shelf {
+            menu = match &shelf {
                 Some(s) => super::super::thread_list::shelf_menu(menu, s, window, cx),
+                None => menu,
+            };
+            match &delete {
+                Some(d) => menu.separator().menu_danger("Delete", d.boxed_clone()),
                 None => menu,
             }
         });
