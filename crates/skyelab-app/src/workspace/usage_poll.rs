@@ -1,4 +1,4 @@
-//! Asks each account's own CLI for its usage limits while Settings → Usage or the details card is shown
+//! Asks each account's own CLI for its usage limits while Usage or the details card is shown
 //! (`skyelab_agent::usage_limits`; docs/decisions/agents.md, "Usage limits are asked of the account's CLI"). The
 //! readings go into the store like a turn's, so the page and the card read them the way they always have; what agents
 //! report during turns stays the other source. Nothing is asked while neither is shown.
@@ -50,16 +50,12 @@ fn backoff(failures: u32) -> Duration {
 }
 
 impl Workspace {
-    pub(super) fn usage_shown(&self, cx: &gpui::App) -> bool {
+    pub(super) fn usage_shown(&self, _cx: &gpui::App) -> bool {
         // A remote's accounts live on its machine; only this machine's CLIs are asked.
         !self.is_remote()
             // The card isn't drawn on a page with no thread (#262).
             && ((self.details_open && !self.page.is_full())
-                || (self.settings_open
-                    && self
-                        .settings
-                        .as_ref()
-                        .is_some_and(|s| s.read(cx).section == crate::settings::Section::Usage)))
+                || self.utility() == Some(super::settings_tab::Utility::Usage))
     }
 
     /// Starts polling if usage is shown and nothing polls yet; it stops by itself once neither is shown.

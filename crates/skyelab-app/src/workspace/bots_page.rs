@@ -1,7 +1,6 @@
 //! The Bots center page: a "Coming soon" placeholder that points back to Home and to Scheduled tasks.
 
-use super::{OpenHome, OpenSettingsSection};
-use crate::settings::Section;
+use super::{OpenHome, OpenScheduledTasks};
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::{self, Button, Pill, SkyeIcon};
@@ -114,9 +113,7 @@ impl Render for BotsPage {
                             .label("Open Scheduled tasks")
                             .on_click(|_, window, cx| {
                                 crate::workspace::dispatch(
-                                    Box::new(OpenSettingsSection {
-                                        section: Section::Scheduled,
-                                    }),
+                                    Box::new(OpenScheduledTasks),
                                     window, cx,
                                 )
                             }),

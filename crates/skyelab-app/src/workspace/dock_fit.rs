@@ -94,7 +94,7 @@ impl Workspace {
 
     /// Settings or a dialog is open: a sheet that takes the keys would close or leave it (#200).
     pub(super) fn modal_open(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.settings_open || crate::ui::has_active_dialog(window, cx)
+        self.workspace_modal_open() || crate::ui::has_active_dialog(window, cx)
     }
 
     /// Floats the right panel over the page or puts it back beside it, then [`Self::sync_floating`].

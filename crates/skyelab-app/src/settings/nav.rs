@@ -108,7 +108,6 @@ const INDEX: &[(Section, &str, &str)] = &[
         "claude codex antigravity login provider config folder",
     ),
     (Section::Accounts, "Add account", "new account"),
-    (Section::Usage, "Usage", "cost limits tokens"),
     (
         Section::Projects,
         "Folder bindings",

@@ -17,8 +17,6 @@ pub enum Section {
     Keys,
     #[default]
     Accounts,
-    Scheduled,
-    Usage,
     Projects,
     SourceControl,
     Worktrees,
@@ -42,10 +40,7 @@ pub(super) const GROUPS: [(Option<&str>, &[Section]); 5] = [
             Section::Keys,
         ],
     ),
-    (
-        Some("Agents"),
-        &[Section::Accounts, Section::Scheduled, Section::Usage],
-    ),
+    (Some("Agents"), &[Section::Accounts]),
     (
         Some("Code"),
         &[
@@ -63,15 +58,13 @@ pub(super) const GROUPS: [(Option<&str>, &[Section]); 5] = [
 
 impl Section {
     #[cfg(test)]
-    pub const ALL: [Section; 16] = [
+    pub const ALL: [Section; 14] = [
         Section::General,
         Section::Appearance,
         Section::Chat,
         Section::Diffs,
         Section::Keys,
         Section::Accounts,
-        Section::Scheduled,
-        Section::Usage,
         Section::Projects,
         Section::SourceControl,
         Section::Worktrees,
@@ -90,8 +83,6 @@ impl Section {
             Section::Diffs => "Diffs & pull requests",
             Section::Keys => "Keybindings",
             Section::Accounts => "Accounts",
-            Section::Scheduled => "Scheduled tasks",
-            Section::Usage => "Usage",
             Section::Projects => "Folder bindings",
             Section::SourceControl => "Source control",
             Section::Worktrees => "Worktrees",
@@ -111,8 +102,6 @@ impl Section {
             Section::Diffs => "diffs",
             Section::Keys => "keys",
             Section::Accounts => "accounts",
-            Section::Scheduled => "scheduled",
-            Section::Usage => "usage",
             Section::Projects => "projects",
             Section::SourceControl => "source-control",
             Section::Worktrees => "worktrees",
@@ -137,8 +126,6 @@ impl Section {
             Section::Diffs => SkyeIcon::FileDiff,
             Section::Keys => SkyeIcon::Keyboard,
             Section::Accounts => SkyeIcon::CircleUser,
-            Section::Scheduled => SkyeIcon::Clock,
-            Section::Usage => SkyeIcon::ChartPie,
             Section::Projects => SkyeIcon::Folder,
             Section::SourceControl => SkyeIcon::GitBranch,
             Section::Worktrees => SkyeIcon::FolderGit2,
@@ -264,8 +251,6 @@ impl Settings {
             Section::Diffs => self.render_diffs(cx),
             Section::Keys => self.render_keys(cx).into_any_element(),
             Section::Accounts => self.render_accounts(cx),
-            Section::Usage => div().children(self.usage.clone()).into_any_element(),
-            Section::Scheduled => div().children(self.scheduled.clone()).into_any_element(),
             Section::Projects => self.render_projects(cx),
             Section::SourceControl => self.render_github(cx),
             Section::Worktrees => self.render_worktrees(cx),

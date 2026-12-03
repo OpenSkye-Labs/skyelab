@@ -1,9 +1,9 @@
-//! Acceptance: Open Usage shows Settings → Usage with every account in accounts.toml, each with its own spend for the
+//! Acceptance: Open Usage shows the Usage dialog with every account in accounts.toml, each with its own spend for the
 //! range, its share, and the projects table, from stored turns only.
 
 use super::{Metric, UsagePage, derive};
+use crate::workspace::OpenUsage;
 use crate::workspace::worktree_thread_test::{fixture, open_thread, wait_until};
-use crate::workspace::{OpenUsage, Page};
 use skyelab_store::NewThread;
 use skyelab_store::usage::Range;
 
@@ -40,13 +40,13 @@ fn open_usage_compares_every_account(cx: &mut gpui::TestAppContext) {
 
     cx.dispatch_action(OpenUsage);
     let page = ws
-        .read_with(cx, |ws, cx| {
-            assert!(ws.settings_open, "Usage opens in the Settings modal");
-            assert!(
-                matches!(ws.page, Page::Thread(_)),
-                "the thread page stays under it"
+        .read_with(cx, |ws, _| {
+            assert!(!ws.settings_open);
+            assert_eq!(
+                ws.utility(),
+                Some(crate::workspace::settings_tab::Utility::Usage)
             );
-            ws.settings.as_ref().and_then(|s| s.read(cx).usage.clone())
+            ws.usage.clone()
         })
         .expect("usage page");
     wait_until(cx, "usage read", |cx| {
@@ -113,9 +113,7 @@ fn shown_usage_asks_each_account_for_its_limits(cx: &mut gpui::TestAppContext) {
 
     cx.dispatch_action(OpenUsage);
     let page = ws
-        .read_with(cx, |ws, cx| {
-            ws.settings.as_ref().and_then(|s| s.read(cx).usage.clone())
-        })
+        .read_with(cx, |ws, _| ws.usage.clone())
         .expect("usage page");
     wait_until(cx, "polled limits shown", |cx| {
         page.read_with(cx, |p: &UsagePage, _| {

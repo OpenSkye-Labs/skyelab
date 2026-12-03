@@ -142,7 +142,7 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
   they open to show their text.
 - Usage page (`W/usage/UsagePage.tsx`): header with segmented range/metric toggles, a `text-4xl` semibold total, one
   line per provider (dot, name, `text-2xs` session count, value, "x% of cost · tokens"), the daily chart beside it,
-  then a table. SkyeLab: Settings → Usage (`workspace/usage_page*.rs`), one line per **account** (the comparison is the
+  then a table. SkyeLab: the Usage dialog (`workspace/usage_page*.rs`), one line per **account** (the comparison is the
   point), with that account's limit bars, a stacked 30-day bar chart drawn with divs, and a per-project table.
 
 ## 7. Empty states

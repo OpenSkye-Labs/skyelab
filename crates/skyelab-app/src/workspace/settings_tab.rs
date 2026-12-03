@@ -1,7 +1,11 @@
 //! The Settings modal: opening and closing it, and what its events do (login terminals, saved accounts).
 
 use super::*;
+use crate::ui::TestSupportExt as _;
 use gpui::AnimationExt as _;
+
+mod utility;
+pub(super) use utility::Utility;
 
 impl Workspace {
     /// ⌘, and every other "open settings" path: the modal, on the section it showed last.
@@ -26,26 +30,6 @@ impl Workspace {
         settings.update(cx, |s, cx| s.focus_github(&a.id, window, cx));
     }
 
-    /// Settings → Usage, read from the store again each time it opens (T3's Usage entry).
-    pub(super) fn open_usage(
-        &mut self,
-        _: &OpenUsage,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_settings_at(crate::settings::Section::Usage, window, cx);
-    }
-
-    /// Settings → Scheduled tasks (⌘K's entry; the Scheduled tasks empty state points there).
-    pub(super) fn open_scheduled_tasks(
-        &mut self,
-        _: &OpenScheduledTasks,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_settings_at(crate::settings::Section::Scheduled, window, cx);
-    }
-
     /// Shows Settings as a modal over this window (T3's `AppRouteModal`) on `section`, or moves an open one there.
     /// One per window: each window's workspace has its own Settings view, drawn by [`Self::settings_modal`].
     pub(super) fn open_settings_at(
@@ -55,6 +39,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.close_env_menu(window, cx);
+        if self.utility_modal.is_some() {
+            self.close_settings(window, cx);
+        }
         let settings = self.ensure_settings(window, cx);
         if !self.settings_open {
             // Local projects only: a remote's folders are another machine's, and its menu can't open this page.
@@ -88,21 +75,32 @@ impl Workspace {
             crate::ui::tooltip::modal_shown(true, window, cx);
         }
         settings.update(cx, |s, cx| s.show(section, window, cx));
-        if section == crate::settings::Section::Usage {
-            self.reload_usage(cx);
-            self.poll_usage(cx);
-        }
-        if section == crate::settings::Section::Scheduled
-            && let Some(page) = settings.read(cx).scheduled.clone()
-        {
-            page.update(cx, |p, cx| p.reload(cx));
-        }
         settings.read(cx).focus_handle(cx).focus(window, cx);
         cx.notify();
     }
 
     /// Closes the Settings modal (Esc, the backdrop, ×, or moving to another page) and gives the focus back.
     pub(crate) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let inside = self
+            .utility_focus(cx)
+            .is_some_and(|f| f.contains_focused(window, cx));
+        if let Some((kind, back)) = self.utility_modal.take() {
+            if kind == Utility::Scheduled
+                && let Some(page) = &self.scheduled
+            {
+                page.update(cx, |p, cx| p.cancel(cx));
+            }
+            crate::ui::tooltip::modal_shown(false, window, cx);
+            if inside || window.focused(cx).is_none() {
+                if let Some(back) = back {
+                    back.focus(window, cx);
+                } else {
+                    self.rehome_focus(window, cx);
+                }
+            }
+            cx.notify();
+            return;
+        }
         if !self.settings_open {
             return;
         }
@@ -126,44 +124,47 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The modal: the dimmed backdrop over the whole window, and Settings centered on it, up to 1180 × 900 with 40 px
-    /// of window around it, radius 16 (T3's is up to 1280 × 960). Drawn inside the workspace's tree, not as an old-kit `Dialog`, so
-    /// actions a section dispatches (Sharing's Allow, a scheduled task's thread link) still reach the workspace.
-    /// `under_dialog`: a dialog is open over it.
+    /// Draws the active workspace modal over the full viewport. A kit dialog above it hides it from accessibility.
     pub(super) fn settings_modal(
         &self,
         under_dialog: bool,
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let settings = self.settings.clone().filter(|_| self.settings_open)?;
+        let utility = self.utility();
+        let content: gpui::AnyView = match utility {
+            Some(Utility::Usage) => self.usage.clone()?.into(),
+            Some(Utility::Scheduled) => self.scheduled.clone()?.into(),
+            None => self.settings.clone().filter(|_| self.settings_open)?.into(),
+        };
         let size = window.viewport_size();
         let theme = cx.theme();
         let dark = theme.is_dark();
         let border = if dark { theme.input } else { theme.border };
         Some(
-            gpui::deferred(
+            gpui::deferred(crate::ui::a11y_hidden(
+                "workspace-under-dialog",
+                under_dialog,
                 div()
                     .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .right_0()
-                    .left(crate::ui::RAIL_W)
+                    .inset_0()
                     .flex()
                     .items_center()
                     .justify_center()
                     .child(
                         div()
                             .id("settings-backdrop")
+                            .role(gpui::accesskit::Role::Button)
+                            .aria_label("Dismiss dialog")
+                            .test_support()
                             .debug_selector(|| "settings-backdrop".into())
                             .absolute()
                             .inset_0()
                             .bg(theme.overlay)
                             .occlude()
-                            .on_mouse_down(
-                                gpui::MouseButton::Left,
-                                cx.listener(|this, _, window, cx| this.close_settings(window, cx)),
-                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.close_settings(window, cx);
+                            }))
                             .with_animation(
                                 "settings-backdrop-in",
                                 gpui::Animation::new(crate::ui::motion::FADE_FAST)
@@ -173,19 +174,31 @@ impl Workspace {
                     )
                     .child(
                         div()
-                            .w((size.width - crate::ui::RAIL_W - px(80.)).min(px(1180.)))
-                            .h((size.height - px(80.)).min(px(900.)))
+                            .id("workspace-modal-surface")
+                            .w(if utility.is_some() {
+                                (size.width
+                                    - if size.width < px(840.) {
+                                        px(32.)
+                                    } else {
+                                        px(64.)
+                                    })
+                                .min(px(1120.))
+                            } else {
+                                (size.width - px(80.)).min(px(1180.))
+                            })
+                            .h(if utility.is_some() {
+                                (size.height * 0.85)
+                                    .min(size.height - px(64.))
+                                    .min(px(880.))
+                            } else {
+                                (size.height - px(80.)).min(px(900.))
+                            })
                             .rounded(crate::ui::RADIUS_XL)
                             .border_1()
                             .border_color(border)
                             .overflow_hidden()
                             .occlude()
-                            // Under any dialog: out of the accessibility tree (#125).
-                            .child(crate::ui::a11y_hidden(
-                                "settings-under-dialog",
-                                under_dialog,
-                                settings,
-                            ))
+                            .child(content)
                             .with_animation(
                                 "settings-modal-in",
                                 gpui::Animation::new(crate::ui::motion::FADE)
@@ -196,34 +209,19 @@ impl Workspace {
                                 },
                             ),
                     ),
-            )
+            ))
             .with_priority(2),
         )
     }
 
-    /// Re-reads the Usage page's numbers; called whenever Settings → Usage is shown.
+    /// Re-reads the Usage page's numbers; called whenever Usage is shown.
     pub(super) fn reload_usage(&mut self, cx: &mut Context<Self>) {
-        let page = self
-            .settings
-            .as_ref()
-            .and_then(|s| s.read(cx).usage.clone());
+        let page = self.usage.clone();
         if let Some(page) = page {
             let (store, config) = (self.backend.store.clone(), self.config.clone());
             let errors = self.usage_poll.errors();
             page.update(cx, |p, cx| p.reload(store, &config, errors, cx));
         }
-    }
-
-    /// Settings shows Usage, which has neither its data nor a read under way.
-    fn usage_unread(&self, cx: &App) -> bool {
-        let Some(s) = self.settings.as_ref().map(|s| s.read(cx)) else {
-            return false;
-        };
-        s.section == crate::settings::Section::Usage
-            && s.usage.as_ref().is_some_and(|p| {
-                let p = p.read(cx);
-                p.data.is_none() && !p.loading
-            })
     }
 
     /// The Settings view, created on first use with the accounts as they are on disk now.
@@ -255,16 +253,12 @@ impl Workspace {
                 p.set_waiting(waiting, cx);
             });
         }
-        let usage = cx.new(usage_page::UsagePage::new);
-        let (store, accounts) = (self.backend.store.clone(), self.accounts_path.clone());
-        let rules = cx.new(|cx| super::ProjectRulesPage::new(store.clone(), cx));
-        let scheduled = cx.new(|cx| scheduled::ScheduledPage::new(store, accounts, cx));
+        let store = self.backend.store.clone();
+        let rules = cx.new(|cx| super::ProjectRulesPage::new(store, cx));
         let settings = cx.new(|cx| {
             let mut s = Settings::new(path, config, error, window, cx);
             s.remote = remote;
             s.machines = machines;
-            s.usage = Some(usage);
-            s.scheduled = Some(scheduled);
             s.rules = Some(rules);
             s
         });
@@ -273,9 +267,7 @@ impl Workspace {
             this.reload_accounts();
             this.push_config(cx);
             this.refresh_logins(cx); // an account added or its folder changed; cached answers aren't asked again
-            this.poll_usage(cx); // Usage picked in the nav
-            // ...which also reads what the store has now, not only after the first limits poll answers (#262).
-            if this.settings_open && this.usage_unread(cx) {
+            if this.utility() == Some(Utility::Usage) {
                 this.reload_usage(cx);
             }
             cx.notify();
@@ -294,7 +286,12 @@ impl Workspace {
                     SettingsEvent::OpenKeysFile { path } => {
                         return this.open_keys_file(path, window, cx);
                     }
-                    SettingsEvent::Closed => return this.close_settings(window, cx),
+                    SettingsEvent::Closed => {
+                        if this.settings_open {
+                            this.close_settings(window, cx);
+                        }
+                        return;
+                    }
                     SettingsEvent::ImportT3 => {
                         this.close_settings(window, cx);
                         return this.open_t3_import(window, cx);

@@ -80,14 +80,12 @@ fn rail_draws_items_and_tracks_active_destination(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(active(cx), RailItem::Issues, "Issues page highlights Issues");
 
-    cx.dispatch_action(OpenSettingsSection {
-        section: Section::Scheduled,
-    });
+    cx.dispatch_action(OpenScheduledTasks);
     cx.run_until_parked();
     assert_eq!(
         active(cx),
         RailItem::Scheduled,
-        "Settings -> Scheduled highlights Scheduled tasks"
+        "Scheduled highlights Scheduled tasks"
     );
 
     cx.dispatch_action(OpenUsage);
@@ -95,7 +93,7 @@ fn rail_draws_items_and_tracks_active_destination(cx: &mut TestAppContext) {
     assert_eq!(
         active(cx),
         RailItem::Usage,
-        "Settings -> Usage highlights Usage"
+        "Usage highlights Usage"
     );
 
     cx.dispatch_action(OpenSettingsSection {
@@ -110,7 +108,7 @@ fn rail_draws_items_and_tracks_active_destination(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn open_home_and_rail_click_restore_last_home_close_settings_and_open_sidebar(
+fn clicking_home_after_dismissing_settings_restores_last_home_and_sidebar(
     cx: &mut TestAppContext,
 ) {
     let (r, cx) = rig(cx);
@@ -133,10 +131,18 @@ fn open_home_and_rail_click_restore_last_home_close_settings_and_open_sidebar(
             .read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Left))
     );
 
-    // Click rail-home directly while Settings modal is open: backdrop must not swallow it.
+
     let home_btn = cx
         .debug_bounds("rail-home")
         .expect("rail-home drawn while Settings open");
+    cx.simulate_click(home_btn.center(), Modifiers::none());
+    cx.run_until_parked();
+
+    r.ws.read_with(cx, |ws, cx| {
+        assert!(!ws.settings_open, "the backdrop dismisses Settings");
+        assert_eq!(ws.page, Page::Bots, "the hidden rail cannot activate Home");
+        assert!(!ws.dock.read(cx).is_dock_open(DockPlacement::Left));
+    });
     cx.simulate_click(home_btn.center(), Modifiers::none());
     cx.run_until_parked();
 
@@ -225,21 +231,21 @@ fn bots_page_supports_history_restore_palette_and_quick_actions(cx: &mut TestApp
     cx.run_until_parked();
     assert_eq!(r.ws.read_with(cx, |ws, _| ws.page.clone()), Page::Bots);
 
-    // Quick action: Open Scheduled tasks opens Settings -> Scheduled.
+    // Quick action: Open Scheduled tasks opens the Scheduled tasks dialog.
     let sched_btn = cx
         .debug_bounds("bots-open-scheduled")
         .expect("Open Scheduled tasks quick action drawn");
     cx.simulate_click(sched_btn.center(), Modifiers::none());
     cx.run_until_parked();
-    r.ws.read_with(cx, |ws, cx| {
-        assert!(ws.settings_open);
-        assert_eq!(
-            ws.settings.as_ref().map(|s| s.read(cx).section),
-            Some(Section::Scheduled)
-        );
+    r.ws.read_with(cx, |ws, _| {
+        assert!(!ws.settings_open);
+        assert_eq!(ws.utility(), Some(crate::workspace::settings_tab::Utility::Scheduled));
     });
+    cx.dispatch_action(OpenBots);
+    cx.dispatch_action(OpenSettings);
+    cx.run_until_parked();
 
-    // Clicking rail-bots while Settings is open closes Settings and keeps Bots visible.
+    // Clicking the backdrop over the rail keeps Bots visible.
     let bots_btn = cx
         .debug_bounds("rail-bots")
         .expect("rail-bots drawn while Settings open");
@@ -341,7 +347,7 @@ fn usage_dot_reflects_account_limits_and_sidebar_footer_has_no_duplicates(cx: &m
 /// Scheduled, Usage and Settings open the Settings modal; clicking the highlighted one again closes it, as a page
 /// toggle would.
 #[gpui::test]
-fn a_second_rail_click_closes_settings(cx: &mut TestAppContext) {
+fn clicking_the_backdrop_over_the_rail_dismisses_each_modal(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
     cx.simulate_resize(size(px(1200.), px(800.)));
     cx.run_until_parked();
@@ -349,10 +355,38 @@ fn a_second_rail_click_closes_settings(cx: &mut TestAppContext) {
         let at = cx.debug_bounds(id).expect("drawn").center();
         cx.simulate_click(at, Modifiers::none());
         cx.run_until_parked();
-        assert!(r.ws.read_with(cx, |ws, _| ws.settings_open), "{id} opens Settings");
-        let at = cx.debug_bounds(id).expect("drawn over Settings").center();
+        assert!(r.ws.read_with(cx, |ws, _| ws.workspace_modal_open()), "{id} opens its dialog");
+        let at = cx.debug_bounds(id).expect("drawn under the dialog").center();
         cx.simulate_click(at, Modifiers::none());
         cx.run_until_parked();
-        assert!(!r.ws.read_with(cx, |ws, _| ws.settings_open), "{id} again closes it");
+        assert!(!r.ws.read_with(cx, |ws, _| ws.workspace_modal_open()), "{id} again closes it");
     }
+}
+
+#[gpui::test]
+fn utility_dialogs_replace_each_other_and_leave_the_workspace_in_place(cx: &mut TestAppContext) {
+    use super::settings_tab::Utility;
+
+    let (r, cx) = rig(cx);
+    let thread = r.thread("Demo", cx);
+    let _view = r.open(thread, cx);
+    let underlying = r.ws.read_with(cx, |ws, _| ws.page.clone());
+    cx.dispatch_action(OpenSettings);
+    cx.dispatch_action(OpenUsage);
+    cx.run_until_parked();
+    r.ws.read_with(cx, |ws, _| {
+        assert!(!ws.settings_open);
+        assert_eq!(ws.utility(), Some(Utility::Usage));
+        assert_eq!(ws.page, underlying);
+    });
+
+    cx.dispatch_action(OpenScheduledTasks);
+    cx.run_until_parked();
+    assert_eq!(r.ws.read_with(cx, |ws, _| ws.utility()), Some(Utility::Scheduled));
+    cx.simulate_keystrokes("f6 tab escape");
+    cx.run_until_parked();
+    r.ws.read_with(cx, |ws, _| {
+        assert!(!ws.workspace_modal_open());
+        assert_eq!(ws.page, underlying);
+    });
 }

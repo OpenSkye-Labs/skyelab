@@ -140,11 +140,7 @@ pub struct Settings {
     /// The Sharing section's content; `None` without a tailnet hook.
     pub remote: Option<Entity<crate::remote::RemotePanel>>,
     pub machines: Option<Entity<crate::workspace::machines_page::MachinesPage>>,
-    /// The Usage section's content; the workspace sets it and reads the store for it.
-    pub usage: Option<Entity<crate::workspace::usage_page::UsagePage>>,
-    /// The Scheduled tasks section's content, set by the workspace like `usage`.
-    pub scheduled: Option<Entity<crate::workspace::scheduled::ScheduledPage>>,
-    /// Settings → Chat's permission rules for the picked project, set by the workspace like `usage`.
+    /// Settings → Chat's permission rules for the picked project.
     pub rules: Option<Entity<crate::workspace::ProjectRulesPage>>,
     pub(super) focus: FocusHandle,
     pub(crate) body_scroll: scroll::BodyScroll,
@@ -321,8 +317,6 @@ impl Settings {
             section: Section::default(),
             remote: None,
             machines: None,
-            usage: None,
-            scheduled: None,
             rules: None,
             focus,
             body_scroll: scroll::BodyScroll::new(),

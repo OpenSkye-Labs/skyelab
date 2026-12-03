@@ -484,7 +484,7 @@ pub(super) fn usage_bar(w: &UsageWindow, now_ms: i64, theme: &Theme) -> AnyEleme
 }
 
 /// Plain until a window is nearly spent.
-fn usage_color(used: f32, theme: &Theme) -> gpui::Hsla {
+pub(super) fn usage_color(used: f32, theme: &Theme) -> gpui::Hsla {
     if used >= 0.9 {
         ui::ink(theme, theme.danger)
     } else if used >= 0.75 {

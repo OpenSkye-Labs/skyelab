@@ -2,12 +2,11 @@
 
 use super::super::Workspace;
 use super::super::thread::ThreadView;
-use crate::settings::Section;
 use gpui::{Context, Window, actions};
 
 actions!(skyelab, [SchedulePrompt]);
 
-/// Opens Settings → Scheduled tasks with a new task holding this prompt and project.
+/// Opens Scheduled tasks with a new task holding this prompt and project.
 #[derive(Clone, PartialEq, gpui::Action)]
 #[action(namespace = skyelab, no_json)]
 pub(crate) struct ScheduleText {
@@ -40,11 +39,8 @@ impl Workspace {
         if self.is_remote() {
             return; // tasks run on this machine; another machine's composer is not this one's project
         }
-        self.open_settings_at(Section::Scheduled, window, cx);
-        let page = self
-            .settings
-            .as_ref()
-            .and_then(|s| s.read(cx).scheduled.clone());
+        self.open_scheduled_tasks(&super::super::OpenScheduledTasks, window, cx);
+        let page = self.scheduled.clone();
         if let Some(page) = page {
             let prompt = a.prompt.clone();
             page.update(cx, |p, cx| {

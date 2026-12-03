@@ -194,7 +194,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.settings_open {
+        if self.workspace_modal_open() {
             return;
         }
         if let Some(picker) = &self.env.picker {

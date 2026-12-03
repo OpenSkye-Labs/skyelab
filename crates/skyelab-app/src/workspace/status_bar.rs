@@ -6,7 +6,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::TestSupportExt as _;
 use crate::ui::h_flex;
-use gpui::{AnimationExt as _, Context, IntoElement, SharedString, Window, div, prelude::*};
+use gpui::{Context, IntoElement, SharedString, Window, div, prelude::*};
 
 impl Workspace {
     pub(super) fn render_status(
@@ -172,7 +172,6 @@ impl Workspace {
                             .children(self.render_remote_status(cx)),
                     ),
             )
-            .children(self.settings_open.then(|| self.rail_scrim(cx)))
             // Last, so the bar's own fill doesn't paint over it.
             .when(ringed, |d| {
                 d.child(
@@ -184,30 +183,6 @@ impl Workspace {
                         .border_color(ring),
                 )
             })
-    }
-
-    /// Settings' backdrop over the status bar's part under the rail: the modal's own starts right of the rail, which
-    /// stays clickable, but the bar runs under it.
-    fn rail_scrim(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        div()
-            .id("settings-backdrop-rail")
-            .debug_selector(|| "settings-backdrop-rail".into())
-            .absolute()
-            .left_0()
-            .top_0()
-            .bottom_0()
-            .w(ui::RAIL_W)
-            .bg(cx.theme().overlay)
-            .occlude()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|this, _, window, cx| this.close_settings(window, cx)),
-            )
-            .with_animation(
-                "settings-backdrop-rail-in",
-                gpui::Animation::new(ui::motion::FADE_FAST).with_easing(ui::motion::ease_out_quad),
-                |el, t| el.opacity(t),
-            )
     }
 }
 

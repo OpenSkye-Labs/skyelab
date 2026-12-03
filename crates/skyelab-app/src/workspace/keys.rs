@@ -75,6 +75,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("f6", focus_areas::FocusNextArea, Some(CONTEXT)),
         KeyBinding::new("shift-f6", focus_areas::FocusPreviousArea, Some(CONTEXT)),
         KeyBinding::new("escape", focus_areas::FocusComposer, Some(CONTEXT)),
+        KeyBinding::new("escape", EscapeUtility, Some("WorkspaceUtility")),
         // A shell (vim, less, readline) needs its Esc.
         KeyBinding::new("escape", NoAction, Some("Terminal")),
     ]);

@@ -1,4 +1,4 @@
-//! Acceptance 8: Settings → Scheduled tasks' controls do what they say, driven headlessly: pause, run now, edit and
+//! Acceptance 8: Scheduled tasks' controls do what they say, driven headlessly: pause, run now, edit and
 //! save, Full access refused without its confirm, the thread link, and delete.
 
 use super::super::center::Page;
@@ -6,21 +6,14 @@ use super::super::threads_test::wait_until;
 use super::super::{Workspace, lock};
 use super::page::{Pick, ScheduledPage};
 use super::test_util::{NOW, Rig, open, read, rig, runs, task};
-use crate::settings::Section;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use skyelab_agent::Mode;
 
 fn page(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<ScheduledPage> {
-    ws.update_in(cx, |ws, window, cx| {
-        ws.open_settings_at(Section::Scheduled, window, cx)
-    });
+    cx.dispatch_action(crate::workspace::OpenScheduledTasks);
     cx.run_until_parked();
-    ws.read_with(cx, |ws, cx| {
-        ws.settings
-            .as_ref()
-            .and_then(|s| s.read(cx).scheduled.clone())
-    })
-    .expect("the page")
+    ws.read_with(cx, |ws, _| ws.scheduled.clone())
+        .expect("the page")
 }
 
 fn task_count(rig: &Rig) -> usize {
@@ -211,4 +204,21 @@ fn the_empty_hint_points_at_the_command_palette() {
         "{hint}"
     );
     assert!(!hint.contains("from a composer"), "{hint}");
+}
+
+#[gpui::test]
+fn dismissing_scheduled_tasks_disarms_delete(cx: &mut TestAppContext) {
+    let rig = rig(true);
+    let task = task(&rig, "daily 09:00", NOW + 1);
+    let (ws, cx) = open(&rig, cx);
+    let scheduled = page(&ws, cx);
+    scheduled.update(cx, |p, cx| p.delete(task.id, cx));
+
+    cx.dispatch_action(crate::workspace::CloseUtility);
+    cx.run_until_parked();
+    assert!(!ws.read_with(cx, |ws, _| ws.workspace_modal_open()));
+
+    let scheduled = page(&ws, cx);
+    scheduled.update(cx, |p, cx| p.delete(task.id, cx));
+    assert_eq!(task_count(&rig), 1);
 }

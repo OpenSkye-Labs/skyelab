@@ -97,7 +97,7 @@ the backdrop is the window's background color at 75%.
 
 ## Usage page
 
-**Settings → Usage** (also **Usage** in the sidebar footer, or **Open Usage** in the palette) puts every account in
+**Usage** in the left rail (or **Open Usage** in the palette) puts every account in
 accounts.toml side by side. Pick **Today**, **7 days** or **30 days**, and **Cost** or **Tokens**:
 
 - the total, then one line per account with its turns, its share of the total, its newest 5h and weekly readings and

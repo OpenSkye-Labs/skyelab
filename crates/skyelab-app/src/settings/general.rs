@@ -8,7 +8,7 @@ use crate::ui::SkyeIcon;
 use crate::ui::Switch;
 use crate::ui::TextField;
 use crate::ui::{h_flex, v_flex};
-use crate::workspace::thread_extras::prefs;
+use crate::workspace::{scheduled, thread_extras::prefs};
 use skyelab_core::update::Channel;
 use skyelab_core::{AppSettings, DiffSettings, ThreadSettings};
 
@@ -111,8 +111,8 @@ impl Settings {
                 cx,
             ))
             .child(section(
-                "Quitting",
-                "What happens on Quit while work is in flight.",
+                "Startup & quitting",
+                "What happens to work when SkyeLab starts or quits.",
                 [
                     setting(
                     true,
@@ -163,6 +163,22 @@ impl Settings {
                                     this.error =
                                         Some(format!("Saving the quit setting failed: {e:#}"));
                                 }
+                                cx.notify();
+                            })),
+                        cx,
+                    ),
+                    setting(
+                        false,
+                        "Run missed tasks at start",
+                        "Run a missed scheduled task once when SkyeLab starts.",
+                        Switch::new("general-scheduled-missed")
+                            .checked(!scheduled::settings(cx).skip_missed)
+                            .accessibility_label("Run missed tasks at start")
+                            .on_click(cx.listener(|this, on: &bool, _, cx| {
+                                let mut settings = scheduled::settings(cx);
+                                settings.skip_missed = !*on;
+                                let save = scheduled::save_settings(settings, cx);
+                                this.report(save, "the scheduler settings", cx);
                                 cx.notify();
                             })),
                         cx,
@@ -304,6 +320,10 @@ impl Settings {
                 self.report(save, "the update channel", cx);
                 let save = prefs::save_terminal(Default::default(), cx);
                 self.report(save, "the terminal settings", cx);
+                let mut settings = scheduled::settings(cx);
+                settings.skip_missed = skyelab_core::ScheduledSettings::default().skip_missed;
+                let save = scheduled::save_settings(settings, cx);
+                self.report(save, "the scheduler settings", cx);
                 let quit = crate::workspace::quit_guard::set_asks(true, cx)
                     .and_then(|()| crate::workspace::quit_guard::set_keeps(false, cx))
                     .and_then(|()| crate::workspace::resume_after_restart::set_enabled(true, cx));

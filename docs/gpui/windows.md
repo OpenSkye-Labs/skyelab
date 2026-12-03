@@ -67,8 +67,8 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   moves the window instead of clicking. A clickable child of a drag area goes in `ui::no_drag` (occludes it). Check the
   layout on macOS with `SKYELAB_VERIFY_WINDOWS_CHROME=1` (debug builds; the buttons are drawn, inert).
 - A full-height element left of the dock (the left rail) shifts every window-x the dock's children see: compute drag
-  positions from the dock container's `e.bounds.left()`, not the viewport, and start overlays that must leave the rail
-  clickable (the Settings modal) at `left(RAIL_W)`, not `inset_0()`. On macOS the traffic lights reach past the 48 px
+  positions from the dock container's `e.bounds.left()`. Workspace modal backdrops use `inset_0()` so the rail and
+  status bar are dimmed and occluded too. On macOS the traffic lights reach past the 48 px
   rail, so the rail's top `TOP_ROW_H` band has no border or icons and matches the surface beside it.
 - **Whether a window is in front: `cx.active_window() == Some(handle)`, not `window.is_window_active()`.** gpui-pre
   0.3.14's test window always answers `is_active` false, so a toast clock gated on it never ran in tests; the
@@ -84,3 +84,7 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
   windows of the class find it there. It does nothing off the main thread or without an AppKit handle (test windows).
   Probe it live with `AXUIElementCopyElementAtPosition` over a grid of points, main vs branch: make the tree active
   first (one `agent-desktop snapshot`), or GPUI answers with empty groups.
+
+A standalone modal drawn in the workspace uses its own key context for Escape and registers a modal trap on the element that holds its focus handle. The workspace's Escape binding can otherwise take the focus back to the composer before a raw key handler sees it.
+
+For a custom hover treatment on a kit Button, put the group on its wrapper and use `group_hover` on the button. GPUI allows one direct hover refinement and the Button already supplies it.

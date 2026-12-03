@@ -1,4 +1,4 @@
-//! Settings → Scheduled tasks (T3's scheduled tasks settings): the list, its controls and the editor. It reads and
+//! Scheduled tasks (T3's scheduled tasks settings): the list, its controls and the editor. It reads and
 //! writes the store directly; runs go through the one scheduler (`run_now`).
 
 use super::super::{SharedStore, lock};
@@ -29,6 +29,7 @@ pub(crate) struct Row {
     pub task: ScheduledTask,
     pub project: SharedString,
     pub thread: Option<(i64, SharedString)>,
+    pub running: bool,
 }
 
 /// The open editor: its text fields, and the rest of the draft.
@@ -47,8 +48,13 @@ pub(crate) struct ScheduledPage {
     store: SharedStore,
     accounts_path: Option<PathBuf>,
     pub(crate) rows: Vec<Row>,
+    pub(super) filter: Option<bool>,
+    pub(in crate::workspace) selected: Option<i64>,
     pub(crate) projects: Vec<Project>,
     pub(crate) editor: Option<Editor>,
+    pending_drafts: std::collections::VecDeque<Draft>,
+    pub(super) scroll: gpui::ScrollHandle,
+    pub(super) inspector_scroll: gpui::ScrollHandle,
     /// Why the last action failed (a store write, Run now refused).
     pub(crate) error: Option<SharedString>,
     /// The task whose Delete was clicked once: the next click deletes.
@@ -75,8 +81,13 @@ impl ScheduledPage {
             store,
             accounts_path,
             rows: Vec::new(),
+            filter: None,
+            selected: None,
             projects: Vec::new(),
             editor: None,
+            pending_drafts: Default::default(),
+            scroll: Default::default(),
+            inspector_scroll: Default::default(),
             error: None,
             deleting: None,
             seen: 0,
@@ -90,6 +101,7 @@ impl ScheduledPage {
     /// Reads the tasks, their projects and newest threads from the store.
     pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
         self.seen = cx.try_global::<Scheduler>().map_or(0, |s| s.changes);
+        let scheduler = cx.try_global::<Scheduler>();
         let read = lock(&self.store).and_then(|s| {
             let (tasks, projects, runs) = (
                 s.scheduled_tasks()?,
@@ -102,7 +114,10 @@ impl ScheduledPage {
                     .iter()
                     .find(|p| p.id == task.project_id)
                     .map_or_else(|| "Removed project".into(), |p| p.name.clone().into());
-                let thread = match runs.iter().find(|r| r.0 == task.id) {
+                let run = runs.iter().find(|r| r.0 == task.id);
+                let running = run.is_some_and(|r| super::is_busy(&r.2))
+                    || scheduler.is_some_and(|s| s.launching.contains_key(&task.id));
+                let thread = match run {
                     Some(r) => s.thread(r.1)?.map(|t| (t.id, t.title.into())),
                     None => None,
                 };
@@ -110,6 +125,7 @@ impl ScheduledPage {
                     task,
                     project,
                     thread,
+                    running,
                 });
             }
             Ok((rows, projects))
@@ -128,6 +144,10 @@ impl ScheduledPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.editor.is_some() {
+            return;
+        }
+        self.deleting = None;
         let input =
             |value: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
                 let (value, placeholder) = (value.to_owned(), placeholder.to_owned());
@@ -149,10 +169,8 @@ impl ScheduledPage {
         let value = input(&draft.value, draft.kind.hint(), window, cx);
         let model = input(&draft.model, "Agent default", window, cx);
         let clear = |this: &mut Self, changed: bool, cx: &mut Context<Self>| {
-            if changed
-                && let Some(editor) = this.editor.as_mut()
-                && editor.error.take().is_some()
-            {
+            if changed && let Some(editor) = this.editor.as_mut() {
+                editor.error = None;
                 cx.notify();
             }
         };
@@ -179,6 +197,13 @@ impl ScheduledPage {
             error: None,
             _edits,
         });
+        let focus = self
+            .editor
+            .as_ref()
+            .map(|e| e.title.read(cx).focus_handle(cx));
+        if let Some(focus) = focus {
+            window.defer(cx, move |window, cx| focus.focus(window, cx));
+        }
         cx.notify();
     }
 
@@ -190,12 +215,17 @@ impl ScheduledPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let from_composer = prompt.is_some();
         let draft = Draft {
             prompt: prompt.unwrap_or_default(),
             project: project.or_else(|| self.projects.first().map(|p| p.id)),
             ..Draft::default()
         };
-        self.open_editor(draft, window, cx);
+        if from_composer && self.editor.is_some() {
+            self.pending_drafts.push_back(draft);
+        } else {
+            self.open_editor(draft, window, cx);
+        }
     }
 
     pub(crate) fn edit(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
@@ -257,8 +287,9 @@ impl ScheduledPage {
                 .map_err(|e| format!("{e:#}"))
         });
         match saved {
-            Ok(_) => {
+            Ok(id) => {
                 self.editor = None;
+                self.selected = Some(id);
                 self.reload(cx);
             }
             Err(why) => {
@@ -269,8 +300,31 @@ impl ScheduledPage {
         }
     }
 
+    pub(in crate::workspace) fn open_pending(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editor.is_none()
+            && let Some(draft) = self.pending_drafts.pop_front()
+        {
+            self.open_editor(draft, window, cx);
+        }
+    }
+
+    pub(in crate::workspace) fn leave_editor(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cancel(cx);
+        self.open_pending(window, cx);
+        self.focus.focus(window, cx);
+    }
+
     pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
         self.editor = None;
+        self.deleting = None;
         cx.notify();
     }
 

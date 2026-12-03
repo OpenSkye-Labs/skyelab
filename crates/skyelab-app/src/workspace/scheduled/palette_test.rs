@@ -1,9 +1,8 @@
-//! Acceptance 9: "Schedule this prompt…" is offered from a composer and opens Settings → Scheduled tasks with the
+//! Acceptance 9: "Schedule this prompt…" is offered from a composer and opens Scheduled tasks with the
 //! composer's text and project in a new task.
 
 use super::super::{NewThread, SelectProject};
 use super::test_util::{open, rig};
-use crate::settings::Section;
 use gpui::TestAppContext;
 
 #[gpui::test]
@@ -36,17 +35,13 @@ fn schedule_this_prompt_prefills_a_new_task(cx: &mut TestAppContext) {
 
     cx.dispatch_action(super::compose::SchedulePrompt);
     cx.run_until_parked();
-    let shown = ws.read_with(cx, |ws, cx| {
-        ws.settings_open
-            && ws.settings.as_ref().map(|s| s.read(cx).section) == Some(Section::Scheduled)
+    let shown = ws.read_with(cx, |ws, _| {
+        !ws.settings_open
+            && ws.utility() == Some(crate::workspace::settings_tab::Utility::Scheduled)
     });
-    assert!(shown, "Settings → Scheduled tasks is shown");
+    assert!(shown, "Scheduled tasks is shown");
     let page = ws
-        .read_with(cx, |ws, cx| {
-            ws.settings
-                .as_ref()
-                .and_then(|s| s.read(cx).scheduled.clone())
-        })
+        .read_with(cx, |ws, _| ws.scheduled.clone())
         .expect("the page");
     let (prompt, project) = page.read_with(cx, |p, cx| {
         let e = p.editor.as_ref().expect("the editor is open");
@@ -54,4 +49,42 @@ fn schedule_this_prompt_prefills_a_new_task(cx: &mut TestAppContext) {
     });
     assert_eq!(prompt, "triage new issues");
     assert_eq!(project, Some(rig.project));
+}
+
+#[gpui::test]
+fn composer_request_waits_for_the_open_draft(cx: &mut TestAppContext) {
+    let rig = rig(true);
+    let (ws, cx) = open(&rig, cx);
+    cx.dispatch_action(super::compose::ScheduleText {
+        prompt: "First draft".into(),
+        project: rig.project,
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(super::compose::ScheduleText {
+        prompt: "Second request".into(),
+        project: rig.project,
+    });
+    cx.run_until_parked();
+    let page = ws
+        .read_with(cx, |ws, _| ws.scheduled.clone())
+        .expect("scheduled dialog");
+    page.read_with(cx, |p, cx| {
+        assert_eq!(
+            p.editor
+                .as_ref()
+                .expect("original draft")
+                .prompt
+                .read(cx)
+                .value()
+                .as_ref(),
+            "First draft"
+        );
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    page.read_with(cx, |p, cx| {
+        let editor = p.editor.as_ref().expect("queued editor");
+        assert_eq!(editor.prompt.read(cx).value().as_ref(), "Second request");
+        assert_eq!(editor.draft.project, Some(rig.project));
+    });
 }

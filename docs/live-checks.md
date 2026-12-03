@@ -40,6 +40,7 @@ and #122, #124, #125 and #127 once each.
   form (docs/gpui/fitting.md, the stub rule), so "it stays inside the window" isn't the pass condition (#184).
 - **When a fake can't answer the way the real CLI or model does** (a multi-line reply, a prompt the real CLI
   shows), extend the fake first, then check. Name what the fake still can't do in the PR.
+- For a Usage loading capture, use `SKYELAB_VERIFY_USAGE_LOADING=1` in the debug bundle. It gives the normally brief store read six seconds on screen.
 - **Write it in the PR's "Live check" section**: the build, the window size, frontmost or not, the steps, and the
   data shape. A reviewer can then see what wasn't covered.
 - **`Fixes #N` only when every point of the issue is done.** Otherwise write `Refs #N` and list what's left, so

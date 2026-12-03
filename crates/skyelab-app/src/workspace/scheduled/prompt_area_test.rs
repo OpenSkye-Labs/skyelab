@@ -5,21 +5,14 @@
 use super::super::Workspace;
 use super::page::ScheduledPage;
 use super::test_util::{open, rig};
-use crate::settings::Section;
 use crate::ui::Size;
 use gpui::{Entity, Focusable as _, TestAppContext, VisualTestContext};
 
 fn page(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<ScheduledPage> {
-    ws.update_in(cx, |ws, window, cx| {
-        ws.open_settings_at(Section::Scheduled, window, cx)
-    });
+    cx.dispatch_action(crate::workspace::OpenScheduledTasks);
     cx.run_until_parked();
-    ws.read_with(cx, |ws, cx| {
-        ws.settings
-            .as_ref()
-            .and_then(|s| s.read(cx).scheduled.clone())
-    })
-    .expect("the page")
+    ws.read_with(cx, |ws, _| ws.scheduled.clone())
+        .expect("the page")
 }
 
 #[gpui::test]
