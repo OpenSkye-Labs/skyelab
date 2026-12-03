@@ -65,7 +65,7 @@ pub(crate) fn errors(cx: &App) -> HashMap<String, String> {
 }
 
 /// Makes every account due now, as if none had been asked.
-#[cfg(test)]
+#[cfg(all(test, unix))] // its one caller drives a fake agent script
 pub(crate) fn forget_schedule(cx: &mut App) {
     cx.set_global(Schedule::default());
 }
