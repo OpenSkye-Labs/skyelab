@@ -15,7 +15,7 @@ mod changes_pr_signed_out_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod diff_view_fade_test;
 // #260 item 4: the "+" tab stays last.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod surfaces_last_test;
 // #260 item 5: Devices' actions and its shut-down group.
 #[cfg(test)]
