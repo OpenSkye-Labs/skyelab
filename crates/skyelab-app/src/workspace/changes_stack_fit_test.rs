@@ -16,7 +16,7 @@ const NAME: &str = "upload_retry_test.rs"; // 20 letters
 
 /// A window showing a Changes tab with `files` listed, `w` wide: unlike `narrow_changes`' one-off draw, clicks reach it
 /// and its frames can be read.
-fn changes_window<'a>(
+pub(super) fn changes_window<'a>(
     files: &[&str],
     w: f32,
     cx: &'a mut gpui::TestAppContext,
@@ -47,7 +47,7 @@ fn file(p: &str, first_row: usize) -> ChangedFile {
 }
 
 /// Resizes and draws twice, so a reveal asked for in the first frame has drawn by the second.
-fn resize(cx: &mut gpui::VisualTestContext, w: f32) {
+pub(super) fn resize(cx: &mut gpui::VisualTestContext, w: f32) {
     cx.simulate_resize(size(px(w), px(600.)));
     for _ in 0..2 {
         shown_text::clear();

@@ -13,6 +13,8 @@ fn a_login_ending_with_the_changes_tab_open_enables_push(cx: &mut TestAppContext
     let gh_dir = f.project.parent().expect("parent").join("gh-acme");
     std::fs::create_dir_all(&gh_dir).expect("mkdir");
     f.config.accounts[0].gh_config_dir = Some(gh_dir.clone());
+    // A change to commit: on a clean tree, signed out, the box shows only the sign-in (#260).
+    std::fs::write(f.project.join("new.txt"), "hi\n").expect("write");
     let (ws, thread, cx) = open_thread(&f, cx);
     let fake_gh =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../skyelab-git/tests/fixtures/fake-gh.sh");

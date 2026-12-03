@@ -1,6 +1,7 @@
 //! #143: the Changes tab says when the folder's account has no GitHub login, offers Sign in on that account, and
 //! keeps Push and the PR buttons inert until then; Commit still works.
 
+use super::changes_clean_tree_test::drawn_id;
 use super::git_menu_signin_test::{node, node_id};
 use super::publish_test::thread_and_changes;
 use super::worktree_thread_test::{fixture, wait_until};
@@ -15,9 +16,8 @@ fn a_signed_out_account_gets_sign_in_and_inert_github_buttons(cx: &mut TestAppCo
     });
     cx.run_until_parked();
     assert_eq!(changes.read_with(cx, |c, _| c.gh_out.clone()).as_deref(), Some("acme"));
-    assert_eq!(node_id(cx, "push").disabled(), Some(true), "Push waits for a login");
-    assert_eq!(node_id(cx, "pr-form-open").disabled(), Some(true), "so does the PR form");
-    assert_eq!(node_id(cx, "commit").disabled(), Some(true), "nothing ticked yet");
+    // A clean tree: only the sign-in, nothing that waits on it (#260).
+    assert_eq!(drawn_id(cx, "push"), None, "a clean tree, signed out, offers no Push");
 
     std::fs::write(f.project.join("new.txt"), "hi\n").expect("write");
     changes.update(cx, |c, cx| c.refresh(cx));
@@ -25,6 +25,8 @@ fn a_signed_out_account_gets_sign_in_and_inert_github_buttons(cx: &mut TestAppCo
         changes.read_with(cx, |c, _| c.changes.as_ref().is_some_and(|ch| !ch.files.is_empty()))
     });
     cx.run_until_parked();
+    assert_eq!(node_id(cx, "push").disabled(), Some(true), "Push waits for a login");
+    assert_eq!(drawn_id(cx, "pr-form-open"), None, "Pull request… waits unseen: the note says why (#260)");
     assert_eq!(node_id(cx, "commit").disabled(), None, "Commit needs no login");
 
     let sign_in = node(cx, "Sign in to GitHub").bounds().center();
