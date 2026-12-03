@@ -26,7 +26,8 @@ pub(super) fn render_bash<V: ItemsView>(
     );
     let status = exit_status(tool);
     let live = tool.result.is_some() || this.tool_live(&tool.id);
-    let state = call_status(this.items(), tool, live);
+    let state = shell_status(this.items(), tool, live);
+    let decision = shell_decision(this.items(), tool).filter(|_| open);
     let (icon, color) = match (&tool.result, &status) {
         (None, _) => open_icon(this.items(), tool, live, theme),
         (Some(_), Some(_)) => (SkyeIcon::CircleAlert, theme.danger),
@@ -95,6 +96,7 @@ pub(super) fn render_bash<V: ItemsView>(
             .border_t_1()
             .border_color(theme.border)
             .text_color(theme.muted_foreground)
+            .children(decision.map(|d| div().pb_1().child(d)))
             .child(if text.trim().is_empty() {
                 "(no output)".to_owned()
             } else {
@@ -249,6 +251,25 @@ pub(super) fn call_status(items: &[Item], tool: &ToolItem, live: bool) -> String
         None if live => "running".into(),
         None => "interrupted".into(),
     }
+}
+
+/// A shell row's right end: how the command ended once it ran (#252: an allow there read like its outcome), else
+/// [`call_status`]. A denied call keeps saying so.
+pub(super) fn shell_status(items: &[Item], tool: &ToolItem, live: bool) -> String {
+    match shell_decision(items, tool) {
+        Some(_) => String::new(),
+        None => call_status(items, tool, live),
+    }
+}
+
+/// The allow a shell call that ran was given, for its opened details ([`shell_status`] leaves it out of the row).
+pub(super) fn shell_decision(items: &[Item], tool: &ToolItem) -> Option<String> {
+    let a = approval_of(items, tool)?;
+    let allowed = matches!(
+        a.decision,
+        Some(skyelab_agent::Decision::AllowOnce | skyelab_agent::Decision::AllowThread)
+    );
+    (allowed && tool.result.is_some()).then(|| super::ask_approval::decision_text(a))
 }
 
 /// Whether `tool` is the ExitPlanMode call right before its plan's ask in its turn: the plan card is its row, so the call

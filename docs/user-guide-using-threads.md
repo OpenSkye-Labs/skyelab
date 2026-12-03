@@ -24,8 +24,10 @@ to a default account: no pick, no thread. Remove the project or its binding like
   (`pasted-text-2.txt`, … after that) instead of filling the prompt. **Paste as text** under the composer puts the
   last one back into the prompt. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
   your text.
-- **Images you sent** show as thumbnails inside your message, in place of their names, while the thread stays open
-  in this window (SkyeLab doesn't store image files). Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
+- **Images you sent** show as thumbnails inside your message, in place of their names, also after you quit and
+  reopen SkyeLab: they are kept with the thread in SkyeLab's own data folder (readable by your user only) and deleted
+  with it. SkyeLab keeps up to 256 MB of sent images over all threads; past that the oldest go, and their messages
+  show the file name only. Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
   <kbd>Esc</kbd> or a click outside closes it. An image over 16,384 pixels a side, or one that would take more than
   256 MB to show (a long animation or a 16-bit image counts what it really decodes to), reads **Too large to
   preview** instead, and one SkyeLab can't read says **Can't be previewed**; images in replies, the Preview tab and

@@ -107,7 +107,8 @@ pub(in crate::workspace) struct Timeline {
 #[derive(Clone, Copy, Default)]
 pub(in crate::workspace) struct Motion {
     pub glide: Glide,
-    pub reveal: Option<usize>,
+    /// A disclosure that just opened: its header row and its last row.
+    pub reveal: Option<(usize, usize)>,
     /// When the reader left the end (Scroll to end shows a moment later).
     pub left_end_at: Option<std::time::Instant>,
     /// A row to keep where the reader sees it (row, px below the view's top) through a change of the rows above it.
@@ -284,13 +285,38 @@ impl Lists {
         }
     }
 
-    /// Row `ix` just opened (an expanded tool row): each window that doesn't follow its end brings it into view once
-    /// it has laid out.
-    pub(in crate::workspace) fn reveal(&self, ix: usize) {
+    /// Rows `rows` just opened under their header (the first of them): each window that shows the header keeps it
+    /// where it is (T3 anchors on the clicked disclosure, #252), then brings the opened rows into view once they have
+    /// laid out, never past the header's top. A list that followed its end would push the header up.
+    pub(in crate::workspace) fn reveal(&self, rows: std::ops::Range<usize>) {
         for (_, t) in &self.0 {
-            // Only a row on screen: find opens rows off screen and puts them in view itself.
-            if !t.following() && t.list.bounds_for_item(ix).is_some() {
-                t.update(|m| m.reveal = Some(ix));
+            // Only a header on screen: find opens rows off screen and puts them in view itself.
+            if t.list.bounds_for_item(rows.start).is_some() {
+                t.update(|m| m.reveal = Some((rows.start, rows.end - 1)));
+            }
+        }
+    }
+
+    /// [`Self::splice`] for a disclosure the user just toggled, whose header is row `old.start`: each window that
+    /// shows the header keeps it where it is through the change of the rows under it, and stops following its end
+    /// (T3 anchors on the clicked disclosure, #252). Read before the splice, which forgets the rows' bounds.
+    pub(in crate::workspace) fn splice_anchored(
+        &self,
+        old: std::ops::Range<usize>,
+        count: usize,
+        cx: &gpui::App,
+    ) {
+        for (_, t) in &self.0 {
+            let header = t.list.bounds_for_item(old.start);
+            let below = header.map(|row| f32::from(row.top() - t.list.viewport_bounds().top()));
+            splice_one(t, old.clone(), count, cx);
+            if let Some(below) = below {
+                t.update(|m| {
+                    m.glide.stop();
+                    // A reader held through a merge would be put back over the anchor.
+                    m.hold = None;
+                    m.keep = Some((old.start, below));
+                });
             }
         }
     }

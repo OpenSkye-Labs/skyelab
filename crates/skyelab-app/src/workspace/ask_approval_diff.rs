@@ -37,12 +37,12 @@ pub(super) fn approval_diff<V: ItemsView>(
             .gap_1()
             .child(
                 div()
-                    .text_color(ui::ink(theme, theme.success))
+                    .text_color(ui::count_ink(theme, p.added as u64, theme.success))
                     .child(format!("+{}", p.added)),
             )
             .child(
                 div()
-                    .text_color(ui::ink(theme, theme.danger))
+                    .text_color(ui::count_ink(theme, p.removed as u64, theme.danger))
                     .child(format!("−{}", p.removed)),
             )
     }

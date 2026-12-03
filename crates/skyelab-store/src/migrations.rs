@@ -387,6 +387,7 @@ ALTER TABLE threads ADD COLUMN limit_resume_at INTEGER;
     crate::remote_delegation::MIGRATION_V29,
     crate::thread_row::MIGRATION_V30,
     crate::import_t3::MIGRATION_V31,
+    crate::sent_images::MIGRATION_V32,
 ];
 
 // After the macros: the migration builds its trigger with `turn_cost!` and `fork_copy!`.

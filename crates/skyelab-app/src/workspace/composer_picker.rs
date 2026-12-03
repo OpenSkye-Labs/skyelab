@@ -66,7 +66,8 @@ impl ThreadView {
         }
     }
 
-    /// T3's picker: a rail naming the bound account, the searchable model list, and the effort column beside it.
+    /// T3's picker: the searchable model list and the effort column beside it. T3's provider rail is left out: a
+    /// thread only ever runs under its folder's one account (#252).
     pub(in crate::workspace) fn render_picker(
         &self,
         window: &Window,
@@ -79,29 +80,12 @@ impl ThreadView {
             return div().into_any_element();
         };
         let theme = cx.theme();
-        let account = self.composer_account();
-        let provider = account.as_ref().map_or(Provider::Claude, |a| a.provider);
+        let provider = self
+            .composer_account()
+            .map_or(Provider::Claude, |a| a.provider);
         let pick = self.composer.pick.clone();
         let rows = self.picker_rows(cx);
         let hi = state.hi;
-        // The bound account only, as context: no click handler, since a thread never runs under another account.
-        let rail = v_flex()
-            .flex_shrink_0()
-            .w(px(48.))
-            .py_2()
-            .items_center()
-            .border_r_1()
-            .border_color(theme.border)
-            .children(account.map(|a| {
-                let color = ui::account_color_in(cx, &a.id);
-                div()
-                    .id("picker-account")
-                    .tooltip(ui::Tooltip::text(format!(
-                        "{}: this folder's account",
-                        a.label
-                    )))
-                    .child(crate::settings::provider_mark(a.provider, color, cx))
-            }));
         let model_rows = rows.iter().enumerate().map(|(i, (id, label))| {
             let on = pick.model == *id;
             let index = i;
@@ -112,6 +96,7 @@ impl ThreadView {
                     id.as_deref().unwrap_or("default")
                 )))
                 .role(gpui::accesskit::Role::MenuItem)
+                .debug_selector(|| "pick-model-row".into())
                 .aria_label(a11y_label)
                 .aria_selected(on)
                 .h(px(30.))
@@ -244,6 +229,7 @@ impl ThreadView {
         });
         popover(cx)
             .id("model-picker-menu")
+            .debug_selector(|| "model-picker-menu".into())
             .key_context(PICKER_CONTEXT)
             .right_0()
             .w(px(520.))
@@ -258,7 +244,6 @@ impl ThreadView {
                 h_flex()
                     .items_stretch()
                     .min_h(px(200.))
-                    .child(rail)
                     .child(middle)
                     .children(effort_col),
             )

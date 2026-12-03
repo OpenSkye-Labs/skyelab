@@ -79,12 +79,12 @@ impl ThreadView {
                 .text_size(ui::META)
                 .child(
                     div()
-                        .text_color(ui::ink(theme, theme.success))
+                        .text_color(ui::count_ink(theme, added, theme.success))
                         .child(format!("+{added}")),
                 )
                 .child(
                     div()
-                        .text_color(ui::ink(theme, theme.danger))
+                        .text_color(ui::count_ink(theme, removed, theme.danger))
                         .child(format!("−{removed}")),
                 )
         });

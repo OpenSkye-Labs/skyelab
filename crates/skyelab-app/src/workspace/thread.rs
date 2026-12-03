@@ -118,7 +118,7 @@ pub struct ThreadView {
     pub(super) startup: Option<super::thread_hooks::Startup>,
     /// A resume's prompt, kept until its session answers: rerun anew if it was gone.
     pub(super) resumed_prompt: Option<String>,
-    /// Images sent from this tab, by shown text: in memory only, for the thumbnails and viewer.
+    /// Images sent in this thread, by shown text, for the thumbnails and viewer: kept in the store too (#252).
     pub(super) sent_images: std::collections::HashMap<String, super::image_viewer::Sent>,
     /// Set when the resumed session was gone: rerun when this agent has ended.
     pub(super) rerun: Option<String>,
@@ -254,11 +254,16 @@ impl ThreadView {
                     let from = lock(&store)?.delegated_from(id)?;
                     let lineage = (parent, children, sides, from);
                     let mark = lock(&store)?.scroll_mark(id)?;
-                    anyhow::Ok((row, lineage, rows.len() - records.len(), records, mark))
+                    // Unreadable images leave their messages' names only; the thread still opens.
+                    let images = lock(&store)?.sent_images(id).unwrap_or_default();
+                    let images = super::image_viewer::from_store(images);
+                    let rows_read = (rows.len() - records.len(), records, mark, images);
+                    anyhow::Ok((row, lineage, rows_read))
                 })
                 .await;
             let _ = this.update(cx, |this, cx| match loaded {
-                Ok((row, (parent, children, sides, from), skipped, records, mark)) => {
+                Ok((row, (parent, children, sides, from), (skipped, records, mark, images))) => {
+                    this.sent_images.extend(images);
                     if let Some(row) = row {
                         this.mode = super::side_chat::row_mode(&row);
                         this.thread = Some(row);
