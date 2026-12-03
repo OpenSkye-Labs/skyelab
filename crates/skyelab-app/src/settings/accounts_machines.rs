@@ -15,7 +15,14 @@ pub(crate) fn providers_line(r: &MachineResources) -> String {
     r.providers
         .iter()
         .map(|p| match &p.version {
-            Some(v) => format!("{} {}", p.label, v.split_whitespace().next().unwrap_or(v)),
+            // "2.1.0 (Claude Code)", "codex-cli 0.80.0": the version is the first word that starts with a digit.
+            Some(v) => match v
+                .split_whitespace()
+                .find(|w| w.starts_with(|c: char| c.is_ascii_digit()))
+            {
+                Some(n) => format!("{} {n}", p.label),
+                None => format!("{} installed", p.label),
+            },
             None => format!("{} not installed", p.label),
         })
         .collect::<Vec<_>>()
@@ -28,6 +35,28 @@ fn sign_in(a: &AccountInfo) -> &'static str {
         Some(false) => "Not signed in",
         None => "Sign-in not checked",
     }
+}
+
+#[test]
+fn the_line_names_each_version_or_its_absence() {
+    let p = |label: &str, version: Option<&str>| skyelab_protocol::ProviderInfo {
+        label: label.into(),
+        version: version.map(str::to_owned),
+        ..Default::default()
+    };
+    let r = MachineResources {
+        providers: vec![
+            p("Claude", Some("2.1.4 (Claude Code)")),
+            p("Codex", Some("codex-cli 0.80.0")),
+            p("Cursor", Some("weird")),
+            p("Antigravity", None),
+        ],
+        accounts: vec![],
+    };
+    assert_eq!(
+        providers_line(&r),
+        "Claude 2.1.4 · Codex 0.80.0 · Cursor installed · Antigravity not installed"
+    );
 }
 
 impl Settings {
