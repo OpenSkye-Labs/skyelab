@@ -41,7 +41,8 @@ fn rows_go_by_area_then_bound_first_then_a_to_z(cx: &mut TestAppContext) {
     assert!(
         rows.windows(2).all(|w| {
             let (a, b) = (&w[0], &w[1]);
-            (order(a.area), a.binds.is_empty(), a.name()) <= (order(b.area), b.binds.is_empty(), b.name())
+            (order(a.area), a.binds.is_empty(), a.name())
+                <= (order(b.area), b.binds.is_empty(), b.name())
         }),
         "rows are not area, then bound first, then A–Z"
     );
@@ -52,16 +53,27 @@ fn under(cx: &mut gpui::VisualTestContext, action: &str, area: Area) {
     let row = cx
         .debug_bounds(Box::leak(format!("key-name:{action}").into_boxed_str()))
         .unwrap_or_else(|| panic!("{action} is drawn"));
-    let head = |a: Area| cx.debug_bounds(Box::leak(format!("keys-area-{}", a.title()).into_boxed_str()));
+    let mut head = |a: Area| {
+        cx.debug_bounds(Box::leak(
+            format!("keys-area-{}", a.title()).into_boxed_str(),
+        ))
+    };
     let own = head(area).unwrap_or_else(|| panic!("the {} heading is drawn", area.title()));
-    assert!(own.bottom() <= row.top(), "{action} is above its {} heading", area.title());
+    assert!(
+        own.bottom() <= row.top(),
+        "{action} is above its {} heading",
+        area.title()
+    );
     let next = Area::ALL
         .iter()
         .skip_while(|a| **a != area)
         .skip(1)
         .find_map(|a| head(*a));
     if let Some(next) = next {
-        assert!(row.bottom() <= next.top(), "{action} is under the next area's heading");
+        assert!(
+            row.bottom() <= next.top(),
+            "{action} is under the next area's heading"
+        );
     }
 }
 
@@ -91,8 +103,15 @@ fn the_page_draws_headings_and_search_keeps_rows_in_their_area(cx: &mut TestAppC
     under(cx, "skyelab::NewTerminal", Area::Terminal);
     for a in Area::ALL {
         let drawn = cx
-            .debug_bounds(Box::leak(format!("keys-area-{}", a.title()).into_boxed_str()))
+            .debug_bounds(Box::leak(
+                format!("keys-area-{}", a.title()).into_boxed_str(),
+            ))
             .is_some();
-        assert_eq!(drawn, areas.contains(a), "the {} heading is drawn: {drawn}", a.title());
+        assert_eq!(
+            drawn,
+            areas.contains(a),
+            "the {} heading is drawn: {drawn}",
+            a.title()
+        );
     }
 }

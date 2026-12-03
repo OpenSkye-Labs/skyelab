@@ -18,10 +18,7 @@ fn the_long_status_is_its_own_line_on_both_pages(cx: &mut TestAppContext) {
     });
     let details = details.expect("a sharing status has details");
     assert!(details.contains("UTC"), "the certificate date: {details}");
-    assert!(
-        !short.contains("UTC"),
-        "the pill stays short: {short}"
-    );
+    assert!(!short.contains("UTC"), "the pill stays short: {short}");
     f.ws.update_in(cx, |ws, window, cx| {
         ws.set_environments(
             Arc::new(FakeTailnet::default()),
@@ -50,9 +47,11 @@ fn the_long_status_is_its_own_line_on_both_pages(cx: &mut TestAppContext) {
                     panic!("{section:?} at {width}: the pill is named by the whole status")
                 })
                 .bounds();
-            let line = cx.debug_bounds("sharing-status-details").unwrap_or_else(|| {
-                panic!("{section:?} at {width}: the status details have no line of their own")
-            });
+            let line = cx
+                .debug_bounds("sharing-status-details")
+                .unwrap_or_else(|| {
+                    panic!("{section:?} at {width}: the status details have no line of their own")
+                });
             for (what, b) in [("pill", pill), ("details", line)] {
                 assert!(
                     b.left() >= row.left() && b.right() <= row.right() + gpui::px(0.5),

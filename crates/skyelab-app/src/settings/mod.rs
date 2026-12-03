@@ -444,6 +444,7 @@ mod connected_apps;
 pub(crate) use codex_models::KnownCodexModels;
 mod general;
 mod keys;
+mod keys_areas;
 mod nav;
 mod page;
 mod privacy;
@@ -480,6 +481,8 @@ mod visual_replies_test;
 mod github_test;
 
 #[cfg(test)]
+mod account_dot_once_test;
+#[cfg(test)]
 mod antigravity_test;
 #[cfg(test)]
 mod appearance_fit_test;
@@ -490,8 +493,6 @@ mod bind_missing_test;
 mod claude_login_test;
 #[cfg(test)]
 mod codex_test;
-#[cfg(test)]
-mod account_dot_once_test;
 #[cfg(test)]
 mod keys_areas_test;
 #[cfg(test)]
