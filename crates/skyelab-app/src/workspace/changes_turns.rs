@@ -228,6 +228,7 @@ impl ChangesView {
             .ghost()
             .xsmall()
             .label(scope_label(current))
+            .dropdown_caret(true)
             .accessibility_label(format!("Scope: {}", scope_label(current)))
             .tooltip("What the diff compares")
             .dropdown_menu(move |mut menu, _, _| {

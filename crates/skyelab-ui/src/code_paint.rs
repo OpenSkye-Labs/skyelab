@@ -250,7 +250,7 @@ pub(super) fn layout_painted(
         painted.flash = Some((
             band,
             Hsla {
-                a: 0.35,
+                a: 0.5,
                 ..theme.selection
             },
         ));
