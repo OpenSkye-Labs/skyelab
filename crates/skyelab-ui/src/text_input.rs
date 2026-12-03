@@ -219,6 +219,10 @@ impl TextInput {
     ) {
         self.buffer.set_text(&self.held(value.as_ref()));
         self.scroll_x = px(0.);
+        // Another text: an earlier jump's place and highlight belong to the old one.
+        if let Some(code) = self.code.as_mut() {
+            (code.jump, code.flash) = (None, None);
+        }
         if let Some(area) = self.area.as_mut() {
             area.scroll.set_y(px(0.));
             (area.goal_x, area.goal_column) = (None, None);

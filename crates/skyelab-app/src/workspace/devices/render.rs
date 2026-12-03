@@ -33,10 +33,14 @@ impl DevicesPanel {
         let emulated = device.kind != DeviceKind::Physical;
         let booted = device.state == DeviceState::Booted;
         // `spoken` names the device: with several listed, a bare "Boot" doesn't say which one it starts (#247).
+        // Outlined, so they read as buttons; Shut down stops the device, so it looks unlike the rest (#251).
         let button = |name: &str, label: &'static str, spoken: String| {
             Button::new(SharedString::from(format!("{name}-{}", device.id)))
                 .xsmall()
-                .ghost()
+                .variant(match name {
+                    "shutdown" => ui::Variant::Danger,
+                    _ => ui::Variant::Outline,
+                })
                 .label(label)
                 .accessibility_label(spoken)
                 .disabled(busy.is_some())

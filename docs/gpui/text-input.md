@@ -166,3 +166,7 @@ gpui-component / gpui-base 0.11, which the frozen records of the old parity test
 - `set_value` sends the caret to the end and the view to the top. To swap in a file's new text without moving the
   reader (the file changed on disk), use `TextInput::reload_value`: it keeps the caret's line and column, held to the
   new text, and the scroll.
+- **Opening a place for the reader (a link's `file:line`) is `jump_to_line`, not `set_cursor_line`** (#251).
+  `set_cursor_line` reveals the caret the nearest way, so a line below the view landed on the bottom edge, half cut.
+  `jump_to_line` puts it a third of the way down (`Code::jump`, applied at prepaint after the caret's own reveal) and
+  highlights it for `LINE_FLASH`, cleared by a task on the executor clock so tests end it with `advance_clock`.

@@ -217,9 +217,11 @@ fn scope_chips_and_diff_toggles_expose_their_state(cx: &mut TestAppContext) {
             .map(|s| (s.checked(), s.selected()))
     };
     let mut found = Vec::new();
+    // The scope is one picker naming the shown scope (#251), no longer a chip per scope.
+    if !snaps.iter().any(|s| !s.hidden() && s.label() == Some("Scope: Since thread start")) {
+        found.push("the scope picker doesn't name the shown scope".into());
+    }
     for (name, on) in [
-        ("Working tree", false),
-        ("Since thread start", true),
         ("Unified diff", true),
         ("Split diff", false),
     ] {

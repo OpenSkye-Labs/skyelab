@@ -169,11 +169,13 @@ impl PreviewPanel {
             Ok((_, Some(image))) => Body::Image(image),
             Ok((Preview::Text(text), _)) => {
                 let lang = crate::ui::syntax::language(&self.path);
-                let row = line.map_or(0, |l| l.saturating_sub(1));
                 self.editor.update(cx, |e, cx| {
                     e.set_language(&lang, cx);
                     e.set_value(&text, window, cx);
-                    e.set_cursor_line(row as usize, window, cx);
+                    match line {
+                        Some(l) => e.jump_to_line(l.saturating_sub(1) as usize, window, cx),
+                        None => e.set_cursor_line(0, window, cx),
+                    }
                 });
                 // Beside the tree, the tree keeps the keys: arrows go on browsing files.
                 if !self.in_files_tab {

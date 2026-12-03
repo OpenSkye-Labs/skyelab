@@ -376,14 +376,16 @@ impl Render for ChangesView {
                     .flex_1()
                     .min_w_0()
                     .gap_2()
-                    // The folder gives way first (#83).
-                    .child(
-                        crate::workspace::shown_text::label("changes-title", self.title())
-                            .min_w_0()
-                            .text_ellipsis()
-                            .text_size(ui::BODY)
-                            .font_weight(FontWeight::MEDIUM),
-                    )
+                    // The folder gives way first (#83). The tab already says "Changes": only a PR's title shows (#251).
+                    .when(self.pr.is_some(), |d| {
+                        d.child(
+                            crate::workspace::shown_text::label("changes-title", self.title())
+                                .min_w_0()
+                                .text_ellipsis()
+                                .text_size(ui::BODY)
+                                .font_weight(FontWeight::MEDIUM),
+                        )
+                    })
                     // A PR names its repo. The folder's whole path shows on hover.
                     .when(self.pr.is_none(), |d| {
                         let home = dirs::home_dir();

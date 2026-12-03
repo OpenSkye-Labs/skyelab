@@ -43,6 +43,9 @@ pub(crate) const TOGGLE_DETAILS_KEY: &str = if super::MAC {
 };
 /// The right dock's width until the user resizes it.
 pub(super) const RIGHT_DEFAULT_W: Pixels = px(560.);
+/// A saved width under this restores at [`RIGHT_DEFAULT_W`]: builds from 2026-11-26 to 2026-12-01 saved the width a
+/// narrow window squeezed the panel to as the user's, and diffs and files can't be read that narrow (#251).
+const RIGHT_RESTORE_FLOOR: i32 = 400;
 /// A layout change is saved once it has been quiet this long (a resize drag fires on every frame).
 const SAVE_AFTER: Duration = Duration::from_millis(600);
 
@@ -337,7 +340,10 @@ impl Workspace {
             self.restore_terminals(saved.terminals.clone(), window, cx);
             self.dock.update(cx, |dock, cx| {
                 if saved.right_panel_width > 0 {
-                    let w = px(saved.right_panel_width as f32);
+                    let w = match saved.right_panel_width {
+                        n if n < RIGHT_RESTORE_FLOOR => RIGHT_DEFAULT_W,
+                        n => px(n as f32),
+                    };
                     dock.set_dock_size(DockPlacement::Right, w, window, cx);
                 }
                 if saved.right_panel_open != dock.is_dock_open(DockPlacement::Right) {

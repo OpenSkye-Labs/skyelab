@@ -223,6 +223,7 @@ impl Render for SurfacesPanel {
             ),
         ];
         let ring = theme.ring;
+        let muted = theme.muted_foreground;
         let rows = rows.into_iter().map(|(icon, label, key, on, why, action)| {
             let row = ui::Pressable::new(label)
                 .role(gpui::accesskit::Role::Button)
@@ -232,7 +233,8 @@ impl Render for SurfacesPanel {
                 .on_any_mouse_down(|_, window, _| window.prevent_default())
                 .w_full()
                 .justify_start()
-                .h(gpui::px(32.))
+                .min_h(gpui::px(32.))
+                .py_1()
                 .px_2p5()
                 .gap_2p5()
                 .rounded(ui::RADIUS)
@@ -241,7 +243,20 @@ impl Render for SurfacesPanel {
                 .border_color(gpui::transparent_black())
                 .keyboard_ring(move |s| s.border_color(ring))
                 .child(Icon::new(icon).size_4())
-                .child(div().flex_1().min_w_0().truncate().child(label))
+                // A disabled row says why under its name: a tooltip alone hid it from a glance (#251).
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().truncate().child(label))
+                        .when(!on, |d| {
+                            d.child(
+                                ui::shown_text::label(format!("surface-why:{label}"), why)
+                                    .text_size(ui::META)
+                                    .text_color(muted),
+                            )
+                        }),
+                )
                 .child(Kbd::new(gpui::Keystroke {
                     key: key.into(),
                     ..Default::default()
@@ -279,11 +294,22 @@ impl Render for SurfacesPanel {
                     .py_6()
                     .child(
                         div()
-                            .mb_3()
+                            .mb_1()
                             .text_center()
                             .text_size(ui::BODY)
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .child("Open a surface"),
+                    )
+                    // The letters are keys of this tab only (#251).
+                    .child(
+                        ui::shown_text::label(
+                            "surfaces-keys",
+                            "Press a letter to open it while this tab has focus.",
+                        )
+                        .mb_3()
+                        .text_center()
+                        .text_size(ui::META)
+                        .text_color(muted),
                     )
                     .child(v_flex().gap_0p5().children(rows)),
             );
