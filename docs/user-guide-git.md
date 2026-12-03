@@ -98,11 +98,11 @@ thread's tab loses unsent ones, and quitting SkyeLab asks first while any are un
 
 SkyeLab records a checkpoint of the thread's folder right before each agent turn and when it ends: every file git
 would see, untracked ones included and ignored ones not. Checkpoints live under `refs/skyelab/checkpoints/` in the
-repo; your branches, index and stashes are never touched. Once a turn has ended, the Changes tab shows a scope
-picker under its header: **Working tree** (the diff it always showed), **Since thread start**, and **Turn 1**,
-**Turn 2** and so on.
+repo; your branches, index and stashes are never touched. Once a turn has ended, the Changes tab's header shows a scope
+picker on its left, where the folder name was: **Working tree** (the diff it always showed), **Since thread start**,
+and **Turn 1**, **Turn 2** and so on. The view toggles and **Refresh** stay on the right, on the same row.
 
-On a turn, **Rewind…** (named **Rewind to before turn N**) puts the files back as they were when that turn started. It lists every file
+On a turn, the rewind button beside the picker (named **Rewind to before turn N**) puts the files back as they were when that turn started. It lists every file
 it would restore and delete before it does anything, and changes nothing if the files moved since. It works whenever
 no turn is running; while one runs, it waits there with a **Stop** button and asks once the turn has ended. Notes:
 

@@ -26,7 +26,7 @@ use super::thread::ThreadView;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{self, ActiveTheme as _, Button, SkyeIcon, TextInput, h_flex, v_flex};
 use gpui::{
-    App, Context, Entity, FocusHandle, Focusable, FontWeight, ListAlignment, ListOffset, ListState,
+    App, Context, Entity, FocusHandle, Focusable, FontWeight, ListAlignment, ListState,
     SharedString, Task, Window, actions, div, prelude::*, px,
 };
 use std::collections::HashSet;
@@ -295,54 +295,9 @@ impl ChangesView {
         }
     }
 
-    /// The unified row at the top of the diff now, in either layout.
-    pub(super) fn top_row(&self) -> usize {
-        let ix = self.list.logical_scroll_top().item_ix;
-        match self.split.get(ix) {
-            Some(SplitRow::Full(r)) if self.prefs.split => *r,
-            Some(SplitRow::Pair(l, r)) if self.prefs.split => l.or(*r).unwrap_or(0),
-            _ if self.prefs.split => 0,
-            _ => ix,
-        }
-    }
-
     fn rebuild_tree(&mut self) {
         let files = self.changes.as_ref().map_or(&[][..], |c| &c.files[..]);
         self.tree = changes_tree::tree_rows(files, &self.collapsed);
-    }
-
-    /// Recomputes the split rows and resets the list for the current layout (clipped rows share one height;
-    /// wrapped or commented ones are measured).
-    pub(super) fn relayout(&mut self) {
-        let rows = self.changes.as_ref().map_or(&[][..], |c| &c.rows[..]);
-        self.split = if self.prefs.split {
-            changes_tree::split_rows(rows)
-        } else {
-            Vec::new()
-        };
-        let n = if self.prefs.split {
-            self.split.len()
-        } else {
-            rows.len()
-        };
-        if self.prefs.wrap || self.annotated {
-            self.list.reset(n);
-        } else {
-            self.list.reset_with_uniform_height(n, px(ROW_HEIGHT));
-        }
-    }
-
-    /// Scrolls the diff so row `row` (of the unified rows) is at the top, in either layout.
-    pub(super) fn scroll_to_row(&mut self, row: usize) {
-        let item_ix = if self.prefs.split {
-            self.split.iter().position(|s| s.shows(row)).unwrap_or(0)
-        } else {
-            row
-        };
-        self.list.scroll_to(ListOffset {
-            item_ix,
-            offset_in_item: px(0.),
-        });
     }
 
     fn on_refresh(&mut self, _: &RefreshChanges, _: &mut Window, cx: &mut Context<Self>) {
@@ -364,8 +319,10 @@ impl Render for ChangesView {
         let listed =
             self.error.is_none() && self.changes.as_ref().is_some_and(|c| !c.files.is_empty());
         let diffs = listed.then(|| self.render_body(find_bar, cx));
-        let theme = cx.theme();
         let empty = self.changes.as_ref().is_some_and(|c| c.files.is_empty());
+        let scopes = self.render_scopes(cx);
+        let has_scopes = scopes.is_some();
+        let theme = cx.theme();
         let header = ui::header(theme)
             .h(px(40.))
             .px_4()
@@ -386,8 +343,10 @@ impl Render for ChangesView {
                                 .font_weight(FontWeight::MEDIUM),
                         )
                     })
-                    // A PR names its repo. The folder's whole path shows on hover.
-                    .when(self.pr.is_none(), |d| {
+                    // The scope picker in the folder's place: the tab follows the thread, so its folder is known.
+                    .children(scopes)
+                    // A PR names its repo. The folder's whole path shows on hover, until the picker takes its place.
+                    .when(self.pr.is_none() && !has_scopes, |d| {
                         let home = dirs::home_dir();
                         d.tooltip(ui::Tooltip::text(ui::short_path(
                             &self.dir,
@@ -476,7 +435,7 @@ impl Render for ChangesView {
             .size_full()
             .bg(theme.background)
             .child(header)
-            .children(self.render_scopes(cx))
+            .children(self.render_shared_note(cx))
             .children(self.render_rewind_confirm(cx))
             .when(self.scope == Scope::Working && self.pr.is_none(), |v| {
                 v.child(self.render_publish(cx))

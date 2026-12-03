@@ -41,6 +41,8 @@ so a fade kept an on switch's accent (`disabled_look_controls_test`).
   - `outline`: a standalone neutral action (Cancel, Choose…, Log in). This is the default.
   - `danger`: destroys or ends something.
   - `warning`: asks for a second look (Re-confirm).
+  - `DangerOutline` (`.variant(Variant::DangerOutline)`): ends something but isn't the row's main action, so it stays
+    quiet: danger ink on a faint tint (Devices' Shut down beside Screenshot, #260).
 
   Builders: `label`, `icon` (leading), `icon_end`, `loading` (spinner, clicks swallowed), `disabled`, `selected` (a toggle
   that is on or a trigger whose menu is open), `toggled` (screen-reader toggle state), `aria_expanded`, `aria_selected`,

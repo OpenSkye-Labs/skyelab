@@ -205,7 +205,8 @@ impl ChangesView {
         }));
     }
 
-    /// The scope picker and Rewind, shown once the thread has a checkpointed turn (or a turn scope is picked).
+    /// The scope picker and Rewind, for the header's left end: shown once the thread has a checkpointed turn (or a
+    /// turn scope is picked). One header row, as T3's diff panel: a row of its own held only the picker (#260).
     pub(super) fn render_scopes(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let changes = self.changes.as_ref()?;
         // Only the followed thread's own turns, never ones read for another (#183).
@@ -248,16 +249,14 @@ impl ChangesView {
                 }
                 menu
             });
-        let theme = cx.theme();
         let rewind = match self.scope {
             Scope::Turn(n) => Some(
-                // An action, not another scope tab: an icon, and "…" because it asks first.
+                // An action, not another scope: an icon beside the picker (the header has no room for a label at
+                // the panel's narrow width); its name and tooltip say it asks first.
                 Button::new("rewind")
                     .ghost()
                     .xsmall()
                     .icon(crate::ui::SkyeIcon::Undo2)
-                    // Short, so the scope row stays one line in the panel (#251); the full action is its name.
-                    .label("Rewind…")
                     .accessibility_label(format!("Rewind to before turn {n}…"))
                     .tooltip(format!(
                         "Rewind to before turn {n}: shows every file it would change and asks before touching any"
@@ -269,36 +268,32 @@ impl ChangesView {
         };
         Some(
             h_flex()
-                .id("change-scopes")
-                .px_4()
-                .py_1p5()
+                .id("change-scope-controls")
+                .min_w_0()
                 .gap_1()
-                .border_b_1()
-                .border_color(theme.border)
                 .child(picker)
-                .child(div().flex_1())
                 .children(rewind)
                 .into_any_element(),
         )
-        .map(|scopes| {
-            let note = self.changes.as_ref().and_then(|c| c.shared_note.clone());
-            let theme = cx.theme();
-            v_flex()
-                .child(scopes)
-                .children(note.map(|n| {
-                    div()
-                        .id("shared-note")
-                        .debug_selector(|| "changes-shared-note".into())
-                        .px_4()
-                        .py_1p5()
-                        .border_b_1()
-                        .border_color(theme.border)
-                        .text_size(ui::META)
-                        .text_color(theme.muted_foreground)
-                        .child(n)
-                }))
-                .into_any_element()
-        })
+    }
+
+    /// Another thread worked in the folder: what this read left out of the thread's diff, or may mix in.
+    pub(super) fn render_shared_note(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let note = self.changes.as_ref()?.shared_note.clone()?;
+        let theme = cx.theme();
+        Some(
+            div()
+                .id("shared-note")
+                .debug_selector(|| "changes-shared-note".into())
+                .px_4()
+                .py_1p5()
+                .border_b_1()
+                .border_color(theme.border)
+                .text_size(ui::META)
+                .text_color(theme.muted_foreground)
+                .child(note)
+                .into_any_element(),
+        )
     }
 
     /// The confirm row for a rewind: every file it touches, and whether ignored ones are overwritten.

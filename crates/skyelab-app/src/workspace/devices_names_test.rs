@@ -77,9 +77,26 @@ pub(super) fn opened(cx: &mut TestAppContext) -> &mut gpui::VisualTestContext {
     cx
 }
 
+/// [`opened`], with the shut-down group opened too (#260 folds it while a device runs).
+pub(super) fn opened_all(cx: &mut TestAppContext) -> &mut gpui::VisualTestContext {
+    let cx = opened(cx);
+    let at = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .find(|s| s.role() == Some(Role::Button) && s.label().is_some_and(|l| l.starts_with("Shut down (")))
+        .expect("the shut-down group")
+        .bounds()
+        .center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    cx
+}
+
 #[gpui::test]
 fn names_stay_whole_at_the_default_panel_width(cx: &mut TestAppContext) {
-    let cx = opened(cx);
+    let cx = opened_all(cx);
     let panel = cx
         .update(|window, _| snapshots(window))
         .into_iter()
@@ -104,7 +121,7 @@ fn names_stay_whole_at_the_default_panel_width(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn rows_and_actions_name_their_device(cx: &mut TestAppContext) {
-    let cx = opened(cx);
+    let cx = opened_all(cx);
     let snaps = cx.update(|window, _| snapshots(window));
     let named = |role: Role, label: &str| {
         snaps

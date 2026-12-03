@@ -20,6 +20,9 @@ use skyelab_core::AccountsConfig;
 use skyelab_git::GitHub;
 use std::path::PathBuf;
 
+#[path = "changes_publish_rows.rs"]
+mod rows;
+
 /// What an action runs against, read from the thread at click time.
 pub(super) struct Target {
     pub(super) dir: PathBuf,
@@ -358,10 +361,52 @@ impl ChangesView {
         // Push and Open PR run under the thread's account (re-checked when they run); say which, up front.
         let thread = self.thread.as_ref().and_then(|t| t.upgrade());
         let account = thread.as_ref().filter(|_| out.is_none());
-        let account = account.map(|t| t.read(cx).account_badge().chip());
+        let muted = cx.theme().muted_foreground;
+        let account = account.map(|t| {
+            h_flex()
+                .debug_selector(|| "pushes-as".into())
+                .gap_2()
+                .text_size(ui::META)
+                .text_color(muted)
+                .child("Pushes and opens PRs as")
+                .child(t.read(cx).account_badge().chip())
+        });
         let signed_out = out.clone().map(|id| self.render_signed_out(id, cx));
         // Once the thread has a PR, the PR row opens it instead (as the details card's menu does).
         let pr_url = thread.and_then(|t| t.read(cx).thread.as_ref()?.pr_url.clone());
+        // Nothing to commit: no message field or Commit over an empty diff, only what still applies (Push, a PR),
+        // or the sign-in that both wait for (#260). An open PR form keeps its fields.
+        let clean = !self.pr_form
+            && self.error.is_none()
+            && (self.changes.as_ref()).is_some_and(|c| c.pending.is_empty());
+        let push = self
+            .github_button("push", "Push".into())
+            .outline()
+            .on_click(cx.listener(|this, _, window, cx| this.push(window, cx)));
+        if clean {
+            let signed_in = out.is_none();
+            let pr = (signed_in || pr_url.is_some()).then(|| self.pr_row(pr_url, signed_in, cx));
+            let lines: Vec<AnyElement> = self.publish_lines(cx).collect();
+            let theme = cx.theme();
+            let row = (signed_in || pr.is_some()).then(|| {
+                h_flex()
+                    .justify_end()
+                    .gap_2()
+                    .when(signed_in, |r| r.child(push))
+                    .children(pr)
+            });
+            return v_flex()
+                .px_4()
+                .py_2()
+                .gap_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .children(signed_out)
+                .children(account)
+                .children(row)
+                .children(lines)
+                .into_any_element();
+        }
         let theme = cx.theme();
         v_flex()
             .px_4()
@@ -370,14 +415,7 @@ impl ChangesView {
             .border_b_1()
             .border_color(theme.border)
             .children(signed_out)
-            .children(account.map(|badge| {
-                h_flex()
-                    .gap_2()
-                    .text_size(ui::META)
-                    .text_color(theme.muted_foreground)
-                    .child("Pushes and opens PRs as")
-                    .child(badge)
-            }))
+            .children(account)
             .child(
                 h_flex()
                     .items_start()
@@ -401,48 +439,10 @@ impl ChangesView {
                             .disabled(self.busy || nothing)
                             .on_click(cx.listener(|this, _, window, cx| this.commit(window, cx))),
                     )
-                    .child(
-                        self.github_button("push", "Push".into())
-                            .outline()
-                            .on_click(cx.listener(|this, _, window, cx| this.push(window, cx))),
-                    ),
+                    .child(push),
             )
             .map(|v| match pr_url {
-                Some(url) => v.child(
-                    h_flex()
-                        .justify_end()
-                        .debug_selector(|| "view-pr".into())
-                        .child(
-                            Button::new("view-pr")
-                                .small()
-                                .outline()
-                                .icon(crate::ui::SkyeIcon::ExternalLink)
-                                .label("View PR")
-                                .tooltip(url.clone())
-                                .on_click(move |_, _, cx| {
-                                    if super::thread_render::opens_in_browser(&url) {
-                                        cx.open_url(&url);
-                                    }
-                                }),
-                        ),
-                ),
-                None if !self.pr_form => v.child(
-                    h_flex().justify_end().child(
-                        self.github_button("pr-form-open", "Pull request…".into())
-                            .debug_selector(|| "pr-form-open".into())
-                            .ghost()
-                            .icon(crate::ui::SkyeIcon::GitPullRequest)
-                            .when(out.is_none(), |b| {
-                                b.tooltip("Write a title and description, then open a pull request")
-                            })
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.pr_form = true;
-                                this.pr_title.update(cx, |i, cx| i.focus(window, cx));
-                                cx.notify();
-                            })),
-                    ),
-                ),
-                None => v
+                None if self.pr_form => v
                     .child(
                         h_flex()
                             .gap_2()
@@ -469,21 +469,11 @@ impl ChangesView {
                             .small()
                             .accessibility_label("Pull request description"),
                     ),
+                // Signed out, the note above says what both wait for: a dead Pull request… adds nothing (#260).
+                None if out.is_some() => v,
+                url => v.child(h_flex().justify_end().child(self.pr_row(url, true, cx))),
             })
-            .children(self.publish_error.clone().map(|e| {
-                div()
-                    .id("publish-error")
-                    .text_xs()
-                    .text_color(crate::ui::ink(theme, theme.danger))
-                    .child(e)
-            }))
-            .children(self.publish_note.clone().map(|n| {
-                div()
-                    .id("publish-note")
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(n)
-            }))
+            .children(self.publish_lines(cx))
             .into_any_element()
     }
 }

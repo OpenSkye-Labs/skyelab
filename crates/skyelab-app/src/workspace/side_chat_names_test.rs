@@ -83,8 +83,18 @@ fn numbered_side_chat_tabs_stay_apart_at_a_narrow_panel(cx: &mut gpui::TestAppCo
     );
     assert_ne!(one, two, "SAME_CUT: both side chat tabs draw {one:?}");
 
-    let snaps = cx.update(|window, _| snapshots(window));
-    for title in ["Side chat", "Side chat 2"] {
+    for (ix, title) in ["Side chat", "Side chat 2"].into_iter().enumerate() {
+        // Shown first: the strip may have scrolled it out past the "+" and Files (#260 put the "+" last).
+        let id: crate::ui::dock::PanelId =
+            ws.read_with(cx, |ws, _| ws.side_chats[ix].entity_id().into());
+        ws.update_in(cx, |ws, window, cx| {
+            ws.dock.update(cx, |d, cx| d.select_panel(id, window, cx))
+        });
+        for _ in 0..2 {
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+        }
+        let snaps = cx.update(|window, _| snapshots(window));
         let tab = snaps
             .iter()
             .find(|s| s.role() == Some(Role::Tab) && s.label() == Some(title))

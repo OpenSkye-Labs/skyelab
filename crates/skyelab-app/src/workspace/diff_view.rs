@@ -195,8 +195,11 @@ pub(in crate::workspace) fn colors(kind: LineKind, theme: &Theme) -> Option<(Hsl
 pub(super) fn line_row(p: &Prepared, ix: usize, wrap: bool, theme: &Theme) -> gpui::Div {
     let (old, new, kind, text) = &p.lines[ix];
     let runs = syntax_runs(&p.spans[ix], theme);
+    // A cut line fades out at the card's edge into the row's own tint, as the Changes tab's do (#211, #260).
+    let under = colors(*kind, theme).map_or(theme.background, |t| theme.background.blend(t.0));
     row_frame(new.or(*old), *kind, p.gutter, theme).child(
         div()
+            .relative()
             .flex_1()
             .min_w_0()
             .text_color(theme.foreground)
@@ -207,7 +210,10 @@ pub(super) fn line_row(p: &Prepared, ix: usize, wrap: bool, theme: &Theme) -> gp
                     d.whitespace_nowrap().overflow_hidden()
                 }
             })
-            .child(StyledText::new(text.clone()).with_highlights(runs)),
+            .child(StyledText::new(text.clone()).with_highlights(runs))
+            .when(!wrap, |d| {
+                d.child(ui::edge_fade::cut_fade(text.clone(), under))
+            }),
     )
 }
 

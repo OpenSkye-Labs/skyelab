@@ -191,6 +191,10 @@ An agent's own `git push` (in its shell) also asks only the account's `gh` for h
 keychain or a helper from `~/.gitconfig`. Agents don't get your ssh-agent, and git's ssh transport fails for them.
 To let one account's agents push over ssh anyway, add `ssh_agent = true` to that `[[account]]` in `accounts.toml`.
 
+On a clean working tree the commit box folds away: no message field and no Commit, only **Push** and **Pull
+request…** on one row, or, when the folder's account isn't signed in to GitHub, only its **Sign in to GitHub**.
+**Pull request…** stays hidden while the account is signed out; the sign-in note says why.
+
 **Commit** commits the ticked files. The Changes tab starts with the files this thread changed ticked (since its
 first turn; a thread that hasn't run a turn ticks the tracked changes), never an untracked file the thread didn't
 make. Change a tick and the tab keeps your choice until the next commit. Each thread keeps its own ticks: show

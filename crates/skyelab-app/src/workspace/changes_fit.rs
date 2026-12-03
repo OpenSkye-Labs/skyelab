@@ -2,11 +2,11 @@
 //! a 160 px column would cut every name to a letter or two. Stacked, the list spans the tab, scrolls in at most a
 //! third of its height and keeps the file last jumped to in view; its ticks and rows are the same either way.
 
-use super::{ChangesView, TreeRow};
+use super::{ChangesView, ROW_HEIGHT, SplitRow, TreeRow, changes_tree};
 use crate::ui::{self, A11yScrollArea as _, h_flex, v_flex};
 use gpui::{
-    AnyElement, Context, MouseButton, Pixels, ScrollStrategy, UniformListScrollHandle, list,
-    prelude::*, px,
+    AnyElement, Context, ListOffset, MouseButton, Pixels, ScrollStrategy, UniformListScrollHandle,
+    list, prelude::*, px,
 };
 
 /// Below this body width the list goes above the diff.
@@ -18,6 +18,51 @@ pub(super) struct Fit {
 }
 
 impl ChangesView {
+    /// The unified row at the top of the diff now, in either layout.
+    pub(super) fn top_row(&self) -> usize {
+        let ix = self.list.logical_scroll_top().item_ix;
+        match self.split.get(ix) {
+            Some(SplitRow::Full(r)) if self.prefs.split => *r,
+            Some(SplitRow::Pair(l, r)) if self.prefs.split => l.or(*r).unwrap_or(0),
+            _ if self.prefs.split => 0,
+            _ => ix,
+        }
+    }
+
+    /// Recomputes the split rows and resets the list for the current layout (clipped rows share one height;
+    /// wrapped or commented ones are measured).
+    pub(super) fn relayout(&mut self) {
+        let rows = self.changes.as_ref().map_or(&[][..], |c| &c.rows[..]);
+        self.split = if self.prefs.split {
+            changes_tree::split_rows(rows)
+        } else {
+            Vec::new()
+        };
+        let n = if self.prefs.split {
+            self.split.len()
+        } else {
+            rows.len()
+        };
+        if self.prefs.wrap || self.annotated {
+            self.list.reset(n);
+        } else {
+            self.list.reset_with_uniform_height(n, px(ROW_HEIGHT));
+        }
+    }
+
+    /// Scrolls the diff so row `row` (of the unified rows) is at the top, in either layout.
+    pub(super) fn scroll_to_row(&mut self, row: usize) {
+        let item_ix = if self.prefs.split {
+            self.split.iter().position(|s| s.shows(row)).unwrap_or(0)
+        } else {
+            row
+        };
+        self.list.scroll_to(ListOffset {
+            item_ix,
+            offset_in_item: px(0.),
+        });
+    }
+
     /// Scrolls the file list so the row of `path` (repo-relative) shows.
     pub(super) fn keep_file_in_view(&self, path: &std::path::Path) {
         let Some(changes) = &self.changes else {

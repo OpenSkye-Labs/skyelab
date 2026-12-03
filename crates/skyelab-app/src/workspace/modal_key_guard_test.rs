@@ -236,7 +236,7 @@ fn a_tab_menu_opened_from_the_sheet_keeps_its_keys(cx: &mut TestAppContext) {
     assert!(ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_overlay()), "precondition: the panel floats");
     let tabs = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| ws.right_tab_count(cx));
     let before = tabs(cx);
-    let at = cx.debug_bounds("dock-tab-1").expect("precondition: the Changes tab is drawn").center();
+    let at = cx.debug_bounds("dock-tab-0").expect("precondition: the Changes tab is drawn").center();
     cx.simulate_mouse_move(at, None, Modifiers::default());
     cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
     cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());

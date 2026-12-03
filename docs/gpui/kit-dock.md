@@ -49,3 +49,18 @@ Part of [kit.md](kit.md).
   (an open tab menu), and lets them go on at the strip's edge. Trackpads and horizontal wheels are the strip's own
   scroll (`restrict_scroll_to_axis`). There is no edge fade, as on main. A shown tab scrolls into view instantly
   (`scroll_to_item`). `dock_tabs_parity_test` checks ours against what main's bar (gpui-base's) drew, from frozen records.
+- A panel offers Maximize as a toolbar button by default (`PanelControl::Both`); it showed only on the one panel that
+  asked for it, so the button came and went as tabs changed (#260). A panel that can't zoom says so with `zoomable`.
+- A closable tab draws a close × after its title (`tab.rs`). It is always laid out (the tab's width counts it), and
+  only its opacity changes: shown on the active tab, and through `group_hover` on the hovered one. A hover style
+  that changed display or size never lays out ([elements.md](elements.md)'s rule on
+  `group_hover`). It is out of the Tab walk (`tab_stop(false)`): the strip is one roving stop, and the tab's menu and
+  the close key close it from the keyboard. Its click stops propagation, or the tab's own click would select it first.
+  A tab's width is its title's plus `chrome`, so `chrome` must count every pixel around the title, the tab's `gap`
+  included: a 4 px gap it missed cut "Changes" to "Cha…s" in a roomy strip. `dock_tab_close_test` reads the drawn
+  title back.
+  In a locked area (the app's dock always is) the × closes nothing itself: it emits `DockEvent::CloseRequested`, and
+  the workspace closes the tab the way its menu's Close tab does, so a busy shell or an unsaved Preview asks first. A
+  kit test whose rig never locks can't see a dead ×: `tab_close_locked_test` clicks it in the app.
+- The app opens right-panel tabs before the "+" tab (`Workspace::add_right_panel`), so "+" stays last; tests that
+  find a tab by `dock-tab-<ix>` count from the first tool, not from "+".

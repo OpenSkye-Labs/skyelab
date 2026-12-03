@@ -5,7 +5,7 @@ use super::{CONTEXT, ToggleBottomPanel, ToggleSidebar, Workspace};
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
-use crate::ui::dock::{DockEvent, DockPlacement, Panel, panel_handle};
+use crate::ui::dock::{DockEvent, DockPlacement, Panel, PanelId, panel_handle};
 use crate::ui::h_flex;
 use gpui::{
     App, AppContext as _, Context, Div, Entity, Global, IntoElement, KeyBinding, NoAction, Pixels,
@@ -287,8 +287,28 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let plus = crate::ui::dock::PanelId::from(self.surfaces.entity_id());
         self.dock.update(cx, |dock, cx| {
-            dock.add_panel_view(panel_handle(panel), DockPlacement::Right, None, window, cx);
+            let id = crate::ui::dock::PanelId::from(panel.entity_id());
+            // Before the "+" (Open a surface), which stays the last tab, as T3's and Zed's add button (#260).
+            let before = (dock.tabs(DockPlacement::Right))
+                .and_then(|g| g.panels.iter().position(|p| *p == plus))
+                .filter(|_| dock.panel(id).is_none());
+            match before {
+                Some(ix) => {
+                    dock.insert_panel_view(
+                        panel_handle(panel),
+                        DockPlacement::Right,
+                        ix,
+                        window,
+                        cx,
+                    );
+                    dock.select_panel(id, window, cx);
+                }
+                None => {
+                    dock.add_panel_view(panel_handle(panel), DockPlacement::Right, None, window, cx)
+                }
+            }
             if !dock.is_dock_open(DockPlacement::Right) {
                 dock.toggle_dock(DockPlacement::Right, window, cx);
             }
@@ -332,10 +352,24 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if matches!(e, DockEvent::LayoutChanged) {
-            self.sync_floating(window, cx);
-            self.sync_toggles(cx);
-            self.schedule_layout_save(window, cx);
+        match e {
+            DockEvent::LayoutChanged => {
+                self.sync_floating(window, cx);
+                self.sync_toggles(cx);
+                self.schedule_layout_save(window, cx);
+            }
+            // A tab's ×: closed the way its menu's Close tab does, so a busy shell or an unsaved Preview asks first.
+            DockEvent::CloseRequested(group, id) => {
+                let terminal = self
+                    .terminals
+                    .iter()
+                    .find(|t| PanelId::from(t.entity_id()) == *id)
+                    .cloned();
+                match terminal {
+                    Some(t) => self.close_terminal_tab(&t, window, cx),
+                    None => self.close_right_panels(vec![*id], group.clone(), window, cx),
+                }
+            }
         }
     }
 

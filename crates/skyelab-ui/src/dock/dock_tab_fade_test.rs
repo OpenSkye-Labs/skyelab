@@ -29,14 +29,16 @@ impl BasePanel for Tab {
     fn panel_name(&self) -> &'static str {
         self.name
     }
+    // `dock_tab_close_test`: a panel named "Doc …" stands for one the user may close.
     fn closable(&self, _: &App) -> bool {
-        false
+        self.name.starts_with("Doc")
     }
 }
 
 impl Panel for Tab {
+    // A label tests can read back as drawn (`dock_tab_close_test`'s whole title).
     fn title(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.name
+        crate::shown_text::label(format!("tab-title:{}", self.name), self.name)
     }
     fn title_bar(&self, _: &App) -> bool {
         self.name != "Center"

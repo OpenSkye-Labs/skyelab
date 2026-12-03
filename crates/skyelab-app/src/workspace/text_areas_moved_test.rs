@@ -72,6 +72,8 @@ fn grows_between(input: &Entity<TextInput>, (min, max): (usize, usize), cx: &mut
 #[gpui::test]
 fn the_commit_message_and_pr_body_take_lines(cx: &mut TestAppContext) {
     let f = fixture();
+    // A change to commit: a clean tree shows no message field (#260).
+    std::fs::write(f.project.join("new.txt"), "hi\n").expect("write");
     let (_thread, changes, cx) = thread_and_changes(&f, cx);
     let head = || skyelab_git::rev_parse(&f.project, "HEAD").expect("head");
     let before = head();

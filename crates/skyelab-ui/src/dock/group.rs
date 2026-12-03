@@ -142,6 +142,14 @@ impl TabGroupContext {
             .update(cx, |a, cx| a.close(self.placement, panel, window, cx));
     }
 
+    /// Its tab's close ×: closes the tab, or in a locked area asks the app to.
+    pub fn close_from_tab(&self, panel: PanelId, window: &mut Window, cx: &mut App) {
+        let group = self.clone();
+        _ = self
+            .area
+            .update(cx, |a, cx| a.close_from_tab(group, panel, window, cx));
+    }
+
     pub fn toggle_zoom(&self, window: &mut Window, cx: &mut App) {
         _ = self
             .area

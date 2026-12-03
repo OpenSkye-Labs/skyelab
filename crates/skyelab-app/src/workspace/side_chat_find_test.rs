@@ -35,7 +35,9 @@ fn find_in_a_side_chat(cx: &mut gpui::TestAppContext) {
     });
     // A click on its dock tab, the one already shown (the right dock draws last, so its tabs own these selectors):
     // the tab takes the press, and the keys must still reach the chat.
-    let tab = cx.debug_bounds("dock-tab-1").expect("the side chat's tab");
+    let tab = cx
+        .debug_bounds("dock-tab-0")
+        .expect("the side chat's tab, before the \"+\"");
     cx.simulate_click(tab.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     cx.simulate_keystrokes(&format!("{M}-f"));

@@ -10,6 +10,8 @@ use std::{collections::HashMap, rc::Rc, sync::Arc};
 pub enum DockEvent {
     /// The panels, a shown tab, a dock's size or whether it is open changed.
     LayoutChanged,
+    /// A tab's close × in a locked area: the app closes the tab its own way (asking first where it must).
+    CloseRequested(super::TabGroupContext, PanelId),
 }
 
 /// The panels of one group, in tab order.
@@ -303,6 +305,21 @@ impl DockArea {
     /// Whether the group at `at` may close tabs: not while locked or zoomed, and never its last one.
     pub(super) fn may_close(&self, at: DockPlacement) -> bool {
         !self.locked && self.zoomed != Some(at) && self.group(at).panels.len() > 1
+    }
+
+    /// A tab's close ×: an unlocked area closes the tab, a locked one asks the app to ([`DockEvent::CloseRequested`]).
+    pub(super) fn close_from_tab(
+        &mut self,
+        group: super::TabGroupContext,
+        id: PanelId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.locked {
+            cx.emit(DockEvent::CloseRequested(group, id));
+        } else {
+            self.close(group.placement(), id, window, cx);
+        }
     }
 
     pub(super) fn close(

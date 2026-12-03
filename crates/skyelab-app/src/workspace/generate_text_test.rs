@@ -172,6 +172,8 @@ fn turned_off_hides_the_sparkles_and_refuses(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_sparkles_name_the_account_that_writes(cx: &mut TestAppContext) {
     let f = fixture();
+    // A change to commit: a clean tree draws no message field, so no sparkle (#260).
+    std::fs::write(f.project.join("new.txt"), "hi\n").expect("write");
     let (thread, _changes, cx) = thread_and_changes(&f, cx);
     let name = thread.read_with(cx, |t, _| t.account_badge().name());
     cx.update(|window, _| window.refresh());

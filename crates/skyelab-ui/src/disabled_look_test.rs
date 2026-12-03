@@ -16,13 +16,14 @@ const DIMMER: f32 = 0.8;
 /// ...or the fill itself changes this much against the enabled fill (a filled button greys out).
 const FILL_CHANGE: f32 = 1.5;
 
-const VARIANTS: [Variant; 6] = [
+const VARIANTS: [Variant; 7] = [
     Variant::Primary,
     Variant::Secondary,
     Variant::Ghost,
     Variant::Outline,
     Variant::Danger,
     Variant::Warning,
+    Variant::DangerOutline,
 ];
 
 /// The fill as drawn on `surface`, and the label's and icon's contrast on it.
