@@ -82,21 +82,35 @@ impl Workspace {
         // Kept as the first link of the save chain, so a save made right after startup can't be overwritten by it.
         let load = settings_path.clone().map(|path| {
             let load = cx.background_spawn(async move { AppSettings::load(&path) });
-            let weak = picker.downgrade();
             cx.spawn_in(window, async move |this, cx| {
                 // A broken file shows no machines (the save path then reports it, and leaves the file alone).
                 if let Ok(mut settings) = load.await {
-                    let _ = weak; // the picker learns the machines from `sync_linked`
-                    // An older file's machines switched to become saved ones; the file follows on the next save.
+                    // An older file's machines switched to become saved ones; names that can't be dialled (an older
+                    // file's tailnet IPs) are dropped, so none sits in the file where Settings can't list it.
                     let absorbed = settings.absorb_recent_environments();
                     let mut saved = settings.linked_environments;
+                    let before = saved.len();
                     saved.retain(|h| is_magicdns_name(h));
+                    let tidy = absorbed || saved.len() != before;
                     let off = settings.disabled_environments;
                     let _ = this.update_in(cx, |this, window, cx| {
-                        this.env.off = off;
+                        // A machine added before this read landed stays (its save is queued after this one).
+                        for h in std::mem::take(&mut this.env.linked_hosts) {
+                            if !saved.iter().any(|s| s.eq_ignore_ascii_case(&h)) {
+                                saved.push(h);
+                            }
+                        }
+                        this.env.off.extend(off);
                         this.sync_linked(saved, window, cx);
-                        if absorbed {
-                            this.save_env_settings(|s| _ = s.absorb_recent_environments(), cx);
+                        if tidy {
+                            this.save_env_settings(
+                                |s| {
+                                    s.absorb_recent_environments();
+                                    s.linked_environments.retain(|h| is_magicdns_name(h));
+                                    s.disabled_environments.retain(|h| is_magicdns_name(h));
+                                },
+                                cx,
+                            );
                         }
                     });
                 }
@@ -309,14 +323,23 @@ impl Workspace {
         if !self.is_on(&a.host) {
             return;
         }
-        let saved = self.env.linked_hosts.clone();
-        let others: Vec<String> = saved
+        let at = self
+            .env
+            .linked
             .iter()
-            .filter(|h| !h.eq_ignore_ascii_case(&a.host))
-            .cloned()
-            .collect();
-        self.sync_linked(others, window, cx);
-        self.sync_linked(saved, window, cx);
+            .position(|l| l.env.read(cx).host.eq_ignore_ascii_case(&a.host));
+        if let Some(at) = at {
+            let env = self.env.linked[at].env.clone();
+            if env.read(cx).state == crate::environment::ConnState::Connected {
+                return; // nothing to retry
+            }
+            // shortcut: its open pages hold the old connection and close; a page that swaps its client in place
+            // (the ThreadView rework) could keep them. The cached rows stay.
+            self.env.linked.remove(at);
+            env.update(cx, |env, _| env.drop_forwards());
+            self.close_tabs_of(&env, window, cx);
+        }
+        self.sync_linked(self.env.linked_hosts.clone(), window, cx);
     }
 
     /// Forget: the machine leaves the saved list, its connection and tabs close, and its cached rows go.
@@ -404,18 +427,20 @@ impl Workspace {
             return None;
         }
         let theme = cx.theme();
-        let states: Vec<(String, crate::environment::ConnState)> = self
+        // Every saved machine that is on, also one whose connection couldn't start.
+        let states: Vec<(String, Option<crate::environment::ConnState>)> = self
             .env
-            .linked
+            .linked_hosts
             .iter()
-            .map(|l| {
-                let e = l.env.read(cx);
-                (e.host.clone(), e.state.clone())
+            .filter(|h| self.is_on(h))
+            .map(|h| {
+                let env = self.linked_envs_of(h, cx).pop();
+                (h.clone(), env.map(|e| e.read(cx).state.clone()))
             })
             .collect();
         let up = states
             .iter()
-            .filter(|(_, s)| *s == crate::environment::ConnState::Connected)
+            .filter(|(_, s)| *s == Some(crate::environment::ConnState::Connected))
             .count();
         let on = states.len();
         let text = match (on, up) {
@@ -426,7 +451,10 @@ impl Workspace {
         };
         let mut detail: Vec<String> = states
             .iter()
-            .map(|(h, s)| format!("{h}: {}", s.label()))
+            .map(|(h, s)| match s {
+                Some(s) => format!("{h}: {}", s.label()),
+                None => format!("{h}: not connected"),
+            })
             .collect();
         detail.extend(self.env.off.iter().map(|h| format!("{h}: off")));
         let dot = match (on, up) {

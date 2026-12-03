@@ -188,6 +188,8 @@ impl Workspace {
             .into_iter()
             .partition(|l| wanted(&l.env.read(cx).host));
         self.env.linked = keep;
+        // A project filter on a machine turned off or forgotten would hide every row with nothing left to uncheck.
+        self.env.remote_scope.retain(|(h, _)| wanted(h));
         for l in gone {
             // Off or forgotten: its rows aren't kept for the next launch either.
             crate::environment::forget_cache(&l.env.read(cx).host, cx);
@@ -258,7 +260,7 @@ impl Workspace {
     }
 
     /// Closes the thread views of `env`; the page falls back to Welcome if it showed one.
-    fn close_tabs_of(
+    pub(super) fn close_tabs_of(
         &mut self,
         env: &Entity<RemoteEnv>,
         window: &mut Window,

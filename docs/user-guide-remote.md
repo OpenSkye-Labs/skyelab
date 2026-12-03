@@ -59,8 +59,8 @@ switch to a machine, and nothing about a project tells you where it lives except
 
 **Settings → Machines** (under Connections) manages them: whether this machine is shared (its **Sharing &
 access…** button goes to the switch and who may connect), and under **Your machines** every machine you added, with
-its state, an on/off switch, **Retry** (while it is on and not connected: a fresh connection, its wait starting over),
-**Trust it** (when the name now answers from another machine, below) and **Forget** (removes it; adding it again still
+its state, an on/off switch, **Retry** (while it is on and not connected: a fresh connection, its wait starting over; that machine's open thread pages close),
+**Trust it** (when the name now answers from another machine, below) and **Forget** (removes it and turns off delegating to it; adding it again still
 checks it is the same machine). Your online tailnet devices not added yet are listed there too, with **Add**. **Add by
 MagicDNS name**: type a name such as `desktop.example.ts.net` and click **Connect**. Only full MagicDNS names work,
 not IP addresses or short names. The other machine must have sharing turned on. The first time, it must also allow

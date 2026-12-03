@@ -68,5 +68,7 @@ impl AppSettings {
         ] {
             list.retain(|h| !h.eq_ignore_ascii_case(host));
         }
+        // Adding it again later must not quietly let agents delegate there again.
+        self.set_delegation_target(host, false);
     }
 }

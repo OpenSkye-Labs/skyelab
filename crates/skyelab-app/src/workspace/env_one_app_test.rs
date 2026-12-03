@@ -281,20 +281,29 @@ fn off_disconnects_and_on_reconnects(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn retry_redials(cx: &mut TestAppContext) {
-    let remote = remote_side(FakeTailnet::default());
+    let mut remote = remote_side(FakeTailnet::default());
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     connect(&ws, &remote, cx);
+    let retry = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        ws.update_in(cx, |_, window, cx| {
+            window.dispatch_action(
+                Box::new(RetryEnvironment {
+                    host: NODE_NAME.into(),
+                }),
+                cx,
+            )
+        })
+    };
     let first = remote_env(&ws, cx).expect("a connection");
-    ws.update_in(cx, |_, window, cx| {
-        window.dispatch_action(
-            Box::new(RetryEnvironment {
-                host: NODE_NAME.into(),
-            }),
-            cx,
-        )
-    });
+    retry(&ws, cx);
+    assert_eq!(remote_env(&ws, cx), Some(first.clone()), "connected: nothing to retry");
+
+    remote.stop();
+    wait_until(cx, "reconnecting", |cx| state(&ws, cx).starts_with("Reconnecting"));
+    retry(&ws, cx);
     let second = remote_env(&ws, cx).expect("a connection");
     assert_ne!(first, second, "a fresh connection");
+    remote.serve();
     wait_until(cx, "connected again", |cx| state(&ws, cx) == "Connected");
 }
 
@@ -348,4 +357,41 @@ fn status_bar_machines_item(cx: &mut TestAppContext) {
     let (text, detail, _) = ws.read_with(cx, |ws, cx| ws.machines_status(cx)).expect("an item");
     assert_eq!(text, "1 machine");
     assert_eq!(detail, format!("{NODE_NAME}: Connected"));
+}
+
+#[gpui::test]
+fn turning_off_a_scoped_machine_drops_its_scope(cx: &mut TestAppContext) {
+    let (remote, ws, _local, cx) = local_and_remote(cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.toggle_remote_scope(
+            &ToggleRemoteScope {
+                host: NODE_NAME.into(),
+                id: remote.project_id,
+            },
+            window,
+            cx,
+        );
+        let off = ToggleLinkedEnvironment {
+            host: NODE_NAME.into(),
+        };
+        ws.toggle_linked(&off, window, cx);
+    });
+    cx.run_until_parked();
+    let scoped = ws.read_with(cx, |ws, _| ws.scoped());
+    let now = rows(&ws, cx);
+    assert!(!scoped && now.contains(&LOCAL_ROW.to_owned()), "scoped={scoped} rows={now:?}");
+}
+
+#[gpui::test]
+fn a_machine_that_cant_start_still_counts_as_on(cx: &mut TestAppContext) {
+    let remote = remote_side(FakeTailnet::default());
+    let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
+    // Saved and on, but its connection never started (as when `dial` fails).
+    ws.update(cx, |ws, cx| {
+        ws.env.linked_hosts = vec![NODE_NAME.into()];
+        cx.notify();
+    });
+    let (text, detail, _) = ws.read_with(cx, |ws, cx| ws.machines_status(cx)).expect("an item");
+    assert_eq!(text, "0 of 1 machines");
+    assert_eq!(detail, format!("{NODE_NAME}: not connected"));
 }

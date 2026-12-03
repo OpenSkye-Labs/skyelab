@@ -69,3 +69,16 @@ fn forget_drops_a_saved_machine() {
         "trust unchanged"
     );
 }
+
+#[test]
+fn forget_also_stops_delegating_there() {
+    let mut s = AppSettings::default();
+    s.save_environment("a.ts.net");
+    s.set_delegation_target("a.ts.net", true);
+    s.forget_environment("A.ts.net");
+    s.save_environment("a.ts.net");
+    assert!(
+        s.delegation.targets.is_empty(),
+        "adding it again doesn't bring delegation back"
+    );
+}

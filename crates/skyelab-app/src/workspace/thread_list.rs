@@ -56,7 +56,7 @@ impl Workspace {
             .thread_search
             .as_ref()
             .and_then(|(_, hits)| hits.as_ref());
-        let one_project = self.scope.len() == 1;
+        let one_project = self.scope.len() == 1 && self.env.remote_scope.is_empty();
         let same_project = self.lists_one_project();
         let mut marks = std::collections::HashMap::new();
         let mut item = |t: &Thread| {
