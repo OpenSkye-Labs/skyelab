@@ -101,10 +101,61 @@ workflow() {
   grep -q 'umask 077' "$w" && grep -qF '> "$RUNNER_TEMP/notary-api-key.p8"' "$w" || fail "the API key file must be mode 600 under RUNNER_TEMP"
   grep -q "notary == 'appleid' && secrets.APPLE_PASSWORD" "$w" || fail "APPLE_PASSWORD must be gated on the Apple ID route"
   grep -A3 'if: always()' "$w" | grep -q 'rm -f' || fail "no always() step removes the API key file"
+  notarize_dmg "$w"
   grep -q 'stamp-version.sh stamp "$VERSION"' "$w" && grep -q 'stamp-version.sh deb "$VERSION"' "$w" \
     || fail "package.yml must stamp the version through scripts/stamp-version.sh (Cargo, Info.plist, .deb)"
   grep -q '^## Release' CLAUDE.md || fail "no Release section"
   echo "workflow ok"
+}
+
+# cargo-packager notarizes only the .app: package.yml notarizes, staples and validates the dmg itself (#7).
+notarize_dmg() {
+  local w=$1 name='- name: Notarize the dmg'
+  local at pkg rm; at=$(grep -nF -- "$name" "$w" | cut -d: -f1 || true)
+  pkg=$(grep -n 'cargo packager --release' "$w" | cut -d: -f1)
+  rm=$(grep -n -- '- name: Remove App Store Connect API key' "$w" | cut -d: -f1)
+  [ -n "$at" ] || fail "no '$name' step"
+  [ "$pkg" -lt "$at" ] && [ "$at" -lt "$rm" ] || fail "the dmg must be notarized after Package and before the API key is removed"
+  grep -A1 -F -- "$name" "$w" | grep -qF "if: runner.os == 'macOS' && steps.signing.outputs.macos == 'true'" \
+    || fail "the dmg step must be gated like the macOS signing step"
+  local step; step=$(awk -v n="$name" 'index($0, n) {s=1; next} s && /^      - / {exit} s {print}' "$w")
+  grep -q "notary == 'appleid' && secrets.APPLE_PASSWORD" <<<"$step" || fail "the dmg step must gate APPLE_PASSWORD on the Apple ID route"
+  grep -q "notary == 'api' && secrets.APPLE_API_KEY " <<<"$step" || fail "the dmg step must gate APPLE_API_KEY on the API route"
+  local body; body=$(awk -v n="$name" 'index($0, n) {s=1} s && /run: \|/ {r=1; next} r && /^      [-#]/ {exit} r {print substr($0, 11)}' "$w")
+  local t; t=$(mktemp -d)
+  mkdir -p "$t/bin" "$t/target/release"
+  : > "$t/target/release/SkyeLab_0.1.8_aarch64.dmg"
+  # Fake xcrun: logs each call; notarytool submit answers $FAKE_STATUS as notarytool's JSON.
+  cat > "$t/bin/xcrun" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE_LOG"
+case "$1 $2" in
+  "notarytool submit") printf '{"id":"sub-123","status":"%s","message":"done"}\n' "$FAKE_STATUS" ;;
+  "notarytool log") echo "fake log for $3" ;;
+esac
+FAKE
+  chmod +x "$t/bin/xcrun"
+  run_notarize() {
+    local status=$1; shift
+    : > "$t/log"
+    (cd "$t" && env -i PATH="$t/bin:$(dirname "$(command -v jq)"):/usr/bin:/bin" RUNNER_TEMP="$t" FAKE_LOG="$t/log" FAKE_STATUS="$status" "$@" \
+      bash -eo pipefail -c "$body") >"$t/out" 2>&1
+  }
+  local dmg=target/release/SkyeLab_0.1.8_aarch64.dmg
+  run_notarize Accepted NOTARY=api APPLE_API_KEY=KID APPLE_API_ISSUER=ISS || fail "api route failed: $(cat "$t/out")"
+  grep -qxF "notarytool submit $dmg --key $t/notary-api-key.p8 --key-id KID --issuer ISS --wait --timeout 1h --output-format json" "$t/log" \
+    || fail "api route submit: $(cat "$t/log")"
+  grep -qxF "stapler staple $dmg" "$t/log" && grep -qxF "stapler validate $dmg" "$t/log" || fail "api route didn't staple and validate"
+  run_notarize Accepted NOTARY=appleid APPLE_ID=me APPLE_PASSWORD=pw APPLE_TEAM_ID=TEAM || fail "appleid route failed: $(cat "$t/out")"
+  grep -qxF "notarytool submit $dmg --apple-id me --password pw --team-id TEAM --wait --timeout 1h --output-format json" "$t/log" \
+    || fail "appleid route submit: $(cat "$t/log")"
+  grep -qxF "stapler validate $dmg" "$t/log" || fail "appleid route didn't validate"
+  ! grep -q pw "$t/out" || fail "the dmg step printed the password"
+  ! run_notarize Invalid NOTARY=api APPLE_API_KEY=KID APPLE_API_ISSUER=ISS || fail "a rejected dmg must fail the job"
+  grep -q '^notarytool log sub-123 --key ' "$t/log" || fail "a rejected dmg must print its notarytool log: $(cat "$t/log")"
+  grep -q 'fake log for sub-123' "$t/out" || fail "the notarytool log isn't printed"
+  ! grep -q '^stapler' "$t/log" || fail "a rejected dmg must not be stapled"
+  rm -rf "$t"
 }
 
 versions() {
