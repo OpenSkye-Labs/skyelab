@@ -5,8 +5,8 @@
 //! one more frame when the fades drawn are stale.
 
 use gpui::{
-    AnyElement, Div, Hsla, IntoElement as _, Pixels, ScrollHandle, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, Div, Hsla, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels,
+    ScrollHandle, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// The widest a fade draws over hidden content (T3's 1.5 rem).
@@ -155,4 +155,50 @@ pub fn cut_fade(text: gpui::SharedString, color: Hsla) -> AnyElement {
     .left_0()
     .size_full()
     .into_any_element()
+}
+
+/// The fade over a vertical list's bottom [`EDGE_FADE`] while rows sit below it, so the row its edge cuts fades out
+/// instead of stopping mid-line (#253, the sidebar; T3's `scrollFade`), in `color`: what is under the list. Place it
+/// in a `relative` box around the list. Visual only, like [`edge_fades`], with the same paint-time check: a scroll
+/// redraws the current view when the fade drawn is stale.
+pub fn list_bottom_fade(list: &gpui::ListState, color: Hsla, window: &Window) -> AnyElement {
+    // Not `is_scrolled_to_end`: it knows nothing while rows below are unmeasured, as a long list's always are.
+    let more = |list: &gpui::ListState| {
+        let last = list.item_count().checked_sub(1);
+        // Before its first layout the list knows no rows below: guessing "more" there redraws every new view once.
+        let laid_out = list.viewport_bounds().size.height > px(0.);
+        laid_out
+            && last.is_some_and(|ix| {
+                list.bounds_for_item(ix)
+                    .is_none_or(|b| b.bottom() > list.viewport_bounds().bottom() + px(0.5))
+            })
+    };
+    let shown = more(list);
+    let (list, view) = (list.clone(), window.current_view());
+    let check = gpui::canvas(
+        |_, _, _| {},
+        move |_, _, window, _| {
+            if more(&list) != shown {
+                window.on_next_frame(move |_, cx| cx.notify(view));
+            }
+        },
+    )
+    .absolute()
+    .size_0();
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .h(EDGE_FADE)
+        .when(shown, |d| {
+            d.debug_selector(|| "list-bottom-fade".into())
+                .bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(color.opacity(0.), 0.),
+                    gpui::linear_color_stop(color, 1.),
+                ))
+        })
+        .child(check)
+        .into_any_element()
 }

@@ -207,7 +207,7 @@ fn search_keeps_its_own_row_shortcut_and_palette_entry(cx: &mut gpui::TestAppCon
     assert_eq!(crate::palette::humanize("skyelab::OpenFileTree"), "Files");
     assert_eq!(
         crate::palette::humanize("skyelab::SearchFiles"),
-        "Search in Files"
+        "Search in files"
     );
     assert!(crate::palette::listed("skyelab::OpenFileTree"));
 }

@@ -82,6 +82,8 @@ mod motion_test;
 #[cfg(test)]
 mod popover_follow_test;
 #[cfg(test)]
+mod one_open_menu_test;
+#[cfg(test)]
 mod popover_test;
 #[cfg(test)]
 mod pressable_parity_test;

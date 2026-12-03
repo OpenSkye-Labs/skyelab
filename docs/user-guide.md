@@ -64,7 +64,7 @@ it opens Add project. Neither ever opens the system folder picker.
 **Add project** opens a palette page with path completion, recent folders, New project and Clone from URL: see
 [user-guide-projects.md](user-guide-projects.md). **Saved views** keep the ticked projects and the search text under a name: **Save current
 view…** asks for one (a name you already used replaces that view), picking a view brings both back, and **Delete
-view** removes one. The view the list shows now is checked. Views are kept in `settings.toml` (`[[sidebar_views]]`),
+view** removes one. An empty menu says what a view keeps. The view the list shows now is checked. Views are kept in `settings.toml` (`[[sidebar_views]]`),
 projects by folder, so a project you remove is skipped. The **Working** header shows how many threads work now; click it to fold them away.
 
 **Settle and snooze** move a thread off the list until you need it again (a check and an alarm clock on the hovered

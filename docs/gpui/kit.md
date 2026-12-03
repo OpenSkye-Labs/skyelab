@@ -106,6 +106,13 @@ stage 8k removed them; `scripts/check-kit-crates.sh` (CI and the local gate) kee
   priority 100 (`menu::POPUP_PRIORITY`, above dialogs), anchored to the trigger with an 8 px window margin; a click
   toggles it, a press outside or Escape closes it. `ui::HoverCard` opens after its open delay on hover and stays
   while the pointer is on the trigger or the card.
+- One open at a time (`ui/one_open.rs`, #253): `Popover::set_open(true)` and `PopupMenu::build` claim the window's
+  popup record, which closes every open menu or popover that doesn't contain the new one's opener (its trigger, else
+  the pointer), so a field's menu inside a picker keeps the picker. Don't rely on `on_mouse_down_out` for this: an
+  accessibility press (VoiceOver, AXPress) dispatches the trigger's `Toggle` with no mouse-down at all, which is how
+  Saved views and Projects stacked. Submenus and a dropdown's own menu use `build_unclaimed`.
+- `menu_danger(label, action)` (or `PopupMenuItem::danger()`) draws a row in the danger color; put it last, behind a
+  separator, as T3 does with Delete.
 - GPUI has no `aria_disabled`: wrap the element last with `a11y_disabled(el, disabled)` (`ui/a11y_disabled.rs`).
 
 ## Dock (`ui/dock/`)
