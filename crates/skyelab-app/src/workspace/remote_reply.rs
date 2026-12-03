@@ -41,9 +41,9 @@ pub(super) fn decision_of(a: skyelab_protocol::PermissionAnswer) -> skyelab_agen
     }
 }
 
-pub(super) fn not_open(thread_id: i64) -> RpcError {
+pub(super) fn no_agent_running(thread_id: i64) -> RpcError {
     RpcError::new(
         ErrorCode::NotFound,
-        format!("thread {thread_id} isn't running here (it ended, or it was closed)"),
+        format!("thread {thread_id} has no agent running here"),
     )
 }
