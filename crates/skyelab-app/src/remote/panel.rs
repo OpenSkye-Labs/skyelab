@@ -17,6 +17,8 @@ pub struct RemotePanel {
     focus: FocusHandle,
     /// The on/off switch's: opening Sharing puts the keys there (#235).
     pub(crate) switch: FocusHandle,
+    /// Its page's scroller, for the fades at its edges (#254).
+    scroll: gpui::ScrollHandle,
     _observe: Subscription,
 }
 
@@ -27,6 +29,7 @@ impl RemotePanel {
             remote,
             focus: cx.focus_handle(),
             switch: cx.focus_handle(),
+            scroll: gpui::ScrollHandle::new(),
         }
     }
 }
@@ -38,7 +41,7 @@ impl Focusable for RemotePanel {
 }
 
 impl Render for RemotePanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("RemotePanel");
         let theme = cx.theme();
         let remote = self.remote.read(cx);
@@ -220,8 +223,10 @@ impl Render for RemotePanel {
                 .child(ui::subsection_title(title, theme))
                 .child(ui::group(theme).children(rows))
         };
+        ui::edge_fade::with_vertical_fades(
         div()
             .id("remote")
+            .track_scroll(&self.scroll)
             .key_context("Remote")
             .track_focus(&self.focus)
             .size_full()
@@ -306,7 +311,12 @@ impl Render for RemotePanel {
                     )
                     .children(super::delegation_panel::sections(remote, theme))
                     .child(section("Connected devices", peers)),
-            )
+            ),
+            &self.scroll,
+            theme.background,
+            "settings-body",
+            window,
+        )
     }
 }
 

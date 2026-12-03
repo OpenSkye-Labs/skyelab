@@ -283,29 +283,21 @@ impl Settings {
                     .flatten(),
             )
             .child(body);
-        // A page longer than the window (Accounts' Add account card at 720 pt) says so at its foot (#254).
-        let (top, bottom, check) = crate::ui::edge_fade::vertical_fades(
+        // A page cut by the window's edge fades there, so content past the fold shows it's there (#254).
+        crate::ui::edge_fade::with_vertical_fades(
+            div()
+                .id("settings-body")
+                .size_full()
+                .overflow_y_scroll()
+                .a11y_scroll_area()
+                .track_scroll(self.body_scroll.handle())
+                .child(self.body_scroll.wrap(content)),
             self.body_scroll.handle(),
             cx.theme().background,
+            "settings-body",
             window,
-        );
-        div()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .child(
-                div()
-                    .id("settings-body")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .a11y_scroll_area()
-                    .track_scroll(self.body_scroll.handle())
-                    .child(self.body_scroll.wrap(content)),
-            )
-            .children(top.map(|d| d.debug_selector(|| "settings-body-fade-top".into())))
-            .children(bottom.map(|d| d.debug_selector(|| "settings-body-fade-bottom".into())))
-            .child(check)
-            .into_any_element()
+        )
+        .into_any_element()
     }
 
     fn centered_empty(&self, title: &'static str, hint: &'static str) -> gpui::AnyElement {

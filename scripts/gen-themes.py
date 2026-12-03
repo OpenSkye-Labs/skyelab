@@ -119,7 +119,8 @@ def variant(name, dark, p):
         while ratio(pick, side) < 1.2 or ratio(pick, card) < 1.2:
             t += 0.01
             pick = mix(side, fg, t)
-    # The canvases plus the tinted fills muted text sits on (secondary, accent and muted backgrounds, the selected row).
+    # The canvases plus the tinted fills muted text sits on (secondary, accent and muted backgrounds); the selected row
+    # is fitted next, at 4.6 for headroom.
     for s in (bg, side, card, mix(bg, fg, 0.06), mix(bg, fg, 0.03)):
         muted = fit(muted, s, 4.5, dark, f"{w} muted")
     muted = fit(muted, pick, 4.6, dark, f"{w} muted on the selected row")

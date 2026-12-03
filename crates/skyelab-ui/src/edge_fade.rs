@@ -100,6 +100,26 @@ pub fn vertical_fades(
     (fade(top, true), fade(bottom, false), check)
 }
 
+/// `scroller` (a column that tracks `scroll`) in a box that fills the rest of its column, with [`vertical_fades`] in
+/// `color` at its edges. Tests find the fades as `{name}-fade-top` and `{name}-fade-bottom`.
+pub fn with_vertical_fades(
+    scroller: impl gpui::IntoElement,
+    scroll: &ScrollHandle,
+    color: Hsla,
+    name: &'static str,
+    window: &Window,
+) -> Div {
+    let (top, bottom, check) = vertical_fades(scroll, color, window);
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(scroller)
+        .children(top.map(|d| d.debug_selector(move || format!("{name}-fade-top"))))
+        .children(bottom.map(|d| d.debug_selector(move || format!("{name}-fade-bottom"))))
+        .child(check)
+}
+
 /// A paint-time check that redraws the current view when `measure` no longer gives the `drawn` fades.
 fn stale_check(
     scroll: &ScrollHandle,

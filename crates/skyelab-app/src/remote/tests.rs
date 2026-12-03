@@ -409,6 +409,7 @@ mod settings_rows_fit;
 mod sharing_a11y;
 mod sharing_open_focus;
 mod sharing_open_unchanged;
+mod sharing_scroll_cue;
 mod sharing_state;
 mod sharing_waiting_names;
 mod shelve;

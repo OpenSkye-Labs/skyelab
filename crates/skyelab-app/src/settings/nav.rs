@@ -263,9 +263,6 @@ impl Settings {
                 .into_any_element()
         };
         let theme = cx.theme();
-        // At 900 × 720 the sections run past the nav's foot (#254): a fade says so.
-        let (top, bottom, check) =
-            crate::ui::edge_fade::vertical_fades(&self.nav_scroll, theme.sidebar, window);
         v_flex()
             .id("settings-nav-panel")
             .role(gpui::accesskit::Role::Navigation)
@@ -304,29 +301,23 @@ impl Settings {
                         )),
                 ),
             )
-            .child(
+            // At 900 × 720 the sections run past the nav's foot (#254): a fade says so.
+            .child(crate::ui::edge_fade::with_vertical_fades(
                 div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .id("settings-nav")
-                            .debug_selector(|| "settings-nav".into())
-                            .size_full()
-                            .overflow_y_scroll()
-                            .a11y_scroll_area()
-                            .track_scroll(&self.nav_scroll)
-                            .px_2()
-                            .pb_3()
-                            .child(list),
-                    )
-                    .children(top.map(|d| d.debug_selector(|| "settings-nav-fade-top".into())))
-                    .children(
-                        bottom.map(|d| d.debug_selector(|| "settings-nav-fade-bottom".into())),
-                    )
-                    .child(check),
-            )
+                    .id("settings-nav")
+                    .debug_selector(|| "settings-nav".into())
+                    .size_full()
+                    .overflow_y_scroll()
+                    .a11y_scroll_area()
+                    .track_scroll(&self.nav_scroll)
+                    .px_2()
+                    .pb_3()
+                    .child(list),
+                &self.nav_scroll,
+                theme.sidebar,
+                "settings-nav",
+                window,
+            ))
             .into_any_element()
     }
 }

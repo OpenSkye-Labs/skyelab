@@ -20,6 +20,8 @@ pub struct MachinesPage {
     delegation: Vec<(String, bool)>,
     /// Linked machines waiting to approve this device, with this device's code (`machines_waiting.rs`).
     pub(super) waiting: Vec<(String, String)>,
+    /// Its page's scroller, for the fades at its edges (#254).
+    scroll: gpui::ScrollHandle,
     _observe: Vec<Subscription>,
 }
 
@@ -37,6 +39,7 @@ impl MachinesPage {
             remote,
             delegation: Vec::new(),
             waiting: Vec::new(),
+            scroll: gpui::ScrollHandle::new(),
             _observe: observe,
         }
     }
@@ -57,7 +60,7 @@ impl MachinesPage {
 }
 
 impl Render for MachinesPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("MachinesPage");
         let picker = self.picker.read(cx);
         let machines = picker.machines(cx);
@@ -239,8 +242,10 @@ impl Render for MachinesPage {
                     })),
             );
         let section = |title: &'static str| ui::subsection_title(title, theme);
+        ui::edge_fade::with_vertical_fades(
         div()
             .id("machines")
+            .track_scroll(&self.scroll)
             .size_full()
             .overflow_y_scroll()
             .a11y_scroll_area()
@@ -298,6 +303,11 @@ impl Render for MachinesPage {
                             .child(section("Add by MagicDNS name"))
                             .child(ui::group(theme).child(add)),
                     ),
-            )
+            ),
+            &self.scroll,
+            theme.background,
+            "settings-body",
+            window,
+        )
     }
 }

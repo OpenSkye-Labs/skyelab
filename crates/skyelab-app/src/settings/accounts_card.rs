@@ -99,7 +99,7 @@ impl Settings {
                                 .accessibility_label(format!("{log_in_label}: {}", a.label))
                                 .tooltip(format!("Opens a terminal running {login_cmd}"))
                                 .small()
-                                .variant(login_variant(signed_out, signed_in))
+                                .variant(login_variant(signed_out))
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.log_in(&login_id, cx)),
                                 ),
@@ -167,7 +167,7 @@ impl Settings {
 
 /// Log in's look: primary while signed out (the row's next step), else outline. A ghost Log in again read as plain
 /// text beside a filled Log in on the next row (#254).
-pub(super) fn login_variant(signed_out: bool, _signed_in: bool) -> crate::ui::Variant {
+pub(super) fn login_variant(signed_out: bool) -> crate::ui::Variant {
     if signed_out {
         crate::ui::Variant::Primary
     } else {
