@@ -36,6 +36,12 @@ impl Machines {
             .filter_map(|(host, by)| Some((host.as_str(), by.values().next()?)))
     }
 
+    fn has(&self, host: &str, writer: EntityId) -> bool {
+        self.by_host
+            .get(host)
+            .is_some_and(|by| by.contains_key(&writer))
+    }
+
     /// Sets (or with `None` drops) what the connection `writer` says `host` has.
     pub fn put(
         &mut self,
@@ -68,7 +74,14 @@ impl RemoteEnv {
         let pending = self.client.subscribe_resources();
         self._resources = Some(cx.spawn(async move |this, cx| {
             if let Ok(resources) = pending.recv_async().await {
-                let _ = this.update(cx, |this, cx| this.got_resources(Some(resources), cx));
+                let _ = this.update(cx, |this, cx| {
+                    // A push can land before the reply (another queue): the reply is then older, keep the push.
+                    let (host, me) = (this.host.clone(), cx.entity_id());
+                    let pushed = Machines::shared(cx).read(cx).has(&host, me);
+                    if !pushed {
+                        this.got_resources(Some(resources), cx);
+                    }
+                });
             }
         }));
     }

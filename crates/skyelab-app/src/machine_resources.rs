@@ -154,12 +154,13 @@ pub fn install(
             if first || resources.is_watched() {
                 first = false;
                 let (store, file) = (store.clone(), accounts_file.clone());
-                let (accounts, usage) = cx
+                let read = cx
                     .background_spawn(async move {
-                        let config = crate::workspace::accounts_file::accounts_now(
-                            file.as_deref(),
-                            &Default::default(),
-                        );
+                        // A file mid-save that doesn't parse keeps the last good set, never an empty one.
+                        let config = match file.as_deref() {
+                            Some(f) => skyelab_core::AccountsConfig::load(f).ok()?,
+                            None => Default::default(),
+                        };
                         let usage = crate::workspace::lock(&store)
                             .map(|s| {
                                 config
@@ -175,9 +176,13 @@ pub fn install(
                                     .collect::<Vec<_>>()
                             })
                             .unwrap_or_default();
-                        (config.accounts, usage)
+                        Some((config.accounts, usage))
                     })
                     .await;
+                let Some((accounts, usage)) = read else {
+                    cx.background_executor().timer(EVERY).await;
+                    continue;
+                };
                 let built = cx.update(|cx| {
                     let login = login.read(cx);
                     let codex = cx

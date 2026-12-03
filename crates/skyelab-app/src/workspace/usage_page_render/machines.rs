@@ -36,6 +36,7 @@ impl UsagePage {
     fn machine_account(
         &self,
         host: &str,
+        i: usize,
         a: &AccountInfo,
         now: i64,
         cx: &Context<Self>,
@@ -65,7 +66,7 @@ impl UsagePage {
             .flatten();
         h_flex()
             .id(gpui::SharedString::from(format!(
-                "usage-machine-{host}-{}",
+                "usage-machine-{host}-{i}-{}",
                 a.id
             )))
             .test_support()
@@ -129,7 +130,7 @@ impl UsagePage {
                     card = card.child(
                         div()
                             .when(i != 0, |el| el.border_t_1().border_color(cx.theme().border))
-                            .child(self.machine_account(host, a, now, cx)),
+                            .child(self.machine_account(host, i, a, now, cx)),
                     );
                 }
                 let name = short_host(host);

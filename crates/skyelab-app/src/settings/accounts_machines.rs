@@ -60,11 +60,11 @@ fn the_line_names_each_version_or_its_absence() {
 }
 
 impl Settings {
-    fn machine_account(&self, host: &str, a: &AccountInfo, cx: &App) -> gpui::AnyElement {
+    fn machine_account(&self, host: &str, i: usize, a: &AccountInfo, cx: &App) -> gpui::AnyElement {
         let theme = cx.theme();
         h_flex()
             .id(SharedString::from(format!(
-                "machine-account-{host}-{}",
+                "machine-account-{host}-{i}-{}",
                 a.id
             )))
             .test_support()
@@ -133,7 +133,7 @@ impl Settings {
                     card = card.child(
                         div()
                             .when(i != 0, |el| el.border_t_1().border_color(theme.border))
-                            .child(self.machine_account(host, a, cx)),
+                            .child(self.machine_account(host, i, a, cx)),
                     );
                 }
                 v_flex()
