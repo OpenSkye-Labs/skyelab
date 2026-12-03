@@ -48,6 +48,18 @@ fn maps_each_listed_name_to_its_loopback_address() {
     );
 }
 
+/// `tailscale status` writes names with a trailing dot; the client dials them without it, so the entry must match.
+#[test]
+fn a_trailing_dot_names_the_same_host() {
+    let v = parse(Some("A.example.ts.net.=127.0.0.1:17287"), None)
+        .expect("valid")
+        .expect("set");
+    assert_eq!(
+        v.addr("a.example.ts.net"),
+        Some("127.0.0.1:17287".parse().expect("addr"))
+    );
+}
+
 #[test]
 fn refuses_bad_values() {
     let ca = ca_pem();
@@ -64,6 +76,7 @@ fn refuses_bad_values() {
             "a duplicate",
         ),
         ("a.example.ts.net=127.0.0.1:1,", "a trailing empty entry"),
+        ("a.example.ts.net..=127.0.0.1:1", "two trailing dots"),
     ] {
         assert!(
             parse(Some(hosts), Some(&ca)).is_err(),

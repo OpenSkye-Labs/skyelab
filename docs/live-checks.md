@@ -41,8 +41,9 @@ and #122, #124, #125 and #127 once each.
 - **When a fake can't answer the way the real CLI or model does** (a multi-line reply, a prompt the real CLI
   shows), extend the fake first, then check. Name what the fake still can't do in the PR.
 - For a Usage loading capture, use `SKYELAB_VERIFY_USAGE_LOADING=1` in the debug bundle. It gives the normally brief store read six seconds on screen.
-- **Remote machines: two debug instances on one Mac**, never a real tailnet. Each gets its own throwaway `HOME` and a
-  fake `SKYELAB_TAILSCALE_BIN` whose `status --json`, `cert` and `whois` answer for loopback. Debug builds only, each
+- **Remote machines: two debug instances on one Mac**, never a real tailnet. Each gets its own throwaway `HOME` and its
+  own fake `SKYELAB_TAILSCALE_BIN` whose `status --json`, `cert` and `whois` answer for loopback (the shipped
+  `fake-tailscale.sh` answers only `status`, so the sharing side can't start on it). Debug builds only, each
   refused at launch (exit 2 with the reason) when malformed, never ignored:
   - `SKYELAB_VERIFY_DAEMON_PORT=<1-65535>` on the sharing instance: its daemon's port, so several share at once.
   - `SKYELAB_VERIFY_PROTOCOL_MINOR=<n>` on the sharing instance: its hello says protocol 1.n (n at most this build's),

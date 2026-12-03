@@ -34,11 +34,15 @@ impl VerifyRemote {
                 .trim()
                 .split_once('=')
                 .ok_or_else(|| format!("{entry:?} isn't name=ip:port"))?;
-            let name = name.trim().to_ascii_lowercase();
-            if !matches!(
-                rustls::pki_types::ServerName::try_from(name.as_str()),
-                Ok(rustls::pki_types::ServerName::DnsName(_))
-            ) {
+            // Spelled as `Client::connect` dials it: lowercase, one trailing dot dropped.
+            let name = name.trim();
+            let name = name.strip_suffix('.').unwrap_or(name).to_ascii_lowercase();
+            if name.ends_with('.')
+                || !matches!(
+                    rustls::pki_types::ServerName::try_from(name.as_str()),
+                    Ok(rustls::pki_types::ServerName::DnsName(_))
+                )
+            {
                 return Err(format!("{name:?} isn't a DNS name"));
             }
             let addr: SocketAddr = addr

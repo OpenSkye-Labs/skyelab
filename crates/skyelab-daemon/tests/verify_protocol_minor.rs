@@ -15,6 +15,11 @@ use skyelab_protocol::{Reply, ServerMessage, VERSION};
 fn hello_says_the_posed_minor_and_a_newer_one_is_refused() {
     assert!(pose_protocol_minor(VERSION.minor + 1).is_err());
     pose_protocol_minor(VERSION.minor - 1).expect("an older minor");
+    pose_protocol_minor(VERSION.minor - 1).expect("the same one again");
+    assert!(
+        pose_protocol_minor(VERSION.minor - 2).is_err(),
+        "a different second one"
+    );
     let daemon = start(
         FakeTailnet::new(Peer::Own),
         Arc::new(Counting::default()),

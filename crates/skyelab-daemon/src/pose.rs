@@ -7,7 +7,7 @@ use skyelab_protocol::{RpcError, Version};
 static MINOR: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
 
 /// Debug builds only: every daemon in this process says protocol `major.minor` in hello from now on (the first
-/// call wins). A minor newer than this build's is refused.
+/// call sets it). A minor newer than this build's, or a second, different one, is refused.
 #[cfg(debug_assertions)]
 pub fn pose_protocol_minor(minor: u32) -> anyhow::Result<()> {
     let own = skyelab_protocol::VERSION;
@@ -18,7 +18,12 @@ pub fn pose_protocol_minor(minor: u32) -> anyhow::Result<()> {
         own.major,
         own.minor
     );
-    let _ = MINOR.set(minor);
+    let set = *MINOR.get_or_init(|| minor);
+    anyhow::ensure!(
+        set == minor,
+        "already posing as protocol {}.{set}",
+        own.major
+    );
     Ok(())
 }
 
