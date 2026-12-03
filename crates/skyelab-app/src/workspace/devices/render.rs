@@ -32,11 +32,13 @@ impl DevicesPanel {
         };
         let emulated = device.kind != DeviceKind::Physical;
         let booted = device.state == DeviceState::Booted;
-        let button = |name: &str, label: &'static str| {
+        // `spoken` names the device: with several listed, a bare "Boot" doesn't say which one it starts (#247).
+        let button = |name: &str, label: &'static str, spoken: String| {
             Button::new(SharedString::from(format!("{name}-{}", device.id)))
                 .xsmall()
                 .ghost()
                 .label(label)
+                .accessibility_label(spoken)
                 .disabled(busy.is_some())
         };
         let on = |f: fn(&mut Self, &Device, &mut Window, &mut Context<Self>)| {
@@ -47,29 +49,37 @@ impl DevicesPanel {
         let mut actions: Vec<gpui::AnyElement> = Vec::new();
         if emulated && device.state == DeviceState::Shutdown {
             actions.push(
-                button("boot", "Boot")
+                button("boot", "Boot", format!("Boot {}", device.name))
                     .on_click(on(|t, d, _, cx| t.boot(d, cx)))
                     .into_any_element(),
             );
         }
         if emulated && matches!(device.state, DeviceState::Booted | DeviceState::Booting) {
             actions.push(
-                button("shutdown", "Shutdown")
-                    .on_click(on(|t, d, _, cx| t.shutdown(d, cx)))
-                    .into_any_element(),
+                button(
+                    "shutdown",
+                    "Shut down",
+                    format!("Shut down {}", device.name),
+                )
+                .on_click(on(|t, d, _, cx| t.shutdown(d, cx)))
+                .into_any_element(),
             );
         }
         if booted {
             actions.extend([
-                button("shot", "Screenshot")
+                button("shot", "Screenshot", format!("Screenshot {}", device.name))
                     .on_click(on(|t, d, _, cx| t.screenshot(d, cx)))
                     .into_any_element(),
-                button("url", "Open URL…")
+                button("url", "Open URL…", format!("Open URL on {}", device.name))
                     .on_click(on(|t, d, w, cx| t.show_url_row(&d.id, w, cx)))
                     .into_any_element(),
-                button("install", "Install app…")
-                    .on_click(on(|t, d, w, cx| t.pick_app(d, w, cx)))
-                    .into_any_element(),
+                button(
+                    "install",
+                    "Install app…",
+                    format!("Install app on {}", device.name),
+                )
+                .on_click(on(|t, d, w, cx| t.pick_app(d, w, cx)))
+                .into_any_element(),
             ]);
         }
         let url_row = (self.url_for.as_deref() == Some(device.id.as_str())).then(|| {
@@ -102,24 +112,50 @@ impl DevicesPanel {
                 )
         });
         let theme = theme.clone();
+        let about = match &device.os_version {
+            Some(v) => format!("{v}, {}", badge(device.state)),
+            None => badge(device.state).to_owned(),
+        };
         v_flex()
             .id(SharedString::from(format!("device-{}", device.id)))
+            .test_support()
+            .role(gpui::accesskit::Role::Group)
+            .aria_label(device.name.clone())
+            .aria_description(about)
             .gap_2()
             .px_4()
             .py_2p5()
             .when(!first, |d| d.border_t_1().border_color(theme.border))
+            // The name has a line of its own (as T3's device list): beside the version and state it was cut to
+            // "iPhone…" at the panel's default width (#247).
             .child(
                 h_flex()
                     .gap_2()
                     .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(ui::BODY)
-                            .font_weight(gpui::FontWeight::MEDIUM)
-                            .text_color(theme.foreground)
-                            .child(device.name.clone()),
+                        ui::shown_text::label(
+                            format!("device-name:{}", device.id),
+                            device.name.clone(),
+                        )
+                        .flex_1()
+                        .min_w_0()
+                        .text_ellipsis()
+                        .text_size(ui::BODY)
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(theme.foreground),
                     )
+                    .children(busy.map(|label| {
+                        h_flex()
+                            .flex_shrink_0()
+                            .gap_1()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child(crate::ui::Spinner::new().size(gpui::rems(0.75)))
+                            .child(label)
+                    })),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
                     .children(device.os_version.clone().map(|v| {
                         div()
                             .flex_shrink_0()
@@ -127,16 +163,7 @@ impl DevicesPanel {
                             .text_color(theme.muted_foreground)
                             .child(v)
                     }))
-                    .child(state)
-                    .child(div().flex_1())
-                    .children(busy.map(|label| {
-                        h_flex()
-                            .gap_1()
-                            .text_size(ui::META)
-                            .text_color(theme.muted_foreground)
-                            .child(crate::ui::Spinner::new().size(gpui::rems(0.75)))
-                            .child(label)
-                    })),
+                    .child(state),
             )
             .when(!actions.is_empty(), |d| {
                 d.child(h_flex().flex_wrap().gap_1().children(actions))
@@ -195,6 +222,7 @@ impl DevicesPanel {
                         .xsmall()
                         .ghost()
                         .label(label)
+                        .accessibility_label(format!("{label} {}", device.name))
                         .on_click(
                             cx.listener(move |_, _, _, cx| DeviceClaims::take_back(&id, back, cx)),
                         ),

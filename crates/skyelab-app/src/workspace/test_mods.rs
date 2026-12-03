@@ -135,6 +135,8 @@ mod delegation_window_close_test;
 #[cfg(test)]
 mod device_agent_test;
 #[cfg(test)]
+mod devices_names_test;
+#[cfg(test)]
 mod devices_review_tests;
 #[cfg(test)]
 mod device_screenshot_bomb_test;
