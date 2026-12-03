@@ -43,7 +43,7 @@ pub(super) mod release;
 mod restart;
 #[path = "thread_resume.rs"]
 mod resume;
-pub(in crate::workspace) use resume::history_refusal;
+pub(in crate::workspace) use resume::{can_continue, history_refusal};
 #[path = "thread_push.rs"]
 mod push;
 #[path = "thread_saves.rs"]
