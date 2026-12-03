@@ -92,7 +92,7 @@ impl Sidebar {
     ) {
         let focus = self.focus.clone();
         let id = shelf.as_ref().map_or(0, |s| s.id);
-        let menu = crate::ui::PopupMenu::build(window, cx, move |mut menu, window, cx| {
+        let menu = crate::ui::PopupMenu::build_at(at, window, cx, move |mut menu, window, cx| {
             menu = menu.action_context(focus.clone());
             for (label, action) in &entries {
                 menu = menu.menu(label.clone(), action.boxed_clone());

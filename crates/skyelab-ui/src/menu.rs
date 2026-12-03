@@ -1,7 +1,7 @@
 use super::Icon;
 use gpui::{
     Action, AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, DismissEvent, Entity,
-    EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Pixels, SharedString,
+    EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Pixels, Point, SharedString,
     WeakEntity, Window, actions,
 };
 use std::rc::Rc;
@@ -180,13 +180,22 @@ impl PopupMenu {
         cx: &mut App,
         f: impl FnOnce(Self, &mut Window, &mut Context<Self>) -> Self,
     ) -> Entity<Self> {
+        Self::build_at(window.mouse_position(), window, cx, f)
+    }
+
+    /// [`Self::build`] for a menu opened from `at` rather than the pointer: a menu opened by key, at its row.
+    pub fn build_at(
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+        f: impl FnOnce(Self, &mut Window, &mut Context<Self>) -> Self,
+    ) -> Entity<Self> {
         let focus = cx.focus_handle();
         let slot = std::rc::Rc::new(std::cell::RefCell::new(None::<WeakEntity<Self>>));
         let (hit, close) = (slot.clone(), slot.clone());
-        // shortcut: a menu opened by key is placed by the pointer's spot too; pass the opener's bounds if that misleads.
         super::one_open::claim(
             focus.clone(),
-            window.mouse_position(),
+            at,
             move |p, cx| {
                 let menu = hit.borrow().as_ref().and_then(|m| m.upgrade());
                 menu.is_some_and(|m| m.read(cx).chain_contains(p, cx))

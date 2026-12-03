@@ -166,3 +166,20 @@ fn a_menu_opened_inside_a_popover_keeps_it(cx: &mut TestAppContext) {
     draw(vcx);
     assert!(open_popups(vcx).contains(&"Inside".to_owned()), "the popover stays open");
 }
+
+/// A menu opened by key (Shift-F10 on a row) is placed by its opener, not by the pointer: with the pointer resting on
+/// an open popover, a keyboard menu for a row elsewhere still closes that popover.
+#[gpui::test]
+fn a_keyboard_menu_elsewhere_closes_a_popover_under_the_pointer(cx: &mut TestAppContext) {
+    let vcx = window(cx);
+    click(vcx, "Pop");
+    let inside = at(vcx, "Inside");
+    vcx.simulate_mouse_move(inside, None, Modifiers::none());
+    vcx.update(|window, cx| {
+        let _ = ui::PopupMenu::build_at(point(px(300.), px(300.)), window, cx, |m, _, _| {
+            m.menu("Row item", Box::new(Act))
+        });
+    });
+    draw(vcx);
+    assert!(!open_popups(vcx).contains(&"Inside".to_owned()), "the popover closed");
+}
