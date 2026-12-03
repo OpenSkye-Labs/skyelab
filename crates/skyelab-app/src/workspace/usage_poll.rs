@@ -5,7 +5,7 @@
 
 use super::Workspace;
 use super::login_status::Bins;
-use gpui::{App, AppContext as _, Context, Global, Task};
+use gpui::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
 use skyelab_agent::Limits;
 use skyelab_core::{Account, Provider};
 use std::collections::HashMap;
@@ -32,11 +32,27 @@ struct AccountPoll {
 struct Schedule(HashMap<String, AccountPoll>);
 impl Global for Schedule {}
 
+/// Notified after every answer, whoever asked, so each window showing usage reads the store again.
+pub(crate) struct Answers;
+
+struct SharedAnswers(Entity<Answers>);
+impl Global for SharedAnswers {}
+
+fn answers(cx: &mut App) -> Entity<Answers> {
+    if let Some(a) = cx.try_global::<SharedAnswers>() {
+        return a.0.clone();
+    }
+    let entity = cx.new(|_| Answers);
+    cx.set_global(SharedAnswers(entity.clone()));
+    entity
+}
+
 /// A window's own ticker; the schedule it follows is the app's [`Schedule`].
 #[derive(Default)]
 pub(super) struct UsagePoll {
     ticking: bool,
     _tick: Option<Task<()>>,
+    _answers: Option<Subscription>,
 }
 
 /// The last poll's failure per account id, for the Usage page.
@@ -48,14 +64,14 @@ pub(crate) fn errors(cx: &App) -> HashMap<String, String> {
     })
 }
 
-/// Asks each of `accounts` that is due for its limits and stores the readings; `polled` runs after each answer.
-pub(crate) fn ask_due(
-    accounts: &[Account],
-    bins: &Bins,
-    store: &super::SharedStore,
-    polled: impl Fn(&mut App) + Clone + 'static,
-    cx: &mut App,
-) {
+/// Makes every account due now, as if none had been asked.
+#[cfg(test)]
+pub(crate) fn forget_schedule(cx: &mut App) {
+    cx.set_global(Schedule::default());
+}
+
+/// Asks each of `accounts` that is due for its limits and stores the readings; every answer notifies [`Answers`].
+pub(crate) fn ask_due(accounts: &[Account], bins: &Bins, store: &super::SharedStore, cx: &mut App) {
     let now = Instant::now();
     for account in accounts.iter().cloned() {
         let poll = cx
@@ -73,7 +89,7 @@ pub(crate) fn ask_due(
             Provider::Cursor => bins.cursor.clone(),
             Provider::Antigravity => bins.antigravity.clone(),
         };
-        let (store, id, polled) = (store.clone(), account.id.clone(), polled.clone());
+        let (store, id) = (store.clone(), account.id.clone());
         let read = cx.background_spawn(async move {
             let Limits::Readings(events) = skyelab_agent::usage_limits(&bin, &account)? else {
                 return anyhow::Ok(false);
@@ -89,7 +105,7 @@ pub(crate) fn ask_due(
             let got = read.await;
             cx.update(|cx| {
                 answered(&id, got, cx);
-                polled(cx);
+                answers(cx).update(cx, |_, cx| cx.notify());
             });
         })
         .detach();
@@ -135,6 +151,15 @@ impl Workspace {
             return;
         }
         self.usage_poll.ticking = true;
+        if self.usage_poll._answers.is_none() {
+            let answers = answers(cx);
+            self.usage_poll._answers = Some(cx.observe(&answers, |ws, _, cx| {
+                if ws.usage_shown(cx) {
+                    ws.refresh_usage(cx);
+                    ws.reload_usage(cx);
+                }
+            }));
+        }
         self.usage_poll._tick = Some(cx.spawn(async move |this, cx| {
             while this
                 .update(cx, |ws, cx| ws.poll_usage_tick(cx))
@@ -153,14 +178,7 @@ impl Workspace {
         }
         let (accounts, bins) = (self.config.accounts.clone(), self.login_bins(cx));
         let store = self.backend.store.clone();
-        let ws = cx.entity().downgrade();
-        let polled = move |cx: &mut App| {
-            let _ = ws.update(cx, |ws, cx| {
-                ws.refresh_usage(cx);
-                ws.reload_usage(cx);
-            });
-        };
-        ask_due(&accounts, &bins, &store, polled, cx);
+        ask_due(&accounts, &bins, &store, cx);
         true
     }
 }

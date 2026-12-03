@@ -85,7 +85,11 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                 .and_then(|u| u.limited);
             AccountInfo {
                 id: a.id.clone(),
-                label: a.label.clone(),
+                // A label that looks like an email (an address used as the account's name) stays here.
+                label: match a.label.contains('@') {
+                    true => a.id.clone(),
+                    false => a.label.clone(),
+                },
                 provider: kind(a.provider),
                 signed_in: (i.signed_in)(a),
                 usage: usage
@@ -130,7 +134,7 @@ pub(crate) fn keep_fresh(
     cx: &mut App,
 ) {
     refresh_logins(accounts, bins, cx);
-    crate::workspace::usage_poll::ask_due(accounts, bins, store, |_| {}, cx);
+    crate::workspace::usage_poll::ask_due(accounts, bins, store, cx);
 }
 
 /// How old a sign-in answer may get while another machine watches: the usage poll's cadence, not the 60 s an open

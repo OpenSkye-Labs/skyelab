@@ -49,9 +49,8 @@ fn the_set_then_each_change_cleaned() {
     assert_eq!(next_resources(&client), account("Personal"));
 }
 
-/// A 1.8 machine is never sent `subscribe_resources`: the client fails it, naming the machine to update.
-#[test]
-fn an_older_environment_is_told_to_update() {
+/// A fake 1.8 machine on loopback: answers hello, then reports every text frame it gets.
+fn old_machine() -> (u16, flume::Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = listener.local_addr().expect("addr").port();
     let (seen_tx, seen) = flume::unbounded::<String>();
@@ -81,14 +80,21 @@ fn an_older_environment_is_told_to_update() {
             }
         }
     });
-    let client = Client::connect(
-        HOST,
-        Options {
-            plaintext: true,
-            ..options(port)
-        },
-    )
-    .expect("client");
+    (port, seen)
+}
+
+fn plaintext(port: u16) -> Options {
+    Options {
+        plaintext: true,
+        ..options(port)
+    }
+}
+
+/// A 1.8 machine is never sent `subscribe_resources`: the client fails it, naming the machine to update.
+#[test]
+fn an_older_environment_is_told_to_update() {
+    let (port, seen) = old_machine();
+    let client = Client::connect(HOST, plaintext(port)).expect("client");
     connected(&client);
     match client.subscribe_resources().recv() {
         Err(Error::Rpc(e)) => {
@@ -100,6 +106,20 @@ fn an_older_environment_is_told_to_update() {
         }
         other => panic!("expected too old, got {other:?}"),
     }
+    assert!(
+        seen.recv_timeout(Duration::from_millis(300)).is_err(),
+        "nothing was sent"
+    );
+}
+
+/// Asked before the hello is known, the call still never reaches a 1.8 machine: the connection checks its version.
+#[test]
+fn asked_before_hello_an_older_environment_is_still_never_asked() {
+    let (port, seen) = old_machine();
+    let client = Client::connect(HOST, plaintext(port)).expect("client");
+    let pending = client.subscribe_resources();
+    connected(&client);
+    assert!(pending.recv().is_err(), "refused, not answered");
     assert!(
         seen.recv_timeout(Duration::from_millis(300)).is_err(),
         "nothing was sent"

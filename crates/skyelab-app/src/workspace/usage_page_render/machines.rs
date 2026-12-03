@@ -50,11 +50,11 @@ impl UsagePage {
             .flatten();
         let quiet = windows.is_empty() && limited.is_none();
         let mut said: Vec<String> = limited.iter().cloned().collect();
-        said.extend(
-            windows
-                .iter()
-                .map(|w| format!("{} {}% used", w.label, (w.used * 100.).round())),
-        );
+        said.extend(windows.iter().map(|w| match w.is_reset(now / 1000) {
+            // Like its bar: a window past its reset no longer holds that reading.
+            true => format!("{} reset", w.label),
+            false => format!("{} {}% used", w.label, (w.used * 100.).round()),
+        }));
         if quiet {
             said.push("no limit reading yet".into());
         }

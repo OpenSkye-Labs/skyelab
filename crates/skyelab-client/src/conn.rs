@@ -318,6 +318,15 @@ impl Live {
                 reply(Err(Error::NotConnected));
                 Ok(())
             }
+            // Checked on the connection the call goes out on, so a hello that lands after the caller's own check
+            // still keeps a 1.9 call from an older machine.
+            Command::Call { call, reply }
+                if matches!(*call, Call::SubscribeResources)
+                    && cx.speaks_below(skyelab_protocol::RESOURCES_SINCE_MINOR) =>
+            {
+                reply(Err(crate::too_old(&cx.host, "machine resources")));
+                Ok(())
+            }
             Command::Call { call, reply } => self.request(cx, *call, Waiter::User(reply)).await,
             Command::Watch { id, after_seq } => {
                 cx.watch(id, after_seq);

@@ -123,7 +123,23 @@ fn cap<T>(items: Vec<T>, f: impl FnMut(T) -> T) -> Vec<T> {
 }
 
 fn clean(s: &str) -> String {
-    let hidden = |c: char| matches!(c, '\u{061C}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}');
+    // The same set as skyelab_core::hidden_text::invisible (an app test keeps them equal): zero-width, direction,
+    // tag and format marks, variation selectors and line separators.
+    let hidden = |c: char| {
+        matches!(
+            c,
+            '\u{00AD}'
+                | '\u{061C}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FE00}'..='\u{FE0F}'
+                | '\u{FEFF}'
+                | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{E0000}'..='\u{E01EF}'
+        )
+    };
     s.chars()
         .filter(|&c| !c.is_control() && !hidden(c))
         .take(MAX_RESOURCE_TEXT)

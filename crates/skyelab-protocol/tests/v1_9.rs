@@ -85,7 +85,7 @@ fn optional_fields_may_be_missing() {
 #[test]
 fn bounded_cuts_lists_and_cleans_text_from_another_machine() {
     let mut r = sample();
-    r.accounts[0].label = format!("Wo\u{202E}rk\n{}", "x".repeat(500));
+    r.accounts[0].label = format!("W\u{2060}o\u{202E}r\u{FE0F}k\u{E0041}\n{}", "x".repeat(500));
     r.accounts[0].usage[0].used_percent = 5000;
     r.accounts = std::iter::repeat_n(r.accounts[0].clone(), 1000).collect();
     r.providers[0].models = std::iter::repeat_n(r.providers[0].models[0].clone(), 5000).collect();

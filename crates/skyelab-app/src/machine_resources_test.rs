@@ -171,3 +171,44 @@ fn a_watched_tick_soon_after_asks_no_sign_in_again(cx: &mut gpui::TestAppContext
         );
     });
 }
+
+/// What another machine sends is cleaned of every character this app treats as hidden text anywhere else.
+#[test]
+fn bounded_strips_every_hidden_character() {
+    let hidden = (0..=0x10FFFF_u32)
+        .filter_map(char::from_u32)
+        .filter(|&c| skyelab_core::hidden_text::invisible(c));
+    for c in hidden {
+        let one = MachineResources {
+            accounts: vec![AccountInfo {
+                label: format!("a{c}b"),
+                ..AccountInfo::default()
+            }],
+            ..MachineResources::default()
+        };
+        assert_eq!(
+            one.bounded().accounts[0].label,
+            "ab",
+            "U+{:04X} survived",
+            c as u32
+        );
+    }
+}
+
+/// Security first: a label that holds an email address never leaves this machine; its id goes in its place.
+#[test]
+fn a_label_with_an_email_goes_out_as_the_account_id() {
+    let mut a = account("work", Provider::Claude);
+    a.label = "someone@example.com".into();
+    let r = build(&Inputs {
+        accounts: &[a],
+        signed_in: &|_| None,
+        usage: &[],
+        versions: &[],
+        codex_models: &[],
+        now_ms: 0,
+    });
+    assert_eq!(r.accounts[0].label, "work");
+    let wire = serde_json::to_string(&r).expect("serializes");
+    assert!(!wire.contains('@'), "{wire}");
+}

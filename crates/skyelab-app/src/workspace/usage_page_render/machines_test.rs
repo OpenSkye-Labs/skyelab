@@ -34,6 +34,19 @@ fn lab() -> MachineResources {
                 ..AccountInfo::default()
             },
             AccountInfo {
+                id: "remote-reset".into(),
+                label: "Lab Reset".into(),
+                provider: "claude".into(),
+                // Read at 80% before its reset: it says reset now, as its bar does.
+                usage: vec![UsageLimit {
+                    label: "5h".into(),
+                    used_percent: 80,
+                    resets_at: Some(1),
+                    at_ms: 1,
+                }],
+                ..AccountInfo::default()
+            },
+            AccountInfo {
                 id: "remote-limited".into(),
                 label: "Lab Limited".into(),
                 provider: "claude".into(),
@@ -92,6 +105,10 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
     assert!(
         shown.iter().any(|n| n == "Lab Limited on lab: Limited"),
         "a limited account says so, and only that: {shown:?}"
+    );
+    assert!(
+        shown.iter().any(|n| n == "Lab Reset on lab: 5h reset"),
+        "a window past its reset says so: {shown:?}"
     );
 
     put(None, cx);

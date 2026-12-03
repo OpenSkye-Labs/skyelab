@@ -16,7 +16,7 @@ impl Client {
     }
 
     /// The environment's providers, models, accounts and usage limits (protocol 1.9), bounded and cleaned; each later
-    /// change arrives as [`Update::Resources`] until the connection drops (subscribe again after a reconnect). An
+    /// change arrives as [`crate::Update::Resources`] until the connection drops (subscribe again after a reconnect). An
     /// environment older than 1.9 is never asked: it fails here with a `NotWired` error that says to update SkyeLab there.
     pub fn subscribe_resources(&self) -> Pending<MachineResources> {
         if let Some(refused) =
