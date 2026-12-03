@@ -196,3 +196,7 @@ pub fn sections(remote: &Remote, theme: &Theme) -> Vec<AnyElement> {
 #[cfg(test)]
 #[path = "delegation_panel_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "delegation_copy_test.rs"]
+mod copy_tests;
