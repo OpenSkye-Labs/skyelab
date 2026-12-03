@@ -45,7 +45,6 @@ impl Render for RemotePanel {
         let _render = crate::debug_renders::count("RemotePanel");
         let theme = cx.theme();
         let remote = self.remote.read(cx);
-        let (status, status_color) = (remote.status.label(), remote.status.color(theme));
         let peers = if remote.peers.is_empty() {
             vec![
                 ui::group_row(true, theme)
@@ -251,6 +250,7 @@ impl Render for RemotePanel {
                     .child(
                         ui::group(theme).child(
                             ui::group_row(true, theme)
+                                .debug_selector(|| "sharing-row".into())
                                 .items_start()
                                 .child(
                                     v_flex()
@@ -258,8 +258,8 @@ impl Render for RemotePanel {
                                         .min_w_0()
                                         .gap_1()
                                         .child(
-                                            // A long status wraps to its own line and cuts there, never under the
-                                            // switch (#156); its whole text is the tooltip and the node's name.
+                                            // A short pill beside the title; the long part (host and certificate
+                                            // date, or the failure) is the line under it, never cut (#156).
                                             h_flex()
                                                 .flex_wrap()
                                                 .gap_x_2()
@@ -269,8 +269,9 @@ impl Render for RemotePanel {
                                                         .font_weight(gpui::FontWeight::MEDIUM)
                                                         .child("Share this machine on my tailnet"),
                                                 )
-                                                .child(status_chip(status, status_color)),
+                                                .child(status_chip(&remote.status, theme)),
                                         )
+                                        .children(status_details(&remote.status, theme))
                                         .child(div().text_size(ui::META).text_color(theme.muted_foreground).child(
                                             "Only your own untagged devices on your tailnet can connect, over TLS with this \
                                              machine's Tailscale certificate (needs MagicDNS and HTTPS Certificates on in the \
@@ -323,20 +324,36 @@ impl Render for RemotePanel {
 /// Revoke's look on an allowed device's row: destructive, not a ghost that read as plain text (#254).
 pub(crate) const REVOKE: ui::Variant = ui::Variant::Danger;
 
-/// The sharing status chip: cut with "…" inside its column, the whole status on hover and as its name.
-pub(crate) fn status_chip(status: SharedString, color: gpui::Hsla) -> impl IntoElement {
+/// The sharing status chip: the short state ("Sharing", "Sharing failed"), named by the whole status. Its long part
+/// is [`status_details`], a line of its own: cut to one line with the rest in a tooltip, it read as a bug (#156).
+pub(crate) fn status_chip(status: &super::Status, theme: &ui::Theme) -> impl IntoElement {
     div()
         .id("sharing-status")
         .role(gpui::accesskit::Role::Label)
-        .aria_label(status.clone())
-        .min_w_0()
-        .max_w_full()
-        .overflow_hidden()
+        .aria_label(status.label())
         .flex()
-        .tooltip({
-            let status = status.clone();
-            move |window, cx| ui::Tooltip::new(status.clone()).build(window, cx)
-        })
-        .child(ui::Pill::new(status).color(color).truncate())
+        .child(ui::Pill::new(status.short_label()).color(status.color(theme)))
         .test_support()
+}
+
+/// The status's long part under the title row, wrapping instead of cut; hidden from the accessibility tree because the
+/// chip's name already reads the whole status.
+pub(crate) fn status_details(
+    status: &super::Status,
+    theme: &ui::Theme,
+) -> Option<impl IntoElement> {
+    let details = status.details()?;
+    Some(ui::a11y_hidden(
+        "sharing-status-details-hidden",
+        true,
+        div()
+            .debug_selector(|| "sharing-status-details".into())
+            .min_w_0()
+            .text_size(ui::META)
+            .text_color(match status {
+                super::Status::Failed(_) => ui::ink(theme, theme.danger),
+                _ => theme.muted_foreground,
+            })
+            .child(details),
+    ))
 }

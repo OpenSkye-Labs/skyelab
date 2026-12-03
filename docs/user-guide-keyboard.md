@@ -26,7 +26,9 @@ turns on); the Open Changes key used while typing leaves you in the message box.
 **⌘F** (Ctrl+F) finds in whatever has the keyboard: a thread or a side chat, the Changes diff, a file preview or a
 browser tab. **Enter** / **Shift+Enter** step through the matches and **Esc** closes the bar.
 
-**Settings → Keybindings** lists every action with the keys that run it now, bound actions first (search by name or key),
+**Settings → Keybindings** lists every action with the keys that run it now, grouped by area (Composer, Timeline, Sidebar,
+Panels, Terminal, Navigation, Accounts, Machines & sharing, App), bound actions first in each (search by name or key
+across every area),
 and where each key works in words (**in voice input**). Hover an action's name for its ID (`skyelab::CancelDictation`)
 and a place for its raw context, the names `keybindings.toml` takes.
 **Open keybindings file** opens `keybindings.toml` in SkyeLab's config folder (`~/Library/Application Support/skyelab`
