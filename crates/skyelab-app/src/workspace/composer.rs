@@ -23,6 +23,8 @@ mod composer_footer;
 mod composer_footer_end;
 #[path = "composer_footer_fit.rs"]
 mod composer_footer_fit;
+#[path = "composer_footer_more.rs"]
+mod composer_footer_more;
 #[path = "composer_keys.rs"]
 mod composer_keys;
 #[cfg(test)]

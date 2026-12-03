@@ -11,8 +11,13 @@ pub(super) const MACHINE: &str = "Workstation of the Design Team";
 
 /// Draws a fresh frame after the one that measured the room, with a long machine name.
 pub(super) fn redraw(thread: &Entity<ThreadView>, cx: &mut VisualTestContext) {
+    redraw_named(thread, MACHINE, cx);
+}
+
+/// [`redraw`] with the machine named `name`.
+pub(super) fn redraw_named(thread: &Entity<ThreadView>, name: &'static str, cx: &mut VisualTestContext) {
     thread.update(cx, |t, cx| {
-        t.composer.footer.machine = Some(MACHINE.into());
+        t.composer.footer.machine = Some(name.into());
         cx.notify();
     });
     cx.run_until_parked();
