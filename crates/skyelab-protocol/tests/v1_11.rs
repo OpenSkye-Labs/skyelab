@@ -90,3 +90,27 @@ fn a_listing_is_bounded_on_the_client() {
     assert_eq!(kept.folders[0].name, "ab");
     assert_eq!(kept.folders[0].branch.as_deref(), Some("main"));
 }
+
+#[test]
+fn the_path_limit_is_in_bytes() {
+    let long = "/é".repeat(1500); // 4500 bytes, 3000 characters
+    let listing = FolderListing {
+        dir: long.clone(),
+        typed: Some(long.clone()),
+        folders: vec![FolderEntry {
+            name: "a".into(),
+            path: long.clone(),
+            complete: "~/a/".into(),
+            git: false,
+            branch: None,
+        }],
+    }
+    .bounded();
+    assert_eq!(listing.typed, None, "TYPED KEPT");
+    assert!(listing.folders.is_empty(), "PATH KEPT");
+    assert!(
+        listing.dir.len() <= skyelab_protocol::MAX_BROWSE_PATH,
+        "DIR {} bytes",
+        listing.dir.len()
+    );
+}

@@ -17,11 +17,13 @@ use skyelab_store::Store;
 struct Rig {
     daemon: skyelab_daemon::Daemon,
     home: std::path::PathBuf,
+    accounts: std::path::PathBuf,
     _dir: tempfile::TempDir,
 }
 
-/// Home with `projects/web`, a SkyeLab data dir under `Library`, `.ssh`, an account dir `accounts/work` bound
-/// nowhere, and `projects/innocent -> ~/.ssh`.
+/// Home with `projects/web`, a SkyeLab data dir under `Library`, `.ssh`, an account dir `accounts/work`, and
+/// `projects/innocent -> ~/.ssh`. The daemon sees home through a link (as `/tmp` is on macOS), and a second account's
+/// dir `pending-accounts/new` isn't created yet (before its first login). No `AppData`: it is denied while missing.
 fn rig() -> Rig {
     let dir = tempfile::tempdir().expect("tempdir");
     let home = std::fs::canonicalize(dir.path())
@@ -32,21 +34,33 @@ fn rig() -> Rig {
         "Library/Application Support/skyelab-dev/tls",
         ".ssh/keys",
         "accounts/work/sub",
-        "AppData/Roaming",
+        "pending-accounts",
     ] {
         std::fs::create_dir_all(home.join(d)).expect("mkdir");
     }
     #[cfg(unix)]
-    std::os::unix::fs::symlink(home.join(".ssh"), home.join("projects/innocent")).expect("link");
+    let linked = {
+        let linked = dir.path().join("linked-home");
+        std::os::unix::fs::symlink(home.join(".ssh"), home.join("projects/innocent"))
+            .expect("link");
+        std::os::unix::fs::symlink(&home, &linked).expect("home link");
+        linked
+    };
+    #[cfg(not(unix))]
+    let linked = home.clone();
+    let account = |id: &str, config_dir: std::path::PathBuf| Account {
+        id: id.into(),
+        label: id.into(),
+        provider: Provider::Claude,
+        config_dir,
+        gh_config_dir: None,
+        ssh_agent: false,
+    };
     let config = AccountsConfig {
-        accounts: vec![Account {
-            id: "work".into(),
-            label: "Work".into(),
-            provider: Provider::Claude,
-            config_dir: home.join("accounts/work"),
-            gh_config_dir: None,
-            ssh_agent: false,
-        }],
+        accounts: vec![
+            account("work", home.join("accounts/work")),
+            account("new", linked.join("pending-accounts/new")),
+        ],
         ..AccountsConfig::default()
     };
     let accounts = dir.path().join("accounts.toml");
@@ -55,9 +69,9 @@ fn rig() -> Rig {
         StoreBackend::shared(
             Arc::new(Mutex::new(Store::open_in_memory().expect("store"))),
             NotWired,
-            Some(accounts),
+            Some(accounts.clone()),
         )
-        .with_home(Some(home.clone())),
+        .with_home(Some(linked)),
     );
     let mut config = test_config();
     config.scopes = vec![(
@@ -68,6 +82,7 @@ fn rig() -> Rig {
     Rig {
         daemon,
         home,
+        accounts,
         _dir: dir,
     }
 }
@@ -168,6 +183,7 @@ fn hidden_folders_are_never_listed_even_behind_a_link() {
         .map(|f| f.name)
         .collect();
     assert_eq!(names, ["web"], "a link to ~/.ssh isn't listed");
+    #[cfg(unix)] // the link exists only there
     assert_eq!(
         refused(&rig, add("~/projects/innocent")),
         ErrorCode::NotPermitted
@@ -207,4 +223,90 @@ fn home_and_denied_folders_are_not_offered_to_add() {
         "a plain folder is"
     );
     let _ = Path::new("");
+}
+
+#[test]
+fn a_denied_folder_not_created_yet_counts_through_a_linked_parent() {
+    let rig = rig();
+    assert_eq!(
+        refused(&rig, add("~/pending-accounts")),
+        ErrorCode::NotPermitted,
+        "PARENT ADDED"
+    );
+    assert_eq!(
+        listing(&rig, "~/pending-accounts").typed,
+        None,
+        "PARENT OFFERED"
+    );
+    assert_eq!(
+        refused(&rig, browse("~/pending-accounts/new/")),
+        ErrorCode::NotPermitted
+    );
+    assert_eq!(
+        refused(&rig, browse("~/AppData/")),
+        ErrorCode::NotPermitted,
+        "MISSING APPDATA"
+    );
+    #[cfg(any(target_os = "macos", windows))]
+    assert_eq!(
+        refused(&rig, browse("~/appdata/")),
+        ErrorCode::NotPermitted,
+        "CASE"
+    );
+}
+
+#[test]
+fn unreadable_accounts_toml_shares_no_folders() {
+    let rig = rig();
+    std::fs::write(&rig.accounts, "not [valid toml").expect("break it");
+    // Its account dirs can't be told apart now: nothing is browsed or added rather than all of them.
+    for call in [browse("~/projects/"), add("~/projects/web")] {
+        match ask(&rig, call.clone()) {
+            Some(ServerMessage::Error { error, .. }) => {
+                assert!(!error.message.contains('/'), "{}", error.message)
+            }
+            other => panic!("FAIL OPEN for {call:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn a_dangling_link_into_a_hidden_folder_is_refused_like_a_live_one() {
+    let rig = rig();
+    std::os::unix::fs::symlink(
+        rig.home.join(".ssh/new"),
+        rig.home.join("projects/dangling"),
+    )
+    .expect("link");
+    assert_eq!(
+        refused(&rig, browse("~/projects/dangling/")),
+        ErrorCode::NotPermitted,
+        "DANGLING"
+    );
+    assert_eq!(
+        refused(&rig, add("~/projects/dangling")),
+        ErrorCode::NotPermitted
+    );
+}
+
+#[test]
+fn a_worktree_never_shows_the_branch_of_a_hidden_gitdir() {
+    let rig = rig();
+    let gitdir = rig.home.join(".private-repo/.git/worktrees/x");
+    std::fs::create_dir_all(&gitdir).expect("mkdir");
+    std::fs::write(gitdir.join("HEAD"), "ref: refs/heads/secret-branch\n").expect("head");
+    std::fs::create_dir_all(rig.home.join("projects/wt")).expect("mkdir");
+    std::fs::write(
+        rig.home.join("projects/wt/.git"),
+        format!("gitdir: {}\n", gitdir.display()),
+    )
+    .expect("git file");
+    let wt = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "wt")
+        .expect("listed");
+    assert_eq!(wt.branch, None, "BRANCH LEAKED");
+    assert!(!wt.git);
 }

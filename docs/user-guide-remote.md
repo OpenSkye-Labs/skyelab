@@ -45,7 +45,8 @@ allowed here once:
 - An approval is for one SkyeLab install on one machine. A reinstall, or another app on the same machine, asks again.
 - Under each allowed device, checkboxes say what it may do here: **Run threads** (everything below), **Browse
   folders**, **Add projects** and **Terminal**. A new device, and every device allowed before these existed, gets
-  **Run threads** only; tick the others per device. A change applies to its next request without disconnecting it.
+  **Run threads** only; tick the others per device. A change applies to its next request; turning **Run threads** off
+  or on also reconnects that device.
 
 Connected devices are listed in Settings → Sharing & access, each with a **Disconnect** button, which closes the connection at once.
 A connected device can list projects and threads, start a thread in an existing project, send follow-ups (with a

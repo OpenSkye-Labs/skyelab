@@ -63,3 +63,35 @@ fn it_refuses_no_account_an_unknown_one_and_a_rebind(cx: &mut TestAppContext) {
     assert_eq!(rig.saved().bindings.len(), 1, "no new binding");
     assert!(!rig.projects(cx).contains(&api));
 }
+
+#[gpui::test]
+fn a_later_load_keeps_a_pending_selection(cx: &mut TestAppContext) {
+    let (rig, cx) = rig(cx, |_, _| {});
+    let (api, app) = (rig.home.join("code/api"), rig.home.join("code/app"));
+    for dir in [&api, &app] {
+        rig.ws.update(cx, |ws, cx| ws.add_project(dir.clone(), cx));
+        rig.wait_project(dir, cx);
+    }
+    let id_of = |dir: &Path, cx: &mut VisualTestContext| {
+        rig.ws.read_with(cx, |ws, _| {
+            ws.projects
+                .iter()
+                .find(|p| p.path == dir)
+                .map(|p| p.id)
+                .expect("listed")
+        })
+    };
+    let api_id = id_of(&api, cx);
+    assert_eq!(rig.ws.read_with(cx, |ws, _| ws.folder.clone()), app);
+    // A local add's load (selecting api), then another device's add reloads before it lands.
+    rig.ws.update(cx, |ws, cx| {
+        ws.load_projects(Some(api_id), cx);
+        ws.load_projects(None, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        rig.ws.read_with(cx, |ws, _| ws.folder.clone()),
+        api,
+        "SELECTION DROPPED"
+    );
+}

@@ -14,9 +14,11 @@ stored and shown; remote terminals will check it.
 - An approval written before 1.11 has no `scopes` and reads as `[operate_threads]`, what it could do then; a new Allow
   gets the same. Browse and add-project are opt-in per device. An unknown scope from a newer version grants nothing.
 - An approval the daemon has no scopes for may do nothing (fail closed); a newly approved one gets the defaults.
-- Scopes live beside the approval (node, key hash), not in it, so changing one never closes the connection: the next
-  call reads them. The daemon starts with them in `Config.scopes`, and the app sends scopes before approvals
-  (`remote/scopes.rs`), so no call runs under defaults a narrowed device doesn't have.
+- Scopes live beside the approval (node, key hash), not in it. Changing Browse folders, Add projects or Terminal
+  applies to the device's next call without closing its connection. Run threads going off or back on closes it: the
+  client reconnects and subscribes again, so its shell and resources streams stop and start with the scope. The daemon
+  starts with the scopes in `Config.scopes`, and the app sends scopes before approvals (`remote/scopes.rs`), so no
+  call runs under defaults a narrowed device doesn't have.
 - Ticking a scope is saved first and applied only once saved. Unticking applies first, then saves; if the save fails,
   the error shows and the scope stays off, kept out of later saves too (as a failed Revoke is).
 
@@ -27,7 +29,8 @@ folder is canonicalized (links followed) and `typed` is set when the whole path 
 with NUL or with `..` are refused. The client keeps at most 200 entries and cleans every string
 (`FolderListing::bounded`).
 
-**Roots.** Unlike the local picker, another device stays inside this machine's roots (`daemon/src/folders.rs`): its
+**Roots.** If this machine's accounts.toml can't be read, no folder is shared (its account dirs couldn't be denied).
+Unlike the local picker, another device stays inside this machine's roots (`daemon/src/folders.rs`): its
 home, each project's folder and each bound folder in its accounts.toml (its confirmed folder; a stale binding isn't a
 root), all canonicalized. A folder outside them is `not_permitted` whether it exists or not, and a listed link that
 points outside (`~/code/escape -> /etc`) is left out, since every entry is compared with links followed; a repo's
@@ -37,7 +40,7 @@ browsed or added: SkyeLab's own config, data and cache dirs (release and debug; 
 scopes and accounts.toml), every account's config and gh dirs, and the platform app-data trees in home (`~/Library`,
 `~/AppData`, `~/.config`, `~/.local`, `~/.cache`). A folder holding a denied one can't be added either, nor can home
 itself (it would put every unbound folder there on one account), and neither is offered as "Add". Inside a hidden or
-denied folder, existing and missing paths answer alike. The app checks again that the
+denied folder, existing and missing paths answer alike. A denied folder that doesn't exist yet (an account before its first login) is compared through its nearest existing parent with links followed, and on macOS and Windows regardless of case. The app checks again that the
 folder still resolves to itself, and decides the account on accounts.toml as it writes it. A refusal sent back names
 no path; the detail stays in that machine's log. The client drops a listed path that cleaning would change, rather than
 send back a different one.

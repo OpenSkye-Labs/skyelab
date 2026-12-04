@@ -226,10 +226,14 @@ fn a_scope_change_applies_to_the_next_call_without_closing_the_connection() {
     let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
     send(&mut ws, 2, Call::BrowseFolder { path: "~/".into() });
     refused(recv(&mut ws));
-    rig.daemon.set_scopes(vec![(
-        approvals()[0].clone(),
-        vec![DeviceScope::BrowseFolders],
-    )]);
+    let set = |scopes| {
+        rig.daemon
+            .set_scopes(vec![(approvals()[0].clone(), scopes)])
+    };
+    set(vec![
+        DeviceScope::OperateThreads,
+        DeviceScope::BrowseFolders,
+    ]);
     send(&mut ws, 3, Call::BrowseFolder { path: "~/".into() });
     assert!(matches!(
         recv(&mut ws),
@@ -238,9 +242,51 @@ fn a_scope_change_applies_to_the_next_call_without_closing_the_connection() {
             ..
         })
     ));
-    // Operate went with it.
-    send(&mut ws, 4, Call::ListProjects);
+    set(vec![DeviceScope::OperateThreads]);
+    send(&mut ws, 4, Call::BrowseFolder { path: "~/".into() });
     refused(recv(&mut ws));
+}
+
+/// Run threads going off or back on closes the device's connections: the client reconnects and subscribes again,
+/// so its shell and resources streams stop with the scope and come back with it.
+#[test]
+fn run_threads_changing_closes_the_connection_so_streams_restart() {
+    let rig = rig(None);
+    let set = |scopes| {
+        rig.daemon
+            .set_scopes(vec![(approvals()[0].clone(), scopes)])
+    };
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    send(&mut ws, 2, Call::SubscribeShell);
+    assert!(matches!(
+        recv(&mut ws),
+        Some(ServerMessage::Response { .. })
+    ));
+    set(vec![DeviceScope::BrowseFolders]);
+    assert!(
+        recv(&mut ws).is_none(),
+        "NOT CLOSED when Run threads went off"
+    );
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    send(&mut ws, 3, Call::SubscribeShell);
+    refused(recv(&mut ws));
+    set(vec![DeviceScope::OperateThreads]);
+    assert!(
+        recv(&mut ws).is_none(),
+        "NOT CLOSED when Run threads came back"
+    );
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    send(&mut ws, 4, Call::SubscribeShell);
+    assert!(
+        matches!(
+            recv(&mut ws),
+            Some(ServerMessage::Response {
+                result: Reply::Shell(_),
+                ..
+            })
+        ),
+        "the stream starts again"
+    );
 }
 
 #[test]
