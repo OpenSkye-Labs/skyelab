@@ -45,7 +45,8 @@ another binding owns), then stores and lists the project without taking the wind
 (`skyelab_core::remote_project::remote_binding`): required for an unbound folder and must be one of this machine's
 accounts (no default, an unknown id is refused, the client never sends a config dir); a folder that already resolves
 keeps its account, and a different id is refused: a remote device never rebinds. The id is the one this machine
-publishes in its resources (1.9). The new project reaches every connected client through the shell stream (1.7).
+publishes in its resources (1.9): an email-shaped id goes out keyed (`acct-…`) and the daemon maps it back with
+`skyelab_core::published_id` before the app sees it; a raw email-shaped id is refused. The new project reaches every connected client through the shell stream (1.7).
 
 **Older peers.** The client never sends either call to a machine older than 1.11: it fails at once with "update
 SkyeLab on <machine>".

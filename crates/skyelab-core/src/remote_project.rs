@@ -6,8 +6,8 @@ use std::path::Path;
 
 use crate::AccountsConfig;
 
-/// The local account id `published` names: an [`crate::Account::id`] as this machine's resources publish it.
-// shortcut: exact ids only; R3's keyed-hash id for an email-shaped id maps back through its helper once it lands.
+/// The account `id` names. The daemon has already mapped a published (keyed) id back to this machine's own id
+/// (`skyelab_core::published_id`), so the match is exact.
 pub fn published_account<'a>(config: &'a AccountsConfig, published: &str) -> Option<&'a str> {
     config
         .accounts

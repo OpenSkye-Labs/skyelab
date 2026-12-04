@@ -7,17 +7,20 @@ use skyelab_core::AccountsConfig;
 
 use skyelab_protocol::{
     ErrorCode, PREVIEW_CHARS, PermissionAnswer, Project, RpcError, ShellDelta, ShellSnapshot,
-    Thread, ThreadEvent, ThreadRow,
+    Thread, ThreadEvent,
 };
 use skyelab_store::{RowChange, Store};
 
 use crate::Origin;
 #[path = "backend_not_wired.rs"]
 mod not_wired;
+#[path = "backend_wire.rs"]
+mod wire;
 use crate::shell::{Hub, ShellFeed};
 pub use not_wired::NotWired;
 use serde_json::Value;
 use skyelab_protocol::{DelegateOp, Delegator};
+use wire::{wire_project, wire_thread};
 
 /// Answers RPC calls. Called from a blocking thread, so implementations may block.
 pub trait Backend: Send + Sync + 'static {
@@ -106,6 +109,9 @@ pub struct StoreBackend<A> {
     resources: crate::Resources,
     /// What `~` means in a typed path here.
     home: Option<PathBuf>,
+    /// Keys the id an email-shaped account id goes out as (`skyelab_core::published_id`); `None`: it goes out as
+    /// `private`.
+    secret: Option<String>,
 }
 
 impl<A: Agents> StoreBackend<A> {
@@ -124,6 +130,7 @@ impl<A: Agents> StoreBackend<A> {
             hub: OnceLock::new(),
             resources: crate::Resources::default(),
             home: dirs::home_dir(),
+            secret: None,
         }
     }
 
@@ -136,6 +143,12 @@ impl<A: Agents> StoreBackend<A> {
     /// Shares `resources` instead of a value of its own, so a caller holding them can set what this serves.
     pub fn with_resources(mut self, resources: crate::Resources) -> Self {
         self.resources = resources;
+        self
+    }
+
+    /// The secret that keys published account ids (the same one the app's resources use).
+    pub fn with_published_ids(mut self, secret: Option<String>) -> Self {
+        self.secret = secret;
         self
     }
 
@@ -182,7 +195,11 @@ impl<A: Agents> Backend for StoreBackend<A> {
 
     fn add_project(&self, path: &str, account: Option<&str>) -> Result<Project, RpcError> {
         let dir = crate::folders::project_dir(path, self.home.as_deref(), &self.roots()?)?;
-        self.agents.add_project(&dir, account)
+        let secret = self.secret.as_deref();
+        let account = account
+            .map(|a| crate::folders::local_account(&self.accounts(), secret, a))
+            .transpose()?;
+        self.agents.add_project(&dir, account.as_deref())
     }
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {
@@ -203,7 +220,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
             .into_iter()
             .map(|t| {
                 let (preview, from) = (previews.remove(&t.id), from.remove(&t.id));
-                wire_thread(t, preview, &accounts, from)
+                wire_thread(t, preview, &accounts, from, self.secret.as_deref())
             })
             .collect())
     }
@@ -280,12 +297,12 @@ impl<A: Agents> Backend for StoreBackend<A> {
         let hub = match self.hub.get() {
             Some(hub) => hub,
             None => {
-                let path = self.accounts.clone();
+                let (path, secret) = (self.accounts.clone(), self.secret.clone());
                 let read = Box::new(move |s: &Mutex<Store>, rows: &[RowChange]| {
                     // Read before the store's lock, which the app's UI thread may be waiting on.
                     let accounts = accounts(path.as_deref());
                     match s.lock() {
-                        Ok(s) => read_rows(&s, rows, &accounts),
+                        Ok(s) => read_rows(&s, rows, &accounts, secret.as_deref()),
                         Err(_) => None,
                     }
                 });
@@ -315,7 +332,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
                     .into_iter()
                     .map(|t| {
                         let (preview, from) = (previews.remove(&t.id), from.remove(&t.id));
-                        wire_thread(t, preview, &accounts, from)
+                        wire_thread(t, preview, &accounts, from, self.secret.as_deref())
                     })
                     .collect(),
                 truncated: false,
@@ -336,85 +353,20 @@ fn accounts(path: Option<&Path>) -> AccountsConfig {
     })
 }
 
-fn wire_project(p: skyelab_store::Project) -> Project {
-    Project {
-        id: p.id,
-        name: p.name,
-        // The store only accepts UTF-8 paths, so this is lossless.
-        path: p.path.to_string_lossy().into_owned(),
-        created_at: p.created_at,
-    }
-}
-
-/// A store row as clients see it. `preview` is already cut to `PREVIEW_CHARS` by the store.
-fn wire_thread(
-    t: skyelab_store::Thread,
-    preview: Option<String>,
-    accounts: &AccountsConfig,
-    from: Option<skyelab_store::DelegatedOrigin>,
-) -> Thread {
-    let path = |p: Option<PathBuf>| p.map(|p| p.to_string_lossy().into_owned());
-    Thread {
-        id: t.id,
-        project_id: t.project_id,
-        title: t.title,
-        account_label: accounts
-            .accounts
-            .iter()
-            .find(|a| a.id == t.account_id)
-            .map(|a| a.label.clone())
-            // History only: the account it ran under, as this machine shows it.
-            .or_else(|| t.history_only.clone()),
-        account_id: t.account_id,
-        status: t.status,
-        pinned: t.pinned_at.is_some(),
-        preview,
-        settled_at: t.settled_at,
-        snoozed_until: t.snoozed_until,
-        created_at: t.created_at,
-        updated_at: t.updated_at,
-        row: ThreadRow {
-            cwd: t.cwd.to_string_lossy().into_owned(),
-            permission_mode: t.permission_mode,
-            agent_session_id: t.agent_session_id,
-            worktree_path: path(t.worktree_path),
-            worktree_branch: t.worktree_branch,
-            branch: t.branch,
-            worktree_base: t.worktree_base,
-            pr_url: t.pr_url,
-            pr_state: t.pr_state,
-            parent_thread_id: t.parent_thread_id,
-            pinned_at: t.pinned_at,
-            archived_at: t.archived_at,
-            unread: t.unread,
-            forked_from: t.forked_from,
-            side_of: t.side_of,
-            compare_group: t.compare_group,
-            scheduled_task_id: t.scheduled_task_id,
-            limit_resume_at: t.limit_resume_at,
-            history_only: t.history_only,
-            delegated_from: from.map(|o| skyelab_protocol::DelegatedFrom {
-                machine: o.origin_machine,
-                parent_thread_id: o.parent_thread_id,
-                parent_title: o.parent_title,
-            }),
-        },
-    }
-}
-
 /// Changed rows as they read now: listed, or removed. A project listed again brings its threads back.
 /// `None` when one can't be read: its change would be lost, so the caller restarts every stream.
 fn read_rows(
     store: &Store,
     rows: &[RowChange],
     accounts: &AccountsConfig,
+    secret: Option<&str>,
 ) -> Option<Vec<ShellDelta>> {
     // A preview that can't be read fails the batch too: an update without it would blank the row's last reply.
     let thread = |t: skyelab_store::Thread| {
         let preview = store.last_reply(t.id, PREVIEW_CHARS)?;
         let from = store.delegated_from(t.id)?;
         anyhow::Ok(ShellDelta::ThreadUpdated(Box::new(wire_thread(
-            t, preview, accounts, from,
+            t, preview, accounts, from, secret,
         ))))
     };
     let mut out = Vec::new();

@@ -37,6 +37,7 @@ pub mod process;
 pub mod project_import;
 pub mod project_rules;
 pub mod prompt;
+pub mod published_id;
 pub mod remote_project;
 pub mod scratch;
 pub mod snooze;

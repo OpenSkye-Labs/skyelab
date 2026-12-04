@@ -172,3 +172,59 @@ pub(crate) fn project_dir(
     }
     Ok(dir)
 }
+
+/// The local account id `published` names, as this machine's resources publish ids (1.9): an email-shaped id goes
+/// out keyed and maps back here. A raw email-shaped id never came from them, so it is refused.
+pub(crate) fn local_account(
+    config: &skyelab_core::AccountsConfig,
+    secret: Option<&str>,
+    published: &str,
+) -> Result<String, RpcError> {
+    use skyelab_core::published_id::{account_by_published_id, is_private};
+    let found = secret.and_then(|s| account_by_published_id(&config.accounts, published, s));
+    match found {
+        Some(a) => Ok(a.id.clone()),
+        None if is_private(published) => Err(bad("there is no such account on this machine")),
+        // Unknown ids are refused by the app's binding rule, against accounts.toml as it writes it.
+        None => Ok(published.to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::local_account;
+    use skyelab_core::published_id::published_id;
+    use skyelab_core::{Account, AccountsConfig, Provider};
+
+    fn account(id: &str) -> Account {
+        Account {
+            id: id.into(),
+            label: id.into(),
+            provider: Provider::Claude,
+            config_dir: "/c".into(),
+            gh_config_dir: None,
+            ssh_agent: false,
+        }
+    }
+
+    #[test]
+    fn a_published_id_maps_back_and_a_raw_email_is_refused() {
+        let secret = "secret-one-secret-one-secret-one";
+        let config = AccountsConfig {
+            accounts: vec![account("work"), account("me@example.com")],
+            ..AccountsConfig::default()
+        };
+        let keyed = published_id("me@example.com", secret);
+        assert_eq!(
+            local_account(&config, Some(secret), &keyed).expect("maps"),
+            "me@example.com"
+        );
+        assert_eq!(
+            local_account(&config, Some(secret), "work").expect("plain"),
+            "work"
+        );
+        assert!(local_account(&config, Some(secret), "me@example.com").is_err());
+        // No secret: nothing keyed was published, so the keyed id names nothing here (the app refuses it).
+        assert_eq!(local_account(&config, None, &keyed).expect("passes"), keyed);
+    }
+}
