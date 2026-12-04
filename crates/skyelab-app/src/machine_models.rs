@@ -81,7 +81,7 @@ pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 2], 
     for (provider, bin) in bins {
         for account in config.accounts.iter().filter(|a| a.provider == provider) {
             let mut known = KnownListed::get(cx);
-            if known.asked.iter().any(|a| *a == account.id) {
+            if known.asked.contains(&account.id) {
                 continue;
             }
             let folder = config.bindings.iter().find(|b| {
