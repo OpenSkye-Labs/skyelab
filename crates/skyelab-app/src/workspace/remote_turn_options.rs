@@ -17,11 +17,13 @@ pub(super) struct Checked {
     pub attachments: Vec<Attachment>,
 }
 
-/// `o` checked for an account of `provider`; `codex` is this machine's listed Codex models. `Err` says what was refused.
+/// `o` checked for an account of `provider`; `codex` is this machine's listed Codex models, `listed` its Cursor and
+/// Antigravity ones. `Err` says what was refused.
 pub(super) fn check(
     o: &TurnOptions,
     provider: Provider,
     codex: &[ModelInfo],
+    listed: &crate::machine_models::KnownListed,
 ) -> Result<Checked, String> {
     let resources = crate::machine_resources::build(&crate::machine_resources::Inputs {
         accounts: &[],
@@ -30,6 +32,7 @@ pub(super) fn check(
         spend: &[],
         versions: &[],
         codex_models: codex,
+        listed,
         now_ms: 0,
         // No accounts are listed here: only the providers' lists are read.
         secret: None,
@@ -110,7 +113,8 @@ impl super::ThreadView {
             .try_global::<crate::settings::KnownCodexModels>()
             .map(|k| k.0.clone())
             .unwrap_or_default();
-        let checked = check(o, account.provider, &codex)?;
+        let listed = crate::machine_models::KnownListed::get(cx);
+        let checked = check(o, account.provider, &codex, &listed)?;
         if let Some(why) = crate::workspace::thread::composer::unfit(&account, &checked.attachments)
         {
             return Err(why);
@@ -188,6 +192,7 @@ mod tests {
             &opts(Some(id), Some(effort), Some("plan")),
             Provider::Claude,
             &[],
+            &Default::default(),
         )
         .expect("ok");
         assert_eq!(
@@ -202,19 +207,44 @@ mod tests {
 
     #[test]
     fn anything_not_offered_here_is_refused() {
-        assert!(check(&opts(Some("gpt-9"), None, None), Provider::Claude, &[]).is_err());
+        assert!(
+            check(
+                &opts(Some("gpt-9"), None, None),
+                Provider::Claude,
+                &[],
+                &Default::default()
+            )
+            .is_err()
+        );
         let (id, _) = skyelab_agent::CLAUDE_MODELS[0];
         assert!(
             check(
                 &opts(Some(id), Some("ludicrous"), None),
                 Provider::Claude,
-                &[]
+                &[],
+                &Default::default()
             )
             .is_err()
         );
-        assert!(check(&opts(None, None, Some("yolo")), Provider::Claude, &[]).is_err());
+        assert!(
+            check(
+                &opts(None, None, Some("yolo")),
+                Provider::Claude,
+                &[],
+                &Default::default()
+            )
+            .is_err()
+        );
         // Codex lists only what this machine listed.
-        assert!(check(&opts(Some(id), None, None), Provider::Codex, &[]).is_err());
+        assert!(
+            check(
+                &opts(Some(id), None, None),
+                Provider::Codex,
+                &[],
+                &Default::default()
+            )
+            .is_err()
+        );
         let gpt = ModelInfo {
             id: "gpt-5".into(),
             label: "GPT-5".into(),
@@ -222,13 +252,26 @@ mod tests {
             default_effort: None,
             is_default: false,
         };
-        assert!(check(&opts(Some("gpt-5"), None, None), Provider::Codex, &[gpt]).is_ok());
+        assert!(
+            check(
+                &opts(Some("gpt-5"), None, None),
+                Provider::Codex,
+                &[gpt],
+                &Default::default()
+            )
+            .is_ok()
+        );
     }
 
     #[test]
     fn full_access_is_never_turned_on_from_another_machine() {
-        let err =
-            check(&opts(None, None, Some("bypass")), Provider::Claude, &[]).expect_err("refused");
+        let err = check(
+            &opts(None, None, Some("bypass")),
+            Provider::Claude,
+            &[],
+            &Default::default(),
+        )
+        .expect_err("refused");
         assert!(err.contains("full access"), "{err}");
     }
 
@@ -238,13 +281,56 @@ mod tests {
             attachments: vec![WireAttachment::new("notes.txt", b"hello")],
             ..Default::default()
         };
-        let c = check(&text, Provider::Claude, &[]).expect("a text file passes");
+        let c =
+            check(&text, Provider::Claude, &[], &Default::default()).expect("a text file passes");
         assert_eq!(c.attachments[0].name, "notes.txt");
         assert_eq!(c.pick, None, "no pick keeps the thread's");
         let binary = TurnOptions {
             attachments: vec![WireAttachment::new("a.bin", &[0, 159, 146, 150, 0, 1])],
             ..Default::default()
         };
-        assert!(check(&binary, Provider::Claude, &[]).is_err());
+        assert!(check(&binary, Provider::Claude, &[], &Default::default()).is_err());
+    }
+
+    /// Cursor's and Antigravity's models are offered once listed here: a listed pick passes, an unlisted one doesn't.
+    #[test]
+    fn a_listed_cursor_model_passes_and_an_unlisted_one_is_refused() {
+        let auto = ModelInfo {
+            id: "auto".into(),
+            label: "Auto".into(),
+            efforts: vec![],
+            default_effort: None,
+            is_default: true,
+        };
+        let mut listed = crate::machine_models::KnownListed::default();
+        listed.cursor = vec![auto];
+        assert!(
+            check(
+                &opts(Some("auto"), None, None),
+                Provider::Cursor,
+                &[],
+                &listed
+            )
+            .is_ok()
+        );
+        assert!(
+            check(
+                &opts(Some("gpt-9"), None, None),
+                Provider::Cursor,
+                &[],
+                &listed
+            )
+            .is_err()
+        );
+        let none = Default::default();
+        assert!(
+            check(
+                &opts(Some("auto"), None, None),
+                Provider::Cursor,
+                &[],
+                &none
+            )
+            .is_err()
+        );
     }
 }

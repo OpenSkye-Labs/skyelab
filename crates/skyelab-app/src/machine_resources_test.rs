@@ -45,6 +45,7 @@ fn the_set_names_accounts_sign_in_and_limits_but_no_paths_or_emails() {
         spend: &[],
         versions: &[Some("2.1.0 (Claude Code)".into()), None, None, None],
         codex_models: &[],
+        listed: &Default::default(),
         now_ms: 1000,
         secret: Some(""),
     });
@@ -209,6 +210,7 @@ fn a_label_with_an_email_goes_out_as_the_account_id() {
         spend: &[],
         versions: &[],
         codex_models: &[],
+        listed: &Default::default(),
         now_ms: 0,
         secret: Some(""),
     });
@@ -230,6 +232,7 @@ fn an_email_id_goes_out_opaque() {
         spend: &[],
         versions: &[],
         codex_models: &[],
+        listed: &Default::default(),
         now_ms: 0,
         secret: Some("test-secret-test-secret-test-sec"),
     });
@@ -257,6 +260,7 @@ fn with_no_secret_an_email_id_is_left_out() {
         spend: &[],
         versions: &[],
         codex_models: &[],
+        listed: &Default::default(),
         now_ms: 0,
         secret: None,
     });
@@ -295,6 +299,7 @@ fn each_account_publishes_its_daily_spend_today_first() {
         spend: &spend,
         versions: &[],
         codex_models: &[],
+        listed: &Default::default(),
         now_ms: 0,
         secret: Some(""),
     });

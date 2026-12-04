@@ -10,6 +10,7 @@ use skyelab_ui::debug_renders;
 mod environment;
 mod keymap;
 mod login_cache;
+mod machine_models;
 mod machine_resources;
 mod palette;
 #[cfg(test)]

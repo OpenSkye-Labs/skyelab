@@ -293,6 +293,9 @@ impl ThreadView {
         cx.spawn(async move |this, cx| {
             let listed = task.await;
             let _ = this.update(cx, |this, cx| {
+                if let Ok(models) = &listed {
+                    crate::machine_models::KnownListed::remember(Provider::Cursor, models, cx);
+                }
                 this.composer.cursor_models = Some(listed);
                 this.highlight_current(cx);
                 if this
@@ -370,6 +373,9 @@ impl ThreadView {
         cx.spawn(async move |this, cx| {
             let listed = task.await;
             let _ = this.update(cx, |this, cx| {
+                if let Ok(models) = &listed {
+                    crate::machine_models::KnownListed::remember(Provider::Antigravity, models, cx);
+                }
                 this.composer.antigravity_models = Some(listed);
                 this.highlight_current(cx);
                 if this

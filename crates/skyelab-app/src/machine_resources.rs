@@ -25,6 +25,8 @@ pub(crate) struct Inputs<'a> {
     pub spend: &'a [skyelab_store::usage::UsageDay],
     pub versions: &'a [Option<String>],
     pub codex_models: &'a [ModelInfo],
+    /// Cursor's and Antigravity's, as last listed here (`machine_models`).
+    pub listed: &'a crate::machine_models::KnownListed,
     pub now_ms: i64,
     /// Keys the opaque id an email-shaped account id goes out as (`skyelab_core::published_id`).
     /// `None` (no secret could be made): accounts with an email-shaped id are left out.
@@ -71,8 +73,9 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     })
                     .collect(),
                 Provider::Codex => i.codex_models.iter().map(option).collect(),
-                // shortcut: Cursor and Antigravity list models per account by running their CLI; R4 may ask for them.
-                Provider::Cursor | Provider::Antigravity => Vec::new(),
+                Provider::Cursor | Provider::Antigravity => {
+                    i.listed.of(p).iter().map(option).collect()
+                }
             },
             permission_modes: modes.clone(),
         })
@@ -236,24 +239,35 @@ pub fn install(
                         let spend = (crate::workspace::lock(&store).ok())
                             .and_then(|s| s.usage_days(since).ok())
                             .unwrap_or_default();
-                        Some((config.accounts, usage, spend))
+                        Some((config, usage, spend))
                     })
                     .await;
-                let Some((accounts, usage, spend)) = read else {
+                let Some((config, usage, spend)) = read else {
                     cx.background_executor().timer(EVERY).await;
                     continue;
                 };
+                let accounts = &config.accounts;
                 let built = cx.update(|cx| {
                     if watched {
-                        keep_fresh(&accounts, &bins, &shared, cx);
+                        keep_fresh(accounts, &bins, &shared, cx);
+                        let more = [
+                            (skyelab_core::Provider::Cursor, bins.cursor.clone()),
+                            (
+                                skyelab_core::Provider::Antigravity,
+                                bins.antigravity.clone(),
+                            ),
+                        ];
+                        crate::machine_models::discover(&config, more, cx);
                     }
                     let login = login.read(cx);
                     let codex = cx
                         .try_global::<crate::settings::KnownCodexModels>()
                         .map(|k| k.0.clone())
                         .unwrap_or_default();
+                    let listed = crate::machine_models::KnownListed::get(cx);
                     build(&Inputs {
-                        accounts: &accounts,
+                        accounts,
+                        listed: &listed,
                         signed_in: &|a| signed_in(login.get(a)),
                         usage: &usage,
                         spend: &spend,
