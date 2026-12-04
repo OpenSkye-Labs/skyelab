@@ -1,4 +1,8 @@
-//! The machine name the composer footer shows.
+//! The machine name the composer footer shows, and its chip.
+
+use crate::ui::TestSupportExt as _;
+use crate::ui::{self, Icon, SkyeIcon, h_flex};
+use gpui::{SharedString, prelude::*, px};
 
 /// The machine name every test sees, as long as CI runners' names get.
 const TEST_MACHINE: &str = "Continuous-Integration-Runner-macOS-arm64-Build-Host-07";
@@ -39,4 +43,48 @@ pub(in crate::workspace) fn machine_name() -> Option<String> {
         }
     })
     .clone()
+}
+
+/// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector).
+pub(in crate::workspace) fn machine_chip(
+    name: SharedString,
+    icon: SkyeIcon,
+    hover: gpui::Hsla,
+    choices: bool,
+) -> crate::ui::ObservedElement<gpui::Stateful<gpui::Div>> {
+    let tip: SharedString = format!("Runs on {name}. Click to switch machine").into();
+    h_flex()
+        .id("composer-machine")
+        .test_support()
+        .role(gpui::accesskit::Role::Button)
+        .aria_label(format!("Machines ({name})"))
+        // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
+        .min_w_0()
+        .gap_1p5()
+        .px_1p5()
+        .py_0p5()
+        .rounded(ui::RADIUS)
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover))
+        .tooltip(move |window, cx| crate::ui::Tooltip::new(tip.clone()).build(window, cx))
+        .on_click(|e, window, cx| {
+            crate::workspace::dispatch(
+                Box::new(crate::workspace::env_picker::ShowEnvironments::at(
+                    e.position(),
+                )),
+                window,
+                cx,
+            )
+        })
+        .child(Icon::new(icon).size_3().flex_shrink_0())
+        // Without room for the whole name (up to the chip's cap) the footer moves the chip into its "…" (#252).
+        .child(
+            crate::workspace::shown_text::label("footer-machine-text", name)
+                .min_w(px(28.))
+                .truncate(),
+        )
+        // The ↕ only where there is a machine to switch to (a draft whose project another machine holds too).
+        .when(choices, |chip| {
+            chip.child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
+        })
 }

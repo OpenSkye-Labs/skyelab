@@ -112,7 +112,7 @@ mod side_commands_test;
 #[path = "stash_account_test.rs"]
 mod stash_account_test;
 
-pub(in crate::workspace) use composer_machine::machine_name;
+pub(in crate::workspace) use composer_machine::{machine_chip, machine_name};
 
 use crate::ui::SkyeIcon;
 #[cfg(test)]

@@ -72,6 +72,7 @@ fn subscribe_snapshot_and_change_round_trip() {
     let snap = ShellSnapshot {
         seq: 7,
         projects: vec![Project {
+            account_id: None,
             id: 1,
             name: "app".into(),
             path: "/a".into(),

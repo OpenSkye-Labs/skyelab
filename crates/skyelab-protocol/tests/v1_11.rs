@@ -37,6 +37,7 @@ fn browse_and_add_round_trip() {
         }
     );
     let reply = Reply::ProjectAdded(Project {
+        account_id: None,
         id: 3,
         name: "app".into(),
         path: "/w/app".into(),

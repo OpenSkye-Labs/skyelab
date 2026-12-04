@@ -84,6 +84,7 @@ fn serve(stream: TcpStream, n: usize, how: Misbehave, log: &Log) {
                     let big = ServerMessage::Response {
                         id,
                         result: Reply::Projects(vec![Project {
+                            account_id: None,
                             id: 1,
                             name: "x".repeat(64 * 1024),
                             path: "/p".into(),

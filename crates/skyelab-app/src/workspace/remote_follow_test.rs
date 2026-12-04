@@ -52,6 +52,7 @@ fn a_remote_add_lists_and_selects_the_project_at_once(cx: &mut TestAppContext) {
     let (_remote, _folder, ws, _local, view, cx) = opened(cx);
     let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("machine");
     let added = skyelab_protocol::Project {
+        account_id: None,
         id: 4242,
         name: "added".into(),
         path: "/srv/added".into(),
@@ -85,4 +86,27 @@ fn the_status_bar_shows_the_remote_threads_folder_and_machine(cx: &mut TestAppCo
         shown.iter().any(|(t, _)| t.to_string() == format!("{name} · desktop")),
         "{shown:?}"
     );
+}
+
+/// A new thread there names the account its folder is bound to there (the project row's, 1.14), not "The folder's
+/// account on …".
+#[gpui::test]
+fn a_remote_draft_names_its_folders_account(cx: &mut TestAppContext) {
+    let (remote, _folder, ws, _local, view, cx) = opened(cx);
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("machine");
+    let host = env.read_with(cx, |e, _| e.host.clone());
+    let id = remote.project_id;
+    ws.update_in(cx, |ws, window, cx| {
+        ws.new_thread_on(&crate::workspace::env_mode::NewThreadOn { host, id }, window, cx)
+    });
+    let draft = ws.read_with(cx, |ws, _| ws.remote_page_thread()).expect("the draft");
+    assert_eq!(draft.read_with(cx, |v, _| v.remote_thread_id()), None);
+    env.update(cx, |e, cx| {
+        let p = e.projects.iter_mut().find(|p| p.id == id).expect("project");
+        p.account_id = Some("work".into());
+        cx.notify();
+    });
+    wait_until(cx, "its account", |cx| {
+        draft.read_with(cx, |v, _| v.remote.as_ref().and_then(|r| r.account.clone())) == Some("work".into())
+    });
 }

@@ -162,6 +162,41 @@ impl ThreadView {
             .collect();
         self.scripts
             .update(cx, |m, cx| m.set_remote_scripts(list, cx));
+        self.remote_draft_account(cx);
+    }
+
+    /// A new thread there names the account its folder is bound to there (the project row's, 1.14), as a thread
+    /// names its own: "Label · id", the label from that machine's resources.
+    fn remote_draft_account(&mut self, cx: &mut Context<Self>) {
+        let machines = crate::environment::Machines::shared(cx);
+        let Some(r) = self.remote.as_ref().filter(|r| r.thread_id.is_none()) else {
+            return;
+        };
+        let env = r.env.read(cx);
+        let project = env.projects.iter().find(|p| p.id == self.project_id);
+        let Some(id) = project.and_then(|p| p.account_id.clone()) else {
+            return;
+        };
+        let label = (machines.read(cx).all())
+            .find(|(h, _)| h.eq_ignore_ascii_case(&env.host))
+            .and_then(|(_, m)| {
+                m.accounts
+                    .iter()
+                    .find(|a| a.id == id)
+                    .map(|a| a.label.clone())
+            });
+        let account = match label {
+            Some(label) => format!("{label} · {id}"),
+            None => id,
+        };
+        if let Some(r) = self
+            .remote
+            .as_mut()
+            .filter(|r| r.account.as_ref() != Some(&account))
+        {
+            r.account = Some(account);
+            cx.notify();
+        }
     }
 
     /// The machine's connection changed: back up, the footer is read again.
