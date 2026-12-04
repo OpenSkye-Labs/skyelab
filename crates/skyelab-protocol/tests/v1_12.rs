@@ -248,3 +248,42 @@ fn the_worktree_choice_rides_on_turn_options() {
     assert_eq!(serde_json::to_value(&o).unwrap(), json!({"worktree": true}));
     assert!(TurnOptions::default().is_empty());
 }
+
+#[test]
+fn retain_files_drops_a_file_with_its_rows_and_paths() {
+    let file = |path: &str, old: Option<&str>| ChangedFile {
+        path: path.into(),
+        old_path: old.map(Into::into),
+        status: FileStatus::Modified,
+        binary: false,
+    };
+    let note = |t: &str| DiffRow::Note { text: t.into() };
+    let c = WireChanges {
+        files: vec![
+            file(".env", None),
+            file("a.rs", None),
+            file("b.rs", Some(".old")),
+        ],
+        rows: vec![
+            DiffRow::File { file: 0 },
+            note("secret"),
+            DiffRow::File { file: 1 },
+            note("a"),
+            DiffRow::File { file: 2 },
+            note("b"),
+        ],
+        uncommitted: 3,
+        pending: vec![".env".into(), "a.rs".into(), "b.rs".into()],
+        untracked: vec![".env".into()],
+        thread_paths: Some(vec![".env".into(), "a.rs".into()]),
+        ..Default::default()
+    }
+    .retain_files(|p| !p.starts_with('.'));
+    assert_eq!(c.files, vec![file("a.rs", None)]);
+    assert_eq!(c.rows, vec![DiffRow::File { file: 0 }, note("a")]);
+    assert_eq!(c.pending, vec!["a.rs", "b.rs"]);
+    assert!(c.untracked.is_empty());
+    assert_eq!(c.thread_paths, Some(vec!["a.rs".to_owned()]));
+    assert_eq!(c.uncommitted, 2);
+    assert!(c.consistent());
+}

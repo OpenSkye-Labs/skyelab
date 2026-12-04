@@ -18,6 +18,8 @@ const POLL: Duration = Duration::from_secs(4);
 pub(in crate::workspace) struct RemoteSource {
     pub(in crate::workspace) env: Entity<RemoteEnv>,
     pub(in crate::workspace) thread_id: i64,
+    /// A read is on its way: a poll waits for it rather than drop it (that machine would read again for nothing).
+    loading: bool,
     _poll: Task<()>,
 }
 
@@ -45,6 +47,7 @@ impl ChangesView {
         this.remote = Some(RemoteSource {
             env,
             thread_id,
+            loading: false,
             _poll: poll,
         });
         this.refresh(cx);
@@ -62,6 +65,19 @@ impl ChangesView {
             .is_some_and(|r| &r.env == env && r.thread_id == thread_id)
     }
 
+    /// Retry made `new` for the machine `old` was: this tab reads and acts through the new connection.
+    pub(in crate::workspace) fn rebind_remote(
+        &mut self,
+        old: &Entity<RemoteEnv>,
+        new: &Entity<RemoteEnv>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(r) = self.remote.as_mut().filter(|r| &r.env == old) {
+            (r.env, r.loading) = (new.clone(), false);
+            self.refresh(cx);
+        }
+    }
+
     fn ask(&self, op: GitOp, cx: &gpui::App) -> Option<skyelab_client::Pending<GitReply>> {
         let r = self.remote.as_ref()?;
         Some(r.env.read(cx).client().git(GitAt::Thread(r.thread_id), op))
@@ -71,16 +87,27 @@ impl ChangesView {
         let op = GitOp::Changes {
             ignore_whitespace: self.prefs.ignore_whitespace,
         };
+        if skip_same && self.remote.as_ref().is_some_and(|r| r.loading) {
+            return;
+        }
         let Some(pending) = self.ask(op, cx) else {
             return;
         };
+        if let Some(r) = self.remote.as_mut() {
+            r.loading = true;
+        }
         self._load = Some(cx.spawn(async move |this, cx| {
             let loaded = match pending.recv_async().await {
                 Ok(GitReply::Changes(c)) => Ok(wire::from_wire(c)),
                 Ok(_) => Err(anyhow::anyhow!("that machine answered something else")),
                 Err(e) => Err(anyhow::anyhow!("{e}")),
             };
-            let _ = this.update(cx, |this, cx| this.loaded(loaded, skip_same, cx));
+            let _ = this.update(cx, |this, cx| {
+                if let Some(r) = this.remote.as_mut() {
+                    r.loading = false;
+                }
+                this.loaded(loaded, skip_same, cx)
+            });
         }));
     }
 
@@ -139,10 +166,17 @@ impl ChangesView {
         &self,
         message: String,
     ) -> Result<GitOp, SharedString> {
-        let paths = self
+        let mut paths = self
             .picked_paths()
             .ok_or("nothing to commit: tick the files to commit")?;
-        let tree = (self.changes.as_ref().and_then(|c| c.tree.clone())).ok_or(
+        let changes = self.changes.as_ref();
+        // Every change ticked: named one by one, since that machine commits only files this tab was shown.
+        if paths.is_empty() {
+            paths = changes
+                .map(|c| c.pending.iter().cloned().collect())
+                .unwrap_or_default();
+        }
+        let tree = (changes.and_then(|c| c.tree.clone())).ok_or(
             "the files were changing while the Changes tab loaded; refresh it, then commit",
         )?;
         Ok(GitOp::Commit {

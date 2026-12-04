@@ -19,8 +19,8 @@ pub use device::{device_code, device_key_hash, is_device_key, new_device_key};
 pub use folders::{FolderEntry, FolderListing, MAX_BROWSE_PATH, MAX_FOLDERS, PROJECTS_SINCE_MINOR};
 pub use git::{
     BranchInfo, ChangedFile, DiffRow, DirEntry, DirListing, EntryKind, FileContent, FileStatus,
-    GIT_SINCE_MINOR, GitAt, GitOp, GitReply, LineKind, MAX_COMMIT_PATHS, MAX_DIFF_BYTES,
-    MAX_DIR_ENTRIES, MAX_GIT_PATH, MAX_GIT_TEXT, WireChanges,
+    GIT_SINCE_MINOR, GIT_WRITE_TIMEOUT, GitAt, GitOp, GitReply, LineKind, MAX_COMMIT_PATHS,
+    MAX_DIFF_BYTES, MAX_DIR_ENTRIES, MAX_GIT_PATH, MAX_GIT_TEXT, WireChanges,
 };
 pub use magicdns::is_magicdns_name;
 pub use resources::{

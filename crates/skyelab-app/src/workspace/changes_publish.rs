@@ -178,7 +178,10 @@ impl ChangesView {
         if self.remote.is_some() {
             return match self.remote_commit(message) {
                 Ok(op) => self.remote_publish(op, push, window, cx),
-                Err(why) => (self.publish_error, self.publish_note) = (Some(why), None),
+                Err(why) => {
+                    (self.publish_error, self.publish_note) = (Some(why), None);
+                    cx.notify();
+                }
             };
         }
         let tree = self.changes.as_ref().and_then(|c| c.tree.clone());

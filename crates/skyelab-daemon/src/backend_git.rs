@@ -2,6 +2,8 @@
 //! its project's), checked by R5's `Reach` before anything is read. Files are read here; the diff, branch and every
 //! git action go to the app, which runs the same code its own panels do under the thread's account here.
 
+use std::path::{Path, PathBuf};
+
 use skyelab_protocol::{ErrorCode, GitAt, GitOp, GitReply, RpcError};
 
 use super::{Agents, StoreBackend};
@@ -31,10 +33,34 @@ impl<A: Agents> StoreBackend<A> {
         };
         let reach = self.reach()?;
         let dir = reach.folder(&folder, own_worktree)?;
+        // git names files from the repo's root, which may be above the folder: only what is in the folder, and not
+        // hidden or denied there, is shown or committed (R5's rule, as for the Files tab).
+        let root = repo_root(&dir);
+        let keep = |rel: &str| {
+            let full = root.join(rel);
+            full.starts_with(&dir) && !reach.private_below(&dir, &full)
+        };
         match op {
             GitOp::ListDir { path } => crate::thread_files::list(&reach, &dir, &path),
             GitOp::ReadFile { path } => crate::thread_files::read(&reach, &dir, &path),
-            op => self.agents.git(thread_id, &dir, op),
+            GitOp::Commit { paths, .. } if paths.is_empty() || !paths.iter().all(|p| keep(p)) => {
+                Err(RpcError::new(
+                    ErrorCode::NotPermitted,
+                    "commit names the files to take, all in the thread's folder and none hidden",
+                ))
+            }
+            op => match self.agents.git(thread_id, &dir, op)? {
+                GitReply::Changes(c) => Ok(GitReply::Changes(c.retain_files(keep))),
+                other => Ok(other),
+            },
         }
     }
+}
+
+/// The repo `dir` is in: the nearest folder up from it holding `.git` (a worktree's is a file), else `dir`.
+fn repo_root(dir: &Path) -> PathBuf {
+    (dir.ancestors())
+        .find(|a| a.join(".git").symlink_metadata().is_ok())
+        .unwrap_or(dir)
+        .to_owned()
 }

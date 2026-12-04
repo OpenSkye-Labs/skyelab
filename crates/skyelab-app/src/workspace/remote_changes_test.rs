@@ -89,7 +89,7 @@ fn the_footer_and_changes_tab_show_that_machines_diff_and_commit_and_push_go_the
         commit,
         Some(GitOp::Commit {
             message: "edit a".into(),
-            paths: vec![],
+            paths: vec!["a.txt".into()],
             tree: "a".repeat(40),
         })
     );
@@ -158,4 +158,35 @@ fn the_files_tab_lists_and_previews_that_machines_files_read_only(cx: &mut TestA
         assert!(!p.can_edit(), "read-only");
         assert!(p.root.to_string_lossy().starts_with("remote:"), "never a folder here");
     });
+}
+
+#[gpui::test]
+fn the_changes_tab_follows_a_retry_onto_the_new_connection(cx: &mut TestAppContext) {
+    let (mut remote, _folder, ws, _local, view, cx) = opened(cx);
+    assert!(!view.read_with(cx, |v, _| v.footer_picks()), "a sent thread picks no checkout");
+    view.update(cx, |_, cx| cx.emit(ThreadViewEvent::OpenChanges));
+    wait_until(cx, "the Changes tab", |cx| {
+        ws.read_with(cx, |ws, _| ws.changes_views.iter().any(|c| c.upgrade().is_some()))
+    });
+    let tab = ws.read_with(cx, |ws, _| ws.changes_views[0].upgrade().expect("tab"));
+    remote.stop();
+    ws.update_in(cx, |_, window, cx| {
+        window.dispatch_action(
+            Box::new(super::RetryEnvironment {
+                host: NODE_NAME.into(),
+            }),
+            cx,
+        )
+    });
+    remote.serve();
+    let scopes = vec![DeviceScope::OperateThreads, DeviceScope::BrowseFolders];
+    let approvals = skyelab_daemon::testing::approvals();
+    remote.daemon.as_ref().expect("served").set_scopes(vec![(approvals[0].clone(), scopes)]);
+    wait_until(cx, "connected again", |cx| state(&ws, cx) == "Connected");
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned().expect("env"));
+    wait_until(cx, "the tab on the new connection", |cx| {
+        tab.read_with(cx, |c, _| c.shows_remote(&env, remote.thread_id))
+    });
+    tab.update_in(cx, |c, window, cx| c.run_git(GitAction::Push, window, cx));
+    wait_until(cx, "a push through it", |_| ops(&remote).contains(&GitOp::Push));
 }

@@ -168,7 +168,7 @@ fn another_device_sees_the_diff_commits_it_and_pushes_under_this_machines_accoun
     // A stale snapshot is refused; the one seen commits.
     let commit = |tree: String| GitOp::Commit {
         message: "edit a".into(),
-        paths: vec![],
+        paths: vec!["a.txt".into()],
         tree,
     };
     let stale = error_of(ask(&client, 5, at, commit("0".repeat(40)), cx));

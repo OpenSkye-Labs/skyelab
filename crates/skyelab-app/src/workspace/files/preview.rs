@@ -319,7 +319,8 @@ impl BasePanel for PreviewPanel {
         !self.edit.dirty
     }
     fn on_removed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.path.as_os_str().is_empty() {
+        // Another machine's file can't be reopened as a file here.
+        if !self.path.as_os_str().is_empty() && !is_remote(&self.root) {
             let (root, path) = (self.root.clone(), self.path.clone());
             crate::workspace::reopen::remember(
                 window,

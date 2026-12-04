@@ -186,7 +186,10 @@ impl FileTreePanel {
             _watch: None,
             _status: None,
         };
-        this.set_root(root, cx);
+        // An empty root: another machine's tree, which `set_remote` fills; nothing of this disk is read for it.
+        if !root.as_os_str().is_empty() {
+            this.set_root(root, cx);
+        }
         this
     }
 
@@ -323,6 +326,8 @@ impl FileTreePanel {
                     _ => false,
                 };
                 let first = !self.tree.loaded.contains_key(&dir);
+                // A root that failed before shows again even when it lists the same (empty) folder.
+                let cleared = dir.is_empty() && self.error.is_some();
                 let same = self.tree.loaded.get(&dir) == Some(&listing);
                 // Expand all leaves a folder cut at the cap closed: its listing is only the first part.
                 if self.expanding && listing.truncated && !dir.is_empty() {
@@ -337,7 +342,7 @@ impl FileTreePanel {
                         .insert(dir.clone(), cx.background_executor().now());
                 }
                 // Nothing changed here (a refresh of an untouched folder): no rebuild, no redraw.
-                if same && !filled && !self.again.contains(&dir) {
+                if same && !filled && !self.again.contains(&dir) && !cleared {
                     return;
                 }
             }

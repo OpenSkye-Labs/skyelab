@@ -12,7 +12,8 @@ impl FileTreePanel {
     /// Shows thread (or project) `at` of `env`'s machine: everything starts closed there.
     pub fn set_remote(&mut self, env: Entity<RemoteEnv>, at: GitAt, cx: &mut Context<Self>) {
         let root = crate::workspace::files::preview::remote_root(&env.read(cx).host, at);
-        if root == self.root && self.remote.is_some() {
+        // The same thread through the same connection: nothing to do. After Retry, the new connection reads.
+        if root == self.root && self.remote.as_ref().is_some_and(|(e, _)| e == &env) {
             return;
         }
         // No folder watch and no git status here: nothing of this disk is read for it.

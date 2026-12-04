@@ -35,7 +35,26 @@ impl Agents for Agent {
             .lock()
             .expect("seen lock")
             .push((thread_id, dir.to_owned(), op));
-        Ok(GitReply::Done { note: "ran".into() })
+        Ok(
+            match self.0.lock().expect("seen lock").last().map(|s| &s.2) {
+                Some(GitOp::Changes { .. }) => GitReply::Changes(skyelab_protocol::WireChanges {
+                    files: ["src/main.rs", "README.md", "src/.env"]
+                        .map(|p| skyelab_protocol::ChangedFile {
+                            path: p.into(),
+                            old_path: None,
+                            status: skyelab_protocol::FileStatus::Added,
+                            binary: false,
+                        })
+                        .into(),
+                    rows: (0..3)
+                        .map(|file| skyelab_protocol::DiffRow::File { file })
+                        .collect(),
+                    pending: vec!["src/main.rs".into(), "README.md".into(), "src/.env".into()],
+                    ..Default::default()
+                }),
+                _ => GitReply::Done { note: "ran".into() },
+            },
+        )
     }
 }
 
@@ -43,10 +62,13 @@ struct Rig {
     daemon: skyelab_daemon::Daemon,
     seen: Seen,
     home: tempfile::TempDir,
-    /// The thread in `~/code/app`, and one whose folder is outside every root.
+    /// The thread in `~/code/app`, one in its `src` (the repo's root is above it), and one whose folder is outside
+    /// every root.
     thread: i64,
+    sub: i64,
     outside: i64,
     project: i64,
+    store: Arc<Mutex<Store>>,
     _elsewhere: tempfile::TempDir,
 }
 
@@ -81,10 +103,13 @@ fn rig(scopes: &[DeviceScope]) -> Rig {
         store.create_thread(&row).expect("thread").id
     };
     let thread = new(&app);
+    let sub = new(&app.join("src"));
     let outside = new(elsewhere.path());
+    let store = Arc::new(Mutex::new(store));
     let seen = Seen::default();
     let backend: Arc<dyn Backend> = Arc::new(
-        StoreBackend::new(store, Agent(seen.clone())).with_home(Some(home.path().to_owned())),
+        StoreBackend::shared(store.clone(), Agent(seen.clone()), None)
+            .with_home(Some(home.path().to_owned())),
     );
     let mut config = test_config();
     config.scopes = vec![(approvals()[0].clone(), scopes.to_vec())];
@@ -94,8 +119,10 @@ fn rig(scopes: &[DeviceScope]) -> Rig {
         seen,
         home,
         thread,
+        sub,
         outside,
         project: p.id,
+        store,
         _elsewhere: elsewhere,
     }
 }
@@ -271,5 +298,85 @@ fn the_app_gets_the_checked_folder_and_writes_need_a_thread() {
             ),
             (None, app, GitOp::Branch),
         ]
+    );
+}
+
+#[test]
+fn a_diff_and_a_commit_keep_to_the_folder_and_leave_hidden_files_out() {
+    let rig = rig(&BOTH);
+    let at = GitAt::Thread(rig.sub);
+    let Ok(GitReply::Changes(c)) = ask(
+        &rig,
+        at,
+        GitOp::Changes {
+            ignore_whitespace: false,
+        },
+    ) else {
+        panic!("changes")
+    };
+    let paths: Vec<&str> = c.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        ["src/main.rs"],
+        "outside the folder and hidden files are dropped"
+    );
+    assert_eq!(c.pending, ["src/main.rs"]);
+    assert!(c.consistent());
+    let commit = |paths: &[&str]| GitOp::Commit {
+        message: "m".into(),
+        paths: paths.iter().map(|p| (*p).to_owned()).collect(),
+        tree: "a".repeat(40),
+    };
+    for refused in [
+        &[][..],
+        &["README.md"],
+        &["src/.env"],
+        &["src/main.rs", "src/.env"],
+    ] {
+        let err = ask(&rig, at, commit(refused)).unwrap_err();
+        assert_eq!(err.code, ErrorCode::NotPermitted, "{refused:?}");
+    }
+    assert_eq!(
+        ask(&rig, at, commit(&["src/main.rs"])).unwrap(),
+        GitReply::Done { note: "ran".into() }
+    );
+}
+
+#[test]
+fn a_thread_in_its_own_project_worktree_is_reachable() {
+    let rig = rig(&BOTH);
+    let app = rig.home.path().join("code/app");
+    let wt = app.join(".skyelab/worktrees/fix-1");
+    std::fs::create_dir_all(&wt).expect("worktree");
+    std::fs::write(wt.join("README.md"), "hi\n").expect("readme");
+    std::fs::write(wt.join(".git"), "gitdir: elsewhere\n").expect("git file");
+    // A thread whose folder is that worktree: only its row's worktree path lets it through.
+    let id = rig
+        .store
+        .lock()
+        .expect("store")
+        .create_thread(&skyelab_store::NewThread {
+            project_id: rig.project,
+            title: "wt",
+            cwd: &wt,
+            account_id: "work",
+            status: "idle",
+        })
+        .expect("thread")
+        .id;
+    assert_eq!(
+        ask(&rig, GitAt::Thread(id), read("README.md"))
+            .unwrap_err()
+            .code,
+        ErrorCode::NotPermitted
+    );
+    let store = rig.store.lock().expect("store");
+    store
+        .set_thread_worktree(id, Some(&wt), Some("skyelab/fix-1"))
+        .expect("worktree row");
+    drop(store);
+    assert_eq!(
+        ask(&rig, GitAt::Thread(id), read("README.md")).unwrap(),
+        GitReply::File(FileContent::Text("hi\n".into()))
     );
 }

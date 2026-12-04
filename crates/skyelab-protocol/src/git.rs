@@ -17,6 +17,8 @@ pub const MAX_DIR_ENTRIES: usize = 2_000;
 pub const MAX_GIT_PATH: usize = 4096;
 /// The longest commit message, PR title or PR body a `git` op accepts, in bytes.
 pub const MAX_GIT_TEXT: usize = 64 << 10;
+/// How long a commit, push, pull or PR may take there (hooks, GitHub): the serving app and a client wait this long.
+pub const GIT_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(180);
 /// The most paths one `commit` names.
 pub const MAX_COMMIT_PATHS: usize = 10_000;
 
@@ -251,6 +253,42 @@ impl WireChanges {
             out.push(DiffRow::TooLarge { lines: n });
         }
         self.rows = out;
+        self
+    }
+
+    /// Only the files `keep` takes (by path), with their rows; the rest, and their paths in `pending`, `untracked` and
+    /// `thread_paths`, are gone as if they had never changed. A rename is kept only when both its paths are.
+    pub fn retain_files(mut self, keep: impl Fn(&str) -> bool) -> Self {
+        let kept: Vec<bool> = (self.files.iter())
+            .map(|f| keep(&f.path) && f.old_path.as_deref().is_none_or(&keep))
+            .collect();
+        let mut index = Vec::with_capacity(kept.len());
+        let mut n = 0;
+        for k in &kept {
+            index.push(k.then_some(n));
+            n += usize::from(*k);
+        }
+        let mut on = true;
+        self.rows.retain_mut(|row| {
+            if let DiffRow::File { file } = row {
+                match index.get(*file).copied().flatten() {
+                    Some(i) => (*file, on) = (i, true),
+                    None => on = false,
+                }
+            }
+            on
+        });
+        let mut i = 0;
+        self.files.retain(|_| {
+            i += 1;
+            kept[i - 1]
+        });
+        self.pending.retain(|p| keep(p));
+        self.untracked.retain(|p| keep(p));
+        if let Some(t) = self.thread_paths.as_mut() {
+            t.retain(|p| keep(p));
+        }
+        self.uncommitted = self.uncommitted.min(self.pending.len());
         self
     }
 

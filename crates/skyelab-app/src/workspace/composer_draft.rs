@@ -147,13 +147,10 @@ impl ThreadView {
             drop(s);
             anyhow::Ok((saver.read(&store, &owner)?, title))
         });
-        // Another machine's draft: its project id names a project there, so this store holds no draft of it.
-        let remote = self.remote.is_some();
         cx.spawn_in(window, async move |this, cx| {
             let Ok((draft, source)) = task.await else {
                 return;
             };
-            let draft = if remote { Default::default() } else { draft };
             let _ = this.update_in(cx, |this, window, cx| {
                 this.composer.extras.forked_from = source;
                 // Typed meanwhile: what the user has now wins.

@@ -121,8 +121,8 @@ pub struct UiAgents {
 }
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
-/// A push, pull or PR talks to GitHub and may run hooks: it gets longer than a UI answer.
-const GIT_TIMEOUT: Duration = Duration::from_secs(180);
+/// A push, pull or PR talks to GitHub and may run hooks: it gets longer than a UI answer, as long as a client waits.
+const GIT_TIMEOUT: Duration = skyelab_protocol::GIT_WRITE_TIMEOUT;
 /// How often a waiting call checks whether its device was cut off, so its daemon thread is freed soon after.
 const GATE_POLL: Duration = Duration::from_millis(50);
 

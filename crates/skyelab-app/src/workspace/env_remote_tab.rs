@@ -6,6 +6,7 @@ use super::super::Workspace;
 use super::super::center::Page;
 use super::super::changes::ChangesView;
 use super::super::thread::{ThreadView, ThreadViewEvent};
+use crate::environment::RemoteEnv;
 use gpui::{AppContext as _, Context, Entity, Window};
 
 impl Workspace {
@@ -23,6 +24,8 @@ impl Workspace {
                     if let Some(env) = view.read(cx).remote_env().cloned() {
                         env.update(cx, |e, cx| e.load_threads(cx));
                     }
+                    // Now the thread's own folder (a new worktree's branch), no longer its project's.
+                    view.update(cx, |v, cx| v.refresh_footer(cx));
                 }
                 ThreadViewEvent::OpenChanges | ThreadViewEvent::OpenPath(_) => {
                     this.open_remote_changes(view, window, cx);
@@ -49,6 +52,24 @@ impl Workspace {
         );
         self.env.tabs.push((view.clone(), sub));
         self.show(Page::RemoteThread(view.downgrade()), window, cx);
+    }
+
+    /// Retry made `new` for the machine `old` was: open Changes and Files tabs on it read through the new connection.
+    pub(in crate::workspace) fn rebind_git_tabs(
+        &mut self,
+        old: &Entity<RemoteEnv>,
+        new: &Entity<RemoteEnv>,
+        cx: &mut Context<Self>,
+    ) {
+        for changes in self.changes_views.iter().filter_map(|c| c.upgrade()) {
+            changes.update(cx, |c, cx| c.rebind_remote(old, new, cx));
+        }
+        for (tab, _) in &self.env.tabs {
+            if tab.read(cx).remote_env() == Some(new) {
+                tab.update(cx, |t, cx| t.refresh_footer(cx));
+            }
+        }
+        self.files_follow_thread(cx);
     }
 
     /// The Changes tab of a remote thread, shown in the right dock: its open one, else a new one. `None` before the

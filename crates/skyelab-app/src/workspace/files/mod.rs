@@ -165,13 +165,22 @@ impl Workspace {
 
     fn open_file_tree(&mut self, _: &OpenFileTree, window: &mut Window, cx: &mut Context<Self>) {
         // Another machine's thread: its files are listed there (`files_follow_thread`), none of this disk's.
-        let remote = self.remote_files(cx).map(|_| PathBuf::new());
-        let Some(root) = self.files_root(cx).or(remote) else {
+        let remote = self
+            .files_root(cx)
+            .is_none()
+            .then(|| self.remote_files(cx))
+            .flatten();
+        let Some(root) = self
+            .files_root(cx)
+            .or(remote.as_ref().map(|_| PathBuf::new()))
+        else {
             return;
         };
         match self.files.tree.as_ref().and_then(|t| t.upgrade()) {
             Some(tab) => {
-                tab.update(cx, |t, cx| t.set_root(root, cx));
+                if remote.is_none() {
+                    tab.update(cx, |t, cx| t.set_root(root, cx));
+                }
                 self.show_right_panel(tab.entity_id().into(), window, cx);
                 tab.update(cx, |t, cx| window.focus(&t.focus_handle(cx), cx));
             }

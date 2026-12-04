@@ -385,8 +385,9 @@ impl ThreadView {
 
 impl ThreadView {
     /// Before the first send, a thread's footer picks the branch and checkout.
-    pub(super) fn footer_picks(&self) -> bool {
-        self.thread.is_none() && !self.starting && !self.is_side_chat()
+    pub(in crate::workspace) fn footer_picks(&self) -> bool {
+        // A draft: nothing sent, here or on another machine (a remote view has no store row).
+        self.is_draft()
     }
 
     /// The checkout item: before the first send its menu, else what it runs in, in one word.
