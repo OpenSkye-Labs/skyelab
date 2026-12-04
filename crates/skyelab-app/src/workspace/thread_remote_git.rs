@@ -4,9 +4,10 @@
 
 use super::super::ThreadView;
 use crate::environment::ConnState;
+use crate::workspace::thread::composer::composer_menu::{self, MenuKind};
 use crate::workspace::thread::composer::composer_state::Footer;
 use gpui::{Context, SharedString, Task};
-use skyelab_protocol::{GIT_SINCE_MINOR, GitAt, GitOp, GitReply};
+use skyelab_protocol::{GIT_MORE_SINCE_MINOR, GIT_SINCE_MINOR, GitAt, GitOp, GitReply};
 use std::time::Duration;
 
 /// How often a remote footer reads that machine's git state again between turns (a local one follows a folder
@@ -65,6 +66,46 @@ impl ThreadView {
         self.remote
             .as_ref()
             .is_some_and(|r| r.env.read(cx).speaks(GIT_SINCE_MINOR))
+    }
+
+    /// The thread's machine answers 1.14's `files`, `status`, `branches` and `switch`: its `@` menu, Files marks and
+    /// branch picker can be offered.
+    pub(in crate::workspace) fn remote_speaks_git_more(&self, cx: &gpui::App) -> bool {
+        self.remote
+            .as_ref()
+            .is_some_and(|r| r.env.read(cx).speaks(GIT_MORE_SINCE_MINOR))
+    }
+
+    /// The `@` menu on a remote thread: that machine's models for the thread's provider, then the folder's files as
+    /// that machine lists them (by its Files rule). Other menus list this machine's things, so they stay off.
+    pub(in crate::workspace) fn load_remote_at_items(
+        &mut self,
+        kind: MenuKind,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(r), Some(at)) = (self.remote.as_ref(), self.remote_git_at()) else {
+            return;
+        };
+        if kind != MenuKind::Files || !self.remote_speaks_git_more(cx) {
+            return;
+        }
+        let models: Vec<(String, String)> = (r.models.iter())
+            .map(|m| (m.id.clone(), m.label.clone()))
+            .collect();
+        let mut items = r
+            .provider
+            .map(|p| composer_menu::model_items(&models, p))
+            .unwrap_or_default();
+        let pending = r.client.git(at, GitOp::Files);
+        cx.spawn(async move |this, cx| {
+            // A refusal (a scope off there) or a lost connection lists no files, never this machine's.
+            if let Ok(GitReply::Files(files)) = pending.recv_async().await {
+                items.extend(composer_menu::file_items(&files));
+            }
+            let items = std::sync::Arc::new(items);
+            let _ = this.update(cx, |this, cx| this.set_menu_items(kind, items, cx));
+        })
+        .detach();
     }
 
     /// The thread runs in a worktree of its own there, as its row there says.

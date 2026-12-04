@@ -268,8 +268,9 @@ impl ThreadView {
             menu.query = t.query;
             return self.rank_menu(cx);
         }
-        // Another machine's thread: no menu of this machine's.
-        if self.remote.is_some() {
+        // Another machine's thread: only its own files and models (1.14), never a menu of this machine's.
+        if self.remote.is_some() && !(t.kind == MenuKind::Files && self.remote_speaks_git_more(cx))
+        {
             self.composer.menu = None;
             return;
         }
@@ -292,7 +293,7 @@ impl ThreadView {
     pub(in crate::workspace) fn load_menu_items(&mut self, kind: MenuKind, cx: &mut Context<Self>) {
         // Its files, threads and commands are on the other machine: nothing of this machine's is offered.
         if self.remote.is_some() {
-            return;
+            return self.load_remote_at_items(kind, cx);
         }
         let cwd = self.cwd.clone();
         let account = self.composer_account();
@@ -328,7 +329,7 @@ impl ThreadView {
         .detach();
     }
 
-    fn set_menu_items(
+    pub(in crate::workspace) fn set_menu_items(
         &mut self,
         kind: MenuKind,
         items: Arc<Vec<MenuItem>>,

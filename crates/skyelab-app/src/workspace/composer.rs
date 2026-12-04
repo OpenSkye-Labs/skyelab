@@ -38,7 +38,7 @@ pub(in crate::workspace) mod composer_mentions;
 #[path = "composer_mentions_test.rs"]
 mod composer_mentions_test;
 #[path = "composer_menu.rs"]
-mod composer_menu;
+pub(in crate::workspace) mod composer_menu;
 #[cfg(test)]
 #[path = "composer_menu_test.rs"]
 mod composer_menu_test;

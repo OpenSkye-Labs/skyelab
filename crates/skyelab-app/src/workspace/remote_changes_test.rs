@@ -244,3 +244,31 @@ fn remote_footer_refresh_follows_changes_there_and_a_reconnect(cx: &mut TestAppC
     remote.daemon.as_ref().expect("served").set_scopes(vec![(approvals[0].clone(), scopes)]);
     wait_until(cx, "the count after the reconnect", |cx| count(cx) == Some(3));
 }
+
+/// `@` on another machine's thread (1.14) lists that machine's files by its Files rule, never this machine's and never
+/// a hidden one; picking one mentions it as the agent there will read it.
+#[gpui::test]
+fn at_on_a_remote_thread_lists_that_machines_files(cx: &mut TestAppContext) {
+    let (_remote, _folder, _ws, _local, view, cx) = opened(cx);
+    view.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.simulate_keystrokes("@");
+    wait_until(cx, "the @ menu to load", |cx| {
+        view.read_with(cx, |t, _| t.composer.menu.as_ref().is_some_and(|m| m.items.is_some()))
+    });
+    let labels: Vec<String> = view.read_with(cx, |t, _| {
+        let m = t.composer.menu.as_ref().expect("menu");
+        m.rows.iter().map(|&i| m.items.as_ref().expect("items")[i].label.clone()).collect()
+    });
+    assert!(labels.contains(&"src/main.rs".to_owned()), "{labels:?}");
+    assert!(!labels.iter().any(|l| l.starts_with('.')), "{labels:?}");
+    cx.simulate_keystrokes("m a i n . r s");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    view.read_with(cx, |t, cx| assert_eq!(t.prompt.read(cx).value().as_ref(), "@src/main.rs "));
+    // `$`, `/` and `#` would list this machine's skills, commands and threads: none opens there.
+    view.update_in(cx, |t, window, cx| t.set_prompt("", window, cx));
+    cx.simulate_keystrokes("/");
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |t, _| t.composer.menu.is_none()));
+}
