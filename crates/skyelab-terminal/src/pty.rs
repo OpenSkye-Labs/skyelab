@@ -126,11 +126,23 @@ mod unix {
                 let Some((pty, pid)) = job.lock().unwrap_or_else(|e| e.into_inner()).take() else {
                     return;
                 };
-                if let Some(pid) = pid {
-                    // The shell isn't reaped until `pty` drops, so its pid (the group's id) can't be reused meanwhile.
-                    let _ = kill_process_group(pid, Signal::HUP);
+                // A foreground job under job control leads a group of its own: read it before the hangup moves it.
+                let front = pty
+                    .as_ref()
+                    .and_then(|p| rustix::termios::tcgetpgrp(p.file()).ok())
+                    .filter(|g| Some(*g) != pid);
+                let groups = [pid, front];
+                // The shell isn't reaped until `pty` drops, so its pid (the group's id) can't be reused meanwhile.
+                // shortcut: a foreground group that ends during the grace could have its id reused before the kill
+                // (rare), and background jobs in other groups are left, as a local terminal leaves them.
+                for g in groups.iter().flatten() {
+                    let _ = kill_process_group(*g, Signal::HUP);
+                }
+                if pid.is_some() {
                     std::thread::sleep(HANGUP_GRACE);
-                    let _ = kill_process_group(pid, Signal::KILL);
+                }
+                for g in groups.iter().flatten() {
+                    let _ = kill_process_group(*g, Signal::KILL);
                 }
                 drop(pty);
             };

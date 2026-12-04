@@ -469,3 +469,50 @@ fn a_close_never_frees_a_slot_while_its_shell_still_starts() {
     let err = answer(&mut ws, 102, &mut out).expect_err("the closing shell still holds its slot");
     assert_eq!(err.code, ErrorCode::TooManyRequests);
 }
+
+/// A foreground job under job control runs in a process group of its own: ending the shell's group alone would leave
+/// one that ignores the hangup running.
+#[test]
+fn closing_the_connection_kills_a_foreground_job_in_its_own_group() {
+    let rig = terminal_rig();
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    let mut out = String::new();
+    send(&mut ws, 2, open_call(&rig, 1));
+    answer(&mut ws, 2, &mut out).expect("opened");
+    write(
+        &mut ws,
+        3,
+        1,
+        "set -m; sh -c 'trap \"\" HUP; echo JOB=$$ GROUP=$(ps -o pgid= -p $$ | tr -d \" \"); sleep 600'\n",
+    );
+    answer(&mut ws, 3, &mut out).expect("written");
+    // The typed line echoes back as `JOB=$$`: the printed one has digits.
+    let after = |out: &str, key: &str| -> Option<String> {
+        out.split(key)
+            .map(|s| {
+                s.chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect::<String>()
+            })
+            .find(|p| !p.is_empty())
+    };
+    read_while(&mut ws, &mut out, |o| after(o, "GROUP=").is_none());
+    let job = after(&out, "JOB=").expect("job pid");
+    assert_eq!(
+        after(&out, "GROUP=").as_deref(),
+        Some(job.as_str()),
+        "the job leads its own group"
+    );
+    drop(ws);
+    let until = Instant::now() + Duration::from_secs(10);
+    while alive(&job) {
+        if Instant::now() > until {
+            // Never leave it behind, then fail.
+            let _ = std::process::Command::new("kill")
+                .args(["-9", "--", &format!("-{job}")])
+                .status();
+            panic!("job {job} outlived its connection");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}

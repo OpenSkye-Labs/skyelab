@@ -122,6 +122,8 @@ impl TerminalPanel {
                 .role(gpui::accesskit::Role::Button)
                 .aria_label(format!("Rename terminal: {}", self.tab_label()))
                 .debug_selector(|| "terminal-title".into())
+                // A few letters stay in the tab's floor: the machine pill gives way first.
+                .min_w(px(28.))
                 .max_w(px(220.))
                 .truncate()
                 .child(self.tab_label())
@@ -139,7 +141,10 @@ impl TerminalPanel {
                 })
                 .into_any_element(),
         };
+        // In a crowded strip the tab shrinks to its floor: the title and the machine pill give way, the × never does.
         h_flex()
+            .min_w_0()
+            .overflow_hidden()
             .gap_2()
             .child(label)
             .child(match remote {
@@ -151,15 +156,16 @@ impl TerminalPanel {
                         .map_or(theme.danger, |e| e.read(cx).state.color(theme));
                     h_flex()
                         .id("terminal-machine")
-                        .flex_shrink_0()
+                        .min_w_0()
+                        .overflow_hidden()
                         .gap_1p5()
                         .px_2()
                         .rounded_md()
                         .border_1()
                         .border_color(theme.border)
                         .text_xs()
-                        .child(div().size(px(6.)).rounded_full().bg(dot))
-                        .child(r.machine)
+                        .child(div().flex_shrink_0().size(px(6.)).rounded_full().bg(dot))
+                        .child(div().min_w_0().truncate().child(r.machine))
                         .into_any_element()
                 }
                 None => account
@@ -171,9 +177,13 @@ impl TerminalPanel {
                 div()
                     .id("close-terminal-tab")
                     .test_support()
+                    .flex_shrink_0()
                     .role(gpui::accesskit::Role::Button)
                     .aria_label(format!("Close terminal: {}", self.tab_label()))
-                    .debug_selector(|| "close-terminal-tab".into())
+                    .debug_selector({
+                        let id = cx.entity_id();
+                        move || format!("close-terminal-tab-{id}")
+                    })
                     .p_0p5()
                     .rounded(ui::RADIUS)
                     .text_color(theme.muted_foreground)

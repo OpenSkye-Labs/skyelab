@@ -179,3 +179,40 @@ fn run_script_runs_that_projects_script_there(cx: &mut TestAppContext) {
     let name = ws.read_with(cx, |ws, cx| ws.terminals[0].read(cx).name.clone());
     assert_eq!(name.as_deref(), Some("Run: Answer"));
 }
+
+/// Eight remote tabs crowd the strip down to each tab's floor: every tab still shows its × inside it (the machine pill
+/// gives way first).
+#[gpui::test]
+fn eight_remote_tabs_each_keep_their_close_button(cx: &mut TestAppContext) {
+    let (remote, _, _dir) = machine(vec![DeviceScope::OperateThreads, DeviceScope::Terminal]);
+    let (ws, cx) = open_remote_thread(&remote, cx);
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(700.)));
+    for n in 1..=8 {
+        cx.dispatch_action(NewTerminal);
+        wait_until(cx, "the remote terminal tab", |cx| {
+            ws.read_with(cx, |ws, _| ws.terminals.len() == n)
+        });
+    }
+    cx.run_until_parked();
+    let ids: Vec<_> = ws.read_with(cx, |ws, _| ws.terminals.iter().map(|p| p.entity_id()).collect());
+    let tabs: Vec<_> = (0..8)
+        .filter_map(|ix| cx.debug_bounds(Box::leak(format!("dock-tab-{ix}").into_boxed_str())))
+        .collect();
+    assert_eq!(tabs.len(), 8, "every tab drawn");
+    for id in ids {
+        let close = cx
+            .debug_bounds(Box::leak(format!("close-terminal-tab-{id}").into_boxed_str()))
+            .unwrap_or_else(|| panic!("tab {id} draws no ×"));
+        let tab = tabs
+            .iter()
+            .find(|t| t.left() <= close.left() && close.left() < t.right())
+            .unwrap_or_else(|| panic!("tab {id}'s × lies outside every tab"));
+        assert!(
+            close.right() <= tab.right() + gpui::px(0.5),
+            "tab {id}'s × is cut off: {close:?} in {tab:?}"
+        );
+    }
+    // A title keeps a few letters (the last tab's, as drawn).
+    let title = cx.debug_bounds("terminal-title").expect("a title drawn");
+    assert!(title.size.width >= gpui::px(28.), "{title:?}");
+}
