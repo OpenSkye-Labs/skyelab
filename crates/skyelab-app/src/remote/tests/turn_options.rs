@@ -25,7 +25,6 @@ fn start(
     client.reply(id, events, cx)
 }
 
-#[cfg(unix)] // the fake agent is a shell script
 #[gpui::test]
 fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -90,7 +89,6 @@ fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppCon
     });
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn choices_not_offered_here_are_refused_before_a_thread_exists(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -127,7 +125,6 @@ fn choices_not_offered_here_are_refused_before_a_thread_exists(cx: &mut TestAppC
     assert!(threads.is_empty(), "no thread was created: {threads:?}");
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_refused_send_changes_nothing_on_the_thread(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -169,7 +166,6 @@ fn a_refused_send_changes_nothing_on_the_thread(cx: &mut TestAppContext) {
     assert_eq!(mode, Some(skyelab_agent::Mode::Default));
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn files_alone_start_a_thread(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -204,4 +200,71 @@ fn files_alone_start_a_thread(cx: &mut TestAppContext) {
             .iter()
             .any(|e| e.payload_json.contains("only-file.txt"))
     });
+}
+
+#[gpui::test]
+fn an_over_long_prompt_is_refused_with_why(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, fake_bin(), cx);
+    let client = connect_hello(&f, cx);
+    let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
+    let long = "x".repeat(skyelab_core::prompt::MAX_PROMPT_CHARS + 10);
+    for options in [
+        None,
+        Some(TurnOptions {
+            mode: Some("plan".into()),
+            ..Default::default()
+        }),
+    ] {
+        client.send(
+            2,
+            Call::StartThread {
+                project_id,
+                prompt: long.clone(),
+                options,
+            },
+        );
+        let error = error_of(client.reply(2, &mut Vec::new(), cx));
+        assert!(error.message.contains("character limit"), "{error:?}");
+    }
+    let threads = f
+        .store
+        .lock()
+        .expect("lock")
+        .list_threads(project_id)
+        .expect("list");
+    assert!(threads.is_empty(), "{threads:?}");
+}
+
+#[gpui::test]
+fn the_queue_another_machine_fills_is_bounded(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, fake_bin(), cx);
+    let client = connect_hello(&f, cx);
+    let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
+    let thread_id = match start(
+        &client,
+        2,
+        project_id,
+        TurnOptions::default(),
+        &mut Vec::new(),
+        cx,
+    ) {
+        ServerMessage::Response {
+            result: Answer::ThreadStarted { thread_id },
+            ..
+        } => thread_id,
+        other => panic!("start failed: {other:?}"),
+    };
+    f.ws.update(cx, |ws, cx| {
+        ws.fill_queue(thread_id, crate::remote::MAX_OUTSIDE_QUEUED, cx)
+    });
+    client.send(
+        3,
+        Call::SendMessage {
+            thread_id,
+            text: "one more".into(),
+            options: None,
+        },
+    );
+    let error = error_of(client.reply(3, &mut Vec::new(), cx));
+    assert!(error.message.contains("waiting"), "{error:?}");
 }

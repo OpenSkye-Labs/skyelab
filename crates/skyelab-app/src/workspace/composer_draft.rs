@@ -35,7 +35,28 @@ struct Saver {
     write: Arc<Mutex<()>>,
 }
 
+/// One saver per store, shared by every view on it: a draft read waits for (or sees) any other view's pending write of
+/// the same owner, so a draft moved away and cleared there is never read back from the store before its clear lands.
+#[derive(Default)]
+struct SharedSaver(HashMap<usize, Saver>);
+
+impl gpui::Global for SharedSaver {}
+
 impl Saver {
+    /// `owner`'s draft as the next flush will leave it: a pending text or files win over the stored ones. Holding the
+    /// write lock, so a flush under way finishes first.
+    fn read(&self, store: &SharedStore, owner: &str) -> anyhow::Result<skyelab_store::Draft> {
+        let _held = lock(&self.write)?;
+        let mut draft = lock(store)?.draft(owner)?;
+        if let Some(text) = lock(&self.text)?.get(owner) {
+            draft.text = text.clone();
+        }
+        if let Some(files) = lock(&self.files)?.get(owner) {
+            draft.files = files.clone();
+        }
+        Ok(draft)
+    }
+
     fn flush(&self, store: &SharedStore) -> anyhow::Result<()> {
         let _held = lock(&self.write)?;
         let text = std::mem::take(&mut *lock(&self.text)?);
@@ -98,8 +119,14 @@ impl ThreadView {
         // change saves them.
         self._subs
             .push(cx.observe_self(|this, cx| this.save_draft(cx)));
+        // shortcut: keyed by the store's address, so a store dropped and another made at that address shares its
+        // (by then empty) saver; key by a store id if stores ever come and go while the app runs.
+        let key = Arc::as_ptr(&self.backend.store) as usize;
+        let shared = cx.default_global::<SharedSaver>();
+        self.composer.extras.saver = shared.0.entry(key).or_default().clone();
         self.init_stash(cx);
         let (store, owner) = (self.backend.store.clone(), self.draft_owner());
+        let saver = self.composer.extras.saver.clone();
         let source = self
             .thread
             .as_ref()
@@ -117,7 +144,8 @@ impl ThreadView {
                 }),
                 None => None,
             };
-            anyhow::Ok((s.draft(&owner)?, title))
+            drop(s);
+            anyhow::Ok((saver.read(&store, &owner)?, title))
         });
         // Another machine's draft: its project id names a project there, so this store holds no draft of it.
         let remote = self.remote.is_some();
