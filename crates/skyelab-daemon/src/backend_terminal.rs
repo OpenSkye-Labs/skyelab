@@ -119,10 +119,8 @@ impl<A: Agents> StoreBackend<A> {
                 if cwd != root {
                     env.insert("SKYELAB_WORKTREE_PATH".into(), text(&cwd)?);
                 }
-                let typed =
-                    skyelab_core::terminal_env::typed_script(&script.command).map_err(|_| {
-                        RpcError::new(ErrorCode::BadRequest, "that script has no command")
-                    })?;
+                let typed = skyelab_core::terminal_env::typed_script(&script.command)
+                    .map_err(|e| RpcError::new(ErrorCode::BadRequest, e.to_string()))?;
                 Some(typed)
             }
         };

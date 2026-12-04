@@ -49,6 +49,9 @@ pub(crate) struct Access {
     scopes: HashMap<Approval, Vec<DeviceScope>>,
     requests: Vec<(AccessRequest, Instant)>,
     denied: Vec<Approval>,
+    /// Shells each device started here (1.13) that aren't reaped yet: a closed one counts against its cap until it
+    /// is gone.
+    pub(crate) live_terminals: HashMap<Approval, usize>,
 }
 
 pub(crate) type SharedAccess = Arc<Mutex<Access>>;

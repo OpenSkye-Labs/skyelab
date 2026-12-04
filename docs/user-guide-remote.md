@@ -76,7 +76,7 @@ ticked for this device in its Settings → Sharing & access; otherwise the pane 
 Ticking **Terminal** lets that device run any command on the machine as you. Revoking the device, or turning
 Terminal off, ends the shells it opened at once, but not processes deliberately detached from them (`nohup`, `setsid`). A
 device has at most 8 terminals open on a machine. When the connection drops, that machine ends the terminals and the
-pane says so; open a new one once it is back.
+pane says so; open a new one once it is back. A Windows machine can't serve terminals yet: the pane says so.
 
 ## Your machines
 

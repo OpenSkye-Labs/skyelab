@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use alacritty_terminal::event::EventListener as _;
 use alacritty_terminal::sync::FairMutex;
@@ -29,22 +30,69 @@ pub struct RemoteFeed {
     term: Arc<FairMutex<Term<Listener>>>,
     parser: Arc<FairMutex<alacritty_terminal::vte::ansi::Processor>>,
     listener: Listener,
+    /// A thread waits for a synchronized update's deadline (alacritty's loop does that for a local terminal).
+    flushing: Arc<AtomicBool>,
 }
 
 impl RemoteFeed {
     pub fn output(&self, bytes: &[u8]) {
         // Parser before grid, as alacritty's loop locks them, so two feeds can't interleave mid-sequence.
         let mut parser = self.parser.lock();
+        Self::flush_due(&mut parser, &self.term, false);
         parser.advance(&mut *self.term.lock(), bytes);
+        let deadline = parser.sync_timeout().sync_timeout();
         drop(parser);
         self.listener.send_event(Event::Wakeup);
+        if let Some(at) = deadline
+            && !self.flushing.swap(true, Ordering::AcqRel)
+        {
+            // A program that began an update and died (or a link that dropped) never ends it: draw what it held.
+            let feed = self.clone();
+            let spawned = std::thread::Builder::new()
+                .name("skyelab-remote-sync".into())
+                .spawn(move || {
+                    std::thread::sleep(at.saturating_duration_since(std::time::Instant::now()));
+                    feed.flushing.store(false, Ordering::Release);
+                    if Self::flush_due(&mut feed.parser.lock(), &feed.term, false) {
+                        feed.listener.send_event(Event::Wakeup);
+                    }
+                });
+            if spawned.is_err() {
+                self.flushing.store(false, Ordering::Release);
+            }
+        }
+    }
+
+    /// Ends a synchronized update whose deadline passed (every one with `now`); whether one was ended.
+    fn flush_due(
+        parser: &mut alacritty_terminal::vte::ansi::Processor,
+        term: &Arc<FairMutex<Term<Listener>>>,
+        now: bool,
+    ) -> bool {
+        let due = parser
+            .sync_timeout()
+            .sync_timeout()
+            .is_some_and(|at| now || at <= std::time::Instant::now());
+        if due {
+            parser.stop_sync(&mut *term.lock());
+        }
+        due
+    }
+
+    /// Writes `note` dimmed on its own line, after anything an open synchronized update held.
+    pub fn note(&self, note: &str) {
+        Self::flush_due(&mut self.parser.lock(), &self.term, true);
+        self.output(format!("\r\n\x1b[2m[{note}]\x1b[0m\r\n").as_bytes());
     }
 
     /// The shell there ended, or can't be reached any more: `note` is written into the screen first, so the pane
     /// says why it stopped instead of looking frozen.
     pub fn ended(&self, note: &str) {
-        if !note.is_empty() {
-            self.output(format!("\r\n\x1b[2m[{note}]\x1b[0m\r\n").as_bytes());
+        if note.is_empty() {
+            Self::flush_due(&mut self.parser.lock(), &self.term, true);
+            self.listener.send_event(Event::Wakeup);
+        } else {
+            self.note(note);
         }
         self.listener
             .send_event(Event::ChildExit(ExitStatus::default()));
@@ -84,6 +132,7 @@ impl Terminal {
         let feed = RemoteFeed {
             term: term.clone(),
             parser: Arc::new(FairMutex::new(Default::default())),
+            flushing: Arc::default(),
             listener,
         };
         let this = Self {

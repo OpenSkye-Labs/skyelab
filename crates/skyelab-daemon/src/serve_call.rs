@@ -43,7 +43,12 @@ pub(super) fn on_call(
             });
         }
         if super::terminal::is_terminal(&call) {
-            return super::terminal::on_call(id, call, shared, who, in_flight, replies, running);
+            let incoming = Incoming {
+                id,
+                call,
+                timed: timed.take(),
+            };
+            return super::terminal::on_call(incoming, shared, who, in_flight, replies, running);
         }
         match call {
             Call::ForwardPort { port } => {

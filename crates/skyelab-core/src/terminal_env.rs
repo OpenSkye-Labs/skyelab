@@ -90,8 +90,31 @@ fn private_dir(dir: &Path) -> anyhow::Result<()> {
 /// shells set to skip such lines (zsh `HIST_IGNORE_SPACE`, bash `HISTCONTROL=ignorespace`). One line only: a newline
 /// or a control character would type more than the command shown.
 pub fn typed_script(command: &str) -> anyhow::Result<String> {
-    if command.trim().is_empty() || command.chars().any(char::is_control) {
+    let command = command.trim();
+    if command.is_empty() {
         anyhow::bail!("a script needs a command");
     }
-    Ok(format!(" {}\r", command.trim()))
+    if command.chars().any(char::is_control) {
+        anyhow::bail!(
+            "a script runs one line: it can't hold a line break or another control character"
+        );
+    }
+    Ok(format!(" {command}\r"))
+}
+
+#[cfg(test)]
+mod typed_tests {
+    use super::typed_script;
+
+    #[test]
+    fn a_script_is_trimmed_before_its_control_characters_are_checked() {
+        // A stored trailing newline or tab is trimmed away, not a reason to refuse.
+        assert_eq!(typed_script("npm test\n").unwrap(), " npm test\r");
+        assert_eq!(typed_script("\tnpm test\t").unwrap(), " npm test\r");
+        let blank = typed_script(" \n").unwrap_err().to_string();
+        assert_eq!(blank, "a script needs a command");
+        // A line break left inside would type a second command: refused, saying so.
+        let two = typed_script("a\nb").unwrap_err().to_string();
+        assert!(two.contains("one line"), "{two}");
+    }
 }

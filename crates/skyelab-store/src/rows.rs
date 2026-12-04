@@ -43,6 +43,16 @@ impl Store {
             .push(Box::new(hook));
     }
 
+    /// A change SQLite's hook can't see as one: a project's scripts (their rows don't name a listed table), which
+    /// devices list with the project (1.13).
+    pub(crate) fn row_changed(&self, change: RowChange) {
+        let mut hooks = self
+            .row_hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        hooks.retain_mut(|hook| hook(change));
+    }
+
     /// The project if [`Store::list_projects`] lists it (not removed).
     pub fn shell_project(&self, id: i64) -> Result<Option<Project>> {
         let sql =
@@ -124,5 +134,32 @@ mod tests {
         );
         assert_eq!(store.shell_thread(t.id).expect("read"), None);
         assert!(store.shell_project(p.id).expect("read").is_some());
+    }
+
+    #[test]
+    fn adding_or_removing_a_script_changes_its_project() {
+        let store = Store::open_in_memory().expect("store");
+        let p = store
+            .create_project("app", Path::new("/src/app"))
+            .expect("project");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        store.on_rows_changed(move |c| {
+            log.lock().expect("log").push(c);
+            true
+        });
+        let s = store
+            .add_project_script(p.id, "Test", "npm test", false)
+            .expect("add");
+        assert_eq!(
+            seen.lock().expect("log").clone(),
+            [RowChange::Project(p.id)]
+        );
+        // The last one going changes the project too: a device must drop it from its list.
+        store.delete_project_script(s.id).expect("delete");
+        assert_eq!(
+            seen.lock().expect("log").clone(),
+            [RowChange::Project(p.id), RowChange::Project(p.id)]
+        );
     }
 }

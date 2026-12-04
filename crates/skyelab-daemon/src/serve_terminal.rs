@@ -36,166 +36,199 @@ pub(super) fn is_terminal(call: &Call) -> bool {
 }
 
 /// A terminal call ([`is_terminal`]), its scope already checked.
+/// An open logs its outcome when its worker answers; every other reply is logged here.
 pub(super) fn on_call(
-    id: skyelab_protocol::RequestId,
-    call: Call,
+    incoming: super::Incoming,
     shared: &Shared,
     who: &Who,
     in_flight: &Arc<Semaphore>,
     outbox: &Outbox,
     running: &mut JoinSet<()>,
 ) -> Step {
-    let done = |result: Result<(), RpcError>| {
-        Step::Send(match result {
-            Ok(()) => ServerMessage::Response {
-                id,
-                result: Reply::Ok,
-            },
-            Err(error) => ServerMessage::Error {
-                id: Some(id),
-                error,
-            },
-        })
-    };
-    let peers = &shared.peers;
-    match call {
-        Call::TerminalWrite { terminal_id, data } => done(
-            terminal_input(&data)
-                .map_err(|why| RpcError::new(ErrorCode::BadRequest, why))
-                .and_then(|bytes| {
-                    with_pty(peers, who.peer_id, terminal_id, |pty| {
-                        pty.write(bytes).map_err(|_| {
-                            RpcError::new(
-                                ErrorCode::TooManyRequests,
-                                "the terminal isn't reading its input",
-                            )
-                        })
-                    })
-                }),
-        ),
-        Call::TerminalResize {
-            terminal_id,
-            cols,
-            rows,
-        } => done(with_pty(peers, who.peer_id, terminal_id, |pty| {
-            pty.resize(cols.clamp(1, MAX_CELLS), rows.clamp(1, MAX_CELLS));
-            Ok(())
-        })),
-        Call::TerminalClose { terminal_id } => {
-            // Its reader still sends `exited` once the shell is gone.
-            let mut map = lock_peers(peers);
-            let terminals = map.get_mut(&who.peer_id).map(|e| &mut e.terminals);
-            done(match terminals {
-                Some(t) => match t.get_mut(&terminal_id) {
-                    Some(TermSlot::Open(_)) => {
-                        t.remove(&terminal_id);
-                        Ok(())
-                    }
-                    // Still opening: its open ends the shell and frees the slot, so the cap holds meanwhile.
-                    Some(slot @ TermSlot::Opening) => {
-                        *slot = TermSlot::Closing;
-                        Ok(())
-                    }
-                    Some(TermSlot::Closing) | None => Err(no_terminal()),
+    let super::Incoming {
+        id,
+        call,
+        mut timed,
+    } = incoming;
+    let step = (|| {
+        let done = |result: Result<(), RpcError>| {
+            Step::Send(match result {
+                Ok(()) => ServerMessage::Response {
+                    id,
+                    result: Reply::Ok,
                 },
-                None => Err(no_terminal()),
+                Err(error) => ServerMessage::Error {
+                    id: Some(id),
+                    error,
+                },
             })
-        }
-        Call::TerminalOpen {
-            terminal_id,
-            project_id,
-            thread_id,
-            script_id,
-            cols,
-            rows,
-        } => {
-            if let Err(e) = reserve(shared, who.peer_id, terminal_id) {
-                return done(Err(e));
-            }
-            let Ok(permit) = in_flight.clone().try_acquire_owned() else {
-                unreserve(peers, who.peer_id, terminal_id);
-                return done(Err(RpcError::new(
-                    ErrorCode::TooManyRequests,
-                    "too many requests in flight",
-                )));
-            };
-            let (backend, peers, peer) = (shared.backend.clone(), peers.clone(), who.peer_id);
-            let (replies, output, gate) = (
-                outbox.tx.clone(),
-                outbox.terminals.clone(),
-                who.gate.clone(),
-            );
-            running.spawn(async move {
-                let held = peers.clone();
-                let open = move || {
-                    let spec =
-                        gate.run(|| backend.terminal_spec(project_id, thread_id, script_id))?;
-                    // Cut off, closed, or its scope gone (which clears the slot) while the folder was read.
-                    let opening = |held: &Peers| {
-                        let map = lock_peers(held);
-                        let slot = map.get(&peer).and_then(|e| e.terminals.get(&terminal_id));
-                        !gate.cancelled() && matches!(slot, Some(TermSlot::Opening))
-                    };
-                    if !opening(&held) {
-                        return Err(gone());
-                    }
-                    let mut options = spec.options;
-                    (options.cols, options.lines) =
-                        (cols.clamp(1, MAX_CELLS), rows.clamp(1, MAX_CELLS));
-                    let pty = RawPty::spawn(options, move |ev| {
-                        let ev = match ev {
-                            PtyEvent::Output(bytes) => TerminalEvent::output(terminal_id, &bytes),
-                            PtyEvent::Exited => TerminalEvent::Exited { terminal_id },
-                        };
-                        // Gone once the connection ended: its shells are being killed.
-                        let _ = output.blocking_send(ev);
-                    })
-                    .map_err(|e| {
-                        eprintln!("skyelab-daemon: a terminal didn't start: {e:#}");
-                        RpcError::new(ErrorCode::Internal, "the terminal didn't start here")
-                    })?;
-                    // Checked again now it runs: anything else drops `pty` here, which ends the shell.
-                    let mut map = lock_peers(&held);
-                    let entry = map.get_mut(&peer).filter(|_| !gate.cancelled());
-                    match entry.and_then(|e| e.terminals.get_mut(&terminal_id)) {
-                        Some(slot @ TermSlot::Opening) => {
-                            // The script is typed only into a shell that has its slot.
-                            if let Some(typed) = spec.typed {
-                                let _ = pty.write(typed.into_bytes());
-                            }
-                            *slot = TermSlot::Open(pty);
+        };
+        let peers = &shared.peers;
+        match call {
+            Call::TerminalWrite { terminal_id, data } => done(
+                terminal_input(&data)
+                    .map_err(|why| RpcError::new(ErrorCode::BadRequest, why))
+                    .and_then(|bytes| {
+                        with_pty(peers, who.peer_id, terminal_id, |pty| {
+                            pty.write(bytes).map_err(|_| {
+                                RpcError::new(
+                                    ErrorCode::TooManyRequests,
+                                    "the terminal isn't reading its input",
+                                )
+                            })
+                        })
+                    }),
+            ),
+            Call::TerminalResize {
+                terminal_id,
+                cols,
+                rows,
+            } => done(with_pty(peers, who.peer_id, terminal_id, |pty| {
+                pty.resize(cols.clamp(1, MAX_CELLS), rows.clamp(1, MAX_CELLS));
+                Ok(())
+            })),
+            Call::TerminalClose { terminal_id } => {
+                // Its reader still sends `exited` once the shell is gone.
+                let mut map = lock_peers(peers);
+                let terminals = map.get_mut(&who.peer_id).map(|e| &mut e.terminals);
+                done(match terminals {
+                    Some(t) => match t.get_mut(&terminal_id) {
+                        Some(TermSlot::Open(_)) => {
+                            t.remove(&terminal_id);
                             Ok(())
                         }
-                        _ => Err(gone()),
+                        // Still opening: its open ends the shell and frees the slot, so the cap holds meanwhile.
+                        Some(slot @ TermSlot::Opening { .. }) => {
+                            *slot = TermSlot::Closing;
+                            Ok(())
+                        }
+                        Some(TermSlot::Closing) | None => Err(no_terminal()),
+                    },
+                    None => Err(no_terminal()),
+                })
+            }
+            Call::TerminalOpen {
+                terminal_id,
+                project_id,
+                thread_id,
+                script_id,
+                cols,
+                rows,
+            } => {
+                let approval = match reserve(shared, who.peer_id, terminal_id) {
+                    Ok(a) => a,
+                    Err(e) => return done(Err(e)),
+                };
+                let Ok(permit) = in_flight.clone().try_acquire_owned() else {
+                    unreserve(peers, who.peer_id, terminal_id);
+                    return done(Err(RpcError::new(
+                        ErrorCode::TooManyRequests,
+                        "too many requests in flight",
+                    )));
+                };
+                let (backend, peers, peer) = (shared.backend.clone(), peers.clone(), who.peer_id);
+                let (access, timed) = (shared.access.clone(), timed.take());
+                let (replies, output, gate) = (
+                    outbox.tx.clone(),
+                    outbox.terminals.clone(),
+                    who.gate.clone(),
+                );
+                running.spawn(async move {
+                    let held = peers.clone();
+                    let open = move || {
+                        let spec =
+                            gate.run(|| backend.terminal_spec(project_id, thread_id, script_id))?;
+                        // Cut off, closed, or its scope gone (which clears the slot) while the folder was read.
+                        let opening = |held: &Peers| {
+                            let map = lock_peers(held);
+                            let slot = map.get(&peer).and_then(|e| e.terminals.get(&terminal_id));
+                            !gate.cancelled()
+                                && matches!(slot, Some(TermSlot::Opening { exited: false }))
+                        };
+                        if !opening(&held) {
+                            return Err(gone());
+                        }
+                        let mut options = spec.options;
+                        (options.cols, options.lines) =
+                            (cols.clamp(1, MAX_CELLS), rows.clamp(1, MAX_CELLS));
+                        let mut pty = RawPty::spawn(options, move |ev| {
+                            let ev = match ev {
+                                PtyEvent::Output(bytes) => {
+                                    TerminalEvent::output(terminal_id, &bytes)
+                                }
+                                PtyEvent::Exited => TerminalEvent::Exited { terminal_id },
+                            };
+                            // Gone once the connection ended: its shells are being killed.
+                            let _ = output.blocking_send(ev);
+                        })
+                        .map_err(|e| {
+                            eprintln!("skyelab-daemon: a terminal didn't start: {e:#}");
+                            RpcError::new(ErrorCode::Internal, "the terminal didn't start here")
+                        })?;
+                        // Counted against the device's cap from now until it is reaped, wherever it is dropped.
+                        *crate::access::lock(&access)
+                            .live_terminals
+                            .entry(approval.clone())
+                            .or_default() += 1;
+                        pty.on_reaped(move || {
+                            if let Some(n) = crate::access::lock(&access)
+                                .live_terminals
+                                .get_mut(&approval)
+                            {
+                                *n = n.saturating_sub(1);
+                            }
+                        });
+                        // Checked again now it runs: anything else drops `pty` here, which ends the shell.
+                        let mut map = lock_peers(&held);
+                        let entry = map.get_mut(&peer).filter(|_| !gate.cancelled());
+                        match entry.and_then(|e| e.terminals.get_mut(&terminal_id)) {
+                            Some(TermSlot::Opening { exited: true }) => Err(RpcError::new(
+                                ErrorCode::NotFound,
+                                "the shell there ended as it started",
+                            )),
+                            Some(slot @ TermSlot::Opening { exited: false }) => {
+                                // The script is typed only into a shell that has its slot.
+                                if let Some(typed) = spec.typed {
+                                    let _ = pty.write(typed.into_bytes());
+                                }
+                                *slot = TermSlot::Open(pty);
+                                Ok(())
+                            }
+                            _ => Err(gone()),
+                        }
+                    };
+                    let result = match tokio::task::spawn_blocking(open).await {
+                        Ok(r) => r,
+                        Err(_) => Err(RpcError::new(ErrorCode::Internal, "request failed")),
+                    };
+                    if result.is_err() {
+                        unreserve(&peers, peer, terminal_id);
                     }
-                };
-                let result = match tokio::task::spawn_blocking(open).await {
-                    Ok(r) => r,
-                    Err(_) => Err(RpcError::new(ErrorCode::Internal, "request failed")),
-                };
-                if result.is_err() {
-                    unreserve(&peers, peer, terminal_id);
-                }
-                let reply = match result {
-                    Ok(()) => ServerMessage::Response {
-                        id,
-                        result: Reply::Ok,
-                    },
-                    Err(error) => ServerMessage::Error {
-                        id: Some(id),
-                        error,
-                    },
-                };
-                let _ = replies.send((reply, None)).await;
-                drop(permit);
-            });
-            Step::Nothing
+                    let reply = match result {
+                        Ok(()) => ServerMessage::Response {
+                            id,
+                            result: Reply::Ok,
+                        },
+                        Err(error) => ServerMessage::Error {
+                            id: Some(id),
+                            error,
+                        },
+                    };
+                    // The open's real outcome, never its input or output.
+                    super::log_message(timed, &reply);
+                    let _ = replies.send((reply, None)).await;
+                    drop(permit);
+                });
+                Step::Nothing
+            }
+            _ => done(Err(RpcError::new(
+                ErrorCode::BadRequest,
+                "not a terminal call",
+            ))),
         }
-        _ => done(Err(RpcError::new(
-            ErrorCode::BadRequest,
-            "not a terminal call",
-        ))),
-    }
+    })();
+    super::log_reply(timed, &step);
+    step
 }
 
 fn gone() -> RpcError {
@@ -229,7 +262,7 @@ fn with_pty(
 /// Holds `terminal_id` while it opens, counted against the device's cap: two opens at once can't both pass it. The
 /// Terminal scope is read again under the same locks `access::set_scopes` takes (access, then peers), so a scope
 /// turned off just before can't let a reservation in that its clear then misses.
-fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<(), RpcError> {
+fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<crate::Approval, RpcError> {
     let access = crate::access::lock(&shared.access);
     let mut map = lock_peers(&shared.peers);
     let Some(approval) = map.get(&peer).and_then(|e| e.approval.clone()) else {
@@ -247,13 +280,16 @@ fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<(), RpcError>
             "this device isn't allowed to open terminals on this machine any more",
         ));
     }
+    // Shells not reaped yet (open, or ending after a close), plus opens not placed yet.
+    let live = access.live_terminals.get(&approval).copied().unwrap_or(0);
     drop(access);
-    let open: usize = map
+    let opening: usize = map
         .values()
         .filter(|e| e.approval.as_ref() == Some(&approval))
-        .map(|e| e.terminals.len())
-        .sum();
-    if open >= MAX_TERMINALS_PER_DEVICE {
+        .flat_map(|e| e.terminals.values())
+        .filter(|s| !matches!(s, TermSlot::Open(_)))
+        .count();
+    if live + opening >= MAX_TERMINALS_PER_DEVICE {
         return Err(RpcError::new(
             ErrorCode::TooManyRequests,
             format!(
@@ -268,8 +304,10 @@ fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<(), RpcError>
             "that terminal id is already open on this connection",
         ));
     }
-    entry.terminals.insert(terminal_id, TermSlot::Opening);
-    Ok(())
+    entry
+        .terminals
+        .insert(terminal_id, TermSlot::Opening { exited: false });
+    Ok(approval)
 }
 
 /// Frees a slot whose open failed; an open shell's slot is never this one's to free.
@@ -304,11 +342,16 @@ pub(super) fn pushed(ev: TerminalEvent, shared: &Shared, who: &Who) -> Step {
             return Step::Nothing;
         }
     }
-    if let TerminalEvent::Exited { terminal_id } = &ev
-        && matches!(entry.terminals.get(terminal_id), Some(TermSlot::Open(_)))
-    {
-        // An end that beats its open's insert leaves the reservation: the open then sees the shell is gone.
-        entry.terminals.remove(terminal_id);
+    if let TerminalEvent::Exited { terminal_id } = &ev {
+        match entry.terminals.get_mut(terminal_id) {
+            Some(TermSlot::Open(_)) => {
+                entry.terminals.remove(terminal_id);
+            }
+            // An end that beats its open's insert is kept: the open then frees the slot instead of placing a dead
+            // shell in it.
+            Some(TermSlot::Opening { exited }) => *exited = true,
+            _ => {}
+        }
     }
     Step::Send(ServerMessage::Terminal(ev))
 }
