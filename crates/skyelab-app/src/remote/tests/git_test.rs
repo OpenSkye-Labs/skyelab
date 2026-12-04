@@ -73,6 +73,14 @@ fn another_device_sees_the_diff_commits_it_and_pushes_under_this_machines_accoun
     );
     let dir = f.project_dir.clone();
     git(&dir, &["init", "-q", "-b", "main"]);
+    // The app's commit runs with the env allowlist, so no global git identity reaches it: the repo carries its own.
+    for (k, v) in [
+        ("user.name", "t"),
+        ("user.email", "t@example.com"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(&dir, &["config", k, v]);
+    }
     std::fs::write(dir.join("a.txt"), "one\n").expect("write");
     git(&dir, &["add", "a.txt"]);
     git(&dir, &["commit", "-q", "-m", "init"]);
