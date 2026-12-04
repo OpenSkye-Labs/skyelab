@@ -36,7 +36,7 @@ fn browse_and_add_round_trip() {
             account_id: None
         }
     );
-    let reply = Reply::ProjectAdded(Project {
+    let reply = Reply::ProjectAdded(Box::new(Project {
         account_id: None,
         id: 3,
         name: "app".into(),
@@ -44,7 +44,7 @@ fn browse_and_add_round_trip() {
         created_at: 0,
         provider: Some("claude".into()),
         scripts: Vec::new(),
-    });
+    }));
     let back: Reply = serde_json::from_str(&serde_json::to_string(&reply).unwrap()).unwrap();
     assert_eq!(back, reply);
     let code: ErrorCode = serde_json::from_value(json!("not_permitted")).unwrap();

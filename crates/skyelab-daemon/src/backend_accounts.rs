@@ -150,12 +150,12 @@ pub(super) fn read_rows(
                     return Ok(vec![ShellDelta::ProjectRemoved { id }]);
                 };
                 let threads = store.list_threads(id)?;
-                let mut deltas = vec![ShellDelta::ProjectUpdated(wire_project(
+                let mut deltas = vec![ShellDelta::ProjectUpdated(Box::new(wire_project(
                     p,
                     script_refs(store, id)?,
                     accounts,
                     secret,
-                ))];
+                )))];
                 for t in threads {
                     deltas.push(thread(t)?);
                 }

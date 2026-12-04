@@ -38,7 +38,7 @@ impl Client {
             account_id,
         };
         self.call(call, |r| match r {
-            Reply::ProjectAdded(p) => Some(p),
+            Reply::ProjectAdded(p) => Some(*p),
             _ => None,
         })
     }

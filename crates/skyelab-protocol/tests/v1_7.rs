@@ -116,11 +116,11 @@ fn apply_keeps_the_snapshot_order_and_is_idempotent() {
         threads: vec![thread(1, 1, 10), thread(2, 1, 5)],
         truncated: false,
     };
-    s.apply(ShellDelta::ProjectUpdated(Project {
+    s.apply(ShellDelta::ProjectUpdated(Box::new(Project {
         id: 2,
         name: "a".into(),
         ..Project::default()
-    }));
+    })));
     assert_eq!(
         s.projects.iter().map(|p| p.id).collect::<Vec<_>>(),
         [2, 1],

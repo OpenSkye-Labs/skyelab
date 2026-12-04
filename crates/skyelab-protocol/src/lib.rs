@@ -321,7 +321,7 @@ pub enum Reply {
     /// The answer to `browse_folder` (1.11).
     Folders(FolderListing),
     /// The answer to `add_project` (1.11): the project as listed there.
-    ProjectAdded(Project),
+    ProjectAdded(Box<Project>),
     /// The answer to `git` (1.12), boxed: a diff outweighs every other reply.
     Git(Box<GitReply>),
     /// For calls with nothing to return (`send_message`, `interrupt`, `answer_permission`, `answer_questions`,

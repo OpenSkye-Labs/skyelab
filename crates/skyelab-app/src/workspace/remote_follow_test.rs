@@ -83,7 +83,7 @@ fn the_status_bar_shows_the_remote_threads_folder_and_machine(cx: &mut TestAppCo
     let name = std::fs::canonicalize(folder.path()).expect("canon");
     let name = name.file_name().expect("name").to_string_lossy().into_owned();
     assert!(
-        shown.iter().any(|(t, _)| t.to_string() == format!("{name} · desktop")),
+        shown.iter().any(|(t, _)| *t == format!("{name} · desktop")),
         "{shown:?}"
     );
 }

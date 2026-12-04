@@ -66,7 +66,7 @@ pub(super) fn dispatch(
         Call::BrowseFolder { path } => backend.browse_folder(&path).map(Reply::Folders),
         Call::AddProject { path, account_id } => backend
             .add_project(&path, account_id.as_deref())
-            .map(Reply::ProjectAdded),
+            .map(|p| Reply::ProjectAdded(Box::new(p))),
         Call::Git { at, op } => {
             // The whole-repo reads hold a place per device while they run (`git_reads`).
             let heavy = matches!(op, GitOp::Changes { .. } | GitOp::FileDiff { .. });
