@@ -64,10 +64,15 @@ that thread's page.
 
 ## Not yet
 
-- A Windows machine can't serve terminals (`RawPty` needs a Unix PTY there); it refuses with a message.
+- A Windows machine can't serve terminals (`RawPty` has no ConPTY reader yet); it refuses with a message, pinned by
+  the Windows-only `skyelab-terminal` test `raw_pty_windows.rs` (the daemon's `terminals` tests are unix-only, since a
+  Windows machine opens none).
 - Re-attaching after a reconnect (T3 keeps a history buffer): the serving machine kills the shells when the connection
   ends, by design here.
-- The thread header's script menu reads this machine's store, so on another machine's thread scripts run from the
-  palette (`RunRemoteScript`, which no key can be bound to: script ids are each machine's own).
+- Scripts on another machine's thread are that machine's: the details card's Project scripts list them from its
+  project rows and Run sends `RunRemoteScript` (which no key can be bound to: script ids are each machine's own), as the
+  palette does. They are added and removed on that machine only.
+- An open sent just before a drop can go out on the next connection after its pane ended there; the pane's task closes
+  that shell as soon as the open answers, so it never runs unseen or holds a slot of the device's cap.
 - Closing a remote tab never asks first (there is no process probe across machines), and a remote pane's path links and
   Add to prompt do nothing.

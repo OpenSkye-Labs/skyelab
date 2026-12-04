@@ -79,16 +79,39 @@ listing names that couldn't be asked for again.
   surface" offers Files and Diff too (not Search, which reads this disk). Turns, rewind, line comments (no comment
   buttons are drawn) and generated commit text are local-only for now.
 - **Files** (`files/tree_remote.rs`, `files/preview_remote.rs`): the Files tab lists the remote thread's folder, one
-  folder at a time as it opens. Nothing is watched: Refresh reads the open folders again. There are no change marks.
+  folder at a time as it opens. Nothing is watched: Refresh reads the open folders and the change marks again. The
+  marks come from `git status` (1.14), named from the thread's folder (untracked files read as added).
   A file opens read-only: no Edit, no Save, no "Open in editor", no Reveal. Images aren't fetched. A timeline file link
   opens in the Preview tab when it is inside the thread's folder there.
-- **Footer** (`thread_remote_git.rs`): that machine's branch and changed-file count, read on open and after each turn.
-  The branch is a label (switching it there isn't offered). A remote new thread offers the checkout menu: "New
+- **Footer** (`thread_remote_git.rs`): that machine's branch and changed-file count, read on open, after each turn
+  that ends while the view is open (not each old turn a long thread replays), every 15 s while connected, and at once
+  after a reconnect (a local footer follows a folder watch instead). A remote new thread offers the checkout menu: "New
   worktree" sends `TurnOptions.worktree` (1.12), and that machine starts the thread in a worktree of its own, as its
   checkout menu would.
 - A machine older than 1.12 keeps R4's behavior: no Changes, no Files ("not available"), no branch, no checkout menu.
 
+## 1.14: the `@` menu, Files marks and branch switching
+
+| op | answer | scope there |
+| --- | --- | --- |
+| `files` | the files git tracks or would add, named from the folder (50,000 at most) | Browse folders and Run threads |
+| `status` | changed files and their status, named from the folder | Browse folders and Run threads |
+| `branches` | local branches, the current one, those checked out elsewhere | Browse folders and Run threads |
+| `switch {branch}` | the note | Run threads |
+| `create_branch {branch}` | the note | Run threads |
+
+The daemon answers `files`, `status` and `branches` itself: each path is checked by the Files rule (`Reach::keeps`:
+nothing hidden, denied, outside the folder or behind a link out). `switch` and `create_branch` act on a thread only
+(never a project's folder), with a branch name up to 255 bytes and no control character, and go to the app
+(`remote_git.rs`), which runs the local picker's own calls but refuses while the thread's agent works (a turn, or
+background work, or its row says running), while the folder has uncommitted changes (the local picker asks to stash
+or carry them; across machines nothing is stashed or carried unasked), and on a worktree thread. The client never
+sends these to a machine older than 1.14 and keeps only plain paths and bounded branch names. In the app: the composer's
+`@` menu lists that machine's models and `files` (`thread_remote_git.rs`); the Files tree marks from `status`; the
+details card's branch picker reads `branches` and switches there (`branch_picker_remote.rs`; the owner hands the
+picker its target, so the picker never reads its thread view mid-update).
+
 ## Not yet
 
-Switching or creating a branch on another machine, change marks in its Files tree, image previews, turns and rewind,
-and push on change instead of polling.
+Asking to stash or carry uncommitted changes before a remote switch, image previews, turns and rewind, and push on
+change instead of polling.
