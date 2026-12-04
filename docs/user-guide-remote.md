@@ -104,7 +104,8 @@ many are connected; hover it for each one's state, click it for Settings → Mac
 - Turning a machine off (or Forget) closes its threads' pages and drops its rows. The command palette lists
   **Connect to <machine>** for each machine with a checkbox, and each connected machine's threads as **Open thread:
   <title> · <machine>**.
-- Terminals, files, worktree controls, GitHub pages and usage are this machine's only for now. A screenshot the
+- Terminals, files, worktree controls and GitHub pages are this machine's only for now. Usage (Usage dialog) and
+  Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the
   other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.
 
 ### Forwarding a port from the other machine
