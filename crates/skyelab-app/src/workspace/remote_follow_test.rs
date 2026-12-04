@@ -261,3 +261,33 @@ fn a_publish_in_flight_finishes_against_the_thread_that_started_it(cx: &mut Test
         assert!(c.selected.contains(std::path::Path::new("b.txt")), "B's ticks stay");
     });
 }
+
+/// A saved remote page whose machine is still offline: a layout save keeps it (not "welcome"), so the next launch
+/// still reopens it; forgetting that machine drops it.
+#[gpui::test]
+fn a_pending_remote_restore_survives_a_layout_save_until_its_machine_is_forgotten(
+    cx: &mut TestAppContext,
+) {
+    let remote = remote_side(FakeTailnet::default());
+    let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
+    let host = skyelab_daemon::testing::NODE_NAME;
+    let key = format!("remote:{host}#{}", remote.thread_id);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let saved = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        ws.update_in(cx, |ws, window, cx| ws.schedule_layout_save(window, cx));
+        ws.read_with(cx, |_, cx| super::super::windows::open_layouts(cx))
+            .into_iter()
+            .map(|l| l.view)
+            .collect::<Vec<_>>()
+    };
+    ws.update_in(cx, |ws, window, cx| {
+        ws.layout.path = Some(dir.path().join("layout.toml"));
+        ws.restore_page(&key, window, cx);
+        let tailnet = Arc::new(FakeTailnet::default());
+        ws.set_environments(tailnet, None, remote.options(), window, cx)
+    });
+    assert_eq!(saved(&ws, cx), [key.clone()], "kept while its machine is offline");
+    cx.dispatch_action(crate::workspace::env_picker::ForgetEnvironment { host: host.into() });
+    cx.run_until_parked();
+    assert_eq!(saved(&ws, cx), ["welcome"], "dropped with its machine");
+}

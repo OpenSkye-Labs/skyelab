@@ -366,6 +366,11 @@ impl Workspace {
     ) {
         let host = a.host.clone();
         self.env.off.retain(|h| !h.eq_ignore_ascii_case(&host));
+        // Its saved page won't come back.
+        if (self.env.restore.as_ref()).is_some_and(|(h, _)| h.eq_ignore_ascii_case(&host)) {
+            self.env.restore = None;
+            self.schedule_layout_save(window, cx);
+        }
         let mut saved = self.env.linked_hosts.clone();
         saved.retain(|h| !h.eq_ignore_ascii_case(&host));
         self.sync_linked(saved, window, cx);
