@@ -369,3 +369,22 @@ fn a_fifo_head_shows_no_branch_and_never_blocks() {
         .expect("listed");
     assert_eq!(repo.branch, None);
 }
+
+#[test]
+fn no_accounts_toml_or_no_accounts_shares_no_folders() {
+    let rig = rig();
+    for state in ["missing", "empty"] {
+        match state {
+            "missing" => std::fs::remove_file(&rig.accounts).expect("remove"),
+            _ => std::fs::write(&rig.accounts, "").expect("empty"),
+        }
+        for call in [browse("~/projects/"), add("~/projects/web")] {
+            match ask(&rig, call.clone()) {
+                Some(ServerMessage::Error { error, .. }) => {
+                    assert!(!error.message.contains('/'), "{}", error.message)
+                }
+                other => panic!("FAIL OPEN ({state}) for {call:?}: {other:?}"),
+            }
+        }
+    }
+}

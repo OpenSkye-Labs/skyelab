@@ -9,15 +9,12 @@ use std::time::Duration;
 use common::*;
 use skyelab_core::DeviceScope;
 use skyelab_daemon::testing::{FakeTailnet, Peer, approvals};
-use skyelab_daemon::{Backend, NotWired, StoreBackend};
+use skyelab_daemon::{Backend, NotWired};
 use skyelab_protocol::{Call, ErrorCode, ServerMessage, ThreadEvent};
 use skyelab_store::Store;
 
 fn home_backend(home: &std::path::Path) -> Arc<dyn Backend> {
-    Arc::new(
-        StoreBackend::new(Store::open_in_memory().expect("store"), NotWired)
-            .with_home(Some(home.to_owned())),
-    )
+    Arc::new(sharing_backend(NotWired, home))
 }
 
 #[test]

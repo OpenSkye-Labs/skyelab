@@ -386,7 +386,6 @@ impl Render for ThreadView {
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::tab_prev_into_timeline))
             .on_action(cx.listener(Self::send_prompt))
-            .on_action(cx.listener(Self::schedule_prompt))
             .on_action(cx.listener(Self::steer_prompt))
             .on_action(cx.listener(Self::attach_files))
             .on_action(cx.listener(Self::stash_prompt))
@@ -405,19 +404,24 @@ impl Render for ThreadView {
             .on_action(cx.listener(Self::picker_jump))
             .on_action(cx.listener(Self::interrupt))
             .on_action(cx.listener(Self::stop))
-            .on_action(cx.listener(Self::restart_session))
             .map(|el| self.handoff_actions(el, cx))
             .when(self.dock_step().is_some(), |v| {
                 v.on_action(cx.listener(Self::focus_question))
             })
-            .on_action(cx.listener(Self::toggle_worktree))
-            .on_action(cx.listener(Self::open_changes))
-            .on_action(cx.listener(Self::open_worktree_terminal))
-            .on_action(cx.listener(Self::discard_worktree))
-            .on_action(cx.listener(Self::confirm_discard))
-            .on_action(cx.listener(Self::cancel_discard))
+            // This machine's worktree, Changes, side chats, scheduling and restart: never offered on another
+            // machine's thread (R6 brings that machine's own).
+            .when(self.remote.is_none(), |v| {
+                v.on_action(cx.listener(Self::schedule_prompt))
+                    .on_action(cx.listener(Self::restart_session))
+                    .on_action(cx.listener(Self::toggle_worktree))
+                    .on_action(cx.listener(Self::open_changes))
+                    .on_action(cx.listener(Self::open_worktree_terminal))
+                    .on_action(cx.listener(Self::discard_worktree))
+                    .on_action(cx.listener(Self::confirm_discard))
+                    .on_action(cx.listener(Self::cancel_discard))
+            })
             .on_action(cx.listener(Self::find_in_thread))
-            .when(!self.is_side_chat(), |v| {
+            .when(!self.is_side_chat() && self.remote.is_none(), |v| {
                 v.on_action(cx.listener(Self::new_side_chat))
             })
             .on_action(cx.listener(Self::find_next))

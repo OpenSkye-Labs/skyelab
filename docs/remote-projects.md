@@ -29,7 +29,8 @@ folder is canonicalized (links followed) and `typed` is set when the whole path 
 with NUL or with `..` are refused. The client keeps at most 200 entries and cleans every string
 (`FolderListing::bounded`).
 
-**Roots.** If this machine's accounts.toml can't be read, no folder is shared (its account dirs couldn't be denied).
+**Roots.** If this machine's accounts.toml can't be read, is missing or lists no account, no folder is shared: its
+account dirs couldn't be denied, and nothing could be bound anyway.
 Unlike the local picker, another device stays inside this machine's roots (`daemon/src/folders.rs`): its
 home, each project's folder and each bound folder in its accounts.toml (its confirmed folder; a stale binding isn't a
 root), all canonicalized. A folder outside them is `not_permitted` whether it exists or not, and a listed link that

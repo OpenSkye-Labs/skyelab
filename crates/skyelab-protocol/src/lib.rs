@@ -106,6 +106,8 @@ impl Request {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", content = "params", rename_all = "snake_case")]
 pub enum Call {
+    /// A client sends nothing else until its reply: the serving machine then widens the socket's message cap, and
+    /// bytes sent meanwhile are lost (1.10).
     Hello {
         protocol: Version,
         #[serde(default)]

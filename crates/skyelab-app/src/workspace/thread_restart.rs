@@ -13,6 +13,10 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Its agent runs on its own machine: nothing here to restart.
+        if self.remote.is_some() {
+            return;
+        }
         if self.starting {
             // The process starting now reads the account's config as it is: nothing to restart yet.
             return crate::ui::toast::push(
