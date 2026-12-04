@@ -310,3 +310,24 @@ fn a_worktree_never_shows_the_branch_of_a_hidden_gitdir() {
     assert_eq!(wt.branch, None, "BRANCH LEAKED");
     assert!(!wt.git);
 }
+
+#[test]
+fn a_worktree_gitdir_hidden_below_a_repos_git_shows_no_branch() {
+    let rig = rig();
+    let private = rig.home.join("projects/repo/.git/.private");
+    std::fs::create_dir_all(&private).expect("mkdir");
+    std::fs::write(private.join("HEAD"), "ref: refs/heads/secret-branch\n").expect("head");
+    std::fs::create_dir_all(rig.home.join("projects/wt2")).expect("mkdir");
+    std::fs::write(
+        rig.home.join("projects/wt2/.git"),
+        format!("gitdir: {}\n", private.display()),
+    )
+    .expect("git file");
+    let wt = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "wt2")
+        .expect("listed");
+    assert_eq!(wt.branch, None, "BRANCH LEAKED");
+    assert!(!wt.git);
+}

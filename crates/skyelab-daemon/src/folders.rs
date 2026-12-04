@@ -153,6 +153,19 @@ impl Reach {
         hidden_below(root, dir) || self.denied.iter().any(|d| under(dir, d))
     }
 
+    /// A git dir that may be read: inside a root, not denied, and with no hidden folder on the way down from the root
+    /// except `.git` itself (`~/x/.git/worktrees/w` is fine, `~/x/.git/.private` and `~/.repo/.git` are not).
+    fn git_reachable(&self, gitdir: &Path) -> bool {
+        let Some(root) = self.root_of(gitdir) else {
+            return false;
+        };
+        let hidden = gitdir.strip_prefix(root).is_ok_and(|rest| {
+            rest.iter()
+                .any(|c| c != ".git" && c.to_string_lossy().starts_with('.'))
+        });
+        !hidden && !self.denied.iter().any(|d| under(gitdir, d))
+    }
+
     /// Inside a root, and not private.
     fn reachable(&self, dir: &Path) -> bool {
         self.root_of(dir)
@@ -219,16 +232,6 @@ fn follow(path: &Path) -> PathBuf {
     cur
 }
 
-/// The repository a git dir belongs to: the folder holding its `.git` (`~/x/.git/worktrees/w` → `~/x`), else the git
-/// dir itself (a bare one). Its own `.git` is hidden by name, so the check goes on the repository.
-fn repo_of(gitdir: &Path) -> &Path {
-    gitdir
-        .ancestors()
-        .find(|a| a.file_name().is_some_and(|n| n == ".git"))
-        .and_then(Path::parent)
-        .unwrap_or(gitdir)
-}
-
 /// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.
 fn hidden_below(root: &Path, dir: &Path) -> bool {
     dir.strip_prefix(root)
@@ -256,19 +259,20 @@ pub(crate) fn browse(
         .and_then(|t| real_dir(&t))
         .filter(|t| reach.reachable(t) && reach.addable(t).is_ok());
     let b = paths::Browse { dir, ..b };
-    let folders = paths::list(&b, MAX_FOLDERS)
+    let folders = paths::list_without_git(&b, MAX_FOLDERS)
         .into_iter()
         .filter_map(|f| {
             let real = real_dir(&f.path).filter(|r| reach.reachable(r))?;
-            // A worktree's `.git` may point anywhere: its branch is read only from a reachable gitdir.
-            let git_inside = paths::git_dir(&real)
+            // A worktree's `.git` may point anywhere: HEAD is read only once its git dir is checked.
+            let git = paths::git_dir(&real)
                 .and_then(|g| std::fs::canonicalize(g).ok())
-                .is_some_and(|g| reach.reachable(repo_of(&g)));
+                .filter(|g| reach.git_reachable(g))
+                .and_then(|_| paths::git_info(&real));
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
                 path: real.display().to_string(),
-                git: f.git.is_some() && git_inside,
-                branch: f.git.flatten().filter(|_| git_inside),
+                git: git.is_some(),
+                branch: git.flatten(),
                 name: f.name,
             })
         })
