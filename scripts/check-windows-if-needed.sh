@@ -34,10 +34,11 @@ fi
 
 base=$(git merge-base HEAD origin/main 2>/dev/null || true)
 [[ -n "$base" ]] || { echo "windows: no origin/main to diff against; skipped"; exit 0; }
-# Against the working tree, so committed, staged and unstaged edits all count, and untracked files too.
+# Against the working tree, so committed, staged and unstaged edits all count, and untracked files too. Unquoted
+# paths, so a non-ASCII name still ends in .rs; no rename pairing, so a .rs renamed away still lists its old path.
 hits=$({
-  git diff --name-only "$base"
-  git ls-files --others --exclude-standard
+  git -c core.quotePath=false diff --name-only --no-renames "$base"
+  git -c core.quotePath=false ls-files --others --exclude-standard
 } | wants_windows)
 if [[ -z "$hits" ]]; then
   echo "windows: no Rust or Cargo changes since origin/main; skipped"
