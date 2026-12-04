@@ -286,7 +286,7 @@ fn a_pending_remote_restore_survives_a_layout_save_until_its_machine_is_forgotte
         let tailnet = Arc::new(FakeTailnet::default());
         ws.set_environments(tailnet, None, remote.options(), window, cx)
     });
-    assert_eq!(saved(&ws, cx), [key.clone()], "kept while its machine is offline");
+    assert_eq!(saved(&ws, cx), [key], "kept while its machine is offline");
     cx.dispatch_action(crate::workspace::env_picker::ForgetEnvironment { host: host.into() });
     cx.run_until_parked();
     assert_eq!(saved(&ws, cx), ["welcome"], "dropped with its machine");
