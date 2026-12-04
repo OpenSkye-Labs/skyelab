@@ -29,6 +29,16 @@ fn relative(p: &str) -> Option<PathBuf> {
         .then_some(path)
 }
 
+/// Changes a switch would carry or lose that the client can see: any tracked change, or an untracked file with no
+/// hidden part in its name.
+fn seen_work(s: &skyelab_git::Status) -> bool {
+    let hidden = |p: &Path| {
+        p.components()
+            .any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+    };
+    !s.staged.is_empty() || !s.unstaged.is_empty() || s.untracked.iter().any(|p| !hidden(p))
+}
+
 /// What a client hears of a failed switch or create: never git's own text, which names files there.
 fn switch_refusal(e: &skyelab_git::Error, branch: &str) -> String {
     use skyelab_git::Error as E;
@@ -111,14 +121,14 @@ impl Workspace {
         }
         let dir = t.cwd.clone();
         Ok(cx.background_spawn(async move {
-            let done = match create {
-                // As a switch: uncommitted work there is never carried onto a new branch for another device.
-                true => match skyelab_git::status(&dir) {
-                    Ok(s) if !s.is_clean() => Err(skyelab_git::Error::Dirty(dir.clone())),
-                    Ok(_) => skyelab_git::create_branch(&dir, &branch),
-                    Err(e) => Err(e),
-                },
-                false => skyelab_git::switch_branch(&dir, &branch, skyelab_git::OnDirty::Refuse),
+            // Uncommitted work the client can see is never carried or lost for another device. A hidden untracked
+            // file (left out of its Files tab and count) stays where it is, as git leaves it; one git would overwrite
+            // still fails the switch, with fixed words.
+            let done = match skyelab_git::status(&dir).map(|s| seen_work(&s)) {
+                Ok(true) => Err(skyelab_git::Error::Dirty(dir.clone())),
+                Ok(false) if create => skyelab_git::create_branch(&dir, &branch),
+                Ok(false) => skyelab_git::switch_branch(&dir, &branch, skyelab_git::OnDirty::Carry),
+                Err(e) => Err(e),
             };
             match done {
                 Ok(()) => Ok(GitReply::Done {

@@ -46,6 +46,8 @@ fn a_switch_runs_like_the_pickers_and_never_under_live_work_or_over_changes(
     let branch = || git(&dir, &["branch", "--show-current"]);
 
     let switch = |b: &str| GitOp::Switch { branch: b.into() };
+    // A hidden untracked file the client never sees (as the Files tab and the count leave it out) holds nothing back.
+    std::fs::write(dir.join(".notes"), "mine\n").expect("notes");
     assert!(matches!(ask(&ws, &row, switch("dev"), cx), Ok(GitReply::Done { .. })));
     assert_eq!(branch(), "dev");
     let create = GitOp::CreateBranch { branch: "feature/x".into() };
