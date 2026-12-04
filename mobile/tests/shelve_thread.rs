@@ -205,6 +205,7 @@ fn server_1_5() -> (u16, flume::Receiver<String>) {
                         path: "/src/old".into(),
                         created_at: 0,
                         provider: None,
+                        account_id: None,
                         scripts: Vec::new(),
                     }]),
                 },
