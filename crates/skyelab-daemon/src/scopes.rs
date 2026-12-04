@@ -24,10 +24,16 @@ pub(crate) fn required(call: &Call) -> &'static [DeviceScope] {
             | GitOp::FileDiff { .. }
             | GitOp::ListDir { .. }
             | GitOp::ReadFile { .. }
-            | GitOp::Branch => &[BrowseFolders, OperateThreads],
-            GitOp::Commit { .. } | GitOp::Push | GitOp::Pull | GitOp::CreatePr { .. } => {
-                &[OperateThreads]
-            }
+            | GitOp::Branch
+            | GitOp::Files
+            | GitOp::Status
+            | GitOp::Branches => &[BrowseFolders, OperateThreads],
+            GitOp::Commit { .. }
+            | GitOp::Push
+            | GitOp::Pull
+            | GitOp::CreatePr { .. }
+            | GitOp::Switch { .. }
+            | GitOp::CreateBranch { .. } => &[OperateThreads],
         },
         Call::Hello { .. }
         | Call::ListProjects

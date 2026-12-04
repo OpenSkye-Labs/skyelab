@@ -119,3 +119,44 @@ fn a_reply_is_bounded_before_anyone_reads_it() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn the_1_14_ops_wait_for_a_1_14_machine_and_their_lists_are_bounded() {
+    let (client, seen) = machine(13, GitReply::Files(vec!["x".into()]));
+    assert!(client.speaks_git() && !client.speaks_git_more());
+    for op in [
+        GitOp::Files,
+        GitOp::Status,
+        GitOp::Branches,
+        GitOp::Switch {
+            branch: "dev".into(),
+        },
+        GitOp::CreateBranch {
+            branch: "dev".into(),
+        },
+    ] {
+        too_old(client.git(GitAt::Thread(1), op).recv());
+    }
+    assert!(
+        seen.recv_timeout(Duration::from_millis(300)).is_err(),
+        "nothing was sent"
+    );
+
+    let (client, _seen) = machine(14, GitReply::Files(vec!["a.rs".into(), "../b".into()]));
+    assert!(client.speaks_git_more());
+    match client.git(GitAt::Thread(1), GitOp::Files).recv() {
+        Ok(GitReply::Files(f)) => assert_eq!(f, ["a.rs"]),
+        other => panic!("{other:?}"),
+    }
+    let changed = |path: &str| skyelab_protocol::ChangedFile {
+        path: path.into(),
+        old_path: None,
+        status: skyelab_protocol::FileStatus::Modified,
+        binary: false,
+    };
+    let (client, _seen) = machine(14, GitReply::Status(vec![changed("ok"), changed("/abs")]));
+    match client.git(GitAt::Thread(1), GitOp::Status).recv() {
+        Ok(GitReply::Status(f)) => assert_eq!(f, [changed("ok")]),
+        other => panic!("{other:?}"),
+    }
+}

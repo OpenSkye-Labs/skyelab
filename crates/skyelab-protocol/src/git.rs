@@ -21,6 +21,14 @@ pub const MAX_GIT_TEXT: usize = 64 << 10;
 pub const GIT_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(180);
 /// The most paths one `commit` names.
 pub const MAX_COMMIT_PATHS: usize = 10_000;
+/// The minor version that added `files`, `status`, `branches`, `switch` and `create_branch` (the composer's `@` menu,
+/// the Files tab's marks and the footer's branch picker on another machine's thread).
+pub const GIT_MORE_SINCE_MINOR: u32 = 14;
+/// The most paths one `files` or `status` reply lists.
+pub const MAX_LISTED_FILES: usize = 50_000;
+/// The most branches one `branches` reply lists, and the longest name, in bytes.
+pub const MAX_BRANCHES: usize = 1_000;
+pub const MAX_BRANCH_NAME: usize = 255;
 
 /// Whose folder a `git` call reads: a thread's (its worktree, else its folder) or, before a new thread exists, its
 /// project's.
@@ -67,6 +75,18 @@ pub enum GitOp {
     Pull,
     /// Opens a PR for the branch there and records it on the thread. [`GitReply::PrOpened`].
     CreatePr { title: String, body: String },
+    /// The files git tracks or would add in the folder, relative to it (1.14). [`GitReply::Files`].
+    Files,
+    /// The folder's changed files with their status, without the diff (1.14). [`GitReply::Status`].
+    Status,
+    /// The repo's local branches and the checked-out one (1.14). [`GitReply::Branches`].
+    Branches,
+    /// Switches the thread's checkout to local branch `branch`, refused while its agent works there or while the
+    /// folder has uncommitted changes (1.14). [`GitReply::Done`].
+    Switch { branch: String },
+    /// Creates branch `branch` at `HEAD` and checks it out, as the local picker's Create does (1.14).
+    /// [`GitReply::Done`].
+    CreateBranch { branch: String },
 }
 
 impl GitOp {
@@ -77,9 +97,29 @@ impl GitOp {
             | GitOp::FileDiff { .. }
             | GitOp::ListDir { .. }
             | GitOp::ReadFile { .. }
-            | GitOp::Branch => true,
-            GitOp::Commit { .. } | GitOp::Push | GitOp::Pull | GitOp::CreatePr { .. } => false,
+            | GitOp::Branch
+            | GitOp::Files
+            | GitOp::Status
+            | GitOp::Branches => true,
+            GitOp::Commit { .. }
+            | GitOp::Push
+            | GitOp::Pull
+            | GitOp::CreatePr { .. }
+            | GitOp::Switch { .. }
+            | GitOp::CreateBranch { .. } => false,
         }
+    }
+
+    /// Came with 1.14: never sent to an older machine.
+    pub fn since_1_14(&self) -> bool {
+        matches!(
+            self,
+            GitOp::Files
+                | GitOp::Status
+                | GitOp::Branches
+                | GitOp::Switch { .. }
+                | GitOp::CreateBranch { .. }
+        )
     }
 
     /// `Some(why)` when a value is out of bounds: refused before anything runs.
@@ -111,6 +151,13 @@ impl GitOp {
                 Some("a PR title and body can be up to 64 KB each")
             }
             GitOp::CreatePr { title, .. } if title.trim().is_empty() => Some("write a PR title"),
+            GitOp::Switch { branch } | GitOp::CreateBranch { branch }
+                if branch.trim().is_empty()
+                    || branch.len() > MAX_BRANCH_NAME
+                    || branch.chars().any(char::is_control) =>
+            {
+                Some("that isn't a branch name")
+            }
             _ => None,
         }
     }
@@ -135,6 +182,11 @@ pub enum GitReply {
     PrOpened {
         url: String,
     },
+    /// Folder-relative, `/`-separated (1.14).
+    Files(Vec<String>),
+    /// Repo-relative, as the diff names them (1.14).
+    Status(Vec<ChangedFile>),
+    Branches(BranchList),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -376,4 +428,54 @@ impl BranchInfo {
         self.branch = self.branch.map(|b| clean_to(&b, 255));
         self
     }
+}
+
+/// A repo's local branches (1.14), as the footer's picker lists them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BranchList {
+    /// `None` on a detached HEAD.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<String>,
+    /// Most recently committed first.
+    #[serde(default)]
+    pub local: Vec<String>,
+    /// Checked out in another worktree there: git won't switch to them in this one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub elsewhere: Vec<String>,
+}
+
+impl BranchList {
+    /// As a client keeps it: at most [`MAX_BRANCHES`] names, each cleaned and cut.
+    pub fn bounded(self) -> Self {
+        let names = |v: Vec<String>| {
+            v.into_iter()
+                .take(MAX_BRANCHES)
+                .map(|b| clean_to(&b, MAX_BRANCH_NAME))
+                .collect()
+        };
+        Self {
+            current: self.current.map(|b| clean_to(&b, MAX_BRANCH_NAME)),
+            local: names(self.local),
+            elsewhere: names(self.elsewhere),
+        }
+    }
+}
+
+/// A `files` or `status` path list as a client keeps it: at most [`MAX_LISTED_FILES`], none too long or holding a
+/// NUL, none absolute or climbing out.
+pub fn bounded_paths(paths: Vec<String>) -> Vec<String> {
+    paths
+        .into_iter()
+        .filter(|p| plain_path(p))
+        .take(MAX_LISTED_FILES)
+        .collect()
+}
+
+/// A relative path with no empty, `.` or `..` part, no NUL and no control character, within [`MAX_GIT_PATH`].
+pub fn plain_path(p: &str) -> bool {
+    !p.is_empty()
+        && p.len() <= MAX_GIT_PATH
+        && !p.chars().any(char::is_control)
+        && !p.starts_with('/')
+        && p.split(['/', '\\']).all(|c| !matches!(c, "" | "." | ".."))
 }

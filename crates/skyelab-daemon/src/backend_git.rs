@@ -4,7 +4,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use skyelab_protocol::{ErrorCode, GitAt, GitOp, GitReply, RpcError};
+use skyelab_protocol::{ChangedFile, ErrorCode, FileStatus, GitAt, GitOp, GitReply, RpcError};
 
 use super::{Agents, StoreBackend};
 
@@ -42,8 +42,34 @@ impl<A: Agents> StoreBackend<A> {
                 .all(|c| matches!(c, Component::Normal(_)));
             plain && reach.keeps(&dir, &root.join(rel))
         };
+        let failed = |e: skyelab_git::Error| RpcError::new(ErrorCode::Internal, format!("{e:#}"));
         match op {
             GitOp::ListDir { path } => crate::thread_files::list(&reach, &dir, &path),
+            // The `@` menu's files: named from the folder, each one checked as the Files tab checks its entries.
+            GitOp::Files => {
+                let files = skyelab_git::project_files(&dir).map_err(failed)?;
+                let shown = files.into_iter().filter(|f| {
+                    let plain = skyelab_protocol::plain_path(f);
+                    plain && reach.keeps(&dir, &dir.join(f))
+                });
+                Ok(GitReply::Files(
+                    shown.take(skyelab_protocol::MAX_LISTED_FILES).collect(),
+                ))
+            }
+            // The Files tab's marks: the diff's files and statuses, by the diff's own folder rule, without the diff.
+            GitOp::Status => {
+                let s = skyelab_git::status(&dir).map_err(failed)?;
+                Ok(GitReply::Status(status_files(&s, keep)))
+            }
+            GitOp::Branches => {
+                let b = skyelab_git::branches(&dir).map_err(failed)?;
+                let list = skyelab_protocol::BranchList {
+                    current: b.current,
+                    local: b.local,
+                    elsewhere: b.elsewhere,
+                };
+                Ok(GitReply::Branches(list.bounded()))
+            }
             GitOp::ReadFile { path } => crate::thread_files::read(&reach, &dir, &path),
             GitOp::Commit { paths, .. } if paths.is_empty() || !paths.iter().all(|p| keep(p)) => {
                 Err(RpcError::new(
@@ -75,6 +101,47 @@ fn changed(s: &skyelab_git::Status, keep: impl Fn(&str) -> bool) -> usize {
         .chain(new)
         .collect::<std::collections::BTreeSet<_>>()
         .len()
+}
+
+/// Changed files with a git status, as the diff names and filters them; an untracked file reads as added.
+fn status_files(s: &skyelab_git::Status, keep: impl Fn(&str) -> bool) -> Vec<ChangedFile> {
+    let name = |p: &Path| p.to_str().filter(|p| keep(p)).map(str::to_owned);
+    let mut out = std::collections::BTreeMap::new();
+    for f in s.staged.iter().chain(&s.unstaged) {
+        let old = f.orig_path.as_deref().map(name);
+        if let (Some(path), None | Some(Some(_))) = (name(&f.path), &old) {
+            use skyelab_git::ChangeKind as K;
+            let status = match f.kind {
+                K::Added => FileStatus::Added,
+                K::Modified => FileStatus::Modified,
+                K::Deleted => FileStatus::Deleted,
+                K::Renamed => FileStatus::Renamed,
+                K::Copied => FileStatus::Copied,
+                K::TypeChanged => FileStatus::TypeChanged,
+                K::Unmerged => FileStatus::Unmerged,
+            };
+            let old_path = old.flatten();
+            out.entry(path.clone()).or_insert(ChangedFile {
+                path,
+                old_path,
+                status,
+                binary: false,
+            });
+        }
+    }
+    for p in &s.untracked {
+        if let Some(path) = name(p) {
+            out.entry(path.clone()).or_insert(ChangedFile {
+                path,
+                old_path: None,
+                status: FileStatus::Added,
+                binary: false,
+            });
+        }
+    }
+    out.into_values()
+        .take(skyelab_protocol::MAX_LISTED_FILES)
+        .collect()
 }
 
 /// The repo `dir` is in, as git itself finds it (the app's diff is named from there): a `.git` entry git doesn't take

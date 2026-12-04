@@ -39,7 +39,58 @@ fn branch(dir: &Path) -> BranchInfo {
     }
 }
 
+enum Kind {
+    Create,
+    Other,
+}
+
 impl Workspace {
+    /// The footer picker's switch or create on another device: as the local picker does it, refused while the
+    /// thread's agent works (a turn, or background work between turns) and, for a switch, while the folder has
+    /// uncommitted changes (the local picker asks first; across machines nothing is stashed or carried unasked).
+    fn remote_switch(
+        &self,
+        row: Option<&skyelab_store::Thread>,
+        branch: String,
+        create: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<gpui::Task<Result<GitReply, RpcError>>, RpcError> {
+        let t = row
+            .ok_or_else(|| refused(ErrorCode::BadRequest, "switching branches acts on a thread"))?;
+        let view = self.open_view(t.id, cx);
+        let busy = view.is_some_and(|v| {
+            let v = v.read(cx);
+            v.working() || v.holds_background_work()
+        });
+        let row_busy = matches!(
+            crate::ui::Status::parse(&t.status),
+            crate::ui::Status::Starting | crate::ui::Status::Running
+        );
+        if busy || row_busy {
+            return Err(refused(
+                ErrorCode::BadRequest,
+                "the agent is working in this folder: stop it before switching branches",
+            ));
+        }
+        let dir = t.cwd.clone();
+        Ok(cx.background_spawn(async move {
+            let done = match create {
+                true => skyelab_git::create_branch(&dir, &branch),
+                false => skyelab_git::switch_branch(&dir, &branch, skyelab_git::OnDirty::Refuse),
+            };
+            match done {
+                Ok(()) => Ok(GitReply::Done {
+                    note: format!("On {branch}"),
+                }),
+                Err(skyelab_git::Error::Dirty(_)) => Err(refused(
+                    ErrorCode::BadRequest,
+                    "this folder has uncommitted changes there: commit or stash them before switching",
+                )),
+                Err(e) => Err(failed(e.into())),
+            }
+        }))
+    }
+
     pub(in crate::workspace) fn remote_git(
         &mut self,
         thread_id: Option<i64>,
@@ -86,6 +137,10 @@ impl Workspace {
             .map(|c| GitReply::Changes(wire::to_wire(&c, only.as_deref())))
             .map_err(failed)
         };
+        let op_kind = match op {
+            GitOp::CreateBranch { .. } => Kind::Create,
+            _ => Kind::Other,
+        };
         let task = match op {
             GitOp::Changes { ignore_whitespace } => {
                 cx.background_spawn(async move { changes(ignore_whitespace, None) })
@@ -106,7 +161,21 @@ impl Workspace {
             GitOp::Branch => {
                 cx.background_spawn(async move { Ok(GitReply::Branch(branch(&branch_dir))) })
             }
-            GitOp::ListDir { .. } | GitOp::ReadFile { .. } => {
+            GitOp::Switch { branch } | GitOp::CreateBranch { branch } => {
+                let create = matches!(op_kind, Kind::Create);
+                match self.remote_switch(row.as_ref(), branch, create, cx) {
+                    Ok(task) => task,
+                    Err(e) => {
+                        let _ = reply.send(Err(e));
+                        return;
+                    }
+                }
+            }
+            GitOp::ListDir { .. }
+            | GitOp::ReadFile { .. }
+            | GitOp::Files
+            | GitOp::Status
+            | GitOp::Branches => {
                 let _ = reply.send(Err(refused(ErrorCode::BadRequest, "not an app call")));
                 return;
             }
