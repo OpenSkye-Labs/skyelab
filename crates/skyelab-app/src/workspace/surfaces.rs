@@ -185,7 +185,7 @@ impl Render for SurfacesPanel {
                 a.thread && a.local,
                 // Search reads this machine's folders: on another machine's thread there is none to read.
                 match a.thread {
-                    true => "Searches this machine's folders only.",
+                    true => "Only this machine's folders.",
                     false => "Available from a thread.",
                 },
                 Box::new(SearchFiles),

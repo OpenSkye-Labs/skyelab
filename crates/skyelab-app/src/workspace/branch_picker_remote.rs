@@ -68,6 +68,7 @@ impl BranchPicker {
             match pending.recv_async().await {
                 Ok(_) => Ok(Outcome::Done),
                 // That machine's own words: the agent works there, or uncommitted changes hold the switch back.
+                Err(skyelab_client::Error::Rpc(e)) => Err(Error::Invalid(e.message)),
                 Err(e) => Err(Error::Invalid(e.to_string())),
             }
         }))
