@@ -288,7 +288,11 @@ impl WireChanges {
         if let Some(t) = self.thread_paths.as_mut() {
             t.retain(|p| keep(p));
         }
-        self.uncommitted = self.uncommitted.min(self.pending.len());
+        // Never more than the files still shown: a dropped hidden file isn't counted either.
+        self.uncommitted = self
+            .uncommitted
+            .min(self.pending.len())
+            .min(self.files.len());
         self
     }
 

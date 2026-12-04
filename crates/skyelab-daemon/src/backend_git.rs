@@ -55,18 +55,26 @@ impl<A: Agents> StoreBackend<A> {
                 GitReply::Changes(c) => Ok(GitReply::Changes(c.retain_files(keep))),
                 // Counted here by the diff's own rule, so the footer and the Changes tab always agree.
                 GitReply::Branch(mut b) => {
-                    b.changed = (skyelab_git::status(&dir).ok()).map(|s| {
-                        s.changed_paths()
-                            .iter()
-                            .filter(|p| p.to_str().is_some_and(keep))
-                            .count()
-                    });
+                    b.changed = skyelab_git::status(&dir).ok().map(|s| changed(&s, keep));
                     Ok(GitReply::Branch(b))
                 }
                 other => Ok(other),
             },
         }
     }
+}
+
+/// Files with a change to commit that `keep` takes: a rename only when both its names are taken, as the diff does.
+fn changed(s: &skyelab_git::Status, keep: impl Fn(&str) -> bool) -> usize {
+    let ok = |p: &Path| p.to_str().is_some_and(&keep);
+    let moved = (s.staged.iter().chain(&s.unstaged))
+        .filter(|f| ok(&f.path) && f.orig_path.as_deref().is_none_or(ok))
+        .map(|f| f.path.as_path());
+    let new = s.untracked.iter().map(PathBuf::as_path).filter(|p| ok(p));
+    moved
+        .chain(new)
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
 }
 
 /// The repo `dir` is in, as git itself finds it (the app's diff is named from there): a `.git` entry git doesn't take

@@ -53,8 +53,12 @@ listing names that couldn't be asked for again.
   (followed even when dangling, `Reach::keeps`): outside the folder, hidden or denied, it is left out or refused. A
   commit path must be plain names only (no `..`, no root). Paths compare as the file system does: any case on macOS
   and Windows (`under`), so `library/…` is `~/Library/…`.
-- **The footer's count** is the daemon's: git status of the folder, filtered by that same rule, so it always agrees
-  with the Changes tab.
+- **The footer's count** is the daemon's: git status of the folder, filtered by that same rule (a rename counts only
+  when both its names pass, as in the diff), so it always agrees with the Changes tab.
+- Known limits: the app reads untracked files for the diff before the daemon filters the reply, so an agent that swaps
+  a folder for a link and back at the right moment could slip a file's text past the check; a reply's size caps are
+  spent before filtering (large hidden files can push shown ones to "too large"); `under` lowercases without Unicode
+  normalization; a hard link is a plain file to these checks.
 - **Hooks run.** A remote Commit, Push or Pull runs the repo's own git hooks there (pre-commit, pre-push and the
   rest), exactly as that machine's own buttons do, with the hook env allowlist. Whoever may run threads from another
   device may run those hooks.

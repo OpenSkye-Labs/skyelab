@@ -6,8 +6,14 @@ use skyelab_git::ChangeKind;
 use skyelab_protocol as wire;
 use std::path::{Path, PathBuf};
 
+/// The path as git names it. `\\` is a separator only on Windows; elsewhere it is part of a name, and turning it into
+/// `/` would make the serving machine check a different path than the one diffed.
 fn text(p: &Path) -> String {
-    p.to_string_lossy().replace('\\', "/")
+    let s = p.to_string_lossy();
+    match cfg!(windows) {
+        true => s.replace('\\', "/"),
+        false => s.into_owned(),
+    }
 }
 
 fn status(k: ChangeKind) -> wire::FileStatus {

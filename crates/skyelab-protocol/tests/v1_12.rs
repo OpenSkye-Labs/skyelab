@@ -284,6 +284,6 @@ fn retain_files_drops_a_file_with_its_rows_and_paths() {
     assert_eq!(c.pending, vec!["a.rs", "b.rs"]);
     assert!(c.untracked.is_empty());
     assert_eq!(c.thread_paths, Some(vec!["a.rs".to_owned()]));
-    assert_eq!(c.uncommitted, 2);
+    assert_eq!(c.uncommitted, 1, "never more than the files still shown");
     assert!(c.consistent());
 }

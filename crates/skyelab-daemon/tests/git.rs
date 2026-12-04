@@ -529,4 +529,31 @@ fn the_changed_count_counts_what_the_diff_shows() {
     // Untracked in the repo: README.md and src/blob.bin count; .env (hidden) and the links key and out don't.
     assert_eq!(changed(rig.thread), Some(2));
     assert_eq!(changed(rig.sub), Some(1), "only src/blob.bin is in src");
+    // A hidden file renamed to a shown name isn't counted: the diff leaves that rename out too.
+    let app = rig.home.path().join("code/app");
+    let git = |args: &[&str]| {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&app)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@e",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .status()
+            .expect("git");
+        assert!(ok.success(), "git {args:?}");
+    };
+    git(&["add", ".env"]);
+    git(&["commit", "-q", "-m", "env"]);
+    git(&["mv", ".env", "env.txt"]);
+    assert_eq!(
+        changed(rig.thread),
+        Some(2),
+        "the rename from .env isn't counted"
+    );
 }
