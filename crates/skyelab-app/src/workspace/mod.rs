@@ -24,6 +24,7 @@ mod compare;
 mod compare_sidebar;
 mod compare_view;
 mod debug_hud;
+mod dock_build;
 mod dock_fit;
 mod floating_stack;
 mod gh_account;
@@ -382,49 +383,8 @@ impl Workspace {
         let details = cx.new(details_panel::DetailsPanel::new);
         let surfaces = cx.new(surfaces::SurfacesPanel::new);
 
-        // Our dock skin, the center drawn uncached (`center_skin.rs`).
-        let mut skins = None;
-        let workspace = cx.weak_entity();
-        let dock = cx.new(|cx| {
-            let s = crate::ui::dock::Skin::new(cx);
-            let ours = std::rc::Rc::new(center_skin::CenterSkin::new(
-                s.clone(),
-                center.entity_id(),
-                workspace.clone(),
-            ));
-            skins = Some(ours.clone());
-            DockArea::new("workspace", window, cx).with_renderer(ours)
-        });
-        let dock_skin = skins.expect("the dock area's constructor ran");
-        dock.update(cx, |dock, cx| {
-            let tabs = |panel, cx: &App| DockLayout::tabs().panel_view(panel, cx);
-            dock.set_center(tabs(panel_handle(center.clone()), cx), window, cx);
-            dock.set_dock(
-                DockPlacement::Left,
-                tabs(panel_handle(sidebar.clone()), cx),
-                window,
-                cx,
-            );
-            dock.set_dock_size(DockPlacement::Left, px(256.), window, cx);
-            dock.set_dock(
-                DockPlacement::Bottom,
-                tabs(panel_handle(terminals_empty.clone()), cx),
-                window,
-                cx,
-            );
-            dock.set_dock_size(DockPlacement::Bottom, px(280.), window, cx);
-            dock.toggle_dock(DockPlacement::Bottom, window, cx);
-            dock.set_dock(
-                DockPlacement::Right,
-                tabs(panel_handle(surfaces.clone()), cx),
-                window,
-                cx,
-            );
-            dock.set_dock_size(DockPlacement::Right, layout::RIGHT_DEFAULT_W, window, cx);
-            dock.toggle_dock(DockPlacement::Right, window, cx);
-            // A tab dropped on the center would bring back a tab strip there; nothing is rearranged by dragging.
-            dock.set_locked(true, window, cx);
-        });
+        let (dock, dock_skin) =
+            Self::build_dock(&center, &sidebar, &terminals_empty, &surfaces, window, cx);
         let _dock_events = cx.subscribe_in(&dock, window, |this, _, e, window, cx| {
             this.dock_changed(e, window, cx)
         });
