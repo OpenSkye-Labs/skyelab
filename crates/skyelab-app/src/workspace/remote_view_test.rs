@@ -285,3 +285,47 @@ fn a_turn_ended_there_without_a_result_stops_working_here(cx: &mut TestAppContex
     remote.store.lock().expect("store").set_thread_status(thread, "stopped").expect("status");
     wait_until(cx, "the end shown", |cx| view.read_with(cx, |v, _| !v.turn_running()));
 }
+
+/// This machine's worktree, side chats, Changes, scheduling and restart act on this machine's folders and agents:
+/// none is offered (palette or keys) on another machine's thread, and calling one directly changes nothing.
+#[gpui::test]
+fn local_only_actions_are_not_offered_on_a_remote_thread(cx: &mut TestAppContext) {
+    use super::side_chat::NewSideChat;
+    use super::surfaces::{OpenSideChat, OpenThreadChanges};
+    use super::thread::RestartAgentSession;
+    use super::thread_worktree::{DiscardWorktree, OpenChanges, OpenWorktreeTerminal, ToggleWorktree};
+    use gpui::Action;
+    let (remote, _ws, _local, view, cx) = open_remote(cx);
+    // A turn runs there: Restart would ask to stop it.
+    let (kind, payload) = Record::Prompt("go".into()).to_row();
+    remote.push(kind, &payload);
+    wait_until(cx, "working", |cx| view.read_with(cx, |v, _| v.turn_running()));
+    view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
+    cx.run_until_parked();
+    let offered: Vec<&str> = cx.update(|window, cx| {
+        let local_only: [&dyn Action; 9] = [
+            &ToggleWorktree,
+            &DiscardWorktree,
+            &OpenWorktreeTerminal,
+            &OpenChanges,
+            &NewSideChat,
+            &OpenThreadChanges,
+            &OpenSideChat,
+            &super::scheduled::SchedulePrompt,
+            &RestartAgentSession,
+        ];
+        local_only
+            .into_iter()
+            .filter(|a| window.is_action_available(*a, cx))
+            .map(|a| a.name())
+            .collect()
+    });
+    assert!(offered.is_empty(), "offered on a remote thread: {offered:?}");
+    view.update_in(cx, |v, window, cx| {
+        v.toggle_worktree(&ToggleWorktree, window, cx);
+        v.restart_session(&RestartAgentSession, window, cx);
+    });
+    view.read_with(cx, |v, _| assert!(!v.wt.use_worktree, "a remote draft has no worktree choice here"));
+    let dialog = cx.update(crate::ui::has_active_dialog);
+    assert!(!dialog, "no restart confirm for another machine's agent");
+}

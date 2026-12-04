@@ -213,6 +213,7 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // Dropping `running` drops pending replies; a running backend call still finishes on its thread.
 }
 
+/// A client must wait for the hello reply before sending more: bytes it sent meanwhile are dropped here.
 /// The connection again, reading messages up to `limit`. tokio-tungstenite can't change a live stream's config, so
 /// the socket is taken out and wrapped anew; called before anything follows the hello, so no read is lost.
 async fn widen(

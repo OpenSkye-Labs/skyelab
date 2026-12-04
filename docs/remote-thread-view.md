@@ -38,7 +38,8 @@ no `options`, so a 1.9 machine still takes it. The client never sends `options` 
 call fails at once with "update SkyeLab on <machine>" (`Client::start_thread_with`). The daemon's message cap is
 8 MiB to carry attachments, but only for an approved connection: until its hello is approved a connection reads
 messages of at most 64 KiB (`serve::widen` re-wraps the socket with the full cap; tokio-tungstenite can't change a
-live stream's config). A message carries at most 10 files and 4 MiB decoded (`TurnOptions::decoded`, checked before
+live stream's config), so a client must wait for the hello reply before it sends anything else: bytes sent
+before it are dropped. A message carries at most 10 files and 4 MiB decoded (`TurnOptions::decoded`, checked before
 decoding), names cut to their last path component. A prompt over the 120,000-character limit is refused with that reason before
 anything else, and another machine's message is refused while 16 messages already wait behind a running turn
 (a Cursor turn queues every follow-up).

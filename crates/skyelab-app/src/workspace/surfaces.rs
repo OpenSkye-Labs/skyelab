@@ -328,11 +328,15 @@ impl Workspace {
         el: gpui::Stateful<gpui::Div>,
         cx: &Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        el.on_action(cx.listener(|this, _: &OpenThreadChanges, window, cx| {
-            if let Some(view) = this.current_thread() {
-                this.open_changes(&view, window, cx);
-            }
-        }))
+        // A remote thread's Changes and side chats are its machine's (R6): not offered while one is shown.
+        let local = !self.shows_remote_thread();
+        el.when(local, |el| {
+            el.on_action(cx.listener(|this, _: &OpenThreadChanges, window, cx| {
+                if let Some(view) = this.current_thread() {
+                    this.open_changes(&view, window, cx);
+                }
+            }))
+        })
         .on_action(cx.listener(|this, _: &OpenSurfaceTerminal, window, cx| {
             this.new_terminal(&NewTerminal, window, cx);
             // Terminals live in the drawer: a panel left showing only this picker goes away.
@@ -350,16 +354,18 @@ impl Workspace {
                 this.add_browser(browser, None, window, cx);
             }
         }))
-        .on_action(cx.listener(|this, _: &OpenSideChat, _, cx| {
-            if let Some(view) = this.current_thread() {
-                view.update(cx, |v, cx| {
-                    if !v.is_side_chat() && v.thread.is_some() {
-                        cx.emit(super::thread::ThreadViewEvent::Side(
-                            super::side_chat::SideAsk::New(None),
-                        ));
-                    }
-                });
-            }
-        }))
+        .when(local, |el| {
+            el.on_action(cx.listener(|this, _: &OpenSideChat, _, cx| {
+                if let Some(view) = this.current_thread() {
+                    view.update(cx, |v, cx| {
+                        if !v.is_side_chat() && v.thread.is_some() {
+                            cx.emit(super::thread::ThreadViewEvent::Side(
+                                super::side_chat::SideAsk::New(None),
+                            ));
+                        }
+                    });
+                }
+            }))
+        })
     }
 }

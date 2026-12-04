@@ -381,8 +381,6 @@ const HUMAN_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("skyelab::Stop", "Stop agent"),
     ("skyelab::SchedulePrompt", "Schedule this prompt…"),
     ("skyelab::Interrupt", "Interrupt agent"),
-    ("skyelab::RemoteStop", "Stop remote agent"),
-    ("skyelab::SendRemotePrompt", "Send prompt to remote"),
     ("skyelab::ToggleSharing", "Toggle sharing on Tailnet"),
     ("skyelab::CheckForUpdates", "Check for updates"),
     ("skyelab::OpenRemote", "Open sharing & access"),

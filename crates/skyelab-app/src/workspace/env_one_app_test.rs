@@ -426,7 +426,11 @@ fn a_new_thread_on_a_saved_machine_reads_like_a_local_one(cx: &mut TestAppContex
     {
         let page = ws.read_with(cx, |ws, _| ws.remote_tabs().into_iter().last().expect("a page"));
         page.read_with(cx, |v, cx| {
-            assert_eq!(v.prompt.read(cx).placeholder_text(), super::thread::PLACEHOLDER);
+            assert_eq!(
+                v.prompt.read(cx).placeholder_text(),
+                super::thread::remote_link::REMOTE_PLACEHOLDER,
+                "no @ / $ # menus on another machine's thread"
+            );
         });
     }
 }

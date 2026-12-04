@@ -21,6 +21,10 @@ mod answers;
 #[path = "thread_remote_git.rs"]
 mod git;
 
+/// The composer's hint on another machine's thread: its `@` `$` `/` `#` menus list this machine's files, skills,
+/// commands and threads, so they are off there and the hint doesn't name them.
+pub(in crate::workspace) const REMOTE_PLACEHOLDER: &str = "Ask anything";
+
 /// The other machine a remote thread view acts on, and what it knows of the thread there.
 pub(in crate::workspace) struct RemoteLink {
     pub env: Entity<RemoteEnv>,
@@ -460,7 +464,7 @@ impl ThreadView {
                 match reply {
                     Ok(value) => on_ok(this, value, cx),
                     Err(e) => {
-                        this.error = Some(e.to_string().into());
+                        this.error = Some(answers::shown(&e));
                         if this.prompt.read(cx).value().is_empty() {
                             this.prompt
                                 .update(cx, |p, cx| p.set_value(text, window, cx));
@@ -472,25 +476,5 @@ impl ThreadView {
             });
         })
         .detach();
-    }
-}
-
-#[cfg(test)]
-impl ThreadView {
-    /// Types `text` into the composer and sends it, as the Send button does.
-    pub(in crate::workspace) fn send_text(
-        &mut self,
-        text: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.prompt
-            .update(cx, |p, cx| p.set_value(text, window, cx));
-        self.submit(super::composer::Submit::Send, window, cx);
-    }
-
-    /// The remote thread's account, as its machine lists it.
-    pub(in crate::workspace) fn remote_account(&self) -> Option<String> {
-        self.remote.as_ref()?.account.clone()
     }
 }

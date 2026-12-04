@@ -8,6 +8,8 @@ mod form;
 mod page;
 mod page_render;
 mod start;
+#[cfg(test)]
+pub(super) use compose::SchedulePrompt;
 pub(crate) use page::ScheduledPage;
 pub(super) use start::Refused;
 #[cfg(test)]
