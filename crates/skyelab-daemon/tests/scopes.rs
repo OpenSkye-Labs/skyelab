@@ -41,6 +41,7 @@ impl Agents for Agent {
             path: dir.display().to_string(),
             created_at: 0,
             provider: None,
+            scripts: Vec::new(),
         })
     }
 }

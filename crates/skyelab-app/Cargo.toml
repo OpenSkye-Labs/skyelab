@@ -25,7 +25,7 @@ markdown.workspace = true
 skyelab-core.workspace = true
 skyelab-ui.workspace = true
 skyelab-speech-sys.workspace = true
-skyelab-terminal.workspace = true
+skyelab-terminal = { workspace = true, features = ["view"] }
 skyelab-browser.workspace = true
 skyelab-store.workspace = true
 skyelab-agent.workspace = true
@@ -85,7 +85,7 @@ workspace = true
 rusqlite.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 skyelab-daemon = { workspace = true, features = ["test-support"] }
-skyelab-terminal = { workspace = true, features = ["test-support"] }
+skyelab-terminal = { workspace = true, features = ["test-support", "view"] }
 # The kit's test-only branches, which the app's tests rely on (docs/gpui/kit.md).
 skyelab-ui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true

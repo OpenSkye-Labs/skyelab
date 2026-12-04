@@ -89,6 +89,7 @@ fn serve(stream: TcpStream, n: usize, how: Misbehave, log: &Log) {
                             path: "/p".into(),
                             created_at: 0,
                             provider: None,
+                            scripts: Vec::new(),
                         }]),
                     };
                     let _ = ws.send(Message::text(big.to_json()));

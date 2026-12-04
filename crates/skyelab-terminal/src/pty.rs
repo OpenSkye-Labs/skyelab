@@ -1,0 +1,160 @@
+//! A shell on a PTY with no grid: its raw bytes go to a callback and input comes from the caller. A terminal another
+//! device opens on this machine (1.13) runs on this, launched exactly as a local [`crate::Terminal`] is (the same
+//! env filter and shell), so only where its bytes go differs.
+
+use crate::SpawnOptions;
+
+/// What the shell did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PtyEvent {
+    Output(Vec<u8>),
+    /// The shell closed its terminal (it exited, or was killed). Nothing follows.
+    Exited,
+}
+
+/// Input queued but not yet read by the shell, in writes. A shell that stops reading fills it and further writes
+/// are refused, so the caller is never blocked.
+const QUEUED_WRITES: usize = 64;
+
+/// The write was refused: the shell isn't reading its input, or it has ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Busy;
+
+#[cfg(unix)]
+pub use unix::RawPty;
+
+#[cfg(unix)]
+mod unix {
+    use std::io::{Read as _, Write as _};
+    use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
+    use std::time::Duration;
+
+    use alacritty_terminal::event::OnResize as _;
+    use alacritty_terminal::tty;
+    use anyhow::Context as _;
+    use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
+    use rustix::process::{Pid, Signal, kill_process_group};
+
+    use super::{Busy, PtyEvent, QUEUED_WRITES, SpawnOptions};
+    use crate::model::{launch, parent_names, window_size};
+
+    /// How long a hung-up shell gets to end on its own before its process group is killed.
+    const HANGUP_GRACE: Duration = Duration::from_millis(300);
+
+    pub struct RawPty {
+        /// `None` only while dropping. Dropping it hangs the child up and reaps it.
+        pty: Option<tty::Pty>,
+        pid: Option<Pid>,
+        input: SyncSender<Vec<u8>>,
+    }
+
+    impl RawPty {
+        /// Starts `opts`'s command (the login shell when `None`) and reads it on a thread of its own: every chunk of
+        /// output, then [`PtyEvent::Exited`] once, go to `on_event`, from that thread.
+        pub fn spawn(
+            opts: SpawnOptions,
+            on_event: impl Fn(PtyEvent) + Send + 'static,
+        ) -> anyhow::Result<Self> {
+            let (program, args, env) = launch(opts.command, opts.env, &parent_names(), false);
+            let options = tty::Options {
+                shell: Some(tty::Shell::new(program, args)),
+                working_directory: Some(opts.cwd),
+                drain_on_exit: true,
+                env,
+            };
+            let size = window_size(opts.cols.max(1), opts.lines.max(1), 0.0, 0.0);
+            let pty = skyelab_core::process::exclusive(|| tty::new(&options, size, 0))
+                .context("spawning the terminal pty")?;
+            let pid = Pid::from_raw(pty.child().id() as i32);
+            let mut reader = pty.file().try_clone().context("cloning the pty")?;
+            let mut writer = pty.file().try_clone().context("cloning the pty")?;
+            // alacritty polls the PTY; these threads block on it instead. The flag is the open file's, so one call
+            // covers both clones.
+            let flags = fcntl_getfl(&reader).context("reading the pty's flags")?;
+            fcntl_setfl(&reader, flags - OFlags::NONBLOCK).context("making the pty blocking")?;
+            let (input, inputs) = sync_channel::<Vec<u8>>(QUEUED_WRITES);
+            std::thread::Builder::new()
+                .name("skyelab-pty-write".into())
+                .spawn(move || {
+                    // Ends when the RawPty (the only sender) is dropped, or the shell is gone.
+                    for bytes in inputs {
+                        if writer.write_all(&bytes).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .context("starting the pty writer")?;
+            std::thread::Builder::new()
+                .name("skyelab-pty-read".into())
+                .spawn(move || {
+                    let mut buf = vec![0u8; 64 << 10];
+                    // EOF, or EIO on Linux, once no process holds the terminal any more.
+                    while let Ok(n @ 1..) = reader.read(&mut buf) {
+                        on_event(PtyEvent::Output(buf[..n].to_vec()));
+                    }
+                    on_event(PtyEvent::Exited);
+                })
+                .context("starting the pty reader")?;
+            Ok(Self {
+                pty: Some(pty),
+                pid,
+                input,
+            })
+        }
+
+        /// Queues `bytes` for the shell. Never blocks.
+        pub fn write(&self, bytes: Vec<u8>) -> Result<(), Busy> {
+            match self.input.try_send(bytes) {
+                Ok(()) => Ok(()),
+                Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => Err(Busy),
+            }
+        }
+
+        pub fn resize(&mut self, cols: u16, lines: u16) {
+            if let Some(pty) = &mut self.pty {
+                pty.on_resize(window_size(cols.max(1), lines.max(1), 0.0, 0.0));
+            }
+        }
+    }
+
+    impl Drop for RawPty {
+        /// Hangs the shell's process group up, kills it if it is still there after a grace, then reaps the shell. On
+        /// a thread of its own, so a shell that ignores the hangup never holds up the caller.
+        fn drop(&mut self) {
+            let (pty, pid) = (self.pty.take(), self.pid);
+            let end = move || {
+                if let Some(pid) = pid {
+                    // The shell isn't reaped until `pty` drops, so its pid (the group's id) can't be reused meanwhile.
+                    let _ = kill_process_group(pid, Signal::HUP);
+                    std::thread::sleep(HANGUP_GRACE);
+                    let _ = kill_process_group(pid, Signal::KILL);
+                }
+                drop(pty);
+            };
+            if let Err(e) = std::thread::Builder::new()
+                .name("skyelab-pty-end".into())
+                .spawn(end)
+            {
+                eprintln!("skyelab-terminal: no thread to end a pty, ending it inline: {e}");
+            }
+        }
+    }
+}
+
+/// Windows has no remote terminals yet: `spawn` says so.
+// shortcut: no ConPTY reader here; add one (alacritty's windows `Pty` reader/writer) when a Windows machine serves terminals.
+#[cfg(windows)]
+pub struct RawPty;
+
+#[cfg(windows)]
+impl RawPty {
+    pub fn spawn(_: SpawnOptions, _: impl Fn(PtyEvent) + Send + 'static) -> anyhow::Result<Self> {
+        anyhow::bail!("terminals for other devices need macOS or Linux on this machine")
+    }
+
+    pub fn write(&self, _: Vec<u8>) -> Result<(), Busy> {
+        Err(Busy)
+    }
+
+    pub fn resize(&mut self, _: u16, _: u16) {}
+}

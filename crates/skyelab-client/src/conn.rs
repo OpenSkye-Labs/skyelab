@@ -400,6 +400,10 @@ impl Live {
                 let _ = cx.updates.send(Update::Resources(resources.bounded()));
                 return Ok(());
             }
+            ServerMessage::Terminal(ev) => {
+                let _ = cx.updates.send(Update::Terminal(ev));
+                return Ok(());
+            }
             ServerMessage::Response { id, result } => (id, Ok(result)),
             ServerMessage::Error {
                 id: Some(id),

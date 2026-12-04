@@ -1,0 +1,103 @@
+//! A terminal whose shell runs on another machine (1.13): the same grid, fed with the bytes that machine sends.
+
+use std::path::PathBuf;
+use std::process::ExitStatus;
+use std::sync::Arc;
+
+use alacritty_terminal::event::EventListener as _;
+use alacritty_terminal::sync::FairMutex;
+use alacritty_terminal::term::{Config, Term, test::TermSize};
+use futures::channel::mpsc::{UnboundedReceiver, unbounded};
+
+use super::{Event, HISTORY, Io, Listener, Terminal};
+
+/// What a remote terminal asks of the machine its shell runs on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RemoteInput {
+    Write(Vec<u8>),
+    Resize {
+        cols: u16,
+        lines: u16,
+    },
+    /// The view closed it, or it was dropped: end the shell there.
+    Close,
+}
+
+/// Feeds a remote terminal what its shell wrote there, from any thread, as alacritty's loop does for a local one.
+#[derive(Clone)]
+pub struct RemoteFeed {
+    term: Arc<FairMutex<Term<Listener>>>,
+    parser: Arc<FairMutex<alacritty_terminal::vte::ansi::Processor>>,
+    listener: Listener,
+}
+
+impl RemoteFeed {
+    pub fn output(&self, bytes: &[u8]) {
+        // Parser before grid, as alacritty's loop locks them, so two feeds can't interleave mid-sequence.
+        let mut parser = self.parser.lock();
+        parser.advance(&mut *self.term.lock(), bytes);
+        drop(parser);
+        self.listener.send_event(Event::Wakeup);
+    }
+
+    /// The shell there ended, or can't be reached any more: `note` is written into the screen first, so the pane
+    /// says why it stopped instead of looking frozen.
+    pub fn ended(&self, note: &str) {
+        if !note.is_empty() {
+            self.output(format!("\r\n\x1b[2m[{note}]\x1b[0m\r\n").as_bytes());
+        }
+        self.listener
+            .send_event(Event::ChildExit(ExitStatus::default()));
+    }
+}
+
+impl Terminal {
+    /// A terminal whose shell runs on another machine: what it writes comes through the returned [`RemoteFeed`], and
+    /// what this side types, resizes and closes comes out of the returned receiver, for the caller to send there.
+    /// `cwd` is the folder there, for its tab only.
+    pub fn remote(
+        cols: u16,
+        lines: u16,
+        cwd: PathBuf,
+    ) -> (
+        Self,
+        UnboundedReceiver<Event>,
+        RemoteFeed,
+        UnboundedReceiver<RemoteInput>,
+    ) {
+        let (tx, rx) = unbounded();
+        let listener = Listener(tx);
+        let (cols, lines) = (cols.max(1), lines.max(1));
+        let config = Config {
+            scrolling_history: HISTORY,
+            ..Config::default()
+        };
+        let term = Term::new(
+            config,
+            &TermSize::new(cols.into(), lines.into()),
+            listener.clone(),
+        );
+        let term = Arc::new(FairMutex::new(term));
+        let (input, inputs) = unbounded();
+        let feed = RemoteFeed {
+            term: term.clone(),
+            parser: Arc::new(FairMutex::new(Default::default())),
+            listener,
+        };
+        let this = Self {
+            term,
+            pty: Io::Remote(input),
+            exit: None,
+            size: (cols, lines),
+            cwd,
+            probe: None,
+            _slave: None,
+        };
+        (this, rx, feed, inputs)
+    }
+
+    /// Its shell runs on another machine.
+    pub fn is_remote(&self) -> bool {
+        matches!(self.pty, Io::Remote(_))
+    }
+}

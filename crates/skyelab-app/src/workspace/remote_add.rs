@@ -72,6 +72,7 @@ impl Workspace {
                         path: p.path.to_string_lossy().into_owned(),
                         created_at: p.created_at,
                         provider,
+                        scripts: Vec::new(),
                     })
                     .map_err(|e| {
                         eprintln!("skyelab: a remote add project failed: {e:#}");

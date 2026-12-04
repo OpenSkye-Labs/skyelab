@@ -13,6 +13,10 @@ pub(crate) fn required(call: &Call) -> DeviceScope {
     match call {
         Call::BrowseFolder { .. } => DeviceScope::BrowseFolders,
         Call::AddProject { .. } => DeviceScope::AddProjects,
+        Call::TerminalOpen { .. }
+        | Call::TerminalWrite { .. }
+        | Call::TerminalResize { .. }
+        | Call::TerminalClose { .. } => DeviceScope::Terminal,
         Call::Hello { .. }
         | Call::ListProjects
         | Call::ListThreads { .. }

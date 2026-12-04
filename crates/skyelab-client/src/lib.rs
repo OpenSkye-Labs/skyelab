@@ -24,6 +24,7 @@ pub mod release;
 #[cfg(test)]
 mod release_test;
 mod subscribe;
+mod terminal;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 #[cfg(test)]
@@ -49,6 +50,7 @@ pub use skyelab_protocol::{
     Thread, ThreadEvent, UsageLimit, Version, is_magicdns_name,
 };
 use skyelab_protocol::{Call, Reply, TurnOptions};
+pub use terminal::TerminalTarget;
 #[cfg(debug_assertions)]
 pub use verify_rig::VerifyRemote;
 
@@ -94,6 +96,8 @@ pub enum Update {
     /// The machine's resources changed (1.9), after [`Client::subscribe_resources`]; already
     /// [`MachineResources::bounded`].
     Resources(MachineResources),
+    /// Output or the end of a terminal this client opened (1.13). A disconnect ends every one of them.
+    Terminal(skyelab_protocol::TerminalEvent),
     /// The client stopped for good.
     Fatal(Error),
 }
@@ -147,6 +151,13 @@ pub struct WatchId {
 pub struct Pending<T>(flume::Receiver<Result<T, Error>>);
 
 impl<T> Pending<T> {
+    /// A result known now.
+    fn ready(result: Result<T, Error>) -> Self {
+        let (tx, rx) = flume::bounded(1);
+        let _ = tx.send(result);
+        Self(rx)
+    }
+
     pub fn recv(self) -> Result<T, Error> {
         self.0.recv().unwrap_or(Err(Error::Stopped))
     }
@@ -175,6 +186,7 @@ pub struct Client {
     updates: flume::Receiver<Update>,
     hello: Arc<Mutex<Option<Hello>>>,
     next_watch: AtomicU64,
+    next_terminal: AtomicU64,
     device_key: Option<LazyDeviceKey>,
     /// The MagicDNS name dialled, for errors that name the machine.
     host: String,
@@ -243,6 +255,7 @@ impl Client {
             updates,
             hello,
             next_watch: AtomicU64::new(1),
+            next_terminal: AtomicU64::new(1),
             device_key,
             host: name,
         })
@@ -387,9 +400,7 @@ impl Client {
         if !self.hello().is_some_and(|h| h.protocol.minor < minor) {
             return None;
         }
-        let (tx, rx) = flume::bounded(1);
-        let _ = tx.send(Err(too_old(&self.host, lacks)));
-        Some(Pending(rx))
+        Some(Pending::ready(Err(too_old(&self.host, lacks))))
     }
 
     /// Forwards `port` on the environment's loopback to a port on this machine's 127.0.0.1 (protocol 1.5): the same

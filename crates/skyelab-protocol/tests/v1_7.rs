@@ -77,6 +77,7 @@ fn subscribe_snapshot_and_change_round_trip() {
             path: "/a".into(),
             created_at: 5,
             provider: None,
+            scripts: Vec::new(),
         }],
         threads: vec![thread(3, 1, 2)],
         truncated: true,

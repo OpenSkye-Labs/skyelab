@@ -128,7 +128,7 @@ impl Reach {
     }
 
     /// Inside a root, and not private.
-    fn reachable(&self, dir: &Path) -> bool {
+    pub(crate) fn reachable(&self, dir: &Path) -> bool {
         self.root_of(dir)
             .is_some_and(|root| !self.private(root, dir))
     }

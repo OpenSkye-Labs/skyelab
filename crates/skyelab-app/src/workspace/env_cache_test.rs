@@ -47,6 +47,7 @@ fn write_cache(dir: &Path, node: &str) {
         path: "/remote/app".into(),
         created_at: 0,
         provider: None,
+        scripts: Vec::new(),
     };
     let thread = Thread {
         id: 99,

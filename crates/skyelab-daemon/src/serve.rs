@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures::{SinkExt, StreamExt};
 use skyelab_protocol::{
     Call, ErrorCode, MachineResources, Reply, Request, RpcError, ServerMessage, ShellChange,
-    TUNNEL_CAPABILITY, ThreadEvent,
+    TUNNEL_CAPABILITY, TerminalEvent, ThreadEvent,
 };
 use tokio::sync::{Notify, Semaphore, broadcast, mpsc, watch};
 use tokio::task::JoinSet;
@@ -20,8 +20,13 @@ use crate::{Shared, Ws, forward};
 #[path = "serve_dispatch.rs"]
 mod dispatch;
 use dispatch::{dispatch, without_paths};
+#[path = "serve_call.rs"]
+mod call;
 #[path = "serve_hello.rs"]
 mod hello;
+use call::{Incoming, on_call};
+#[path = "serve_terminal.rs"]
+mod terminal;
 use hello::{hello_checked, next_change, next_event, next_resources};
 
 /// A reply, and for `subscribe_shell` its arrival number and the changes to forward once it is written.
@@ -34,6 +39,8 @@ struct Outbox {
     subscribes: u64,
     /// Set by `subscribe_resources` (1.9), after its reply holds the value then.
     resources: Option<watch::Receiver<MachineResources>>,
+    /// Output and exits of the terminals this connection opened (1.13).
+    terminals: mpsc::Sender<TerminalEvent>,
 }
 
 enum Step {
@@ -54,10 +61,12 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     let (mut sink, mut stream) = ws.split();
     let in_flight = Arc::new(Semaphore::new(config.max_in_flight));
     let (tx, mut replies) = mpsc::channel(config.max_in_flight);
+    let (terminals, mut terminal_out) = terminal::queue();
     let mut outbox = Outbox {
         tx,
         subscribes: 0,
         resources: None,
+        terminals,
     };
     let mut running = JoinSet::new();
     let mut events: Option<broadcast::Receiver<ThreadEvent>> = None;
@@ -129,6 +138,7 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                     Step::Nothing
                 }
             },
+            Some(ev) = terminal_out.recv() => terminal::pushed(ev, shared, who),
             event = next_event(&mut events) => match event {
                 Some(_) if !may_operate(shared, who) => Step::Nothing,
                 Some(event) => Step::Send(ServerMessage::Event(event)),
@@ -323,157 +333,4 @@ fn log_message(timed: Option<skyelab_core::debug::RpcCall>, msg: &ServerMessage)
             _ => timed.done(None),
         }
     }
-}
-
-/// A request past hello, and its timing for the debug log (`None` while debug mode is off).
-struct Incoming {
-    id: skyelab_protocol::RequestId,
-    call: Call,
-    timed: Option<skyelab_core::debug::RpcCall>,
-}
-
-/// A call after hello on a connection that isn't a tunnel. Backend calls are timed for the debug log.
-fn on_call(
-    Incoming {
-        id,
-        call,
-        mut timed,
-    }: Incoming,
-    shared: &Shared,
-    who: &Who,
-    in_flight: &Arc<Semaphore>,
-    replies: &mut Outbox,
-    running: &mut JoinSet<()>,
-) -> Step {
-    let error = move |code, message: &str| ServerMessage::Error {
-        id: Some(id),
-        error: RpcError::new(code, message),
-    };
-    let step = (|| {
-        let scope = crate::scopes::required(&call);
-        if let Some(refused) = crate::scopes::refusal(&shared.access, &shared.peers, who, scope) {
-            return Step::Send(ServerMessage::Error {
-                id: Some(id),
-                error: refused,
-            });
-        }
-        match call {
-            Call::ForwardPort { port } => {
-                if let Some(why) = forward::refusal(port, &shared.own_ports) {
-                    return Step::Send(error(ErrorCode::BadRequest, &why));
-                }
-                let Ok(permit) = in_flight.clone().try_acquire_owned() else {
-                    return Step::Send(error(
-                        ErrorCode::TooManyRequests,
-                        "too many requests in flight",
-                    ));
-                };
-                let (peers, replies, peer) =
-                    (shared.peers.clone(), replies.tx.clone(), who.peer_id);
-                let timed = timed.take();
-                running.spawn(async move {
-                    // Probe first, so the user hears at once that nothing listens there.
-                    let reply = match forward::dial_loopback(port).await {
-                        Err(why) => error(ErrorCode::NotFound, &why),
-                        Ok(_probe) => match forward::allow(&peers, peer, port) {
-                            Ok(token) => ServerMessage::Response {
-                                id,
-                                result: Reply::Forwarded { token },
-                            },
-                            Err(why) => error(ErrorCode::BadRequest, &why),
-                        },
-                    };
-                    log_message(timed, &reply);
-                    let _ = replies.send((reply, None)).await;
-                    drop(permit);
-                });
-                Step::Nothing
-            }
-            Call::SubscribeResources => match shared.backend.resources() {
-                None => Step::Send(error(
-                    ErrorCode::NotWired,
-                    "this machine doesn't share its resources",
-                )),
-                Some(resources) => {
-                    let mut rx = resources.subscribe();
-                    let now = rx.borrow_and_update().clone();
-                    replies.resources = Some(rx);
-                    Step::Send(ServerMessage::Response {
-                        id,
-                        result: Reply::Resources(now),
-                    })
-                }
-            },
-            Call::StopForward { port, token } => {
-                forward::stop(&shared.peers, who.peer_id, port, &token);
-                Step::Send(ServerMessage::Response {
-                    id,
-                    result: Reply::Ok,
-                })
-            }
-            call => {
-                let subscribe = matches!(call, Call::SubscribeShell);
-                let Ok(permit) = in_flight.clone().try_acquire_owned() else {
-                    return Step::Send(error(
-                        ErrorCode::TooManyRequests,
-                        "too many requests in flight",
-                    ));
-                };
-                let arrival = subscribe.then(|| {
-                    replies.subscribes += 1;
-                    replies.subscribes
-                });
-                let backend = shared.backend.clone();
-                let replies = replies.tx.clone();
-                let gate = who.gate.clone();
-                let timed = timed.take();
-                let ctx = crate::serve_delegate::Ctx::new(shared, who);
-                running.spawn(async move {
-                    // The call can wait for a blocking thread while its device is revoked.
-                    let run = move || match gate.cancelled() {
-                        true => Err(RpcError::new(
-                            ErrorCode::NotApproved,
-                            "this device was cut off",
-                        )),
-                        false if subscribe => gate.run(|| {
-                            backend.subscribe_shell().map(|f| {
-                                (
-                                    Reply::Shell(crate::backend::bound(f.snapshot)),
-                                    Some(f.changes),
-                                )
-                            })
-                        }),
-                        false => gate.run(|| dispatch(&*backend, call, &ctx).map(|r| (r, None))),
-                    };
-                    let (reply, changes) = match tokio::task::spawn_blocking(run).await {
-                        Ok(Ok((result, changes))) => {
-                            (ServerMessage::Response { id, result }, changes)
-                        }
-                        Ok(Err(error)) => (
-                            ServerMessage::Error {
-                                id: Some(id),
-                                error,
-                            },
-                            None,
-                        ),
-                        Err(_) => (
-                            ServerMessage::Error {
-                                id: Some(id),
-                                error: RpcError::new(ErrorCode::Internal, "request failed"),
-                            },
-                            None,
-                        ),
-                    };
-                    log_message(timed, &reply);
-                    // Waits only while `serve` is busy writing; it drains this channel every turn.
-                    let changes = arrival.zip(changes);
-                    let _ = replies.send((reply, changes)).await;
-                    drop(permit);
-                });
-                Step::Nothing
-            }
-        }
-    })();
-    log_reply(timed, &step);
-    step
 }

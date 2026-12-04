@@ -51,7 +51,8 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use access::SharedAccess;
 pub use access::{AccessRequest, Approval};
 pub use backend::{
-    Agents, Backend, MAX_EVENTS_PER_REPLY, MAX_REPLY_BYTES, NotWired, StoreBackend, event,
+    Agents, Backend, MAX_EVENTS_PER_REPLY, MAX_REPLY_BYTES, NotWired, StoreBackend, TerminalSpec,
+    event,
 };
 pub use gate::CallGate;
 pub use peers::Peer;
@@ -443,6 +444,7 @@ async fn handle(stream: TcpStream, peer: SocketAddr, shared: Arc<Shared>, permit
             approval: None,
             forwards: Default::default(),
             tunnel: false,
+            terminals: Default::default(),
         },
     );
     let _registered = Registered {

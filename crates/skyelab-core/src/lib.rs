@@ -50,6 +50,7 @@ pub mod visual_replies;
 pub use visual_replies::{HtmlWidth, MAX_HTML_WIDTH, MIN_HTML_WIDTH, VisualReplySettings};
 mod repo_hooks;
 pub mod terminal_context;
+pub mod terminal_env;
 pub mod terminal_layout;
 pub mod thread_defaults;
 pub mod update;

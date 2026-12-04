@@ -8159,6 +8159,7 @@ dependencies = [
  "skyelab-protocol",
  "skyelab-store",
  "skyelab-tailnet",
+ "skyelab-terminal",
  "tempfile",
  "tokio",
  "tokio-rustls",

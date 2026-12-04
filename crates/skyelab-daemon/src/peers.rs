@@ -29,6 +29,8 @@ pub(crate) struct Entry {
     pub(crate) forwards: BTreeMap<u16, crate::forward::Forward>,
     /// Declared a tunnel in hello: it may only `open_tunnel`, and isn't listed as a connected device.
     pub(crate) tunnel: bool,
+    /// Terminals this connection opened (1.13), `None` while one opens. Dropped with the entry, which kills them.
+    pub(crate) terminals: BTreeMap<u64, Option<skyelab_terminal::RawPty>>,
 }
 
 pub(crate) type Peers = Arc<Mutex<BTreeMap<u64, Entry>>>;

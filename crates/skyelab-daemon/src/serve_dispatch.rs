@@ -42,7 +42,11 @@ pub(super) fn dispatch(
         | Call::StopForward { .. }
         | Call::OpenTunnel { .. }
         | Call::SubscribeShell
-        | Call::SubscribeResources => {
+        | Call::SubscribeResources
+        | Call::TerminalOpen { .. }
+        | Call::TerminalWrite { .. }
+        | Call::TerminalResize { .. }
+        | Call::TerminalClose { .. } => {
             Err(RpcError::new(ErrorCode::BadRequest, "not a backend call"))
         }
         Call::AnswerPermission {
