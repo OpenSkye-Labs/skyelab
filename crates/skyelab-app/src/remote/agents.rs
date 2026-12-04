@@ -6,6 +6,9 @@ use std::time::Duration;
 
 pub type Reply<T> = flume::Sender<Result<T, RpcError>>;
 
+/// Most messages waiting in a thread's queue (a Cursor turn queues every follow-up) that another machine may add to.
+pub(crate) const MAX_OUTSIDE_QUEUED: usize = 16;
+
 /// `gate` is the daemon call's: cancelled once its device is revoked or disconnected.
 pub enum RemoteCall {
     Start {

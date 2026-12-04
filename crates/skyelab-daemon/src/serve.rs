@@ -3,6 +3,7 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use futures::stream::{SplitSink, SplitStream};
 use futures::{SinkExt, StreamExt};
 use skyelab_protocol::{
     Call, ErrorCode, MachineResources, Reply, Request, RpcError, ServerMessage, ShellChange,
@@ -65,6 +66,7 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // number: subscribes are answered as they finish, and an older one's late reply must not replace a newer stream.
     let mut shell: Option<(u64, flume::Receiver<ShellChange>)> = None;
     let mut idle_at = Instant::now() + config.idle_timeout;
+    let mut approved = false;
 
     loop {
         let step = tokio::select! {
@@ -130,6 +132,15 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
             },
             Some(_) = running.join_next(), if !running.is_empty() => Step::Nothing,
         };
+        // Its hello was just approved (the reply not sent yet, so the client has sent nothing more): only now may it
+        // send messages as big as the cap (1.10 attachments).
+        if !approved && events.is_some() {
+            approved = true;
+            match widen(sink, stream, config.max_message_bytes).await {
+                Some(halves) => (sink, stream) = halves,
+                None => break,
+            }
+        }
         let (msg, close) = match step {
             Step::Tunnel { id, port, ended } => {
                 let tcp = tokio::select! {
@@ -192,8 +203,22 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // Dropping `running` drops pending replies; a running backend call still finishes on its thread.
 }
 
-/// Largest frame read before a connection's hello was answered.
-const PRE_HELLO_MAX: usize = 64 << 10;
+/// The connection again, reading messages up to `limit`. tokio-tungstenite can't change a live stream's config, so
+/// the socket is taken out and wrapped anew; called before anything follows the hello, so no read is lost.
+async fn widen(
+    sink: SplitSink<Ws, Message>,
+    stream: SplitStream<Ws>,
+    limit: usize,
+) -> Option<(SplitSink<Ws, Message>, SplitStream<Ws>)> {
+    let socket = sink.reunite(stream).ok()?.into_inner();
+    let config = crate::ws_config(limit);
+    let ws = Ws::from_raw_socket(
+        socket,
+        tokio_tungstenite::tungstenite::protocol::Role::Server,
+        Some(config),
+    );
+    Some(ws.await.split())
+}
 
 fn on_text(
     text: &str,
@@ -204,11 +229,6 @@ fn on_text(
     replies: &mut Outbox,
     running: &mut JoinSet<()>,
 ) -> Step {
-    // Only an approved connection needs the big cap (1.10 attachments): anything larger before hello ends it.
-    if events.is_none() && text.len() > PRE_HELLO_MAX {
-        let error = RpcError::new(ErrorCode::BadRequest, "send hello first");
-        return Step::SendAndClose(ServerMessage::Error { id: None, error });
-    }
     let mut timed = skyelab_core::debug::RpcCall::start("daemon", text);
     let step = (|| {
         let req = match Request::parse(text) {

@@ -16,6 +16,16 @@ impl ThreadView {
         if text.trim().is_empty() && self.composer.external_attachments.is_empty() {
             return Err("the prompt is empty".into());
         }
+        // Another machine can't pile up messages (and their files) behind a running turn.
+        if self.composer.queue.iter().count() >= crate::remote::MAX_OUTSIDE_QUEUED {
+            return Err(
+                "too many messages are waiting in this thread; try again after its turn".into(),
+            );
+        }
+        // Refused here with the reason, before the composer takes a text that may be megabytes long.
+        if let Some(why) = skyelab_core::prompt::over_limit(text) {
+            return Err(why);
+        }
         if let Some(why) = self
             .thread
             .as_ref()
