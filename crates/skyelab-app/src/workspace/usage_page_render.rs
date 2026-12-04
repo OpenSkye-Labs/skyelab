@@ -321,11 +321,13 @@ impl UsagePage {
                 )
                 .into_any_element();
         }
-        let colors: Vec<Hsla> = view
+        let mut colors: Vec<Hsla> = view
             .accounts
             .iter()
             .map(|a| ui::account_color_in(cx, &a.usage.id))
             .collect();
+        // Other machines' spend: one muted part on top of each day.
+        colors.push(cx.theme().muted_foreground);
         let average = match metric {
             Metric::Cost => usd(view.total.cost_usd / range.days() as f64),
             Metric::Tokens => count(view.total.tokens() / range.days() as u64),
@@ -353,13 +355,18 @@ impl UsagePage {
                     .text_size(ui::BODY)
                     .font_weight(FontWeight::MEDIUM)
                     .child(format!(
-                        "Total {} · {}",
+                        "Total {} · {}{}",
                         if metric == Metric::Cost {
                             "cost"
                         } else {
                             "tokens"
                         },
-                        range.label()
+                        range.label(),
+                        match view.machines {
+                            0 => String::new(),
+                            1 => " · with 1 other machine".into(),
+                            n => format!(" · with {n} other machines"),
+                        }
                     )),
             )
             .child(

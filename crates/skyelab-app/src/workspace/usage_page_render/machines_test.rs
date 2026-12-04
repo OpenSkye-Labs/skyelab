@@ -126,6 +126,18 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
         "a window past its reset says so: {shown:?}"
     );
 
+    // The total and the chart count it too, and say so: this machine has no turns, the lab one today ($0.1246).
+    page.read_with(cx, |p, _| {
+        assert_eq!(p.view.machines, 1);
+        assert!(
+            (p.view.total.cost_usd - 0.1246).abs() < 1e-9,
+            "{:?}",
+            p.view.total
+        );
+        assert!(
+            (p.view.days.last().expect("today").last().expect("machines") - 0.1246).abs() < 1e-9
+        );
+    });
     // Its spend there follows the page's range.
     page.update(cx, |p, cx| {
         p.set_range(skyelab_store::usage::Range::Month, cx)
