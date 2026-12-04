@@ -74,19 +74,24 @@ pub(crate) enum Verdict {
 }
 
 impl Access {
+    /// An approval given no scopes gets [`DeviceScope::defaults`], as an approval saved before scopes existed.
     pub(crate) fn new(approved: Vec<Approval>, scopes: Vec<(Approval, Vec<DeviceScope>)>) -> Self {
+        let mut scopes: HashMap<_, _> = scopes.into_iter().collect();
+        for a in &approved {
+            scopes
+                .entry(a.clone())
+                .or_insert_with(DeviceScope::defaults);
+        }
         Self {
             approved,
-            scopes: scopes.into_iter().collect(),
+            scopes,
             ..Self::default()
         }
     }
 
+    /// Fails closed: an approval missing from the map (dropped by `set_scopes` while a revoke lands) may do nothing.
     pub(crate) fn scopes_of(&self, approval: &Approval) -> Vec<DeviceScope> {
-        self.scopes
-            .get(approval)
-            .cloned()
-            .unwrap_or_else(DeviceScope::defaults)
+        self.scopes.get(approval).cloned().unwrap_or_default()
     }
 
     pub(crate) fn set_scopes(&mut self, scopes: Vec<(Approval, Vec<DeviceScope>)>) {
@@ -180,6 +185,15 @@ pub(crate) fn set_approved(access: &SharedAccess, peers: &Peers, approved: Vec<A
             // notify_one keeps the wakeup if the serve loop isn't waiting right now.
             entry.kick.notify_one();
         }
+    }
+    // A device approved just now without scopes gets the defaults; one that left takes its scopes with it.
+    let before = std::mem::take(&mut access.approved);
+    access.scopes.retain(|a, _| approved.contains(a));
+    for a in approved.iter().filter(|a| !before.contains(a)) {
+        access
+            .scopes
+            .entry(a.clone())
+            .or_insert_with(DeviceScope::defaults);
     }
     access.approved = approved;
 }

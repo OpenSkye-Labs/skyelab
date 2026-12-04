@@ -7,10 +7,13 @@ Part of [remote.md](remote.md).
 hello (`daemon/src/scopes.rs`), so a client never gates itself; a refusal is `not_permitted` naming the checkbox to tick
 on the serving machine. `operate_threads` covers every call from before 1.11 (lists, events, start, send, interrupt,
 answers, shelves, the shell and resources streams, forwards, delegate); the map is an exhaustive match, so a new call
-doesn't compile until it names its scope. `terminal` is stored and shown; remote terminals will check it.
+doesn't compile until it names its scope. Pushes follow the same rule: without `operate_threads` a connection gets no
+thread events, its shell and resources streams end at their next change, and its tunnels can't open. `terminal` is
+stored and shown; remote terminals will check it.
 
 - An approval written before 1.11 has no `scopes` and reads as `[operate_threads]`, what it could do then; a new Allow
   gets the same. Browse and add-project are opt-in per device. An unknown scope from a newer version grants nothing.
+- An approval the daemon has no scopes for may do nothing (fail closed); a newly approved one gets the defaults.
 - Scopes live beside the approval (node, key hash), not in it, so changing one never closes the connection: the next
   call reads them. The daemon starts with them in `Config.scopes`, and the app sends scopes before approvals
   (`remote/scopes.rs`), so no call runs under defaults a narrowed device doesn't have.
@@ -25,10 +28,15 @@ with NUL or with `..` are refused. The client keeps at most 200 entries and clea
 (`FolderListing::bounded`).
 
 **Roots.** Unlike the local picker, another device stays inside this machine's roots (`daemon/src/folders.rs`): its
-home, each project's folder and each bound folder in its accounts.toml, all canonicalized. A folder outside them is
-`not_permitted`, and a listed link that points outside (`~/code/escape -> /etc`) is left out, since every entry is
-compared with links followed. To reach a folder on another volume, bind it or add a project there on that machine
-first. `add_project` also refuses a folder with a hidden component below its root (`~/.ssh`, `~/.config/x`).
+home, each project's folder and each bound folder in its accounts.toml (its confirmed folder; a stale binding isn't a
+root), all canonicalized. A folder outside them is `not_permitted` whether it exists or not, and a listed link that
+points outside (`~/code/escape -> /etc`) is left out, since every entry is compared with links followed; a repo's
+branch is read only when its git dir is inside a root too. To reach a folder on another volume, bind it or add a
+project there on that machine first. Nothing inside a hidden folder (`~/.ssh/`, `~/.claude-work/`) is listed or added,
+and home itself can't be added (it would put every unbound folder there on one account). The app checks again that the
+folder still resolves to itself, and decides the account on accounts.toml as it writes it. A refusal sent back names
+no path; the detail stays in that machine's log. The client drops a listed path that cleaning would change, rather than
+send back a different one.
 
 **`add_project { path, account_id? }`** (`Reply::ProjectAdded`): the path must start with `~` or `/` and name an
 existing folder inside a root, which is canonicalized before the app sees it. The app then runs the local Add project path:

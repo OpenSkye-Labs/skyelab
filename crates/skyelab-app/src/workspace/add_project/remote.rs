@@ -17,11 +17,21 @@ fn short_host(host: &str) -> &str {
     host.split('.').next().unwrap_or(host)
 }
 
-fn note(text: impl Into<SharedString>, query: &str, group: &'static str) -> Entry {
-    Entry::new(text, Kind::Action("skyelab::Problem"), Rc::new(|_, _| {}))
+/// A row that says what is wrong, its "what to do" (after the first `: `) on the line under it so neither is cut.
+fn note(text: impl Into<String>, query: &str, group: &'static str) -> Entry {
+    let text = text.into();
+    let (title, then) = match text.split_once(": ") {
+        Some((title, then)) => (title.to_owned(), Some(then.to_owned())),
+        None => (text, None),
+    };
+    let entry = Entry::new(title, Kind::Action("skyelab::Problem"), Rc::new(|_, _| {}))
         .icon(SkyeIcon::CircleAlert)
         .group(group)
-        .browse(SharedString::from(query.to_owned()))
+        .browse(SharedString::from(query.to_owned()));
+    match then {
+        Some(then) => entry.subtitle(then),
+        None => entry,
+    }
 }
 
 impl Workspace {
@@ -89,6 +99,9 @@ fn folder_search(ws: WeakEntity<Workspace>, env: Entity<RemoteEnv>, name: String
         cx.spawn(async move |cx| {
             let listing = match pending.recv_async().await {
                 Ok(l) => l,
+                Err(skyelab_client::Error::Rpc(e)) => {
+                    return vec![note(e.message, &query, "Can't browse")];
+                }
                 Err(e) => return vec![note(e.to_string(), &query, "Can't browse")],
             };
             cx.update(|cx| rows(&ws, &env, &name, &typed, listing, cx))
@@ -178,6 +191,10 @@ fn bind_page(
                     window
                         .spawn(cx, async move |cx| {
                             if let Err(e) = pending.recv_async().await {
+                                let e = match e {
+                                    skyelab_client::Error::Rpc(e) => e.message,
+                                    e => e.to_string(),
+                                };
                                 let _ = ws.update_in(cx, |ws, window, cx| {
                                     ws.say(format!("Couldn't add the project: {e}"), window, cx)
                                 });
@@ -194,7 +211,7 @@ fn bind_page(
     if entries.is_empty() {
         entries.push(note(
             format!(
-                "No accounts listed on {}: add one in Settings → Accounts there",
+                "{} lists no accounts to this device: add one there, or allow this device to run threads there",
                 short_host(&host)
             ),
             "",

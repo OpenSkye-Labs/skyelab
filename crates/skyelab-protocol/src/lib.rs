@@ -318,8 +318,8 @@ pub enum ErrorCode {
     Denied,
     /// A `delegate` call this machine doesn't allow (1.8): no link, a login that doesn't match, another provider.
     DelegationNotAllowed,
-    /// The device is approved but not allowed this call there (1.11): turn the scope on in Settings → Sharing &
-    /// access on that machine.
+    /// The device is approved but not allowed this there (1.11): a scope that is off (the message names it, to turn
+    /// on in Settings → Sharing & access on that machine), or a folder outside what other devices may reach there.
     NotPermitted,
     /// A code from a newer minor version.
     #[serde(other)]

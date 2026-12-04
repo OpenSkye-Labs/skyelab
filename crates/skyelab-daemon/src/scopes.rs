@@ -67,3 +67,8 @@ fn what(scope: DeviceScope) -> &'static str {
         DeviceScope::Unknown => "do that",
     }
 }
+
+/// Whether the connection may still get thread data pushed (events, shell, resources): the same scope as reading it.
+pub(crate) fn may_operate(access: &SharedAccess, peers: &Peers, who: &Who) -> bool {
+    refusal(access, peers, who, DeviceScope::OperateThreads).is_none()
+}

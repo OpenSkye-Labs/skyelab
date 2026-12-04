@@ -61,13 +61,15 @@ impl Remote {
         let Some(device) = on_device(&mut self.approved, node, key) else {
             return; // revoked meanwhile
         };
-        let gone = Approval {
+        let approval = Approval {
             node_id: node.to_owned(),
             key_hash: key.to_owned(),
         };
         if a.on {
+            // Out of the unsaved offs for this save only: if it fails, the off stands for every later save.
+            let pending = self.unsaved_scope_offs.clone();
             self.unsaved_scope_offs
-                .retain(|(o, s)| !(*o == gone && *s == scope));
+                .retain(|(o, s)| !(*o == approval && *s == scope));
             let saved = self.save_approved(|list| {
                 if let Some(d) = on_device(list, node, key)
                     && !d.scopes.contains(&scope)
@@ -78,12 +80,14 @@ impl Remote {
             });
             if saved {
                 self.apply_approved(cx);
+            } else {
+                self.unsaved_scope_offs = pending;
             }
         } else {
             device.scopes.retain(|s| *s != scope);
             self.apply_approved(cx);
-            if !self.unsaved_scope_offs.contains(&(gone.clone(), scope)) {
-                self.unsaved_scope_offs.push((gone, scope));
+            if !self.unsaved_scope_offs.contains(&(approval.clone(), scope)) {
+                self.unsaved_scope_offs.push((approval, scope));
             }
             self.save_approved(|_| {}); // the unsaved off is stripped from what is written
         }
@@ -91,8 +95,8 @@ impl Remote {
     }
 }
 
-/// The device's scopes as checkboxes, on one wrapping line under its name. Each click dispatches
-/// [`SetDeviceScope`], so `SKYELAB_VERIFY_ACTIONS` and keys reach them as a click does.
+/// The device's scopes as checkboxes, on one wrapping line under its name. Each click dispatches [`SetDeviceScope`]
+/// to the Workspace, which owns the sharing.
 pub(super) fn checkboxes(d: &ApprovedDevice) -> impl gpui::IntoElement {
     use gpui::{ParentElement as _, Styled as _};
     crate::ui::h_flex()

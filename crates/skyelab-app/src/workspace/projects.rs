@@ -147,7 +147,7 @@ impl Workspace {
             )
             .icon(crate::ui::SkyeIcon::FolderPlus)
             .subtitle("Add a folder, create a project or clone one")
-            .page(self.add_project_page(cx)),
+            .page(self.add_project_spec(cx)),
         );
         let spec = crate::palette::PageSpec::new("New thread in", entries)
             .highlight(self.new_thread_highlight(cx));

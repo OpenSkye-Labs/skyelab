@@ -44,24 +44,27 @@ pub struct FolderEntry {
 }
 
 impl FolderListing {
-    /// What a client keeps of another machine's listing: at most [`MAX_FOLDERS`] entries, names and paths cut and
-    /// without control, bidi or zero-width characters.
+    /// What a client keeps of another machine's listing: at most [`MAX_FOLDERS`] entries, without control, bidi or
+    /// zero-width characters. A path or completion that cleaning would change is dropped, not altered: it goes back
+    /// to that machine, and an altered one could name a different folder there.
     pub fn bounded(self) -> Self {
-        let path = |s: &str| clean_to(s, MAX_BROWSE_PATH);
+        let exact = |s: &str| (clean_to(s, MAX_BROWSE_PATH) == s).then(|| s.to_owned());
         Self {
-            dir: path(&self.dir),
-            typed: self.typed.as_deref().map(path),
+            dir: clean_to(&self.dir, MAX_BROWSE_PATH),
+            typed: self.typed.as_deref().and_then(exact),
             folders: self
                 .folders
                 .into_iter()
-                .take(MAX_FOLDERS)
-                .map(|f| FolderEntry {
-                    name: clean_to(&f.name, MAX_NAME),
-                    path: path(&f.path),
-                    complete: path(&f.complete),
-                    git: f.git,
-                    branch: f.branch.as_deref().map(|b| clean_to(b, MAX_NAME)),
+                .filter_map(|f| {
+                    Some(FolderEntry {
+                        name: clean_to(&f.name, MAX_NAME),
+                        path: exact(&f.path)?,
+                        complete: exact(&f.complete)?,
+                        git: f.git,
+                        branch: f.branch.as_deref().map(|b| clean_to(b, MAX_NAME)),
+                    })
                 })
+                .take(MAX_FOLDERS)
                 .collect(),
         }
     }

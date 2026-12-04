@@ -405,6 +405,7 @@ mod permissions;
 mod questions;
 mod revoke_queued;
 mod revoke_while_starting;
+#[cfg(unix)] // a read-only settings folder
 mod scopes;
 mod settings_rows_fit;
 mod sharing_a11y;

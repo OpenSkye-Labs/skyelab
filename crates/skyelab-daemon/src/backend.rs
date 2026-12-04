@@ -146,12 +146,11 @@ impl<A: Agents> StoreBackend<A> {
     /// What another device may browse and add under (1.11): home, every project's folder, every bound folder.
     fn roots(&self) -> Result<Vec<PathBuf>, RpcError> {
         let projects = self.with_store(|s| s.list_projects())?;
-        let bound = self.accounts().bindings.into_iter().map(|b| b.path);
-        let home = self.home.clone();
+        let projects = projects.into_iter().map(|p| p.path);
         Ok(crate::folders::roots(
-            home.into_iter()
-                .chain(projects.into_iter().map(|p| p.path))
-                .chain(bound),
+            self.home.clone(),
+            projects,
+            &self.accounts(),
         ))
     }
 

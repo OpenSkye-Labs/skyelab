@@ -54,16 +54,61 @@ fn root_of<'a>(roots: &'a [PathBuf], dir: &Path) -> Option<&'a Path> {
         .map(PathBuf::as_path)
 }
 
-/// Each of `folders` canonicalized; those that don't exist are dropped. The disk root never counts.
-pub(crate) fn roots(folders: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
-    folders
-        .into_iter()
+/// What another device may reach (1.11): `home`, each project's folder and each bound folder, canonicalized; those
+/// that don't exist are dropped and the disk root never counts. A binding counts by its confirmed folder, never where
+/// a moved link points now (a stale one isn't a root).
+pub(crate) fn roots(
+    home: Option<PathBuf>,
+    projects: impl Iterator<Item = PathBuf>,
+    accounts: &skyelab_core::AccountsConfig,
+) -> Vec<PathBuf> {
+    let bound = accounts
+        .bindings
+        .iter()
+        .filter(|b| !b.is_stale())
+        .filter_map(|b| b.resolved().map(Path::to_owned));
+    home.into_iter()
+        .chain(projects)
+        .chain(bound)
         .filter_map(|f| real_dir(&f))
         .filter(|f| f.parent().is_some())
         .collect()
 }
 
-/// The folders a typed path lists here: `~/code/ap` lists `~/code`'s subfolders matching `ap`.
+/// `path` resolved (links followed) and the root it is in. A path that doesn't resolve is `NotFound` only when its
+/// nearest existing folder is inside a root: outside them, existing and missing answer alike, so nothing there can
+/// be probed.
+fn resolve<'a>(path: &Path, roots: &'a [PathBuf]) -> Result<(PathBuf, &'a Path), RpcError> {
+    match real_dir(path) {
+        Some(dir) => {
+            let root = root_of(roots, &dir).ok_or_else(outside)?;
+            Ok((dir, root))
+        }
+        None => {
+            let near = path.ancestors().skip(1).find_map(real_dir);
+            match near.and_then(|n| root_of(roots, &n)) {
+                Some(_) => Err(missing()),
+                None => Err(outside()),
+            }
+        }
+    }
+}
+
+/// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.
+fn hidden_below(root: &Path, dir: &Path) -> bool {
+    dir.strip_prefix(root)
+        .is_ok_and(|rest| rest.iter().any(|c| c.to_string_lossy().starts_with('.')))
+}
+
+fn hidden() -> RpcError {
+    RpcError::new(
+        ErrorCode::NotPermitted,
+        "another device can't open a hidden folder here",
+    )
+}
+
+/// The folders a typed path lists here: `~/code/ap` lists `~/code`'s subfolders matching `ap`. Hidden names show
+/// only once typed (`~/.`), as on the local page, but nothing inside a hidden folder is listed.
 pub(crate) fn browse(
     path: &str,
     home: Option<&Path>,
@@ -71,21 +116,28 @@ pub(crate) fn browse(
 ) -> Result<FolderListing, RpcError> {
     let path = checked(path)?;
     let b = paths::parse(path, home).ok_or_else(|| bad("type a path that starts with ~ or /"))?;
-    let dir = real_dir(&b.dir).ok_or_else(missing)?;
-    root_of(roots, &dir).ok_or_else(outside)?;
-    let typed = paths::typed_path(path, home)
-        .and_then(|t| real_dir(&t))
-        .filter(|t| root_of(roots, t).is_some());
+    let (dir, root) = resolve(&b.dir, roots)?;
+    if hidden_below(root, &dir) {
+        return Err(hidden());
+    }
+    let reachable = |p: &Path| {
+        real_dir(p).filter(|r| root_of(roots, r).is_some_and(|root| !hidden_below(root, r)))
+    };
+    let typed = paths::typed_path(path, home).and_then(|t| reachable(&t));
     let b = paths::Browse { dir, ..b };
     let folders = paths::list(&b, MAX_FOLDERS)
         .into_iter()
         .filter_map(|f| {
             let real = real_dir(&f.path).filter(|r| root_of(roots, r).is_some())?;
+            // A worktree's `.git` may point anywhere: its branch is read only from inside a root.
+            let git_inside = paths::git_dir(&real)
+                .and_then(|g| std::fs::canonicalize(g).ok())
+                .is_some_and(|g| root_of(roots, &g).is_some());
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
                 path: real.display().to_string(),
-                git: f.git.is_some(),
-                branch: f.git.flatten(),
+                git: f.git.is_some() && git_inside,
+                branch: f.git.flatten().filter(|_| git_inside),
                 name: f.name,
             })
         })
@@ -98,7 +150,8 @@ pub(crate) fn browse(
 }
 
 /// The folder `add_project` names: a path starting with `~` or `/` to an existing folder, links followed, inside a
-/// root and with no hidden folder (`.ssh`, `.config`) on the way down from it.
+/// root, not home itself (that would put every unbound folder there on one account), and with no hidden folder on
+/// the way down from its root.
 pub(crate) fn project_dir(
     path: &str,
     home: Option<&Path>,
@@ -107,16 +160,15 @@ pub(crate) fn project_dir(
     let path = checked(path)?;
     let typed =
         paths::typed_path(path, home).ok_or_else(|| bad("type a path that starts with ~ or /"))?;
-    let dir = real_dir(&typed).ok_or_else(missing)?;
-    let root = root_of(roots, &dir).ok_or_else(outside)?;
-    let hidden = dir
-        .strip_prefix(root)
-        .is_ok_and(|rest| rest.iter().any(|c| c.to_string_lossy().starts_with('.')));
-    if hidden {
+    let (dir, root) = resolve(&typed, roots)?;
+    if home.and_then(real_dir).is_some_and(|h| h == dir) {
         return Err(RpcError::new(
             ErrorCode::NotPermitted,
-            "another device can't add a hidden folder here",
+            "another device can't add the home folder itself: pick a folder in it",
         ));
+    }
+    if hidden_below(root, &dir) {
+        return Err(hidden());
     }
     Ok(dir)
 }

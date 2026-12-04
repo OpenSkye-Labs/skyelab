@@ -63,9 +63,28 @@ fn a_listing_is_bounded_on_the_client() {
         folders: vec![entry; MAX_FOLDERS + 50],
     }
     .bounded();
-    assert_eq!(listing.folders.len(), MAX_FOLDERS);
-    let f = &listing.folders[0];
-    assert_eq!(f.name, "ab");
-    assert_eq!(f.branch.as_deref(), Some("main"));
-    assert_eq!(f.path.chars().count(), skyelab_protocol::MAX_BROWSE_PATH);
+    // Each path would come back changed (cut), so none is kept: it could name another folder there.
+    assert!(listing.folders.is_empty());
+    let kept = FolderListing {
+        dir: "/w".into(),
+        typed: Some("/w/a\u{200B}b".into()),
+        folders: vec![
+            FolderEntry {
+                name: "a\u{202E}b".into(),
+                path: "/w/ab".into(),
+                complete: "~/ab/".into(),
+                git: true,
+                branch: Some("main\u{0007}".into()),
+            };
+            MAX_FOLDERS + 50
+        ],
+    }
+    .bounded();
+    assert_eq!(
+        kept.typed, None,
+        "a zero-width path is dropped, not cleaned into a sibling"
+    );
+    assert_eq!(kept.folders.len(), MAX_FOLDERS);
+    assert_eq!(kept.folders[0].name, "ab");
+    assert_eq!(kept.folders[0].branch.as_deref(), Some("main"));
 }

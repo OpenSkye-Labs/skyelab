@@ -29,21 +29,32 @@ impl Workspace {
         reply: crate::remote::Reply<skyelab_protocol::Project>,
         cx: &mut Context<Self>,
     ) {
-        self.reload_accounts(); // a binding made here since the last load decides too
-        let id = match skyelab_core::remote_project::remote_binding(&self.config, &dir, account) {
-            Ok(id) => id,
-            Err(why) => {
-                let _ = reply.send(Err(super::refused(why)));
-                return;
-            }
-        };
-        let bound =
-            self.edit_accounts(|c| skyelab_core::onboarding::bind_project(c, &dir, &id), cx);
+        // The daemon resolved `dir`; a link swapped in since would move the binding somewhere it never checked.
+        if std::fs::canonicalize(&dir).ok().as_deref() != Some(dir.as_path()) {
+            let _ = reply.send(Err(super::refused("that folder changed on this machine")));
+            return;
+        }
+        // Decided on accounts.toml as `edit_accounts` reads it, so a binding written meanwhile can't be overridden.
+        let mut refused: Option<&'static str> = None;
+        let bound = self.edit_accounts(
+            |c| {
+                let id = skyelab_core::remote_project::remote_binding(c, &dir, account).map_err(
+                    |why| {
+                        refused = Some(why);
+                        anyhow::anyhow!(why)
+                    },
+                )?;
+                skyelab_core::onboarding::bind_project(c, &dir, &id)
+            },
+            cx,
+        );
         if let Err(e) = bound {
-            // The daemon cuts any path out of the text before it leaves this machine.
-            let _ = reply.send(Err(super::refused(format!(
-                "couldn't bind the folder: {e:#}"
-            ))));
+            // Its detail can quote this machine's folders or accounts.toml: it stays in this machine's log.
+            eprintln!("skyelab: a remote add project wasn't bound: {e:#}");
+            let why = refused.unwrap_or(
+                "couldn't bind the folder: it is bound elsewhere, or accounts.toml can't be read or written here",
+            );
+            let _ = reply.send(Err(super::refused(why)));
             return;
         }
         self.add_project_quietly(
