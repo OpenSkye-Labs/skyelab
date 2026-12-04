@@ -12,6 +12,7 @@ pub(super) struct Sharing {
     pub(super) _dir: tempfile::TempDir,
     pub(super) settings: PathBuf,
     pub(super) remote: Entity<Remote>,
+    #[cfg(unix)] // only the unix-only scopes test reads it
     pub(super) store: workspace::SharedStore,
 }
 
@@ -35,6 +36,7 @@ pub(super) fn sharing(cx: &mut TestAppContext) -> (Sharing, &mut VisualTestConte
             _dir: dir,
             settings,
             remote,
+            #[cfg(unix)]
             store,
         },
         cx,
