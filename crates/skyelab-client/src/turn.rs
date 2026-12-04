@@ -48,14 +48,14 @@ impl Client {
     }
 
     /// `Some(None)` for empty options (any machine takes the call), `Some(Some(o))` for a 1.10 machine, `None` when
-    /// the machine is older and would run the thread without them.
+    /// the machine is older (or not known yet) and would run the thread without them.
     fn options_for(&self, options: TurnOptions) -> Option<Option<TurnOptions>> {
         if options.is_empty() {
             return Some(None);
         }
         let old = self
             .hello()
-            .is_some_and(|h| h.protocol.minor < skyelab_protocol::TURN_OPTIONS_SINCE_MINOR);
+            .is_none_or(|h| h.protocol.minor < skyelab_protocol::TURN_OPTIONS_SINCE_MINOR);
         (!old).then_some(Some(options))
     }
 

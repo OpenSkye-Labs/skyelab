@@ -71,6 +71,14 @@ fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppCon
         .expect("row");
     assert_eq!(row.account_id, "acme");
     assert_eq!(row.permission_mode, "plan");
+    // The thread's pick only: this machine's default for the project's new threads stays as it was.
+    let default = f
+        .store
+        .lock()
+        .expect("lock")
+        .project_model(project_id)
+        .expect("model");
+    assert_eq!(default, Default::default());
     wait_until(cx, "the file reached the agent", |_| {
         while let Ok(msg) = client.inbox.try_recv() {
             if let ServerMessage::Event(e) = msg {
@@ -116,4 +124,83 @@ fn choices_not_offered_here_are_refused_before_a_thread_exists(cx: &mut TestAppC
         .list_threads(project_id)
         .expect("list");
     assert!(threads.is_empty(), "no thread was created: {threads:?}");
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_refused_send_changes_nothing_on_the_thread(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, fake_bin(), cx);
+    let client = connect_hello(&f, cx);
+    let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
+    let mut events = Vec::new();
+    let thread_id = match start(
+        &client,
+        2,
+        project_id,
+        TurnOptions::default(),
+        &mut events,
+        cx,
+    ) {
+        ServerMessage::Response {
+            result: Answer::ThreadStarted { thread_id },
+            ..
+        } => thread_id,
+        other => panic!("start failed: {other:?}"),
+    };
+    // Over the prompt limit, so the thread refuses it: its mode must not move to Plan meanwhile.
+    let long = "x".repeat(skyelab_core::prompt::MAX_PROMPT_CHARS + 10);
+    client.send(
+        3,
+        Call::SendMessage {
+            thread_id,
+            text: long,
+            options: Some(TurnOptions {
+                mode: Some("plan".into()),
+                ..Default::default()
+            }),
+        },
+    );
+    assert!(matches!(
+        client.reply(3, &mut events, cx),
+        ServerMessage::Error { .. }
+    ));
+    let mode = f.ws.read_with(cx, |ws, cx| ws.thread_mode(thread_id, cx));
+    assert_eq!(mode, Some(skyelab_agent::Mode::Default));
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn files_alone_start_a_thread(cx: &mut TestAppContext) {
+    let (f, cx) = sharing_workspace(true, fake_bin(), cx);
+    let client = connect_hello(&f, cx);
+    let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
+    let mut events = Vec::new();
+    client.send(
+        2,
+        Call::StartThread {
+            project_id,
+            prompt: String::new(),
+            options: Some(TurnOptions {
+                attachments: vec![WireAttachment::new("only-file.txt", b"just the file")],
+                ..Default::default()
+            }),
+        },
+    );
+    match client.reply(2, &mut events, cx) {
+        ServerMessage::Response {
+            result: Answer::ThreadStarted { .. },
+            ..
+        } => {}
+        other => panic!("a files-only start was refused: {other:?}"),
+    }
+    wait_until(cx, "the file reached the agent", |_| {
+        while let Ok(msg) = client.inbox.try_recv() {
+            if let ServerMessage::Event(e) = msg {
+                events.push(e);
+            }
+        }
+        events
+            .iter()
+            .any(|e| e.payload_json.contains("only-file.txt"))
+    });
 }

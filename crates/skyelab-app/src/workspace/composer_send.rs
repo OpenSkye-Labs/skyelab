@@ -232,8 +232,10 @@ impl ThreadView {
             return self.remote_submit(how, window, cx);
         }
         let text = self.prompt.read(cx).value().trim().to_string();
-        let has_files = !external
-            && !(self.composer.attachments.is_empty() && self.composer.contexts.is_empty());
+        let has_files = match external {
+            true => !self.composer.external_attachments.is_empty(),
+            false => !(self.composer.attachments.is_empty() && self.composer.contexts.is_empty()),
+        };
         if (text.is_empty() && !has_files) || self.read_only || self.starting {
             return;
         }

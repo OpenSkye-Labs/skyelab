@@ -192,6 +192,9 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // Dropping `running` drops pending replies; a running backend call still finishes on its thread.
 }
 
+/// Largest frame read before a connection's hello was answered.
+const PRE_HELLO_MAX: usize = 64 << 10;
+
 fn on_text(
     text: &str,
     shared: &Shared,
@@ -201,6 +204,11 @@ fn on_text(
     replies: &mut Outbox,
     running: &mut JoinSet<()>,
 ) -> Step {
+    // Only an approved connection needs the big cap (1.10 attachments): anything larger before hello ends it.
+    if events.is_none() && text.len() > PRE_HELLO_MAX {
+        let error = RpcError::new(ErrorCode::BadRequest, "send hello first");
+        return Step::SendAndClose(ServerMessage::Error { id: None, error });
+    }
     let mut timed = skyelab_core::debug::RpcCall::start("daemon", text);
     let step = (|| {
         let req = match Request::parse(text) {

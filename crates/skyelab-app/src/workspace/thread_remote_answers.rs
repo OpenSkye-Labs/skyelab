@@ -1,10 +1,38 @@
-//! A remote thread's Interrupt and answers, sent to its machine: the rows update when that machine's events come back.
+//! A remote thread's Interrupt and answers, sent to its machine (the rows update when that machine's events come
+//! back), and its header's machine pill.
 
 use crate::workspace::thread::ThreadView;
 use gpui::Context;
 use skyelab_client::Pending;
 
 impl ThreadView {
+    /// The header's "On <machine>" pill, its dot the connection's state (T3's ProjectEnvironmentBadge).
+    pub(in crate::workspace) fn render_env_badge(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<gpui::AnyElement> {
+        use crate::ui::ActiveTheme as _;
+        use gpui::{IntoElement as _, ParentElement as _, Styled as _, div, px};
+        let text = self.env_badge()?;
+        let r = self.remote.as_ref()?;
+        let theme = cx.theme();
+        let dot = r.env.read(cx).state.color(theme);
+        Some(
+            crate::ui::h_flex()
+                .flex_shrink_0()
+                .gap_1p5()
+                .px_2()
+                .py_0p5()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .text_xs()
+                .child(div().size(px(6.)).rounded_full().bg(dot))
+                .child(text)
+                .into_any_element(),
+        )
+    }
+
     /// Interrupt (and Stop) on a remote thread: the other machine interrupts its turn.
     pub(in crate::workspace) fn remote_interrupt(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self

@@ -114,6 +114,13 @@ fn decoded_refuses_too_many_or_too_large_or_bad_base64() {
     };
     assert!(bad.decoded().is_err());
 
+    let spoof = TurnOptions {
+        attachments: vec![WireAttachment::new("report\u{202E}gnp.exe", b"x")],
+        ..Default::default()
+    };
+    // A bidi override can't make a name look like it ends in another extension.
+    assert_eq!(spoof.decoded().expect("fits")[0].0, "reportgnp.exe");
+
     let nameless = TurnOptions {
         attachments: vec![WireAttachment::new("../", b"x")],
         ..Default::default()

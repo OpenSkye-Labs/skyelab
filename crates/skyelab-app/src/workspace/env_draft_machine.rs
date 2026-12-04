@@ -99,7 +99,10 @@ impl Workspace {
         // The text and files move: the old draft's saved copy is cleared now, or a new draft here would bring it back.
         let files = old.update(cx, |v, cx| {
             v.set_prompt("", window, cx);
-            let files = std::mem::take(&mut v.composer.attachments);
+            let files = (
+                std::mem::take(&mut v.composer.attachments),
+                std::mem::take(&mut v.composer.contexts),
+            );
             if v.remote.is_none() {
                 v.save_draft(cx);
             }
@@ -124,13 +127,14 @@ impl Workspace {
             // The machine or project went away meanwhile: what was typed stays where it was.
             old.update(cx, |v, cx| {
                 v.set_prompt(text, window, cx);
-                v.composer.attachments = files;
+                (v.composer.attachments, v.composer.contexts) = files;
             });
             return;
         };
         new.update(cx, |v, cx| {
             v.set_prompt(text, window, cx);
-            v.composer.attachments.extend(files);
+            v.composer.attachments.extend(files.0);
+            v.composer.contexts.extend(files.1);
         });
         // The old draft goes: a remote one from its machine's tabs, a local one as a closed tab.
         if old.read(cx).remote.is_some() {

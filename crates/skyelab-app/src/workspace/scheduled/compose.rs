@@ -21,6 +21,10 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Scheduled tasks run this machine's projects: another machine's project id names nothing here.
+        if self.remote.is_some() {
+            return;
+        }
         let action = ScheduleText {
             prompt: self.prompt.read(cx).value().to_string(),
             project: self.project_id,

@@ -13,6 +13,16 @@ impl ThreadView {
     /// Picks a model and effort: kept on the thread, remembered as the project's default for new threads, and
     /// handed to a running agent.
     pub(in crate::workspace) fn pick_model(&mut self, pick: ModelChoice, cx: &mut Context<Self>) {
+        self.apply_pick(pick, true, cx);
+    }
+
+    /// [`Self::pick_model`]; `for_project`: also remembered as the project's default for new threads.
+    pub(in crate::workspace) fn apply_pick(
+        &mut self,
+        pick: ModelChoice,
+        for_project: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.composer.pick = pick.clone();
         self.composer.picked = true;
         self.close_picker(cx);
@@ -38,7 +48,9 @@ impl ThreadView {
                 if let Some(id) = thread {
                     s.set_thread_model(id, &pick)?;
                 }
-                s.set_project_model(project, &pick)?;
+                if for_project {
+                    s.set_project_model(project, &pick)?;
+                }
             }
             if let Some(session) = session {
                 let mut session = lock(&session)?;

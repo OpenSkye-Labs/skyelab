@@ -111,16 +111,44 @@ impl super::ThreadView {
         {
             return Err(why);
         }
-        if let Some(pick) = checked.pick {
-            self.pick_model(pick, cx);
+        if self.is_side_chat() && checked.mode.is_some_and(|m| m != skyelab_agent::Mode::Plan) {
+            return Err(crate::workspace::side_chat::PLAN_ONLY.into());
+        }
+        // Put on the thread for this send only; kept once it was taken, so a refusal changes nothing here.
+        let before = (
+            self.composer.pick.clone(),
+            self.composer.picked,
+            self.mode,
+            self.composer.attachments.len(),
+        );
+        if let Some(pick) = &checked.pick {
+            self.composer.pick = pick.clone();
+            self.composer.picked = true;
         }
         if let Some(mode) = checked.mode {
-            self.set_mode(mode, cx);
+            self.mode = mode;
         }
         self.composer.external_attachments = checked.attachments;
         let sent = self.submit_remote(text, window, cx);
-        // Files of a refused message never ride along with a later one.
+        // Files of a refused message never ride along with a later one, nor stay in this machine's composer (a
+        // refused resume puts back what it took).
         self.composer.external_attachments.clear();
+        self.composer.attachments.truncate(before.3);
+        match &sent {
+            Ok(()) => {
+                // The thread's pick, never this machine's default for the project's new threads.
+                if let Some(pick) = checked.pick {
+                    self.apply_pick(pick, false, cx);
+                }
+                if checked.mode.is_some() {
+                    self.write_mode(cx);
+                }
+            }
+            Err(_) => {
+                (self.composer.pick, self.composer.picked, self.mode) =
+                    (before.0, before.1, before.2)
+            }
+        }
         sent
     }
 }

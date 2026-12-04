@@ -13,8 +13,6 @@ pub const MAX_WIRE_ATTACHMENTS: usize = 10;
 /// Most decoded bytes all of one message's attachments add up to. Base64 makes that about 5.4 MB on the wire, under
 /// the daemon's message cap.
 pub const MAX_WIRE_ATTACHMENT_BYTES: usize = 4 << 20;
-/// Longest file name kept.
-const MAX_NAME: usize = 120;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnOptions {
@@ -58,7 +56,7 @@ impl TurnOptions {
 
     /// The attachments as (file name, bytes), refused whole when there are too many, they add up to more than
     /// [`MAX_WIRE_ATTACHMENT_BYTES`] (checked before decoding), one isn't base64, or one has no file name. Names lose
-    /// any folder part, control characters and anything past 120 characters.
+    /// any folder part, control and invisible characters, and anything past 120 characters.
     pub fn decoded(&self) -> Result<Vec<(String, Vec<u8>)>, String> {
         if self.attachments.len() > MAX_WIRE_ATTACHMENTS {
             return Err(format!(
@@ -94,14 +92,12 @@ fn too_large() -> String {
     )
 }
 
-/// The last path component, without control characters, at most [`MAX_NAME`] characters; `None` when nothing is left.
+/// The last path component, without control or invisible characters, at most 120 characters; `None` when nothing is
+/// left.
 fn file_name(name: &str) -> Option<String> {
     let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    let clean: String = last
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_NAME)
-        .collect();
+    // No control, bidi or zero-width characters: a name can't pretend to end in another extension.
+    let clean = crate::resources::clean(last);
     let clean = clean.trim();
     (!clean.is_empty() && clean != "." && clean != "..").then(|| clean.to_owned())
 }

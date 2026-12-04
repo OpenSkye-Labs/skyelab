@@ -38,8 +38,13 @@ pub(in crate::workspace) struct RemoteLink {
     /// That machine's models and modes for `provider` (its 1.9 resources); empty until known.
     pub models: Vec<ModelInfo>,
     pub modes: Vec<Mode>,
-    /// A turn runs there: a prompt arrived and its result hasn't.
+    /// A turn runs there: a prompt arrived and its result hasn't (or its row says it ended without one).
     pub running: bool,
+    /// The thread's row said it was working when last read: its end, with no result (a crash, a Stop there),
+    /// ends `running` too.
+    row_working: bool,
+    /// When this view started following the thread (ms): an older prompt with no result never marks it running.
+    opened_ms: i64,
     /// A start or send waits for that machine's answer.
     pub sending: bool,
     /// The mode the thread runs in there, as last known: a send carries the mode only when it differs.
@@ -141,6 +146,8 @@ impl ThreadView {
             models: Vec::new(),
             modes: Vec::new(),
             running: false,
+            row_working: false,
+            opened_ms: crate::ui::now_ms(),
             sending: false,
             known_mode,
             skipped: 0,
@@ -163,6 +170,8 @@ impl ThreadView {
         link.last_seq = old.last_seq;
         link.known_mode = old.known_mode;
         link.running = old.running;
+        link.sending = old.sending;
+        link.row_working = old.row_working;
         link.watch = old.thread_id.map(|id| link.client.watch(id, old.last_seq));
         self.remote = Some(link);
         self.refresh_remote(cx);
@@ -195,33 +204,6 @@ impl ThreadView {
             "On {}",
             crate::workspace::env_linked::short(&r.host)
         ))
-    }
-
-    /// The header's "On <machine>" pill, its dot the connection's state (T3's ProjectEnvironmentBadge).
-    pub(in crate::workspace) fn render_env_badge(
-        &self,
-        cx: &gpui::App,
-    ) -> Option<gpui::AnyElement> {
-        use crate::ui::ActiveTheme as _;
-        use gpui::{IntoElement as _, ParentElement as _, Styled as _, div, px};
-        let text = self.env_badge()?;
-        let r = self.remote.as_ref()?;
-        let theme = cx.theme();
-        let dot = r.env.read(cx).state.color(theme);
-        Some(
-            crate::ui::h_flex()
-                .flex_shrink_0()
-                .gap_1p5()
-                .px_2()
-                .py_0p5()
-                .rounded_md()
-                .border_1()
-                .border_color(theme.border)
-                .text_xs()
-                .child(div().size(px(6.)).rounded_full().bg(dot))
-                .child(text)
-                .into_any_element(),
-        )
     }
 
     /// Reads the provider, account, models and modes again from the machine's rows and resources.
@@ -257,6 +239,22 @@ impl ThreadView {
             .and_then(provider_of)
             .or(by_account);
         if let Some(t) = thread {
+            use crate::ui::Status;
+            let working = matches!(Status::parse(&t.status), Status::Starting | Status::Running);
+            if link.row_working && !working {
+                link.running = false;
+                self.composer.interrupting = None;
+                self.composer.stalled = false;
+            }
+            link.row_working = working;
+            // A mode changed there (a plan approved, a pick at that machine) shows here, unless a new pick waits.
+            let there = Mode::parse(&t.row.permission_mode);
+            if there != link.known_mode {
+                if self.mode == link.known_mode {
+                    self.mode = there;
+                }
+                link.known_mode = there;
+            }
             // The title that machine gave it (a generated one replaces the first line typed here).
             link.title = skyelab_core::hidden_text::reveal(&t.title)
                 .into_owned()
@@ -328,7 +326,13 @@ impl ThreadView {
         self.push(&record, cx);
         let link = self.remote.as_mut().expect("set above");
         match &record {
-            Record::Prompt(_) | Record::Steer(_) => link.running = true,
+            // A prompt older than this view with no result yet: its turn ended there without one, unless the row
+            // still says it runs.
+            Record::Prompt(_) | Record::Steer(_)
+                if link.row_working || event.created_at >= link.opened_ms - 5_000 =>
+            {
+                link.running = true
+            }
             Record::Agent(skyelab_agent::Event::Result { .. }) => {
                 link.running = false;
                 self.composer.interrupting = None;

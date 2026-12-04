@@ -122,7 +122,7 @@ fn cap<T>(items: Vec<T>, f: impl FnMut(T) -> T) -> Vec<T> {
     items.into_iter().take(MAX_RESOURCE_ITEMS).map(f).collect()
 }
 
-fn clean(s: &str) -> String {
+pub(crate) fn clean(s: &str) -> String {
     // The same set as skyelab_core::hidden_text::invisible (an app test keeps them equal): zero-width, direction,
     // tag and format marks, variation selectors and line separators.
     let hidden = |c: char| {

@@ -260,3 +260,23 @@ fn a_moved_draft_leaves_no_saved_copy_here(cx: &mut TestAppContext) {
         assert!(v.composer.attachments.is_empty());
     });
 }
+
+/// A turn that ended there with no result (a crash, a Stop at that machine) doesn't leave this view working.
+#[gpui::test]
+fn a_turn_ended_there_without_a_result_stops_working_here(cx: &mut TestAppContext) {
+    let (remote, _ws, _local, view, cx) = open_remote(cx);
+    let thread = remote.thread_id;
+    remote.store.lock().expect("store").set_thread_status(thread, "running").expect("status");
+    let (kind, payload) = Record::Prompt("go".into()).to_row();
+    remote.push(kind, &payload);
+    wait_until(cx, "working", |cx| view.read_with(cx, |v, _| v.turn_running()));
+    let row_status = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, cx| {
+            let env = v.remote_env().expect("remote").read(cx);
+            env.threads.iter().find(|t| t.id == thread).map(|t| t.status.clone())
+        })
+    };
+    wait_until(cx, "the running row", |cx| row_status(cx).as_deref() == Some("running"));
+    remote.store.lock().expect("store").set_thread_status(thread, "stopped").expect("status");
+    wait_until(cx, "the end shown", |cx| view.read_with(cx, |v, _| !v.turn_running()));
+}

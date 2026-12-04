@@ -277,6 +277,11 @@ impl ThreadView {
             menu.query = t.query;
             return self.rank_menu(cx);
         }
+        // Another machine's thread: no menu of this machine's.
+        if self.remote.is_some() {
+            self.composer.menu = None;
+            return;
+        }
         self.close_picker(cx);
         self.composer.menu = Some(Menu {
             kind: t.kind,
