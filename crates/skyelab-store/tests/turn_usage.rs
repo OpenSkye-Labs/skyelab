@@ -90,7 +90,8 @@ fn results_are_summed_per_account_project_and_range() {
             cost_usd: 0.75,
             input: 150,
             output: 15,
-            turns: 2
+            turns: 2,
+            unsplit: 0,
         }
     );
     assert_eq!(
@@ -107,7 +108,8 @@ fn results_are_summed_per_account_project_and_range() {
             cost_usd: 1.0,
             input: 10,
             output: 1,
-            turns: 2
+            turns: 2,
+            unsplit: 0,
         }
     );
     assert_eq!(spend(Range::Month, None, None).turns, 5);

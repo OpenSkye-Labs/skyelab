@@ -99,13 +99,16 @@ impl UsageView {
             .filter(|d| i64::from(d.days_ago) < range.days())
         {
             self.total.cost_usd += d.cost_micros as f64 / 1e6;
-            self.total.input = self.total.input.saturating_add(d.tokens);
+            self.total.unsplit = self.total.unsplit.saturating_add(d.tokens);
             self.total.turns = self.total.turns.saturating_add(u64::from(d.turns));
         }
         self.peak = (self.days.iter())
             .map(|d| d.iter().sum::<f64>())
             .fold(0.0, f64::max);
-        self.machines = spend.iter().filter(|s| !s.is_empty()).count();
+        // Only machines the total includes: spend inside the range.
+        self.machines = (spend.iter())
+            .filter(|s| s.iter().any(|d| i64::from(d.days_ago) < range.days()))
+            .count();
     }
 }
 

@@ -113,11 +113,13 @@ pub struct Spend {
     pub input: u64,
     pub output: u64,
     pub turns: u64,
+    /// Tokens with no in/out split (another machine's day totals): in [`Spend::tokens`], never in `input`/`output`.
+    pub unsplit: u64,
 }
 
 impl Spend {
     pub fn tokens(&self) -> u64 {
-        self.input + self.output
+        self.input + self.output + self.unsplit
     }
 
     fn add(&mut self, r: &UsageDay) {

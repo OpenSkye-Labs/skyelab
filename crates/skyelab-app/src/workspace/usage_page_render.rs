@@ -395,7 +395,14 @@ impl UsagePage {
                     .child(pair(
                         "In / Out",
                         format!("{} / {}", count(view.total.input), count(view.total.output)),
-                    )),
+                    ))
+                    // Other machines send one token count a day, with no in/out split.
+                    .when(view.total.unsplit > 0, |el| {
+                        el.child(pair(
+                            "Other machines",
+                            format!("{} tokens", count(view.total.unsplit)),
+                        ))
+                    }),
             );
         let legend = h_flex().flex_wrap().justify_end().gap_1().children(
             view.accounts
