@@ -29,6 +29,19 @@ pub(crate) struct Entry {
     pub(crate) forwards: BTreeMap<u16, crate::forward::Forward>,
     /// Declared a tunnel in hello: it may only `open_tunnel`, and isn't listed as a connected device.
     pub(crate) tunnel: bool,
+    /// Terminals this connection opened (1.13). Dropped with the entry, which kills them.
+    pub(crate) terminals: BTreeMap<u64, TermSlot>,
+}
+
+/// One terminal's place, counted against the device's cap from its open until its shell is gone.
+pub(crate) enum TermSlot {
+    /// `exited`: its shell already ended (an exit can beat the open); the open then frees the slot.
+    Opening {
+        exited: bool,
+    },
+    /// Closed while it opened: the slot stays taken until the open ends, which then ends the shell.
+    Closing,
+    Open(skyelab_terminal::RawPty),
 }
 
 pub(crate) type Peers = Arc<Mutex<BTreeMap<u64, Entry>>>;
@@ -49,7 +62,9 @@ pub(crate) struct Registered<'a> {
 
 impl Drop for Registered<'_> {
     fn drop(&mut self) {
-        if let Some(entry) = lock_peers(self.peers).remove(&self.id) {
+        // Its own statement, so the lock is let go before the entry (and every shell it holds) is dropped.
+        let entry = lock_peers(self.peers).remove(&self.id);
+        if let Some(entry) = entry {
             entry.gate.cancel();
         }
     }

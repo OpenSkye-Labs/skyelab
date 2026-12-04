@@ -62,6 +62,8 @@ pub struct Pane {
     pub now: Foreground,
     /// The last folder the shell was known to be in: where it reopens after a restart.
     pub cwd: PathBuf,
+    /// The shell runs on another machine (1.13): its tab names the machine, and a split opens there too.
+    pub remote: Option<super::terminals::RemotePane>,
 }
 
 impl Pane {
@@ -76,6 +78,7 @@ impl Pane {
             account,
             now: Foreground::default(),
             cwd,
+            remote: None,
         }
     }
 

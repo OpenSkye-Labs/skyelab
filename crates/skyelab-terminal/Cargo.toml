@@ -9,28 +9,31 @@ license.workspace = true
 alacritty_terminal.workspace = true
 anyhow.workspace = true
 skyelab-core.workspace = true
-skyelab-ui.workspace = true
+skyelab-ui = { workspace = true, optional = true }
 futures.workspace = true
-gpui.workspace = true
-sysinfo.workspace = true
+gpui = { workspace = true, optional = true }
+sysinfo = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix-openpty.workspace = true
 rustix.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit.workspace = true
+objc2-app-kit = { workspace = true, optional = true }
 
 [lints]
 workspace = true
 
 [features]
+default = ["view"]
+# The GPUI view. The daemon (which serves terminals to other devices) builds without it.
+view = ["dep:gpui", "dep:skyelab-ui", "dep:objc2-app-kit", "dep:sysinfo"]
 # Tests: a terminal with no command runs a shell that reads no startup file (never the developer's rc). Only
 # dev-dependencies turn it on, so `cargo build`/`cargo run` keep the user's login shell. Never in a shipped build.
 test-support = []
 
 [dev-dependencies]
-skyelab-terminal = { workspace = true, features = ["test-support"] }
+skyelab-terminal = { workspace = true, features = ["test-support", "view"] }
 skyelab-ui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 gpui = { workspace = true, features = ["test-support"] }

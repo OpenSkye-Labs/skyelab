@@ -141,6 +141,8 @@ pub fn approvals() -> Vec<crate::Approval> {
 
 mod tailnet;
 pub use tailnet::{FakeTailnet, Peer, node};
+mod ran;
+pub use ran::Ran;
 
 /// Daemon settings for tests: `port` (0 picks one), the default gate timeout, and the test key approved
 /// ([`approvals`]). The gate covers whois and the TLS handshake, so a short one rejects good clients on a loaded
@@ -151,19 +153,6 @@ pub fn config(port: u16) -> Config {
         approved: approvals(),
         ..Config::default()
     }
-}
-
-/// What the agents backend was asked to run.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Ran {
-    Start(i64, String),
-    Send(i64, String),
-    Interrupt(i64),
-    Answer(i64, String, skyelab_protocol::PermissionAnswer),
-    Questions(i64, String, Vec<Vec<String>>),
-    Shelve(i64, bool, Option<i64>),
-    /// A `delegate` call: the origin node the connection proved, and the op as JSON.
-    Delegate(String, String),
 }
 
 /// The agent calls an [`Env`] saw. With `fail`, every call is still recorded, then fails like an unwired desktop.
@@ -403,6 +392,8 @@ pub struct Env {
     pub accounts: Option<PathBuf>,
     /// What `subscribe_resources` serves (1.9), across restarts.
     pub resources: crate::Resources,
+    /// The test device's scopes from the next `serve`; empty: an approval's default (Run threads).
+    pub scopes: Vec<skyelab_core::DeviceScope>,
     cwd: PathBuf,
     /// Holds the store; tests may put other files in it. Last, so the daemon and store let go first.
     pub _dir: tempfile::TempDir,
@@ -451,6 +442,7 @@ impl Env {
             daemon: None,
             accounts: None,
             resources: crate::Resources::default(),
+            scopes: Vec::new(),
             cwd,
         }
     }
@@ -477,10 +469,18 @@ impl Env {
     pub fn serve(&mut self) {
         self.daemon = None;
         let backend = self.backend();
+        let scopes = match self.scopes.is_empty() {
+            true => Vec::new(),
+            false => vec![(approvals()[0].clone(), self.scopes.clone())],
+        };
         let mut last = None;
         // Daemon::start already waits up to 0.5 s for a busy port; this makes it about 2 s in all.
         for _ in 0..4 {
-            match Daemon::start(config(self.port), self.tailnet.clone(), backend.clone()) {
+            let config = Config {
+                scopes: scopes.clone(),
+                ..config(self.port)
+            };
+            match Daemon::start(config, self.tailnet.clone(), backend.clone()) {
                 Ok(d) => {
                     self.port = d.local_addrs()[0].port();
                     self.daemon = Some(d);

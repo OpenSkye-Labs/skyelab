@@ -40,6 +40,7 @@ impl Agents for Agent {
             path: dir.display().to_string(),
             created_at: 0,
             provider: None,
+            scripts: Vec::new(),
         })
     }
 }
@@ -110,7 +111,7 @@ fn with_operate_off_only_hello_answers() {
         Call::StartThread {
             project_id: 1,
             prompt: "hi".into(),
-            options: Default::default(),
+            options: None,
         },
     ));
 }

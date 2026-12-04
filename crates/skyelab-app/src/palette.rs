@@ -423,6 +423,8 @@ const HIDDEN: &[&str] = &[
     "skyelab::CancelEdit",
     "skyelab::OpenPickedInEditor",
     "skyelab::OpenSurfaceTerminal",
+    // Its id is another machine's script: never a key's (the palette lists each script by name).
+    "skyelab::RunRemoteScript",
 ];
 
 /// `skyelab::OpenSettings` → "Open settings": the table, else the CamelCase name split into words, in sentence case.

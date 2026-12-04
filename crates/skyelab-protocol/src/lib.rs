@@ -12,7 +12,9 @@ mod folders;
 mod git;
 mod magicdns;
 mod resources;
+mod rows;
 mod shell;
+mod terminal;
 mod turn;
 pub use delegate::{DELEGATION_SINCE_MINOR, DelegateOp, DelegatedFrom, Delegator, Login};
 pub use device::{device_code, device_key_hash, is_device_key, new_device_key};
@@ -27,7 +29,12 @@ pub use resources::{
     AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
     ProviderInfo, RESOURCES_SINCE_MINOR, UsageLimit,
 };
+pub use rows::{Project, Thread, ThreadRow};
 pub use shell::{ShellChange, ShellDelta, ShellSnapshot};
+pub use terminal::{
+    MAX_TERMINAL_INPUT, MAX_TERMINALS_PER_DEVICE, ScriptRef, TERMINALS_SINCE_MINOR, TerminalEvent,
+    terminal_data, terminal_input,
+};
 pub use turn::{
     MAX_WIRE_ATTACHMENT_BYTES, MAX_WIRE_ATTACHMENTS, TURN_OPTIONS_SINCE_MINOR, TurnOptions,
     WireAttachment,
@@ -36,7 +43,7 @@ pub use turn::{
 /// Minor bumps only add optional fields, methods or error codes. A major bump breaks the wire format.
 pub const VERSION: Version = Version {
     major: 1,
-    minor: 12,
+    minor: 13,
 };
 
 /// The minor version that added port forwarding (`forward_port`, `stop_forward`, `open_tunnel`).
@@ -210,6 +217,36 @@ pub enum Call {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         account_id: Option<String>,
     },
+    /// Opens a shell on this machine (1.13) in project `project_id`'s folder, or in thread `thread_id`'s worktree
+    /// (a thread of that project), under the account that folder is bound to here. `script_id` types that project
+    /// script into it, as the local Run does. `terminal_id` is the client's own name for it, unique on this
+    /// connection: output and the exit come as [`ServerMessage::Terminal`] under it, and may arrive before the
+    /// `Ok`. Needs the device's terminal scope there. Closing the connection ends every terminal it opened.
+    TerminalOpen {
+        terminal_id: u64,
+        project_id: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        thread_id: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        script_id: Option<i64>,
+        cols: u16,
+        rows: u16,
+    },
+    /// Types `data` (standard base64, at most [`MAX_TERMINAL_INPUT`] bytes) into an open terminal (1.13).
+    TerminalWrite {
+        terminal_id: u64,
+        data: String,
+    },
+    /// The terminal's new size in cells (1.13).
+    TerminalResize {
+        terminal_id: u64,
+        cols: u16,
+        rows: u16,
+    },
+    /// Ends the terminal's shell (1.13); its `exited` still comes.
+    TerminalClose {
+        terminal_id: u64,
+    },
     /// Reads or acts on a thread's (or project's) folder here (1.12): [`Reply::Git`]. Reads need the device's browse
     /// and run-threads scopes; commit, push, pull and PRs need run threads.
     Git {
@@ -248,6 +285,8 @@ pub enum ServerMessage {
     /// This machine's resources after a change (1.9), pushed only after this connection's `subscribe_resources` was
     /// answered. The newest one replaces the last.
     Resources(MachineResources),
+    /// Output or the end of a terminal this connection opened (1.13).
+    Terminal(TerminalEvent),
 }
 
 impl ServerMessage {
@@ -338,112 +377,6 @@ pub enum ErrorCode {
     /// A code from a newer minor version.
     #[serde(other)]
     Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Project {
-    pub id: i64,
-    pub name: String,
-    pub path: String,
-    /// Unix ms (1.7). 0 from an older server.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub created_at: i64,
-    /// The provider kind (`claude`, `codex`, …) the folder is bound to there (1.10): the composer lists that
-    /// provider's models. `None` from an older server, or when the folder is unbound.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub provider: Option<String>,
-}
-
-fn is_zero(n: &i64) -> bool {
-    *n == 0
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Thread {
-    pub id: i64,
-    pub project_id: i64,
-    pub title: String,
-    /// The account the thread runs under.
-    pub account_id: String,
-    /// That account's label in the serving machine's accounts.toml (1.1). `None` from a 1.0 server, or when the
-    /// account isn't there any more.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account_label: Option<String>,
-    pub status: String,
-    /// Pinned on the serving machine (1.4): listed first.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub pinned: bool,
-    /// The agent's last reply as stored (markdown), cut to [`PREVIEW_CHARS`] (1.4). `None` before any reply, or
-    /// from an older server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preview: Option<String>,
-    /// When it was settled on the serving machine (Unix ms, 1.6). `None` when it isn't, or from an older server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub settled_at: Option<i64>,
-    /// Snoozed until then (Unix ms, 1.6): hidden while ahead, woke once passed. `None` from an older server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub snoozed_until: Option<i64>,
-    /// Unix milliseconds.
-    pub created_at: i64,
-    pub updated_at: i64,
-    /// The rest of the serving machine's row (1.7), so a client's sidebar draws what that machine's own does.
-    /// Empty or absent from an older server. Paths are the serving machine's.
-    #[serde(default, flatten)]
-    pub row: ThreadRow,
-}
-
-/// A thread row's fields beyond the 1.0–1.6 ones (1.7). Each is left out of the JSON when empty.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ThreadRow {
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub cwd: String,
-    /// Which tool calls its agent may make without asking; the agent layer defines the values.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub permission_mode: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agent_session_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub worktree_path: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub worktree_branch: Option<String>,
-    /// The branch the thread last worked on in its folder; absent from an older server (an optional field: no bump).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub branch: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub worktree_base: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pr_url: Option<String>,
-    /// `open`, `draft`, `merged` or `closed`, as last read there.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pr_state: Option<String>,
-    /// The thread whose agent delegated this one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parent_thread_id: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pinned_at: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub archived_at: Option<i64>,
-    /// A turn finished there while nobody looked at it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub unread: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub forked_from: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub side_of: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub compare_group: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scheduled_task_id: Option<i64>,
-    /// Usage limited: it continues by itself then (Unix ms).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub limit_resume_at: Option<i64>,
-    /// Imported as history only (another account's, or with nothing left to continue): never continued. Says where it
-    /// ran.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub history_only: Option<String>,
-    /// Started by an agent on another machine (1.8).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delegated_from: Option<DelegatedFrom>,
 }
 
 /// How much of a thread's last reply [`Thread::preview`] carries: enough for a sidebar row's two lines.

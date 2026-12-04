@@ -104,6 +104,7 @@ impl TerminalPanel {
 
     fn tab(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let account = self.panes.get(self.active).and_then(|p| p.account.as_ref());
+        let remote = self.panes.get(self.active).and_then(|p| p.remote.clone());
         let theme = cx.theme();
         let label = match &self.renaming {
             Some((input, _)) => div()
@@ -121,6 +122,8 @@ impl TerminalPanel {
                 .role(gpui::accesskit::Role::Button)
                 .aria_label(format!("Rename terminal: {}", self.tab_label()))
                 .debug_selector(|| "terminal-title".into())
+                // A few letters stay in the tab's floor: the machine pill gives way first.
+                .min_w(px(28.))
                 .max_w(px(220.))
                 .truncate()
                 .child(self.tab_label())
@@ -138,21 +141,57 @@ impl TerminalPanel {
                 })
                 .into_any_element(),
         };
+        // In a crowded strip the tab shrinks to its floor: the title and the machine pill give way, the × never does.
         h_flex()
+            .min_w_0()
+            .overflow_hidden()
             .gap_2()
             .child(label)
-            .child(
-                account
+            .child(match remote {
+                // Its account is that machine's: the tab names the machine, its dot the connection.
+                Some(r) => {
+                    let dot = r
+                        .env
+                        .upgrade()
+                        .map_or(theme.danger, |e| e.read(cx).state.color(theme));
+                    h_flex()
+                        .id("terminal-machine")
+                        .test_support()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .gap_1p5()
+                        .px_2()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme.border)
+                        .text_xs()
+                        .child(div().flex_shrink_0().size(px(6.)).rounded_full().bg(dot))
+                        .child(
+                            super::shown_text::label(
+                                format!("terminal-machine {}", r.machine),
+                                r.machine,
+                            )
+                            .min_w_0()
+                            .text_ellipsis(),
+                        )
+                        .into_any_element()
+                }
+                None => account
                     .map_or_else(ui::AccountBadge::unbound, ui::AccountBadge::of)
-                    .chip(),
-            )
+                    .chip()
+                    .into_any_element(),
+            })
             .child(
                 div()
                     .id("close-terminal-tab")
                     .test_support()
+                    .flex_shrink_0()
                     .role(gpui::accesskit::Role::Button)
                     .aria_label(format!("Close terminal: {}", self.tab_label()))
-                    .debug_selector(|| "close-terminal-tab".into())
+                    .debug_selector({
+                        let id = cx.entity_id();
+                        move || format!("close-terminal-tab-{id}")
+                    })
                     .p_0p5()
                     .rounded(ui::RADIUS)
                     .text_color(theme.muted_foreground)

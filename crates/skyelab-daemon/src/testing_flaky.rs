@@ -105,6 +105,15 @@ impl Backend for Flaky {
     fn resources(&self) -> Option<crate::Resources> {
         self.inner.resources()
     }
+    fn terminal_spec(
+        &self,
+        project_id: i64,
+        thread_id: Option<i64>,
+        script_id: Option<i64>,
+    ) -> Result<crate::TerminalSpec, RpcError> {
+        self.ask("terminal_spec");
+        self.inner.terminal_spec(project_id, thread_id, script_id)
+    }
     fn delegate(
         &self,
         origin: &crate::Origin,

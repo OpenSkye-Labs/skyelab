@@ -66,6 +66,12 @@ GPUI Kit (gpui-webview's family) moves to the official `gpui` crate; then we mov
 - **Never hold a `read`/`update` borrow across an `.await`.** Copy out what you need, await, then update.
 - A `Task` is cancelled when dropped. Store it in a field (`_task: Task<()>`) to tie its life to the view, or `.detach()`
   only for true fire-and-forget. Agent processes, PTYs and network streams belong to a stored task, never a detached one.
+  The one exception is a pump whose life is its channel's: a remote terminal's input task (`terminal_remote.rs`)
+  is detached and ends when the `Terminal` (the sender) drops, because the drop's last message (`Close`) must still be
+  sent; a task stored on the pane would be dropped with it and leave the shell running on the other machine.
+- Feeding a view from outside its own loop (a remote terminal's bytes): give the producer a `Send` handle that writes
+  the model and then sends the same wakeup event the view already batches (`RemoteFeed`), instead of a second
+  channel into the view. Output keeps one `notify` per burst, and the view needs no remote branch.
 - A callback that has no `Window` (an observer) but must call something that needs one (`submit_remote`): leave the
   callback with `cx.defer`, then `window_handle.update(cx, |_, window, cx| ..)` (`side_chat::ask_when_ready`).
 - `cx.on_app_quit` futures get 200 ms in total (`SHUTDOWN_TIMEOUT` in gpui-pre), then the process exits mid-await. Work

@@ -66,7 +66,7 @@ that impossible: **every folder is bound to exactly one account (Claude, Codex, 
   thread page and composer as a local thread (that machine's models, modes and your attachments, and its diff, files
   and Commit / Push / PR, run there); agents can
   delegate there too, under that machine's own account for each folder, and you can add a project on it from here
-  (with the scopes you tick per device on that machine). A mobile
+  (with the scopes you tick per device on that machine), or open a terminal and run its scripts there. A mobile
   client is in progress.
 - **Onboarding, themes and updates**: a first-run guide that imports your existing agent folders, fourteen themes with
   light and dark sides, and in-app updates (a Stable or Nightly channel) checked against the release's SHA-256 list.

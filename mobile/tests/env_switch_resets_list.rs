@@ -23,6 +23,7 @@ impl ThreadSource for Src {
             path: "/src/app".into(),
             created_at: 0,
             provider: None,
+            scripts: Vec::new(),
         }]
     }
     fn threads(&self) -> Vec<Thread> {

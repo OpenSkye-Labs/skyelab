@@ -69,6 +69,7 @@ fn a_row_says_project_status_account_and_preview() {
         path: "/x".into(),
         created_at: 0,
         provider: None,
+        scripts: Vec::new(),
     };
     let detail = row_detail(&thread(1, "idle", false, 0), Some(&project));
     assert_eq!(detail, "skyelab · Work · idle\nDone The tests pass.");

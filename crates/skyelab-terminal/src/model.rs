@@ -54,7 +54,7 @@ pub struct SpawnOptions {
 /// A PTY-backed terminal: alacritty's `EventLoop` thread reads the PTY into `Term`, we write into it.
 pub struct Terminal {
     term: Arc<FairMutex<Term<Listener>>>,
-    pty: EventLoopSender,
+    pty: Io,
     exit: Option<ExitStatus>,
     size: (u16, u16),
     cwd: PathBuf,
@@ -62,7 +62,19 @@ pub struct Terminal {
     probe: Option<Probe>,
     /// macOS discards unread PTY output when the last slave fd closes; holding one makes the child's exit wait for
     /// the reader to drain it.
-    _slave: Slave,
+    _slave: Option<Slave>,
+}
+
+#[path = "model_remote.rs"]
+mod remote;
+pub use remote::{RemoteFeed, RemoteInput};
+
+/// Where input, resizes and the end go.
+enum Io {
+    /// alacritty's loop, on a PTY here.
+    Local(EventLoopSender),
+    /// A terminal on another machine (1.13): the caller sends these there.
+    Remote(UnboundedSender<RemoteInput>),
 }
 
 #[cfg(unix)]
@@ -108,12 +120,12 @@ impl Terminal {
         event_loop.spawn();
         let this = Self {
             term,
-            pty,
+            pty: Io::Local(pty),
             exit: None,
             size: (opts.cols, opts.lines),
             cwd,
             probe,
-            _slave: slave,
+            _slave: Some(slave),
         };
         Ok((this, rx))
     }
@@ -128,8 +140,16 @@ impl Terminal {
     }
 
     pub fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) {
-        // Fails only after the loop thread is gone (child exited); input then has nowhere to go.
-        let _ = self.pty.send(Msg::Input(bytes.into()));
+        // Fails only after the loop thread (or the remote link) is gone; input then has nowhere to go.
+        match &self.pty {
+            Io::Local(pty) => {
+                let _ = pty.send(Msg::Input(bytes.into()));
+            }
+            Io::Remote(tx) if self.exit.is_none() => {
+                let _ = tx.unbounded_send(RemoteInput::Write(bytes.into().into_owned()));
+            }
+            Io::Remote(_) => {}
+        }
     }
 
     /// Resizes the grid and the PTY. Cell size is in pixels and only informs the child.
@@ -142,12 +162,19 @@ impl Terminal {
         self.term
             .lock()
             .resize(TermSize::new(cols.into(), lines.into()));
-        let _ = self.pty.send(Msg::Resize(window_size(
-            cols,
-            lines,
-            cell_width,
-            cell_height,
-        )));
+        match &self.pty {
+            Io::Local(pty) => {
+                let _ = pty.send(Msg::Resize(window_size(
+                    cols,
+                    lines,
+                    cell_width,
+                    cell_height,
+                )));
+            }
+            Io::Remote(tx) => {
+                let _ = tx.unbounded_send(RemoteInput::Resize { cols, lines });
+            }
+        }
     }
 
     /// `(columns, lines)` of the grid.
@@ -167,7 +194,14 @@ impl Terminal {
 
     /// Ends the shell now (alacritty hangs it up as its loop stops), not when the last frame lets go of the view.
     pub fn shutdown(&self) {
-        let _ = self.pty.send(Msg::Shutdown);
+        match &self.pty {
+            Io::Local(pty) => {
+                let _ = pty.send(Msg::Shutdown);
+            }
+            Io::Remote(tx) => {
+                let _ = tx.unbounded_send(RemoteInput::Close);
+            }
+        }
     }
 
     /// A handle that asks what the shell runs and where, from any thread. `None` once the shell has exited.
@@ -294,7 +328,7 @@ impl Terminal {
 
 impl Drop for Terminal {
     fn drop(&mut self) {
-        let _ = self.pty.send(Msg::Shutdown);
+        self.shutdown();
     }
 }
 
@@ -344,7 +378,7 @@ fn open_pty(
     Ok((pty, (), probe))
 }
 
-fn window_size(cols: u16, lines: u16, cell_width: f32, cell_height: f32) -> WindowSize {
+pub(crate) fn window_size(cols: u16, lines: u16, cell_width: f32, cell_height: f32) -> WindowSize {
     WindowSize {
         num_cols: cols,
         num_lines: lines,
@@ -359,7 +393,7 @@ const CLAUDE_CONFIG_DIR: &str = "CLAUDE_CONFIG_DIR";
 /// The names of this process's env vars, which [`launch`] filters.
 // shortcut: a var whose name isn't UTF-8 can't be named to `env -u` and passes through; none of the credential
 // vars is such a name. Upgrade if alacritty takes OsString args.
-fn parent_names() -> Vec<String> {
+pub(crate) fn parent_names() -> Vec<String> {
     std::env::vars_os()
         .filter_map(|(k, _)| k.into_string().ok())
         .collect()
@@ -370,7 +404,7 @@ fn parent_names() -> Vec<String> {
 /// var in `parent` is removed: unix runs the command through `env -u ..`. On Windows alacritty adds every inherited
 /// var the env map doesn't name, and has no way to remove one, so each is overridden with an empty value instead.
 /// `windows` picks the branch, so tests cover both on any OS.
-fn launch(
+pub(crate) fn launch(
     command: Option<(String, Vec<String>)>,
     mut env: HashMap<String, String>,
     parent: &[String],
@@ -487,40 +521,8 @@ mod tests {
 mod gh_env_test;
 
 #[cfg(test)]
-mod env_tests {
-    use super::*;
-
-    #[test]
-    fn child_env_never_inherits_the_parents_config_dir() {
-        for windows in [false, true] {
-            config_dir_case(windows);
-        }
-    }
-
-    fn config_dir_case(windows: bool) {
-        let cmd = || Some(("prog".to_string(), vec!["a".to_string()]));
-        let parent = [CLAUDE_CONFIG_DIR.to_string()];
-        let (program, args, env) = launch(cmd(), HashMap::new(), &parent, windows);
-        assert_eq!(env["TERM"], "xterm-256color");
-        if windows {
-            assert_eq!(
-                (program.as_str(), args.as_slice()),
-                ("prog", &["a".to_string()][..])
-            );
-            assert_eq!(env.get(CLAUDE_CONFIG_DIR).map(String::as_str), Some(""));
-        } else {
-            assert_eq!(program, "/usr/bin/env");
-            assert_eq!(args[..2], ["-u", CLAUDE_CONFIG_DIR]);
-            assert_eq!(args[args.len() - 3..], ["--", "prog", "a"]);
-            assert!(!env.contains_key(CLAUDE_CONFIG_DIR));
-        }
-
-        let account = HashMap::from([(CLAUDE_CONFIG_DIR.to_string(), "/acct".to_string())]);
-        let (_, args, env) = launch(cmd(), account, &parent, windows);
-        assert!(!args.iter().any(|a| a == CLAUDE_CONFIG_DIR), "{args:?}");
-        assert_eq!(env[CLAUDE_CONFIG_DIR], "/acct");
-    }
-}
+#[path = "config_dir_env_test.rs"]
+mod env_tests;
 
 #[cfg(test)]
 #[path = "codex_env_test.rs"]

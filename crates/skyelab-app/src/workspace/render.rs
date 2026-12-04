@@ -39,6 +39,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::split_terminal_down))
             .on_action(cx.listener(Self::close_terminal))
             .on_action(cx.listener(Self::on_run_project_script))
+            .on_action(cx.listener(Self::on_run_remote_script))
             .on_action(cx.listener(Self::open_settings))
             .when(
                 cfg!(debug_assertions) || crate::debug_mode::developer_mode(cx),

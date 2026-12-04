@@ -9,6 +9,8 @@ use std::time::Duration;
 
 pub use skyelab_daemon::testing::FakeTailnet;
 
+pub mod terminal;
+
 /// The test client's device key, which [`test_config`] approves for the phone ("nPhone").
 pub const KEY: &str = skyelab_daemon::testing::DEVICE_KEY;
 use skyelab_daemon::testing::{NODE_NAME, TlsStream, ca, config, tls_connect};

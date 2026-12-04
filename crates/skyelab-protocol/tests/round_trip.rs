@@ -42,7 +42,7 @@ fn round_trip_hello() {
             capabilities: vec!["events".into()],
             device_key: Some("k".into()),
         },
-        json!({"id": 7, "method": "hello", "params": {"protocol": {"major": 1, "minor": 12}, "capabilities": ["events"], "device_key": "k"}}),
+        json!({"id": 7, "method": "hello", "params": {"protocol": {"major": 1, "minor": 13}, "capabilities": ["events"], "device_key": "k"}}),
     );
 }
 
@@ -140,6 +140,7 @@ fn round_trip_every_reply() {
             path: "/src/app".into(),
             created_at: 0,
             provider: None,
+            scripts: Vec::new(),
         }]),
         Reply::Threads(vec![Thread {
             id: 3,

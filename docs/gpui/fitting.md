@@ -151,3 +151,10 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 ## Names that must stay distinguishable (#78, #83)
 
 Cut names, stubs, scroll cues and the stub rule (#184): see [fitting-names.md](fitting-names.md).
+
+## A badge in a dock tab's title
+
+A crowded strip shrinks each tab to its floor and clips the title from the right, so anything `flex_shrink_0` in the
+title (a remote terminal's "On <machine>" pill) pushes the tab's own × out of it. Give the badge `min_w_0`,
+`overflow_hidden` and a truncating text, the title a small floor (`min_w(px(28.))`, a few letters), and the ×
+`flex_shrink_0` (`terminal_tab.rs`; `eight_remote_tabs_each_keep_their_close_button` measures all 8).

@@ -10,6 +10,7 @@ fn sample() -> Cached {
         path: "/remote/app".into(),
         created_at: 5,
         provider: None,
+        scripts: Vec::new(),
     };
     let thread = Thread {
         id: 7,

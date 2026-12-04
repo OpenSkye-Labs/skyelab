@@ -305,12 +305,20 @@ impl Render for RemotePanel {
                         )
                     })
                     .child(
-                        section("Allowed devices", approved).children(
-                            remote
-                                .approval_error
-                                .clone()
-                                .map(|e| div().px_1().text_color(crate::ui::ink(theme, theme.danger)).child(e)),
-                        ),
+                        section("Allowed devices", approved)
+                            .child(
+                                div()
+                                    .px_1()
+                                    .text_size(ui::META)
+                                    .text_color(theme.muted_foreground)
+                                    .child(TERMINAL_NOTE),
+                            )
+                            .children(
+                                remote
+                                    .approval_error
+                                    .clone()
+                                    .map(|e| div().px_1().text_color(crate::ui::ink(theme, theme.danger)).child(e)),
+                            ),
                     )
                     .children(super::delegation_panel::sections(remote, theme))
                     .child(section("Connected devices", peers)),
@@ -359,3 +367,7 @@ pub(crate) fn status_details(
             .child(details),
     ))
 }
+
+/// What ticking Terminal for a device grants, said where it is ticked.
+const TERMINAL_NOTE: &str = "Terminal lets that device run any command here as you. Revoking it, or turning Terminal \
+     off, ends the shells it opened, but not processes deliberately detached from them (nohup, setsid).";

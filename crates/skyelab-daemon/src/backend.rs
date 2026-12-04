@@ -20,9 +20,12 @@ mod backend_accounts;
 mod backend_agents;
 #[path = "backend_git.rs"]
 mod backend_git;
+#[path = "backend_terminal.rs"]
+mod backend_terminal;
 use crate::shell::{Hub, ShellFeed};
-use backend_accounts::{accounts, read_rows, wire_project, wire_thread};
+use backend_accounts::{accounts, projects_with_scripts, read_rows, wire_project, wire_thread};
 pub use backend_agents::Agents;
+pub use backend_terminal::TerminalSpec;
 use serde_json::Value;
 use skyelab_protocol::{DelegateOp, Delegator};
 
@@ -77,6 +80,16 @@ pub trait Backend: Send + Sync + 'static {
     /// This machine's providers, accounts and usage (1.9), which the app keeps current. `None`: not shared.
     fn resources(&self) -> Option<crate::Resources> {
         None
+    }
+    /// Where a terminal another device opens here starts, and with what (1.13): a project's folder or a thread's,
+    /// never a path the device sends.
+    fn terminal_spec(
+        &self,
+        _project_id: i64,
+        _thread_id: Option<i64>,
+        _script_id: Option<i64>,
+    ) -> Result<TerminalSpec, RpcError> {
+        NotWired::err()
     }
     /// The subfolders a typed path lists here (1.11).
     fn browse_folder(&self, _: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
@@ -203,6 +216,15 @@ impl<A: Agents> Backend for StoreBackend<A> {
         Some(self.resources.clone())
     }
 
+    fn terminal_spec(
+        &self,
+        project_id: i64,
+        thread_id: Option<i64>,
+        script_id: Option<i64>,
+    ) -> Result<TerminalSpec, RpcError> {
+        self.terminal_spec_here(project_id, thread_id, script_id)
+    }
+
     fn browse_folder(&self, path: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
         crate::folders::browse(path, self.home.as_deref(), &self.reach()?)
     }
@@ -221,11 +243,11 @@ impl<A: Agents> Backend for StoreBackend<A> {
     }
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {
-        let projects = self.with_store(|s| s.list_projects())?;
+        let projects = self.with_store(projects_with_scripts)?;
         let accounts = self.accounts();
         Ok(projects
             .into_iter()
-            .map(|p| wire_project(p, &accounts))
+            .map(|(p, scripts)| wire_project(p, scripts, &accounts))
             .collect())
     }
 
@@ -358,7 +380,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
         hub.subscribe(|| {
             let (projects, threads, mut previews, mut from) = self.with_store(|s| {
                 Ok((
-                    s.list_projects()?,
+                    projects_with_scripts(s)?,
                     s.list_all_threads()?,
                     s.last_replies(None)?,
                     s.all_delegated_from()?,
@@ -369,7 +391,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
                 seq: 0,
                 projects: projects
                     .into_iter()
-                    .map(|p| wire_project(p, &accounts))
+                    .map(|(p, scripts)| wire_project(p, scripts, &accounts))
                     .collect(),
                 threads: threads
                     .into_iter()

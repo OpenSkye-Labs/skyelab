@@ -11,10 +11,14 @@ use crate::peers::{Peers, lock_peers};
 /// approval had then, so nothing an older device did is lost and nothing new comes with it. Reading a folder's files
 /// and diff (1.12) needs Browse folders and Run threads too: browsing alone never read a file's contents.
 pub(crate) fn required(call: &Call) -> &'static [DeviceScope] {
-    use DeviceScope::{AddProjects, BrowseFolders, OperateThreads};
+    use DeviceScope::{AddProjects, BrowseFolders, OperateThreads, Terminal};
     match call {
         Call::BrowseFolder { .. } => &[BrowseFolders],
         Call::AddProject { .. } => &[AddProjects],
+        Call::TerminalOpen { .. }
+        | Call::TerminalWrite { .. }
+        | Call::TerminalResize { .. }
+        | Call::TerminalClose { .. } => &[Terminal],
         Call::Git { op, .. } => match op {
             GitOp::Changes { .. }
             | GitOp::FileDiff { .. }

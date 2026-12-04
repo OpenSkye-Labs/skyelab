@@ -10,7 +10,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, Checkbox, TextField};
 use crate::ui::{TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 use gpui::{
     Action, App, AppContext as _, Context, Entity, FontWeight, SharedString, Task, WeakEntity,
     Window, div, prelude::*,
@@ -68,14 +68,9 @@ pub(super) fn script_options(
     Ok((options, account))
 }
 
-/// What is typed into the shell. The leading space (as T3 types it) keeps it out of the history of shells set to skip
-/// such lines (zsh `HIST_IGNORE_SPACE`, bash `HISTCONTROL=ignorespace`). One line only: a newline or a control
-/// character would type more than the command shown.
+/// What is typed into the shell (`skyelab_core::terminal_env::typed_script`).
 pub(super) fn typed(command: &str) -> Result<String> {
-    if command.trim().is_empty() || command.chars().any(char::is_control) {
-        bail!("a script needs a command");
-    }
-    Ok(format!(" {}\r", command.trim()))
+    skyelab_core::terminal_env::typed_script(command)
 }
 
 impl Workspace {
@@ -125,7 +120,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if self.shows_remote_thread() {
-            return;
+            return; // ids are this machine's: another machine's scripts run through `RunRemoteScript`
         }
         let Some(script) = self.scripts.iter().find(|s| s.id == a.id).cloned() else {
             return;
