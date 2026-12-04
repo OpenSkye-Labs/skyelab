@@ -20,7 +20,8 @@ const MAX_NAME: usize = 255;
 pub struct FolderListing {
     /// The listed folder, as that machine resolves it (links followed).
     pub dir: String,
-    /// The whole typed path, when it names a folder there: what "Add" adds.
+    /// The whole typed path, when it names a folder there: what "Add" sends back to add. Ends with that machine's
+    /// separator, so a name ending in a space survives; only an exact UTF-8 spelling is offered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub typed: Option<String>,
     /// Subfolders whose names start with the typed name, then those containing it; hidden ones only when the

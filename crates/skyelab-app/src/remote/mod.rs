@@ -224,8 +224,10 @@ impl Remote {
                 .any(|r| r.node_id == d.node_id && r.key_hash == d.key_hash)
         });
         scopes::strip(&mut self.approved, &self.unsaved_scope_offs);
-        config.approved = approvals(&self.approved);
-        config.scopes = scopes::of(&self.approved);
+        // Nobody is let in until the handoff below applies the list as it is then: a revoke or a scope turned off
+        // while it starts is never answered from a copy taken here.
+        config.approved = Vec::new();
+        config.scopes = Vec::new();
         // Shells out to tailscale (status, then cert, which can take tens of seconds the first time).
         let started = cx.background_spawn(async move {
             let _bind = lock_unpoisoned(&bind);
