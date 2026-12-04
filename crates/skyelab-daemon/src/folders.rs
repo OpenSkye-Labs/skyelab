@@ -1,7 +1,7 @@
-//! `browse_folder` and the path check of `add_project` (1.11): the same parsing, listing and hidden-folder rule as
-//! the local Add project page (`skyelab_core::add_project`), on this machine's disk, bounded. Another device stays
-//! inside this machine's roots: its home, its projects' folders and its bound folders, compared with links followed,
-//! so a link pointing out (`~/escape -> /etc`) is neither listed nor added.
+//! `browse_folder` and the path check of `add_project` (1.11): the same parsing and listing as the local Add project
+//! page (`skyelab_core::add_project`), on this machine's disk, bounded. Another device stays inside this machine's
+//! roots (home, its projects' folders, its bound folders) and out of hidden and denied folders, all compared with
+//! links followed, so a link pointing out (`~/escape -> /etc`, `~/x -> ~/.ssh`) is neither listed nor added.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -54,43 +54,119 @@ fn root_of<'a>(roots: &'a [PathBuf], dir: &Path) -> Option<&'a Path> {
         .map(PathBuf::as_path)
 }
 
-/// What another device may reach (1.11): `home`, each project's folder and each bound folder, canonicalized; those
-/// that don't exist are dropped and the disk root never counts. A binding counts by its confirmed folder, never where
-/// a moved link points now (a stale one isn't a root).
-pub(crate) fn roots(
+/// What another device may reach (1.11): `roots` are home, each project's folder and each bound folder; `denied` are
+/// folders it never reaches inside them, whose contents would let it act as this machine's owner.
+pub(crate) struct Reach {
+    roots: Vec<PathBuf>,
+    denied: Vec<PathBuf>,
     home: Option<PathBuf>,
-    projects: impl Iterator<Item = PathBuf>,
-    accounts: &skyelab_core::AccountsConfig,
-) -> Vec<PathBuf> {
-    let bound = accounts
-        .bindings
-        .iter()
-        .filter(|b| !b.is_stale())
-        .filter_map(|b| b.resolved().map(Path::to_owned));
-    home.into_iter()
-        .chain(projects)
-        .chain(bound)
-        .filter_map(|f| real_dir(&f))
-        .filter(|f| f.parent().is_some())
-        .collect()
 }
 
-/// `path` resolved (links followed) and the root it is in. A path that doesn't resolve is `NotFound` only when its
-/// nearest existing folder is inside a root: outside them, existing and missing answer alike, so nothing there can
-/// be probed.
-fn resolve<'a>(path: &Path, roots: &'a [PathBuf]) -> Result<(PathBuf, &'a Path), RpcError> {
-    match real_dir(path) {
-        Some(dir) => {
-            let root = root_of(roots, &dir).ok_or_else(outside)?;
-            Ok((dir, root))
+/// Canonicalized when it exists, as typed when it doesn't (a missing path is compared the same way).
+fn real_or_as_is(p: PathBuf) -> PathBuf {
+    std::fs::canonicalize(&p).unwrap_or(p)
+}
+
+impl Reach {
+    /// Roots that don't exist are dropped and the disk root never counts. A binding counts by its confirmed folder,
+    /// never where a moved link points now (a stale one isn't a root). Denied: SkyeLab's own config, data and cache
+    /// dirs (release and debug), every account's config and gh dirs, and the platform app-data trees in home.
+    pub(crate) fn new(
+        home: Option<PathBuf>,
+        projects: impl Iterator<Item = PathBuf>,
+        accounts: &skyelab_core::AccountsConfig,
+    ) -> Self {
+        let bound = accounts
+            .bindings
+            .iter()
+            .filter(|b| !b.is_stale())
+            .filter_map(|b| b.resolved().map(Path::to_owned));
+        let roots = home
+            .iter()
+            .cloned()
+            .chain(projects)
+            .chain(bound)
+            .filter_map(|f| real_dir(&f))
+            .filter(|f| f.parent().is_some())
+            .collect();
+        let app_data = home
+            .iter()
+            .flat_map(|h| ["Library", "AppData", ".config", ".local", ".cache"].map(|t| h.join(t)));
+        let skyelab = [
+            dirs::config_dir(),
+            dirs::data_dir(),
+            dirs::data_local_dir(),
+            dirs::cache_dir(),
+        ]
+        .into_iter()
+        .flatten()
+        .flat_map(|base| ["skyelab", "skyelab-dev"].map(|app| base.join(app)));
+        let account_dirs = accounts
+            .accounts
+            .iter()
+            .flat_map(|a| std::iter::once(a.config_dir.clone()).chain(a.gh_config_dir.clone()));
+        let denied = app_data
+            .chain(skyelab)
+            .chain(account_dirs)
+            .map(real_or_as_is)
+            .collect();
+        Self {
+            roots,
+            denied,
+            home: home.and_then(|h| real_dir(&h)),
         }
-        None => {
-            let near = path.ancestors().skip(1).find_map(real_dir);
-            match near.and_then(|n| root_of(roots, &n)) {
-                Some(_) => Err(missing()),
-                None => Err(outside()),
-            }
+    }
+
+    /// The root `dir` (links followed) is in, if any.
+    fn root_of(&self, dir: &Path) -> Option<&Path> {
+        root_of(&self.roots, dir)
+    }
+
+    /// Inside a hidden folder below `root`, or inside a denied folder.
+    fn private(&self, root: &Path, dir: &Path) -> bool {
+        hidden_below(root, dir) || self.denied.iter().any(|d| dir.starts_with(d))
+    }
+
+    /// Inside a root, and not private.
+    fn reachable(&self, dir: &Path) -> bool {
+        self.root_of(dir)
+            .is_some_and(|root| !self.private(root, dir))
+    }
+
+    /// May be added as a project: reachable, not home, and not holding a denied folder (adding it would reach that).
+    fn addable(&self, dir: &Path) -> Result<(), RpcError> {
+        if self.home.as_deref() == Some(dir) {
+            return Err(RpcError::new(
+                ErrorCode::NotPermitted,
+                "another device can't add the home folder itself: pick a folder in it",
+            ));
         }
+        if self.denied.iter().any(|d| d.starts_with(dir)) {
+            return Err(private());
+        }
+        Ok(())
+    }
+
+    /// `path` resolved (links followed). Outside the roots it is `NotPermitted`, and so is anything in a hidden or
+    /// denied folder, whether it exists or not, so nothing there can be probed. A missing folder that would be
+    /// reachable is `NotFound`.
+    fn resolve(&self, path: &Path) -> Result<PathBuf, RpcError> {
+        let (near, rest) = match real_dir(path) {
+            Some(dir) => (dir, PathBuf::new()),
+            None => path
+                .ancestors()
+                .skip(1)
+                .find_map(|a| Some((real_dir(a)?, path.strip_prefix(a).ok()?.to_owned())))
+                .ok_or_else(outside)?,
+        };
+        let root = self.root_of(&near).ok_or_else(outside)?;
+        let found = rest.as_os_str().is_empty();
+        // `join("")` would add a trailing separator to a folder that exists.
+        let dir = if found { near } else { near.join(&rest) };
+        if self.private(root, &dir) {
+            return Err(private());
+        }
+        found.then_some(dir).ok_or_else(missing)
     }
 }
 
@@ -100,39 +176,35 @@ fn hidden_below(root: &Path, dir: &Path) -> bool {
         .is_ok_and(|rest| rest.iter().any(|c| c.to_string_lossy().starts_with('.')))
 }
 
-fn hidden() -> RpcError {
+fn private() -> RpcError {
     RpcError::new(
         ErrorCode::NotPermitted,
-        "another device can't open a hidden folder here",
+        "another device can't reach that folder here: it is hidden, or holds this machine's own settings or accounts",
     )
 }
 
-/// The folders a typed path lists here: `~/code/ap` lists `~/code`'s subfolders matching `ap`. Hidden names show
-/// only once typed (`~/.`), as on the local page, but nothing inside a hidden folder is listed.
+/// The folders a typed path lists here: `~/code/ap` lists `~/code`'s subfolders matching `ap`. Nothing hidden or
+/// denied is ever listed or offered, whatever is typed and wherever a link points.
 pub(crate) fn browse(
     path: &str,
     home: Option<&Path>,
-    roots: &[PathBuf],
+    reach: &Reach,
 ) -> Result<FolderListing, RpcError> {
     let path = checked(path)?;
     let b = paths::parse(path, home).ok_or_else(|| bad("type a path that starts with ~ or /"))?;
-    let (dir, root) = resolve(&b.dir, roots)?;
-    if hidden_below(root, &dir) {
-        return Err(hidden());
-    }
-    let reachable = |p: &Path| {
-        real_dir(p).filter(|r| root_of(roots, r).is_some_and(|root| !hidden_below(root, r)))
-    };
-    let typed = paths::typed_path(path, home).and_then(|t| reachable(&t));
+    let dir = reach.resolve(&b.dir)?;
+    let typed = paths::typed_path(path, home)
+        .and_then(|t| real_dir(&t))
+        .filter(|t| reach.reachable(t) && reach.addable(t).is_ok());
     let b = paths::Browse { dir, ..b };
     let folders = paths::list(&b, MAX_FOLDERS)
         .into_iter()
         .filter_map(|f| {
-            let real = real_dir(&f.path).filter(|r| root_of(roots, r).is_some())?;
+            let real = real_dir(&f.path).filter(|r| reach.reachable(r))?;
             // A worktree's `.git` may point anywhere: its branch is read only from inside a root.
             let git_inside = paths::git_dir(&real)
                 .and_then(|g| std::fs::canonicalize(g).ok())
-                .is_some_and(|g| root_of(roots, &g).is_some());
+                .is_some_and(|g| reach.root_of(&g).is_some());
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
                 path: real.display().to_string(),
@@ -149,27 +221,18 @@ pub(crate) fn browse(
     })
 }
 
-/// The folder `add_project` names: a path starting with `~` or `/` to an existing folder, links followed, inside a
-/// root, not home itself (that would put every unbound folder there on one account), and with no hidden folder on
-/// the way down from its root.
+/// The folder `add_project` names: a path starting with `~` or `/` to an existing, reachable folder, links followed,
+/// that isn't home and holds nothing denied.
 pub(crate) fn project_dir(
     path: &str,
     home: Option<&Path>,
-    roots: &[PathBuf],
+    reach: &Reach,
 ) -> Result<PathBuf, RpcError> {
     let path = checked(path)?;
     let typed =
         paths::typed_path(path, home).ok_or_else(|| bad("type a path that starts with ~ or /"))?;
-    let (dir, root) = resolve(&typed, roots)?;
-    if home.and_then(real_dir).is_some_and(|h| h == dir) {
-        return Err(RpcError::new(
-            ErrorCode::NotPermitted,
-            "another device can't add the home folder itself: pick a folder in it",
-        ));
-    }
-    if hidden_below(root, &dir) {
-        return Err(hidden());
-    }
+    let dir = reach.resolve(&typed)?;
+    reach.addable(&dir)?;
     Ok(dir)
 }
 

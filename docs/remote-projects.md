@@ -20,9 +20,9 @@ stored and shown; remote terminals will check it.
 - Ticking a scope is saved first and applied only once saved. Unticking applies first, then saves; if the save fails,
   the error shows and the scope stays off, kept out of later saves too (as a failed Revoke is).
 
-**`browse_folder { path }`** (`Reply::Folders`): the same parsing, listing and hidden-folder rule as the local Add
-project page (`skyelab_core::add_project`): `~/code/ap` lists `~/code`'s subfolders matching `ap`, folders only, hidden
-ones only when the typed name starts with `.`, at most 200, each with its git branch and its Tab completion. The listed
+**`browse_folder { path }`** (`Reply::Folders`): the same parsing and listing as the local Add project page
+(`skyelab_core::add_project`): `~/code/ap` lists `~/code`'s subfolders matching `ap`, folders only, never a hidden one
+(even typed, unlike the local page), at most 200, each with its git branch and its Tab completion. The listed
 folder is canonicalized (links followed) and `typed` is set when the whole path is a folder. Paths over 4096 bytes,
 with NUL or with `..` are refused. The client keeps at most 200 entries and cleans every string
 (`FolderListing::bounded`).
@@ -32,8 +32,12 @@ home, each project's folder and each bound folder in its accounts.toml (its conf
 root), all canonicalized. A folder outside them is `not_permitted` whether it exists or not, and a listed link that
 points outside (`~/code/escape -> /etc`) is left out, since every entry is compared with links followed; a repo's
 branch is read only when its git dir is inside a root too. To reach a folder on another volume, bind it or add a
-project there on that machine first. Nothing inside a hidden folder (`~/.ssh/`, `~/.claude-work/`) is listed or added,
-and home itself can't be added (it would put every unbound folder there on one account). The app checks again that the
+project there on that machine first. Nothing hidden (`~/.ssh/`, `~/.claude-work/`) and nothing **denied** is listed,
+browsed or added: SkyeLab's own config, data and cache dirs (release and debug; they hold the device keys, approvals,
+scopes and accounts.toml), every account's config and gh dirs, and the platform app-data trees in home (`~/Library`,
+`~/AppData`, `~/.config`, `~/.local`, `~/.cache`). A folder holding a denied one can't be added either, nor can home
+itself (it would put every unbound folder there on one account), and neither is offered as "Add". Inside a hidden or
+denied folder, existing and missing paths answer alike. The app checks again that the
 folder still resolves to itself, and decides the account on accounts.toml as it writes it. A refusal sent back names
 no path; the detail stays in that machine's log. The client drops a listed path that cleaning would change, rather than
 send back a different one.

@@ -156,11 +156,11 @@ impl<A: Agents> StoreBackend<A> {
         accounts(self.accounts.as_deref())
     }
 
-    /// What another device may browse and add under (1.11): home, every project's folder, every bound folder.
-    fn roots(&self) -> Result<Vec<PathBuf>, RpcError> {
+    /// What another device may browse and add (1.11): see `folders::Reach`.
+    fn reach(&self) -> Result<crate::folders::Reach, RpcError> {
         let projects = self.with_store(|s| s.list_projects())?;
         let projects = projects.into_iter().map(|p| p.path);
-        Ok(crate::folders::roots(
+        Ok(crate::folders::Reach::new(
             self.home.clone(),
             projects,
             &self.accounts(),
@@ -190,11 +190,11 @@ impl<A: Agents> Backend for StoreBackend<A> {
     }
 
     fn browse_folder(&self, path: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
-        crate::folders::browse(path, self.home.as_deref(), &self.roots()?)
+        crate::folders::browse(path, self.home.as_deref(), &self.reach()?)
     }
 
     fn add_project(&self, path: &str, account: Option<&str>) -> Result<Project, RpcError> {
-        let dir = crate::folders::project_dir(path, self.home.as_deref(), &self.roots()?)?;
+        let dir = crate::folders::project_dir(path, self.home.as_deref(), &self.reach()?)?;
         let secret = self.secret.as_deref();
         let account = account
             .map(|a| crate::folders::local_account(&self.accounts(), secret, a))

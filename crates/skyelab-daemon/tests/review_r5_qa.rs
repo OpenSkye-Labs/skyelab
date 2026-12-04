@@ -1,0 +1,210 @@
+//! QA on R5: SkyeLab's own data, account config dirs and the platform app-data trees are never browsed or added;
+//! hidden folders are never listed, even behind a link; hidden or denied paths answer alike whether they exist; and
+//! no refusal names a path.
+
+mod common;
+
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use common::*;
+use skyelab_core::{Account, AccountsConfig, DeviceScope, Provider};
+use skyelab_daemon::testing::{FakeTailnet, Peer, approvals};
+use skyelab_daemon::{Backend, NotWired, StoreBackend};
+use skyelab_protocol::{Call, ErrorCode, FolderListing, Reply, ServerMessage};
+use skyelab_store::Store;
+
+struct Rig {
+    daemon: skyelab_daemon::Daemon,
+    home: std::path::PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+/// Home with `projects/web`, a SkyeLab data dir under `Library`, `.ssh`, an account dir `accounts/work` bound
+/// nowhere, and `projects/innocent -> ~/.ssh`.
+fn rig() -> Rig {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let home = std::fs::canonicalize(dir.path())
+        .expect("canon")
+        .join("home");
+    for d in [
+        "projects/web",
+        "Library/Application Support/skyelab-dev/tls",
+        ".ssh/keys",
+        "accounts/work/sub",
+        "AppData/Roaming",
+    ] {
+        std::fs::create_dir_all(home.join(d)).expect("mkdir");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(home.join(".ssh"), home.join("projects/innocent")).expect("link");
+    let config = AccountsConfig {
+        accounts: vec![Account {
+            id: "work".into(),
+            label: "Work".into(),
+            provider: Provider::Claude,
+            config_dir: home.join("accounts/work"),
+            gh_config_dir: None,
+            ssh_agent: false,
+        }],
+        ..AccountsConfig::default()
+    };
+    let accounts = dir.path().join("accounts.toml");
+    config.save(&accounts).expect("save");
+    let backend: Arc<dyn Backend> = Arc::new(
+        StoreBackend::shared(
+            Arc::new(Mutex::new(Store::open_in_memory().expect("store"))),
+            NotWired,
+            Some(accounts),
+        )
+        .with_home(Some(home.clone())),
+    );
+    let mut config = test_config();
+    config.scopes = vec![(
+        approvals()[0].clone(),
+        vec![DeviceScope::BrowseFolders, DeviceScope::AddProjects],
+    )];
+    let daemon = start(FakeTailnet::new(Peer::Own), backend, config);
+    Rig {
+        daemon,
+        home,
+        _dir: dir,
+    }
+}
+
+fn ask(rig: &Rig, call: Call) -> Option<ServerMessage> {
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    send(&mut ws, 2, call);
+    recv(&mut ws)
+}
+
+fn browse(path: &str) -> Call {
+    Call::BrowseFolder { path: path.into() }
+}
+
+fn add(path: &str) -> Call {
+    Call::AddProject {
+        path: path.into(),
+        account_id: Some("work".into()),
+    }
+}
+
+/// The refusal's code; its text must name no path.
+fn refused(rig: &Rig, call: Call) -> ErrorCode {
+    match ask(rig, call.clone()) {
+        Some(ServerMessage::Error { error, .. }) => {
+            let home = rig.home.display().to_string();
+            assert!(
+                !error.message.contains('/') && !error.message.contains(&home),
+                "PATH IN REFUSAL for {call:?}: {}",
+                error.message
+            );
+            error.code
+        }
+        other => panic!("REACHED for {call:?}: {other:?}"),
+    }
+}
+
+fn listing(rig: &Rig, path: &str) -> FolderListing {
+    match ask(rig, browse(path)) {
+        Some(ServerMessage::Response {
+            result: Reply::Folders(l),
+            ..
+        }) => l,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn skyelab_data_account_dirs_and_app_data_are_never_reached() {
+    let rig = rig();
+    for path in [
+        "~/Library/",
+        "~/Library/Application Support/skyelab-dev/",
+        "~/Library/Application Support/skyelab-dev/tls/",
+        "~/accounts/work/",
+        "~/accounts/work/sub/",
+        "~/AppData/",
+    ] {
+        assert_eq!(
+            refused(&rig, browse(path)),
+            ErrorCode::NotPermitted,
+            "browse {path}"
+        );
+    }
+    for path in [
+        "~/Library",
+        "~/Library/Application Support/skyelab-dev",
+        "~/accounts/work",
+        "~/accounts/work/sub",
+        "~/accounts", // holds an account dir
+        "~/AppData",
+    ] {
+        assert_eq!(
+            refused(&rig, add(path)),
+            ErrorCode::NotPermitted,
+            "add {path}"
+        );
+    }
+    let names: Vec<String> = listing(&rig, "~/")
+        .folders
+        .into_iter()
+        .map(|f| f.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n == "Library" || n == "AppData"),
+        "DENIED LISTED: {names:?}"
+    );
+}
+
+#[test]
+fn hidden_folders_are_never_listed_even_behind_a_link() {
+    let rig = rig();
+    let dots = listing(&rig, "~/.");
+    assert!(dots.folders.is_empty(), "HIDDEN LISTED: {:?}", dots.folders);
+    let names: Vec<String> = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .map(|f| f.name)
+        .collect();
+    assert_eq!(names, ["web"], "a link to ~/.ssh isn't listed");
+    assert_eq!(
+        refused(&rig, add("~/projects/innocent")),
+        ErrorCode::NotPermitted
+    );
+}
+
+#[test]
+fn hidden_or_denied_paths_answer_alike_whether_they_exist() {
+    let rig = rig();
+    for (exists, missing) in [
+        ("~/.ssh/", "~/.nonexistent/"),
+        ("~/.ssh/keys/", "~/.ssh/nope/"),
+        ("~/Library/Application Support/", "~/Library/Nope/"),
+    ] {
+        assert_eq!(
+            refused(&rig, browse(exists)),
+            refused(&rig, browse(missing)),
+            "ORACLE {exists} vs {missing}"
+        );
+        assert_eq!(
+            refused(&rig, add(exists.trim_end_matches('/'))),
+            refused(&rig, add(missing.trim_end_matches('/'))),
+            "ORACLE add {exists} vs {missing}"
+        );
+    }
+    // A plain missing folder inside a root still says so.
+    assert_eq!(refused(&rig, browse("~/nope/")), ErrorCode::NotFound);
+}
+
+#[test]
+fn home_and_denied_folders_are_not_offered_to_add() {
+    let rig = rig();
+    assert_eq!(listing(&rig, "~/").typed, None, "home isn't offered");
+    assert_eq!(listing(&rig, "~").typed, None);
+    assert!(
+        listing(&rig, "~/projects/web").typed.is_some(),
+        "a plain folder is"
+    );
+    let _ = Path::new("");
+}

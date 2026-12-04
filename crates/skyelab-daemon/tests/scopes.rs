@@ -118,7 +118,7 @@ fn with_operate_off_only_hello_answers() {
 }
 
 #[test]
-fn browse_lists_folders_only_and_hides_dot_folders_unless_typed() {
+fn browse_lists_folders_only_and_never_hidden_ones() {
     let rig = rig(Some(vec![DeviceScope::BrowseFolders]));
     let code = rig.home.path().join("code");
     std::fs::create_dir_all(code.join("app/.git")).unwrap();
@@ -151,14 +151,9 @@ fn browse_lists_folders_only_and_hides_dot_folders_unless_typed() {
         l.typed.as_deref(),
         Some(real.display().to_string().as_str())
     );
+    // Another device never sees a hidden folder, even typed (unlike the local page).
     let l = listing("~/code/.");
-    assert_eq!(
-        l.folders
-            .iter()
-            .map(|f| f.name.as_str())
-            .collect::<Vec<_>>(),
-        [".secret"]
-    );
+    assert!(l.folders.is_empty(), "{:?}", l.folders);
     // Not a path, a missing folder, an oversized one.
     assert_eq!(
         error_code(ask(
