@@ -86,6 +86,22 @@ pub fn start(tailnet: Arc<FakeTailnet>, backend: Arc<dyn Backend>, config: Confi
     Daemon::start(config, tailnet, backend).expect("test setup")
 }
 
+/// A backend that shares folders under `home`: it needs at least one account (1.11), here `work`, whose config dir
+/// is the hidden `home/.claude-work`, written to `home/.accounts.toml`.
+pub fn sharing_backend<A: skyelab_daemon::Agents>(
+    agents: A,
+    home: &std::path::Path,
+) -> StoreBackend<A> {
+    let accounts = home.join(".accounts.toml");
+    let dir = home.join(".claude-work").display().to_string();
+    let text = format!("[[account]]\nid = \"work\"\nlabel = \"Work\"\nconfig_dir = {dir:?}\n");
+    std::fs::write(&accounts, text).expect("accounts.toml");
+    let store = Arc::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    StoreBackend::shared(store, agents, Some(accounts)).with_home(Some(home.to_owned()))
+}
+
 pub fn store_backend(store: Store) -> Arc<dyn Backend> {
     Arc::new(StoreBackend::new(store, NotWired))
 }

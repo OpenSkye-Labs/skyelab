@@ -86,7 +86,12 @@ fn host(
             port: 0,
             ..Config::default()
         },
-        backend: Arc::new(skyelab_daemon::StoreBackend::shared(store, agents, None)),
+        // Missing in most tests (no labels); the scopes test writes one account there, so folders can be shared.
+        backend: Arc::new(skyelab_daemon::StoreBackend::shared(
+            store,
+            agents,
+            Some(dir.join("accounts.toml")),
+        )),
         slot,
     };
     (host, calls)

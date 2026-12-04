@@ -192,7 +192,8 @@ impl Reach {
     fn resolve(&self, path: &Path) -> Result<PathBuf, RpcError> {
         let (dir, found) = match real_dir(path) {
             Some(dir) => (dir, true),
-            None => (follow(path), false),
+            // In the roots' form: the existing part canonicalized (`\\?\C:\` on Windows, real case on macOS).
+            None => (real_or_as_is(follow(path)), false),
         };
         let root = self.root_of(&dir).ok_or_else(outside)?;
         if self.private(root, &dir) {
@@ -407,8 +408,75 @@ pub(crate) fn local_account(
 #[cfg(test)]
 mod tests {
     use super::local_account;
+    use super::{Reach, follow, real_or_as_is};
     use skyelab_core::published_id::published_id;
     use skyelab_core::{Account, AccountsConfig, Provider};
+    use skyelab_protocol::ErrorCode;
+    use std::path::Path;
+
+    fn reach(home: &Path) -> Reach {
+        Reach::new(
+            Some(home.to_owned()),
+            std::iter::empty(),
+            &AccountsConfig::default(),
+        )
+    }
+
+    fn code(r: Result<std::path::PathBuf, skyelab_protocol::RpcError>) -> Option<ErrorCode> {
+        r.err().map(|e| e.code)
+    }
+
+    /// A missing folder is compared in the same form as the roots: on Windows `canonicalize` gives `\\?\C:\...`, on
+    /// macOS the real case of each name. A path rebuilt only from what was typed matched neither, and a missing
+    /// folder inside home answered NotPermitted (outside) instead of NotFound.
+    #[test]
+    fn a_missing_folder_is_compared_in_the_roots_form() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let home = dir.path().join("home");
+        std::fs::create_dir_all(home.join("projects")).expect("mkdir");
+        let reach = reach(&home);
+        let canonical = std::fs::canonicalize(&home).expect("canon");
+        assert!(real_or_as_is(follow(&home.join("nope"))).starts_with(&canonical));
+        assert_eq!(
+            code(reach.resolve(&home.join("nope"))),
+            Some(ErrorCode::NotFound)
+        );
+        assert_eq!(code(reach.resolve(&home.join("projects"))), None);
+        // The same home spelled in other case. Only where every folder on its path ignores case, so the spelling
+        // resolves back to home: then a missing folder in it is found as missing, not outside.
+        let shouted = std::path::PathBuf::from(canonical.display().to_string().to_uppercase());
+        if std::fs::canonicalize(&shouted).ok().as_ref() == Some(&canonical) {
+            assert_eq!(
+                code(reach.resolve(&shouted.join("NOPE"))),
+                Some(ErrorCode::NotFound),
+                "CASE"
+            );
+        }
+    }
+
+    /// A home that itself sits under an `AppData` folder (Windows temp dirs do) stays reachable: the deny list's
+    /// app-data trees are the ones in that home, not above it.
+    #[test]
+    fn a_home_under_an_appdata_folder_is_still_reachable() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let home = dir.path().join("AppData/Local/Temp/x/home");
+        std::fs::create_dir_all(home.join("projects")).expect("mkdir");
+        std::fs::create_dir_all(home.join("AppData")).expect("mkdir");
+        let reach = reach(&home);
+        assert_eq!(code(reach.resolve(&home.join("projects"))), None);
+        assert_eq!(
+            code(reach.resolve(&home.join("nope"))),
+            Some(ErrorCode::NotFound)
+        );
+        assert_eq!(
+            code(reach.resolve(&home.join("AppData"))),
+            Some(ErrorCode::NotPermitted)
+        );
+        assert_eq!(
+            code(reach.resolve(&home.join("AppData/missing"))),
+            Some(ErrorCode::NotPermitted)
+        );
+    }
 
     fn account(id: &str) -> Account {
         Account {

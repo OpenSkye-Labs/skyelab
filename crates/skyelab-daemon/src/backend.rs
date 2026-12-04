@@ -156,7 +156,7 @@ impl<A: Agents> StoreBackend<A> {
 
     /// What another device may browse and add (1.11): see `folders::Reach`.
     fn reach(&self) -> Result<crate::folders::Reach, RpcError> {
-        // Fails closed: without accounts.toml its account dirs can't be denied, so no folder is shared.
+        // Fails closed: without its accounts their dirs can't be denied, so no folder is shared.
         let accounts = match &self.accounts {
             Some(path) => AccountsConfig::load(path).map_err(|e| {
                 eprintln!("skyelab-daemon: sharing no folders: {e:#}");
@@ -166,6 +166,12 @@ impl<A: Agents> StoreBackend<A> {
             })?,
             None => AccountsConfig::default(),
         };
+        // No accounts.toml, or no account in it: nothing could be bound here, and nothing would be denied.
+        if accounts.accounts.is_empty() {
+            return Err(internal(
+                "this machine has no accounts set up, so it shares no folders",
+            ));
+        }
         let projects = self.with_store(|s| s.list_projects())?;
         let projects = projects.into_iter().map(|p| p.path);
         Ok(crate::folders::Reach::new(
