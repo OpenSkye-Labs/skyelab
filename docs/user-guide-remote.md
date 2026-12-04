@@ -210,7 +210,8 @@ that catches a reused name or a replaced machine, but not a machine that lies ab
 While a machine is connected, **Usage** lists its accounts under your own as **On <machine>**: each one's limit bars,
 **Limited** and **Not signed in**, as that machine last read them, and what each one's turns there cost in the range
 you picked (Today, 7 or 30 days; or their tokens). The total and the daily chart above add every connected machine's
-spend too (a muted part on each day's bar) and say how many other machines they count; pick one account to see only
+spend (muted on each day's bar) and how many machines spent in range; their tokens show as **Other
+machines**. Pick one account to see only
 its own. **Settings → Accounts**
 shows the same machines read-only, with the agent CLIs installed there; change them in SkyeLab on that machine. The
 other machine must run a SkyeLab that speaks protocol 1.9 or newer; an older one is simply not listed.
