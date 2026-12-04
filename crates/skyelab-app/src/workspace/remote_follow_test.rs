@@ -221,3 +221,43 @@ fn a_relaunch_reopens_the_remote_thread_once_its_machine_is_back(cx: &mut TestAp
     let saved = ws.read_with(cx, |ws, cx| ws.page.key(cx));
     assert_eq!(saved, key);
 }
+
+/// A Commit & push started on thread A finishes against A, even once the tab follows thread B in the same folder:
+/// the push names A, and B's ticks stay.
+#[gpui::test]
+fn a_publish_in_flight_finishes_against_the_thread_that_started_it(cx: &mut TestAppContext) {
+    use super::super::thread::GitAction;
+    let (remote, _folder, ws, _local, view, cx) = opened(cx);
+    view.update(cx, |_, cx| cx.emit(ThreadViewEvent::OpenChanges));
+    let tab: Entity<ChangesView> = {
+        wait_until(cx, "the Changes tab", |cx| {
+            ws.read_with(cx, |ws, _| ws.changes_views.iter().any(|c| c.upgrade().is_some()))
+        });
+        ws.read_with(cx, |ws, _| ws.changes_views[0].upgrade().expect("tab"))
+    };
+    wait_until(cx, "that machine's diff", |cx| {
+        tab.read_with(cx, |c, _| c.changes.as_ref().is_some_and(|c| c.files.len() == 1))
+    });
+    if !tab.read_with(cx, |c, _| c.selected.contains(std::path::Path::new("a.txt"))) {
+        tab.update(cx, |c, cx| c.toggle_tick("a.txt".into(), cx));
+    }
+    let message = tab.read_with(cx, |c, _| c.commit_message.clone());
+    message.update_in(cx, |s, window, cx| s.set_value("edit a", window, cx));
+    // Started on A; before its answer lands, the tab follows B and B's file is ticked.
+    tab.update_in(cx, |c, window, cx| {
+        c.run_git(GitAction::CommitPush, window, cx);
+        c.retarget_remote(remote.thread_id + 1000);
+        c.selected.insert("b.txt".into());
+    });
+    wait_until(cx, "the push's note", |cx| {
+        tab.read_with(cx, |c, _| {
+            c.publish_note.as_deref() == Some("ran \"push\"") || c.publish_error.is_some()
+        })
+    });
+    let calls: Vec<_> = remote.agents.git.lock().expect("git").clone();
+    assert!(calls.iter().any(|(_, op)| *op == skyelab_protocol::GitOp::Push), "{calls:?}");
+    assert!(calls.iter().all(|(t, _)| *t == Some(remote.thread_id)), "every call named A: {calls:?}");
+    tab.read_with(cx, |c, _| {
+        assert!(c.selected.contains(std::path::Path::new("b.txt")), "B's ticks stay");
+    });
+}
