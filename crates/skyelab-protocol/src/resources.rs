@@ -76,6 +76,9 @@ pub struct AccountInfo {
 
 /// How many days of spend an account publishes: the Usage page's longest range.
 pub const SPEND_DAYS: u16 = 30;
+/// The most one day's cost (in millionths of a dollar) or tokens can be, as a client keeps it: about a billion dollars
+/// or a quadrillion tokens, far past any real day, and small enough that thirty of them add up without overflowing.
+pub const MAX_DAY_VALUE: u64 = 1 << 50;
 
 /// One day of an account's turns, as their agents reported them there.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,9 +132,15 @@ impl MachineResources {
                     used_percent: u.used_percent.min(1000),
                     ..u
                 }),
+                // Each value cut so the thirty days' sum can't overflow where it is added up.
                 spend: (a.spend.into_iter())
                     .filter(|d| d.days_ago < SPEND_DAYS)
                     .take(usize::from(SPEND_DAYS))
+                    .map(|d| DaySpend {
+                        cost_micros: d.cost_micros.min(MAX_DAY_VALUE),
+                        tokens: d.tokens.min(MAX_DAY_VALUE),
+                        ..d
+                    })
                     .collect(),
                 ..a
             }),

@@ -29,6 +29,21 @@ fn relative(p: &str) -> Option<PathBuf> {
         .then_some(path)
 }
 
+/// What a client hears of a failed switch or create: never git's own text, which names files there.
+fn switch_refusal(e: &skyelab_git::Error, branch: &str) -> String {
+    use skyelab_git::Error as E;
+    match e {
+        E::BranchExists(_) => format!("a branch named {branch} already exists there"),
+        E::InvalidBranch(_) => "that isn't a branch name git takes".into(),
+        // Our own checks' words name only the branch: no branch by that name, or it's checked out elsewhere.
+        E::Invalid(why) => why.clone(),
+        _ => {
+            "git couldn't switch there (a file there would be overwritten, or the checkout failed)"
+                .into()
+        }
+    }
+}
+
 fn branch(dir: &Path) -> BranchInfo {
     BranchInfo {
         repo: skyelab_git::repo_root(dir).is_ok(),
@@ -37,11 +52,6 @@ fn branch(dir: &Path) -> BranchInfo {
         // Counted by the daemon, by the diff's own folder rule.
         changed: None,
     }
-}
-
-enum Kind {
-    Create,
-    Other,
 }
 
 impl Workspace {
@@ -63,15 +73,30 @@ impl Workspace {
                 "a worktree thread's branch is its own: it doesn't switch",
             ));
         }
-        let view = self.open_view(t.id, cx);
-        let busy = view.is_some_and(|v| {
-            let v = v.read(cx);
-            v.working() || v.holds_background_work()
-        });
-        let row_busy = matches!(
-            crate::ui::Status::parse(&t.status),
-            crate::ui::Status::Starting | crate::ui::Status::Running
-        );
+        // Any thread in this folder (not only this one): a switch rewrites the checkout under every agent there.
+        let running = |status: &str| {
+            use crate::ui::Status;
+            matches!(Status::parse(status), Status::Starting | Status::Running)
+        };
+        let same =
+            |cwd: &Path| std::fs::canonicalize(cwd).ok() == std::fs::canonicalize(&t.cwd).ok();
+        let rows =
+            crate::workspace::lock(&self.backend.store).and_then(|s| s.list_threads(t.project_id));
+        let Ok(rows) = rows else {
+            return Err(refused(
+                ErrorCode::Internal,
+                "couldn't read this machine's threads",
+            ));
+        };
+        let row_busy =
+            rows.iter().any(|r| same(&r.cwd) && running(&r.status)) || running(&t.status);
+        let busy = (rows.iter().chain([t]))
+            .filter(|r| same(&r.cwd))
+            .filter_map(|r| self.open_view(r.id, cx))
+            .any(|v| {
+                let v = v.read(cx);
+                v.working() || v.holds_background_work()
+            });
         if busy || row_busy {
             return Err(refused(
                 ErrorCode::BadRequest,
@@ -92,7 +117,8 @@ impl Workspace {
                     ErrorCode::BadRequest,
                     "this folder has uncommitted changes there: commit or stash them before switching",
                 )),
-                Err(e) => Err(failed(e.into())),
+                // Fixed words: git's own lists the files it would overwrite, hidden ones included.
+                Err(e) => Err(refused(ErrorCode::BadRequest, &switch_refusal(&e, &branch))),
             }
         }))
     }
@@ -143,10 +169,7 @@ impl Workspace {
             .map(|c| GitReply::Changes(wire::to_wire(&c, only.as_deref())))
             .map_err(failed)
         };
-        let op_kind = match op {
-            GitOp::CreateBranch { .. } => Kind::Create,
-            _ => Kind::Other,
-        };
+        let create = matches!(op, GitOp::CreateBranch { .. });
         let task = match op {
             GitOp::Changes { ignore_whitespace } => {
                 cx.background_spawn(async move { changes(ignore_whitespace, None) })
@@ -168,7 +191,6 @@ impl Workspace {
                 cx.background_spawn(async move { Ok(GitReply::Branch(branch(&branch_dir))) })
             }
             GitOp::Switch { branch } | GitOp::CreateBranch { branch } => {
-                let create = matches!(op_kind, Kind::Create);
                 match self.remote_switch(row.as_ref(), branch, create, cx) {
                     Ok(task) => task,
                     Err(e) => {

@@ -35,6 +35,11 @@ impl FileTreePanel {
         };
         let client = env.read(cx).client();
         if !client.speaks_git_more() {
+            // A reconnect to an older build: the last connection's marks go too.
+            if self.marks != Marks::default() {
+                self.marks = Marks::default();
+                cx.notify();
+            }
             return;
         }
         let (pending, generation) = (client.git(*at, GitOp::Status), self.generation);

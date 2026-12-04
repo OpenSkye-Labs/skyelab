@@ -111,3 +111,35 @@ fn an_accounts_spend_is_kept_to_its_thirty_days() {
         serde_json::from_value(json!({"id": "a", "label": "A", "provider": "claude"})).unwrap();
     assert!(old.spend.is_empty());
 }
+
+#[test]
+fn a_sent_spend_cannot_overflow_its_thirty_day_sum() {
+    use skyelab_protocol::{AccountInfo, DaySpend, MachineResources};
+    let day = |days_ago| DaySpend {
+        days_ago,
+        cost_micros: u64::MAX,
+        tokens: u64::MAX,
+        turns: u32::MAX,
+    };
+    let kept = MachineResources {
+        accounts: vec![AccountInfo {
+            spend: (0..30).map(day).collect(),
+            ..AccountInfo::default()
+        }],
+        ..MachineResources::default()
+    }
+    .bounded();
+    let spend = &kept.accounts[0].spend;
+    let sum = |f: fn(&DaySpend) -> u64| spend.iter().try_fold(0u64, |s, d| s.checked_add(f(d)));
+    assert!(sum(|d| d.tokens).is_some() && sum(|d| d.cost_micros).is_some());
+    // Twice the tokens (the Usage page adds them as input) still fit.
+    assert!(sum(|d| d.tokens).and_then(|t| t.checked_mul(2)).is_some());
+}
+
+#[test]
+fn a_path_with_invisible_characters_is_not_plain() {
+    use skyelab_protocol::plain_path;
+    assert!(!plain_path("src/ma\u{202e}in.rs"));
+    assert!(!plain_path("a\u{200b}b"));
+    assert!(plain_path("src/main.rs"));
+}

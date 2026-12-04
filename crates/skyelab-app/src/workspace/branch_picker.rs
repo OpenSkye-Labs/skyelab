@@ -271,27 +271,34 @@ impl BranchPicker {
     ) {
         self._switch = Some(cx.spawn(async move |this, cx| {
             let done = task.await;
-            let _ = this.update(cx, |this, cx| {
+            let switched = this.update(cx, |this, cx| {
                 this.busy = false;
-                match done {
+                let owner = match done {
                     Ok(Outcome::Done) => {
                         this.set_open(false, cx);
                         this.reload(cx);
-                        if let Some(owner) = this.owner.upgrade() {
-                            owner.update(cx, |t, cx| {
-                                // The details card's branch row reads the footer.
-                                t.refresh_footer(cx);
-                                cx.emit(ThreadViewEvent::FilesChanged)
-                            });
-                        }
+                        this.owner.upgrade()
                     }
                     Ok(Outcome::HeldBack(status, tree)) => {
-                        (this.dirty, this.shown_tree) = (Some((name, status)), tree)
+                        (this.dirty, this.shown_tree) = (Some((name, status)), tree);
+                        None
                     }
-                    Err(e) => this.error = Some(format!("{e:#}").into()),
-                }
+                    Err(e) => {
+                        this.error = Some(format!("{e:#}").into());
+                        None
+                    }
+                };
                 cx.notify();
+                owner
             });
+            // After the picker's update: the owner's footer read can update the picker back (a remote one does).
+            if let Ok(Some(owner)) = switched {
+                let _ = owner.update(cx, |t, cx| {
+                    // The details card's branch row reads the footer.
+                    t.refresh_footer(cx);
+                    cx.emit(ThreadViewEvent::FilesChanged)
+                });
+            }
         }));
     }
 }

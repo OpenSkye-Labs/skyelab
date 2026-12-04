@@ -63,3 +63,45 @@ fn a_switch_runs_like_the_pickers_and_never_under_live_work_or_over_changes(
     assert!(err.message.contains("stop it"), "{err:?}");
     assert_eq!(branch(), "feature/x");
 }
+
+#[gpui::test]
+fn another_threads_live_work_in_the_folder_or_a_failed_switch_says_nothing_of_its_files(
+    cx: &mut TestAppContext,
+) {
+    setup(cx);
+    let f = fixture(true);
+    let dir = f.project_dir.clone();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    std::fs::write(dir.join(".git/info/exclude"), ".fake*\n").expect("exclude");
+    git(&dir, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    // `withenv` tracks a hidden `.env`; on `main` an ignored one of this machine's own sits there.
+    git(&dir, &["switch", "-q", "-c", "withenv"]);
+    std::fs::write(dir.join(".env"), "TRACKED=1\n").expect("env");
+    git(&dir, &["add", ".env"]);
+    git(&dir, &["commit", "-q", "-m", "env"]);
+    git(&dir, &["switch", "-q", "main"]);
+    let (row, ws, cx) = stopped_thread(&f, cx);
+    std::fs::write(dir.join(".git/info/exclude"), ".fake*\n.env\n").expect("exclude");
+    std::fs::write(dir.join(".env"), "SECRET=1\n").expect("env");
+
+    let err = ask(&ws, &row, GitOp::Switch { branch: "withenv".into() }, cx).unwrap_err();
+    assert!(!err.message.contains(".env"), "git's file list reached the client: {err:?}");
+    assert_eq!(git(&dir, &["branch", "--show-current"]), "main");
+    std::fs::remove_file(dir.join(".env")).expect("rm");
+
+    // Another thread in the same folder is mid-turn there: this one's switch would move its checkout.
+    {
+        let s = f.store.lock().expect("store");
+        let other = skyelab_store::NewThread {
+            project_id: row.project_id,
+            title: "busy",
+            cwd: &row.cwd,
+            account_id: &row.account_id,
+            status: "running",
+        };
+        s.create_thread(&other).expect("thread");
+    }
+    let err = ask(&ws, &row, GitOp::Switch { branch: "withenv".into() }, cx).unwrap_err();
+    assert!(err.message.contains("stop it"), "{err:?}");
+    assert_eq!(git(&dir, &["branch", "--show-current"]), "main");
+}

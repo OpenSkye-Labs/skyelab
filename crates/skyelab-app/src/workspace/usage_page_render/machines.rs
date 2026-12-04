@@ -67,8 +67,8 @@ impl UsagePage {
             .filter(|d| i64::from(d.days_ago) < self.range.days())
             .fold(Spend::default(), |mut s, d| {
                 s.cost_usd += d.cost_micros as f64 / 1e6;
-                s.input += d.tokens;
-                s.turns += u64::from(d.turns);
+                s.input = s.input.saturating_add(d.tokens);
+                s.turns = s.turns.saturating_add(u64::from(d.turns));
                 s
             });
         let spent = (!a.spend.is_empty()).then(|| super::value(self.metric, &spend));

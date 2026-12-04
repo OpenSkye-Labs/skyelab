@@ -191,7 +191,13 @@ impl ThreadView {
         let moved = self.composer.footer.branch != footer.branch;
         let target = self.remote_picker_target(cx);
         self.branch_picker.update(cx, |p, cx| {
-            let reload = footer.branch.is_some() && (moved || p.branches.local.is_empty());
+            let same = |a: &Option<_>, b: &Option<_>| match (a, b) {
+                (Some((c, x)), Some((d, y))) => std::rc::Rc::ptr_eq(c, d) && x == y,
+                (None, None) => true,
+                _ => false,
+            };
+            // Read again when the checkout moved or the target did (a sent thread, a new connection), not per poll.
+            let reload = footer.branch.is_some() && (moved || !same(&p.remote, &target));
             p.remote = target;
             if reload {
                 p.reload(cx);

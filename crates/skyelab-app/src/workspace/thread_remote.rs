@@ -23,9 +23,9 @@ mod git;
 #[cfg(test)]
 pub(in crate::workspace) use git::REMOTE_FOOTER_POLL;
 
-/// The composer's hint on another machine's thread: its `@` menu lists that machine's files (1.14); the `$` `/` `#`
-/// menus would list this machine's skills, commands and threads, so they are off there and the hint doesn't name them.
-pub(in crate::workspace) const REMOTE_PLACEHOLDER: &str = "Ask anything. @ files";
+/// The composer's hint on another machine's thread: its `$` `/` `#` menus would list this machine's skills, commands
+/// and threads, so they are off there, and its `@` menu needs a 1.14 machine; the hint names none of them.
+pub(in crate::workspace) const REMOTE_PLACEHOLDER: &str = "Ask anything";
 
 /// The other machine a remote thread view acts on, and what it knows of the thread there.
 pub(in crate::workspace) struct RemoteLink {

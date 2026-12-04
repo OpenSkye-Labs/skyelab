@@ -76,11 +76,8 @@ fn the_branch_picker_on_a_remote_thread_lists_and_switches_there(cx: &mut TestAp
     };
     git(&["commit", "-q", "--allow-empty", "-m", "init"]);
     git(&["branch", "dev"]);
-    cx.executor().advance_clock(crate::workspace::thread::remote_link::REMOTE_FOOTER_POLL);
     let picker = view.read_with(cx, |v, _| v.branch_picker.clone());
-    wait_until(cx, "that machine's branches", |cx| {
-        picker.read_with(cx, |p, _| p.branches.local.contains(&"dev".to_owned()))
-    });
+    wait_until(cx, "the picker's target there", |cx| picker.read_with(cx, |p, _| p.remote.is_some()));
     // The footer's branch chip is the picker there (the details card stays this machine's), as T3's branch toolbar.
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
@@ -93,6 +90,10 @@ fn the_branch_picker_on_a_remote_thread_lists_and_switches_there(cx: &mut TestAp
     cx.simulate_click(chip.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     assert!(picker.read_with(cx, |p, _| p.open), "the chip opened the picker");
+    // Opening reads that machine's list again, so the branch made there since shows.
+    wait_until(cx, "that machine's branches", |cx| {
+        picker.read_with(cx, |p, _| p.branches.local.contains(&"dev".to_owned()))
+    });
     picker.update(cx, |p, cx| p.pick("dev".into(), cx));
     wait_until(cx, "the switch sent there", |_| {
         ops(&_remote_side).contains(&GitOp::Switch { branch: "dev".into() })
@@ -188,4 +189,19 @@ fn opening_a_long_remote_thread_reads_its_footer_once_not_per_old_turn(cx: &mut 
     cx.run_until_parked();
     let reads = ops(&remote).iter().filter(|o| **o == GitOp::Branch).count() - before;
     assert!(reads <= 2, "{reads} footer reads on open");
+}
+
+/// A remote view's picker has no folder here: before it knows its target there (the footer's first read is on its
+/// way) a pick refuses, and never runs git on an empty folder, which git reads as this app's own working directory.
+#[gpui::test]
+fn a_remote_pick_without_its_target_never_runs_git_here(cx: &mut TestAppContext) {
+    let (_remote, _folder, _ws, _local, view, cx) = opened(cx);
+    let picker = view.read_with(cx, |v, _| v.branch_picker.clone());
+    picker.update(cx, |p, cx| {
+        p.remote = None;
+        p.pick("no-such-branch-r8".into(), cx);
+    });
+    wait_until(cx, "the refusal", |cx| picker.read_with(cx, |p, _| p.error.is_some()));
+    let error = picker.read_with(cx, |p, _| p.error.clone()).expect("error");
+    assert!(error.contains("aren't read yet"), "{error}");
 }

@@ -3,7 +3,8 @@
 //! account, a token or a config dir.
 
 use skyelab_protocol::{
-    Call, GIT_MORE_SINCE_MINOR, GIT_SINCE_MINOR, GitAt, GitOp, GitReply, Reply, bounded_paths,
+    Call, GIT_MORE_SINCE_MINOR, GIT_SINCE_MINOR, GitAt, GitOp, GitReply, MAX_LISTED_FILES, Reply,
+    bounded_paths, plain_path,
 };
 
 use crate::{Client, Pending, too_old};
@@ -31,11 +32,12 @@ impl Client {
                 GitReply::Branch(b) => Some(GitReply::Branch(b.bounded())),
                 GitReply::Files(f) => Some(GitReply::Files(bounded_paths(f))),
                 GitReply::Status(mut f) => {
-                    let keep: std::collections::HashSet<_> =
-                        bounded_paths(f.iter().map(|c| c.path.clone()).collect())
-                            .into_iter()
-                            .collect();
-                    f.retain(|c| keep.contains(&c.path));
+                    // Both names of a rename are kept only when plain; the list is cut as `files` is.
+                    f.retain(|c| plain_path(&c.path));
+                    for c in &mut f {
+                        c.old_path = c.old_path.take().filter(|o| plain_path(o));
+                    }
+                    f.truncate(MAX_LISTED_FILES);
                     Some(GitReply::Status(f))
                 }
                 GitReply::Branches(b) => Some(GitReply::Branches(b.bounded())),

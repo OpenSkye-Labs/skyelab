@@ -63,7 +63,11 @@ impl<A: Agents> StoreBackend<A> {
                 let prefix = dir.strip_prefix(&root).unwrap_or(Path::new(""));
                 let under = |p: &str| {
                     let rel = Path::new(p).strip_prefix(prefix).ok()?.to_str()?;
-                    Some(rel.replace('\\', "/"))
+                    // `/`-separated on the wire; only Windows names a folder with `\\`.
+                    Some(match cfg!(windows) {
+                        true => rel.replace('\\', "/"),
+                        false => rel.to_owned(),
+                    })
                 };
                 let mut files = status_files(&s, keep);
                 files.retain_mut(|f| match under(&f.path) {

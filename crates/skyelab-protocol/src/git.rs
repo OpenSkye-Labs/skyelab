@@ -471,9 +471,11 @@ pub fn bounded_paths(paths: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// A relative path with no empty, `.` or `..` part, no NUL and no control character, within [`MAX_GIT_PATH`].
+/// A relative path with no empty, `.` or `..` part, no control, invisible or bidi character, within [`MAX_GIT_PATH`].
 pub fn plain_path(p: &str) -> bool {
+    // No invisible or bidi characters either: a name must look like what it is in the `@` menu and the marks.
     !p.is_empty()
+        && clean_to(p, MAX_GIT_PATH) == p
         && p.len() <= MAX_GIT_PATH
         && !p.chars().any(char::is_control)
         && !p.starts_with('/')

@@ -23,14 +23,9 @@ impl crate::workspace::thread::ThreadView {
 }
 
 impl BranchPicker {
-    /// Its owner's remote target, kept here so the picker never reads its owner mid-update.
-    fn remote_target(&self, _: &gpui::App) -> Option<Target> {
-        self.remote.clone()
-    }
-
     /// A remote thread's list; an older machine, a draft or a refusal lists none (the card then shows no branch row).
     pub(super) fn reload_remote(&mut self, cx: &mut Context<Self>) {
-        let Some((client, at)) = self.remote_target(cx) else {
+        let Some((client, at)) = self.remote.clone() else {
             return;
         };
         let pending = client.git(at, GitOp::Branches);
@@ -50,14 +45,23 @@ impl BranchPicker {
         }));
     }
 
-    /// The switch or create for a remote thread, run there; `None` on a local one.
+    /// The switch or create for a remote thread, run there; `None` on a local one. A remote view's picker has no
+    /// folder here: without its target yet (the footer's first read is on its way) it refuses, never running git on
+    /// an empty folder, which git reads as this app's own working directory.
     pub(super) fn remote_task(
         &self,
         name: &str,
         create: bool,
         cx: &gpui::App,
     ) -> Option<Task<skyelab_git::Result<Outcome>>> {
-        let (client, at) = self.remote_target(cx)?;
+        let Some((client, at)) = self.remote.clone() else {
+            let why = "That machine's branches aren't read yet: try again in a moment.";
+            return self
+                .dir
+                .as_os_str()
+                .is_empty()
+                .then(|| Task::ready(Err(Error::Invalid(why.into()))));
+        };
         let branch = name.to_owned();
         let op = match create {
             true => GitOp::CreateBranch { branch },
@@ -66,7 +70,10 @@ impl BranchPicker {
         let pending = client.git(at, op);
         Some(cx.background_spawn(async move {
             match pending.recv_async().await {
-                Ok(_) => Ok(Outcome::Done),
+                Ok(GitReply::Done { .. }) => Ok(Outcome::Done),
+                Ok(_) => Err(Error::Invalid(
+                    "That machine answered something else.".into(),
+                )),
                 // That machine's own words: the agent works there, or uncommitted changes hold the switch back.
                 Err(skyelab_client::Error::Rpc(e)) => Err(Error::Invalid(e.message)),
                 Err(e) => Err(Error::Invalid(e.to_string())),
