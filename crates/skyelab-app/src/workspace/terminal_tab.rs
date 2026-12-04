@@ -104,6 +104,7 @@ impl TerminalPanel {
 
     fn tab(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let account = self.panes.get(self.active).and_then(|p| p.account.as_ref());
+        let remote = self.panes.get(self.active).and_then(|p| p.remote.clone());
         let theme = cx.theme();
         let label = match &self.renaming {
             Some((input, _)) => div()
@@ -141,11 +142,31 @@ impl TerminalPanel {
         h_flex()
             .gap_2()
             .child(label)
-            .child(
-                account
+            .child(match remote {
+                // Its account is that machine's: the tab names the machine, its dot the connection.
+                Some(r) => {
+                    let dot = r
+                        .env
+                        .upgrade()
+                        .map_or(theme.danger, |e| e.read(cx).state.color(theme));
+                    h_flex()
+                        .id("terminal-machine")
+                        .flex_shrink_0()
+                        .gap_1p5()
+                        .px_2()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(theme.border)
+                        .text_xs()
+                        .child(div().size(px(6.)).rounded_full().bg(dot))
+                        .child(r.machine)
+                        .into_any_element()
+                }
+                None => account
                     .map_or_else(ui::AccountBadge::unbound, ui::AccountBadge::of)
-                    .chip(),
-            )
+                    .chip()
+                    .into_any_element(),
+            })
             .child(
                 div()
                     .id("close-terminal-tab")

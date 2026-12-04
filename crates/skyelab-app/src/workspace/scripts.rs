@@ -10,7 +10,7 @@ use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, Checkbox, TextField};
 use crate::ui::{TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 use gpui::{
     Action, App, AppContext as _, Context, Entity, FontWeight, SharedString, Task, WeakEntity,
     Window, div, prelude::*,
@@ -120,6 +120,14 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if self.shows_remote_thread() {
+            // A script of the project there, in a terminal there.
+            let script = self
+                .remote_scripts(cx)
+                .into_iter()
+                .find(|(id, _)| *id == a.id);
+            if let Some(script) = script {
+                self.new_remote_terminal(Some(script), window, cx);
+            }
             return;
         }
         let Some(script) = self.scripts.iter().find(|s| s.id == a.id).cloned() else {

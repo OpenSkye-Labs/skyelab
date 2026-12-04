@@ -24,7 +24,18 @@ pub(super) const QUEUED_OUTPUT: usize = 64;
 /// The largest grid a client may ask for, so a resize can't make a shell's programs allocate without bound.
 const MAX_CELLS: u16 = 1000;
 
-/// `Ok(step)` for a terminal call (its scope was checked), `Err(call)` for any other.
+/// The calls [`on_call`] serves.
+pub(super) fn is_terminal(call: &Call) -> bool {
+    matches!(
+        call,
+        Call::TerminalOpen { .. }
+            | Call::TerminalWrite { .. }
+            | Call::TerminalResize { .. }
+            | Call::TerminalClose { .. }
+    )
+}
+
+/// A terminal call ([`is_terminal`]), its scope already checked.
 pub(super) fn on_call(
     id: skyelab_protocol::RequestId,
     call: Call,
@@ -33,7 +44,7 @@ pub(super) fn on_call(
     in_flight: &Arc<Semaphore>,
     outbox: &Outbox,
     running: &mut JoinSet<()>,
-) -> Result<Step, Call> {
+) -> Step {
     let done = |result: Result<(), RpcError>| {
         Step::Send(match result {
             Ok(()) => ServerMessage::Response {
@@ -47,7 +58,7 @@ pub(super) fn on_call(
         })
     };
     let peers = &shared.peers;
-    Ok(match call {
+    match call {
         Call::TerminalWrite { terminal_id, data } => done(
             terminal_input(&data)
                 .map_err(|why| RpcError::new(ErrorCode::BadRequest, why))
@@ -89,14 +100,14 @@ pub(super) fn on_call(
             rows,
         } => {
             if let Err(e) = reserve(peers, who.peer_id, terminal_id) {
-                return Ok(done(Err(e)));
+                return done(Err(e));
             }
             let Ok(permit) = in_flight.clone().try_acquire_owned() else {
                 unreserve(peers, who.peer_id, terminal_id);
-                return Ok(done(Err(RpcError::new(
+                return done(Err(RpcError::new(
                     ErrorCode::TooManyRequests,
                     "too many requests in flight",
-                ))));
+                )));
             };
             let (backend, peers, peer) = (shared.backend.clone(), peers.clone(), who.peer_id);
             let (replies, output, gate) = (
@@ -162,8 +173,11 @@ pub(super) fn on_call(
             });
             Step::Nothing
         }
-        other => return Err(other),
-    })
+        _ => done(Err(RpcError::new(
+            ErrorCode::BadRequest,
+            "not a terminal call",
+        ))),
+    }
 }
 
 fn no_terminal() -> RpcError {

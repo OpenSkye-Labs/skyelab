@@ -348,6 +348,8 @@ pub struct Env {
     pub accounts: Option<PathBuf>,
     /// What `subscribe_resources` serves (1.9), across restarts.
     pub resources: crate::Resources,
+    /// The test device's scopes from the next `serve`; empty: an approval's default (Run threads).
+    pub scopes: Vec<skyelab_core::DeviceScope>,
     cwd: PathBuf,
     /// Holds the store; tests may put other files in it. Last, so the daemon and store let go first.
     pub _dir: tempfile::TempDir,
@@ -396,6 +398,7 @@ impl Env {
             daemon: None,
             accounts: None,
             resources: crate::Resources::default(),
+            scopes: Vec::new(),
             cwd,
         }
     }
@@ -422,10 +425,18 @@ impl Env {
     pub fn serve(&mut self) {
         self.daemon = None;
         let backend = self.backend();
+        let scopes = match self.scopes.is_empty() {
+            true => Vec::new(),
+            false => vec![(approvals()[0].clone(), self.scopes.clone())],
+        };
         let mut last = None;
         // Daemon::start already waits up to 0.5 s for a busy port; this makes it about 2 s in all.
         for _ in 0..4 {
-            match Daemon::start(config(self.port), self.tailnet.clone(), backend.clone()) {
+            let config = Config {
+                scopes: scopes.clone(),
+                ..config(self.port)
+            };
+            match Daemon::start(config, self.tailnet.clone(), backend.clone()) {
                 Ok(d) => {
                     self.port = d.local_addrs()[0].port();
                     self.daemon = Some(d);

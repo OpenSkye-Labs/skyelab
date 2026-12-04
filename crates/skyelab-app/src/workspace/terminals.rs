@@ -8,6 +8,10 @@ use gpui::{AppContext as _, Context, Entity, Focusable as _, SharedString, Windo
 use skyelab_core::terminal_layout::Axis;
 use skyelab_terminal::{SpawnOptions, Terminal, TerminalEvent, TerminalView};
 
+#[path = "terminal_remote.rs"]
+mod remote;
+pub(super) use remote::RemotePane;
+
 impl Workspace {
     pub(super) fn new_terminal(
         &mut self,
@@ -16,7 +20,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if self.shows_remote_thread() {
-            return; // the project is on another machine; a local shell here would be misleading
+            // The project is on another machine: the shell runs there (a local one here would be misleading).
+            return self.new_remote_terminal(None, window, cx);
         }
         // The shown thread's (or draft's) folder under its own account, never the selected project's (#66): Add
         // project or a narrowed scope selects another project while this thread stays on screen.
@@ -88,6 +93,9 @@ impl Workspace {
         let Some(pane) = panel.read(cx).panes.get(at) else {
             return;
         };
+        if let Some(remote) = pane.remote.clone() {
+            return self.split_remote(panel, remote, axis, window, cx);
+        }
         let cwd = pane.view.read(cx).terminal().cwd().to_path_buf();
         // The new pane starts where the split one did (a worktree, a script's folder), under that folder's account.
         let job = self.terminal_job_in(cwd, cx);
@@ -287,6 +295,8 @@ impl Workspace {
     /// With no thread on screen, the tabs with no thread follow the selected project the same way.
     pub(super) fn sync_terminals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_saved_terminals(window, cx);
+        self.close_orphaned_remote_terminals(window, cx);
+        let remote_view = self.remote_page_thread().map(|v| v.entity_id());
         let launch = self.launch_thread(cx);
         let (folder, account) = match &launch {
             Some(view) => (view.read(cx).cwd.clone(), view.read(cx).launch_account()),
@@ -305,7 +315,10 @@ impl Workspace {
                     .iter()
                     .all(|pane| pane.view.read(cx).terminal().cwd().starts_with(&folder))
         };
+        let on_machine = |p: &TerminalPanel| p.panes.iter().any(|pane| pane.remote.is_some());
         let wanted = |p: &TerminalPanel| match (p.owner, shown) {
+            // A shell on another machine shows with its own thread there only.
+            _ if on_machine(p) => Some(p.owner.is_some() && p.owner == remote_view),
             _ if remote => Some(false), // the thread's folder is on another machine
             (None, _) => Some(same_account(p) && in_folder(p)),
             (Some(o), Some(s)) => Some(o == s && same_account(p)),

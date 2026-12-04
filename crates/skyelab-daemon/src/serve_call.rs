@@ -42,11 +42,9 @@ pub(super) fn on_call(
                 error: refused,
             });
         }
-        let call =
-            match super::terminal::on_call(id, call, shared, who, in_flight, replies, running) {
-                Ok(step) => return step,
-                Err(call) => call,
-            };
+        if super::terminal::is_terminal(&call) {
+            return super::terminal::on_call(id, call, shared, who, in_flight, replies, running);
+        }
         match call {
             Call::ForwardPort { port } => {
                 if let Some(why) = forward::refusal(port, &shared.own_ports) {

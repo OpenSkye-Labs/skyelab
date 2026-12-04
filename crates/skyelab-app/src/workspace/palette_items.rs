@@ -178,15 +178,23 @@ impl Workspace {
                 .title(p.name.clone())
                 .subtitle(short(&p.path))
         }));
-        out.extend(self.scripts.iter().map(|s| {
-            let label = format!("Run script: {}", s.name);
-            let action = super::scripts::RunProjectScript { id: s.id };
+        let scripts: Vec<(i64, SharedString)> = match self.shows_remote_thread() {
+            true => self.remote_scripts(cx),
+            false => self
+                .scripts
+                .iter()
+                .map(|s| (s.id, s.name.clone().into()))
+                .collect(),
+        };
+        out.extend(scripts.into_iter().map(|(id, name)| {
+            let label = format!("Run script: {name}");
+            let action = super::scripts::RunProjectScript { id };
             dispatch(
                 label,
                 Kind::Action("skyelab::RunProjectScript"),
                 Box::new(action),
             )
-            .title(s.name.clone())
+            .title(name)
         }));
         // Every project's threads; another project's name their project, as search results do.
         let current = self.project.as_ref().map(|p| p.id);

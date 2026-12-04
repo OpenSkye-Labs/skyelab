@@ -2,12 +2,10 @@
 
 use super::Workspace;
 use super::thread::ThreadView;
-use anyhow::Context as _;
 use gpui::{App, AppContext as _, Context, Entity, Window};
 use skyelab_core::AccountsConfig;
 use skyelab_terminal::SpawnOptions;
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub(super) use skyelab_core::terminal_env::{terminal_env, unbound_root};
 

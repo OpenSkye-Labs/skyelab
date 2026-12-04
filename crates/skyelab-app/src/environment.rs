@@ -63,7 +63,10 @@ impl ConnState {
             Update::Disconnected(d) => Self::Reconnecting(d.message.clone()),
             Update::Fatal(Error::UnsupportedVersion(why)) => Self::VersionMismatch(why.clone()),
             Update::Fatal(e) => Self::Stopped(e.to_string()),
-            Update::Connected(_) | Update::Event(_) | Update::Resources(_) => return None,
+            Update::Connected(_)
+            | Update::Event(_)
+            | Update::Resources(_)
+            | Update::Terminal(_) => return None,
         })
     }
 
@@ -171,6 +174,8 @@ pub struct RemoteEnv {
     /// Ports of this machine forwarded to this one.
     pub forwards: Vec<skyelab_client::Forward>,
     pending_forwards: std::collections::HashMap<u16, Task<()>>,
+    /// Terminals opened on the machine through this connection (`environment_terminals.rs`).
+    terminals: std::collections::HashMap<u64, skyelab_terminal::RemoteFeed>,
 }
 
 impl EventEmitter<EnvEvent> for RemoteEnv {}
@@ -220,6 +225,7 @@ impl RemoteEnv {
             _persist: None,
             forwards: Vec::new(),
             pending_forwards: Default::default(),
+            terminals: Default::default(),
         };
         env.load_cache(cx);
         let (host, me) = (env.host.clone(), cx.entity_id());
@@ -251,6 +257,7 @@ impl RemoteEnv {
             }
             Update::Event(_) => {}
             Update::Resources(r) => self.got_resources(Some(r), cx),
+            Update::Terminal(ev) => self.on_terminal(ev),
             Update::Connected(hello) => self.on_connected(hello, cx),
             update => {
                 // Whoever answered wasn't proven to be this machine (a certificate for another name included).
@@ -269,6 +276,7 @@ impl RemoteEnv {
                     self.node = None;
                     self.hello = None;
                     self.drop_forwards();
+                    self.end_terminals();
                     self.got_resources(None, cx);
                     if untrusted {
                         return self.refuse(state, cx);
@@ -450,6 +458,8 @@ pub use resources::Machines;
 
 #[path = "environment_forwards.rs"]
 mod forwards;
+#[path = "environment_terminals.rs"]
+mod terminals;
 pub use forwards::{forwarded_address, forwarded_url};
 
 #[cfg(test)]
