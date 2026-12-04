@@ -89,8 +89,49 @@ fn a_close_sent_while_opening_frees_the_slot_and_ends_the_shell() {
     }
 }
 
+/// No shell that started can be reaped during these checks (`hold_ends_for_test`), so every terminal the daemon let
+/// in still counts when the test looks: what it sees doesn't depend on how fast a closed shell ends.
+struct HeldEnds;
+
+impl HeldEnds {
+    fn new() -> Self {
+        skyelab_terminal::hold_ends_for_test(true);
+        Self
+    }
+}
+
+impl Drop for HeldEnds {
+    fn drop(&mut self) {
+        skyelab_terminal::hold_ends_for_test(false);
+    }
+}
+
+/// The answers to requests `ids`, in any order: `Ok` or the error's code.
+fn answers(
+    ws: &mut Client,
+    ids: std::ops::RangeInclusive<u64>,
+) -> std::collections::HashMap<u64, Result<(), ErrorCode>> {
+    let mut got = std::collections::HashMap::new();
+    while got.len() < ids.clone().count() {
+        match recv(ws).expect("connection closed") {
+            ServerMessage::Response { id, .. } if ids.contains(&id) => {
+                got.insert(id, Ok(()));
+            }
+            ServerMessage::Error {
+                id: Some(id),
+                error,
+            } if ids.contains(&id) => {
+                got.insert(id, Err(error.code));
+            }
+            _ => {}
+        }
+    }
+    got
+}
+
 #[test]
 fn a_close_never_frees_a_slot_while_its_shell_still_starts() {
+    let _held = HeldEnds::new();
     let rig = terminal_rig();
     let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
     let mut out = String::new();
@@ -99,34 +140,20 @@ fn a_close_never_frees_a_slot_while_its_shell_still_starts() {
         send(&mut ws, t, open_call(&rig, t));
         answer(&mut ws, t, &mut out).expect("under the cap");
     }
-    // The last slot: opened, closed at once, and another open right behind it. What holds on every schedule: the
-    // device never has more than its cap. If the last open started its shell, that shell keeps the slot (while it
-    // opens, then until it is reaped), so the open behind it is refused. Only a close that landed before the spawn
-    // (no shell ever ran, and the last open fails) can leave the slot free for it.
+    // The last slot: opened, closed at once, and another open right behind it, on whatever schedule. With no shell
+    // able to end, every open that succeeded still holds a shell, so the invariant is a count: never more than the
+    // cap. (A close that lands before the spawn leaves no shell, and that open fails.)
     send(&mut ws, 100, open_call(&rig, full));
     send(&mut ws, 101, Call::TerminalClose { terminal_id: full });
     send(&mut ws, 102, open_call(&rig, full + 1));
-    let mut answers = std::collections::HashMap::new();
-    while answers.len() < 3 {
-        match recv(&mut ws).expect("connection closed") {
-            ServerMessage::Response { id, .. } if (100..=102).contains(&id) => {
-                answers.insert(id, Ok(()));
-            }
-            ServerMessage::Error {
-                id: Some(id),
-                error,
-            } if (100..=102).contains(&id) => {
-                answers.insert(id, Err(error.code));
-            }
-            _ => {}
-        }
-    }
+    let got = answers(&mut ws, 100..=102);
+    let live = (full - 1) as usize + [100, 102].iter().filter(|id| got[id].is_ok()).count();
     assert!(
-        !(answers[&100].is_ok() && answers[&102].is_ok()),
-        "OVER_CAP: the closed shell started and the next open got its slot: {answers:?}"
+        live <= MAX_TERMINALS_PER_DEVICE,
+        "OVER_CAP: {live} shells let in: {got:?}"
     );
-    if let Err(code) = answers[&102] {
-        assert_eq!(code, ErrorCode::TooManyRequests, "{answers:?}");
+    if let Err(code) = got[&102] {
+        assert_eq!(code, ErrorCode::TooManyRequests, "{got:?}");
     }
     // The closed one never stays open, whichever way it went.
     write(&mut ws, 103, full, "");
@@ -134,10 +161,11 @@ fn a_close_never_frees_a_slot_while_its_shell_still_starts() {
     assert_eq!(err.code, ErrorCode::NotFound);
 }
 
-/// A closed shell keeps its slot until it is gone (its hangup grace, then the kill), so a device can't have more than
-/// its cap running at once by closing and reopening.
+/// A closed shell keeps its slot until it is reaped, so a device can't have more than its cap running at once by
+/// closing and reopening. Reaps are held during the check, so the slot can't free before the next open arrives.
 #[test]
 fn a_closed_shell_holds_its_slot_until_it_is_gone() {
+    let held = HeldEnds::new();
     let rig = terminal_rig();
     let addr = rig.daemon.local_addrs()[0];
     let mut ws = connect_hello(addr);
@@ -151,9 +179,10 @@ fn a_closed_shell_holds_its_slot_until_it_is_gone() {
     answer(&mut ws, 100, &mut out).expect("closed");
     let mut other = connect_hello(addr);
     send(&mut other, 101, open_call(&rig, 1));
-    let err = answer(&mut other, 101, &mut out).expect_err("still ending");
+    let err = answer(&mut other, 101, &mut out).expect_err("not reaped yet");
     assert_eq!(err.code, ErrorCode::TooManyRequests);
-    // Once it is gone, its slot is free.
+    // Once it is reaped, its slot is free.
+    drop(held);
     let until = Instant::now() + Duration::from_secs(10);
     loop {
         send(&mut other, 102, open_call(&rig, 2));

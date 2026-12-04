@@ -23,6 +23,19 @@ pub fn end_inline_for_test() {
     NO_END_THREAD.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// Tests: while set, a dropped `RawPty` ends its shell but doesn't report it reaped (`hold_ends_for_test`).
+#[cfg(all(unix, feature = "test-support"))]
+static HELD: (std::sync::Mutex<bool>, std::sync::Condvar) =
+    (std::sync::Mutex::new(false), std::sync::Condvar::new());
+
+/// While `hold` is set, every dropped `RawPty` in this process ends its shell but waits to call its `on_reaped`, so a
+/// test can check what a terminal still holds until it lets go. Tests only.
+#[cfg(all(unix, feature = "test-support"))]
+pub fn hold_ends_for_test(hold: bool) {
+    *HELD.0.lock().unwrap_or_else(|e| e.into_inner()) = hold;
+    HELD.1.notify_all();
+}
+
 /// The write was refused: the shell isn't reading its input, or it has ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy;
@@ -170,6 +183,13 @@ mod unix {
                     let _ = kill_process_group(*g, Signal::KILL);
                 }
                 drop(pty);
+                #[cfg(feature = "test-support")]
+                {
+                    let mut held = super::HELD.0.lock().unwrap_or_else(|e| e.into_inner());
+                    while *held {
+                        held = super::HELD.1.wait(held).unwrap_or_else(|e| e.into_inner());
+                    }
+                }
                 if let Some(reaped) = reaped {
                     reaped();
                 }
