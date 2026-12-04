@@ -9,7 +9,8 @@ on the serving machine. `operate_threads` covers every call from before 1.11 (li
 answers, shelves, the shell and resources streams, forwards, delegate); the map is an exhaustive match, so a new call
 doesn't compile until it names its scope. Pushes follow the same rule: without `operate_threads` a connection gets no
 thread events, its shell and resources streams end at their next change, and its tunnels can't open. `terminal` is
-stored and shown; remote terminals will check it.
+stored and shown; remote terminals will check it. A thread's diff and files (`git` reads, 1.12) need both
+`browse_folders` and `operate_threads`: [remote-changes.md](remote-changes.md).
 
 - An approval written before 1.11 has no `scopes` and reads as `[operate_threads]`, what it could do then; a new Allow
   gets the same. Browse and add-project are opt-in per device. An unknown scope from a newer version grants nothing.

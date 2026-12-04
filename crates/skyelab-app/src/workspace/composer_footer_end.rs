@@ -82,33 +82,41 @@ impl ThreadView {
             .when(floor && !side && footer.branch.is_some(), |el| {
                 el.child(div().w(branch_floor).flex_shrink_0())
             })
-            .children(footer.branch.clone().filter(|_| picks && !floor).map(|b| {
-                // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
-                let (open, shown) = (self.branch_picker.clone(), self.branch_picker.clone());
-                Button::new("footer-branch-pick")
-                    .ghost()
-                    .xsmall()
-                    .icon(Icon::new(SkyeIcon::GitBranch))
-                    .label(b.clone())
-                    .dropdown_caret(true)
-                    .accessibility_label(format!("Branch: {b}"))
-                    .tooltip("Switch or create a branch")
-                    .disabled(self.read_only)
-                    .min_w_0()
-                    .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
-                    .on_open_change(move |is_open, window, cx| {
-                        open.update(cx, |p, cx| match is_open {
-                            true => p.open_anchored(window, cx),
-                            false => p.popover_closed(cx),
-                        })
-                    })
-                    .into_any_element()
-            }))
             .children(
                 footer
                     .branch
                     .clone()
-                    .filter(|_| !picks && !side && !floor)
+                    .filter(|_| picks && !floor && self.remote.is_none())
+                    .map(|b| {
+                        // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
+                        let (open, shown) =
+                            (self.branch_picker.clone(), self.branch_picker.clone());
+                        Button::new("footer-branch-pick")
+                            .ghost()
+                            .xsmall()
+                            .icon(Icon::new(SkyeIcon::GitBranch))
+                            .label(b.clone())
+                            .dropdown_caret(true)
+                            .accessibility_label(format!("Branch: {b}"))
+                            .tooltip("Switch or create a branch")
+                            .disabled(self.read_only)
+                            .min_w_0()
+                            .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
+                            .on_open_change(move |is_open, window, cx| {
+                                open.update(cx, |p, cx| match is_open {
+                                    true => p.open_anchored(window, cx),
+                                    false => p.popover_closed(cx),
+                                })
+                            })
+                            .into_any_element()
+                    }),
+            )
+            .children(
+                footer
+                    .branch
+                    .clone()
+                    // Another machine's branch is only shown: switching it there isn't offered (R6).
+                    .filter(|_| (!picks || self.remote.is_some()) && !side && !floor)
                     .map(|b| {
                         // The thread's own branch (its sidebar row's: the worktree's, else the recorded one), when the
                         // folder has another checked out now (#261). Both are already read: no git call here.

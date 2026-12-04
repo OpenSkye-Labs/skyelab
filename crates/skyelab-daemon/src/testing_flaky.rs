@@ -123,4 +123,12 @@ impl Backend for Flaky {
         self.ask("delegate");
         self.inner.delegate(origin, caller, op)
     }
+    fn git(
+        &self,
+        at: skyelab_protocol::GitAt,
+        op: skyelab_protocol::GitOp,
+    ) -> Result<skyelab_protocol::GitReply, RpcError> {
+        self.ask("git");
+        self.inner.git(at, op)
+    }
 }

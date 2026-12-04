@@ -102,7 +102,8 @@ pub(super) fn generate(
 impl ChangesView {
     /// The sparkle inside the commit message or PR title field; `None` while Settings → Threads has it off.
     pub(super) fn generate_button(&self, what: Gen, cx: &Context<Self>) -> Option<AnyElement> {
-        if !super::thread_extras::prefs::get(cx).generate_git_text {
+        // Another machine's diff: the agent that writes it would run here, on a folder this machine doesn't have.
+        if !super::thread_extras::prefs::get(cx).generate_git_text || self.remote.is_some() {
             return None;
         }
         let (id, tip) = match what {

@@ -132,7 +132,15 @@ impl super::ThreadView {
             self.mode = mode;
         }
         self.composer.external_attachments = checked.attachments;
+        // A new thread's own worktree (1.12), as the checkout menu here picks it; a follow-up keeps its folder.
+        let worktree = self.wt.use_worktree;
+        if o.worktree && self.thread.is_none() {
+            self.wt.use_worktree = true;
+        }
         let sent = self.submit_remote(text, window, cx);
+        if sent.is_err() {
+            self.wt.use_worktree = worktree;
+        }
         // Files of a refused message never ride along with a later one, nor stay in this machine's composer (a
         // refused resume puts back what it took).
         self.composer.external_attachments.clear();
@@ -167,6 +175,7 @@ mod tests {
             effort: effort.map(Into::into),
             mode: mode.map(Into::into),
             attachments: vec![],
+            worktree: false,
         }
     }
 

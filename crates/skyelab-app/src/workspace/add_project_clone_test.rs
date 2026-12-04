@@ -2,8 +2,7 @@
 //! (the fake gh records its dir), binds after the clone succeeds, and a failed clone binds nothing.
 #![cfg(all(unix, debug_assertions))] // the fake gh is a shell script; the CA hook is debug-only
 
-#[path = "../../../skyelab-git/tests/support/https_remote.rs"]
-mod https_remote;
+use crate::test_wait::https_remote;
 
 use super::add_project_rig::{choose, dialog_open, rig, shown, type_in};
 use super::threads_test::wait_until;

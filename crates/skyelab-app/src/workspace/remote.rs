@@ -24,6 +24,8 @@ pub(super) struct RemoteHook {
 
 #[path = "remote_add.rs"]
 mod add;
+#[path = "remote_git.rs"]
+mod git;
 pub(super) use super::remote_reply::{answer_within, decision_of, no_agent_running, refused};
 use skyelab_protocol::{ErrorCode, RpcError, TurnOptions};
 
@@ -236,6 +238,13 @@ impl Workspace {
                 reply,
                 ..
             } => self.remote_add_project(dir, account.as_deref(), reply, cx),
+            RemoteCall::Git {
+                thread_id,
+                dir,
+                op,
+                reply,
+                ..
+            } => self.remote_git(thread_id, dir, op, reply, cx),
         }
     }
 

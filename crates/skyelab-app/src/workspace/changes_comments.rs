@@ -195,9 +195,10 @@ impl ChangesView {
         self.comments_changed(cx);
     }
 
-    /// Lines can be commented: there is a thread to send the comments to, or a pull request to review.
-    pub(super) fn commentable(&self) -> bool {
-        self.thread.is_some() || self.pr.is_some()
+    /// Lines can be commented: there is a thread to send the comments to, or a pull request to review. Not another
+    /// machine's diff: line comments are this machine's only for now (docs/remote-changes.md).
+    pub(in crate::workspace) fn commentable(&self) -> bool {
+        (self.thread.is_some() || self.pr.is_some()) && self.remote.is_none()
     }
 
     /// "Send N comments": this diff's comments go to the thread's composer as one chip, and leave the diff. On a PR

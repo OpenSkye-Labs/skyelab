@@ -8,7 +8,7 @@ use skyelab_protocol::{
 };
 
 #[test]
-fn version_is_1_10() {
+fn version_is_at_least_1_10() {
     const { assert!(VERSION.minor >= 10) };
     assert_eq!(TURN_OPTIONS_SINCE_MINOR, 10);
 }
@@ -23,6 +23,7 @@ fn start_thread_carries_options() {
             effort: Some("high".into()),
             mode: Some("plan".into()),
             attachments: vec![WireAttachment::new("a.png", b"\x89PNG")],
+            worktree: false,
         }),
     };
     let text = serde_json::to_string(&Request {

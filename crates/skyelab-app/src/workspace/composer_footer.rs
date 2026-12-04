@@ -207,10 +207,11 @@ impl ThreadView {
         // out. A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to
         // the account).
         // A remote thread's checkout is on its machine (R6): no local worktree menu.
-        let checkout_w = (!side && self.remote.is_none()).then(|| {
-            let el = self.render_checkout(picks, cx);
-            measure(el, whole, &family, window, cx)
-        });
+        let checkout_w =
+            (!side && (self.remote.is_none() || self.remote_speaks_git(cx))).then(|| {
+                let el = self.render_checkout(picks, cx);
+                measure(el, whole, &family, window, cx)
+            });
         let more_w = measure(Self::more_button(String::new()), whole, &family, window, cx);
         let room = self.composer.footer_room.clone();
         let labels = room.labels(super::composer_footer_fit::Widths {
@@ -384,8 +385,9 @@ impl ThreadView {
 
 impl ThreadView {
     /// Before the first send, a thread's footer picks the branch and checkout.
-    pub(super) fn footer_picks(&self) -> bool {
-        self.thread.is_none() && !self.starting && !self.is_side_chat()
+    pub(in crate::workspace) fn footer_picks(&self) -> bool {
+        // A draft: nothing sent, here or on another machine (a remote view has no store row).
+        self.is_draft()
     }
 
     /// The checkout item: before the first send its menu, else what it runs in, in one word.
@@ -393,7 +395,8 @@ impl ThreadView {
         let worktree = self
             .thread
             .as_ref()
-            .is_some_and(|t| t.worktree_branch.is_some());
+            .is_some_and(|t| t.worktree_branch.is_some())
+            || self.remote_worktree(cx);
         if picks && !worktree {
             return self.render_checkout_menu(cx);
         }

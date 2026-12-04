@@ -177,6 +177,8 @@ pub struct Recorder {
     pub callers: Mutex<Vec<skyelab_protocol::Delegator>>,
     /// The options of every start or send that carried some (1.10), in order.
     pub options: Mutex<Vec<skyelab_protocol::TurnOptions>>,
+    /// `git` ops that reached the agents (1.12).
+    pub git: Mutex<Vec<(Option<i64>, skyelab_protocol::GitOp)>>,
 }
 
 /// Records calls; a start creates the thread row (account "work") with its prompt, so it can be listed and watched.
@@ -306,6 +308,59 @@ impl Agents for RecordingAgents {
             serde_json::json!({"ok": true, "origin": origin.node_id, "device": origin.device,
             "thread_id": 900, "status": "running", "done": true}),
         )
+    }
+    /// `a.txt` changed ("one" to "two") on `main`; an action says what it ran.
+    fn git(
+        &self,
+        thread_id: Option<i64>,
+        _: &std::path::Path,
+        op: skyelab_protocol::GitOp,
+    ) -> Result<skyelab_protocol::GitReply, RpcError> {
+        use skyelab_protocol::{DiffRow as R, FileStatus, GitOp, GitReply, LineKind};
+        let git = &self.recorder.git;
+        git.lock().expect("git lock").push((thread_id, op.clone()));
+        let line = |kind, old, new, text: &str| R::Line {
+            old,
+            new,
+            kind,
+            text: text.into(),
+        };
+        Ok(match op {
+            GitOp::Changes { .. } | GitOp::FileDiff { .. } => {
+                GitReply::Changes(skyelab_protocol::WireChanges {
+                    files: vec![skyelab_protocol::ChangedFile {
+                        path: "a.txt".into(),
+                        old_path: None,
+                        status: FileStatus::Modified,
+                        binary: false,
+                    }],
+                    rows: vec![
+                        R::File { file: 0 },
+                        R::Hunk {
+                            header: "@@ -1 +1 @@".into(),
+                        },
+                        line(LineKind::Removed, Some(1), None, "one"),
+                        line(LineKind::Added, None, Some(1), "two"),
+                    ],
+                    tree: Some("a".repeat(40)),
+                    uncommitted: 1,
+                    pending: vec!["a.txt".into()],
+                    ..Default::default()
+                })
+            }
+            GitOp::Branch => GitReply::Branch(skyelab_protocol::BranchInfo {
+                branch: Some("main".into()),
+                repo: true,
+                changed: Some(1),
+                ..Default::default()
+            }),
+            GitOp::CreatePr { .. } => GitReply::PrOpened {
+                url: "https://github.com/o/r/pull/1".into(),
+            },
+            other => GitReply::Done {
+                note: format!("ran {}", serde_json::to_value(&other).expect("op")["op"]),
+            },
+        })
     }
     /// Writes the store as the app does, so a listing shows the shelf.
     fn shelve_thread(

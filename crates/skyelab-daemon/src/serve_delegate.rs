@@ -175,6 +175,11 @@ impl Ctx {
         }
     }
 
+    /// The calling device's approved key hash; empty for a connection with no approval (it is refused anyway).
+    pub(crate) fn device(&self) -> &str {
+        self.origin.as_ref().map_or("", |o| o.key_hash.as_str())
+    }
+
     /// Bounds, the user's Deny, then the backend. A refusal for want of permission is listed for the user.
     pub(crate) fn run(
         &self,

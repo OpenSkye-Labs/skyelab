@@ -78,7 +78,7 @@ pub(in crate::workspace) mod composer_stash;
 #[path = "composer_stash_view.rs"]
 mod composer_stash_view;
 #[path = "composer_state.rs"]
-mod composer_state;
+pub(in crate::workspace) mod composer_state;
 #[cfg(all(test, unix))]
 #[path = "composer_swap_test.rs"]
 mod composer_swap_test;
