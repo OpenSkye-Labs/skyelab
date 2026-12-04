@@ -216,3 +216,41 @@ fn eight_remote_tabs_each_keep_their_close_button(cx: &mut TestAppContext) {
     let title = cx.debug_bounds("terminal-title").expect("a title drawn");
     assert!(title.size.width >= gpui::px(28.), "{title:?}");
 }
+
+/// A shell that opens there after its pane already ended (the connection dropped while ⌘J's open was on its way,
+/// and the open went out on the next connection) is closed there at once, never left running unseen. Eight such
+/// shells left open would fill the device's cap there, so a ninth ⌘J could never open.
+#[gpui::test]
+fn terminal_remote_reconnect_a_shell_opened_after_its_pane_ended_is_closed(cx: &mut TestAppContext) {
+    let (remote, _, _dir) = machine(vec![DeviceScope::OperateThreads, DeviceScope::Terminal]);
+    let (ws, cx) = open_remote_thread(&remote, cx);
+    let env = remote_env(&ws, cx).expect("the machine");
+    for id in 1..=8 {
+        cx.dispatch_action(NewTerminal);
+        // The drop is seen before the open's answer: the pane ends first.
+        env.update(cx, |e, _| e.end_terminal(id, "lost"));
+    }
+    let last_text = |cx: &mut VisualTestContext| {
+        ws.read_with(cx, |ws, cx| {
+            let pane = ws.terminals.last().map(|p| p.read(cx).panes[0].view.clone());
+            pane.map(|v| v.read(cx).terminal().text()).unwrap_or_default()
+        })
+    };
+    // Each try is a new tab; a full cap refuses it, and the next try comes once the closes went through.
+    wait_until(cx, "a ninth terminal opens there", |cx| {
+        let text = last_text(cx);
+        if text.contains("NINTH_42") {
+            return true;
+        }
+        if ws.read_with(cx, |ws, _| ws.terminals.len() == 8) || text.contains("couldn't open") {
+            cx.dispatch_action(NewTerminal);
+            ws.read_with(cx, |ws, cx| {
+                let view = ws.terminals.last().map(|p| p.read(cx).panes[0].view.clone());
+                if let Some(v) = view {
+                    v.read(cx).terminal().write(b"echo NINTH_$((6*7))\n".to_vec());
+                }
+            });
+        }
+        false
+    });
+}

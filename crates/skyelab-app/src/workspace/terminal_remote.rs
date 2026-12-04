@@ -190,6 +190,14 @@ impl Workspace {
                 let _ = weak.update(cx, |env, _| env.end_terminal(id, &note));
                 return;
             }
+            // Its pane ended while the open was on its way (the connection dropped and the open went out on the
+            // next one): that shell has no pane here, so it ends there now.
+            if let Ok(Some(client)) =
+                weak.read_with(cx, |env, _| (!env.has_terminal(id)).then(|| env.client()))
+            {
+                drop(client.terminal_close(id));
+                return;
+            }
             while let Some(input) = inputs.next().await {
                 let Ok(client) = weak.read_with(cx, |env, _| env.client()) else {
                     return; // the machine was turned off or forgotten: its terminals ended with it

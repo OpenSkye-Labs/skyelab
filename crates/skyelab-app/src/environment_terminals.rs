@@ -13,6 +13,11 @@ impl RemoteEnv {
         self.terminals.insert(terminal_id, feed);
     }
 
+    /// `terminal_id` still has a pane here (it didn't end or fail).
+    pub fn has_terminal(&self, terminal_id: u64) -> bool {
+        self.terminals.contains_key(&terminal_id)
+    }
+
     /// Ends `terminal_id` here with `note` (it failed to open, or was closed).
     pub fn end_terminal(&mut self, terminal_id: u64, note: &str) {
         if let Some(feed) = self.terminals.remove(&terminal_id) {
