@@ -51,5 +51,6 @@ A backend that can't honour options refuses them (`Backend::start_thread_with`'s
 
 ## Not yet
 
-Worktree and branch on a remote new thread (with R6), Cursor and Antigravity model lists (their resources send none),
-and the composer's `@` menus on a remote thread.
+Cursor and Antigravity model lists (their resources send none), and the composer's `@` menus on a remote thread. The
+worktree choice of a remote new thread, its branch, Changes and Files came with 1.12:
+[remote-changes.md](remote-changes.md).

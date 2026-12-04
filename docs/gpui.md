@@ -124,6 +124,12 @@ Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection
   thread. Record `cx.background_executor().is_main_thread()` from inside the `background_spawn` closure instead (the
   test scheduler sets it false while a background task runs; a `cx.spawn` would record true):
   `files/tree_filter.rs`, `filter_ran_on_main`.
+- Two background tasks have no order in a test: a write and a later read of the same row (a draft cleared, then a
+  new draft reading it) land either way, and one unrelated extra task (a network call) changes which. Order them in
+  code, or `run_until_parked` between them in the test (`remote_view_test`, a moved draft).
+- A read that fails must not leave its item "not loaded" when every flush reads what isn't loaded: a folder tree whose
+  root can't be listed (another machine refusing it) re-read it forever. Keep it empty with its error until Refresh
+  (`files/tree.rs`, `landed`).
 - `VisualTestContext::dispatch_action` runs until parked, so background reads have already landed when it returns. To
   assert an in-between state (a Loading row), call the handler inside one `update_in` and read the state there
   (`gh_pages_test.rs`).

@@ -1,0 +1,66 @@
+# Changes, files and git on another machine (protocol 1.12)
+
+Part of [remote.md](remote.md). A thread on another machine gets the same Changes tab, Files tab, branch label and
+Commit / Push / Pull / Open PR as a local one. T3 does the same: `vcs.*` and file reads run on the machine that owns
+the thread. Here, that machine answers with the code its own panels use.
+
+## The call
+
+`git { at, op }` is answered with `Reply::Git`. `at` is `{"thread": id}`, or `{"project": id}` for a read before a new
+thread exists there.
+
+| op | answer | scope there |
+| --- | --- | --- |
+| `changes {ignore_whitespace}` | changed files with status and their diff rows | Browse folders **and** Run threads |
+| `file_diff {path}` | one file's rows | Browse folders and Run threads |
+| `list_dir {path}` | a folder's entries (Files tab) | Browse folders and Run threads |
+| `read_file {path}` | its text (2 MB cap), or binary / too large | Browse folders and Run threads |
+| `branch` | branch, ahead/behind, changed-file count | Browse folders and Run threads |
+| `commit {message, paths, tree}` | the note ("Committed 1a2b3c4d") | Run threads |
+| `push`, `pull` | the note | Run threads |
+| `create_pr {title, body}` | the PR's URL, recorded on the thread there | Run threads |
+
+Reads need Run threads too (security-first): Browse folders alone lists folders, it never read a file's contents.
+Every op has its scope in R5's exhaustive map (`daemon/src/scopes.rs`). Writes name a thread only. Values are
+bounded before anything runs (`GitOp::bad`): paths up to 4 KB with no NUL, text up to 64 KB, at most 10,000 commit
+paths, and `tree` must be an object id. The client never sends `git` or a worktree choice to a machine older than 1.12
+(`Client::git` fails at once with "update SkyeLab on <machine>"). It drops a diff whose rows name an unlisted file, and
+listing names that couldn't be asked for again.
+
+## What the serving machine checks
+
+- **The folder** comes from its own store: the thread's folder (its worktree when it has one), or the project's.
+  R5's `Reach` (`folders.rs`) checks it: inside a root (home, a project, a bound folder) and not hidden or denied. The
+  one exception is the thread's own SkyeLab worktree, which lives in the data dir, and only when it holds nothing denied.
+- **Files** (`thread_files.rs`) are listed and read by the daemon with the Files view's code (`skyelab_core::files`:
+  nothing outside the folder, links never followed out). R5's rule applies below the folder too: no hidden part (so
+  never `.git`, `.env`), nothing denied, whatever a link points at. Hidden entries are left out of listings.
+- **The diff, branch and every action** go to the app (`Agents::git`, `workspace/remote_git.rs`). It checks that the
+  thread's row still names the checked folder, then runs `changes_model::load_scope` (the Changes tab's read, bounded
+  to 6 MiB of diff text per reply) or `changes_publish::work`. Those are the same fns its own buttons call: the
+  binding as saved now must still resolve the folder to the thread's recorded account (`push_account`). Push, Pull and
+  PR use that account's GitHub login (its gh config dir from the binding), and hooks run with the env allowlist
+  (`hook_env`). Commit takes only the ticked repo-relative paths, and only while the tree is still the one the client
+  was shown. The client never sends an account, a token or a config dir.
+- Errors leave the machine with every path cut out (`serve_dispatch::without_paths`).
+
+## The UI here
+
+- **Changes** (`changes_remote.rs`): a remote thread's footer button and the Commit & push actions open a Changes tab
+  fed by `git changes`. It is read again every 4 s while open. That decision is polling, simple and bounded: a read
+  that finds the same diff draws nothing. Commit / Push / Pull / Open PR send `git` writes. Turns, rewind, line comments
+  and generated commit text are local-only for now.
+- **Files** (`files/tree_remote.rs`, `files/preview_remote.rs`): the Files tab lists the remote thread's folder, one
+  folder at a time as it opens. Nothing is watched: Refresh reads the open folders again. There are no change marks.
+  A file opens read-only: no Edit, no Save, no "Open in editor", no Reveal. Images aren't fetched. A timeline file link
+  opens in the Preview tab when it is inside the thread's folder there.
+- **Footer** (`thread_remote_git.rs`): that machine's branch and changed-file count, read on open and after each turn.
+  The branch is a label (switching it there isn't offered). A remote new thread offers the checkout menu: "New
+  worktree" sends `TurnOptions.worktree` (1.12), and that machine starts the thread in a worktree of its own, as its
+  checkout menu would.
+- A machine older than 1.12 keeps R4's behavior: no Changes, no Files ("not available"), no branch, no checkout menu.
+
+## Not yet
+
+Switching or creating a branch on another machine, change marks in its Files tree, image previews, turns and rewind,
+and push on change instead of polling.
