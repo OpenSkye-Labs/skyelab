@@ -25,7 +25,6 @@ fn start(
     client.reply(id, events, cx)
 }
 
-#[cfg(unix)] // the fake agent is a shell script
 #[gpui::test]
 fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -89,7 +88,6 @@ fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppCon
     });
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn choices_not_offered_here_are_refused_before_a_thread_exists(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -126,7 +124,6 @@ fn choices_not_offered_here_are_refused_before_a_thread_exists(cx: &mut TestAppC
     assert!(threads.is_empty(), "no thread was created: {threads:?}");
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn a_refused_send_changes_nothing_on_the_thread(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
@@ -168,7 +165,6 @@ fn a_refused_send_changes_nothing_on_the_thread(cx: &mut TestAppContext) {
     assert_eq!(mode, Some(skyelab_agent::Mode::Default));
 }
 
-#[cfg(unix)]
 #[gpui::test]
 fn files_alone_start_a_thread(cx: &mut TestAppContext) {
     let (f, cx) = sharing_workspace(true, fake_bin(), cx);
