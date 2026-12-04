@@ -27,6 +27,7 @@ fn sample_project() -> Project {
         path: "/src/app".into(),
         created_at: 0,
         provider: None,
+        scripts: Vec::new(),
     }
 }
 

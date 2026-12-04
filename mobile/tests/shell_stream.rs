@@ -166,6 +166,7 @@ fn legacy_server(minor: u32) -> (u16, flume::Receiver<String>) {
                         path: "/src/legacy".into(),
                         created_at: 0,
                         provider: None,
+                        scripts: Vec::new(),
                     }]),
                 },
                 Call::ListThreads { project_id } => ServerMessage::Response {

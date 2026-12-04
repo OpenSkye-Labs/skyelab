@@ -31,7 +31,7 @@ impl Probe {
     }
 
     /// The shell's first child: Windows has no foreground group.
-    #[cfg(windows)]
+    #[cfg(all(windows, feature = "view"))]
     fn front(&self) -> Option<u32> {
         use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
         let mut sys = System::new().ok()?;
@@ -48,11 +48,18 @@ impl Probe {
             .min()
     }
 
+    /// Without the view (the daemon) nothing asks; sysinfo stays out of that build.
+    #[cfg(all(windows, not(feature = "view")))]
+    fn front(&self) -> Option<u32> {
+        None
+    }
+
     /// A command other than the shell is running (closing would stop it).
     pub fn is_busy(&self) -> bool {
         self.front().is_some()
     }
 
+    #[cfg(feature = "view")]
     pub fn foreground(&self) -> Foreground {
         use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
         let front = self.front();
