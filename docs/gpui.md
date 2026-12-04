@@ -45,7 +45,9 @@ GPUI Kit (gpui-webview's family) moves to the official `gpui` crate; then we mov
   each entity change only itself (the child menu closes itself, then tells its parent). Test the callback that
   touches the owner; it came up in the menus, the dock and the text input (stages 3, 5b, 6c-1).
   Walks over a parent/child chain count too: a handler on a middle menu that walked up to the root and back down
-  read itself (#65, a click in a third-level menu); walk down from `self`, and up through the parents only.
+  read itself (#65, a click in a third-level menu); walk down from `self`, and up through the parents only. A child
+  that reads its owner (`owner.upgrade().read(cx)`) panics when the owner calls into it from its own update (R8: the
+  branch picker's reload, run from the thread view's footer update); the owner hands the child what it needs.
 - An entity lives while anything holds a strong `Entity` to it (another view, a test, a task), so dropping your own
   handle doesn't run its `Drop`. A resource that must end when the user leaves it (a remote machine's forwarded ports
   and their listeners) is released explicitly at that point (`switch_environment` calls `drop_forwards`), not only
