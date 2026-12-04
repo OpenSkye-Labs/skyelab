@@ -49,6 +49,12 @@ listing names that couldn't be asked for again.
   PR use that account's GitHub login (its gh config dir from the binding), and hooks run with the env allowlist
   (`hook_env`). Commit takes only the ticked repo-relative paths, and only while the tree is still the one the client
   was shown. The client never sends an account, a token or a config dir.
+- **Links and case.** Every listed entry, diff file and commit path is checked as named and where its links lead
+  (followed even when dangling, `Reach::keeps`): outside the folder, hidden or denied, it is left out or refused. A
+  commit path must be plain names only (no `..`, no root). Paths compare as the file system does: any case on macOS
+  and Windows (`under`), so `library/…` is `~/Library/…`.
+- **The footer's count** is the daemon's: git status of the folder, filtered by that same rule, so it always agrees
+  with the Changes tab.
 - **Hooks run.** A remote Commit, Push or Pull runs the repo's own git hooks there (pre-commit, pre-push and the
   rest), exactly as that machine's own buttons do, with the hook env allowlist. Whoever may run threads from another
   device may run those hooks.
@@ -65,8 +71,9 @@ listing names that couldn't be asked for again.
 - **Changes** (`changes_remote.rs`): a remote thread's footer button and the Commit & push actions open a Changes tab
   fed by `git changes`. It is read again every 4 s while open (a poll waits while a read is still out), and follows
   Retry onto the new connection. A git write waits up to 3 minutes on both sides (`GIT_WRITE_TIMEOUT`). That decision is polling, simple and bounded: a read
-  that finds the same diff draws nothing. Commit / Push / Pull / Open PR send `git` writes. Turns, rewind, line comments
-  and generated commit text are local-only for now.
+  that finds the same diff draws nothing. Commit / Push / Pull / Open PR send `git` writes. The right dock's "Open a
+  surface" offers Files and Diff too (not Search, which reads this disk). Turns, rewind, line comments (no comment
+  buttons are drawn) and generated commit text are local-only for now.
 - **Files** (`files/tree_remote.rs`, `files/preview_remote.rs`): the Files tab lists the remote thread's folder, one
   folder at a time as it opens. Nothing is watched: Refresh reads the open folders again. There are no change marks.
   A file opens read-only: no Edit, no Save, no "Open in editor", no Reveal. Images aren't fetched. A timeline file link

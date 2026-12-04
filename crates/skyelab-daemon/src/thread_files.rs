@@ -37,16 +37,18 @@ fn checked(rel: &str) -> Result<&str, RpcError> {
 /// The entries of `rel` in `folder`, folders first, at most [`MAX_DIR_ENTRIES`], without hidden or denied ones.
 pub(crate) fn list(reach: &Reach, folder: &Path, rel: &str) -> Result<GitReply, RpcError> {
     let rel = checked(rel)?;
-    // `list_dir` refuses a link on the way, so the listed folder is `folder/rel` itself.
-    let listing = files::list_dir(folder, rel, MAX_DIR_ENTRIES).map_err(|_| gone())?;
+    // Checked as typed and as the disk resolves it (any case on macOS and Windows), before anything is listed.
     let here = folder.join(rel);
-    if reach.private_below(folder, &here) {
+    if !reach.keeps(folder, &here) {
         return Err(private());
     }
+    // `list_dir` refuses a link on the way, so the listed folder is `folder/rel` itself.
+    let listing = files::list_dir(folder, rel, MAX_DIR_ENTRIES).map_err(|_| gone())?;
+    // A link is listed only when where it leads may be read too (`keeps` follows it).
     let entries = listing
         .entries
         .into_iter()
-        .filter(|e| !e.name.starts_with('.') && !reach.private_below(folder, &here.join(&e.name)))
+        .filter(|e| !e.name.starts_with('.') && reach.keeps(folder, &here.join(&e.name)))
         .map(|e| DirEntry {
             kind: match e.kind {
                 files::EntryKind::Dir => EntryKind::Dir,
@@ -67,7 +69,7 @@ pub(crate) fn read(reach: &Reach, folder: &Path, rel: &str) -> Result<GitReply, 
     let rel = Path::new(checked(rel)?);
     // A link inside may point anywhere in the folder, never out (`inside`), and never into a hidden or denied part.
     let full = files::inside(folder, rel).ok_or_else(gone)?;
-    if reach.private_below(folder, &full) {
+    if !reach.keeps(folder, &full) {
         return Err(private());
     }
     // Read from one handle, never by the path again: opened without following a link, and checked to be the file

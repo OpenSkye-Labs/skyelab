@@ -16,6 +16,17 @@ use skyelab_protocol::{
 };
 use skyelab_store::Store;
 
+/// What the fake app says changed: in `src`, at the root, hidden, two links out (`key` into `~/.ssh`, `out` to a folder
+/// outside every root) and a path that climbs.
+const CHANGED: [&str; 6] = [
+    "src/main.rs",
+    "README.md",
+    "src/.env",
+    "key",
+    "out",
+    "src/../README.md",
+];
+
 type Seen = Arc<Mutex<Vec<(Option<i64>, PathBuf, GitOp)>>>;
 
 struct Agent(Seen);
@@ -38,7 +49,7 @@ impl Agents for Agent {
         Ok(
             match self.0.lock().expect("seen lock").last().map(|s| &s.2) {
                 Some(GitOp::Changes { .. }) => GitReply::Changes(skyelab_protocol::WireChanges {
-                    files: ["src/main.rs", "README.md", "src/.env"]
+                    files: CHANGED
                         .map(|p| skyelab_protocol::ChangedFile {
                             path: p.into(),
                             old_path: None,
@@ -46,10 +57,16 @@ impl Agents for Agent {
                             binary: false,
                         })
                         .into(),
-                    rows: (0..3)
+                    rows: (0..CHANGED.len())
                         .map(|file| skyelab_protocol::DiffRow::File { file })
                         .collect(),
-                    pending: vec!["src/main.rs".into(), "README.md".into(), "src/.env".into()],
+                    pending: CHANGED.map(Into::into).into(),
+                    ..Default::default()
+                }),
+                // A whole-repo count, as git status gives it: the daemon counts again by the folder rule.
+                Some(GitOp::Branch) => GitReply::Branch(skyelab_protocol::BranchInfo {
+                    changed: Some(99),
+                    repo: true,
                     ..Default::default()
                 }),
                 _ => GitReply::Done { note: "ran".into() },
@@ -111,9 +128,15 @@ fn rig(scopes: &[DeviceScope]) -> Rig {
     let sub = new(&app.join("src"));
     let outside = new(elsewhere.path());
     let store = Arc::new(Mutex::new(store));
+    // A machine with no account shares no folders (1.11): one, as `sharing_backend` writes it.
+    let accounts = home.path().join(".accounts.toml");
+    let config_dir = home.path().join(".claude-work").display().to_string();
+    let text =
+        format!("[[account]]\nid = \"work\"\nlabel = \"Work\"\nconfig_dir = {config_dir:?}\n");
+    std::fs::write(&accounts, text).expect("accounts.toml");
     let seen = Seen::default();
     let backend: Arc<dyn Backend> = Arc::new(
-        StoreBackend::shared(store.clone(), Agent(seen.clone()), None)
+        StoreBackend::shared(store.clone(), Agent(seen.clone()), Some(accounts))
             .with_home(Some(home.path().to_owned())),
     );
     let mut config = test_config();
@@ -413,4 +436,97 @@ fn a_fake_git_folder_never_moves_the_repo_root() {
         ask(&rig, at, commit).unwrap_err().code,
         ErrorCode::NotPermitted
     );
+}
+
+/// A link inside the folder that leads outside it, or into a hidden or denied folder, is never listed, shown in a
+/// diff or committed, and a path that isn't plain names is refused (QA, R6).
+#[cfg(unix)]
+#[test]
+fn links_out_of_the_folder_are_never_listed_diffed_or_committed() {
+    let rig = rig(&BOTH);
+    let at = GitAt::Thread(rig.thread);
+    let Ok(GitReply::Dir(l)) = ask(&rig, at, list("")) else {
+        panic!("listing")
+    };
+    let names: Vec<&str> = l.entries.iter().map(|e| e.name.as_str()).collect();
+    assert!(
+        !names.contains(&"key") && !names.contains(&"out"),
+        "{names:?}"
+    );
+    let Ok(GitReply::Changes(c)) = ask(
+        &rig,
+        at,
+        GitOp::Changes {
+            ignore_whitespace: false,
+        },
+    ) else {
+        panic!("changes")
+    };
+    let paths: Vec<&str> = c.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["src/main.rs", "README.md"]);
+    let commit = |path: &str| GitOp::Commit {
+        message: "m".into(),
+        paths: vec![path.into()],
+        tree: "a".repeat(40),
+    };
+    for refused in [
+        "key",
+        "out",
+        "src/../README.md",
+        "/etc/passwd",
+        "./README.md",
+    ] {
+        assert_eq!(
+            ask(&rig, at, commit(refused)).unwrap_err().code,
+            ErrorCode::NotPermitted,
+            "{refused}"
+        );
+    }
+    assert!(ask(&rig, at, commit("README.md")).is_ok());
+}
+
+/// Another spelling of a denied folder (`library` for `~/Library`) is the same folder on macOS and Windows: refused.
+#[test]
+fn a_denied_folder_in_another_case_is_refused() {
+    let rig = rig(&BOTH);
+    let home = std::fs::canonicalize(rig.home.path()).expect("home");
+    std::fs::create_dir_all(home.join("Library/Application Support/skyelab-dev")).expect("library");
+    let id = rig
+        .store
+        .lock()
+        .expect("store")
+        .create_thread(&skyelab_store::NewThread {
+            project_id: rig.project,
+            title: "home",
+            cwd: &home,
+            account_id: "work",
+            status: "idle",
+        })
+        .expect("thread")
+        .id;
+    for path in [
+        "Library",
+        "library/Application Support",
+        "LIBRARY/Application Support/skyelab-dev",
+    ] {
+        let got = ask(&rig, GitAt::Thread(id), list(path));
+        assert!(got.is_err(), "{path}: {got:?}");
+        if cfg!(any(target_os = "macos", windows)) {
+            assert_eq!(got.unwrap_err().code, ErrorCode::NotPermitted, "{path}");
+        }
+    }
+}
+
+/// The footer's changed count is the diff's: only files in the folder, not hidden or denied, not links out (QA, R6).
+#[cfg(unix)]
+#[test]
+fn the_changed_count_counts_what_the_diff_shows() {
+    let rig = rig(&BOTH);
+    let changed = |id| match ask(&rig, GitAt::Thread(id), GitOp::Branch) {
+        Ok(GitReply::Branch(b)) => b.changed,
+        other => panic!("{other:?}"),
+    };
+    // Untracked in the repo: README.md and src/blob.bin count; .env (hidden) and the links key and out don't.
+    assert_eq!(changed(rig.thread), Some(2));
+    assert_eq!(changed(rig.sub), Some(1), "only src/blob.bin is in src");
 }

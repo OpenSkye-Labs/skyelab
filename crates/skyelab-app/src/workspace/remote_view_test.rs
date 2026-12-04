@@ -303,13 +303,10 @@ fn local_only_actions_are_not_offered_on_a_remote_thread(cx: &mut TestAppContext
     view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
     cx.run_until_parked();
     let offered: Vec<&str> = cx.update(|window, cx| {
-        let local_only: [&dyn Action; 9] = [
-            &ToggleWorktree,
+        let local_only: [&dyn Action; 6] = [
             &DiscardWorktree,
             &OpenWorktreeTerminal,
-            &OpenChanges,
             &NewSideChat,
-            &OpenThreadChanges,
             &OpenSideChat,
             &super::scheduled::SchedulePrompt,
             &RestartAgentSession,
@@ -321,6 +318,13 @@ fn local_only_actions_are_not_offered_on_a_remote_thread(cx: &mut TestAppContext
             .collect()
     });
     assert!(offered.is_empty(), "offered on a remote thread: {offered:?}");
+    // That machine's own Changes and checkout pick (R6, 1.12): offered, and they act there.
+    let theirs = cx.update(|window, cx| {
+        [&OpenChanges as &dyn Action, &OpenThreadChanges, &ToggleWorktree]
+            .into_iter()
+            .all(|a| window.is_action_available(a, cx))
+    });
+    assert!(theirs, "a 1.12 machine's Changes and checkout pick are offered");
     view.update_in(cx, |v, window, cx| {
         v.toggle_worktree(&ToggleWorktree, window, cx);
         v.restart_session(&RestartAgentSession, window, cx);

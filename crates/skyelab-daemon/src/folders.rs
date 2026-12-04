@@ -10,6 +10,9 @@ use skyelab_protocol::{
     ErrorCode, FolderEntry, FolderListing, MAX_BROWSE_PATH, MAX_FOLDERS, RpcError,
 };
 
+#[path = "folders_thread.rs"]
+mod thread;
+
 fn bad(message: &str) -> RpcError {
     RpcError::new(ErrorCode::BadRequest, message)
 }
@@ -201,56 +204,6 @@ impl Reach {
         }
         found.then_some(dir).ok_or_else(missing)
     }
-}
-
-impl Reach {
-    /// A thread's or project's folder (1.12), links followed: reachable as `browse_folder` would reach it, or the
-    /// thread's own SkyeLab worktree (`own_worktree`): `<project>/.skyelab/worktrees/<name>` (hidden in its project), or
-    /// in this machine's data dir. Nothing else is read.
-    pub(crate) fn folder(&self, path: &Path, own_worktree: bool) -> Result<PathBuf, RpcError> {
-        let dir = real_dir(path).ok_or_else(missing)?;
-        let own = |dir: &Path| is_worktree(dir) || self.project_worktree(dir);
-        if own_worktree && own(&dir) && !self.denied.iter().any(|d| d.starts_with(&dir)) {
-            return Ok(dir);
-        }
-        match self.root_of(&dir) {
-            None => Err(outside()),
-            Some(root) if self.private(root, &dir) => Err(private()),
-            Some(_) => Ok(dir),
-        }
-    }
-
-    /// `<folder>/.skyelab/worktrees/<name>` of a reachable folder: where the app makes a thread's worktree.
-    fn project_worktree(&self, dir: &Path) -> bool {
-        let project = dir
-            .parent()
-            .and_then(|w| up(w, "worktrees"))
-            .and_then(|s| up(s, ".skyelab"));
-        project.is_some_and(|p| self.reachable(p))
-    }
-
-    /// `full` (links followed) below a checked `folder` is off limits: a hidden part on the way, or inside a denied
-    /// folder that `folder` itself isn't in.
-    pub(crate) fn private_below(&self, folder: &Path, full: &Path) -> bool {
-        hidden_below(folder, full)
-            || (self.denied.iter()).any(|d| full.starts_with(d) && !folder.starts_with(d))
-    }
-}
-
-/// `p`'s parent when `p` is named `name`.
-fn up<'a>(p: &'a Path, name: &str) -> Option<&'a Path> {
-    (p.file_name()? == name).then(|| p.parent()).flatten()
-}
-
-/// Inside SkyeLab's worktrees folder (`skyelab_git`'s, release or debug), where a thread's own worktree lives.
-fn is_worktree(dir: &Path) -> bool {
-    let Some(data) = dirs::data_dir() else {
-        return false;
-    };
-    ["skyelab", "skyelab-dev"]
-        .map(|app| real_or_as_is(data.join(app).join("worktrees")))
-        .iter()
-        .any(|w| dir.starts_with(w) && dir != w)
 }
 
 /// `path` with every link on it followed, even one whose target is missing (`canonicalize` gives up there), so a

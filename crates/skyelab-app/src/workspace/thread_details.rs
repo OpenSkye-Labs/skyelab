@@ -425,8 +425,8 @@ impl Workspace {
         if let Some(view) = &view {
             view.update(cx, |v, cx| v.load_details(cx));
         }
-        self.surfaces
-            .update(cx, |s, cx| s.set_thread(view.clone(), cx));
+        let shown = view.clone().or_else(|| self.shown_remote_view());
+        self.surfaces.update(cx, |s, cx| s.set_thread(shown, cx));
         self.details.update(cx, |d, cx| d.set_thread(view, cx));
         self.files_follow_thread(cx);
         self.refresh_usage(cx);

@@ -24,7 +24,15 @@ fn opened(
     std::fs::create_dir_all(cwd.join("src")).expect("src");
     std::fs::write(cwd.join("src/main.rs"), "fn main() {}\n").expect("file");
     std::fs::write(cwd.join(".env"), "SECRET=1\n").expect("hidden");
+    // A git repo (the footer's count is git's) on a machine with an account (one with none shares no folders).
+    let init = std::process::Command::new("git").args(["init", "-q"]).arg(&cwd).status().expect("git");
+    assert!(init.success(), "git init");
+    let accounts = cwd.join(".accounts.toml");
+    let config_dir = cwd.join(".claude-work").display().to_string();
+    let text = format!("[[account]]\nid = \"work\"\nlabel = \"Work\"\nconfig_dir = {config_dir:?}\n");
+    std::fs::write(&accounts, text).expect("accounts.toml");
     let mut remote = RemoteSide::with(FakeTailnet::default(), cwd.to_str().expect("utf8"), ROW);
+    remote.accounts = Some(accounts);
     remote.serve();
     let scopes = vec![DeviceScope::OperateThreads, DeviceScope::BrowseFolders];
     let approvals = skyelab_daemon::testing::approvals();
@@ -49,6 +57,10 @@ fn the_footer_and_changes_tab_show_that_machines_diff_and_commit_and_push_go_the
     cx: &mut TestAppContext,
 ) {
     let (remote, _folder, ws, local, view, cx) = opened(cx);
+    // The right dock's "Open a surface" offers that machine's Files and Diff; Search reads this disk, so not it.
+    ws.update(cx, |ws, cx| ws.refresh_details(cx));
+    let (files_and_diff, search) = ws.read_with(cx, |ws, cx| ws.surfaces.read(cx).offers());
+    assert!(files_and_diff && !search, "Files and Diff from that machine, no Search here");
     wait_until(cx, "that machine's branch in the footer", |cx| {
         view.read_with(cx, |v, _| {
             v.composer.footer.branch.as_deref() == Some("main") && v.composer.footer.changes == Some(1)
@@ -69,6 +81,7 @@ fn the_footer_and_changes_tab_show_that_machines_diff_and_commit_and_push_go_the
         assert_eq!(changes.files[0].path, std::path::PathBuf::from("a.txt"));
         assert!(changes.rows.iter().any(|r| matches!(r, super::super::changes_model::Row::Line { text, .. } if text == "two")));
         assert!(c.error.is_none(), "{:?}", c.error);
+        assert!(!c.commentable(), "no line comments on another machine's diff");
     });
 
     // Every file ticked: Commit takes every change, only while that machine's tree is the one shown.

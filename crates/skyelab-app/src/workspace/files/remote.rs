@@ -9,6 +9,16 @@ use skyelab_protocol::GitAt;
 use std::path::Path;
 
 impl Workspace {
+    /// The remote thread the page shows, if any.
+    pub(in crate::workspace) fn shown_remote_view(
+        &self,
+    ) -> Option<Entity<super::super::thread::ThreadView>> {
+        match &self.page {
+            Page::RemoteThread(view) => view.upgrade(),
+            _ => None,
+        }
+    }
+
     /// The remote thread on the page, when its machine lists and reads its files for this device (1.12).
     pub(in crate::workspace) fn remote_files(
         &self,
