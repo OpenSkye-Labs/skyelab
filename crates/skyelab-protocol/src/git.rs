@@ -323,6 +323,9 @@ pub struct BranchInfo {
     /// The folder is a git repo there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repo: bool,
+    /// Files with a change to commit (staged, unstaged, untracked), as the composer footer counts them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<usize>,
 }
 
 impl BranchInfo {

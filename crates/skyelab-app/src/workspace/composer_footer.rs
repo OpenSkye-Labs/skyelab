@@ -207,10 +207,11 @@ impl ThreadView {
         // out. A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to
         // the account).
         // A remote thread's checkout is on its machine (R6): no local worktree menu.
-        let checkout_w = (!side && self.remote.is_none()).then(|| {
-            let el = self.render_checkout(picks, cx);
-            measure(el, whole, &family, window, cx)
-        });
+        let checkout_w =
+            (!side && (self.remote.is_none() || self.remote_speaks_git(cx))).then(|| {
+                let el = self.render_checkout(picks, cx);
+                measure(el, whole, &family, window, cx)
+            });
         let more_w = measure(Self::more_button(String::new()), whole, &family, window, cx);
         let room = self.composer.footer_room.clone();
         let labels = room.labels(super::composer_footer_fit::Widths {
@@ -393,7 +394,8 @@ impl ThreadView {
         let worktree = self
             .thread
             .as_ref()
-            .is_some_and(|t| t.worktree_branch.is_some());
+            .is_some_and(|t| t.worktree_branch.is_some())
+            || self.remote_worktree(cx);
         if picks && !worktree {
             return self.render_checkout_menu(cx);
         }

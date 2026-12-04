@@ -153,6 +153,7 @@ fn replies_round_trip() {
             branch: Some("main".into()),
             ahead_behind: Some((1, 2)),
             repo: true,
+            changed: Some(3),
         }),
         GitReply::Done {
             note: "Pushed".into(),

@@ -18,6 +18,8 @@ use std::rc::Rc;
 
 #[path = "thread_remote_answers.rs"]
 mod answers;
+#[path = "thread_remote_git.rs"]
+mod git;
 
 /// The other machine a remote thread view acts on, and what it knows of the thread there.
 pub(in crate::workspace) struct RemoteLink {
@@ -197,15 +199,6 @@ impl ThreadView {
         self.remote.as_ref().and_then(|r| r.thread_id)
     }
 
-    /// T3's "On <machine>" badge: the machine's short name.
-    pub(in crate::workspace) fn env_badge(&self) -> Option<String> {
-        let r = self.remote.as_ref()?;
-        Some(format!(
-            "On {}",
-            crate::workspace::env_linked::short(&r.host)
-        ))
-    }
-
     /// Reads the provider, account, models and modes again from the machine's rows and resources.
     fn refresh_remote(&mut self, cx: &mut Context<Self>) {
         let machines = Machines::shared(cx);
@@ -340,6 +333,10 @@ impl ThreadView {
             }
             _ => {}
         }
+        // A turn ended there: its branch and changed files may have moved.
+        if matches!(record, Record::Agent(skyelab_agent::Event::Result { .. })) {
+            self.refresh_footer(cx);
+        }
         cx.notify();
     }
 
@@ -440,7 +437,7 @@ impl ThreadView {
                 .iter()
                 .map(|a| WireAttachment::new(a.name.clone(), &a.data))
                 .collect(),
-            worktree: false,
+            worktree: self.remote_new_worktree(),
         }
     }
 

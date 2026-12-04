@@ -1,0 +1,127 @@
+//! Changes and git on another machine (R6, protocol 1.12): a remote thread's footer shows that machine's branch and
+//! changed files, its Changes tab shows that machine's diff, and Commit and Push go there; a new thread there can
+//! ask for its own worktree. Nothing of it reads or writes this machine's disk or store.
+
+use super::super::changes::ChangesView;
+use super::super::thread::{GitAction, ThreadViewEvent};
+use super::*;
+use skyelab_core::DeviceScope;
+use skyelab_protocol::GitOp;
+
+/// The remote thread's page, its machine letting this device read folders there.
+fn opened(
+    cx: &mut TestAppContext,
+) -> (
+    RemoteSide,
+    tempfile::TempDir,
+    Entity<Workspace>,
+    SharedStore,
+    Entity<ThreadView>,
+    &mut VisualTestContext,
+) {
+    let folder = tempfile::tempdir().expect("folder");
+    let cwd = std::fs::canonicalize(folder.path()).expect("canon");
+    let mut remote = RemoteSide::with(FakeTailnet::default(), cwd.to_str().expect("utf8"), ROW);
+    remote.serve();
+    let scopes = vec![DeviceScope::OperateThreads, DeviceScope::BrowseFolders];
+    let approvals = skyelab_daemon::testing::approvals();
+    remote.daemon.as_ref().expect("served").set_scopes(vec![(approvals[0].clone(), scopes)]);
+    let (ws, local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
+    connect(&ws, &remote, cx);
+    wait_until(cx, "the remote row", |cx| {
+        raw_sidebar(&ws, cx).into_iter().flat_map(|(_, r)| r).any(|r| r == ROW)
+    });
+    click_row(&ws, ROW, cx);
+    wait_until(cx, "the thread page", |cx| ws.read_with(cx, |ws, _| ws.remote_tabs().len()) == 1);
+    let view = ws.read_with(cx, |ws, _| ws.remote_tabs()[0].clone());
+    (remote, folder, ws, local, view, cx)
+}
+
+fn ops(remote: &RemoteSide) -> Vec<GitOp> {
+    remote.agents.git.lock().expect("git").iter().map(|(_, op)| op.clone()).collect()
+}
+
+#[gpui::test]
+fn the_footer_and_changes_tab_show_that_machines_diff_and_commit_and_push_go_there(
+    cx: &mut TestAppContext,
+) {
+    let (remote, _folder, ws, local, view, cx) = opened(cx);
+    wait_until(cx, "that machine's branch in the footer", |cx| {
+        view.read_with(cx, |v, _| {
+            v.composer.footer.branch.as_deref() == Some("main") && v.composer.footer.changes == Some(1)
+        })
+    });
+    view.update(cx, |_, cx| cx.emit(ThreadViewEvent::OpenChanges));
+    let tab: Entity<ChangesView> = {
+        wait_until(cx, "the Changes tab", |cx| {
+            ws.read_with(cx, |ws, _| ws.changes_views.iter().any(|c| c.upgrade().is_some()))
+        });
+        ws.read_with(cx, |ws, _| ws.changes_views[0].upgrade().expect("tab"))
+    };
+    wait_until(cx, "that machine's diff", |cx| {
+        tab.read_with(cx, |c, _| c.changes.as_ref().is_some_and(|c| c.files.len() == 1))
+    });
+    tab.read_with(cx, |c, _| {
+        let changes = c.changes.as_ref().expect("loaded");
+        assert_eq!(changes.files[0].path, std::path::PathBuf::from("a.txt"));
+        assert!(changes.rows.iter().any(|r| matches!(r, super::super::changes_model::Row::Line { text, .. } if text == "two")));
+        assert!(c.error.is_none(), "{:?}", c.error);
+    });
+
+    // Every file ticked: Commit takes every change, only while that machine's tree is the one shown.
+    let ticked = tab.read_with(cx, |c, _| c.selected.contains(std::path::Path::new("a.txt")));
+    if !ticked {
+        tab.update(cx, |c, cx| c.toggle_tick("a.txt".into(), cx));
+    }
+    let message = tab.read_with(cx, |c, _| c.commit_message.clone());
+    message.update_in(cx, |s, window, cx| s.set_value("edit a", window, cx));
+    tab.update_in(cx, |c, window, cx| c.run_git(GitAction::CommitPush, window, cx));
+    wait_until(cx, "commit, then push", |cx| {
+        let error = tab.read_with(cx, |c, _| c.publish_error.clone());
+        assert!(error.is_none(), "{error:?}");
+        ops(&remote).contains(&GitOp::Push)
+    });
+    let commit = ops(&remote).into_iter().find(|op| matches!(op, GitOp::Commit { .. }));
+    assert_eq!(
+        commit,
+        Some(GitOp::Commit {
+            message: "edit a".into(),
+            paths: vec![],
+            tree: "a".repeat(40),
+        })
+    );
+    wait_until(cx, "the push's note", |cx| {
+        tab.read_with(cx, |c, _| c.publish_note.as_deref() == Some("ran \"push\""))
+    });
+    let threads = remote.agents.git.lock().expect("git").iter().all(|(t, _)| *t == Some(remote.thread_id));
+    assert!(threads, "every call named the thread there");
+    // Nothing of it here: no thread in this machine's store.
+    assert!(local.lock().expect("local").list_all_threads().expect("threads").is_empty());
+}
+
+#[gpui::test]
+fn a_new_thread_there_can_ask_for_its_own_worktree(cx: &mut TestAppContext) {
+    let (remote, _folder, ws, _local, _view, cx) = opened(cx);
+    let project_id = remote.project_id;
+    ws.update_in(cx, |ws, window, cx| {
+        ws.new_thread_on(
+            &super::super::env_mode::NewThreadOn {
+                host: NODE_NAME.into(),
+                id: project_id,
+            },
+            window,
+            cx,
+        )
+    });
+    wait_until(cx, "the new thread's page", |cx| ws.read_with(cx, |ws, _| ws.remote_tabs().len()) == 2);
+    let draft = ws.read_with(cx, |ws, cx| {
+        ws.remote_tabs().into_iter().find(|t| t.read(cx).remote_thread_id().is_none()).expect("draft")
+    });
+    draft.update_in(cx, |v, window, cx| {
+        v.wt.use_worktree = true;
+        v.send_text("start there", window, cx);
+    });
+    wait_until(cx, "the start", |_| remote.ran().iter().any(|r| matches!(r, Ran::Start(_, p) if p == "start there")));
+    let sent = remote.agents.options.lock().expect("options").clone();
+    assert!(sent.iter().any(|o| o.worktree), "{sent:?}");
+}

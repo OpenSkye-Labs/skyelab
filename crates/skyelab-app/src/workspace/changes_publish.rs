@@ -175,6 +175,12 @@ impl ChangesView {
     /// Commits, then pushes when `push` and the commit worked.
     fn commit_then(&mut self, push: bool, window: &mut Window, cx: &mut Context<Self>) {
         let message = self.commit_message.read(cx).value().to_string();
+        if self.remote.is_some() {
+            return match self.remote_commit(message) {
+                Ok(op) => self.remote_publish(op, push, window, cx),
+                Err(why) => (self.publish_error, self.publish_note) = (Some(why), None),
+            };
+        }
         let tree = self.changes.as_ref().and_then(|c| c.tree.clone());
         let paths = self.picked_paths();
         let committer = self.thread.as_ref().map(|t| t.entity_id());
@@ -246,6 +252,9 @@ impl ChangesView {
     }
 
     pub(super) fn push(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.remote.is_some() {
+            return self.remote_publish(skyelab_protocol::GitOp::Push, false, window, cx);
+        }
         self.run(
             true,
             Some(skyelab_core::analytics::GitAction::Push),
@@ -261,6 +270,9 @@ impl ChangesView {
 
     /// Fetches and fast-forwards to the upstream; refused when the tree is dirty or the branch diverged.
     pub(super) fn pull(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.remote.is_some() {
+            return self.remote_publish(skyelab_protocol::GitOp::Pull, false, window, cx);
+        }
         self.run(true, None, window, cx, work::pull, |this, note, _, cx| {
             this.publish_note = Some(note.into());
             this.reload_thread_details(cx);
@@ -277,6 +289,10 @@ impl ChangesView {
     pub(super) fn open_pr(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let title = self.pr_title.read(cx).value().to_string();
         let body = self.pr_body.read(cx).value().to_string();
+        if self.remote.is_some() {
+            let op = skyelab_protocol::GitOp::CreatePr { title, body };
+            return self.remote_publish(op, false, window, cx);
+        }
         self.run(
             true,
             Some(skyelab_core::analytics::GitAction::PrOpened),

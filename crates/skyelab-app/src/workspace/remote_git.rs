@@ -34,6 +34,9 @@ fn branch(dir: &Path) -> BranchInfo {
         repo: skyelab_git::repo_root(dir).is_ok(),
         branch: skyelab_git::current_branch(dir).ok().flatten(),
         ahead_behind: skyelab_git::ahead_behind(dir).ok().flatten(),
+        changed: skyelab_git::status(dir)
+            .ok()
+            .map(|s| s.changed_paths().len()),
     }
 }
 
