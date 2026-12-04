@@ -194,7 +194,7 @@ use thread::ThreadView;
 mod actions;
 pub use actions::*;
 
-/// The store is sync and not `Sync`; every use goes through a background task holding this lock.
+/// The store is not `Sync`: every use holds this lock, in a background task.
 pub type SharedStore = Arc<Mutex<Store>>;
 
 /// The backend this machine's daemon serves, set once at launch; [`Workspace`]'s local source calls it.

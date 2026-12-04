@@ -255,6 +255,7 @@ const TABLE: &[(Area, &[&str])] = &[
             "RetryEnvironment",
             "TrustRemoteNode",
             "NewThreadOn",
+            "PickDraftMachine",
             "OpenLinkedThread",
         ],
     ),

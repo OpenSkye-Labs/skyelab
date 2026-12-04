@@ -30,6 +30,8 @@ pub(super) fn check(
         versions: &[],
         codex_models: codex,
         now_ms: 0,
+        // No accounts are listed here: only the providers' lists are read.
+        secret: None,
     });
     let kind = crate::machine_resources::kind(provider);
     let offered = resources

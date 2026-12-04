@@ -270,8 +270,13 @@ pub fn run() {
         let (agents, calls) = remote::UiAgents::new();
         let tailnet: skyelab_daemon::SharedTailnet = Arc::new(tailnet());
         let device_key = skyelab_client::LazyDeviceKey::new(device_key);
+        // One secret keys every account id this machine publishes (thread rows and its resources alike).
+        let published = skyelab_core::published_id::secret_or_random(
+            skyelab_core::outside_clients::data_dir().as_deref(),
+        );
         let served: Arc<dyn skyelab_daemon::Backend> = Arc::new(
-            skyelab_daemon::StoreBackend::shared(store.clone(), agents, path.clone()),
+            skyelab_daemon::StoreBackend::shared(store.clone(), agents, path.clone())
+                .with_published_ids(published.clone()),
         );
         // This machine's own source calls the very backend the daemon serves, so it gets the same checks.
         cx.set_global(workspace::LocalBackend(served.clone()));
@@ -299,6 +304,7 @@ pub fn run() {
             backend.claude_bin.clone(),
             backend.store.clone(),
             path.clone(),
+            published,
             cx,
         );
         if let (Some(settings), Some(data)) = (
