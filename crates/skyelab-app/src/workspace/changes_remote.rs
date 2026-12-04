@@ -122,6 +122,10 @@ impl ChangesView {
                         .update(cx, |s, cx| s.set_value("", window, cx));
                 }
                 this.refresh(cx);
+                // The thread's footer (branch, changed files) moved with it.
+                if let Some(view) = this.thread.as_ref().and_then(|t| t.upgrade()) {
+                    view.update(cx, |v, cx| v.refresh_footer(cx));
+                }
                 if ok && then_push {
                     this.remote_publish(GitOp::Push, false, window, cx);
                 }

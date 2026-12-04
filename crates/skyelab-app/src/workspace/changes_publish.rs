@@ -150,7 +150,7 @@ impl ChangesView {
             self.set_scope(super::changes_model::Scope::Working, cx);
             if action == GitAction::OpenPr {
                 self.pr_form = true;
-                if super::thread_extras::prefs::get(cx).generate_git_text {
+                if super::thread_extras::prefs::get(cx).generate_git_text && self.remote.is_none() {
                     // As T3: the title and body are written for you, here to read and edit before Open PR.
                     focus.focus(window, cx);
                     return self.generate(Gen::Pr, window, cx);
