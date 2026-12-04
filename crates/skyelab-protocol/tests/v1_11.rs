@@ -41,7 +41,7 @@ fn browse_and_add_round_trip() {
         name: "app".into(),
         path: "/w/app".into(),
         created_at: 0,
-        provider: None,
+        provider: Some("claude".into()),
         scripts: Vec::new(),
     });
     let back: Reply = serde_json::from_str(&serde_json::to_string(&reply).unwrap()).unwrap();

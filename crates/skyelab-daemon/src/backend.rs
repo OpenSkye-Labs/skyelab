@@ -139,8 +139,8 @@ pub trait Agents: Send + Sync + 'static {
         NotWired::err()
     }
     /// Binds the existing folder `dir` (links already followed) to `account` through the app's own Add project
-    /// path and lists it. `account` is a published id from this machine's resources; `None` only for a folder that
-    /// already resolves.
+    /// path and lists it. `account` is this machine's own (local) account id: `StoreBackend` has already mapped the
+    /// id published in its resources back to it. `None` only for a folder that already resolves.
     fn add_project(&self, _: &Path, _: Option<&str>) -> Result<Project, RpcError> {
         NotWired::err()
     }

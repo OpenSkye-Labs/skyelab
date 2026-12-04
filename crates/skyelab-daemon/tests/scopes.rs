@@ -147,8 +147,9 @@ fn browse_lists_folders_only_and_never_hidden_ones() {
         "the listed folder, links followed"
     );
     assert_eq!(
-        l.typed.as_deref(),
-        Some(real.display().to_string().as_str())
+        l.typed,
+        Some(format!("{}{}", real.display(), std::path::MAIN_SEPARATOR)),
+        "the Add target ends with a separator"
     );
     // Another device never sees a hidden folder, even typed (unlike the local page).
     let l = listing("~/code/.");
