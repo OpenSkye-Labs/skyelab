@@ -59,6 +59,14 @@ pub enum RemoteCall {
         reply: Reply<skyelab_protocol::Project>,
         gate: CallGate,
     },
+    /// A folder's diff, branch or a git action there (protocol 1.12): the daemon checked `dir`.
+    Git {
+        thread_id: Option<i64>,
+        dir: std::path::PathBuf,
+        op: skyelab_protocol::GitOp,
+        reply: Reply<skyelab_protocol::GitReply>,
+        gate: CallGate,
+    },
     /// Settled, snoozed until a time, or neither (protocol 1.6).
     Shelve {
         thread_id: i64,
@@ -79,6 +87,7 @@ impl RemoteCall {
             RemoteCall::AddProject { reply, gate, .. } => {
                 reply.is_disconnected() || gate.cancelled()
             }
+            RemoteCall::Git { reply, gate, .. } => reply.is_disconnected() || gate.cancelled(),
             RemoteCall::Send { reply, gate, .. }
             | RemoteCall::Interrupt { reply, gate, .. }
             | RemoteCall::Answer { reply, gate, .. }
@@ -93,6 +102,7 @@ impl RemoteCall {
             RemoteCall::Start { reply, .. } => _ = reply.send(Err(error)),
             RemoteCall::Delegate { reply, .. } => _ = reply.send(Err(error)),
             RemoteCall::AddProject { reply, .. } => _ = reply.send(Err(error)),
+            RemoteCall::Git { reply, .. } => _ = reply.send(Err(error)),
             RemoteCall::Send { reply, .. }
             | RemoteCall::Interrupt { reply, .. }
             | RemoteCall::Answer { reply, .. }
@@ -108,6 +118,8 @@ pub struct UiAgents {
 }
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
+/// A push, pull or PR talks to GitHub and may run hooks: it gets longer than a UI answer.
+const GIT_TIMEOUT: Duration = Duration::from_secs(180);
 /// How often a waiting call checks whether its device was cut off, so its daemon thread is freed soon after.
 const GATE_POLL: Duration = Duration::from_millis(50);
 
@@ -119,13 +131,21 @@ impl UiAgents {
     }
 
     fn ask<T>(&self, make: impl FnOnce(Reply<T>, CallGate) -> RemoteCall) -> Result<T, RpcError> {
+        self.ask_within(REPLY_TIMEOUT, make)
+    }
+
+    fn ask_within<T>(
+        &self,
+        timeout: Duration,
+        make: impl FnOnce(Reply<T>, CallGate) -> RemoteCall,
+    ) -> Result<T, RpcError> {
         let gate = CallGate::current();
         let (reply, answer) = flume::bounded(1);
         if self.calls.send(make(reply, gate.clone())).is_err() {
             return Err(internal("the app is closing"));
         }
         // Dropping `answer` (returning) marks the call abandoned, so the app won't run it later.
-        let deadline = std::time::Instant::now() + REPLY_TIMEOUT;
+        let deadline = std::time::Instant::now() + timeout;
         loop {
             match answer.recv_timeout(GATE_POLL) {
                 Ok(result) => return result,
@@ -255,6 +275,27 @@ impl Agents for UiAgents {
         self.ask(|reply, gate| RemoteCall::AddProject {
             dir,
             account,
+            reply,
+            gate,
+        })
+    }
+
+    fn git(
+        &self,
+        thread_id: Option<i64>,
+        dir: &std::path::Path,
+        op: skyelab_protocol::GitOp,
+    ) -> Result<skyelab_protocol::GitReply, RpcError> {
+        let dir = dir.to_owned();
+        let timeout = if op.reads() {
+            REPLY_TIMEOUT
+        } else {
+            GIT_TIMEOUT
+        };
+        self.ask_within(timeout, |reply, gate| RemoteCall::Git {
+            thread_id,
+            dir,
+            op,
             reply,
             gate,
         })

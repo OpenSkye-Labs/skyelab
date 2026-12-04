@@ -399,6 +399,7 @@ mod acks;
 mod approval;
 mod bottom_bar;
 mod calls;
+mod git;
 #[cfg(unix)] // the fake agent is a shell script
 mod permissions;
 #[cfg(unix)] // the fake agent is a shell script

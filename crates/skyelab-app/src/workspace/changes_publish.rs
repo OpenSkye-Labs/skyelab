@@ -1,13 +1,11 @@
 //! The Changes tab's Commit / Push / Pull / Open PR. Each runs only while the folder still resolves to the
 //! thread's recorded account; Push, Pull and Open PR also need that account's GitHub login.
 
+use super::SharedStore;
 use super::changes::ChangesView;
 use super::changes_generate::Gen;
-use super::changes_hooks::{hook_env, hooks_note};
 use super::changes_ticks::commit_label;
 use super::thread::GitAction;
-use super::worktree::push_account;
-use super::{SharedStore, lock};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
@@ -22,6 +20,8 @@ use std::path::PathBuf;
 
 #[path = "changes_publish_rows.rs"]
 mod rows;
+#[path = "changes_publish_work.rs"]
+pub(super) mod work;
 
 /// What an action runs against, read from the thread at click time.
 pub(super) struct Target {
@@ -31,7 +31,7 @@ pub(super) struct Target {
     pub(super) thread_id: i64,
     pub(super) store: SharedStore,
     /// The account's `GH_CONFIG_DIR`, when the action needs GitHub.
-    gh_dir: Option<PathBuf>,
+    pub(super) gh_dir: Option<PathBuf>,
 }
 
 impl ChangesView {
@@ -93,12 +93,7 @@ impl ChangesView {
         cx.notify();
         let task = cx.background_spawn(async move {
             let mut target = target;
-            // The binding as saved right now, like an agent launch: an outside edit may have moved the folder.
-            target.config = super::accounts_now(accounts_file.as_deref(), &target.config);
-            push_account(&target.config, &target.dir, &target.account_id)?;
-            if github {
-                target.gh_dir = Some(target.config.github_config_dir(&target.dir)?);
-            }
+            work::prepare(&mut target, github, accounts_file.as_deref())?;
             let gh = target.gh_dir.as_deref().map(|config_dir| GitHub {
                 gh: &gh_bin,
                 config_dir,
@@ -188,25 +183,7 @@ impl ChangesView {
             Some(skyelab_core::analytics::GitAction::Commit),
             window,
             cx,
-            move |t, _| {
-                let paths = paths.context("nothing to commit: tick the files to commit")?;
-                let tree = tree.context(
-                    "the files were changing while the Changes tab loaded; refresh it, then commit",
-                )?;
-                let (env, hooks) = hook_env(&t.config, &t.dir)?;
-                let sha = skyelab_git::commit(
-                    &t.dir,
-                    &message,
-                    &paths,
-                    &env,
-                    hooks == Some(true),
-                    Some(&tree),
-                )?;
-                Ok(hooks_note(
-                    format!("Committed {}", sha.get(..8).unwrap_or(&sha)),
-                    hooks,
-                ))
-            },
+            move |t, _| work::commit(t, &message, paths, tree),
             move |this, note, window, cx| {
                 this.publish_note = Some(note.into());
                 // The committing thread's ticks follow its files again, wherever the tab has moved since.
@@ -274,12 +251,7 @@ impl ChangesView {
             Some(skyelab_core::analytics::GitAction::Push),
             window,
             cx,
-            |t, gh| {
-                let (env, hooks) = hook_env(&t.config, &t.dir)?;
-                let gh = gh.context("no GitHub login")?;
-                let to = skyelab_git::push_with(&t.dir, &gh, &env, hooks == Some(true))?;
-                Ok(hooks_note(format!("Pushed to {to}"), hooks))
-            },
+            work::push,
             |this, note, _, cx| {
                 this.publish_note = Some(note.into());
                 this.reload_thread_details(cx);
@@ -289,22 +261,10 @@ impl ChangesView {
 
     /// Fetches and fast-forwards to the upstream; refused when the tree is dirty or the branch diverged.
     pub(super) fn pull(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.run(
-            true,
-            None,
-            window,
-            cx,
-            |t, gh| {
-                let (env, hooks) = hook_env(&t.config, &t.dir)?;
-                let gh = gh.context("no GitHub login")?;
-                let note = skyelab_git::pull_ff(&t.dir, &gh, &env, hooks == Some(true))?;
-                Ok(hooks_note(note, hooks))
-            },
-            |this, note, _, cx| {
-                this.publish_note = Some(note.into());
-                this.reload_thread_details(cx);
-            },
-        );
+        self.run(true, None, window, cx, work::pull, |this, note, _, cx| {
+            this.publish_note = Some(note.into());
+            this.reload_thread_details(cx);
+        });
     }
 
     /// The thread's Details card reads its ahead/behind counts and diff size again.
@@ -322,17 +282,7 @@ impl ChangesView {
             Some(skyelab_core::analytics::GitAction::PrOpened),
             window,
             cx,
-            move |t, gh| {
-                let url =
-                    skyelab_git::create_pr(&t.dir, &gh.context("no GitHub login")?, &title, &body)?;
-                let saved =
-                    lock(&t.store).and_then(|s| s.set_thread_pr_url(t.thread_id, Some(&url)));
-                saved.map(|()| url.clone()).map_err(|e| {
-                    e.context(format!(
-                        "opened {url}, but saving the link on the thread failed"
-                    ))
-                })
-            },
+            move |t, gh| work::open_pr(t, gh, &title, &body),
             |this, url, _, cx| {
                 this.publish_note = Some(format!("Opened {url}").into());
                 if let Some(view) = this.thread.as_ref().and_then(|t| t.upgrade()) {
