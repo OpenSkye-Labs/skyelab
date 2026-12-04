@@ -220,6 +220,7 @@ impl ThreadView {
             return;
         };
         let env = link.env.read(cx);
+        let per_account = env.speaks(skyelab_protocol::GIT_MORE_SINCE_MINOR);
         let project = env.projects.iter().find(|p| p.id == self.project_id);
         if let Some(p) = project {
             self.project_name = p.name.clone().into();
@@ -274,15 +275,16 @@ impl ThreadView {
         link.provider = provider.or(link.provider);
         // The thread's own account's list where that machine keeps one per account (Cursor, Antigravity).
         let account = thread.map(|t| t.account_id.as_str());
-        let own = crate::machine_resources::account_models(resources.as_ref(), account);
+        link.models = crate::machine_resources::thread_models(
+            resources.as_ref(),
+            account,
+            link.provider,
+            per_account,
+        );
         let offered = link.provider.and_then(|p| {
             let kind = crate::machine_resources::kind(p);
             resources?.providers.into_iter().find(|i| i.kind == kind)
         });
-        link.models = own
-            .or_else(|| offered.as_ref().map(|o| o.models.clone()))
-            .map(|models| models.iter().map(crate::machine_resources::info).collect())
-            .unwrap_or_default();
         // Full access is turned on at that machine, never from here (the serving machine refuses it too).
         link.modes = offered
             .map(|o| {

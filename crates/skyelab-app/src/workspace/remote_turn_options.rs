@@ -38,11 +38,19 @@ pub(super) fn check(
         secret: None,
     });
     let kind = crate::machine_resources::kind(provider);
-    let offered = resources
+    let mut offered = resources
         .providers
         .into_iter()
         .find(|p| p.kind == kind)
         .unwrap_or_default();
+    // `listed` is the folder's account's own list (Cursor, Antigravity): checked against that, not the common one.
+    if matches!(provider, Provider::Cursor | Provider::Antigravity) {
+        offered.models = listed
+            .of(provider)
+            .iter()
+            .map(crate::machine_resources::option)
+            .collect();
+    }
     let model =
         match &o.model {
             Some(id) => Some(offered.models.iter().find(|m| m.id == *id).ok_or_else(|| {

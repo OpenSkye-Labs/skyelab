@@ -61,14 +61,19 @@ impl KnownListed {
         out
     }
 
-    /// The models every listed account of `provider` offers: what any folder bound to one of them takes (a new
-    /// thread's account isn't known to a client yet, and an older client reads only this list).
-    pub(crate) fn common(&self, provider: Provider) -> Vec<ModelInfo> {
-        let mut lists = self
-            .lists
-            .iter()
-            .filter(|(_, p, _)| *p == provider)
-            .map(|(_, _, m)| m);
+    /// The models every account of `provider` (`accounts`: all this machine has) offers: what any folder bound to
+    /// one of them takes (a new thread's account isn't known to a client yet, and an older client reads only this
+    /// list). Nothing while any of them has no list yet (pending or failed): its threads would refuse the others'.
+    pub(crate) fn common(&self, provider: Provider, accounts: &[&str]) -> Vec<ModelInfo> {
+        let list = |a: &&str| {
+            self.lists
+                .iter()
+                .find(|(id, p, _)| id == a && *p == provider)
+        };
+        let Some(lists) = accounts.iter().map(list).collect::<Option<Vec<_>>>() else {
+            return Vec::new();
+        };
+        let mut lists = lists.into_iter().map(|(_, _, m)| m);
         let Some(first) = lists.next() else {
             return Vec::new();
         };
@@ -167,7 +172,9 @@ mod tests {
         );
         let ids = |l: Vec<ModelInfo>| l.into_iter().map(|m| m.id).collect::<Vec<_>>();
         assert_eq!(ids(k.of(Provider::Cursor)), ["auto", "gpt", "sonnet"]);
-        assert_eq!(ids(k.common(Provider::Cursor)), ["auto"]);
+        assert_eq!(ids(k.common(Provider::Cursor, &["a", "b"])), ["auto"]);
+        // Account c's listing is pending: no named model is common to all three yet.
+        assert!(k.common(Provider::Cursor, &["a", "b", "c"]).is_empty());
         assert_eq!(
             ids(k.for_account("b").of(Provider::Cursor)),
             ["auto", "sonnet"]

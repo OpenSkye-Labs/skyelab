@@ -318,3 +318,90 @@ fn each_account_publishes_its_daily_spend_today_first() {
         "an account with no turns sends none"
     );
 }
+
+/// Account B's Cursor listing is pending (or failed) while A's is in: neither the provider-wide list nor B's own
+/// thread offers A's models, which B would refuse on submit. Only "Account default" (no named model) is left.
+#[test]
+fn b_pending_a_listed_offers_b_only_the_default() {
+    let accounts = [
+        account("a", Provider::Cursor),
+        account("b", Provider::Cursor),
+    ];
+    let mut listed = crate::machine_models::KnownListed::default();
+    let auto = ModelInfo {
+        id: "auto".into(),
+        label: "Auto".into(),
+        efforts: vec![],
+        default_effort: None,
+        is_default: true,
+    };
+    listed.listed("a", Provider::Cursor, Ok(vec![auto]));
+    let r = build(&Inputs {
+        accounts: &accounts,
+        signed_in: &|_| None,
+        usage: &[],
+        spend: &[],
+        versions: &[],
+        codex_models: &[],
+        listed: &listed,
+        now_ms: 0,
+        secret: Some(""),
+    });
+    let cursor = r
+        .providers
+        .iter()
+        .find(|p| p.kind == "cursor")
+        .expect("cursor");
+    assert!(
+        cursor.models.is_empty(),
+        "provider-wide: {:?}",
+        cursor.models
+    );
+    let b = r.accounts.iter().find(|x| x.label == "b label").expect("b");
+    let ids = |m: Vec<ModelInfo>| m.into_iter().map(|m| m.id).collect::<Vec<_>>();
+    assert!(
+        ids(thread_models(
+            Some(&r),
+            Some(&b.id),
+            Some(Provider::Cursor),
+            true
+        ))
+        .is_empty()
+    );
+    // Even if the provider's list names a model, B's own (pending) list is what its thread offers.
+    let mut r2 = r.clone();
+    let i = r2
+        .providers
+        .iter()
+        .position(|p| p.kind == "cursor")
+        .expect("cursor");
+    r2.providers[i].models = r2
+        .accounts
+        .iter()
+        .find(|x| x.label == "a label")
+        .expect("a")
+        .models
+        .clone();
+    assert!(thread_models(Some(&r2), Some(&b.id), Some(Provider::Cursor), true).is_empty());
+    // An older machine (no per-account lists) still offers its provider's.
+    assert_eq!(
+        ids(thread_models(
+            Some(&r2),
+            Some(&b.id),
+            Some(Provider::Cursor),
+            false
+        )),
+        ["auto"]
+    );
+    // A's own thread still offers A's list.
+    let a = r.accounts.iter().find(|x| x.label == "a label").expect("a");
+    assert_eq!(
+        ids(thread_models(
+            Some(&r),
+            Some(&a.id),
+            Some(Provider::Cursor),
+            true
+        )),
+        ["auto"]
+    );
+}
