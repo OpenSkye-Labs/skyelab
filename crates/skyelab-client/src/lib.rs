@@ -28,6 +28,7 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 mod tls;
+mod turn;
 #[cfg(debug_assertions)]
 mod verify_rig;
 
@@ -46,7 +47,7 @@ pub use skyelab_protocol::{
     ProviderInfo, RpcError, ShellChange, ShellDelta, ShellSnapshot, Thread, ThreadEvent,
     UsageLimit, Version, is_magicdns_name,
 };
-use skyelab_protocol::{Call, Reply};
+use skyelab_protocol::{Call, Reply, TurnOptions};
 #[cfg(debug_assertions)]
 pub use verify_rig::VerifyRemote;
 
@@ -293,16 +294,11 @@ impl Client {
 
     /// Returns the new thread's id.
     pub fn start_thread(&self, project_id: i64, prompt: impl Into<String>) -> Pending<i64> {
-        let prompt = prompt.into();
-        self.call(Call::StartThread { project_id, prompt }, |r| match r {
-            Reply::ThreadStarted { thread_id } => Some(thread_id),
-            _ => None,
-        })
+        self.start_thread_with(project_id, prompt, TurnOptions::default())
     }
 
     pub fn send_message(&self, thread_id: i64, text: impl Into<String>) -> Pending<()> {
-        let text = text.into();
-        self.call(Call::SendMessage { thread_id, text }, ok)
+        self.send_message_with(thread_id, text, TurnOptions::default())
     }
 
     pub fn interrupt(&self, thread_id: i64) -> Pending<()> {

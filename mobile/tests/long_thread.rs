@@ -38,6 +38,7 @@ impl ThreadSource for LongSource {
             name: "app".into(),
             path: "/src/app".into(),
             created_at: 0,
+            provider: None,
         }]
     }
     fn threads(&self) -> Vec<Thread> {

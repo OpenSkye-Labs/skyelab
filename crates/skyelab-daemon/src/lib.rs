@@ -14,6 +14,7 @@ mod access;
 mod backend;
 mod forward;
 mod gate;
+mod not_wired;
 mod peers;
 mod pose;
 mod resources;
@@ -96,7 +97,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             port: skyelab_protocol::DEFAULT_PORT,
-            max_message_bytes: 1 << 20,
+            // A message's attachments (1.10) are up to 4 MB, about 5.4 MB as base64.
+            max_message_bytes: 8 << 20,
             max_in_flight: 16,
             idle_timeout: Duration::from_secs(300),
             gate_timeout: Duration::from_secs(10),
@@ -468,10 +470,8 @@ async fn admit(
     .await
     .map_err(|e| format!("whois task failed: {e}"))??;
 
-    let limit = shared.config.max_message_bytes;
-    let ws_config = WebSocketConfig::default()
-        .max_message_size(Some(limit))
-        .max_frame_size(Some(limit));
+    // Until its hello is approved a connection reads small messages only (`serve::widen` raises it after).
+    let ws_config = ws_config(shared.config.max_message_bytes.min(PRE_HELLO_MAX));
     let stream = shared
         .tls
         .acceptor
@@ -487,6 +487,15 @@ async fn admit(
         checked.node.name, checked.user_profile.login_name
     );
     Ok((ws, checked))
+}
+
+/// Largest message or frame read before a connection's hello was approved.
+pub(crate) const PRE_HELLO_MAX: usize = 64 << 10;
+
+pub(crate) fn ws_config(limit: usize) -> WebSocketConfig {
+    WebSocketConfig::default()
+        .max_message_size(Some(limit))
+        .max_frame_size(Some(limit))
 }
 
 /// A web page open on one of the user's devices passes whois too. Browsers always send `Origin`; native clients don't.

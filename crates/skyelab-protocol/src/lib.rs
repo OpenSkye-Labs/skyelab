@@ -7,17 +7,27 @@
 use serde::{Deserialize, Serialize};
 
 mod delegate;
+mod magicdns;
 mod resources;
 mod shell;
+mod turn;
 pub use delegate::{DELEGATION_SINCE_MINOR, DelegateOp, DelegatedFrom, Delegator, Login};
+pub use magicdns::is_magicdns_name;
 pub use resources::{
     AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
     ProviderInfo, RESOURCES_SINCE_MINOR, UsageLimit,
 };
 pub use shell::{ShellChange, ShellDelta, ShellSnapshot};
+pub use turn::{
+    MAX_WIRE_ATTACHMENT_BYTES, MAX_WIRE_ATTACHMENTS, TURN_OPTIONS_SINCE_MINOR, TurnOptions,
+    WireAttachment,
+};
 
 /// Minor bumps only add optional fields, methods or error codes. A major bump breaks the wire format.
-pub const VERSION: Version = Version { major: 1, minor: 9 };
+pub const VERSION: Version = Version {
+    major: 1,
+    minor: 10,
+};
 
 /// The minor version that added port forwarding (`forward_port`, `stop_forward`, `open_tunnel`).
 pub const FORWARDS_SINCE_MINOR: u32 = 5;
@@ -37,21 +47,6 @@ pub const TUNNEL_CAPABILITY: &str = "tunnel";
 pub const DEFAULT_PORT: u16 = 7287;
 
 pub type RequestId = u64;
-
-/// True for a MagicDNS name, `<machine>.<tailnet>.ts.net` (any case, no trailing dot): the only names a person may
-/// type for another machine. `tailscale cert` issues certificates only for these, and the client checks the
-/// certificate against the exact name, so an IP, `localhost` or a short name could never connect anyway.
-pub fn is_magicdns_name(name: &str) -> bool {
-    let label = |l: &str| {
-        (1..=63).contains(&l.len())
-            && !l.starts_with('-')
-            && !l.ends_with('-')
-            && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    };
-    let labels: Vec<&str> = name.split('.').collect();
-    matches!(labels.as_slice(), [machine, tailnet, ts, net]
-        if label(machine) && label(tailnet) && ts.eq_ignore_ascii_case("ts") && net.eq_ignore_ascii_case("net"))
-}
 
 /// A new random device key: 32 bytes as 64 lowercase hex chars. A client makes one per install and keeps it; the
 /// machine it connects to approves the key, not just the device.
@@ -137,6 +132,8 @@ impl Request {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", content = "params", rename_all = "snake_case")]
 pub enum Call {
+    /// A client sends nothing else until its reply: the serving machine then widens the socket's message cap, and
+    /// bytes sent meanwhile are lost (1.10).
     Hello {
         protocol: Version,
         #[serde(default)]
@@ -159,10 +156,16 @@ pub enum Call {
     StartThread {
         project_id: i64,
         prompt: String,
+        /// The composer's model, effort, mode and attachments (1.10). Sent only to a 1.10 machine.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<TurnOptions>,
     },
     SendMessage {
         thread_id: i64,
         text: String,
+        /// As on `start_thread` (1.10).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<TurnOptions>,
     },
     Interrupt {
         thread_id: i64,
@@ -344,6 +347,10 @@ pub struct Project {
     /// Unix ms (1.7). 0 from an older server.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub created_at: i64,
+    /// The provider kind (`claude`, `codex`, …) the folder is bound to there (1.10): the composer lists that
+    /// provider's models. `None` from an older server, or when the folder is unbound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
 }
 
 fn is_zero(n: &i64) -> bool {

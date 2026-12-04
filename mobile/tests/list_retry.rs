@@ -26,6 +26,7 @@ fn sample_project() -> Project {
         name: "app".into(),
         path: "/src/app".into(),
         created_at: 0,
+        provider: None,
     }
 }
 

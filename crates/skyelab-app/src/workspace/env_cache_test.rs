@@ -46,6 +46,7 @@ fn write_cache(dir: &Path, node: &str) {
         name: "cached-app".into(),
         path: "/remote/app".into(),
         created_at: 0,
+        provider: None,
     };
     let thread = Thread {
         id: 99,

@@ -113,6 +113,9 @@ impl ThreadView {
     }
 
     pub fn title(&self) -> SharedString {
+        if let Some(r) = &self.remote {
+            return r.title.clone();
+        }
         match &self.thread {
             Some(t) => t.title.clone().into(),
             None => "New thread".into(),

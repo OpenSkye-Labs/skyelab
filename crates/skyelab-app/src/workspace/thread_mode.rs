@@ -11,6 +11,14 @@ impl ThreadView {
         if self.is_side_chat() && mode != Mode::Plan {
             return cx.notify();
         }
+        // Another machine's thread takes only the modes that machine offers (`/plan` included).
+        if self
+            .remote
+            .as_ref()
+            .is_some_and(|r| !r.modes.contains(&mode))
+        {
+            return cx.notify();
+        }
         if mode == Mode::Bypass && self.mode != Mode::Bypass {
             self.confirm_bypass = true;
             return cx.notify();

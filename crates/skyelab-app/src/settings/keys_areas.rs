@@ -69,7 +69,6 @@ const TABLE: &[(Area, &[&str])] = &[
             "FocusComposer",
             "SchedulePrompt",
             "ScheduleText",
-            "SendRemotePrompt",
         ],
     ),
     (
@@ -77,7 +76,6 @@ const TABLE: &[(Area, &[&str])] = &[
         &[
             "Interrupt",
             "Stop",
-            "RemoteStop",
             "StopChildren",
             "RestartAgentSession",
             "FindInThread",
@@ -255,6 +253,7 @@ const TABLE: &[(Area, &[&str])] = &[
             "RetryEnvironment",
             "TrustRemoteNode",
             "NewThreadOn",
+            "PickDraftMachine",
             "OpenLinkedThread",
         ],
     ),

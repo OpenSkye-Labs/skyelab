@@ -61,6 +61,7 @@ fn a_revoke_after_the_device_hung_up_still_cancels_its_call() {
         Call::StartThread {
             project_id: 1,
             prompt: "hi".into(),
+            options: None,
         },
     );
     entered_rx

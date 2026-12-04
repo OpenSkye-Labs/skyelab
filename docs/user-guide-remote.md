@@ -45,10 +45,10 @@ allowed here once:
 - An approval is for one SkyeLab install on one machine. A reinstall, or another app on the same machine, asks again.
 
 Connected devices are listed in Settings → Sharing & access, each with a **Disconnect** button, which closes the connection at once.
-A connected device can list projects and threads, start a thread in an existing project, send follow-ups,
-interrupt, answer a permission request, answer an agent's questions and approve or reject its plan (approving moves the
+A connected device can list projects and threads, start a thread in an existing project, send follow-ups (with a
+model, effort and permission mode this machine offers, and images or text files up to 4 MB in all), interrupt, answer a permission request, answer an agent's questions and approve or reject its plan (approving moves the
 thread out of Plan mode here, as a click does). Each is answered once the agent took it, or with why it couldn't
-(within 20 seconds). It can't add projects, change accounts or
+(within 20 seconds). It can't turn on Full access (only this machine can), add projects, change accounts or
 bindings, or open terminals. Turning sharing off closes every connection.
 
 ## Your machines
@@ -59,7 +59,7 @@ switch to a machine, and nothing about a project tells you where it lives except
 
 **Settings → Machines** (under Connections) manages them: whether this machine is shared (its **Sharing &
 access…** button goes to the switch and who may connect), and under **Your machines** every machine you added, with
-its state, an on/off switch, **Retry** (while it is on and not connected: a fresh connection, its wait starting over; that machine's open thread pages close),
+its state, an on/off switch, **Retry** (while it is on and not connected: a fresh connection, its wait starting over; that machine's open thread pages stay and pick up where they were),
 **Trust it** (when the name now answers from another machine, below) and **Forget** (removes it and turns off delegating to it; adding it again still
 checks it is the same machine). Your online tailnet devices not added yet are listed there too, with **Add**. **Add by
 MagicDNS name**: type a name such as `desktop.example.ts.net` and click **Connect**. Only full MagicDNS names work,
@@ -89,9 +89,16 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   only project), **New thread** and its shortcut open a new thread page aimed at that machine; otherwise the **New
   thread in…** picker lists it as **New thread in: app · On desktop**. Your first message starts the thread there,
   under the account that machine has bound to the folder (this machine never picks one for it).
-- Click a row to open the thread right here, as the page. You can send follow-ups, stop it, answer its permission
-  requests and questions, approve plans, and find in it with ⌘F (Ctrl+F). Its agent runs on that machine, on that
-  machine's accounts; nothing here can change its accounts, bindings or projects.
+- When a project of the same name is on more than one connected machine, the machine chip under a new thread's
+  composer is a menu (**Run on**): pick where the thread runs before you send, and what you typed comes along. After
+  the first message the chip is a plain label: a thread stays on its machine.
+- Click a row to open the thread right here, as the page. It is the same thread page as this machine's, with an
+  **On desktop** pill in its header: the same timeline, approval cards, questions and plans, and the same composer.
+  The model, effort and permission menus list what that machine has for the folder's provider (Full access is left
+  out: turn it on at that machine), each send carries your picks, and you can attach images and text files (up to
+  4 MB in all per message). Its agent runs on that machine, on that machine's accounts; nothing here can change its
+  accounts, bindings or projects. A machine running an older SkyeLab takes plain messages only: a send with a pick or
+  a file says to update SkyeLab there.
 - Settle and snooze its threads from the row's hover buttons and right-click menu, with **Undo**: the thread is
   settled or snoozed on that machine, so its own sidebar shows it there as well, and the row moves to this list's
   **Settled** or **Snoozed** shelf, after this machine's own shelved threads. While the machine is offline, the

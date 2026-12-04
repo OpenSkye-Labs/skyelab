@@ -32,6 +32,7 @@ fn a_remote_client_answers_a_pending_permission(cx: &mut TestAppContext) {
         Call::StartThread {
             project_id,
             prompt: "permit the deploy".into(),
+            options: None,
         },
     );
     let thread_id = match client.reply(2, &mut events, cx) {

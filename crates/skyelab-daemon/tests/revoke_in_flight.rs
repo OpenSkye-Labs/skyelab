@@ -72,6 +72,7 @@ fn start_call(ws: &mut Client) {
         Call::StartThread {
             project_id: 1,
             prompt: "hi".into(),
+            options: None,
         },
     );
 }

@@ -47,6 +47,17 @@ impl ThreadView {
 
     /// The efforts the current pick takes, in order.
     fn picker_efforts(&self) -> Vec<String> {
+        if self.remote.is_some() {
+            let listed = self.listed().unwrap_or_default();
+            let model = match &self.composer.pick.model {
+                Some(id) => listed.iter().find(|m| m.id == *id),
+                None => listed
+                    .iter()
+                    .find(|m| m.is_default)
+                    .or_else(|| listed.first()),
+            };
+            return model.map(|m| m.efforts.clone()).unwrap_or_default();
+        }
         let provider = self.composer_account().map(|a| a.provider);
         match (&self.composer.pick.model, provider) {
             (Some(id), Some(Provider::Codex | Provider::Antigravity)) => self
@@ -80,9 +91,7 @@ impl ThreadView {
             return div().into_any_element();
         };
         let theme = cx.theme();
-        let provider = self
-            .composer_account()
-            .map_or(Provider::Claude, |a| a.provider);
+        let provider = self.shown_provider().unwrap_or(Provider::Claude);
         let pick = self.composer.pick.clone();
         let rows = self.picker_rows(cx);
         let hi = state.hi;
@@ -194,25 +203,27 @@ impl ThreadView {
         });
         // A draft can go to several models at once (T3's multiple-model send); a thread with a row can't. Counted
         // unfiltered (the default row plus 2 or more models), so a search doesn't hide it.
-        let several = (self.thread.is_none() && self.picker_models("").len() > 2).then(|| {
-            h_flex()
-                .id("compare-start")
-                .role(gpui::accesskit::Role::Button)
-                .aria_label("Send to several models…")
-                .h(px(28.))
-                .px_2()
-                .gap_2()
-                .rounded(ui::RADIUS_SM)
-                .text_size(ui::BODY)
-                .hover(|this| this.bg(theme.accent))
-                .child(
-                    Icon::new(SkyeIcon::Columns2)
-                        .size_3()
-                        .text_color(theme.muted_foreground),
-                )
-                .child("Send to several models…")
-                .on_click(cx.listener(|this, _, _, cx| this.start_compare(cx)))
-        });
+        let several =
+            (self.thread.is_none() && self.remote.is_none() && self.picker_models("").len() > 2)
+                .then(|| {
+                    h_flex()
+                        .id("compare-start")
+                        .role(gpui::accesskit::Role::Button)
+                        .aria_label("Send to several models…")
+                        .h(px(28.))
+                        .px_2()
+                        .gap_2()
+                        .rounded(ui::RADIUS_SM)
+                        .text_size(ui::BODY)
+                        .hover(|this| this.bg(theme.accent))
+                        .child(
+                            Icon::new(SkyeIcon::Columns2)
+                                .size_3()
+                                .text_color(theme.muted_foreground),
+                        )
+                        .child("Send to several models…")
+                        .on_click(cx.listener(|this, _, _, cx| this.start_compare(cx)))
+                });
         let note = self.session.is_some().then(|| {
             hint(
                 "A new effort applies when the agent starts again; a new model, from the next message.",

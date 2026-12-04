@@ -181,6 +181,8 @@ mod sidebar_drag_test;
 #[cfg(test)]
 mod env_one_app_test;
 #[cfg(test)]
+mod remote_view_test;
+#[cfg(test)]
 mod env_whois_test;
 #[cfg(all(test, unix))]
 mod exit_holding_stdout_test;

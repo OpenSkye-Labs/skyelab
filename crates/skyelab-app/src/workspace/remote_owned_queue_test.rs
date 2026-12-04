@@ -98,8 +98,8 @@ fn a_second_follow_up_while_the_background_view_loads_is_not_refused(cx: &mut Te
     let (r1, a1) = flume::bounded::<Result<(), RpcError>>(1);
     let (r2, a2) = flume::bounded::<Result<(), RpcError>>(1);
     ws.update_in(cx, |ws, window, cx| {
-        ws.remote_send(id, "first", (r1, Default::default()), window, cx);
-        ws.remote_send(id, "second", (r2, Default::default()), window, cx);
+        ws.remote_send(id, "first", Default::default(), (r1, Default::default()), window, cx);
+        ws.remote_send(id, "second", Default::default(), (r2, Default::default()), window, cx);
     });
     wait_until(cx, "both answers", |_| !a1.is_empty() && !a2.is_empty());
     assert_eq!(a1.try_recv().expect("answered"), Ok(()), "first");

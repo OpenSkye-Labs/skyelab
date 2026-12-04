@@ -4,14 +4,14 @@
 use super::env_harness::*;
 use super::env_linked::OpenLinkedThread;
 use super::env_mode::TrustRemoteNode;
-use super::remote_thread::RemoteThreadView;
+use super::thread::ThreadView;
 use super::thread_model::Item;
 use super::*;
 use gpui::{TestAppContext, VisualTestContext};
 use skyelab_core::{Account, AppSettings};
 use skyelab_daemon::testing::NODE_NAME;
 
-fn texts(view: &Entity<RemoteThreadView>, cx: &mut VisualTestContext) -> Vec<String> {
+fn texts(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> Vec<String> {
     view.read_with(cx, |v, _| {
         v.items
             .iter()
@@ -28,7 +28,7 @@ fn open_thread(
     ws: &Entity<Workspace>,
     remote: &RemoteSide,
     cx: &mut VisualTestContext,
-) -> Entity<RemoteThreadView> {
+) -> Entity<ThreadView> {
     connect(ws, remote, cx);
     click_row(ws, "app", cx);
     wait_until(cx, "remote threads", |cx| {
@@ -84,8 +84,8 @@ fn remote_threads_show_the_account_label(cx: &mut TestAppContext) {
     remote.serve();
     let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
     let view = open_thread(&ws, &remote, cx);
-    view.read_with(cx, |v, cx| {
-        assert_eq!(v.account(cx).as_deref(), Some("Work (Team) · work"))
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.remote_account().as_deref(), Some("Work (Team) · work"))
     });
 }
 

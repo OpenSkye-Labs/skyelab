@@ -178,6 +178,7 @@ fn remote_start_runs_under_the_bound_account_shows_locally_and_pushes_events(
         Call::StartThread {
             project_id,
             prompt: "hello from the phone".into(),
+            options: None,
         },
     );
     let thread_id = match client.reply(2, &mut events, cx) {
@@ -228,6 +229,7 @@ fn remote_start_runs_under_the_bound_account_shows_locally_and_pushes_events(
         Call::SendMessage {
             thread_id,
             text: "and again".into(),
+            options: None,
         },
     );
     // The first prompt's session may still be starting; retry like a client would.
@@ -244,6 +246,7 @@ fn remote_start_runs_under_the_bound_account_shows_locally_and_pushes_events(
                     Call::SendMessage {
                         thread_id,
                         text: "and again".into(),
+                        options: None,
                     },
                 );
             }
@@ -274,6 +277,7 @@ fn remote_start_runs_under_the_bound_account_shows_locally_and_pushes_events(
         Call::SendMessage {
             thread_id: 9999,
             text: "x".into(),
+            options: None,
         },
     );
     assert_eq!(
@@ -285,6 +289,7 @@ fn remote_start_runs_under_the_bound_account_shows_locally_and_pushes_events(
         Call::StartThread {
             project_id: 9999,
             prompt: "x".into(),
+            options: None,
         },
     );
     assert_eq!(
@@ -303,6 +308,7 @@ fn remote_start_on_an_unbound_project_is_refused_with_no_thread(cx: &mut TestApp
         Call::StartThread {
             project_id,
             prompt: "hi".into(),
+            options: None,
         },
     );
     let error = error_of(client.reply(2, &mut Vec::new(), cx));
@@ -321,6 +327,7 @@ fn remote_start_on_an_unbound_project_is_refused_with_no_thread(cx: &mut TestApp
         Call::StartThread {
             project_id,
             prompt: "  ".into(),
+            options: None,
         },
     );
     assert_eq!(
@@ -358,6 +365,7 @@ fn remote_start_whose_agent_fails_to_launch_is_an_error(cx: &mut TestAppContext)
         Call::StartThread {
             project_id,
             prompt: "hi".into(),
+            options: None,
         },
     );
     let error = error_of(client.reply(2, &mut Vec::new(), cx));

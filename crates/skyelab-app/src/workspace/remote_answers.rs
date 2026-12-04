@@ -80,6 +80,17 @@ impl Workspace {
         Some(self.open_view(id, cx)?.read(cx).mode)
     }
 
+    /// Queues `n` messages on the open thread, as follow-ups behind a running turn would be.
+    pub(crate) fn fill_queue(&self, id: i64, n: usize, cx: &mut gpui::App) {
+        if let Some(view) = self.open_view(id, cx) {
+            view.update(cx, |v, _| {
+                for i in 0..n {
+                    v.composer.queue.push(format!("waiting {i}"), Vec::new());
+                }
+            });
+        }
+    }
+
     /// Puts the open thread in `mode` without telling its agent (as a thread started in that mode would be).
     pub(crate) fn put_thread_in_mode(
         &self,

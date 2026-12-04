@@ -333,6 +333,9 @@ impl ThreadView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.remote.is_some() {
+            return self.remote_interrupt(cx);
+        }
         if let Some(session) = self.session.clone() {
             self.in_background(cx, move || lock(&session)?.interrupt());
             if self.turn_running() {
@@ -342,6 +345,10 @@ impl ThreadView {
     }
 
     pub(in crate::workspace) fn stop(&mut self, _: &Stop, _: &mut Window, cx: &mut Context<Self>) {
+        // Remote: the other machine interrupts.
+        if self.remote.is_some() {
+            return self.remote_interrupt(cx);
+        }
         self.stop_requested = true;
         // While starting, the start task sees the flag and kills the new session.
         if !self.starting {

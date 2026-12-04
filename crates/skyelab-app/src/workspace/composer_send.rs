@@ -33,10 +33,10 @@ impl ThreadView {
         }
     }
 
-    /// The composer's files for a send; an outside sender's message never takes them.
+    /// The composer's files for a send; an outside sender's message never takes them, only the files it brought.
     pub(in crate::workspace) fn take_attachments(&mut self, external: bool) -> Vec<Attachment> {
         if external {
-            Vec::new()
+            std::mem::take(&mut self.composer.external_attachments)
         } else {
             self.composer.pasted = None;
             std::mem::take(&mut self.composer.attachments)
@@ -98,6 +98,9 @@ impl ThreadView {
     }
 
     pub(in crate::workspace) fn turn_running(&self) -> bool {
+        if let Some(r) = &self.remote {
+            return r.running;
+        }
         self.session.is_some() && self.turns.load(std::sync::atomic::Ordering::SeqCst) > 0
     }
 
@@ -224,9 +227,15 @@ impl ThreadView {
         {
             return self.advance_question(window, cx);
         }
+        // Another machine's thread goes to that machine (`thread_remote.rs`).
+        if self.remote.is_some() {
+            return self.remote_submit(how, window, cx);
+        }
         let text = self.prompt.read(cx).value().trim().to_string();
-        let has_files = !external
-            && !(self.composer.attachments.is_empty() && self.composer.contexts.is_empty());
+        let has_files = match external {
+            true => !self.composer.external_attachments.is_empty(),
+            false => !(self.composer.attachments.is_empty() && self.composer.contexts.is_empty()),
+        };
         if (text.is_empty() && !has_files) || self.read_only || self.starting {
             return;
         }
@@ -333,7 +342,8 @@ impl ThreadView {
                 }
                 let text = self.take_contexts(text, external);
                 if external {
-                    self.composer.queue.push(text, Vec::new());
+                    let files = self.take_attachments(true);
+                    self.composer.queue.push(text, files);
                     self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
                     if let Some(reply) = self.on_sent.take() {
                         let _ = reply.send(Ok(()));
@@ -381,7 +391,12 @@ impl ThreadView {
 impl ThreadView {
     /// Runs `text` when it is one of SkyeLab's own commands with no argument: `/model` opens the model picker,
     /// `/plan` and `/default` switch the permission mode (T3's slash commands). False for anything else.
-    fn local_command(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(in crate::workspace) fn local_command(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         match text {
             "/model" => {
                 if self.composer.picker.is_none() {

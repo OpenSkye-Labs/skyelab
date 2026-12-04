@@ -47,3 +47,17 @@ pub(in crate::workspace) fn fits(provider: Provider, model: &str) -> bool {
         Provider::Antigravity => !claude_alias,
     }
 }
+
+/// The text a prompt is stored and shown as: what the agent got, plus the names of its files.
+pub(in crate::workspace) fn shown_prompt(text: &str, attachments: &[Attachment]) -> String {
+    if attachments.is_empty() {
+        return text.to_owned();
+    }
+    let names: Vec<&str> = attachments.iter().map(|a| a.name.as_str()).collect();
+    let files = format!("Attached: {}", names.join(", "));
+    if text.is_empty() {
+        files
+    } else {
+        format!("{text}\n\n{files}")
+    }
+}

@@ -9,6 +9,7 @@ fn sample() -> Cached {
         name: "app".into(),
         path: "/remote/app".into(),
         created_at: 5,
+        provider: None,
     };
     let thread = Thread {
         id: 7,
