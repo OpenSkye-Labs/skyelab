@@ -257,6 +257,10 @@ impl ThreadView {
             .and_then(provider_of)
             .or(by_account);
         if let Some(t) = thread {
+            // The title that machine gave it (a generated one replaces the first line typed here).
+            link.title = skyelab_core::hidden_text::reveal(&t.title)
+                .into_owned()
+                .into();
             link.account = Some(match &t.account_label {
                 Some(label) => format!("{label} · {}", t.account_id),
                 None => t.account_id.clone(),

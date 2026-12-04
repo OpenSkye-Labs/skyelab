@@ -222,3 +222,41 @@ fn a_new_threads_machine_is_picked_in_the_composer_and_locks_once_sent(cx: &mut 
     });
     assert_eq!(shown(&ws, cx), Some(moved), "a sent thread stays on its machine");
 }
+
+/// A draft moved to another machine leaves nothing behind here: a new draft in the same project starts empty.
+#[gpui::test]
+fn a_moved_draft_leaves_no_saved_copy_here(cx: &mut TestAppContext) {
+    use super::env_mode::draft_machine::PickDraftMachine;
+    let remote = remote_side(FakeTailnet::default());
+    let (ws, local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
+    let mine = local.lock().expect("store").create_project("app", Path::new("/local/app")).expect("p").id;
+    ws.update(cx, |ws, cx| ws.load_projects(None, cx));
+    connect(&ws, &remote, cx);
+    wait_until(cx, "the remote project", |cx| remote_project_names(&ws, cx) == ["app"]);
+    let new_here = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        ws.update_in(cx, |_, window, cx| {
+            window.dispatch_action(Box::new(super::thread_list::NewThreadIn { id: mine }), cx)
+        });
+        cx.run_until_parked();
+        shown(ws, cx).expect("a draft")
+    };
+    let draft = new_here(&ws, cx);
+    draft.update_in(cx, |v, window, cx| {
+        v.set_prompt("moving text", window, cx);
+        v.composer
+            .attachments
+            .push(skyelab_agent::Attachment::new("a.txt", b"hi".to_vec()).expect("text"));
+    });
+    cx.run_until_parked();
+    let there = remote.project_id;
+    ws.update_in(cx, |_, window, cx| {
+        window.dispatch_action(Box::new(PickDraftMachine { host: Some(NODE_NAME.into()), id: there }), cx)
+    });
+    let moved = shown(&ws, cx).expect("moved");
+    moved.read_with(cx, |v, _| assert_eq!(v.composer.attachments.len(), 1, "the file came along"));
+    let again = new_here(&ws, cx);
+    again.read_with(cx, |v, cx| {
+        assert_eq!(v.prompt.read(cx).value(), "", "no copy left here");
+        assert!(v.composer.attachments.is_empty());
+    });
+}

@@ -96,7 +96,15 @@ impl Workspace {
             return;
         }
         let text = old.read(cx).prompt.read(cx).value().to_string();
-        old.update(cx, |v, cx| v.set_prompt("", window, cx));
+        // The text and files move: the old draft's saved copy is cleared now, or a new draft here would bring it back.
+        let files = old.update(cx, |v, cx| {
+            v.set_prompt("", window, cx);
+            let files = std::mem::take(&mut v.composer.attachments);
+            if v.remote.is_none() {
+                v.save_draft(cx);
+            }
+            files
+        });
         match &a.host {
             None => self.new_thread_in(&crate::workspace::NewThreadIn { id: a.id }, window, cx),
             Some(host) => self.new_thread_on(
@@ -113,9 +121,17 @@ impl Workspace {
             _ => None,
         };
         let Some(new) = new.filter(|v| picked(v.read(cx), cx)) else {
-            return; // the machine or project went away meanwhile
+            // The machine or project went away meanwhile: what was typed stays where it was.
+            old.update(cx, |v, cx| {
+                v.set_prompt(text, window, cx);
+                v.composer.attachments = files;
+            });
+            return;
         };
-        new.update(cx, |v, cx| v.set_prompt(text, window, cx));
+        new.update(cx, |v, cx| {
+            v.set_prompt(text, window, cx);
+            v.composer.attachments.extend(files);
+        });
         // The old draft goes: a remote one from its machine's tabs, a local one as a closed tab.
         if old.read(cx).remote.is_some() {
             self.env.tabs.retain(|(t, _)| *t != old);

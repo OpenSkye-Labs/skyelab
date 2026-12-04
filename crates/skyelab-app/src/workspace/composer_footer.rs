@@ -178,7 +178,10 @@ impl ThreadView {
         // A side chat runs on its thread's machine (#260): no switcher there.
         let machine = self.composer.footer.machine.clone().filter(|_| !side);
         let machine_w = machine.clone().map(|m| {
-            let chip = machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black());
+            // The draft's machine picker is wider than the plain chip (its caret): measure what is drawn.
+            let chip = self.render_machine_pick(m.clone()).unwrap_or_else(|| {
+                machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black()).into_any_element()
+            });
             measure(chip, whole, &family, window, cx).clamp(MACHINE_FLOOR, MACHINE_MAX)
         });
         // The branch keeps the end of its name, six letters at least (#238: a fixed 60 px held "…6-dur").
