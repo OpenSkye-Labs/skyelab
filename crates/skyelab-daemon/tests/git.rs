@@ -1,0 +1,275 @@
+//! `git { at, op }` (1.12): each op's scopes, the folder from this machine's store checked by R5's reach, and the
+//! Files reads answered here without hidden, denied or outside paths. The rest reaches the app with the checked folder.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use common::*;
+use skyelab_core::DeviceScope;
+use skyelab_daemon::testing::{FakeTailnet, Peer, approvals};
+use skyelab_daemon::{Agents, Backend, StoreBackend};
+use skyelab_protocol::{
+    Call, DirEntry, EntryKind, ErrorCode, FileContent, GitAt, GitOp, GitReply, Reply, RpcError,
+    ServerMessage,
+};
+use skyelab_store::Store;
+
+type Seen = Arc<Mutex<Vec<(Option<i64>, PathBuf, GitOp)>>>;
+
+struct Agent(Seen);
+
+impl Agents for Agent {
+    fn start_thread(&self, _: i64, _: &str) -> Result<i64, RpcError> {
+        Ok(1)
+    }
+    fn send_message(&self, _: i64, _: &str) -> Result<(), RpcError> {
+        Ok(())
+    }
+    fn interrupt(&self, _: i64) -> Result<(), RpcError> {
+        Ok(())
+    }
+    fn git(&self, thread_id: Option<i64>, dir: &Path, op: GitOp) -> Result<GitReply, RpcError> {
+        self.0
+            .lock()
+            .expect("seen lock")
+            .push((thread_id, dir.to_owned(), op));
+        Ok(GitReply::Done { note: "ran".into() })
+    }
+}
+
+struct Rig {
+    daemon: skyelab_daemon::Daemon,
+    seen: Seen,
+    home: tempfile::TempDir,
+    /// The thread in `~/code/app`, and one whose folder is outside every root.
+    thread: i64,
+    outside: i64,
+    project: i64,
+    _elsewhere: tempfile::TempDir,
+}
+
+fn rig(scopes: &[DeviceScope]) -> Rig {
+    let home = tempfile::tempdir().expect("tempdir");
+    let elsewhere = tempfile::tempdir().expect("tempdir");
+    let app = home.path().join("code/app");
+    std::fs::create_dir_all(app.join("src")).expect("app");
+    std::fs::create_dir_all(app.join(".git")).expect("git dir");
+    std::fs::write(app.join(".git/config"), "[remote]\n").expect("config");
+    std::fs::write(app.join(".env"), "SECRET=1\n").expect("env");
+    std::fs::write(app.join("README.md"), "hello\n").expect("readme");
+    std::fs::write(app.join("src/blob.bin"), [0u8, 1, 2]).expect("bin");
+    std::fs::write(home.path().join("private.txt"), "home file\n").expect("home");
+    std::fs::create_dir_all(home.path().join(".ssh")).expect("ssh");
+    std::fs::write(home.path().join(".ssh/id"), "key\n").expect("key");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(home.path().join(".ssh/id"), app.join("key")).expect("link");
+        std::os::unix::fs::symlink(elsewhere.path(), app.join("out")).expect("link");
+    }
+    let store = Store::open_in_memory().expect("store");
+    let p = store.create_project("app", &app).expect("project");
+    let new = |cwd: &Path| {
+        let row = skyelab_store::NewThread {
+            project_id: p.id,
+            title: "t",
+            cwd,
+            account_id: "work",
+            status: "idle",
+        };
+        store.create_thread(&row).expect("thread").id
+    };
+    let thread = new(&app);
+    let outside = new(elsewhere.path());
+    let seen = Seen::default();
+    let backend: Arc<dyn Backend> = Arc::new(
+        StoreBackend::new(store, Agent(seen.clone())).with_home(Some(home.path().to_owned())),
+    );
+    let mut config = test_config();
+    config.scopes = vec![(approvals()[0].clone(), scopes.to_vec())];
+    let daemon = start(FakeTailnet::new(Peer::Own), backend, config);
+    Rig {
+        daemon,
+        seen,
+        home,
+        thread,
+        outside,
+        project: p.id,
+        _elsewhere: elsewhere,
+    }
+}
+
+fn ask(rig: &Rig, at: GitAt, op: GitOp) -> Result<GitReply, RpcError> {
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    send(&mut ws, 2, Call::Git { at, op });
+    match recv(&mut ws) {
+        Some(ServerMessage::Response {
+            result: Reply::Git(r),
+            ..
+        }) => Ok(r),
+        Some(ServerMessage::Error { error, .. }) => Err(error),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+const BOTH: [DeviceScope; 2] = [DeviceScope::BrowseFolders, DeviceScope::OperateThreads];
+
+fn list(path: &str) -> GitOp {
+    GitOp::ListDir { path: path.into() }
+}
+
+fn read(path: &str) -> GitOp {
+    GitOp::ReadFile { path: path.into() }
+}
+
+#[test]
+fn reads_need_browse_and_run_threads_and_writes_need_run_threads() {
+    let rig = rig(&[DeviceScope::OperateThreads]);
+    let err = ask(&rig, GitAt::Thread(rig.thread), list("")).unwrap_err();
+    assert_eq!(err.code, ErrorCode::NotPermitted);
+    assert!(err.message.contains("Browse folders"), "{}", err.message);
+    assert!(ask(&rig, GitAt::Thread(rig.thread), GitOp::Push).is_ok());
+
+    let rig = self::rig(&[DeviceScope::BrowseFolders]);
+    let err = ask(&rig, GitAt::Thread(rig.thread), GitOp::Branch).unwrap_err();
+    assert_eq!(
+        err.code,
+        ErrorCode::NotPermitted,
+        "browse alone never reads"
+    );
+    let err = ask(&rig, GitAt::Thread(rig.thread), GitOp::Pull).unwrap_err();
+    assert_eq!(err.code, ErrorCode::NotPermitted);
+    assert!(
+        rig.seen.lock().unwrap().is_empty(),
+        "nothing reached the app"
+    );
+}
+
+#[test]
+fn a_listing_leaves_out_hidden_entries_and_reads_stay_in_the_folder() {
+    let rig = rig(&BOTH);
+    let at = GitAt::Thread(rig.thread);
+    let Ok(GitReply::Dir(l)) = ask(&rig, at, list("")) else {
+        panic!("listing")
+    };
+    let names: Vec<&str> = l.entries.iter().map(|e| e.name.as_str()).collect();
+    assert!(
+        names.contains(&"README.md") && names.contains(&"src"),
+        "{names:?}"
+    );
+    assert!(!names.iter().any(|n| n.starts_with('.')), "{names:?}");
+    assert!(l.entries.contains(&DirEntry {
+        name: "src".into(),
+        kind: EntryKind::Dir
+    }));
+    assert_eq!(
+        ask(&rig, at, read("README.md")).unwrap(),
+        GitReply::File(FileContent::Text("hello\n".into()))
+    );
+    assert_eq!(
+        ask(&rig, at, read("src/blob.bin")).unwrap(),
+        GitReply::File(FileContent::Binary)
+    );
+    for hidden in [".git/config", ".env", "src/../.env"] {
+        let err = ask(&rig, at, read(hidden)).unwrap_err();
+        assert!(
+            matches!(err.code, ErrorCode::NotPermitted | ErrorCode::BadRequest),
+            "{hidden}: {err:?}"
+        );
+    }
+    assert_eq!(
+        ask(&rig, at, list(".git")).unwrap_err().code,
+        ErrorCode::NotPermitted
+    );
+    assert_eq!(
+        ask(&rig, at, read("../../private.txt")).unwrap_err().code,
+        ErrorCode::BadRequest
+    );
+    // Absolute paths are read inside the folder, never as themselves.
+    assert!(
+        ask(
+            &rig,
+            at,
+            read(&rig.home.path().join("private.txt").display().to_string())
+        )
+        .is_err()
+    );
+    #[cfg(unix)]
+    {
+        assert!(
+            ask(&rig, at, read("key")).is_err(),
+            "a link to a hidden file"
+        );
+        assert!(
+            ask(&rig, at, list("out")).is_err(),
+            "a link out of the folder"
+        );
+    }
+    assert!(
+        rig.seen.lock().unwrap().is_empty(),
+        "files never reach the app"
+    );
+}
+
+#[test]
+fn a_folder_outside_the_roots_is_refused_before_anything_runs() {
+    let rig = rig(&BOTH);
+    for op in [
+        list(""),
+        GitOp::Changes {
+            ignore_whitespace: false,
+        },
+        GitOp::Push,
+    ] {
+        let err = ask(&rig, GitAt::Thread(rig.outside), op).unwrap_err();
+        assert_eq!(err.code, ErrorCode::NotPermitted);
+    }
+    assert_eq!(
+        ask(&rig, GitAt::Thread(999), GitOp::Branch)
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+    assert!(rig.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_app_gets_the_checked_folder_and_writes_need_a_thread() {
+    let rig = rig(&BOTH);
+    let app = std::fs::canonicalize(rig.home.path().join("code/app")).unwrap();
+    ask(
+        &rig,
+        GitAt::Thread(rig.thread),
+        GitOp::Changes {
+            ignore_whitespace: true,
+        },
+    )
+    .unwrap();
+    ask(&rig, GitAt::Project(rig.project), GitOp::Branch).unwrap();
+    let err = ask(&rig, GitAt::Project(rig.project), GitOp::Push).unwrap_err();
+    assert_eq!(err.code, ErrorCode::BadRequest);
+    let bad = GitOp::Commit {
+        message: "m".into(),
+        paths: vec![],
+        tree: "--all".into(),
+    };
+    assert_eq!(
+        ask(&rig, GitAt::Thread(rig.thread), bad).unwrap_err().code,
+        ErrorCode::BadRequest
+    );
+    let seen = rig.seen.lock().unwrap().clone();
+    assert_eq!(
+        seen,
+        vec![
+            (
+                Some(rig.thread),
+                app.clone(),
+                GitOp::Changes {
+                    ignore_whitespace: true
+                }
+            ),
+            (None, app, GitOp::Branch),
+        ]
+    );
+}

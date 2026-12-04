@@ -164,6 +164,7 @@ mod tests {
             effort: effort.map(Into::into),
             mode: mode.map(Into::into),
             attachments: vec![],
+            worktree: false,
         }
     }
 

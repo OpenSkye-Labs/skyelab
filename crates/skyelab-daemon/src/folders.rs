@@ -170,13 +170,47 @@ impl Reach {
     }
 }
 
+impl Reach {
+    /// A thread's or project's folder (1.12), links followed: reachable as `browse_folder` would reach it, or the
+    /// thread's own SkyeLab worktree (`own_worktree`), which lives in this machine's data dir. Nothing else is read.
+    pub(crate) fn folder(&self, path: &Path, own_worktree: bool) -> Result<PathBuf, RpcError> {
+        let dir = real_dir(path).ok_or_else(missing)?;
+        if own_worktree && is_worktree(&dir) && !self.denied.iter().any(|d| d.starts_with(&dir)) {
+            return Ok(dir);
+        }
+        match self.root_of(&dir) {
+            None => Err(outside()),
+            Some(root) if self.private(root, &dir) => Err(private()),
+            Some(_) => Ok(dir),
+        }
+    }
+
+    /// `full` (links followed) below a checked `folder` is off limits: a hidden part on the way, or inside a denied
+    /// folder that `folder` itself isn't in.
+    pub(crate) fn private_below(&self, folder: &Path, full: &Path) -> bool {
+        hidden_below(folder, full)
+            || (self.denied.iter()).any(|d| full.starts_with(d) && !folder.starts_with(d))
+    }
+}
+
+/// Inside SkyeLab's worktrees folder (`skyelab_git`'s, release or debug), where a thread's own worktree lives.
+fn is_worktree(dir: &Path) -> bool {
+    let Some(data) = dirs::data_dir() else {
+        return false;
+    };
+    ["skyelab", "skyelab-dev"]
+        .map(|app| real_or_as_is(data.join(app).join("worktrees")))
+        .iter()
+        .any(|w| dir.starts_with(w) && dir != w)
+}
+
 /// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.
 fn hidden_below(root: &Path, dir: &Path) -> bool {
     dir.strip_prefix(root)
         .is_ok_and(|rest| rest.iter().any(|c| c.to_string_lossy().starts_with('.')))
 }
 
-fn private() -> RpcError {
+pub(crate) fn private() -> RpcError {
     RpcError::new(
         ErrorCode::NotPermitted,
         "another device can't reach that folder here: it is hidden, or holds this machine's own settings or accounts",

@@ -37,6 +37,7 @@ fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppCon
         effort: Some("high".into()),
         mode: Some("plan".into()),
         attachments: vec![WireAttachment::new("notes.txt", b"remote-notes-content")],
+        worktree: false,
     };
     let thread_id = match start(&client, 2, project_id, options, &mut events, cx) {
         ServerMessage::Response {

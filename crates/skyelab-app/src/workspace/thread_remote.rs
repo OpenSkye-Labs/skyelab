@@ -440,6 +440,7 @@ impl ThreadView {
                 .iter()
                 .map(|a| WireAttachment::new(a.name.clone(), &a.data))
                 .collect(),
+            worktree: false,
         }
     }
 

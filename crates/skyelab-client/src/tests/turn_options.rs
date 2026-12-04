@@ -17,6 +17,7 @@ fn picks() -> TurnOptions {
         effort: Some("high".into()),
         mode: Some("plan".into()),
         attachments: vec![WireAttachment::new("a.txt", b"hi")],
+        worktree: false,
     }
 }
 

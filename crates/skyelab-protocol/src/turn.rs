@@ -27,6 +27,9 @@ pub struct TurnOptions {
     pub mode: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<WireAttachment>,
+    /// A new thread runs in its own new worktree there (1.12); ignored on a follow-up.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub worktree: bool,
 }
 
 /// One attached file: its name and its bytes as standard base64.
@@ -52,6 +55,7 @@ impl TurnOptions {
             && self.effort.is_none()
             && self.mode.is_none()
             && self.attachments.is_empty()
+            && !self.worktree
     }
 
     /// The attachments as (file name, bytes), refused whole when there are too many, they add up to more than

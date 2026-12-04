@@ -350,8 +350,7 @@ fn on_call(
         error: RpcError::new(code, message),
     };
     let step = (|| {
-        let scope = crate::scopes::required(&call);
-        if let Some(refused) = crate::scopes::refusal(&shared.access, &shared.peers, who, scope) {
+        if let Some(refused) = crate::scopes::refused(&call, &shared.access, &shared.peers, who) {
             return Step::Send(ServerMessage::Error {
                 id: Some(id),
                 error: refused,
