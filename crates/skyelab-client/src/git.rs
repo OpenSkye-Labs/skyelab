@@ -1,0 +1,37 @@
+//! Changes, files and git on the environment (protocol 1.12): its thread's diff, file tree and file reads, its branch,
+//! and Commit / Push / Pull / Open PR there. That machine runs each under its own folder binding; nothing here names an
+//! account, a token or a config dir.
+
+use skyelab_protocol::{Call, GIT_SINCE_MINOR, GitAt, GitOp, GitReply, Reply};
+
+use crate::{Client, Pending, too_old};
+
+impl Client {
+    /// Reads or acts on a thread's (or a project's) folder on the environment. Reads need this device's browse and
+    /// run-threads scopes there, actions run threads (`not_permitted` otherwise). An environment older than 1.12, or
+    /// one whose version isn't known yet, is never asked: it fails here with a `NotWired` error that says to update
+    /// SkyeLab there. A listing comes back bounded, and a diff whose rows name files it doesn't list is refused.
+    pub fn git(&self, at: GitAt, op: GitOp) -> Pending<GitReply> {
+        if self
+            .hello()
+            .is_none_or(|h| h.protocol.minor < GIT_SINCE_MINOR)
+        {
+            let (tx, rx) = flume::bounded(1);
+            let _ = tx.send(Err(too_old(&self.host, "changes and git")));
+            return Pending(rx);
+        }
+        self.call(Call::Git { at, op }, |r| match r {
+            Reply::Git(GitReply::Changes(c)) => c.consistent().then_some(GitReply::Changes(c)),
+            Reply::Git(GitReply::Dir(l)) => Some(GitReply::Dir(l.bounded())),
+            Reply::Git(GitReply::Branch(b)) => Some(GitReply::Branch(b.bounded())),
+            Reply::Git(other) => Some(other),
+            _ => None,
+        })
+    }
+
+    /// Speaks 1.12: a remote thread's Changes, Files and git actions can be offered.
+    pub fn speaks_git(&self) -> bool {
+        self.hello()
+            .is_some_and(|h| h.protocol.minor >= GIT_SINCE_MINOR)
+    }
+}

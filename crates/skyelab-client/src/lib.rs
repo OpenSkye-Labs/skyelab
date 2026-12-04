@@ -17,6 +17,7 @@
 
 mod conn;
 mod device_key;
+mod git;
 mod guard;
 mod options;
 mod projects;
