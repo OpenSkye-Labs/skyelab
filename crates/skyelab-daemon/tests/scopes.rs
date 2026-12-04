@@ -40,6 +40,7 @@ impl Agents for Agent {
             name: "app".into(),
             path: dir.display().to_string(),
             created_at: 0,
+            provider: None,
         })
     }
 }
@@ -113,6 +114,7 @@ fn with_operate_off_only_hello_answers() {
         Call::StartThread {
             project_id: 1,
             prompt: "hi".into(),
+            options: None,
         },
     ));
 }

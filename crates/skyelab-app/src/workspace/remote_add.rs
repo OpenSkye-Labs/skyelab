@@ -57,6 +57,11 @@ impl Workspace {
             let _ = reply.send(Err(super::refused(why)));
             return;
         }
+        // As the daemon's own listing says it (1.10), so the client offers that provider's models.
+        let provider = self
+            .config
+            .resolve(&dir)
+            .map(|a| a.provider.label().to_lowercase());
         self.add_project_quietly(
             dir,
             move |added| {
@@ -66,6 +71,7 @@ impl Workspace {
                         name: p.name,
                         path: p.path.to_string_lossy().into_owned(),
                         created_at: p.created_at,
+                        provider,
                     })
                     .map_err(|e| {
                         eprintln!("skyelab: a remote add project failed: {e:#}");

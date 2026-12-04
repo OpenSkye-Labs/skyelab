@@ -7,16 +7,16 @@
 use serde::{Deserialize, Serialize};
 
 mod delegate;
-mod magicdns;
 mod device;
 mod folders;
+mod magicdns;
 mod resources;
 mod shell;
 mod turn;
 pub use delegate::{DELEGATION_SINCE_MINOR, DelegateOp, DelegatedFrom, Delegator, Login};
-pub use magicdns::is_magicdns_name;
 pub use device::{device_code, device_key_hash, is_device_key, new_device_key};
 pub use folders::{FolderEntry, FolderListing, MAX_BROWSE_PATH, MAX_FOLDERS, PROJECTS_SINCE_MINOR};
+pub use magicdns::is_magicdns_name;
 pub use resources::{
     AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
     ProviderInfo, RESOURCES_SINCE_MINOR, UsageLimit,
