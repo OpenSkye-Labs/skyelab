@@ -63,7 +63,7 @@ fn avail(v: &ThreadView, cx: &App) -> Avail {
     Avail {
         thread: v.remote.is_none() || v.remote_speaks_git(cx),
         local: v.remote.is_none(),
-        pr: row.is_some_and(|t| t.pr_url.is_some()),
+        pr: v.shown_pr_url(cx).is_some(),
         side_chat: row.is_some_and(|t| t.side_of.is_none()),
     }
 }
@@ -98,6 +98,12 @@ impl SurfacesPanel {
     #[cfg(test)]
     pub(in crate::workspace) fn offers(&self) -> (bool, bool) {
         (self.avail.thread, self.avail.thread && self.avail.local)
+    }
+
+    /// Pull request is on for the thread followed (tests).
+    #[cfg(test)]
+    pub(in crate::workspace) fn offers_pr(&self) -> bool {
+        self.avail.pr
     }
 
     /// Follows `view`, the thread the window shows (none on Welcome or Settings).
@@ -262,6 +268,8 @@ impl Render for SurfacesPanel {
                         .when(!on, |d| {
                             d.child(
                                 ui::shown_text::label(format!("surface-why:{label}"), why)
+                                    // Wraps in a narrow dock, as the keys hint does, rather than cut its end.
+                                    .whitespace_normal()
                                     .text_size(ui::META)
                                     .text_color(muted),
                             )
@@ -361,9 +369,8 @@ impl Workspace {
             }
         }))
         .on_action(cx.listener(|this, _: &OpenThreadPr, window, cx| {
-            let url = this
-                .current_thread()
-                .and_then(|v| v.read(cx).thread.as_ref()?.pr_url.clone());
+            let shown = this.current_thread().or_else(|| this.remote_page_thread());
+            let url = shown.and_then(|v| v.read(cx).shown_pr_url(cx));
             if let Some(url) = url {
                 let browser =
                     cx.new(|cx| skyelab_browser::BrowserView::new(Some(&url), window, cx));

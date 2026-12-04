@@ -110,3 +110,24 @@ fn a_remote_draft_names_its_folders_account(cx: &mut TestAppContext) {
         draft.read_with(cx, |v, _| v.remote.as_ref().and_then(|r| r.account.clone())) == Some("work".into())
     });
 }
+
+/// "Open a surface" offers Pull request on another machine's thread with a PR there (its row's link), as locally.
+#[gpui::test]
+fn a_remote_thread_with_a_pr_offers_its_pull_request(cx: &mut TestAppContext) {
+    let (remote, _folder, ws, _local, view, cx) = opened(cx);
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("machine");
+    ws.update(cx, |ws, cx| ws.refresh_details(cx));
+    assert!(!ws.read_with(cx, |ws, cx| ws.surfaces.read(cx).offers_pr()), "no PR yet");
+    env.update(cx, |e, cx| {
+        let t = e.threads.iter_mut().find(|t| t.id == remote.thread_id).expect("row");
+        t.row.pr_url = Some("https://github.com/o/r/pull/7".into());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    ws.update(cx, |ws, cx| ws.refresh_details(cx));
+    assert!(ws.read_with(cx, |ws, cx| ws.surfaces.read(cx).offers_pr()));
+    assert_eq!(
+        view.read_with(cx, |v, cx| v.shown_pr_url(cx)).as_deref(),
+        Some("https://github.com/o/r/pull/7")
+    );
+}

@@ -83,6 +83,17 @@ impl ThreadView {
         Some((folder, crate::workspace::env_linked::short(&r.host)))
     }
 
+    /// The thread's PR: its store row's here, or its row's there, only as a GitHub PR link (another machine's text).
+    pub(in crate::workspace) fn shown_pr_url(&self, cx: &gpui::App) -> Option<String> {
+        if let Some(url) = self.thread.as_ref().and_then(|t| t.pr_url.clone()) {
+            return Some(url);
+        }
+        let r = self.remote.as_ref()?;
+        let env = r.env.read(cx);
+        let row = env.threads.iter().find(|t| Some(t.id) == r.thread_id)?;
+        skyelab_core::github_pr_url(row.row.pr_url.as_deref()?)
+    }
+
     /// The thread's machine answers `git` (1.12): its Changes, Files and git actions can be offered.
     pub(in crate::workspace) fn remote_speaks_git(&self, cx: &gpui::App) -> bool {
         self.remote
