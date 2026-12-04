@@ -57,6 +57,12 @@ impl Workspace {
     ) -> Result<gpui::Task<Result<GitReply, RpcError>>, RpcError> {
         let t = row
             .ok_or_else(|| refused(ErrorCode::BadRequest, "switching branches acts on a thread"))?;
+        if t.worktree_path.is_some() {
+            return Err(refused(
+                ErrorCode::BadRequest,
+                "a worktree thread's branch is its own: it doesn't switch",
+            ));
+        }
         let view = self.open_view(t.id, cx);
         let busy = view.is_some_and(|v| {
             let v = v.read(cx);

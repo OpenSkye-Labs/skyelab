@@ -277,3 +277,32 @@ fn at_on_a_remote_thread_lists_that_machines_files(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(view.read_with(cx, |t, _| t.composer.menu.is_none()));
 }
+
+/// The details card's branch row on another machine's thread (1.14): that machine's branches, and a pick switches
+/// there, never this machine's checkout.
+#[gpui::test]
+fn the_branch_picker_on_a_remote_thread_lists_and_switches_there(cx: &mut TestAppContext) {
+    let (_remote_side, folder, _ws, _local, view, cx) = opened(cx);
+    let cwd = std::fs::canonicalize(folder.path()).expect("canon");
+    let git = |args: &[&str]| {
+        let ok = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
+            .args(args)
+            .current_dir(&cwd)
+            .status()
+            .expect("git")
+            .success();
+        assert!(ok, "git {args:?}");
+    };
+    git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+    git(&["branch", "dev"]);
+    cx.executor().advance_clock(crate::workspace::thread::remote_link::REMOTE_FOOTER_POLL);
+    let picker = view.read_with(cx, |v, _| v.branch_picker.clone());
+    wait_until(cx, "that machine's branches", |cx| {
+        picker.read_with(cx, |p, _| p.branches.local.contains(&"dev".to_owned()))
+    });
+    picker.update(cx, |p, cx| p.pick("dev".into(), cx));
+    wait_until(cx, "the switch sent there", |_| {
+        ops(&_remote_side).contains(&GitOp::Switch { branch: "dev".into() })
+    });
+}

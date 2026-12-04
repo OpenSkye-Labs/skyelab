@@ -169,6 +169,16 @@ impl ThreadView {
     }
 
     fn set_footer(&mut self, footer: Footer, cx: &mut Context<Self>) {
+        // The picker's list follows that machine's checkout (an agent's own switch there too), and fills once it can.
+        let moved = self.composer.footer.branch != footer.branch;
+        let target = self.remote_picker_target(cx);
+        self.branch_picker.update(cx, |p, cx| {
+            let reload = footer.branch.is_some() && (moved || p.branches.local.is_empty());
+            p.remote = target;
+            if reload {
+                p.reload(cx);
+            }
+        });
         if self.composer.footer != footer {
             self.composer.footer = footer;
             cx.notify();
