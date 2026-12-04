@@ -20,8 +20,9 @@ struct Rig {
     _dir: tempfile::TempDir,
 }
 
-/// Home with `projects/web`, a SkyeLab data dir under `Library`, `.ssh`, an account dir `accounts/work` bound
-/// nowhere, and `projects/innocent -> ~/.ssh`.
+/// Home with `projects/web`, a SkyeLab data dir under `Library`, `.ssh`, an account dir `accounts/work`, and
+/// `projects/innocent -> ~/.ssh`. The daemon sees home through a link (as `/tmp` is on macOS), and a second account's
+/// dir `pending-accounts/new` isn't created yet (before its first login). No `AppData`: it is denied while missing.
 fn rig() -> Rig {
     let dir = tempfile::tempdir().expect("tempdir");
     let home = std::fs::canonicalize(dir.path())
@@ -32,21 +33,33 @@ fn rig() -> Rig {
         "Library/Application Support/skyelab-dev/tls",
         ".ssh/keys",
         "accounts/work/sub",
-        "AppData/Roaming",
+        "pending-accounts",
     ] {
         std::fs::create_dir_all(home.join(d)).expect("mkdir");
     }
     #[cfg(unix)]
-    std::os::unix::fs::symlink(home.join(".ssh"), home.join("projects/innocent")).expect("link");
+    let linked = {
+        let linked = dir.path().join("linked-home");
+        std::os::unix::fs::symlink(home.join(".ssh"), home.join("projects/innocent"))
+            .expect("link");
+        std::os::unix::fs::symlink(&home, &linked).expect("home link");
+        linked
+    };
+    #[cfg(not(unix))]
+    let linked = home.clone();
+    let account = |id: &str, config_dir: std::path::PathBuf| Account {
+        id: id.into(),
+        label: id.into(),
+        provider: Provider::Claude,
+        config_dir,
+        gh_config_dir: None,
+        ssh_agent: false,
+    };
     let config = AccountsConfig {
-        accounts: vec![Account {
-            id: "work".into(),
-            label: "Work".into(),
-            provider: Provider::Claude,
-            config_dir: home.join("accounts/work"),
-            gh_config_dir: None,
-            ssh_agent: false,
-        }],
+        accounts: vec![
+            account("work", home.join("accounts/work")),
+            account("new", linked.join("pending-accounts/new")),
+        ],
         ..AccountsConfig::default()
     };
     let accounts = dir.path().join("accounts.toml");
@@ -57,7 +70,7 @@ fn rig() -> Rig {
             NotWired,
             Some(accounts),
         )
-        .with_home(Some(home.clone())),
+        .with_home(Some(linked)),
     );
     let mut config = test_config();
     config.scopes = vec![(
@@ -207,4 +220,34 @@ fn home_and_denied_folders_are_not_offered_to_add() {
         "a plain folder is"
     );
     let _ = Path::new("");
+}
+
+#[test]
+fn a_denied_folder_not_created_yet_counts_through_a_linked_parent() {
+    let rig = rig();
+    assert_eq!(
+        refused(&rig, add("~/pending-accounts")),
+        ErrorCode::NotPermitted,
+        "PARENT ADDED"
+    );
+    assert_eq!(
+        listing(&rig, "~/pending-accounts").typed,
+        None,
+        "PARENT OFFERED"
+    );
+    assert_eq!(
+        refused(&rig, browse("~/pending-accounts/new/")),
+        ErrorCode::NotPermitted
+    );
+    assert_eq!(
+        refused(&rig, browse("~/AppData/")),
+        ErrorCode::NotPermitted,
+        "MISSING APPDATA"
+    );
+    #[cfg(any(target_os = "macos", windows))]
+    assert_eq!(
+        refused(&rig, browse("~/appdata/")),
+        ErrorCode::NotPermitted,
+        "CASE"
+    );
 }

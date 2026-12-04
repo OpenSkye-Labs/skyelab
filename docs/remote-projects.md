@@ -37,7 +37,7 @@ browsed or added: SkyeLab's own config, data and cache dirs (release and debug; 
 scopes and accounts.toml), every account's config and gh dirs, and the platform app-data trees in home (`~/Library`,
 `~/AppData`, `~/.config`, `~/.local`, `~/.cache`). A folder holding a denied one can't be added either, nor can home
 itself (it would put every unbound folder there on one account), and neither is offered as "Add". Inside a hidden or
-denied folder, existing and missing paths answer alike. The app checks again that the
+denied folder, existing and missing paths answer alike. A denied folder that doesn't exist yet (an account before its first login) is compared through its nearest existing parent with links followed, and on macOS and Windows regardless of case. The app checks again that the
 folder still resolves to itself, and decides the account on accounts.toml as it writes it. A refusal sent back names
 no path; the detail stays in that machine's log. The client drops a listed path that cleaning would change, rather than
 send back a different one.

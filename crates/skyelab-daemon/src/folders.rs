@@ -62,9 +62,33 @@ pub(crate) struct Reach {
     home: Option<PathBuf>,
 }
 
-/// Canonicalized when it exists, as typed when it doesn't (a missing path is compared the same way).
+/// `p` with links followed as far as it exists: its nearest existing ancestor canonicalized, the missing rest
+/// joined back (an account dir before its first login, under a linked parent, still matches).
 fn real_or_as_is(p: PathBuf) -> PathBuf {
-    std::fs::canonicalize(&p).unwrap_or(p)
+    p.ancestors()
+        .find_map(|a| {
+            let real = std::fs::canonicalize(a).ok()?;
+            let rest = p.strip_prefix(a).ok()?;
+            Some(match rest.as_os_str().is_empty() {
+                true => real,
+                false => real.join(rest),
+            })
+        })
+        .unwrap_or_else(|| p.clone())
+}
+
+/// `path` is `base` or inside it. Case-insensitive where the file system usually is (macOS, Windows), so a folder
+/// that doesn't exist yet can't be reached by another spelling of it.
+fn under(path: &Path, base: &Path) -> bool {
+    if !cfg!(any(target_os = "macos", windows)) {
+        return path.starts_with(base);
+    }
+    let lower = |p: &Path| -> Vec<String> {
+        p.components()
+            .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+            .collect()
+    };
+    lower(path).starts_with(&lower(base))
 }
 
 impl Reach {
@@ -76,6 +100,8 @@ impl Reach {
         projects: impl Iterator<Item = PathBuf>,
         accounts: &skyelab_core::AccountsConfig,
     ) -> Self {
+        // Home with links followed first: everything denied under it is compared that way.
+        let home = home.map(real_or_as_is);
         let bound = accounts
             .bindings
             .iter()
@@ -113,7 +139,7 @@ impl Reach {
         Self {
             roots,
             denied,
-            home: home.and_then(|h| real_dir(&h)),
+            home: home.filter(|h| h.is_dir()),
         }
     }
 
@@ -124,7 +150,7 @@ impl Reach {
 
     /// Inside a hidden folder below `root`, or inside a denied folder.
     fn private(&self, root: &Path, dir: &Path) -> bool {
-        hidden_below(root, dir) || self.denied.iter().any(|d| dir.starts_with(d))
+        hidden_below(root, dir) || self.denied.iter().any(|d| under(dir, d))
     }
 
     /// Inside a root, and not private.
@@ -141,7 +167,7 @@ impl Reach {
                 "another device can't add the home folder itself: pick a folder in it",
             ));
         }
-        if self.denied.iter().any(|d| d.starts_with(dir)) {
+        if self.denied.iter().any(|d| under(d, dir)) {
             return Err(private());
         }
         Ok(())
