@@ -232,6 +232,26 @@ fn follow(path: &Path) -> PathBuf {
     cur
 }
 
+/// The branch `gitdir`'s HEAD names, read from that already checked folder and nowhere else: `None` when HEAD is
+/// detached, unreadable, or not a regular file. A symlinked HEAD (legacy, rare) isn't followed: it could point into
+/// a hidden repo.
+fn head_branch(gitdir: &Path) -> Option<String> {
+    use std::io::Read as _;
+    let head = gitdir.join("HEAD");
+    if !std::fs::symlink_metadata(&head).is_ok_and(|m| m.is_file()) {
+        return None;
+    }
+    let mut text = String::new();
+    std::fs::File::open(&head)
+        .ok()?
+        .take(64 * 1024)
+        .read_to_string(&mut text)
+        .ok()?;
+    text.trim()
+        .strip_prefix("ref: refs/heads/")
+        .map(str::to_owned)
+}
+
 /// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.
 fn hidden_below(root: &Path, dir: &Path) -> bool {
     dir.strip_prefix(root)
@@ -267,7 +287,7 @@ pub(crate) fn browse(
             let git = paths::git_dir(&real)
                 .and_then(|g| std::fs::canonicalize(g).ok())
                 .filter(|g| reach.git_reachable(g))
-                .and_then(|_| paths::git_info(&real));
+                .map(|g| head_branch(&g));
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
                 path: real.display().to_string(),

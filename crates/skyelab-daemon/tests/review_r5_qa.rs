@@ -331,3 +331,21 @@ fn a_worktree_gitdir_hidden_below_a_repos_git_shows_no_branch() {
     assert_eq!(wt.branch, None, "BRANCH LEAKED");
     assert!(!wt.git);
 }
+
+#[test]
+#[cfg(unix)]
+fn a_symlinked_head_into_a_hidden_repo_shows_no_branch() {
+    let rig = rig();
+    let hidden = rig.home.join(".private-repo/.git");
+    std::fs::create_dir_all(&hidden).expect("mkdir");
+    std::fs::write(hidden.join("HEAD"), "ref: refs/heads/secret-branch\n").expect("head");
+    let git = rig.home.join("projects/repo3/.git");
+    std::fs::create_dir_all(&git).expect("mkdir");
+    std::os::unix::fs::symlink(hidden.join("HEAD"), git.join("HEAD")).expect("link");
+    let repo = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "repo3")
+        .expect("listed");
+    assert_eq!(repo.branch, None, "BRANCH LEAKED through a symlinked HEAD");
+}
