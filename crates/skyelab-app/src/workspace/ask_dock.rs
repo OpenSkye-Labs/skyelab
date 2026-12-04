@@ -61,9 +61,11 @@ impl ThreadView {
     }
 
     /// The composer's placeholder with no question docked: a side chat's is short, since the tools panel's lane cut
-    /// the full one mid-phrase (#188).
+    /// the full one mid-phrase (#188); a remote thread's names no menu.
     pub(in crate::workspace) fn idle_placeholder(&self) -> &'static str {
-        if self.is_side_chat() {
+        if self.remote.is_some() {
+            super::thread::remote_link::REMOTE_PLACEHOLDER // no `@` `$` `/` `#` menus there
+        } else if self.is_side_chat() {
             "Ask anything"
         } else {
             super::thread::PLACEHOLDER

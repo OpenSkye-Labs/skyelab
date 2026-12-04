@@ -121,11 +121,60 @@ impl ThreadView {
             let _ = this.update(cx, |this, cx| {
                 match reply {
                     Ok(v) => on_ok(this, v, cx),
-                    Err(e) => this.error = Some(e.to_string().into()),
+                    Err(e) => this.error = Some(shown(&e)),
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+impl ThreadView {
+    /// Types `text` into the composer and sends it, as the Send button does.
+    pub(in crate::workspace) fn send_text(
+        &mut self,
+        text: &str,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.prompt
+            .update(cx, |p, cx| p.set_value(text, window, cx));
+        self.submit(crate::workspace::thread::composer::Submit::Send, window, cx);
+    }
+
+    /// The remote thread's account, as its machine lists it.
+    pub(in crate::workspace) fn remote_account(&self) -> Option<String> {
+        self.remote.as_ref()?.account.clone()
+    }
+}
+
+/// A call's failure as the composer says it: the other machine's own words for a refusal, not its error code.
+pub(in crate::workspace) fn shown(e: &skyelab_client::Error) -> gpui::SharedString {
+    match e {
+        skyelab_client::Error::Rpc(r) => r.message.clone().into(),
+        other => other.to_string().into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use skyelab_protocol::{ErrorCode, RpcError};
+
+    #[test]
+    fn an_older_machine_reads_as_words_not_an_error_code() {
+        let e = skyelab_client::Error::Rpc(RpcError::new(
+            ErrorCode::NotWired,
+            "desk runs an older SkyeLab without model choices: update SkyeLab on desk",
+        ));
+        assert_eq!(
+            super::shown(&e).as_ref(),
+            "desk runs an older SkyeLab without model choices: update SkyeLab on desk"
+        );
+        assert_eq!(
+            super::shown(&skyelab_client::Error::Timeout).as_ref(),
+            "no reply in time"
+        );
     }
 }

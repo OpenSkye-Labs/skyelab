@@ -40,7 +40,8 @@ impl ThreadView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.thread.is_none() && !self.starting {
+        // A remote draft's checkout is its machine's (R6).
+        if self.thread.is_none() && !self.starting && self.remote.is_none() {
             self.wt.use_worktree = !self.wt.use_worktree;
             cx.notify();
         }
