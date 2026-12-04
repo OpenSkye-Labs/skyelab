@@ -19,6 +19,7 @@ mod picker_look_test;
 #[cfg(test)]
 mod picker_test;
 mod preview;
+mod remote;
 #[cfg(test)]
 mod remote_test;
 mod search;
@@ -163,7 +164,9 @@ impl Workspace {
     }
 
     fn open_file_tree(&mut self, _: &OpenFileTree, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(root) = self.files_root(cx) else {
+        // Another machine's thread: its files are listed there (`files_follow_thread`), none of this disk's.
+        let remote = self.remote_files(cx).map(|_| PathBuf::new());
+        let Some(root) = self.files_root(cx).or(remote) else {
             return;
         };
         match self.files.tree.as_ref().and_then(|t| t.upgrade()) {
@@ -250,10 +253,11 @@ impl Workspace {
         };
         let thread = self.current_thread().is_some();
         tab.update(cx, |t, cx| t.set_mention_ok(thread, cx));
-        match self.files_root(cx) {
-            Some(root) => tab.update(cx, |t, cx| t.set_root(root, cx)),
-            None if self.shows_remote_thread() => tab.update(cx, |t, cx| t.unavailable(cx)),
-            None => {}
+        match (self.files_root(cx), self.remote_files(cx)) {
+            (Some(root), _) => tab.update(cx, |t, cx| t.set_root(root, cx)),
+            (None, Some((env, at))) => tab.update(cx, |t, cx| t.set_remote(env, at, cx)),
+            (None, None) if self.shows_remote_thread() => tab.update(cx, |t, cx| t.unavailable(cx)),
+            (None, None) => {}
         }
     }
 
@@ -276,7 +280,20 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let tab = match self.files.preview.as_ref().and_then(|t| t.upgrade()) {
+        let tab = self.show_preview_tab(window, cx);
+        tab.update(cx, |t, cx| {
+            t.show(root.clone(), path.clone(), line, window, cx)
+        });
+        self.reveal_in_tree(&root, &path, cx);
+    }
+
+    /// The Preview tab, shown: the open one, else a new one.
+    fn show_preview_tab(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Entity<PreviewPanel> {
+        match self.files.preview.as_ref().and_then(|t| t.upgrade()) {
             Some(tab) => {
                 self.show_right_panel(tab.entity_id().into(), window, cx);
                 tab
@@ -291,11 +308,7 @@ impl Workspace {
                 self.files.preview = Some(tab.downgrade());
                 tab
             }
-        };
-        tab.update(cx, |t, cx| {
-            t.show(root.clone(), path.clone(), line, window, cx)
-        });
-        self.reveal_in_tree(&root, &path, cx);
+        }
     }
 
     /// Opens a file of `root` in the user's editor, only when it resolves inside `root`.

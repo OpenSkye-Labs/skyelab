@@ -130,8 +130,10 @@ fn the_tree_shows_a_worktree_threads_worktree(cx: &mut gpui::TestAppContext) {
     });
 }
 
+/// Another machine's thread: the tree is that machine's (1.12), never a folder of this disk. Without the browse scope
+/// there it lists nothing.
 #[gpui::test]
-fn a_remote_thread_page_opens_no_tree(cx: &mut gpui::TestAppContext) {
+fn a_remote_thread_page_opens_that_machines_tree(cx: &mut gpui::TestAppContext) {
     use super::super::env_harness::*;
     let remote = remote_side(FakeTailnet::default());
     let (ws, _, cx) = local_workspace(std::sync::Arc::default(), None, remote.options(), cx);
@@ -148,7 +150,16 @@ fn a_remote_thread_page_opens_no_tree(cx: &mut gpui::TestAppContext) {
     );
     cx.dispatch_action(super::OpenFileTree);
     cx.run_until_parked();
-    ws.read_with(cx, |ws, _| assert!(ws.files.tree.is_none()));
+    let tree = ws
+        .read_with(cx, |ws, _| ws.files.tree.as_ref().and_then(|t| t.upgrade()))
+        .expect("the tree");
+    tree.read_with(cx, |t, _| {
+        assert!(t.remote.is_some() && super::preview::is_remote(&t.root));
+        assert!(
+            t.rows.is_empty(),
+            "nothing listed without the browse scope there"
+        );
+    });
 }
 
 /// The one key bound to `action` in the Open a surface list.
@@ -288,7 +299,7 @@ fn an_open_tree_empties_when_the_page_shows_another_machines_thread(cx: &mut gpu
     click_row(&ws, "fix the login bug", cx);
     wait_until(cx, "the local files gone", |cx| {
         tree.read_with(cx, |t, _| {
-            t.rows.is_empty() && t.root.as_os_str().is_empty()
+            t.rows.is_empty() && super::preview::is_remote(&t.root)
         })
     });
 }

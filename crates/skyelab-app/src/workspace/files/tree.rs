@@ -47,6 +47,8 @@ mod header;
 mod keys;
 #[path = "tree_menu.rs"]
 mod menu;
+#[path = "tree_remote.rs"]
+mod remote;
 #[path = "tree_rows.rs"]
 mod rows;
 #[path = "tree_split.rs"]
@@ -134,6 +136,11 @@ pub(in crate::workspace) struct FileTreePanel {
     panel_w: std::rc::Rc<std::cell::Cell<Pixels>>,
     divider_focus: FocusHandle,
     _preview: Vec<Subscription>,
+    /// Another machine's thread or project (1.12): its folders are listed there (`tree_remote.rs`).
+    pub(in crate::workspace) remote: Option<(
+        Entity<crate::environment::RemoteEnv>,
+        skyelab_protocol::GitAt,
+    )>,
     _watch: Option<Task<()>>,
     _status: Option<Task<()>>,
 }
@@ -169,6 +176,7 @@ impl FileTreePanel {
             mention_ok: false,
             menu: None,
             pending_open: None,
+            remote: None,
             preview: None,
             explorer_w: split::DEFAULT_W,
             tree_shown: None,
@@ -189,7 +197,7 @@ impl FileTreePanel {
             return;
         }
         self.generation += 1;
-        self.root = root;
+        (self.root, self.remote) = (root, None);
         self.clear(cx);
         self._watch = crate::workspace::folder_watch::watch(&self.root, cx, Self::refresh);
         self.read_shown(cx);
@@ -200,7 +208,7 @@ impl FileTreePanel {
     /// The window shows another machine: none of this folder's files are shown (they aren't that machine's).
     pub fn unavailable(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
-        self.root = PathBuf::new();
+        (self.root, self.remote) = (PathBuf::new(), None);
         self.clear(cx);
         (self._watch, self._status) = (None, None);
         self.error = Some("Files aren't available for another machine.".into());
@@ -278,10 +286,13 @@ impl FileTreePanel {
         #[cfg(test)]
         self.reads.push(dir.clone());
         let (root, generation) = (self.root.clone(), self.generation);
-        let read = cx.background_spawn({
-            let dir = dir.clone();
-            async move { skyelab_core::files::list_dir(&root, &dir, MAX_ENTRIES) }
-        });
+        let read = match self.list_remote(&dir, cx) {
+            Some(read) => read,
+            None => cx.background_spawn({
+                let dir = dir.clone();
+                async move { skyelab_core::files::list_dir(&root, &dir, MAX_ENTRIES) }
+            }),
+        };
         cx.spawn(async move |this, cx| {
             let listing = read.await;
             let _ = this.update(cx, |this, cx| {
@@ -343,6 +354,8 @@ impl FileTreePanel {
                 }
                 if dir.is_empty() {
                     self.error = Some(format!("{e:#}").into());
+                    // Listed as empty until Refresh, or every flush would read it again at once.
+                    self.tree.loaded.insert(dir.clone(), Default::default());
                 }
             }
         }
@@ -377,6 +390,10 @@ impl FileTreePanel {
     }
 
     fn read_status(&mut self, cx: &mut Context<Self>) {
+        // shortcut: no change marks on another machine's files; its Changes tab shows them.
+        if self.remote.is_some() {
+            return;
+        }
         let (root, generation) = (self.root.clone(), self.generation);
         let read = cx.background_spawn(async move {
             let folder = root.canonicalize().ok()?;

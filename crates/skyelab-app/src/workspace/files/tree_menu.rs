@@ -93,7 +93,7 @@ impl FileTreePanel {
         self.selected = Some(row.path.clone());
         let file = matches!(row.kind, RowKind::File | RowKind::Link);
         let (tree, rel, full) = (cx.entity().downgrade(), row.path, self.full_path(path));
-        let mention_ok = self.mention_ok;
+        let (mention_ok, here) = (self.mention_ok, self.remote.is_none());
         let menu = PopupMenu::build(window, cx, move |mut menu, _, _| {
             if file {
                 let (tree, rel) = (tree.clone(), rel.clone());
@@ -116,6 +116,7 @@ impl FileTreePanel {
             )
             .item(
                 PopupMenuItem::new(REVEAL)
+                    .disabled(!here)
                     .on_click(move |_, _, cx| reveal_in_file_manager(&full2, cx)),
             )
             .item(

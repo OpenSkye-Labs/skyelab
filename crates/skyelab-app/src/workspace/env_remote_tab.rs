@@ -37,6 +37,13 @@ impl Workspace {
                         tab.update(cx, |c, cx| c.run_git(*action, window, cx));
                     }
                 }
+                ThreadViewEvent::Preview(path, _) => {
+                    let v = view.read(cx);
+                    let at = v.remote_git_at().filter(|_| v.remote_speaks_git(cx));
+                    if let (Some(env), Some(at)) = (v.remote_env().cloned(), at) {
+                        this.open_remote_preview(env, at, path, window, cx);
+                    }
+                }
                 _ => {}
             },
         );

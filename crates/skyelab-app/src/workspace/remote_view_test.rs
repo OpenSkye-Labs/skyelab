@@ -255,6 +255,8 @@ fn a_moved_draft_leaves_no_saved_copy_here(cx: &mut TestAppContext) {
     ws.update_in(cx, |_, window, cx| {
         window.dispatch_action(Box::new(PickDraftMachine { host: Some(NODE_NAME.into()), id: there }), cx)
     });
+    // The old draft's cleared copy is written in the background: it lands before a new draft here reads it.
+    cx.run_until_parked();
     let moved = shown(&ws, cx).expect("moved");
     moved.read_with(cx, |v, _| assert_eq!(v.composer.attachments.len(), 1, "the file came along"));
     let again = new_here(&ws, cx);

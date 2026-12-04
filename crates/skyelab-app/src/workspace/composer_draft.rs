@@ -119,10 +119,13 @@ impl ThreadView {
             };
             anyhow::Ok((s.draft(&owner)?, title))
         });
+        // Another machine's draft: its project id names a project there, so this store holds no draft of it.
+        let remote = self.remote.is_some();
         cx.spawn_in(window, async move |this, cx| {
             let Ok((draft, source)) = task.await else {
                 return;
             };
+            let draft = if remote { Default::default() } else { draft };
             let _ = this.update_in(cx, |this, window, cx| {
                 this.composer.extras.forked_from = source;
                 // Typed meanwhile: what the user has now wins.
@@ -158,6 +161,10 @@ impl ThreadView {
     pub(in crate::workspace) fn save_draft(&mut self, cx: &mut Context<Self>) {
         // A review draft from the Pull requests page isn't the project's new-thread draft: saving it would replace that.
         if self.thread.is_none() && self.composer.extras.pending_pr.is_some() {
+            return;
+        }
+        // Another machine's draft: its project id names a project there, never one of this store's.
+        if self.remote.is_some() {
             return;
         }
         let text = self.prompt.read(cx).value();

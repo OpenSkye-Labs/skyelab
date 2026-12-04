@@ -21,6 +21,9 @@ fn opened(
 ) {
     let folder = tempfile::tempdir().expect("folder");
     let cwd = std::fs::canonicalize(folder.path()).expect("canon");
+    std::fs::create_dir_all(cwd.join("src")).expect("src");
+    std::fs::write(cwd.join("src/main.rs"), "fn main() {}\n").expect("file");
+    std::fs::write(cwd.join(".env"), "SECRET=1\n").expect("hidden");
     let mut remote = RemoteSide::with(FakeTailnet::default(), cwd.to_str().expect("utf8"), ROW);
     remote.serve();
     let scopes = vec![DeviceScope::OperateThreads, DeviceScope::BrowseFolders];
@@ -124,4 +127,35 @@ fn a_new_thread_there_can_ask_for_its_own_worktree(cx: &mut TestAppContext) {
     wait_until(cx, "the start", |_| remote.ran().iter().any(|r| matches!(r, Ran::Start(_, p) if p == "start there")));
     let sent = remote.agents.options.lock().expect("options").clone();
     assert!(sent.iter().any(|o| o.worktree), "{sent:?}");
+}
+
+#[gpui::test]
+fn the_files_tab_lists_and_previews_that_machines_files_read_only(cx: &mut TestAppContext) {
+    let (_remote, _folder, ws, _local, _view, cx) = opened(cx);
+    cx.dispatch_action(super::super::files::OpenFileTree);
+    let tree = {
+        wait_until(cx, "the tree", |cx| ws.read_with(cx, |ws, _| ws.files.tree.is_some()));
+        ws.read_with(cx, |ws, _| ws.files.tree.as_ref().and_then(|t| t.upgrade()).expect("tree"))
+    };
+    wait_until(cx, "that machine's folder listed", |cx| {
+        tree.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "src"))
+    });
+    tree.read_with(cx, |t, _| {
+        assert!(!t.rows.iter().any(|r| r.path == ".env"), "no hidden file from another machine");
+    });
+    tree.update(cx, |t, cx| t.toggle("src", cx));
+    wait_until(cx, "its file listed", |cx| {
+        tree.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "src/main.rs"))
+    });
+    tree.update(cx, |t, cx| t.activate("src/main.rs", cx));
+    wait_until(cx, "the preview's text", |cx| {
+        tree.read_with(cx, |t, cx| {
+            t.preview.as_ref().is_some_and(|p| p.read(cx).editor.read(cx).value().contains("fn main"))
+        })
+    });
+    let preview = tree.read_with(cx, |t, _| t.preview.clone().expect("preview"));
+    preview.read_with(cx, |p, _| {
+        assert!(!p.can_edit(), "read-only");
+        assert!(p.root.to_string_lossy().starts_with("remote:"), "never a folder here");
+    });
 }
