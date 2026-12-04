@@ -87,17 +87,29 @@ impl Workspace {
         // Another machine's thread: its folder there and the machine, a label (no folder here to open in an editor).
         let remote = (self.remote_page_thread()).and_then(|v| v.read(cx).remote_folder(cx));
         let path_item = match remote {
+            // Its folder unknown (it left that machine's list): the machine only, never a folder here.
             Some((path, machine)) => {
-                let name = std::path::Path::new(&path)
-                    .file_name()
-                    .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+                let (shown, tip) = match &path {
+                    Some(path) => {
+                        let name = std::path::Path::new(path)
+                            .file_name()
+                            .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+                        (
+                            format!("{name} · {machine}"),
+                            format!("{path} on {machine}"),
+                        )
+                    }
+                    None => (machine.to_string(), format!("On {machine}")),
+                };
                 h_flex()
                     .id("status-path")
                     .test_support()
                     .role(gpui::accesskit::Role::Label)
-                    .aria_label(format!("Folder: {path} on {machine}"))
+                    .aria_label(match &path {
+                        Some(path) => format!("Folder: {path} on {machine}"),
+                        None => format!("On {machine}"),
+                    })
                     .tooltip({
-                        let tip = format!("{path} on {machine}");
                         move |window, cx| crate::ui::Tooltip::new(tip.clone()).build(window, cx)
                     })
                     .flex_shrink(1.)
@@ -107,7 +119,7 @@ impl Workspace {
                     .text_size(ui::META)
                     .child(crate::ui::Icon::new(ui::SkyeIcon::Folder).size_3())
                     .child(
-                        super::shown_text::label("status-path-text", format!("{name} · {machine}"))
+                        super::shown_text::label("status-path-text", shown)
                             .min_w(readable)
                             .text_ellipsis(),
                     )

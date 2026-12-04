@@ -88,6 +88,24 @@ fn the_status_bar_shows_the_remote_threads_folder_and_machine(cx: &mut TestAppCo
     );
 }
 
+/// Its row and project dropped from that machine's list: the bar names the machine only, never a local folder.
+#[gpui::test]
+fn the_status_bar_never_falls_back_to_a_local_folder_for_a_remote_page(cx: &mut TestAppContext) {
+    let (_remote, _folder, _ws, _local, view, cx) = opened(cx);
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("machine");
+    env.update(cx, |e, cx| {
+        e.threads.clear();
+        e.projects.clear();
+        cx.notify();
+    });
+    crate::ui::shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let shown = crate::ui::shown_text::shown("status-path-text");
+    assert!(!shown.is_empty(), "the bar draws its path label");
+    assert!(shown.iter().all(|(t, _)| *t == "desktop"), "{shown:?}");
+}
+
 /// A new thread there names the account its folder is bound to there (the project row's, 1.14), not "The folder's
 /// account on …".
 #[gpui::test]

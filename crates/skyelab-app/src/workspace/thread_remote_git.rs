@@ -61,24 +61,22 @@ impl ThreadView {
         })
     }
 
-    /// The folder there (the thread's worktree, else its folder, else its project's) and the machine's short name.
+    /// The folder there (the thread's worktree, else its folder, else its project's; `None` once both left that
+    /// machine's list) and the machine's short name. `None` only for a local view.
     pub(in crate::workspace) fn remote_folder(
         &self,
         cx: &gpui::App,
-    ) -> Option<(String, SharedString)> {
+    ) -> Option<(Option<String>, SharedString)> {
         let r = self.remote.as_ref()?;
         let env = r.env.read(cx);
         let row = r
             .thread_id
             .and_then(|id| env.threads.iter().find(|t| t.id == id));
         let folder = match row {
-            Some(t) => t.row.worktree_path.clone().unwrap_or(t.row.cwd.clone()),
-            None => env
-                .projects
-                .iter()
-                .find(|p| p.id == self.project_id)?
-                .path
-                .clone(),
+            Some(t) => Some(t.row.worktree_path.clone().unwrap_or(t.row.cwd.clone())),
+            None => (env.projects.iter())
+                .find(|p| p.id == self.project_id)
+                .map(|p| p.path.clone()),
         };
         Some((folder, crate::workspace::env_linked::short(&r.host)))
     }
