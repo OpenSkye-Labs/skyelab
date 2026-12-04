@@ -99,13 +99,39 @@ fn a_close_never_frees_a_slot_while_its_shell_still_starts() {
         send(&mut ws, t, open_call(&rig, t));
         answer(&mut ws, t, &mut out).expect("under the cap");
     }
-    // The last slot: opened, closed at once, and another open right behind it. Whichever way the open and the close
-    // race, the slot is still taken: while it opens (closing), or while its shell ends (until it is reaped).
+    // The last slot: opened, closed at once, and another open right behind it. What holds on every schedule: the
+    // device never has more than its cap. If the last open started its shell, that shell keeps the slot (while it
+    // opens, then until it is reaped), so the open behind it is refused. Only a close that landed before the spawn
+    // (no shell ever ran, and the last open fails) can leave the slot free for it.
     send(&mut ws, 100, open_call(&rig, full));
     send(&mut ws, 101, Call::TerminalClose { terminal_id: full });
     send(&mut ws, 102, open_call(&rig, full + 1));
-    let err = answer(&mut ws, 102, &mut out).expect_err("the closing shell still holds its slot");
-    assert_eq!(err.code, ErrorCode::TooManyRequests);
+    let mut answers = std::collections::HashMap::new();
+    while answers.len() < 3 {
+        match recv(&mut ws).expect("connection closed") {
+            ServerMessage::Response { id, .. } if (100..=102).contains(&id) => {
+                answers.insert(id, Ok(()));
+            }
+            ServerMessage::Error {
+                id: Some(id),
+                error,
+            } if (100..=102).contains(&id) => {
+                answers.insert(id, Err(error.code));
+            }
+            _ => {}
+        }
+    }
+    assert!(
+        !(answers[&100].is_ok() && answers[&102].is_ok()),
+        "OVER_CAP: the closed shell started and the next open got its slot: {answers:?}"
+    );
+    if let Err(code) = answers[&102] {
+        assert_eq!(code, ErrorCode::TooManyRequests, "{answers:?}");
+    }
+    // The closed one never stays open, whichever way it went.
+    write(&mut ws, 103, full, "");
+    let err = answer(&mut ws, 103, &mut out).expect_err("closed");
+    assert_eq!(err.code, ErrorCode::NotFound);
 }
 
 /// A closed shell keeps its slot until it is gone (its hangup grace, then the kill), so a device can't have more than

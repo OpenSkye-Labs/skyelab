@@ -62,7 +62,9 @@ pub(crate) struct Registered<'a> {
 
 impl Drop for Registered<'_> {
     fn drop(&mut self) {
-        if let Some(entry) = lock_peers(self.peers).remove(&self.id) {
+        // Its own statement, so the lock is let go before the entry (and every shell it holds) is dropped.
+        let entry = lock_peers(self.peers).remove(&self.id);
+        if let Some(entry) = entry {
             entry.gate.cancel();
         }
     }

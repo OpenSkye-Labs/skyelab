@@ -88,24 +88,24 @@ pub(super) fn on_call(
                 Ok(())
             })),
             Call::TerminalClose { terminal_id } => {
-                // Its reader still sends `exited` once the shell is gone.
-                let mut map = lock_peers(peers);
-                let terminals = map.get_mut(&who.peer_id).map(|e| &mut e.terminals);
-                done(match terminals {
-                    Some(t) => match t.get_mut(&terminal_id) {
-                        Some(TermSlot::Open(_)) => {
-                            t.remove(&terminal_id);
-                            Ok(())
-                        }
-                        // Still opening: its open ends the shell and frees the slot, so the cap holds meanwhile.
-                        Some(slot @ TermSlot::Opening { .. }) => {
-                            *slot = TermSlot::Closing;
-                            Ok(())
-                        }
-                        Some(TermSlot::Closing) | None => Err(no_terminal()),
-                    },
-                    None => Err(no_terminal()),
-                })
+                // Its reader still sends `exited` once the shell is gone. The shell is ended after the lock is let go.
+                let (result, ended) = {
+                    let mut map = lock_peers(peers);
+                    match map.get_mut(&who.peer_id).map(|e| &mut e.terminals) {
+                        Some(t) => match t.get_mut(&terminal_id) {
+                            Some(TermSlot::Open(_)) => (Ok(()), t.remove(&terminal_id)),
+                            // Still opening: its open ends the shell and frees the slot, so the cap holds meanwhile.
+                            Some(slot @ TermSlot::Opening { .. }) => {
+                                *slot = TermSlot::Closing;
+                                (Ok(()), None)
+                            }
+                            Some(TermSlot::Closing) | None => (Err(no_terminal()), None),
+                        },
+                        None => (Err(no_terminal()), None),
+                    }
+                };
+                drop(ended);
+                done(result)
             }
             Call::TerminalOpen {
                 terminal_id,
@@ -349,6 +349,8 @@ pub(super) fn pushed(ev: TerminalEvent, shared: &Shared, who: &Who) -> Step {
         skyelab_core::DeviceScope::Terminal,
     )
     .is_none();
+    // Declared before the lock, so its shells end after it is let go.
+    let mut ended = Vec::new();
     let mut map = lock_peers(&shared.peers);
     let Some(entry) = map.get_mut(&who.peer_id) else {
         return Step::Nothing;
@@ -357,7 +359,7 @@ pub(super) fn pushed(ev: TerminalEvent, shared: &Shared, who: &Who) -> Step {
     if !allowed {
         // Terminal went off in Settings: its shells end now (`access::set_scopes` already ended them), and only
         // their ends go out, so the device's panes say so rather than freeze.
-        entry.terminals.clear();
+        ended.extend(std::mem::take(&mut entry.terminals).into_values());
         if !exited {
             return Step::Nothing;
         }
@@ -365,7 +367,7 @@ pub(super) fn pushed(ev: TerminalEvent, shared: &Shared, who: &Who) -> Step {
     if let TerminalEvent::Exited { terminal_id } = &ev {
         match entry.terminals.get_mut(terminal_id) {
             Some(TermSlot::Open(_)) => {
-                entry.terminals.remove(terminal_id);
+                ended.extend(entry.terminals.remove(terminal_id));
             }
             // An end that beats its open's insert is kept: the open then frees the slot instead of placing a dead
             // shell in it.

@@ -205,6 +205,9 @@ pub(crate) fn set_scopes(
     peers: &Peers,
     scopes: Vec<(Approval, Vec<DeviceScope>)>,
 ) {
+    // Declared first, so it drops last: its shells end after every lock below is let go (ending one counts it out
+    // under the access lock, on this thread when no end thread can start).
+    let mut ended = Vec::new();
     let mut access = lock(access);
     let new: HashMap<_, _> = scopes.into_iter().collect();
     let operates = |m: &HashMap<Approval, Vec<DeviceScope>>, a: &Approval| {
@@ -225,7 +228,7 @@ pub(crate) fn set_scopes(
         if let Some(a) = &entry.approval
             && !terminal(&new, a)
         {
-            entry.terminals.clear();
+            ended.push(std::mem::take(&mut entry.terminals));
         }
     }
     access.scopes = new;

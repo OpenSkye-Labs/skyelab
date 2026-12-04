@@ -40,25 +40,39 @@ impl RemoteFeed {
         let mut parser = self.parser.lock();
         Self::flush_due(&mut parser, &self.term, false);
         parser.advance(&mut *self.term.lock(), bytes);
-        let deadline = parser.sync_timeout().sync_timeout();
+        // Read and armed under the parser's lock, as the timer reads and disarms it: an update that starts as the
+        // timer ends always has one.
+        let arm = parser.sync_timeout().sync_timeout().is_some()
+            && !self.flushing.swap(true, Ordering::AcqRel);
         drop(parser);
         self.listener.send_event(Event::Wakeup);
-        if let Some(at) = deadline
-            && !self.flushing.swap(true, Ordering::AcqRel)
-        {
+        if arm {
             // A program that began an update and died (or a link that dropped) never ends it: draw what it held.
             let feed = self.clone();
             let spawned = std::thread::Builder::new()
                 .name("skyelab-remote-sync".into())
-                .spawn(move || {
-                    std::thread::sleep(at.saturating_duration_since(std::time::Instant::now()));
-                    feed.flushing.store(false, Ordering::Release);
-                    if Self::flush_due(&mut feed.parser.lock(), &feed.term, false) {
-                        feed.listener.send_event(Event::Wakeup);
-                    }
-                });
+                .spawn(move || feed.flush_when_due());
             if spawned.is_err() {
                 self.flushing.store(false, Ordering::Release);
+            }
+        }
+    }
+
+    /// Waits for the current update's deadline, ends it if it is still due, and goes on while a later update (one
+    /// that started meanwhile, with a later deadline) is still open.
+    fn flush_when_due(&self) {
+        loop {
+            let deadline = self.parser.lock().sync_timeout().sync_timeout();
+            if let Some(at) = deadline {
+                std::thread::sleep(at.saturating_duration_since(std::time::Instant::now()));
+            }
+            let mut parser = self.parser.lock();
+            if Self::flush_due(&mut parser, &self.term, false) {
+                self.listener.send_event(Event::Wakeup);
+            }
+            if parser.sync_timeout().sync_timeout().is_none() {
+                self.flushing.store(false, Ordering::Release);
+                return;
             }
         }
     }

@@ -254,3 +254,28 @@ fn closing_the_connection_kills_a_foreground_job_in_its_own_group() {
         std::thread::sleep(Duration::from_millis(100));
     }
 }
+
+/// Turning Terminal off ends the device's shells. When a shell has to be ended on the calling thread (no end thread
+/// could start), that must happen after every daemon lock is let go: ending it counts it out under the access lock.
+#[test]
+fn turning_terminal_off_never_ends_a_shell_under_a_lock() {
+    skyelab_terminal::end_inline_for_test();
+    let rig = terminal_rig();
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    let mut out = String::new();
+    send(&mut ws, 2, open_call(&rig, 1));
+    answer(&mut ws, 2, &mut out).expect("opened");
+    let (done, finished) = std::sync::mpsc::channel();
+    let daemon = std::sync::Arc::new(rig.daemon);
+    let off = daemon.clone();
+    std::thread::spawn(move || {
+        off.set_scopes(vec![(
+            approvals()[0].clone(),
+            vec![DeviceScope::OperateThreads],
+        )]);
+        let _ = done.send(());
+    });
+    finished
+        .recv_timeout(Duration::from_secs(10))
+        .expect("DEADLOCK: turning Terminal off hung while ending a shell under the access lock");
+}

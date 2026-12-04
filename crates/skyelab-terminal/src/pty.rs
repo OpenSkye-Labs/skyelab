@@ -12,6 +12,17 @@ pub enum PtyEvent {
     Exited,
 }
 
+/// Tests: every `RawPty` drop ends its shell inline, as when no thread can start (`end_inline_for_test`).
+#[cfg(all(unix, feature = "test-support"))]
+static NO_END_THREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes every later `RawPty` drop in this process end its shell on the dropping thread, as it does when the end
+/// thread can't start. Tests only.
+#[cfg(all(unix, feature = "test-support"))]
+pub fn end_inline_for_test() {
+    NO_END_THREAD.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// The write was refused: the shell isn't reading its input, or it has ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy;
@@ -164,6 +175,14 @@ mod unix {
                 }
             };
             let theirs = job.clone();
+            #[cfg(feature = "test-support")]
+            let spawned = match super::NO_END_THREAD.load(std::sync::atomic::Ordering::SeqCst) {
+                true => Err(std::io::Error::other("no end thread (test)")),
+                false => std::thread::Builder::new()
+                    .name("skyelab-pty-end".into())
+                    .spawn(move || end(&theirs)),
+            };
+            #[cfg(not(feature = "test-support"))]
             let spawned = std::thread::Builder::new()
                 .name("skyelab-pty-end".into())
                 .spawn(move || end(&theirs));
