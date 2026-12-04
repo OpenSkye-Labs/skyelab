@@ -1,7 +1,7 @@
 //! Acceptance: Open Usage shows the Usage dialog with every account in accounts.toml, each with its own spend for the
 //! range, its share, and the projects table, from stored turns only.
 
-use super::{Metric, UsagePage, derive};
+use super::{Metric, UsagePage, UsageView, derive};
 use crate::workspace::OpenUsage;
 use crate::workspace::worktree_thread_test::{fixture, open_thread, wait_until};
 use skyelab_store::NewThread;
@@ -180,4 +180,35 @@ fn readings_another_asker_stores_reach_an_open_usage_page(cx: &mut gpui::TestApp
                 .is_some_and(|a| !a.usage.windows.is_empty())
         })
     });
+}
+
+/// Another machine's tokens carry no in/out split: they count in the total, never as input. And "with N other
+/// machines" counts only machines that spent inside the chosen range.
+#[test]
+fn other_machines_tokens_stay_unsplit_and_only_machines_in_range_count() {
+    use skyelab_protocol::DaySpend;
+    let day = |days_ago, tokens| DaySpend {
+        days_ago,
+        cost_micros: 1_000_000,
+        tokens,
+        turns: 1,
+    };
+    let mut view = UsageView {
+        days: vec![vec![]; 7],
+        ..Default::default()
+    };
+    // One machine spent today, the other ten days ago (outside a week).
+    view.add_machines(
+        &[vec![day(0, 100)], vec![day(10, 50)]],
+        Range::Week,
+        Metric::Cost,
+    );
+    assert_eq!(
+        (view.total.input, view.total.output),
+        (0, 0),
+        "{:?}",
+        view.total
+    );
+    assert_eq!(view.total.tokens(), 100);
+    assert_eq!(view.machines, 1, "only the machine with spend this week");
 }

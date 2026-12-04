@@ -135,6 +135,7 @@ fn round_trip_every_reply() {
             node_id: Some("nSelf".into()),
         }),
         Reply::Projects(vec![Project {
+            account_id: None,
             id: 1,
             name: "app".into(),
             path: "/src/app".into(),

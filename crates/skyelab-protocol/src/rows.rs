@@ -19,6 +19,10 @@ pub struct Project {
     /// The project's scripts there (1.13), to run in a terminal on that machine. Empty from an older server.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptRef>,
+    /// The account the folder is bound to there (1.14), as thread rows name it (an id holding an `@` goes out keyed),
+    /// so a new thread's composer shows it before anything runs. `None` from an older server, or when unbound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 }
 
 fn is_zero(n: &i64) -> bool {

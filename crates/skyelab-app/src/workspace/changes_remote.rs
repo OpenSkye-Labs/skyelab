@@ -65,6 +65,13 @@ impl ChangesView {
             .is_some_and(|r| &r.env == env && r.thread_id == thread_id)
     }
 
+    /// Follows thread `thread_id` of the same machine (its folder's tab, as a local tab follows its folder's thread).
+    pub(in crate::workspace) fn retarget_remote(&mut self, thread_id: i64) {
+        if let Some(r) = self.remote.as_mut() {
+            (r.thread_id, r.loading) = (thread_id, false);
+        }
+    }
+
     /// Retry made `new` for the machine `old` was: this tab reads and acts through the new connection.
     pub(in crate::workspace) fn rebind_remote(
         &mut self,
@@ -79,8 +86,18 @@ impl ChangesView {
     }
 
     fn ask(&self, op: GitOp, cx: &gpui::App) -> Option<skyelab_client::Pending<GitReply>> {
+        self.ask_on(self.remote.as_ref()?.thread_id, op, cx)
+    }
+
+    /// `op` for thread `thread_id` there, whichever thread the tab follows now.
+    fn ask_on(
+        &self,
+        thread_id: i64,
+        op: GitOp,
+        cx: &gpui::App,
+    ) -> Option<skyelab_client::Pending<GitReply>> {
         let r = self.remote.as_ref()?;
-        Some(r.env.read(cx).client().git(GitAt::Thread(r.thread_id), op))
+        Some(r.env.read(cx).client().git(GitAt::Thread(thread_id), op))
     }
 
     pub(super) fn load_remote(&mut self, skip_same: bool, cx: &mut Context<Self>) {
@@ -131,11 +148,26 @@ impl ChangesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(thread_id) = self.remote.as_ref().map(|r| r.thread_id) {
+            self.publish_on(thread_id, op, then_push, window, cx);
+        }
+    }
+
+    /// `op` for thread `thread_id`, the one shown when it started: a push after it goes there too, and only while the
+    /// tab still follows it does the answer clear the ticks and message (another thread's by then).
+    fn publish_on(
+        &mut self,
+        thread_id: i64,
+        op: GitOp,
+        then_push: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.busy {
             return;
         }
         let commit = matches!(op, GitOp::Commit { .. });
-        let Some(pending) = self.ask(op, cx) else {
+        let Some(pending) = self.ask_on(thread_id, op, cx) else {
             return;
         };
         (self.busy, self.publish_error, self.publish_note) = (true, None, None);
@@ -155,7 +187,11 @@ impl ChangesView {
                     Err(e) => this.publish_error = Some(SharedString::from(e.to_string())),
                 }
                 let ok = this.publish_error.is_none();
-                if ok && commit {
+                let same = this
+                    .remote
+                    .as_ref()
+                    .is_some_and(|r| r.thread_id == thread_id);
+                if ok && commit && same {
                     (this.selected, this.auto_ticks) = (Default::default(), true);
                     this.commit_message
                         .update(cx, |s, cx| s.set_value("", window, cx));
@@ -166,7 +202,7 @@ impl ChangesView {
                     view.update(cx, |v, cx| v.refresh_footer(cx));
                 }
                 if ok && then_push {
-                    this.remote_publish(GitOp::Push, false, window, cx);
+                    this.publish_on(thread_id, GitOp::Push, false, window, cx);
                 }
                 cx.notify();
             });

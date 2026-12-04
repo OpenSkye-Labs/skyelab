@@ -35,6 +35,7 @@ impl Agents for Agent {
             .expect("adds lock")
             .push((dir.to_owned(), account.map(str::to_owned)));
         Ok(Project {
+            account_id: None,
             id: 9,
             name: "app".into(),
             path: dir.display().to_string(),

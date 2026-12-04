@@ -61,6 +61,37 @@ impl ThreadView {
         })
     }
 
+    /// The folder there (the thread's worktree, else its folder, else its project's; `None` once both left that
+    /// machine's list) and the machine's short name. `None` only for a local view.
+    pub(in crate::workspace) fn remote_folder(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(Option<String>, SharedString)> {
+        let r = self.remote.as_ref()?;
+        let env = r.env.read(cx);
+        let row = r
+            .thread_id
+            .and_then(|id| env.threads.iter().find(|t| t.id == id));
+        let folder = match row {
+            Some(t) => Some(t.row.worktree_path.clone().unwrap_or(t.row.cwd.clone())),
+            None => (env.projects.iter())
+                .find(|p| p.id == self.project_id)
+                .map(|p| p.path.clone()),
+        };
+        Some((folder, crate::workspace::env_linked::short(&r.host)))
+    }
+
+    /// The thread's PR: its store row's here, or its row's there, only as a GitHub PR link (another machine's text).
+    pub(in crate::workspace) fn shown_pr_url(&self, cx: &gpui::App) -> Option<String> {
+        if let Some(url) = self.thread.as_ref().and_then(|t| t.pr_url.clone()) {
+            return Some(url);
+        }
+        let r = self.remote.as_ref()?;
+        let env = r.env.read(cx);
+        let row = env.threads.iter().find(|t| Some(t.id) == r.thread_id)?;
+        skyelab_core::github_pr_url(row.row.pr_url.as_deref()?)
+    }
+
     /// The thread's machine answers `git` (1.12): its Changes, Files and git actions can be offered.
     pub(in crate::workspace) fn remote_speaks_git(&self, cx: &gpui::App) -> bool {
         self.remote
@@ -140,6 +171,41 @@ impl ThreadView {
             .collect();
         self.scripts
             .update(cx, |m, cx| m.set_remote_scripts(list, cx));
+        self.remote_draft_account(cx);
+    }
+
+    /// A new thread there names the account its folder is bound to there (the project row's, 1.14), as a thread
+    /// names its own: "Label · id", the label from that machine's resources.
+    fn remote_draft_account(&mut self, cx: &mut Context<Self>) {
+        let machines = crate::environment::Machines::shared(cx);
+        let Some(r) = self.remote.as_ref().filter(|r| r.thread_id.is_none()) else {
+            return;
+        };
+        let env = r.env.read(cx);
+        let project = env.projects.iter().find(|p| p.id == self.project_id);
+        let Some(id) = project.and_then(|p| p.account_id.clone()) else {
+            return;
+        };
+        let label = (machines.read(cx).all())
+            .find(|(h, _)| h.eq_ignore_ascii_case(&env.host))
+            .and_then(|(_, m)| {
+                m.accounts
+                    .iter()
+                    .find(|a| a.id == id)
+                    .map(|a| a.label.clone())
+            });
+        let account = match label {
+            Some(label) => format!("{label} · {id}"),
+            None => id,
+        };
+        if let Some(r) = self
+            .remote
+            .as_mut()
+            .filter(|r| r.account.as_ref() != Some(&account))
+        {
+            r.account = Some(account);
+            cx.notify();
+        }
     }
 
     /// The machine's connection changed: back up, the footer is read again.
@@ -153,6 +219,12 @@ impl ThreadView {
         if back {
             self.refresh_remote_footer(cx);
         }
+    }
+
+    /// The base a new worktree there starts from, as "From <branch>" picked it (1.14); `None`: its current branch.
+    pub(super) fn remote_worktree_base(&self, cx: &gpui::App) -> Option<String> {
+        self.remote_new_worktree()
+            .then(|| self.branch_picker.read(cx).base.clone())?
     }
 
     /// The machine's name, then its branch and changed-file count when it speaks 1.12.

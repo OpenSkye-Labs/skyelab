@@ -235,7 +235,11 @@ impl<A: Agents> Backend for StoreBackend<A> {
         let account = account
             .map(|a| crate::folders::local_account(&self.accounts(), secret, a))
             .transpose()?;
-        self.agents.add_project(&dir, account.as_deref())
+        let mut added = self.agents.add_project(&dir, account.as_deref())?;
+        // Named as the shell stream will name it: the folder's account as bound here now, published.
+        let bound = self.accounts().resolve(&dir).map(|a| a.id.clone());
+        added.account_id = bound.and_then(|id| skyelab_core::published_id::publish(&id, secret));
+        Ok(added)
     }
 
     fn git(&self, at: GitAt, op: GitOp) -> Result<GitReply, RpcError> {
@@ -247,7 +251,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
         let accounts = self.accounts();
         Ok(projects
             .into_iter()
-            .map(|(p, scripts)| wire_project(p, scripts, &accounts))
+            .map(|(p, scripts)| wire_project(p, scripts, &accounts, self.secret.as_deref()))
             .collect())
     }
 
@@ -391,7 +395,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
                 seq: 0,
                 projects: projects
                     .into_iter()
-                    .map(|(p, scripts)| wire_project(p, scripts, &accounts))
+                    .map(|(p, scripts)| wire_project(p, scripts, &accounts, self.secret.as_deref()))
                     .collect(),
                 threads: threads
                     .into_iter()

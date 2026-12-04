@@ -63,6 +63,53 @@ pub struct UsageView {
     pub peak: f64,
     pub projects: Vec<ProjectLine>,
     pub total: Spend,
+    /// Connected machines whose spend `total` and `days` include (each day's last value, after this machine's
+    /// accounts); 0 when only this machine's.
+    pub machines: usize,
+}
+
+impl UsageView {
+    /// Adds what each connected machine's accounts spent there (`spend`, one list per machine), in the range and the
+    /// chart's days, so the total and the chart cover every machine as T3's usage does.
+    pub fn add_machines(
+        &mut self,
+        spend: &[Vec<skyelab_protocol::DaySpend>],
+        range: Range,
+        metric: Metric,
+    ) {
+        let of = |d: &skyelab_protocol::DaySpend| match metric {
+            Metric::Cost => d.cost_micros as f64 / 1e6,
+            Metric::Tokens => d.tokens as f64,
+        };
+        let days = self.days.len();
+        for (i, values) in self.days.iter_mut().enumerate() {
+            let ago = (days - 1 - i) as u16;
+            values.push(
+                spend
+                    .iter()
+                    .flatten()
+                    .filter(|d| d.days_ago == ago)
+                    .map(of)
+                    .sum(),
+            );
+        }
+        for d in spend
+            .iter()
+            .flatten()
+            .filter(|d| i64::from(d.days_ago) < range.days())
+        {
+            self.total.cost_usd += d.cost_micros as f64 / 1e6;
+            self.total.unsplit = self.total.unsplit.saturating_add(d.tokens);
+            self.total.turns = self.total.turns.saturating_add(u64::from(d.turns));
+        }
+        self.peak = (self.days.iter())
+            .map(|d| d.iter().sum::<f64>())
+            .fold(0.0, f64::max);
+        // Only machines the total includes: spend inside the range.
+        self.machines = (spend.iter())
+            .filter(|s| s.iter().any(|d| i64::from(d.days_ago) < range.days()))
+            .count();
+    }
 }
 
 /// How many daily bars the chart draws for `range`: the range's own days, and a week for Today (the store keeps days,
@@ -137,6 +184,7 @@ pub fn derive(data: &UsageData, range: Range, metric: Metric) -> UsageView {
         peak,
         projects,
         total,
+        machines: 0,
     }
 }
 
@@ -180,7 +228,7 @@ impl UsagePage {
         let login = super::login_status::LoginStatus::shared(cx);
         let changes = cx.observe(&login, |_, _, cx| cx.notify());
         let machines = crate::environment::Machines::shared(cx);
-        let machines = cx.observe(&machines, |_, _, cx| cx.notify());
+        let machines = cx.observe(&machines, |this, _, cx| this.rederive(cx));
         Self {
             focus: cx.focus_handle(),
             range: Range::default(),
@@ -280,6 +328,12 @@ impl UsagePage {
             } else {
                 self.account = None;
                 self.view = derive(data, self.range, self.metric);
+                // Every account of every machine: connected machines' spend too, as their resources publish it.
+                let machines = crate::environment::Machines::shared(cx);
+                let spend: Vec<Vec<_>> = (machines.read(cx).all())
+                    .map(|(_, r)| r.accounts.iter().flat_map(|a| a.spend.clone()).collect())
+                    .collect();
+                self.view.add_machines(&spend, self.range, self.metric);
             }
         }
         cx.notify();

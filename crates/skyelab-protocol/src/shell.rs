@@ -30,7 +30,7 @@ pub struct ShellChange {
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum ShellDelta {
     /// Added, changed, or listed again. Its listed threads follow as their own updates.
-    ProjectUpdated(Project),
+    ProjectUpdated(Box<Project>),
     /// No longer listed; its threads go with it.
     ProjectRemoved {
         id: i64,
@@ -49,7 +49,7 @@ impl ShellSnapshot {
         match delta {
             ShellDelta::ProjectUpdated(p) => {
                 self.projects.retain(|q| q.id != p.id);
-                self.projects.push(p);
+                self.projects.push(*p);
                 self.projects
                     .sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
             }

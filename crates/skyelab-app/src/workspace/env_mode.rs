@@ -65,6 +65,8 @@ pub(super) struct EnvMode {
     /// Saved machines' projects the sidebar is narrowed to, as (machine, project id there), beside the workspace's
     /// `scope` of this machine's projects; both empty means all.
     pub(super) remote_scope: Vec<(String, i64)>,
+    /// The remote thread the window showed at quit (machine, id), opened once that machine lists it again.
+    pub(super) restore: Option<(String, i64)>,
     pub(super) settings_path: Option<PathBuf>,
     options: Options,
     _save: Option<Task<()>>,
@@ -126,6 +128,8 @@ impl Workspace {
             settings_path,
             options,
             _save: load,
+            // A saved page restored before the machines were set up (windows reopened from the list) still waits.
+            restore: self.env.restore.take(),
             ..EnvMode::default()
         };
     }
@@ -362,6 +366,11 @@ impl Workspace {
     ) {
         let host = a.host.clone();
         self.env.off.retain(|h| !h.eq_ignore_ascii_case(&host));
+        // Its saved page won't come back.
+        if (self.env.restore.as_ref()).is_some_and(|(h, _)| h.eq_ignore_ascii_case(&host)) {
+            self.env.restore = None;
+            self.schedule_layout_save(window, cx);
+        }
         let mut saved = self.env.linked_hosts.clone();
         saved.retain(|h| !h.eq_ignore_ascii_case(&host));
         self.sync_linked(saved, window, cx);

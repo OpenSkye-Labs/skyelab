@@ -1,6 +1,7 @@
 //! The picker on another machine's thread (1.14): that machine lists its branches and runs the switch or create, as
 //! its own picker would (refused there while the agent works or the folder has uncommitted changes). Nothing of this
-//! disk is read. A draft there has no thread to switch, and a worktree thread's branch is its own, so neither lists.
+//! disk is read. A draft there has no thread to switch (with a new worktree it picks its base), and a worktree
+//! thread's branch is its own.
 
 use super::{BranchPicker, Outcome};
 use gpui::{AppContext as _, Context, Task};
@@ -13,12 +14,19 @@ pub(in crate::workspace) type Target = (Rc<skyelab_client::Client>, GitAt);
 
 impl crate::workspace::thread::ThreadView {
     /// What this view's picker switches through: a sent thread there on a 1.14 machine, not a worktree thread.
+    /// A new thread there set to run in a new worktree picks its base from that machine's branches (a read of its
+    /// project's folder): nothing there switches.
     pub(in crate::workspace) fn remote_picker_target(&self, cx: &gpui::App) -> Option<Target> {
-        let id = self.remote_thread_id()?;
-        if !self.remote_speaks_git_more(cx) || self.remote_worktree(cx) {
+        if !self.remote_speaks_git_more(cx) {
             return None;
         }
-        Some((self.remote_env()?.read(cx).client(), GitAt::Thread(id)))
+        let at = match self.remote_thread_id() {
+            Some(_) if self.remote_worktree(cx) => return None,
+            Some(id) => GitAt::Thread(id),
+            None if self.is_draft() && self.wt.use_worktree => GitAt::Project(self.project_id),
+            None => return None,
+        };
+        Some((self.remote_env()?.read(cx).client(), at))
     }
 }
 

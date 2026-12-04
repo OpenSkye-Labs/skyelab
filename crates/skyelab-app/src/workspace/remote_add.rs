@@ -64,6 +64,7 @@ impl Workspace {
             move |added| {
                 let answer = added
                     .map(|p| skyelab_protocol::Project {
+                        account_id: None,
                         provider,
                         id: p.id,
                         name: p.name,

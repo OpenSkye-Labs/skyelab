@@ -5,6 +5,7 @@ const NODE: &str = "nodeA";
 
 fn sample() -> Cached {
     let project = Project {
+        account_id: None,
         id: 1,
         name: "app".into(),
         path: "/remote/app".into(),

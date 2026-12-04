@@ -203,7 +203,10 @@ fn the_folder_button_opens_its_folder_with_no_project_selected(cx: &mut TestAppC
         .expect("the bar draws the folder");
     assert_eq!(item.role(), Some(gpui::accesskit::Role::Button));
     cx.simulate_click(item.bounds().center(), Modifiers::none());
-    super::threads_test::wait_until(cx, "the bar's folder to open in the editor", |_| marker.exists());
+    // The shell's `>` makes the file before printf writes it: wait for its text.
+    super::threads_test::wait_until(cx, "the bar's folder to open in the editor", |_| {
+        std::fs::metadata(&marker).is_ok_and(|m| m.len() > 0)
+    });
     let opened = std::fs::read_to_string(&marker).expect("marker");
     assert_eq!(std::path::PathBuf::from(opened.trim()), folder, "it opened another folder");
 }

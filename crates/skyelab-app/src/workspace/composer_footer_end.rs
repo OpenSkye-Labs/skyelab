@@ -27,7 +27,8 @@ impl ThreadView {
         let side = self.is_side_chat();
         let picks = self.footer_picks();
         // Another machine's sent thread (1.14): its branch chip switches there, as T3's branch toolbar does.
-        let remote_picks = self.remote_picker_target(cx).is_some();
+        let target = self.remote_picker_target(cx);
+        let remote_picks = target.is_some();
         let theme = cx.theme();
         let footer = &self.composer.footer;
         let view = cx.entity_id();
@@ -93,6 +94,18 @@ impl ThreadView {
                         // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
                         let (open, shown) =
                             (self.branch_picker.clone(), self.branch_picker.clone());
+                        // A new worktree's start, as the details card says it: "From <base>" (T3's base picker).
+                        let base = self.is_draft() && self.wt.use_worktree;
+                        let (b, tip) = match base {
+                            true => {
+                                let from = self.branch_picker.read(cx).base.clone();
+                                (
+                                    format!("From {}", from.as_deref().unwrap_or(&b)).into(),
+                                    "Pick the branch the new worktree starts from",
+                                )
+                            }
+                            false => (b, "Switch or create a branch"),
+                        };
                         Button::new("footer-branch-pick")
                             .ghost()
                             .xsmall()
@@ -100,13 +113,19 @@ impl ThreadView {
                             .label(b.clone())
                             .dropdown_caret(true)
                             .accessibility_label(format!("Branch: {b}"))
-                            .tooltip("Switch or create a branch")
+                            .tooltip(tip)
                             .disabled(self.read_only)
                             .min_w_0()
                             .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
                             .on_open_change(move |is_open, window, cx| {
                                 open.update(cx, |p, cx| match is_open {
-                                    true => p.open_anchored(window, cx),
+                                    true => {
+                                        // Another machine's: where it reads now (a draft's checkout pick moves it).
+                                        if target.is_some() {
+                                            p.remote = target.clone();
+                                        }
+                                        p.open_anchored(window, cx)
+                                    }
                                     false => p.popover_closed(cx),
                                 })
                             })

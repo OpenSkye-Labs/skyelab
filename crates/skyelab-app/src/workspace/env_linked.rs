@@ -318,6 +318,7 @@ impl Workspace {
     /// A linked machine notified: notes threads that stopped working unseen, and rebuilds the sidebar only when what
     /// it draws changed and this machine's list is the one shown.
     fn linked_changed(&mut self, env: &Entity<RemoteEnv>, cx: &mut Context<Self>) {
+        self.restore_remote(env, cx);
         let shown = self.shown_on(env, cx);
         let Some(l) = self.env.linked.iter_mut().find(|l| l.env == *env) else {
             return;

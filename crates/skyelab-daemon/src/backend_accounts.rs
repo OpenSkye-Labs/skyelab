@@ -49,12 +49,13 @@ pub(super) fn wire_project(
     p: skyelab_store::Project,
     scripts: Vec<ScriptRef>,
     accounts: &AccountsConfig,
+    secret: Option<&str>,
 ) -> Project {
-    let provider = accounts
-        .resolve(&p.path)
-        .map(|a| a.provider.label().to_lowercase());
+    let account = accounts.resolve(&p.path);
+    let provider = account.map(|a| a.provider.label().to_lowercase());
     Project {
         provider,
+        account_id: account.and_then(|a| skyelab_core::published_id::publish(&a.id, secret)),
         id: p.id,
         name: p.name,
         // The store only accepts UTF-8 paths, so this is lossless.
@@ -149,11 +150,12 @@ pub(super) fn read_rows(
                     return Ok(vec![ShellDelta::ProjectRemoved { id }]);
                 };
                 let threads = store.list_threads(id)?;
-                let mut deltas = vec![ShellDelta::ProjectUpdated(wire_project(
+                let mut deltas = vec![ShellDelta::ProjectUpdated(Box::new(wire_project(
                     p,
                     script_refs(store, id)?,
                     accounts,
-                ))];
+                    secret,
+                )))];
                 for t in threads {
                     deltas.push(thread(t)?);
                 }

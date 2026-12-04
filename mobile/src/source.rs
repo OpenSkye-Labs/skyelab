@@ -116,6 +116,7 @@ impl FakeSource {
             path: format!("/Users/me/code/{name}"),
             created_at: 0,
             provider: None,
+            account_id: None,
             scripts: Vec::new(),
         };
         let thread = |id, project_id, title: &str, status: &str, ago_h: i64| Thread {

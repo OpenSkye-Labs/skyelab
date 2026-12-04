@@ -42,6 +42,7 @@ fn dirs(pinned: &str, saved: &str) -> Dirs {
 
 fn write_cache(dir: &Path, node: &str) {
     let project = Project {
+        account_id: None,
         id: 1,
         name: "cached-app".into(),
         path: "/remote/app".into(),

@@ -103,14 +103,19 @@ listing names that couldn't be asked for again.
 The daemon answers `files`, `status` and `branches` itself: each path is checked by the Files rule (`Reach::keeps`:
 nothing hidden, denied, outside the folder or behind a link out). `switch` and `create_branch` act on a thread only
 (never a project's folder), with a branch name up to 255 bytes and no control character, and go to the app
-(`remote_git.rs`), which runs the local picker's own calls but refuses while the thread's agent works (a turn, or
-background work, or its row says running), while the folder has uncommitted changes (the local picker asks to stash
-or carry them; across machines nothing is stashed or carried unasked), and on a worktree thread. The client never
+(`remote_git.rs`), which runs the local picker's own calls but refuses while any thread in that real folder works,
+in any project (a turn, background work, or its row says running), while the folder has changes the client can see
+(tracked changes, or an untracked file with no hidden part: the local picker asks to stash or carry them; across
+machines nothing is stashed or carried unasked), and on a worktree thread. A hidden untracked file stays where it is;
+if git would overwrite one, the answer is fixed words, never git's file list. A new thread's `TurnOptions.worktree_base`
+(1.14) names the base of its new worktree there: a plain branch name, only with `worktree`, resolved as a commit there. The client never
 sends these to a machine older than 1.14 and keeps only plain paths and bounded branch names. In the app: the composer's
 `@` menu lists that machine's models and `files` (`thread_remote_git.rs`); the Files tree marks from `status`; the
 footer's branch chip on a sent thread there is the branch picker (T3's branch toolbar; the details card stays local),
 reading `branches` and switching there (`branch_picker_remote.rs`; the owner hands the
-picker its target, so the picker never reads its thread view mid-update).
+picker its target, so the picker never reads its thread view mid-update). On a new thread there with New worktree, the
+chip picks the base instead ("From <branch>", reading `branches` at the project). A remote Changes tab follows the
+shown thread of the same machine and folder (`changes_open.rs`), as a local tab follows its folder's thread.
 
 ## Not yet
 

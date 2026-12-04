@@ -220,6 +220,7 @@ impl ThreadView {
             return;
         };
         let env = link.env.read(cx);
+        let per_account = env.speaks(skyelab_protocol::GIT_MORE_SINCE_MINOR);
         let project = env.projects.iter().find(|p| p.id == self.project_id);
         if let Some(p) = project {
             self.project_name = p.name.clone().into();
@@ -274,15 +275,16 @@ impl ThreadView {
         link.provider = provider.or(link.provider);
         // The thread's own account's list where that machine keeps one per account (Cursor, Antigravity).
         let account = thread.map(|t| t.account_id.as_str());
-        let own = crate::machine_resources::account_models(resources.as_ref(), account);
+        link.models = crate::machine_resources::thread_models(
+            resources.as_ref(),
+            account,
+            link.provider,
+            per_account,
+        );
         let offered = link.provider.and_then(|p| {
             let kind = crate::machine_resources::kind(p);
             resources?.providers.into_iter().find(|i| i.kind == kind)
         });
-        link.models = own
-            .or_else(|| offered.as_ref().map(|o| o.models.clone()))
-            .map(|models| models.iter().map(crate::machine_resources::info).collect())
-            .unwrap_or_default();
         // Full access is turned on at that machine, never from here (the serving machine refuses it too).
         link.modes = offered
             .map(|o| {
@@ -388,7 +390,7 @@ impl ThreadView {
             return cx.notify();
         }
         let files = self.take_attachments(external);
-        let options = self.remote_options(&files);
+        let options = self.remote_options(&files, cx);
         let text = self.take_contexts(text, external);
         self.error = None;
         self.composer.menu = None;
@@ -434,7 +436,7 @@ impl ThreadView {
 
     /// What a send carries besides its text. Empty (nothing picked, the mode as it runs there, no files) goes out as a
     /// plain call any machine takes.
-    fn remote_options(&self, files: &[skyelab_agent::Attachment]) -> TurnOptions {
+    fn remote_options(&self, files: &[skyelab_agent::Attachment], cx: &gpui::App) -> TurnOptions {
         let known = self.remote.as_ref().map_or(Mode::Default, |r| r.known_mode);
         TurnOptions {
             model: self.composer.pick.model.clone(),
@@ -445,6 +447,7 @@ impl ThreadView {
                 .map(|a| WireAttachment::new(a.name.clone(), &a.data))
                 .collect(),
             worktree: self.remote_new_worktree(),
+            worktree_base: self.remote_worktree_base(cx),
         }
     }
 

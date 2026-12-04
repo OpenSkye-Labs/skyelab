@@ -13,6 +13,7 @@ use crate::{Error, ErrorCode};
 
 fn picks() -> TurnOptions {
     TurnOptions {
+        worktree_base: None,
         model: Some("opus".into()),
         effort: Some("high".into()),
         mode: Some("plan".into()),

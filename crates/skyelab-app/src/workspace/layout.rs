@@ -449,7 +449,11 @@ impl Workspace {
         }
         let dock = self.dock.read(cx);
         let layout = skyelab_core::WindowLayout {
-            view: self.page.key(cx),
+            // A saved remote page still waiting for its machine stays saved, not "welcome".
+            view: match (&self.page, &self.env.restore) {
+                (super::center::Page::Welcome, Some((host, id))) => format!("remote:{host}#{id}"),
+                _ => self.page.key(cx),
+            },
             terminals: self.terminal_layouts(cx),
             ..crate::window_layout::to_layout(
                 window.window_bounds().get_bounds(),

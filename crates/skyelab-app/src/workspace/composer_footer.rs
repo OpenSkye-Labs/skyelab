@@ -2,6 +2,7 @@
 
 use super::composer_footer_end::BRANCH_FLOOR;
 use super::thread::ThreadView;
+use super::thread::composer::machine_chip;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
@@ -43,46 +44,6 @@ fn measure(
         .into_any_element()
         .layout_as_root(size(space, AvailableSpace::MaxContent), window, cx)
         .width
-}
-
-/// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector).
-pub(in crate::workspace) fn machine_chip(
-    name: SharedString,
-    icon: SkyeIcon,
-    hover: gpui::Hsla,
-) -> crate::ui::ObservedElement<gpui::Stateful<gpui::Div>> {
-    let tip: SharedString = format!("Runs on {name}. Click to switch machine").into();
-    h_flex()
-        .id("composer-machine")
-        .test_support()
-        .role(gpui::accesskit::Role::Button)
-        .aria_label(format!("Machines ({name})"))
-        // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
-        .min_w_0()
-        .gap_1p5()
-        .px_1p5()
-        .py_0p5()
-        .rounded(ui::RADIUS)
-        .cursor_pointer()
-        .hover(move |s| s.bg(hover))
-        .tooltip(move |window, cx| crate::ui::Tooltip::new(tip.clone()).build(window, cx))
-        .on_click(|e, window, cx| {
-            crate::workspace::dispatch(
-                Box::new(crate::workspace::env_picker::ShowEnvironments::at(
-                    e.position(),
-                )),
-                window,
-                cx,
-            )
-        })
-        .child(Icon::new(icon).size_3().flex_shrink_0())
-        // Without room for the whole name (up to the chip's cap) the footer moves the chip into its "…" (#252).
-        .child(
-            crate::workspace::shown_text::label("footer-machine-text", name)
-                .min_w(px(28.))
-                .truncate(),
-        )
-        .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
 }
 
 impl ThreadView {
@@ -180,7 +141,13 @@ impl ThreadView {
         let machine_w = machine.clone().map(|m| {
             // The draft's machine picker is wider than the plain chip (its caret): measure what is drawn.
             let chip = self.render_machine_pick(m.clone()).unwrap_or_else(|| {
-                machine_chip(m, SkyeIcon::Monitor, gpui::transparent_black()).into_any_element()
+                machine_chip(
+                    m,
+                    SkyeIcon::Monitor,
+                    gpui::transparent_black(),
+                    self.composer.machines.len() > 1,
+                )
+                .into_any_element()
             });
             measure(chip, whole, &family, window, cx).clamp(MACHINE_FLOOR, MACHINE_MAX)
         });
@@ -306,7 +273,13 @@ impl ThreadView {
                         // The chip keeps a letter or two of the name (#83), and a long Computer Name never takes the
                         // row.
                         let chip = self.render_machine_pick(m.clone()).unwrap_or_else(|| {
-                            machine_chip(m, SkyeIcon::Monitor, theme.accent).into_any_element()
+                            machine_chip(
+                                m,
+                                SkyeIcon::Monitor,
+                                theme.accent,
+                                self.composer.machines.len() > 1,
+                            )
+                            .into_any_element()
                         });
                         tag(
                             0,

@@ -159,7 +159,7 @@ impl BranchPicker {
     fn picks_base(&self, cx: &gpui::App) -> bool {
         self.owner.upgrade().is_some_and(|o| {
             let o = o.read(cx);
-            o.thread.is_none() && o.wt.use_worktree
+            o.is_draft() && o.wt.use_worktree
         })
     }
 

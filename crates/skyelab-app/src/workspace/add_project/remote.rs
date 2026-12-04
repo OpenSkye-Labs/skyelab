@@ -151,6 +151,37 @@ fn rows(
     rows
 }
 
+impl Workspace {
+    /// That machine added `project`: it lists here at once and a new thread opens in it, as a local add selects its
+    /// project, without waiting for the shell stream (which then updates the same row).
+    pub(in crate::workspace) fn remote_project_added(
+        &mut self,
+        env: &Entity<RemoteEnv>,
+        project: skyelab_protocol::Project,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = project.id;
+        env.update(cx, |e, cx| {
+            match e.projects.iter_mut().find(|p| p.id == id) {
+                Some(p) => *p = project,
+                None => e.projects.push(project),
+            }
+            e.project = Some(id);
+            cx.notify();
+        });
+        // As a local add: the new project's threads must show, and New thread must not start in an older scope.
+        self.scope.clear();
+        self.env.remote_scope.clear();
+        let host = env.read(cx).host.clone();
+        self.new_thread_on(
+            &crate::workspace::env_mode::NewThreadOn { host, id },
+            window,
+            cx,
+        );
+    }
+}
+
 /// "Which account does <folder> run on?": that machine's accounts as its resources list them. No "Leave unbound"
 /// and no default: that machine refuses both.
 fn bind_page(
@@ -188,10 +219,15 @@ fn bind_page(
                         .read(cx)
                         .client()
                         .add_project(path.clone(), Some(id.clone()));
-                    let ws = ws.clone();
+                    let (ws, env) = (ws.clone(), env.clone());
                     window
-                        .spawn(cx, async move |cx| {
-                            if let Err(e) = pending.recv_async().await {
+                        .spawn(cx, async move |cx| match pending.recv_async().await {
+                            Ok(project) => {
+                                let _ = ws.update_in(cx, |ws, window, cx| {
+                                    ws.remote_project_added(&env, project, window, cx)
+                                });
+                            }
+                            Err(e) => {
                                 let e = match e {
                                     skyelab_client::Error::Rpc(e) => e.message,
                                     e => e.to_string(),

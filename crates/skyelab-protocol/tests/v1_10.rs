@@ -19,6 +19,7 @@ fn start_thread_carries_options() {
         project_id: 4,
         prompt: "fix it".into(),
         options: Some(TurnOptions {
+            worktree_base: None,
             model: Some("opus".into()),
             effort: Some("high".into()),
             mode: Some("plan".into()),

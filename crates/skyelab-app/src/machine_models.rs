@@ -61,14 +61,19 @@ impl KnownListed {
         out
     }
 
-    /// The models every listed account of `provider` offers: what any folder bound to one of them takes (a new
-    /// thread's account isn't known to a client yet, and an older client reads only this list).
-    pub(crate) fn common(&self, provider: Provider) -> Vec<ModelInfo> {
-        let mut lists = self
-            .lists
-            .iter()
-            .filter(|(_, p, _)| *p == provider)
-            .map(|(_, _, m)| m);
+    /// The models every account of `provider` (`accounts`: all this machine has) offers: what any folder bound to
+    /// one of them takes (a new thread's account isn't known to a client yet, and an older client reads only this
+    /// list). Nothing while any of them has no list yet (pending or failed): its threads would refuse the others'.
+    pub(crate) fn common(&self, provider: Provider, accounts: &[&str]) -> Vec<ModelInfo> {
+        let list = |a: &&str| {
+            self.lists
+                .iter()
+                .find(|(id, p, _)| id == a && *p == provider)
+        };
+        let Some(lists) = accounts.iter().map(list).collect::<Option<Vec<_>>>() else {
+            return Vec::new();
+        };
+        let mut lists = lists.into_iter().map(|(_, _, m)| m);
         let Some(first) = lists.next() else {
             return Vec::new();
         };
@@ -93,13 +98,16 @@ impl KnownListed {
     }
 }
 
-/// While another machine watches: lists each Cursor and Antigravity account's models once, under the first folder
-/// bound to it, so a machine nobody opened a composer on still offers them.
-pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 2], cx: &mut App) {
+/// While another machine watches: lists each Cursor and Antigravity account's models once, and Codex's once, under the
+/// first folder bound to such an account, so a machine nobody opened a composer on still offers them.
+pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 3], cx: &mut App) {
+    // Codex's list is one for the machine (Settings reads it the same way): listed once, then kept.
+    let codex_known =
+        (cx.try_global::<crate::settings::KnownCodexModels>()).is_some_and(|k| !k.0.is_empty());
     for (provider, bin) in bins {
         for account in config.accounts.iter().filter(|a| a.provider == provider) {
             let mut known = KnownListed::get(cx);
-            if known.asked.contains(&account.id) {
+            if known.asked.contains(&account.id) || (provider == Provider::Codex && codex_known) {
                 continue;
             }
             let folder = config.bindings.iter().find(|b| {
@@ -116,6 +124,9 @@ pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 2], 
                     Provider::Cursor => {
                         skyelab_agent::list_cursor_models(&bin, &config, &account, &dir)
                     }
+                    Provider::Codex => {
+                        skyelab_agent::list_codex_models(&bin, &config, &account, &dir)
+                    }
                     _ => skyelab_agent::list_antigravity_models(&bin, &config, &account, &dir),
                 };
                 (account.id, listed)
@@ -123,6 +134,9 @@ pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 2], 
             cx.spawn(async move |cx| {
                 let (id, listed) = task.await;
                 cx.update(|cx| {
+                    if let (Provider::Codex, Ok(models)) = (provider, &listed) {
+                        crate::settings::KnownCodexModels::remember(models, cx);
+                    }
                     let mut known = KnownListed::get(cx);
                     known.listed(&id, provider, listed);
                     cx.set_global(known);
@@ -158,7 +172,9 @@ mod tests {
         );
         let ids = |l: Vec<ModelInfo>| l.into_iter().map(|m| m.id).collect::<Vec<_>>();
         assert_eq!(ids(k.of(Provider::Cursor)), ["auto", "gpt", "sonnet"]);
-        assert_eq!(ids(k.common(Provider::Cursor)), ["auto"]);
+        assert_eq!(ids(k.common(Provider::Cursor, &["a", "b"])), ["auto"]);
+        // Account c's listing is pending: no named model is common to all three yet.
+        assert!(k.common(Provider::Cursor, &["a", "b", "c"]).is_empty());
         assert_eq!(
             ids(k.for_account("b").of(Provider::Cursor)),
             ["auto", "sonnet"]
@@ -181,5 +197,50 @@ mod tests {
             ids(k.for_account("a").of(Provider::Cursor)),
             ["auto", "gpt"]
         );
+    }
+
+    /// A machine another one watches lists Codex's models up front, through its first Codex-bound folder, so a remote
+    /// Codex draft offers them before Codex ever ran there.
+    #[cfg(unix)] // the fake codex is a shell script
+    #[gpui::test]
+    fn a_watched_machine_lists_codex_models_up_front(cx: &mut gpui::TestAppContext) {
+        use skyelab_core::{Account, Binding};
+        cx.executor().allow_parking();
+        let fake = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../skyelab-agent/tests/fixtures/fake-codex.sh");
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let root = std::fs::canonicalize(tmp.path()).expect("canonicalize");
+        let project = root.join("demo");
+        std::fs::create_dir_all(&project).expect("project dir");
+        let mut config = AccountsConfig::default();
+        let account = Account {
+            id: "oai".into(),
+            label: "OpenAI".into(),
+            provider: Provider::Codex,
+            config_dir: root.join(".codex-oai"),
+            gh_config_dir: None,
+            ssh_agent: false,
+        };
+        config.add_account(account).expect("add account");
+        config
+            .add_binding(Binding::new(project, "oai".into()))
+            .expect("bind");
+        let none = PathBuf::from("/nonexistent");
+        cx.update(|cx| {
+            let bins = [
+                (Provider::Codex, fake),
+                (Provider::Cursor, none.clone()),
+                (Provider::Antigravity, none),
+            ];
+            discover(&config, bins, cx)
+        });
+        let deadline = std::time::Instant::now() + crate::test_wait::DEADLINE;
+        while cx.update(|cx| {
+            (cx.try_global::<crate::settings::KnownCodexModels>()).is_none_or(|k| k.0.is_empty())
+        }) {
+            assert!(std::time::Instant::now() < deadline, "codex never listed");
+            cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 }

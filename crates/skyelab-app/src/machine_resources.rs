@@ -37,7 +37,7 @@ pub(crate) fn kind(p: Provider) -> String {
     p.label().to_lowercase()
 }
 
-fn option(m: &ModelInfo) -> ModelOption {
+pub(crate) fn option(m: &ModelInfo) -> ModelOption {
     ModelOption {
         id: m.id.clone(),
         label: m.label.clone(),
@@ -85,7 +85,11 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     .collect(),
                 Provider::Codex => i.codex_models.iter().map(option).collect(),
                 Provider::Cursor | Provider::Antigravity => {
-                    i.listed.common(p).iter().map(option).collect()
+                    let ids: Vec<&str> = (i.accounts.iter())
+                        .filter(|a| a.provider == p)
+                        .map(|a| a.id.as_str())
+                        .collect();
+                    i.listed.common(p, &ids).iter().map(option).collect()
                 }
             },
             permission_modes: modes.clone(),
@@ -158,15 +162,29 @@ fn spend_of(rows: &[skyelab_store::usage::UsageDay], id: &str) -> Vec<skyelab_pr
 }
 
 /// Account `account`'s own models there, where that machine keeps one list per account (Cursor, Antigravity).
-pub(crate) fn account_models(
+/// The models a remote thread on `account` offers: its own account's list, else its provider's. Where that machine
+/// lists per account (Cursor, Antigravity; `per_account`: it speaks 1.14), a sent thread offers only its own
+/// account's list, so none ("Account default" only) while that one is pending: never another account's.
+pub(crate) fn thread_models(
     r: Option<&MachineResources>,
     account: Option<&str>,
-) -> Option<Vec<ModelOption>> {
-    let a = r?
-        .accounts
-        .iter()
-        .find(|a| Some(a.id.as_str()) == account)?;
-    (!a.models.is_empty()).then(|| a.models.clone())
+    provider: Option<Provider>,
+    per_account: bool,
+) -> Vec<ModelInfo> {
+    let Some(r) = r else { return Vec::new() };
+    let own = (r.accounts.iter()).find(|a| Some(a.id.as_str()) == account);
+    let lists_own = per_account
+        && account.is_some()
+        && matches!(provider, Some(Provider::Cursor | Provider::Antigravity));
+    let models = match own.filter(|a| lists_own || !a.models.is_empty()) {
+        Some(a) => &a.models,
+        None if lists_own => return Vec::new(),
+        None => match provider.and_then(|p| r.providers.iter().find(|i| i.kind == kind(p))) {
+            Some(i) => &i.models,
+            None => return Vec::new(),
+        },
+    };
+    models.iter().map(info).collect()
 }
 
 /// Yes or no from the cached sign-in check; anything else (checking, not found, failed) is unknown.
@@ -278,6 +296,7 @@ pub fn install(
                     if watched {
                         keep_fresh(accounts, &bins, &shared, cx);
                         let more = [
+                            (skyelab_core::Provider::Codex, bins.codex.clone()),
                             (skyelab_core::Provider::Cursor, bins.cursor.clone()),
                             (
                                 skyelab_core::Provider::Antigravity,
