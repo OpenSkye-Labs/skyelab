@@ -12,6 +12,30 @@ pub enum PtyEvent {
     Exited,
 }
 
+/// Tests: every `RawPty` drop ends its shell inline, as when no thread can start (`end_inline_for_test`).
+#[cfg(all(unix, feature = "test-support"))]
+static NO_END_THREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes every later `RawPty` drop in this process end its shell on the dropping thread, as it does when the end
+/// thread can't start. Tests only.
+#[cfg(all(unix, feature = "test-support"))]
+pub fn end_inline_for_test() {
+    NO_END_THREAD.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Tests: while set, a dropped `RawPty` ends its shell but doesn't report it reaped (`hold_ends_for_test`).
+#[cfg(all(unix, feature = "test-support"))]
+static HELD: (std::sync::Mutex<bool>, std::sync::Condvar) =
+    (std::sync::Mutex::new(false), std::sync::Condvar::new());
+
+/// While `hold` is set, every dropped `RawPty` in this process ends its shell but waits to call its `on_reaped`, so a
+/// test can check what a terminal still holds until it lets go. Tests only.
+#[cfg(all(unix, feature = "test-support"))]
+pub fn hold_ends_for_test(hold: bool) {
+    *HELD.0.lock().unwrap_or_else(|e| e.into_inner()) = hold;
+    HELD.1.notify_all();
+}
+
 /// The write was refused: the shell isn't reading its input, or it has ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy;
@@ -46,7 +70,11 @@ mod unix {
         pty: Option<tty::Pty>,
         pid: Option<Pid>,
         input: SyncSender<Vec<u8>>,
+        /// Called once the shell is gone (reaped), after a drop.
+        reaped: Option<Reaped>,
     }
+
+    type Reaped = Box<dyn FnOnce() + Send>;
 
     impl RawPty {
         /// Starts `opts`'s command (the login shell when `None`) and reads it on a thread of its own: every chunk of
@@ -99,6 +127,7 @@ mod unix {
                 pty: Some(pty),
                 pid,
                 input,
+                reaped: None,
             })
         }
 
@@ -108,6 +137,12 @@ mod unix {
                 Ok(()) => Ok(()),
                 Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => Err(Busy),
             }
+        }
+
+        /// Runs `f` once a drop has ended the shell and reaped it (its hangup grace and kill done), so a caller can
+        /// count it as running until then.
+        pub fn on_reaped(&mut self, f: impl FnOnce() + Send + 'static) {
+            self.reaped = Some(Box::new(f));
         }
 
         pub fn resize(&mut self, cols: u16, lines: u16) {
@@ -121,9 +156,12 @@ mod unix {
         /// Hangs the shell's process group up, kills it if it is still there after a grace, then reaps the shell. On
         /// a thread of its own, so a shell that ignores the hangup never holds up the caller.
         fn drop(&mut self) {
-            let job = std::sync::Arc::new(std::sync::Mutex::new(Some((self.pty.take(), self.pid))));
-            let end = |job: &std::sync::Mutex<Option<(Option<tty::Pty>, Option<Pid>)>>| {
-                let Some((pty, pid)) = job.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+            let job = (self.pty.take(), self.pid, self.reaped.take());
+            let job = std::sync::Arc::new(std::sync::Mutex::new(Some(job)));
+            type Job = (Option<tty::Pty>, Option<Pid>, Option<Reaped>);
+            let end = |job: &std::sync::Mutex<Option<Job>>| {
+                let Some((pty, pid, reaped)) = job.lock().unwrap_or_else(|e| e.into_inner()).take()
+                else {
                     return;
                 };
                 // A foreground job under job control leads a group of its own: read it before the hangup moves it.
@@ -145,8 +183,26 @@ mod unix {
                     let _ = kill_process_group(*g, Signal::KILL);
                 }
                 drop(pty);
+                #[cfg(feature = "test-support")]
+                {
+                    let mut held = super::HELD.0.lock().unwrap_or_else(|e| e.into_inner());
+                    while *held {
+                        held = super::HELD.1.wait(held).unwrap_or_else(|e| e.into_inner());
+                    }
+                }
+                if let Some(reaped) = reaped {
+                    reaped();
+                }
             };
             let theirs = job.clone();
+            #[cfg(feature = "test-support")]
+            let spawned = match super::NO_END_THREAD.load(std::sync::atomic::Ordering::SeqCst) {
+                true => Err(std::io::Error::other("no end thread (test)")),
+                false => std::thread::Builder::new()
+                    .name("skyelab-pty-end".into())
+                    .spawn(move || end(&theirs)),
+            };
+            #[cfg(not(feature = "test-support"))]
             let spawned = std::thread::Builder::new()
                 .name("skyelab-pty-end".into())
                 .spawn(move || end(&theirs));
@@ -172,6 +228,8 @@ impl RawPty {
     pub fn write(&self, _: Vec<u8>) -> Result<(), Busy> {
         Err(Busy)
     }
+
+    pub fn on_reaped(&mut self, _: impl FnOnce() + Send + 'static) {}
 
     pub fn resize(&mut self, _: u16, _: u16) {}
 }

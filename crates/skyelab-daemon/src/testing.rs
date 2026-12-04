@@ -141,6 +141,8 @@ pub fn approvals() -> Vec<crate::Approval> {
 
 mod tailnet;
 pub use tailnet::{FakeTailnet, Peer, node};
+mod ran;
+pub use ran::Ran;
 
 /// Daemon settings for tests: `port` (0 picks one), the default gate timeout, and the test key approved
 /// ([`approvals`]). The gate covers whois and the TLS handshake, so a short one rejects good clients on a loaded
@@ -151,19 +153,6 @@ pub fn config(port: u16) -> Config {
         approved: approvals(),
         ..Config::default()
     }
-}
-
-/// What the agents backend was asked to run.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Ran {
-    Start(i64, String),
-    Send(i64, String),
-    Interrupt(i64),
-    Answer(i64, String, skyelab_protocol::PermissionAnswer),
-    Questions(i64, String, Vec<Vec<String>>),
-    Shelve(i64, bool, Option<i64>),
-    /// A `delegate` call: the origin node the connection proved, and the op as JSON.
-    Delegate(String, String),
 }
 
 /// The agent calls an [`Env`] saw. With `fail`, every call is still recorded, then fails like an unwired desktop.

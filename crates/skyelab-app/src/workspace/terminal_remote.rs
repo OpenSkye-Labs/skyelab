@@ -11,7 +11,7 @@ use futures::StreamExt as _;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, SharedString, WeakEntity, Window};
 use skyelab_client::TerminalTarget;
 use skyelab_core::terminal_layout::Axis;
-use skyelab_terminal::{RemoteInput, Terminal, TerminalView};
+use skyelab_terminal::{RemoteInput, Terminal, TerminalEvent, TerminalView};
 use std::path::PathBuf;
 
 /// Runs script `id` of the shown remote thread's project, on that machine (the palette's entries there). Not
@@ -117,6 +117,8 @@ impl Workspace {
             Ok(term) => term,
             Err(why) => return self.say(why, window, cx),
         };
+        let label = name.clone().unwrap_or_else(|| remote.machine.clone());
+        self.route_remote_terminal(&term, view.downgrade(), label, window, cx);
         let pane = Pane::new(term.clone(), None, cx).on(remote);
         let panel = cx.new(|cx| TerminalPanel::new(pane, name, Some(view.entity_id()), cx));
         // Never reopened after a restart: the shell there ended with this window's connection.
@@ -138,6 +140,15 @@ impl Workspace {
             Ok(term) => term,
             Err(why) => return self.say(why, window, cx),
         };
+        if let Some(owner) = self.remote_page_thread() {
+            self.route_remote_terminal(
+                &term,
+                owner.downgrade(),
+                remote.machine.clone(),
+                window,
+                cx,
+            );
+        }
         let pane = Pane::new(term, None, cx).on(remote);
         panel.update(cx, |p, cx| p.split(pane, axis, window, cx));
     }
@@ -185,17 +196,20 @@ impl Workspace {
         let weak = env.downgrade();
         drop(client); // the machine's client is reached through `weak`: a pane never keeps a connection up
         cx.spawn(async move |_, cx| {
-            if let Err(e) = open.recv_async().await {
-                let note = format!("couldn't open a terminal there: {e}");
-                let _ = weak.update(cx, |env, _| env.end_terminal(id, &note));
-                return;
-            }
-            // Its pane ended while the open was on its way (the connection dropped and the open went out on the
-            // next one): that shell has no pane here, so it ends there now.
-            if let Ok(Some(client)) =
-                weak.read_with(cx, |env, _| (!env.has_terminal(id)).then(|| env.client()))
-            {
-                drop(client.terminal_close(id));
+            let opened = open.recv_async().await;
+            // One close for both: an open that failed here may still finish there, and one whose pane ended while it
+            // was on its way (the connection dropped, the open went out on the next one) has no pane here.
+            let closed = weak.update(cx, |env, _| {
+                let gone = opened.is_err() || !env.has_terminal(id);
+                if gone {
+                    drop(env.client().terminal_close(id));
+                }
+                if let Err(e) = &opened {
+                    env.end_terminal(id, &format!("couldn't open a terminal there: {e}"));
+                }
+                gone
+            });
+            if !matches!(closed, Ok(false)) {
                 return;
             }
             while let Some(input) = inputs.next().await {
@@ -205,7 +219,10 @@ impl Workspace {
                 match input {
                     // One write at a time, in order: a paste never loses a middle chunk to a full queue there.
                     RemoteInput::Write(bytes) => {
-                        let _ = client.terminal_write(id, &bytes).recv_async().await;
+                        if let Err(e) = client.terminal_write(id, &bytes).await {
+                            let note = format!("some input didn't reach the shell there: {e}");
+                            let _ = weak.update(cx, |env, _| env.note_terminal(id, &note));
+                        }
                     }
                     RemoteInput::Resize { cols, lines } => {
                         drop(client.terminal_resize(id, cols, lines))
@@ -219,6 +236,29 @@ impl Workspace {
         })
         .detach();
         Ok(cx.new(|cx| TerminalView::new(terminal, events, cx)))
+    }
+
+    /// A remote pane's Add to prompt goes to its own thread's composer. Its path links name the other machine's
+    /// files, so they open nothing here.
+    fn route_remote_terminal(
+        &mut self,
+        term: &Entity<TerminalView>,
+        owner: WeakEntity<ThreadView>,
+        label: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(term, window, move |_, _, event, window, cx| {
+            if let TerminalEvent::AddToPrompt(text) = event
+                && let Some(thread) = owner.upgrade()
+            {
+                thread.update(cx, |t, cx| {
+                    t.add_terminal_context(label.clone(), text, cx);
+                    t.focus_prompt(window, cx);
+                });
+            }
+        })
+        .detach();
     }
 
     /// Remote tabs whose thread view is gone (its tab closed): their shells there end with them.

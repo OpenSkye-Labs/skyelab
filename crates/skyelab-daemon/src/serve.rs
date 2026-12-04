@@ -3,7 +3,6 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use futures::stream::{SplitSink, SplitStream};
 use futures::{SinkExt, StreamExt};
 use skyelab_protocol::{
     Call, ErrorCode, MachineResources, Reply, Request, RpcError, ServerMessage, ShellChange,
@@ -26,9 +25,15 @@ mod call;
 #[path = "serve_hello.rs"]
 mod hello;
 use call::{Incoming, on_call};
+#[path = "serve_log.rs"]
+mod log;
 #[path = "serve_terminal.rs"]
 mod terminal;
+#[path = "serve_widen.rs"]
+mod widen;
 use hello::{hello_checked, next_change, next_event, next_resources};
+use log::{log_message, log_reply};
+use widen::widen;
 
 /// A reply, and for `subscribe_shell` its arrival number and the changes to forward once it is written.
 type Out = (ServerMessage, Option<(u64, flume::Receiver<ShellChange>)>);
@@ -224,24 +229,6 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // Dropping `running` drops pending replies; a running backend call still finishes on its thread.
 }
 
-/// A client must wait for the hello reply before sending more: bytes it sent meanwhile are dropped here.
-/// The connection again, reading messages up to `limit`. tokio-tungstenite can't change a live stream's config, so
-/// the socket is taken out and wrapped anew; called before anything follows the hello, so no read is lost.
-async fn widen(
-    sink: SplitSink<Ws, Message>,
-    stream: SplitStream<Ws>,
-    limit: usize,
-) -> Option<(SplitSink<Ws, Message>, SplitStream<Ws>)> {
-    let socket = sink.reunite(stream).ok()?.into_inner();
-    let config = crate::ws_config(limit);
-    let ws = Ws::from_raw_socket(
-        socket,
-        tokio_tungstenite::tungstenite::protocol::Role::Server,
-        Some(config),
-    );
-    Some(ws.await.split())
-}
-
 fn on_text(
     text: &str,
     shared: &Shared,
@@ -333,26 +320,4 @@ fn on_text(
 
 fn may_operate(shared: &Shared, who: &Who) -> bool {
     crate::scopes::may_operate(&shared.access, &shared.peers, who)
-}
-
-/// Logs a request answered here and now (the backend and forward tasks log their own).
-fn log_reply(timed: Option<skyelab_core::debug::RpcCall>, step: &Step) {
-    match step {
-        Step::Send(msg) | Step::SendAndClose(msg) => log_message(timed, msg),
-        _ => {
-            if let Some(timed) = timed {
-                timed.done(None);
-            }
-        }
-    }
-}
-
-/// Logs the reply to a timed request: its error, or success.
-fn log_message(timed: Option<skyelab_core::debug::RpcCall>, msg: &ServerMessage) {
-    if let Some(timed) = timed {
-        match msg {
-            ServerMessage::Error { error, .. } => timed.done(Some(&error.message)),
-            _ => timed.done(None),
-        }
-    }
 }

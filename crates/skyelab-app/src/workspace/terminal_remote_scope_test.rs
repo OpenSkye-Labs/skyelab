@@ -254,3 +254,24 @@ fn terminal_remote_reconnect_a_shell_opened_after_its_pane_ended_is_closed(cx: &
         false
     });
 }
+
+/// Add to prompt from a remote pane goes to its own thread's composer, as a local pane's does.
+#[gpui::test]
+fn add_to_prompt_from_a_remote_pane_reaches_its_thread(cx: &mut TestAppContext) {
+    let (remote, _, _dir) = machine(vec![DeviceScope::OperateThreads, DeviceScope::Terminal]);
+    let (ws, cx) = open_remote_thread(&remote, cx);
+    cx.dispatch_action(NewTerminal);
+    wait_until(cx, "the remote terminal tab", |cx| {
+        ws.read_with(cx, |ws, _| ws.terminals.len() == 1)
+    });
+    let view = ws.read_with(cx, |ws, cx| ws.terminals[0].read(cx).panes[0].view.clone());
+    view.update(cx, |_, cx| {
+        cx.emit(skyelab_terminal::TerminalEvent::AddToPrompt("$ make".into()))
+    });
+    cx.run_until_parked();
+    let thread = ws
+        .read_with(cx, |ws, _| ws.remote_page_thread())
+        .expect("the remote thread");
+    let chips = thread.read_with(cx, |t, _| t.composer.contexts.len());
+    assert_eq!(chips, 1, "the selection is a context chip on the remote thread");
+}

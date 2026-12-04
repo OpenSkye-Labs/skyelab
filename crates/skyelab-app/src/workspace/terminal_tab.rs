@@ -156,6 +156,7 @@ impl TerminalPanel {
                         .map_or(theme.danger, |e| e.read(cx).state.color(theme));
                     h_flex()
                         .id("terminal-machine")
+                        .test_support()
                         .min_w_0()
                         .overflow_hidden()
                         .gap_1p5()
@@ -165,7 +166,14 @@ impl TerminalPanel {
                         .border_color(theme.border)
                         .text_xs()
                         .child(div().flex_shrink_0().size(px(6.)).rounded_full().bg(dot))
-                        .child(div().min_w_0().truncate().child(r.machine))
+                        .child(
+                            super::shown_text::label(
+                                format!("terminal-machine {}", r.machine),
+                                r.machine,
+                            )
+                            .min_w_0()
+                            .text_ellipsis(),
+                        )
                         .into_any_element()
                 }
                 None => account

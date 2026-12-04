@@ -262,9 +262,7 @@ fn unreadable_accounts_toml_shares_no_folders() {
     // Its account dirs can't be told apart now: nothing is browsed or added rather than all of them.
     for call in [browse("~/projects/"), add("~/projects/web")] {
         match ask(&rig, call.clone()) {
-            Some(ServerMessage::Error { error, .. }) => {
-                assert!(!error.message.contains('/'), "{}", error.message)
-            }
+            Some(ServerMessage::Error { error, .. }) => policy_refusal(&error),
             other => panic!("FAIL OPEN for {call:?}: {other:?}"),
         }
     }
@@ -380,11 +378,100 @@ fn no_accounts_toml_or_no_accounts_shares_no_folders() {
         }
         for call in [browse("~/projects/"), add("~/projects/web")] {
             match ask(&rig, call.clone()) {
-                Some(ServerMessage::Error { error, .. }) => {
-                    assert!(!error.message.contains('/'), "{}", error.message)
-                }
+                Some(ServerMessage::Error { error, .. }) => policy_refusal(&error),
                 other => panic!("FAIL OPEN ({state}) for {call:?}: {other:?}"),
             }
         }
     }
+}
+
+/// The account-policy refusal itself (no folder shared without readable accounts), not any later error such as
+/// `NotWired` from the rig's agents, and naming no path.
+fn policy_refusal(error: &skyelab_protocol::RpcError) {
+    assert_eq!(error.code, ErrorCode::Internal, "{}", error.message);
+    assert!(
+        error.message.contains("shares no folders"),
+        "{}",
+        error.message
+    );
+    assert!(!error.message.contains('/'), "{}", error.message);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_hidden_name_is_never_listed_even_when_it_points_somewhere_visible() {
+    let rig = rig();
+    std::os::unix::fs::symlink(rig.home.join("projects/web"), rig.home.join(".short"))
+        .expect("link");
+    let names: Vec<String> = listing(&rig, "~/.")
+        .folders
+        .into_iter()
+        .map(|f| f.name)
+        .collect();
+    assert!(names.is_empty(), "HIDDEN NAME LISTED: {names:?}");
+}
+
+#[test]
+#[cfg(unix)]
+fn the_folder_limit_counts_only_what_is_listed() {
+    let rig = rig();
+    let outside = tempfile::tempdir().expect("outside");
+    let dir = rig.home.join("many");
+    std::fs::create_dir_all(dir.join("zz-reachable")).expect("mkdir");
+    for i in 0..210 {
+        std::os::unix::fs::symlink(outside.path(), dir.join(format!("a{i:03}"))).expect("link");
+    }
+    let names: Vec<String> = listing(&rig, "~/many/")
+        .folders
+        .into_iter()
+        .map(|f| f.name)
+        .collect();
+    assert_eq!(names, ["zz-reachable"], "LIMIT BEFORE FILTER");
+}
+
+#[test]
+#[cfg(unix)] // Windows names can't end in a space
+fn a_trailing_space_is_part_of_the_folder() {
+    let rig = rig();
+    std::fs::create_dir_all(rig.home.join("projects/app ")).expect("mkdir");
+    let typed = listing(&rig, "~/projects/app ")
+        .typed
+        .expect("TRAILING SPACE LOST: no Add target");
+    assert!(
+        typed.ends_with(&format!("app {}", std::path::MAIN_SEPARATOR)),
+        "{typed}"
+    );
+    // What the client keeps of it is exactly what it sends back.
+    let kept = FolderListing {
+        typed: Some(typed.clone()),
+        ..FolderListing::default()
+    }
+    .bounded();
+    assert_eq!(kept.typed.as_deref(), Some(typed.as_str()));
+}
+
+#[test]
+#[cfg(unix)]
+fn a_path_that_is_not_utf8_is_never_an_add_target() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let rig = rig();
+    let odd = rig
+        .home
+        .join("projects")
+        .join(std::ffi::OsStr::from_bytes(b"bad\xff"));
+    if std::fs::create_dir(&odd).is_err() {
+        return; // this file system takes only UTF-8 names (APFS): nothing to offer lossily
+    }
+    std::os::unix::fs::symlink(&odd, rig.home.join("projects/lossy")).expect("link");
+    let l = listing(&rig, "~/projects/lossy");
+    assert_eq!(l.typed, None, "LOSSY ADD TARGET");
+    let names: Vec<String> = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .map(|f| f.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n == "lossy"),
+        "LOSSY ENTRY: {names:?}"
+    );
 }

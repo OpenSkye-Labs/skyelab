@@ -60,8 +60,8 @@ change accounts or existing bindings. Turning sharing off closes every connectio
 
 With another machine connected, **Add project** first asks where: this machine (the usual page) or one of your
 machines. On another machine, type a path there (`~/code/app`): its folders are listed as you type, and Tab completes.
-Only its home, its projects' folders and its bound folders can be reached from another device, never a hidden folder,
-SkyeLab's own settings and data, an account's config folder, or app data such as `~/Library`; for a folder elsewhere (another volume), bind it or add a project there on that machine first. **Add** then asks which of *that* machine's accounts the folder runs on; there
+Only its home, its projects' folders and its bound folders can be reached from another device, never a hidden folder
+in them (a project or bound folder that is itself hidden is the exception), SkyeLab's own settings and data, an account's config folder, or app data such as `~/Library`; for a folder elsewhere (another volume), bind it or add a project there on that machine first. **Add** then asks which of *that* machine's accounts the folder runs on; there
 is no "leave unbound" and no default. That machine binds the folder in its own `accounts.toml`, exactly as its own
 Add project would, and the project shows in your sidebar with its **On <machine>** badge. A folder already bound there
 keeps its account. Without the scopes ticked on that machine, the page says which one to turn on there.
@@ -76,7 +76,7 @@ ticked for this device in its Settings → Sharing & access; otherwise the pane 
 Ticking **Terminal** lets that device run any command on the machine as you. Revoking the device, or turning
 Terminal off, ends the shells it opened at once, but not processes deliberately detached from them (`nohup`, `setsid`). A
 device has at most 8 terminals open on a machine. When the connection drops, that machine ends the terminals and the
-pane says so; open a new one once it is back. A Windows machine doesn't serve terminals yet: the pane says so.
+pane says so; open a new one once it is back. A Windows machine can't serve terminals yet: the pane says so.
 
 ## Your machines
 

@@ -21,6 +21,7 @@ use crate::ui::dock::DockPlacement;
 use crate::ui::test_support::{ElementSnapshot, snapshots};
 use gpui::{Bounds, Pixels, px, size};
 
+const MACHINE: &str = "On a-rather-long-machine-name-from-the-build-lab";
 const ACCOUNT: &str = "Claude long-account-name for the platform team";
 const PROJECT: &str = "a-rather-long-project-name-from-the-monorepo";
 const BRANCH: &str = "feature/a-very-long-branch-name-that-keeps-going-past-the-chip";
@@ -396,4 +397,25 @@ fn every_surface_fits_a_narrow_window_with_long_names(cx: &mut TestAppContext) {
         "precondition: the strip cuts a side chat tab ({one:?}, {two:?})"
     );
     assert_ne!(one, two, "SAME_CUT: both side chat tabs draw {one:?}");
+
+    // A terminal on another machine (1.13): its tab's "On <machine>" pill, with a long machine name, stays in the tab.
+    ws.update_in(cx, |ws, window, cx| {
+        let (terminal, events, _feed, _inputs) =
+            skyelab_terminal::Terminal::remote(80, 24, "/remote/app".into());
+        let view = cx.new(|cx| skyelab_terminal::TerminalView::new(terminal, events, cx));
+        let remote = super::terminals::RemotePane {
+            env: gpui::WeakEntity::new_invalid(),
+            target: skyelab_client::TerminalTarget {
+                project_id: 1,
+                thread_id: None,
+                script_id: None,
+            },
+            machine: MACHINE.into(),
+        };
+        let pane = super::terminal_panel::Pane::new(view, None, cx).on(remote);
+        let panel = cx.new(|cx| super::terminal_panel::TerminalPanel::new(pane, None, None, cx));
+        ws.add_terminal_panel(panel, window, cx);
+    });
+    assert_fits(cx, "a remote terminal tab", "terminal-machine");
 }
+

@@ -18,6 +18,13 @@ impl RemoteEnv {
         self.terminals.contains_key(&terminal_id)
     }
 
+    /// Writes `note` into `terminal_id`'s pane; it keeps running.
+    pub fn note_terminal(&self, terminal_id: u64, note: &str) {
+        if let Some(feed) = self.terminals.get(&terminal_id) {
+            feed.note(note);
+        }
+    }
+
     /// Ends `terminal_id` here with `note` (it failed to open, or was closed).
     pub fn end_terminal(&mut self, terminal_id: u64, note: &str) {
         if let Some(feed) = self.terminals.remove(&terminal_id) {

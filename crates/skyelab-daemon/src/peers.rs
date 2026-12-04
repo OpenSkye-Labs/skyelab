@@ -35,7 +35,10 @@ pub(crate) struct Entry {
 
 /// One terminal's place, counted against the device's cap from its open until its shell is gone.
 pub(crate) enum TermSlot {
-    Opening,
+    /// `exited`: its shell already ended (an exit can beat the open); the open then frees the slot.
+    Opening {
+        exited: bool,
+    },
     /// Closed while it opened: the slot stays taken until the open ends, which then ends the shell.
     Closing,
     Open(skyelab_terminal::RawPty),
@@ -59,7 +62,9 @@ pub(crate) struct Registered<'a> {
 
 impl Drop for Registered<'_> {
     fn drop(&mut self) {
-        if let Some(entry) = lock_peers(self.peers).remove(&self.id) {
+        // Its own statement, so the lock is let go before the entry (and every shell it holds) is dropped.
+        let entry = lock_peers(self.peers).remove(&self.id);
+        if let Some(entry) = entry {
             entry.gate.cancel();
         }
     }

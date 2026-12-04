@@ -13,7 +13,9 @@ as a local terminal. Run script (the palette's **Run script: …**) runs that pr
   checked before decoding), `terminal_resize {terminal_id, cols, rows}` (clamped to 1–1000), `terminal_close`.
 - Pushed `ServerMessage::Terminal`: `output {terminal_id, data}` (raw bytes, base64) and `exited {terminal_id}`, only to
   the connection that opened it.
-- `Project.scripts` (1.13): each script's id and name. The command stays on the serving machine, which types it.
+- `Project.scripts` (1.13): each script's id and name. The command stays on the serving machine, which types it
+  (trimmed; a line break left inside is refused, saying so). Adding or removing a script changes its project in the
+  shell stream, so a device's list follows.
 - A client never sends these to a machine older than 1.13: `Client::terminal_open` fails at once with "update SkyeLab
   on <machine>".
 
@@ -32,9 +34,11 @@ as a local terminal. Run script (the palette's **Run script: …**) runs that pr
 - The shell starts exactly as a local terminal does: `skyelab_terminal`'s env filter (the parent's env minus
   everything outside `skyelab_core::env::terminal_allowed`) plus `skyelab_core::terminal_env` for the folder's account
   (`AccountsConfig::launch_env` there). A parent `CLAUDE_CONFIG_DIR` or secret never reaches it.
-- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections. A slot (`peers::TermSlot`) counts from the
-  moment the open is asked until its shell is gone: a close sent while it opens marks it closing, and the open then ends
-  the shell and frees the slot. The Terminal scope is read again when the slot is reserved, under the same locks
+- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections. A terminal counts from the moment its open
+  is asked until its shell is reaped: while it opens it is a slot (`peers::TermSlot`), and once its shell starts it is
+  counted in `Access::live_terminals` until `RawPty`'s end (hangup, grace, kill) has reaped it, however it was closed. A
+  close sent while it opens marks it closing, and the open then ends the shell. A shell that exits while it opens is
+  noted, and the open then fails instead of placing a dead shell. The Terminal scope is read again when the slot is reserved, under the same locks
   `access::set_scopes` takes, and the slot is checked again before the shell spawns and when it is placed. A script is
   typed only into a shell that has its slot.
   Output is read into a 64-chunk queue per connection: a slow client slows its shells instead of growing memory. The
@@ -53,8 +57,11 @@ OSC 8 target.
 
 `Terminal::remote` is the same grid as a local terminal, fed by a `RemoteFeed` instead of alacritty's PTY loop, and
 its typing, resizes and close come out as `RemoteInput` for `workspace/terminal_remote.rs` to send. Input waits until
-the open is answered, so the first resize isn't lost, and writes go one at a time, so a paste never loses a middle
-chunk. The pane reaches the machine's client through a weak link: it never keeps a connection up, and a machine turned
+the open is answered, so the first resize isn't lost. A paste goes in 64 KiB chunks, each sent once the one before was
+taken; the first refusal stops it and the pane says some input didn't reach the shell. An open that fails or times out
+here sends a close, so a shell that started there late ends at once. A synchronized update (`ESC[?2026h`) that never
+ends is drawn once its deadline passes, and at once when the pane ends. Add to prompt goes to the pane's own remote
+thread. The pane reaches the machine's client through a weak link: it never keeps a connection up, and a machine turned
 off ends its panes. `RemoteEnv` routes output by id
 (`environment_terminals.rs`). A refusal ends the pane with that machine's words (which scope to turn on), and a lost
 connection ends every one of that machine's panes with "the connection to <machine> was lost, so this terminal ended

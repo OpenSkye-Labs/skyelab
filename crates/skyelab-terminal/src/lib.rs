@@ -23,5 +23,7 @@ pub use mouse::{MouseAction, MouseButton, MouseMods, mouse_report};
 pub use paint::AnsiColors;
 pub use probe::{Foreground, Probe};
 pub use pty::{Busy, PtyEvent, RawPty};
+#[cfg(all(unix, feature = "test-support"))]
+pub use pty::{end_inline_for_test, hold_ends_for_test};
 #[cfg(feature = "view")]
 pub use view::{AddToPrompt, Copy, Paste, TerminalEvent, TerminalView, init};
