@@ -95,3 +95,34 @@ fn a_later_load_keeps_a_pending_selection(cx: &mut TestAppContext) {
         "SELECTION DROPPED"
     );
 }
+
+#[gpui::test]
+fn a_user_pick_after_a_load_beats_its_pending_selection(cx: &mut TestAppContext) {
+    let (rig, cx) = rig(cx, |_, _| {});
+    let (api, app) = (rig.home.join("code/api"), rig.home.join("code/app"));
+    for dir in [&api, &app] {
+        rig.ws.update(cx, |ws, cx| ws.add_project(dir.clone(), cx));
+        rig.wait_project(dir, cx);
+    }
+    let id_of = |dir: &Path, cx: &mut VisualTestContext| {
+        rig.ws.read_with(cx, |ws, _| {
+            ws.projects
+                .iter()
+                .find(|p| p.path == dir)
+                .map(|p| p.id)
+                .expect("listed")
+        })
+    };
+    let (api_id, app_id) = (id_of(&api, cx), id_of(&app, cx));
+    // A load that will select api, then the user picks app before it lands.
+    rig.ws.update_in(cx, |ws, window, cx| {
+        ws.load_projects(Some(api_id), cx);
+        ws.select_project(&crate::workspace::SelectProject { id: app_id }, window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        rig.ws.read_with(cx, |ws, _| ws.folder.clone()),
+        app,
+        "USER PICK LOST"
+    );
+}

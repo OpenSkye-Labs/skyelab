@@ -55,6 +55,14 @@ fn scopes_are_saved_applied_live_and_turned_off_safely(cx: &mut TestAppContext) 
         cx,
     );
     assert_eq!(saved_scopes(&s.settings), [DeviceScope::OperateThreads]);
+    // Folders are shared only by a machine with an account.
+    let accounts = s.settings.with_file_name("accounts.toml");
+    let config_dir = account_dir(&s.settings);
+    std::fs::write(
+        &accounts,
+        format!("[[account]]\nid = \"work\"\nlabel = \"Work\"\nconfig_dir = {config_dir:?}\n"),
+    )
+    .expect("accounts.toml");
     // A project's folder: inside what another device may reach here.
     let folder = tempfile::tempdir().expect("tempdir");
     s.store
@@ -95,4 +103,12 @@ fn scopes_are_saved_applied_live_and_turned_off_safely(cx: &mut TestAppContext) 
         [DeviceScope::OperateThreads, DeviceScope::AddProjects]
     );
     assert_eq!(browse(cx), Some(ErrorCodeOf::NotPermitted));
+}
+
+/// An account dir for the test: hidden, beside the settings, never inside a folder another device browses.
+fn account_dir(settings: &Path) -> String {
+    settings
+        .with_file_name(".claude-work")
+        .display()
+        .to_string()
 }

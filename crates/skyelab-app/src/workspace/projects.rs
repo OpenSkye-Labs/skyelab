@@ -70,7 +70,8 @@ impl Workspace {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // "Switch to project" narrows the list to it, as the scope filter would.
+        // "Switch to project" narrows the list to it, as the scope filter would. The user's pick wins over a load's.
+        self.load_select = None;
         self.scope = vec![a.id];
         self.env.remote_scope.clear();
         self.select(a.id, cx);

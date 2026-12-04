@@ -392,16 +392,20 @@ mod tests {
             Some(ErrorCode::NotFound)
         );
         assert_eq!(code(reach.resolve(&home.join("projects"))), None);
-        #[cfg(target_os = "macos")]
-        {
-            // The same folder spelled in other case, as a case-insensitive disk takes it.
-            let shouted = std::path::PathBuf::from(canonical.display().to_string().to_uppercase());
-            assert_eq!(
-                code(reach.resolve(&shouted.join("NOPE"))),
-                Some(ErrorCode::NotFound),
-                "CASE"
-            );
-        }
+        // The same folder spelled in other case: found where the disk ignores case, else outside every root. Probed,
+        // since macOS volumes can be case-sensitive and Linux ones usually are.
+        std::fs::write(home.join("probe"), "").expect("probe");
+        let insensitive = home.join("PROBE").exists();
+        let shouted = std::path::PathBuf::from(canonical.display().to_string().to_uppercase());
+        let want = match insensitive {
+            true => ErrorCode::NotFound,
+            false => ErrorCode::NotPermitted,
+        };
+        assert_eq!(
+            code(reach.resolve(&shouted.join("NOPE"))),
+            Some(want),
+            "CASE"
+        );
     }
 
     /// A home that itself sits under an `AppData` folder (Windows temp dirs do) stays reachable: the deny list's

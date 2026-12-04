@@ -9,9 +9,8 @@ use std::sync::{Arc, Mutex};
 use common::*;
 use skyelab_core::DeviceScope;
 use skyelab_daemon::testing::{FakeTailnet, Peer, approvals};
-use skyelab_daemon::{Agents, Backend, StoreBackend};
+use skyelab_daemon::{Agents, Backend};
 use skyelab_protocol::{Call, ErrorCode, Project, Reply, RpcError, ServerMessage};
-use skyelab_store::Store;
 
 /// Records `add_project` and lists it, as the app would after binding.
 #[derive(Default)]
@@ -53,10 +52,7 @@ struct Rig {
 fn rig(scopes: Option<Vec<DeviceScope>>) -> Rig {
     let home = tempfile::tempdir().expect("tempdir");
     let adds = Arc::new(Adds::default());
-    let backend: Arc<dyn Backend> = Arc::new(
-        StoreBackend::new(Store::open_in_memory().expect("store"), Agent(adds.clone()))
-            .with_home(Some(home.path().to_owned())),
-    );
+    let backend: Arc<dyn Backend> = Arc::new(sharing_backend(Agent(adds.clone()), home.path()));
     let mut config = test_config();
     if let Some(scopes) = scopes {
         config.scopes = vec![(approvals()[0].clone(), scopes)];
