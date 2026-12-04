@@ -3,9 +3,43 @@
 //! thread in a worktree of its own. A machine older than 1.12 shows neither, as before.
 
 use super::super::ThreadView;
+use crate::environment::ConnState;
 use crate::workspace::thread::composer::composer_state::Footer;
-use gpui::{Context, SharedString};
+use gpui::{Context, SharedString, Task};
 use skyelab_protocol::{GIT_SINCE_MINOR, GitAt, GitOp, GitReply};
+use std::time::Duration;
+
+/// How often a remote footer reads that machine's git state again between turns (a local one follows a folder
+/// watch, which can't reach another machine).
+pub(in crate::workspace) const REMOTE_FOOTER_POLL: Duration = Duration::from_secs(15);
+
+/// The footer following its machine: read again every [`REMOTE_FOOTER_POLL`] while connected, and at once when the
+/// connection comes back (files may have changed there meanwhile).
+pub(in crate::workspace) struct FooterFollow {
+    /// The machine's connections (`RemoteEnv::ups`) when last read.
+    ups: u64,
+    _poll: Task<()>,
+}
+
+impl FooterFollow {
+    pub(super) fn new(ups: u64, cx: &mut Context<ThreadView>) -> Self {
+        let poll = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(REMOTE_FOOTER_POLL).await;
+                let read = this.update(cx, |v, cx| {
+                    let up = |r: &super::RemoteLink| r.env.read(cx).state == ConnState::Connected;
+                    if v.remote.as_ref().is_some_and(up) {
+                        v.refresh_remote_footer(cx);
+                    }
+                });
+                if read.is_err() {
+                    break;
+                }
+            }
+        });
+        Self { ups, _poll: poll }
+    }
+}
 
 impl ThreadView {
     /// T3's "On <machine>" badge: the machine's short name.
@@ -47,6 +81,19 @@ impl ThreadView {
     /// A new thread there picked "New worktree": its start asks for one.
     pub(super) fn remote_new_worktree(&self) -> bool {
         self.wt.use_worktree && self.remote.as_ref().is_some_and(|r| r.thread_id.is_none())
+    }
+
+    /// The machine's connection changed: back up, the footer is read again.
+    pub(super) fn footer_follows_connection(&mut self, cx: &mut Context<Self>) {
+        let Some(r) = self.remote.as_mut() else {
+            return;
+        };
+        let ups = r.env.read(cx).ups;
+        let back = ups != r.footer.ups;
+        r.footer.ups = ups;
+        if back {
+            self.refresh_remote_footer(cx);
+        }
     }
 
     /// The machine's name, then its branch and changed-file count when it speaks 1.12.

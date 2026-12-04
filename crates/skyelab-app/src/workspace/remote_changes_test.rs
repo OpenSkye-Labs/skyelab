@@ -222,3 +222,25 @@ fn the_changes_tab_follows_a_retry_onto_the_new_connection(cx: &mut TestAppConte
     tab.update_in(cx, |c, window, cx| c.run_git(GitAction::Push, window, cx));
     wait_until(cx, "a push through it", |_| ops(&remote).contains(&GitOp::Push));
 }
+
+/// A local footer follows its folder's watch; a remote one follows that machine: read again every so often while
+/// connected, and at once when the connection comes back, so files changed there between turns show.
+#[gpui::test]
+fn remote_footer_refresh_follows_changes_there_and_a_reconnect(cx: &mut TestAppContext) {
+    let (mut remote, folder, _ws, _local, view, cx) = opened(cx);
+    let count = |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.composer.footer.changes);
+    wait_until(cx, "the first count", |cx| count(cx) == Some(1));
+    let cwd = std::fs::canonicalize(folder.path()).expect("canon");
+    std::fs::write(cwd.join("b.txt"), "b\n").expect("b");
+    cx.executor().advance_clock(crate::workspace::thread::remote_link::REMOTE_FOOTER_POLL);
+    wait_until(cx, "the count read again", |cx| count(cx) == Some(2));
+
+    remote.stop();
+    std::fs::write(cwd.join("c.txt"), "c\n").expect("c");
+    remote.serve();
+    // A new daemon: the scopes this device has there are set again, as that machine's settings would keep them.
+    let scopes = vec![DeviceScope::OperateThreads, DeviceScope::BrowseFolders];
+    let approvals = skyelab_daemon::testing::approvals();
+    remote.daemon.as_ref().expect("served").set_scopes(vec![(approvals[0].clone(), scopes)]);
+    wait_until(cx, "the count after the reconnect", |cx| count(cx) == Some(3));
+}

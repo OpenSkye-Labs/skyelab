@@ -20,6 +20,8 @@ use std::rc::Rc;
 mod answers;
 #[path = "thread_remote_git.rs"]
 mod git;
+#[cfg(test)]
+pub(in crate::workspace) use git::REMOTE_FOOTER_POLL;
 
 /// The composer's hint on another machine's thread: its `@` `$` `/` `#` menus list this machine's files, skills,
 /// commands and threads, so they are off there and the hint doesn't name them.
@@ -56,6 +58,7 @@ pub(in crate::workspace) struct RemoteLink {
     /// The mode the thread runs in there, as last known: a send carries the mode only when it differs.
     known_mode: Mode,
     skipped: usize,
+    footer: git::FooterFollow,
     _subs: Vec<Subscription>,
 }
 
@@ -125,7 +128,10 @@ impl ThreadView {
                 }
             }),
             // Its state, rows and resources follow the machine.
-            cx.observe(&env, |this, _, cx| this.refresh_remote(cx)),
+            cx.observe(&env, |this, _, cx| {
+                this.refresh_remote(cx);
+                this.footer_follows_connection(cx);
+            }),
             cx.observe(&machines, |this, _, cx| this.refresh_remote(cx)),
         ];
         let (client, host) = {
@@ -139,6 +145,7 @@ impl ThreadView {
             self.mode = known_mode;
         }
         let watch = thread_id.map(|id| client.watch(id, 0));
+        let footer = git::FooterFollow::new(env.read(cx).ups, cx);
         RemoteLink {
             env,
             client,
@@ -157,6 +164,7 @@ impl ThreadView {
             sending: false,
             known_mode,
             skipped: 0,
+            footer,
             _subs: subs,
         }
     }

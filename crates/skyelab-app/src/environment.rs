@@ -149,6 +149,8 @@ pub struct RemoteEnv {
     /// The node checked and trusted on this connection's predecessors, so a reconnect to it needs no disk read.
     trusted: Option<String>,
     pub state: ConnState,
+    /// Connections approved so far: a view sees a reconnect even when its down and up came in one notify.
+    pub ups: u64,
     pub projects: Vec<Project>,
     /// Where New thread starts: the project picked last, else the first one.
     pub project: Option<i64>,
@@ -208,6 +210,7 @@ impl RemoteEnv {
             hello: None,
             trusted: None,
             state: ConnState::Connecting,
+            ups: 0,
             projects: Vec::new(),
             project: None,
             threads: Vec::new(),
@@ -400,6 +403,7 @@ impl RemoteEnv {
     fn up(&mut self, cx: &mut Context<Self>) {
         self.trusted = self.node.clone();
         self.state = ConnState::Connected;
+        self.ups += 1;
         if let Some(hello) = &self.hello {
             self.client.approve(hello);
         }
