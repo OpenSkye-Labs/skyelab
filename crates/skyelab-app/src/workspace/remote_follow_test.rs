@@ -70,3 +70,19 @@ fn a_remote_add_lists_and_selects_the_project_at_once(cx: &mut TestAppContext) {
         assert_eq!(v.remote_thread_id(), None);
     });
 }
+
+/// The status bar names the shown remote thread's folder there and its machine, not this machine's project.
+#[gpui::test]
+fn the_status_bar_shows_the_remote_threads_folder_and_machine(cx: &mut TestAppContext) {
+    let (_remote, folder, _ws, _local, _view, cx) = opened(cx);
+    crate::ui::shown_text::clear();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let shown = crate::ui::shown_text::shown("status-path-text");
+    let name = std::fs::canonicalize(folder.path()).expect("canon");
+    let name = name.file_name().expect("name").to_string_lossy().into_owned();
+    assert!(
+        shown.iter().any(|(t, _)| t.to_string() == format!("{name} · desktop")),
+        "{shown:?}"
+    );
+}

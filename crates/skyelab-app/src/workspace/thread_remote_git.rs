@@ -61,6 +61,28 @@ impl ThreadView {
         })
     }
 
+    /// The folder there (the thread's worktree, else its folder, else its project's) and the machine's short name.
+    pub(in crate::workspace) fn remote_folder(
+        &self,
+        cx: &gpui::App,
+    ) -> Option<(String, SharedString)> {
+        let r = self.remote.as_ref()?;
+        let env = r.env.read(cx);
+        let row = r
+            .thread_id
+            .and_then(|id| env.threads.iter().find(|t| t.id == id));
+        let folder = match row {
+            Some(t) => t.row.worktree_path.clone().unwrap_or(t.row.cwd.clone()),
+            None => env
+                .projects
+                .iter()
+                .find(|p| p.id == self.project_id)?
+                .path
+                .clone(),
+        };
+        Some((folder, crate::workspace::env_linked::short(&r.host)))
+    }
+
     /// The thread's machine answers `git` (1.12): its Changes, Files and git actions can be offered.
     pub(in crate::workspace) fn remote_speaks_git(&self, cx: &gpui::App) -> bool {
         self.remote

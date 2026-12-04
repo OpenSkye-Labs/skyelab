@@ -84,23 +84,54 @@ impl Workspace {
             &ui::shown_text::readable_prefix(&folder_name),
             window,
         );
-        let path_item = Button::new("status-path")
-            .ghost()
-            .xsmall()
-            .flex_shrink(1.)
-            .icon(ui::SkyeIcon::Folder)
-            .accessibility_label(format!("Folder: {folder}"))
-            .accessibility_description("Opens the folder in your editor")
-            .tooltip(format!("{folder}. Open in editor"))
-            .child(
-                super::shown_text::label("status-path-text", folder_name)
-                    .min_w(readable)
-                    .text_ellipsis(),
-            )
-            // The folder it draws, which can differ from the one `OpenInEditor` picks (no project, a Compare page).
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_dir_in_editor(folder_dir.clone(), None, window, cx)
-            }));
+        // Another machine's thread: its folder there and the machine, a label (no folder here to open in an editor).
+        let remote = (self.remote_page_thread()).and_then(|v| v.read(cx).remote_folder(cx));
+        let path_item = match remote {
+            Some((path, machine)) => {
+                let name = std::path::Path::new(&path)
+                    .file_name()
+                    .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+                h_flex()
+                    .id("status-path")
+                    .test_support()
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(format!("Folder: {path} on {machine}"))
+                    .tooltip({
+                        let tip = format!("{path} on {machine}");
+                        move |window, cx| crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                    })
+                    .flex_shrink(1.)
+                    .min_w_0()
+                    .gap_1()
+                    .px_1()
+                    .text_size(ui::META)
+                    .child(crate::ui::Icon::new(ui::SkyeIcon::Folder).size_3())
+                    .child(
+                        super::shown_text::label("status-path-text", format!("{name} · {machine}"))
+                            .min_w(readable)
+                            .text_ellipsis(),
+                    )
+                    .into_any_element()
+            }
+            None => Button::new("status-path")
+                .ghost()
+                .xsmall()
+                .flex_shrink(1.)
+                .icon(ui::SkyeIcon::Folder)
+                .accessibility_label(format!("Folder: {folder}"))
+                .accessibility_description("Opens the folder in your editor")
+                .tooltip(format!("{folder}. Open in editor"))
+                .child(
+                    super::shown_text::label("status-path-text", folder_name)
+                        .min_w(readable)
+                        .text_ellipsis(),
+                )
+                // The folder it draws, which can differ from the one `OpenInEditor` picks (no project, a Compare page).
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_dir_in_editor(folder_dir.clone(), None, window, cx)
+                }))
+                .into_any_element(),
+        };
         let divider = || {
             div()
                 .flex_shrink_0()
