@@ -29,8 +29,16 @@ pub(crate) struct Entry {
     pub(crate) forwards: BTreeMap<u16, crate::forward::Forward>,
     /// Declared a tunnel in hello: it may only `open_tunnel`, and isn't listed as a connected device.
     pub(crate) tunnel: bool,
-    /// Terminals this connection opened (1.13), `None` while one opens. Dropped with the entry, which kills them.
-    pub(crate) terminals: BTreeMap<u64, Option<skyelab_terminal::RawPty>>,
+    /// Terminals this connection opened (1.13). Dropped with the entry, which kills them.
+    pub(crate) terminals: BTreeMap<u64, TermSlot>,
+}
+
+/// One terminal's place, counted against the device's cap from its open until its shell is gone.
+pub(crate) enum TermSlot {
+    Opening,
+    /// Closed while it opened: the slot stays taken until the open ends, which then ends the shell.
+    Closing,
+    Open(skyelab_terminal::RawPty),
 }
 
 pub(crate) type Peers = Arc<Mutex<BTreeMap<u64, Entry>>>;

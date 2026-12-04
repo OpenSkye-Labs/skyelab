@@ -22,14 +22,21 @@ as a local terminal. Run script (the palette's **Run script: …**) runs that pr
 - Every call needs the device's **Terminal** scope (R5's exhaustive call → scope map); with it off, nothing reaches the
   store or the disk. Turning it off mid-session ends that device's shells at once (`access::set_scopes`), silent ones
   too; their `exited` still goes out, so the panes say so, and every later call is refused.
+- What the scope grants: **any command as this machine's user**. The folder checks pick where the shell starts and
+  which account's env it gets; they don't confine the shell (it can `cd` anywhere). Settings → Sharing & access says so
+  under Allowed devices.
 - The project must be listed there and its folder reachable by R5's rules (`folders::Reach`: not hidden, not app data,
   SkyeLab's own or an account's folder). A thread must be that project's, and its terminal opens in the folder its row
-  records. The folder must resolve to an account there, and a thread's to its own account; there is no default.
+  records, which must be the project's folder or inside it (SkyeLab's worktrees are `<project>/.skyelab/worktrees`)
+  and not denied. The folder must resolve to an account there, and a thread's to its own account; there is no default.
 - The shell starts exactly as a local terminal does: `skyelab_terminal`'s env filter (the parent's env minus
   everything outside `skyelab_core::env::terminal_allowed`) plus `skyelab_core::terminal_env` for the folder's account
   (`AccountsConfig::launch_env` there). A parent `CLAUDE_CONFIG_DIR` or secret never reaches it.
-- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections (an open counts from the moment it is asked;
-  a close sent while it opens frees the slot, and the shell it started ends at once).
+- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections. A slot (`peers::TermSlot`) counts from the
+  moment the open is asked until its shell is gone: a close sent while it opens marks it closing, and the open then ends
+  the shell and frees the slot. The Terminal scope is read again when the slot is reserved, under the same locks
+  `access::set_scopes` takes, and the slot is checked again before the shell spawns and when it is placed. A script is
+  typed only into a shell that has its slot.
   Output is read into a 64-chunk queue per connection: a slow client slows its shells instead of growing memory. The
   connection reads it after thread events, so a shell printing fast never starves them.
 - Each terminal lives on its connection's peer entry: the connection ending (closed, idle, Disconnect, Revoke, sharing
@@ -38,6 +45,11 @@ as a local terminal. Run script (the palette's **Run script: …**) runs that pr
 - Input and output are never logged; only the method name and size reach the debug log.
 
 ## This machine's side
+
+The bytes from the other machine go through the same emulator (alacritty's `Term`) as a local shell's, with no extra
+parsing. OSC 52 is off for a remote grid (`Osc52::Disabled`), so another machine's output can neither write nor read
+this machine's clipboard. Local panes ignore clipboard events too. Links are found in the shown text, never in a hidden
+OSC 8 target.
 
 `Terminal::remote` is the same grid as a local terminal, fed by a `RemoteFeed` instead of alacritty's PTY loop, and
 its typing, resizes and close come out as `RemoteInput` for `workspace/terminal_remote.rs` to send. Input waits until

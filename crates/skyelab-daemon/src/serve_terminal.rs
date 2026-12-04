@@ -15,7 +15,7 @@ use tokio::task::JoinSet;
 use super::{Outbox, Step};
 use crate::Shared;
 use crate::access::Who;
-use crate::peers::{Peers, lock_peers};
+use crate::peers::{Peers, TermSlot, lock_peers};
 
 /// Output chunks queued for one connection before its terminals' readers wait: a client that reads slowly slows
 /// its shells instead of growing this machine's memory.
@@ -83,11 +83,21 @@ pub(super) fn on_call(
         })),
         Call::TerminalClose { terminal_id } => {
             // Its reader still sends `exited` once the shell is gone.
-            let pty = lock_peers(peers)
-                .get_mut(&who.peer_id)
-                .and_then(|e| e.terminals.remove(&terminal_id));
-            done(match pty {
-                Some(_) => Ok(()),
+            let mut map = lock_peers(peers);
+            let terminals = map.get_mut(&who.peer_id).map(|e| &mut e.terminals);
+            done(match terminals {
+                Some(t) => match t.get_mut(&terminal_id) {
+                    Some(TermSlot::Open(_)) => {
+                        t.remove(&terminal_id);
+                        Ok(())
+                    }
+                    // Still opening: its open ends the shell and frees the slot, so the cap holds meanwhile.
+                    Some(slot @ TermSlot::Opening) => {
+                        *slot = TermSlot::Closing;
+                        Ok(())
+                    }
+                    Some(TermSlot::Closing) | None => Err(no_terminal()),
+                },
                 None => Err(no_terminal()),
             })
         }
@@ -99,7 +109,7 @@ pub(super) fn on_call(
             cols,
             rows,
         } => {
-            if let Err(e) = reserve(peers, who.peer_id, terminal_id) {
+            if let Err(e) = reserve(shared, who.peer_id, terminal_id) {
                 return done(Err(e));
             }
             let Ok(permit) = in_flight.clone().try_acquire_owned() else {
@@ -120,6 +130,15 @@ pub(super) fn on_call(
                 let open = move || {
                     let spec =
                         gate.run(|| backend.terminal_spec(project_id, thread_id, script_id))?;
+                    // Cut off, closed, or its scope gone (which clears the slot) while the folder was read.
+                    let opening = |held: &Peers| {
+                        let map = lock_peers(held);
+                        let slot = map.get(&peer).and_then(|e| e.terminals.get(&terminal_id));
+                        !gate.cancelled() && matches!(slot, Some(TermSlot::Opening))
+                    };
+                    if !opening(&held) {
+                        return Err(gone());
+                    }
                     let mut options = spec.options;
                     (options.cols, options.lines) =
                         (cols.clamp(1, MAX_CELLS), rows.clamp(1, MAX_CELLS));
@@ -135,22 +154,19 @@ pub(super) fn on_call(
                         eprintln!("skyelab-daemon: a terminal didn't start: {e:#}");
                         RpcError::new(ErrorCode::Internal, "the terminal didn't start here")
                     })?;
-                    if let Some(typed) = spec.typed {
-                        let _ = pty.write(typed.into_bytes());
-                    }
-                    // The connection ended (or was cut off) meanwhile: `pty` drops here, killing the shell.
-                    // A close sent while it opened took the reservation (and its slot): the shell ends here.
+                    // Checked again now it runs: anything else drops `pty` here, which ends the shell.
                     let mut map = lock_peers(&held);
                     let entry = map.get_mut(&peer).filter(|_| !gate.cancelled());
                     match entry.and_then(|e| e.terminals.get_mut(&terminal_id)) {
-                        Some(slot @ None) => {
-                            *slot = Some(pty);
+                        Some(slot @ TermSlot::Opening) => {
+                            // The script is typed only into a shell that has its slot.
+                            if let Some(typed) = spec.typed {
+                                let _ = pty.write(typed.into_bytes());
+                            }
+                            *slot = TermSlot::Open(pty);
                             Ok(())
                         }
-                        _ => Err(RpcError::new(
-                            ErrorCode::NotFound,
-                            "that terminal was closed, or this device was cut off",
-                        )),
+                        _ => Err(gone()),
                     }
                 };
                 let result = match tokio::task::spawn_blocking(open).await {
@@ -182,6 +198,13 @@ pub(super) fn on_call(
     }
 }
 
+fn gone() -> RpcError {
+    RpcError::new(
+        ErrorCode::NotFound,
+        "that terminal was closed, or this device was cut off",
+    )
+}
+
 fn no_terminal() -> RpcError {
     RpcError::new(ErrorCode::NotFound, "no such terminal on this connection")
 }
@@ -198,20 +221,33 @@ fn with_pty(
         .get_mut(&peer)
         .and_then(|e| e.terminals.get_mut(&terminal_id))
     {
-        Some(Some(pty)) => f(pty),
+        Some(TermSlot::Open(pty)) => f(pty),
         _ => Err(no_terminal()),
     }
 }
 
-/// Holds `terminal_id` while it opens, counted against the device's cap: two opens at once can't both pass it.
-fn reserve(peers: &Peers, peer: u64, terminal_id: u64) -> Result<(), RpcError> {
-    let mut map = lock_peers(peers);
+/// Holds `terminal_id` while it opens, counted against the device's cap: two opens at once can't both pass it. The
+/// Terminal scope is read again under the same locks `access::set_scopes` takes (access, then peers), so a scope
+/// turned off just before can't let a reservation in that its clear then misses.
+fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<(), RpcError> {
+    let access = crate::access::lock(&shared.access);
+    let mut map = lock_peers(&shared.peers);
     let Some(approval) = map.get(&peer).and_then(|e| e.approval.clone()) else {
         return Err(RpcError::new(
             ErrorCode::NotApproved,
             "this device was cut off",
         ));
     };
+    if !access
+        .scopes_of(&approval)
+        .contains(&skyelab_core::DeviceScope::Terminal)
+    {
+        return Err(RpcError::new(
+            ErrorCode::NotPermitted,
+            "this device isn't allowed to open terminals on this machine any more",
+        ));
+    }
+    drop(access);
     let open: usize = map
         .values()
         .filter(|e| e.approval.as_ref() == Some(&approval))
@@ -232,12 +268,15 @@ fn reserve(peers: &Peers, peer: u64, terminal_id: u64) -> Result<(), RpcError> {
             "that terminal id is already open on this connection",
         ));
     }
-    entry.terminals.insert(terminal_id, None);
+    entry.terminals.insert(terminal_id, TermSlot::Opening);
     Ok(())
 }
 
+/// Frees a slot whose open failed; an open shell's slot is never this one's to free.
 fn unreserve(peers: &Peers, peer: u64, terminal_id: u64) {
-    if let Some(e) = lock_peers(peers).get_mut(&peer) {
+    if let Some(e) = lock_peers(peers).get_mut(&peer)
+        && !matches!(e.terminals.get(&terminal_id), Some(TermSlot::Open(_)))
+    {
         e.terminals.remove(&terminal_id);
     }
 }
@@ -266,7 +305,7 @@ pub(super) fn pushed(ev: TerminalEvent, shared: &Shared, who: &Who) -> Step {
         }
     }
     if let TerminalEvent::Exited { terminal_id } = &ev
-        && matches!(entry.terminals.get(terminal_id), Some(Some(_)))
+        && matches!(entry.terminals.get(terminal_id), Some(TermSlot::Open(_)))
     {
         // An end that beats its open's insert leaves the reservation: the open then sees the shell is gone.
         entry.terminals.remove(terminal_id);

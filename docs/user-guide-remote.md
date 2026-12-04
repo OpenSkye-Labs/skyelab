@@ -72,7 +72,9 @@ On another machine's thread (or its new-thread page), **⌘J** opens a terminal 
 the thread's folder there (its worktree) or its project's, under the account that folder is bound to there. It opens
 in the usual bottom panel with the usual tabs, splits and keys; its tab says **On <machine>** instead of an account.
 **Run script: …** in the palette runs that project's scripts there the same way. That machine needs **Terminal**
-ticked for this device in its Settings → Sharing & access; otherwise the pane says which scope to turn on there. A
+ticked for this device in its Settings → Sharing & access; otherwise the pane says which scope to turn on there.
+Ticking **Terminal** lets that device run any command on the machine as you. Revoking the device, or turning
+Terminal off, ends the shells it opened at once, but not processes deliberately detached from them (`nohup`, `setsid`). A
 device has at most 8 terminals open on a machine. When the connection drops, that machine ends the terminals and the
 pane says so; open a new one once it is back.
 

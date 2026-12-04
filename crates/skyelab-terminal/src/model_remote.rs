@@ -70,6 +70,8 @@ impl Terminal {
         let (cols, lines) = (cols.max(1), lines.max(1));
         let config = Config {
             scrolling_history: HISTORY,
+            // Another machine's output never reaches this machine's clipboard, either way.
+            osc52: alacritty_terminal::term::Osc52::Disabled,
             ..Config::default()
         };
         let term = Term::new(

@@ -22,6 +22,10 @@ struct Rig {
     daemon: skyelab_daemon::Daemon,
     project: i64,
     thread: i64,
+    /// A thread of the project whose folder is outside it (`elsewhere`, bound to the same account).
+    stray: i64,
+    /// A thread in a SkyeLab worktree of the project (`app/.skyelab/worktrees/w`).
+    worktree: i64,
     script: i64,
     account_dir: PathBuf,
     _home: tempfile::TempDir,
@@ -48,6 +52,9 @@ fn rig(scopes: Vec<DeviceScope>) -> Rig {
         ..AccountsConfig::default()
     };
     skyelab_core::onboarding::bind_project(&mut config, &app, "work").expect("bind");
+    skyelab_core::onboarding::bind_project(&mut config, &elsewhere, "work").expect("bind");
+    let tree = app.join(".skyelab/worktrees/w");
+    std::fs::create_dir_all(&tree).expect("worktree dir");
     let accounts = root.join("accounts.toml");
     config.save(&accounts).expect("save accounts");
     let store = Store::open_in_memory().expect("store");
@@ -62,6 +69,23 @@ fn rig(scopes: Vec<DeviceScope>) -> Rig {
         })
         .expect("thread")
         .id;
+    let new = |cwd: &std::path::Path| {
+        store
+            .create_thread(&NewThread {
+                project_id: project,
+                title: "t",
+                cwd,
+                account_id: "work",
+                status: "idle",
+            })
+            .expect("thread")
+            .id
+    };
+    let stray = new(&elsewhere);
+    let worktree = new(&app);
+    store
+        .set_thread_worktree(worktree, Some(&tree), Some("w"))
+        .expect("worktree");
     let script = store
         .add_project_script(project, "Say", "echo SCRIPT_$((40+2))", false)
         .expect("script")
@@ -77,6 +101,8 @@ fn rig(scopes: Vec<DeviceScope>) -> Rig {
         daemon,
         project,
         thread,
+        stray,
+        worktree,
         script,
         account_dir,
         _home: home,
@@ -404,4 +430,42 @@ fn a_close_sent_while_opening_frees_the_slot_and_ends_the_shell() {
         let err = answer(&mut ws, 300 + t, &mut out).expect_err("closed");
         assert_eq!(err.code, ErrorCode::NotFound, "terminal {t} still open");
     }
+}
+
+#[test]
+fn a_threads_folder_must_be_its_projects_or_a_worktree_in_it() {
+    let rig = terminal_rig();
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    let mut out = String::new();
+    send(&mut ws, 2, open_in(1, rig.project, Some(rig.stray), None));
+    let err = answer(&mut ws, 2, &mut out).expect_err("outside its project");
+    assert_eq!(err.code, ErrorCode::NotPermitted, "{}", err.message);
+    send(
+        &mut ws,
+        3,
+        open_in(2, rig.project, Some(rig.worktree), None),
+    );
+    answer(&mut ws, 3, &mut out).expect("its worktree opens");
+    write(&mut ws, 4, 2, "echo \"WT=$(pwd -P)\"\n");
+    answer(&mut ws, 4, &mut out).expect("written");
+    read_until(&mut ws, &mut out, "WT=/");
+    assert!(out.contains(".skyelab/worktrees/w"), "{out}");
+}
+
+#[test]
+fn a_close_never_frees_a_slot_while_its_shell_still_starts() {
+    let rig = terminal_rig();
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    let mut out = String::new();
+    let full = MAX_TERMINALS_PER_DEVICE as u64;
+    for t in 1..full {
+        send(&mut ws, t, open_call(&rig, t));
+        answer(&mut ws, t, &mut out).expect("under the cap");
+    }
+    // The last slot: opened, closed at once, and another open right behind it.
+    send(&mut ws, 100, open_call(&rig, full));
+    send(&mut ws, 101, Call::TerminalClose { terminal_id: full });
+    send(&mut ws, 102, open_call(&rig, full + 1));
+    let err = answer(&mut ws, 102, &mut out).expect_err("the closing shell still holds its slot");
+    assert_eq!(err.code, ErrorCode::TooManyRequests);
 }

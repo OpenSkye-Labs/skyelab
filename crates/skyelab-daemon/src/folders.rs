@@ -167,6 +167,11 @@ impl Reach {
     }
 
     /// Inside a root, and not private.
+    /// Inside a folder no other device may reach (SkyeLab's own, an account's, app data).
+    pub(crate) fn denied(&self, dir: &Path) -> bool {
+        self.denied.iter().any(|d| under(dir, d))
+    }
+
     pub(crate) fn reachable(&self, dir: &Path) -> bool {
         self.root_of(dir)
             .is_some_and(|root| !self.private(root, dir))

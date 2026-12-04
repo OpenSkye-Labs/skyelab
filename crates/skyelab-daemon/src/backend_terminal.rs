@@ -63,7 +63,8 @@ impl<A: Agents> StoreBackend<A> {
         // The project's own folder must be reachable, for a thread's terminal too (a scratch project in SkyeLab's
         // data is refused either way).
         let root = real(&project.path)?;
-        if !self.reach()?.reachable(&root) {
+        let reach = self.reach()?;
+        if !reach.reachable(&root) {
             return Err(refused(
                 "another device can't open a terminal in that folder here: it is hidden, or holds this \
                  machine's own settings or accounts",
@@ -72,8 +73,15 @@ impl<A: Agents> StoreBackend<A> {
         let (cwd, account) = match (thread_id, thread) {
             (None, _) => (root.clone(), None),
             (Some(_), Some(t)) if t.project_id == project_id => {
-                let dir = t.worktree_path.as_deref().unwrap_or(&t.cwd);
-                (real(dir)?, Some(t.account_id))
+                let dir = real(t.worktree_path.as_deref().unwrap_or(&t.cwd))?;
+                // Its project's folder or a folder in it (SkyeLab's worktrees are `<project>/.skyelab/worktrees`),
+                // never one elsewhere, and never a denied one.
+                if !dir.starts_with(&root) || reach.denied(&dir) {
+                    return Err(refused(
+                        "that thread's folder is outside its project here: open it on that machine",
+                    ));
+                }
+                (dir, Some(t.account_id))
             }
             (Some(_), _) => return Err(not_found("thread in that project")),
         };
