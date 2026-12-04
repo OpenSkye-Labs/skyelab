@@ -207,3 +207,49 @@ fn a_remote_pick_without_its_target_never_runs_git_here(cx: &mut TestAppContext)
     let error = picker.read_with(cx, |p, _| p.error.clone()).expect("error");
     assert!(error.contains("aren't read yet"), "{error}");
 }
+
+/// Two Cursor accounts there list different models: a thread offers only its own account's, never one the other
+/// account has (that machine would refuse it on send). The provider's list is what every such account offers.
+#[gpui::test]
+fn a_remote_thread_offers_only_its_own_accounts_models(cx: &mut TestAppContext) {
+    use skyelab_protocol::{AccountInfo, MachineResources, ModelOption, ProviderInfo};
+    let model = |id: &str| ModelOption {
+        id: id.into(),
+        label: id.into(),
+        ..Default::default()
+    };
+    let account = |id: &str, models: &[&str]| AccountInfo {
+        id: id.into(),
+        label: id.into(),
+        provider: "cursor".into(),
+        models: models.iter().map(|m| model(m)).collect(),
+        ..Default::default()
+    };
+    let remote = remote_side(FakeTailnet::default());
+    remote.resources.set(MachineResources {
+        providers: vec![ProviderInfo {
+            kind: "cursor".into(),
+            label: "Cursor".into(),
+            models: vec![model("auto")],
+            permission_modes: vec!["default".into()],
+            ..Default::default()
+        }],
+        // The row's thread runs on "work".
+        accounts: vec![account("work", &["auto", "mine"]), account("other", &["auto", "theirs"])],
+    });
+    let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
+    connect(&ws, &remote, cx);
+    wait_until(cx, "the remote row", |cx| {
+        raw_sidebar(&ws, cx).into_iter().flat_map(|(_, r)| r).any(|r| r == super::ROW)
+    });
+    click_row(&ws, super::ROW, cx);
+    wait_until(cx, "the thread page", |cx| ws.read_with(cx, |ws, _| ws.remote_tabs().len()) == 1);
+    let view = ws.read_with(cx, |ws, _| ws.remote_tabs()[0].clone());
+    let ids = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| {
+            v.picker_models("").into_iter().flat_map(|(id, _)| id).collect::<Vec<String>>()
+        })
+    };
+    wait_until(cx, "the machine's models", |cx| !ids(cx).is_empty());
+    assert_eq!(ids(cx), ["auto", "mine"]);
+}

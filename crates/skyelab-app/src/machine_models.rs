@@ -61,6 +61,24 @@ impl KnownListed {
         out
     }
 
+    /// The models every listed account of `provider` offers: what any folder bound to one of them takes (a new
+    /// thread's account isn't known to a client yet, and an older client reads only this list).
+    pub(crate) fn common(&self, provider: Provider) -> Vec<ModelInfo> {
+        let mut lists = self
+            .lists
+            .iter()
+            .filter(|(_, p, _)| *p == provider)
+            .map(|(_, _, m)| m);
+        let Some(first) = lists.next() else {
+            return Vec::new();
+        };
+        let rest: Vec<_> = lists.collect();
+        (first.iter())
+            .filter(|m| rest.iter().all(|l| l.iter().any(|o| o.id == m.id)))
+            .cloned()
+            .collect()
+    }
+
     /// Only `account`'s list: what a pick for a folder bound to it is checked against.
     pub(crate) fn for_account(&self, account: &str) -> Self {
         Self {
@@ -140,6 +158,7 @@ mod tests {
         );
         let ids = |l: Vec<ModelInfo>| l.into_iter().map(|m| m.id).collect::<Vec<_>>();
         assert_eq!(ids(k.of(Provider::Cursor)), ["auto", "gpt", "sonnet"]);
+        assert_eq!(ids(k.common(Provider::Cursor)), ["auto"]);
         assert_eq!(
             ids(k.for_account("b").of(Provider::Cursor)),
             ["auto", "sonnet"]

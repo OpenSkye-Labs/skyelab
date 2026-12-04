@@ -47,6 +47,17 @@ fn option(m: &ModelInfo) -> ModelOption {
     }
 }
 
+/// A model another machine offers, as this machine's picker lists it.
+pub(crate) fn info(m: &ModelOption) -> ModelInfo {
+    ModelInfo {
+        id: m.id.clone(),
+        label: m.label.clone(),
+        efforts: m.efforts.clone(),
+        default_effort: m.default_effort.clone(),
+        is_default: m.is_default,
+    }
+}
+
 pub(crate) fn build(i: &Inputs) -> MachineResources {
     let modes: Vec<String> = skyelab_agent::Mode::ALL
         .iter()
@@ -74,7 +85,7 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     .collect(),
                 Provider::Codex => i.codex_models.iter().map(option).collect(),
                 Provider::Cursor | Provider::Antigravity => {
-                    i.listed.of(p).iter().map(option).collect()
+                    i.listed.common(p).iter().map(option).collect()
                 }
             },
             permission_modes: modes.clone(),
@@ -119,6 +130,10 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                 limited: limited.is_some(),
                 limited_until: limited.flatten(),
                 spend: spend_of(i.spend, &a.id),
+                // Per account for the providers whose CLI lists per account: a thread offers its own account's.
+                models: (i.listed.for_account(&a.id).of(a.provider).iter())
+                    .map(option)
+                    .collect(),
             })
         })
         .collect();
@@ -140,6 +155,18 @@ fn spend_of(rows: &[skyelab_store::usage::UsageDay], id: &str) -> Vec<skyelab_pr
             turns: u32::try_from(s.turns).unwrap_or(u32::MAX),
         })
         .collect()
+}
+
+/// Account `account`'s own models there, where that machine keeps one list per account (Cursor, Antigravity).
+pub(crate) fn account_models(
+    r: Option<&MachineResources>,
+    account: Option<&str>,
+) -> Option<Vec<ModelOption>> {
+    let a = r?
+        .accounts
+        .iter()
+        .find(|a| Some(a.id.as_str()) == account)?;
+    (!a.models.is_empty()).then(|| a.models.clone())
 }
 
 /// Yes or no from the cached sign-in check; anything else (checking, not found, failed) is unknown.
