@@ -117,6 +117,7 @@ impl ThreadView {
                             .min_w(px(72.))
                     })),
             )
+            .children(self.render_env_badge(cx))
             .child(super::layout::panel_toggles(window, cx, true))
             .into_any_element()
     }

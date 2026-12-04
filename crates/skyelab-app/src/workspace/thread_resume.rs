@@ -53,6 +53,18 @@ impl ThreadView {
     /// The account this thread runs on: its own (from its store row; a history-only thread's is where it ran), or for a
     /// new thread the one its folder resolves to.
     pub(in crate::workspace) fn account_badge(&self) -> ui::AccountBadge {
+        // Another machine's thread runs under that machine's binding: its label and opaque id as that machine says.
+        if let Some(r) = &self.remote {
+            let short = crate::workspace::env_linked::short(&r.host);
+            let badge = match (&r.account, r.thread_id) {
+                (Some(a), _) => ui::AccountBadge::new(a.clone(), a.clone()),
+                (None, _) => ui::AccountBadge::new("", format!("The folder's account on {short}")),
+            };
+            return match r.provider {
+                Some(p) => badge.provider(p),
+                None => badge,
+            };
+        }
         match &self.thread {
             Some(t) => match self.config.accounts.iter().find(|a| a.id == t.account_id) {
                 Some(a) => ui::AccountBadge::of(a),

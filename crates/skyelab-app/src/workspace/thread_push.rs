@@ -1,6 +1,6 @@
 //! A record arriving in a thread: it updates the turn state and splices the timeline's rows.
 
-use super::{ThreadView, ThreadViewEvent, answers};
+use super::{ThreadView, ThreadViewEvent};
 use crate::ui::motion::Appeared;
 use crate::workspace::thread_find::FindHost as _;
 use crate::workspace::thread_model::{Record, apply, limit_after, stamp_done};
@@ -43,7 +43,7 @@ impl ThreadView {
         if let Some(first) = apply(&mut self.items, record) {
             if self.items.len() > old {
                 let now = Appeared::now(cx);
-                self.appeared = Some(answers::arrived_from(self.appeared, old, record, now));
+                self.appeared = Some(arrived_from(self.appeared, old, record, now));
             }
             stamp_done(&mut self.items, crate::ui::now_ms());
             self.pause_while_asked();
@@ -55,5 +55,28 @@ impl ThreadView {
             cx.notify();
         }
         self.track_record(record);
+    }
+}
+
+/// How long rows a live record added count as new: their first draw comes a frame later, and a row first drawn long
+/// after (scrolled to) is no longer new.
+pub(super) const ARRIVED: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The rows that just arrived once `record` added rows from `old` on. A turn's result (its divider) keeps the rows
+/// that arrived just before it new: a whole reply and its result often land in one frame.
+fn arrived_from(
+    last: Option<(usize, crate::ui::motion::Appeared)>,
+    old: usize,
+    record: &Record,
+    now: crate::ui::motion::Appeared,
+) -> (usize, crate::ui::motion::Appeared) {
+    match last {
+        Some((at, when))
+            if matches!(record, Record::Agent(skyelab_agent::Event::Result { .. }))
+                && now.since(when) < ARRIVED =>
+        {
+            (at.min(old), when)
+        }
+        _ => (old, now),
     }
 }

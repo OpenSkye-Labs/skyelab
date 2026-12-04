@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[path = "composer_fit.rs"]
 mod composer_fit;
-pub(in crate::workspace) use composer_fit::{fits, unfit};
+pub(in crate::workspace) use composer_fit::{fits, shown_prompt, unfit};
 
 actions!(
     skyelab,
@@ -67,6 +67,8 @@ pub(crate) enum Submit {
 #[derive(Default)]
 pub(crate) struct Composer {
     pub attachments: Vec<Attachment>,
+    /// The machines a draft may move to (the footer's machine picker); empty once sent.
+    pub machines: Vec<crate::workspace::env_mode::draft_machine::DraftMachine>,
     /// Files another machine sent with the message being sent now (protocol 1.10); never the composer's own.
     pub external_attachments: Vec<Attachment>,
     /// The image chips' thumbnails, decoded once through the shared gate (`composer_attach.rs`).
@@ -149,20 +151,6 @@ pub(crate) struct Composer {
     pub chip_room: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
 }
 
-/// The text a prompt is stored and shown as: what the agent got, plus the names of its files.
-pub(in crate::workspace) fn shown_prompt(text: &str, attachments: &[Attachment]) -> String {
-    if attachments.is_empty() {
-        return text.to_owned();
-    }
-    let names: Vec<&str> = attachments.iter().map(|a| a.name.as_str()).collect();
-    let files = format!("Attached: {}", names.join(", "));
-    if text.is_empty() {
-        files
-    } else {
-        format!("{text}\n\n{files}")
-    }
-}
-
 impl ThreadView {
     /// The account the composer acts for: the thread's own, or for a new thread the folder's.
     pub(in crate::workspace) fn composer_account(&self) -> Option<Account> {
@@ -225,6 +213,19 @@ impl ThreadView {
 
     /// Reads the branch, the changed-file count and the machine name again (after each turn).
     pub(in crate::workspace) fn refresh_footer(&mut self, cx: &mut Context<Self>) {
+        // Another machine's thread: that machine's name; its git state is there (R6), never this folder's.
+        if let Some(r) = &self.remote {
+            let footer = Footer {
+                machine: Some(crate::workspace::env_linked::short(&r.host)),
+                branch: None,
+                changes: None,
+            };
+            if self.composer.footer != footer {
+                self.composer.footer = footer;
+                cx.notify();
+            }
+            return;
+        }
         let cwd = self.cwd.clone();
         let task = cx.background_spawn(async move {
             let changes = skyelab_git::status(&cwd)
@@ -293,6 +294,10 @@ impl ThreadView {
     }
 
     pub(in crate::workspace) fn load_menu_items(&mut self, kind: MenuKind, cx: &mut Context<Self>) {
+        // Its files, threads and commands are on the other machine: nothing of this machine's is offered.
+        if self.remote.is_some() {
+            return;
+        }
         let cwd = self.cwd.clone();
         let account = self.composer_account();
         let contexts = (kind == MenuKind::Context).then(|| self.context_menu_items());

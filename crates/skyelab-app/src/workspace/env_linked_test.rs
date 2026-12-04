@@ -132,13 +132,13 @@ fn linked_row_opens_in_place_and_sends(cx: &mut TestAppContext) {
     });
     let view = ws.read_with(cx, |ws, _| ws.remote_tabs()[0].clone());
     assert_eq!(
-        view.read_with(cx, |v, _| v.thread_id()),
+        view.read_with(cx, |v, _| v.remote_thread_id()),
         Some(remote.thread_id)
     );
     // Opening it again shows the same view.
     click_row(&ws, ROW, cx);
     assert_eq!(ws.read_with(cx, |ws, _| ws.remote_tabs().len()), 1);
-    view.update_in(cx, |v, window, cx| v.submit("try again", window, cx));
+    view.update_in(cx, |v, window, cx| v.send_text("try again", window, cx));
     wait_until(cx, "sent there", |_| {
         remote
             .ran()

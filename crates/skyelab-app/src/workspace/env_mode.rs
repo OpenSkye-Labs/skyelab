@@ -1,6 +1,6 @@
 //! Machines: every saved machine is linked (`env_linked.rs`), each on its own connection, and lists its projects and
 //! threads in the one sidebar. The window never switches to one machine: local and remote rows sit side by side, and a
-//! remote thread opens as a `RemoteThreadView` page on its own machine's connection.
+//! remote thread opens in a `ThreadView` page (remote mode, `thread_remote.rs`) on its own machine's connection.
 
 use super::Workspace;
 use super::center::Page;
@@ -8,7 +8,7 @@ use super::env_linked::ToggleLinkedEnvironment;
 use super::env_picker::{
     ConnectTyped, EnvPicker, ForgetEnvironment, MENU_W, ShowEnvironments, ToggleEnvironments,
 };
-use super::remote_thread::{RemoteThreadEvent, RemoteThreadView};
+use super::thread::{ThreadView, ThreadViewEvent};
 use crate::environment::RemoteEnv;
 use crate::ui::ActiveTheme as _;
 use crate::ui::FocusTrapExt as _;
@@ -45,6 +45,8 @@ pub struct TrustRemoteNode {
     pub node_id: String,
 }
 
+#[path = "env_draft_machine.rs"]
+pub(super) mod draft_machine;
 #[path = "env_mode_save.rs"]
 mod save;
 
@@ -53,7 +55,7 @@ pub(super) struct EnvMode {
     pub(super) picker: Option<Entity<EnvPicker>>,
     /// Each remote thread view opened in this window, with its subscription. Kept (and watching) while another page
     /// shows; dropped when its machine is turned off, forgotten or untrusted.
-    pub(super) tabs: Vec<(Entity<RemoteThreadView>, Subscription)>,
+    pub(super) tabs: Vec<(Entity<ThreadView>, Subscription)>,
     /// The saved machines that are on, each on its own connection (`env_linked.rs`).
     pub(super) linked: Vec<super::env_linked::Linked>,
     /// Every saved name, on or off, also those whose connection couldn't start, so they can still be managed.
@@ -139,6 +141,7 @@ impl Workspace {
             .on_action(cx.listener(Self::trust_remote_node))
             .on_action(cx.listener(Self::toggle_linked))
             .on_action(cx.listener(Self::open_linked_thread))
+            .on_action(cx.listener(Self::pick_draft_machine))
     }
 
     /// Drops every machine's connection, with their forwards and tabs (a window closing: the workspace may outlive
@@ -159,7 +162,7 @@ impl Workspace {
         if let Page::RemoteThread(v) = &self.page
             && let Some(v) = v.upgrade()
         {
-            return Some(v.read(cx).env().clone());
+            return v.read(cx).remote_env().cloned();
         }
         match self.env.linked.as_slice() {
             [one] => Some(one.env.clone()),
@@ -171,7 +174,7 @@ impl Workspace {
         self.env.picker.clone()
     }
 
-    pub(crate) fn remote_tabs(&self) -> Vec<Entity<RemoteThreadView>> {
+    pub(crate) fn remote_tabs(&self) -> Vec<Entity<ThreadView>> {
         self.env.tabs.iter().map(|(t, _)| t.clone()).collect()
     }
 
@@ -333,11 +336,16 @@ impl Workspace {
             if env.read(cx).state == crate::environment::ConnState::Connected {
                 return; // nothing to retry
             }
-            // shortcut: its open pages hold the old connection and close; a page that swaps its client in place
-            // (the ThreadView rework) could keep them. The cached rows stay.
+            // Its open pages stay: they follow the new connection, keeping their rows. The cached rows stay too.
             self.env.linked.remove(at);
             env.update(cx, |env, _| env.drop_forwards());
-            self.close_tabs_of(&env, window, cx);
+            self.sync_linked(self.env.linked_hosts.clone(), window, cx);
+            if let Some(new) = self.linked_envs_of(&a.host, cx).pop() {
+                self.rebind_tabs(&env, &new, cx);
+            } else {
+                self.close_tabs_of(&env, window, cx);
+            }
+            return;
         }
         self.sync_linked(self.env.linked_hosts.clone(), window, cx);
     }
@@ -372,7 +380,8 @@ impl Workspace {
         if !env.read(cx).projects.iter().any(|p| p.id == a.id) {
             return;
         }
-        let view = cx.new(|cx| RemoteThreadView::new(env, a.id, None, window, cx));
+        let backend = self.backend.clone();
+        let view = cx.new(|cx| ThreadView::remote(env, a.id, None, backend, window, cx));
         self.add_remote_tab(view, window, cx);
     }
 
@@ -386,18 +395,20 @@ impl Workspace {
     ) {
         if let Some(tab) = self.remote_tabs().into_iter().find(|t| {
             let t = t.read(cx);
-            t.thread_id() == Some(id) && *t.env() == env
+            t.remote_thread_id() == Some(id) && t.remote_env() == Some(&env)
         }) {
             return self.show(Page::RemoteThread(tab.downgrade()), window, cx);
         }
         let Some(thread) = env.read(cx).threads.iter().find(|t| t.id == id).cloned() else {
             return;
         };
+        let backend = self.backend.clone();
         let view = cx.new(|cx| {
-            RemoteThreadView::new(
+            ThreadView::remote(
                 env,
                 thread.project_id,
                 Some((thread.id, thread.title)),
+                backend,
                 window,
                 cx,
             )
@@ -407,13 +418,15 @@ impl Workspace {
 
     fn add_remote_tab(
         &mut self,
-        view: Entity<RemoteThreadView>,
+        view: Entity<ThreadView>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let sub = cx.subscribe(&view, |_, view, e: &RemoteThreadEvent, cx| match e {
-            RemoteThreadEvent::Started => {
-                let env = view.read(cx).env().clone();
+        // Every other event names this machine's folders, scripts or store: none applies to another machine's thread.
+        let sub = cx.subscribe(&view, |_, view, e: &ThreadViewEvent, cx| {
+            if let ThreadViewEvent::RemoteStarted = e
+                && let Some(env) = view.read(cx).remote_env().cloned()
+            {
                 env.update(cx, |e, cx| e.load_threads(cx));
             }
         });

@@ -203,7 +203,8 @@ impl ThreadView {
         // The label rule (#175, #252): a chip shows its whole label or moves into the "…", in the order room goes
         // out. A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to
         // the account).
-        let checkout_w = (!side).then(|| {
+        // A remote thread's checkout is on its machine (R6): no local worktree menu.
+        let checkout_w = (!side && self.remote.is_none()).then(|| {
             let el = self.render_checkout(picks, cx);
             measure(el, whole, &family, window, cx)
         });
@@ -300,10 +301,15 @@ impl ThreadView {
                     .map(|(m, w)| {
                         // The chip keeps a letter or two of the name (#83), and a long Computer Name never takes the
                         // row.
+                        let chip = self.render_machine_pick(m.clone()).unwrap_or_else(|| {
+                            machine_chip(m, SkyeIcon::Monitor, theme.accent).into_any_element()
+                        });
                         tag(
                             0,
-                            machine_chip(m, SkyeIcon::Monitor, theme.accent)
+                            div()
                                 .debug_selector(move || format!("footer-machine-{view}"))
+                                .min_w_0()
+                                .child(chip)
                                 .into_any_element(),
                         )
                         .flex_basis(MACHINE_FLOOR)

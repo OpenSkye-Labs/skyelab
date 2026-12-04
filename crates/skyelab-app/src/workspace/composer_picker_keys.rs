@@ -144,6 +144,13 @@ impl ThreadView {
     /// The rows whose label or id contains `needle` (lowercase; empty: all).
     pub(in crate::workspace) fn picker_models(&self, needle: &str) -> Vec<PickerRow> {
         let models: Vec<PickerRow> = match self.composer_account().map(|a| a.provider) {
+            // Another machine's thread lists what that machine offers, whatever the provider.
+            _ if self.remote.is_some() => self
+                .listed()
+                .unwrap_or_default()
+                .iter()
+                .map(|m| (Some(m.id.clone()), m.label.clone()))
+                .collect(),
             Some(Provider::Codex | Provider::Antigravity) => self
                 .listed()
                 .map(|l| {

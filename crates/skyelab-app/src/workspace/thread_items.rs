@@ -1,4 +1,4 @@
-//! How a thread's items look, shared by local (`ThreadView`) and remote (`RemoteThreadView`) thread tabs.
+//! How a thread's items look, for every thread tab, this machine's or another's (`ThreadView`).
 
 #[path = "thread_tool_row.rs"]
 mod tool_row;

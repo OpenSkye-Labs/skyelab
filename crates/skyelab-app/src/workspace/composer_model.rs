@@ -16,6 +16,10 @@ impl ThreadView {
         self.composer.pick = pick.clone();
         self.composer.picked = true;
         self.close_picker(cx);
+        // Another machine's thread: the pick goes with each send; this machine's store has no row for it.
+        if self.remote.is_some() {
+            return cx.notify();
+        }
         let (store, thread, project) = (
             self.backend.store.clone(),
             self.thread.as_ref().map(|t| t.id),
@@ -93,7 +97,7 @@ impl ThreadView {
                     .find(|m| m.is_default)
                     .map(|m| m.label.clone())
             })
-            .unwrap_or_else(|| match self.composer_account().map(|a| a.provider) {
+            .unwrap_or_else(|| match self.shown_provider() {
                 Some(Provider::Codex) => "Codex default".into(),
                 Some(Provider::Cursor) => "Cursor default".into(),
                 Some(Provider::Antigravity) => "Antigravity default".into(),
@@ -189,7 +193,18 @@ impl ThreadView {
         }
     }
 
+    /// The provider the composer shows: the account's here, or a remote thread's on its machine.
+    pub(in crate::workspace) fn shown_provider(&self) -> Option<Provider> {
+        match &self.remote {
+            Some(r) => r.provider,
+            None => self.composer_account().map(|a| a.provider),
+        }
+    }
+
     pub(super) fn listed(&self) -> Option<&[ModelInfo]> {
+        if let Some(r) = &self.remote {
+            return Some(&r.models);
+        }
         let list = match self.composer_account().map(|a| a.provider) {
             Some(Provider::Cursor) => self.composer.cursor_models.as_ref(),
             Some(Provider::Antigravity) => self.composer.antigravity_models.as_ref(),

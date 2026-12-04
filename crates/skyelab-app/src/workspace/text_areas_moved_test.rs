@@ -5,7 +5,7 @@
 use super::changes::ChangesView;
 use super::changes_model::{ChangedFile, Changes, LineKind, Row};
 use super::publish_test::thread_and_changes;
-use super::remote_thread::RemoteThreadView;
+use super::thread::ThreadView;
 use super::thread_extras::prefs;
 use super::worktree_thread_test::fixture;
 use crate::environment::RemoteEnv;
@@ -225,7 +225,7 @@ fn the_issue_comment_turns_comment_on_and_rests_while_busy(cx: &mut TestAppConte
 }
 
 /// A remote thread view whose machine isn't connected: a send says so and keeps the text.
-fn remote(cx: &mut TestAppContext) -> (Entity<RemoteThreadView>, &mut VisualTestContext) {
+fn remote(cx: &mut TestAppContext) -> (Entity<ThreadView>, &mut VisualTestContext) {
     super::env_harness::setup(cx);
     cx.add_window_view(|window, cx| {
         let client = skyelab_client::Client::connect(
@@ -234,13 +234,13 @@ fn remote(cx: &mut TestAppContext) -> (Entity<RemoteThreadView>, &mut VisualTest
         )
         .expect("client thread");
         let env = cx.new(|cx| RemoteEnv::new(NODE_NAME.into(), client, None, cx));
-        RemoteThreadView::new(env, 1, Some((1, "remote".into())), window, cx)
+        ThreadView::remote(env, 1, Some((1, "remote".into())), super::threads_test::test_backend(), window, cx)
     })
 }
 
 /// Presses `keys` in the remote prompt and says whether a send was tried (the "Not connected" error).
 fn remote_press(
-    view: &Entity<RemoteThreadView>,
+    view: &Entity<ThreadView>,
     keys: &str,
     cx: &mut VisualTestContext,
 ) -> (String, bool) {

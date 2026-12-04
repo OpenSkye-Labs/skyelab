@@ -6,7 +6,7 @@ use super::env_harness::*;
 use super::env_linked::ToggleLinkedEnvironment;
 use super::env_mode::{NewThreadOn, RetryEnvironment};
 use super::env_picker::MachineKind;
-use super::remote_thread::RemoteThreadView;
+use super::thread::ThreadView;
 use super::thread_model::Item;
 use super::*;
 use gpui::{TestAppContext, VisualTestContext};
@@ -16,7 +16,7 @@ use skyelab_daemon::testing::NODE_NAME;
 const ROW: &str = "fix the login bug";
 const LOCAL_ROW: &str = "tidy the docs";
 
-fn texts(view: &Entity<RemoteThreadView>, cx: &mut VisualTestContext) -> Vec<String> {
+fn texts(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> Vec<String> {
     view.read_with(cx, |v, _| {
         v.items
             .iter()
@@ -101,9 +101,10 @@ fn remote_rows_mix_in_and_open_in_place(cx: &mut TestAppContext) {
     // Live: three new events, only the last pushed. The client fills the gap; each shows once, in order.
     remote.store_texts(remote.thread_id, &["two", "three", "four"], true);
     wait_until(cx, "the gap to fill", |cx| texts(&view, cx).len() == 4);
-    view.read_with(cx, |v, cx| {
-        assert_eq!(v.env_badge(), format!("On {}", NODE_NAME.split('.').next().expect("a label")));
-        assert_eq!(v.account(cx).as_deref(), Some("work"));
+    view.read_with(cx, |v, _| {
+        let short = NODE_NAME.split('.').next().expect("a label");
+        assert_eq!(v.env_badge(), Some(format!("On {short}")));
+        assert_eq!(v.remote_account().as_deref(), Some("work"));
     });
 
     // Never mixed: the local store stayed empty.
@@ -197,13 +198,13 @@ fn new_thread_on_a_remote_project(cx: &mut TestAppContext) {
         ws.new_thread(&NewThread, window, cx)
     });
     let new = ws.read_with(cx, |ws, _| ws.remote_tabs().into_iter().last().expect("a new page"));
-    new.read_with(cx, |v, _| assert_eq!(v.thread_id(), None, "not started yet"));
-    new.update_in(cx, |v, window, cx| v.submit("add tests", window, cx));
+    new.read_with(cx, |v, _| assert_eq!(v.remote_thread_id(), None, "not started yet"));
+    new.update_in(cx, |v, window, cx| v.send_text("add tests", window, cx));
     wait_until(cx, "start_thread", |_| {
         remote.ran().contains(&Ran::Start(project, "add tests".into()))
     });
     wait_until(cx, "the new thread's prompt", |cx| texts(&new, cx) == ["> add tests"]);
-    let new_id = new.read_with(cx, |v, _| v.thread_id().expect("started"));
+    let new_id = new.read_with(cx, |v, _| v.remote_thread_id().expect("started"));
     remote.store_texts(new_id, &["on it"], true);
     wait_until(cx, "its answer", |cx| texts(&new, cx) == ["> add tests", "on it"]);
 

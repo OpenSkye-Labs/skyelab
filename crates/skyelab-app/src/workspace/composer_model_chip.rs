@@ -76,8 +76,8 @@ impl ThreadView {
         )
         .absolute()
         .size_full();
-        let logo = match self.composer_account() {
-            Some(a) => ui::provider_logo(a.provider, px(14.), cx).into_any_element(),
+        let logo = match self.shown_provider() {
+            Some(p) => ui::provider_logo(p, px(14.), cx).into_any_element(),
             None => ui::Icon::new(SkyeIcon::Model)
                 .size(Size::Sm.icon())
                 .into_any_element(),

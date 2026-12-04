@@ -30,6 +30,11 @@ impl ThreadView {
         if self.is_side_chat() && !matches!(decision, Decision::Deny | Decision::Withdrawn) {
             return Err(crate::workspace::side_chat::PLAN_ONLY.into());
         }
+        // Another machine's agent: that machine checks its own binding.
+        if self.remote.is_some() {
+            self.error = None;
+            return self.remote_answer(id, decision, cx).map(|()| done(Ok(())));
+        }
         // A no can't set the agent working, so only an allow re-checks the folder's binding.
         let session = if matches!(decision, Decision::Deny | Decision::Withdrawn) {
             self.session.clone().ok_or("the agent isn't running")?
@@ -120,6 +125,13 @@ impl ThreadView {
                 return cx.notify();
             }
         };
+        if self.remote.is_some() {
+            self.error = None;
+            if let Err(why) = self.remote_answer_questions(id, answers, cx) {
+                self.show_error(anyhow::anyhow!(why), cx);
+            }
+            return;
+        }
         let session = match self.answer_session(cx) {
             Ok(s) => s,
             Err(why) => return self.show_error(anyhow::anyhow!(why), cx),
@@ -164,6 +176,10 @@ impl ThreadView {
         }
         if self.is_side_chat() {
             return Err(crate::workspace::side_chat::PLAN_ONLY.into());
+        }
+        // That machine leaves Plan itself once its agent has the approval.
+        if self.remote.is_some() {
+            return self.answer_then(id, Decision::AllowOnce, done, cx);
         }
         let session = self.answer_session(cx)?;
         let id = id.to_owned();
@@ -241,6 +257,9 @@ impl ItemsView for ThreadView {
         &self.items
     }
     fn resend(&self) -> Option<crate::workspace::timeline_menu::Resend<Self>> {
+        if self.remote.is_some() {
+            return None;
+        }
         // Claude drops a prompt stopped before any reply; Codex keeps it from its turn's start.
         // The folder's account only before the thread has a row: a stored thread keeps the provider it ran under.
         let provider = match &self.thread {
@@ -257,7 +276,7 @@ impl ItemsView for ThreadView {
         self.sent_images.get(text)
     }
     fn fork(&self, ix: usize) -> Option<crate::workspace::thread_extras::fork::ForkThread> {
-        let id = self.thread.as_ref()?.id;
+        let id = self.thread.as_ref()?.id; // a remote view has no row here: no fork
         let done = crate::workspace::timeline_fold::reply_of(&self.items, ix)?;
         let turns = self.items[..=done]
             .iter()
@@ -283,14 +302,17 @@ impl ItemsView for ThreadView {
     fn toggle_tool(&mut self, tool_id: &str, cx: &mut Context<Self>) {
         ThreadView::toggle_tool(self, tool_id, cx)
     }
-    fn can_answer(&self, _: &App) -> bool {
-        self.session.is_some()
+    fn can_answer(&self, cx: &App) -> bool {
+        self.session.is_some() || (self.remote_thread_id().is_some() && self.remote_connected(cx))
     }
     fn answer(&mut self, id: &str, decision: Decision, _: &mut Window, cx: &mut Context<Self>) {
         ThreadView::answer(self, id, decision, cx)
     }
     fn offers_project_rule(&self, tool: &str) -> bool {
-        self.takes_project_rules() && skyelab_core::project_rules::offers(tool)
+        // Project rules are this machine's files: never written for another machine's thread.
+        self.remote.is_none()
+            && self.takes_project_rules()
+            && skyelab_core::project_rules::offers(tool)
     }
     fn allow_for_project(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.open_rule_dialog(id, window, cx)
@@ -328,7 +350,8 @@ impl ItemsView for ThreadView {
         ThreadView::open_path(self, path, cx)
     }
     fn files_root(&self) -> Option<&std::path::Path> {
-        Some(&self.cwd)
+        // Another machine's paths name nothing here.
+        self.remote.is_none().then_some(self.cwd.as_path())
     }
     fn preview_path(&mut self, path: &str, line: Option<u32>, cx: &mut Context<Self>) {
         cx.emit(ThreadViewEvent::Preview(path.into(), line));
@@ -351,7 +374,7 @@ impl ItemsView for ThreadView {
     fn first_draw_of_new(&self, ix: usize, cx: &gpui::App) -> bool {
         let now = crate::ui::motion::Appeared::now(cx);
         self.appeared
-            .is_some_and(|(at, when)| ix >= at && now.since(when) < ARRIVED)
+            .is_some_and(|(at, when)| ix >= at && now.since(when) < super::push::ARRIVED)
             && self.timeline.drawn.borrow_mut().insert(self.items.key(ix))
     }
     fn tool_live(&self, id: &str) -> bool {
@@ -365,7 +388,7 @@ impl ItemsView for ThreadView {
                 .any(|i| matches!(i, crate::workspace::thread_model::Item::Tool(t) if t.id == id))
     }
     fn agent_alive(&self) -> bool {
-        self.session.is_some()
+        self.session.is_some() || self.remote_thread_id().is_some()
     }
     fn docks_asks(&self, id: &str) -> bool {
         self.dock().is_some_and(|a| a.id == id)
@@ -373,8 +396,9 @@ impl ItemsView for ThreadView {
     fn ask_focus(&self) -> Option<gpui::FocusHandle> {
         Some(self.ask_focus.clone())
     }
-    fn can_answer_questions(&self, _: &App) -> bool {
+    fn can_answer_questions(&self, cx: &App) -> bool {
         self.session.is_some()
+            || (self.can_answer(cx) && self.remote_env().is_some_and(|e| e.read(cx).speaks(4)))
     }
     fn draft(&self, id: &str) -> Option<&QuestionDraft> {
         self.drafts.get(id)
@@ -392,7 +416,8 @@ impl ItemsView for ThreadView {
         Some(ThreadView::other_input(self, id, q, window, cx))
     }
     fn can_attach_answer_files(&self, cx: &App) -> bool {
-        self.can_answer_questions(cx)
+        // Attached as paths on this machine, which another machine's agent can't read.
+        self.remote.is_none() && self.can_answer_questions(cx)
     }
     fn attach_answer_files(&mut self, id: &str, q: usize, cx: &mut Context<Self>) {
         ThreadView::attach_answer_files(self, id, q, cx)
@@ -411,7 +436,7 @@ impl ItemsView for ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.review_plan(id).is_some() {
+        if self.remote.is_none() && self.review_plan(id).is_some() {
             return match self.answer_review_plan(id, approve, window, cx) {
                 Err(why) => self.show_error(anyhow::anyhow!(why), cx),
                 Ok(()) if !approve => self.focus_prompt(window, cx), // the composer is theirs again
@@ -447,30 +472,5 @@ impl ThreadView {
             .find(|a| &a.id == id)
             .map_or("Unknown account", |a| a.label.as_str());
         Some(format!("{label} · {id}").into())
-    }
-}
-
-/// How long rows a live record added count as new: their first draw comes a frame later, and a row first drawn long
-/// after (scrolled to) is no longer new.
-const ARRIVED: std::time::Duration = std::time::Duration::from_secs(1);
-
-/// The rows that just arrived once `record` added rows from `old` on. A turn's result (its divider) keeps the rows
-/// that arrived just before it new: a whole reply and its result often land in one frame.
-pub(super) fn arrived_from(
-    last: Option<(usize, crate::ui::motion::Appeared)>,
-    old: usize,
-    record: &super::Record,
-    now: crate::ui::motion::Appeared,
-) -> (usize, crate::ui::motion::Appeared) {
-    match last {
-        Some((at, when))
-            if matches!(
-                record,
-                super::Record::Agent(skyelab_agent::Event::Result { .. })
-            ) && now.since(when) < ARRIVED =>
-        {
-            (at.min(old), when)
-        }
-        _ => (old, now),
     }
 }

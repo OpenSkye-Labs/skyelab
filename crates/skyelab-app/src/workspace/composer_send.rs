@@ -98,6 +98,9 @@ impl ThreadView {
     }
 
     pub(in crate::workspace) fn turn_running(&self) -> bool {
+        if let Some(r) = &self.remote {
+            return r.running;
+        }
         self.session.is_some() && self.turns.load(std::sync::atomic::Ordering::SeqCst) > 0
     }
 
@@ -223,6 +226,10 @@ impl ThreadView {
                 .is_none()
         {
             return self.advance_question(window, cx);
+        }
+        // Another machine's thread goes to that machine (`thread_remote.rs`).
+        if self.remote.is_some() {
+            return self.remote_submit(how, window, cx);
         }
         let text = self.prompt.read(cx).value().trim().to_string();
         let has_files = !external
@@ -382,7 +389,12 @@ impl ThreadView {
 impl ThreadView {
     /// Runs `text` when it is one of SkyeLab's own commands with no argument: `/model` opens the model picker,
     /// `/plan` and `/default` switch the permission mode (T3's slash commands). False for anything else.
-    fn local_command(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(in crate::workspace) fn local_command(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         match text {
             "/model" => {
                 if self.composer.picker.is_none() {

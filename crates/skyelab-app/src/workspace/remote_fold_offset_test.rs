@@ -1,7 +1,6 @@
 //! Another machine's thread keeps the reader's place inside a row when a fold is toggled, as a local thread does.
 
-use super::remote_thread::RemoteThreadView;
-use super::thread_items::ItemsView as _;
+use super::thread::ThreadView;
 use super::thread_model::{Item, Record};
 use super::timeline_fold::fold_key;
 use super::*;
@@ -38,7 +37,7 @@ fn a_remote_fold_toggle_keeps_the_reading_offset(cx: &mut TestAppContext) {
         )
         .expect("client thread");
         let env = cx.new(|cx| RemoteEnv::new(NODE_NAME.into(), client, None, cx));
-        RemoteThreadView::new(env, 1, Some((1, "long".into())), window, cx)
+        ThreadView::remote(env, 1, Some((1, "long".into())), super::threads_test::test_backend(), window, cx)
     });
     // Under 4 KB, so it lays out at once: a jump here comes from the splice, not a late parse.
     let reply =
@@ -70,7 +69,7 @@ fn a_remote_fold_toggle_keeps_the_reading_offset(cx: &mut TestAppContext) {
     }
     view.update(cx, |v, cx| {
         for (i, r) in records.into_iter().enumerate() {
-            v.on_event(&event(i as i64 + 1, r), cx);
+            v.remote_event(&event(i as i64 + 1, r), cx);
         }
     });
     frame(&view, cx);
@@ -88,7 +87,7 @@ fn a_remote_fold_toggle_keeps_the_reading_offset(cx: &mut TestAppContext) {
         (r, fold_key(&v.items, d))
     });
     view.read_with(cx, |v, _| {
-        v.list.scroll_to(ListOffset {
+        v.own_list().scroll_to(ListOffset {
             item_ix: reply_ix,
             offset_in_item: px(150.),
         })
@@ -96,7 +95,7 @@ fn a_remote_fold_toggle_keeps_the_reading_offset(cx: &mut TestAppContext) {
     frame(&view, cx);
     cx.run_until_parked();
     frame(&view, cx);
-    let before = view.read_with(cx, |v, _| v.list.logical_scroll_top());
+    let before = view.read_with(cx, |v, _| v.own_list().logical_scroll_top());
     assert_eq!(
         (before.item_ix, before.offset_in_item),
         (reply_ix, px(150.)),
@@ -105,7 +104,7 @@ fn a_remote_fold_toggle_keeps_the_reading_offset(cx: &mut TestAppContext) {
 
     view.update(cx, |v, cx| v.toggle_tool(&key, cx));
     frame(&view, cx);
-    let after = view.read_with(cx, |v, _| v.list.logical_scroll_top());
+    let after = view.read_with(cx, |v, _| v.own_list().logical_scroll_top());
     assert_eq!(
         (after.item_ix, after.offset_in_item),
         (reply_ix, px(150.)),
