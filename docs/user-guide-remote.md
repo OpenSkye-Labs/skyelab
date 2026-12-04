@@ -63,7 +63,8 @@ machines. On another machine, type a path there (`~/code/app`): its folders are 
 Only its home, its projects' folders and its bound folders can be reached from another device, never a hidden folder
 in them (a project or bound folder that is itself hidden is the exception), SkyeLab's own settings and data, an account's config folder, or app data such as `~/Library`; for a folder elsewhere (another volume), bind it or add a project there on that machine first. **Add** then asks which of *that* machine's accounts the folder runs on; there
 is no "leave unbound" and no default. That machine binds the folder in its own `accounts.toml`, exactly as its own
-Add project would, and the project shows in your sidebar with its **On <machine>** badge. A folder already bound there
+Add project would, and the project shows in your sidebar with its **On <machine>** badge at once, with a new thread
+open in it. A folder already bound there
 keeps its account. Without the scopes ticked on that machine, the page says which one to turn on there.
 
 ### A terminal on another machine
@@ -146,9 +147,13 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing
   outside the folder), with the same change marks as a local tree. Typing **@** in the composer lists that machine's
   files and models. The branch chip under the composer lists that machine's branches and switches or creates one
-  there (the thread details card stays this machine's); that machine refuses while the agent works or while the folder has uncommitted changes (commit or stash them
-  there first; a worktree thread's branch is its own). **Run script: …** in the palette runs that machine's
-  project scripts there. A new thread there can pick **New worktree** in the composer's checkout menu. A machine on SkyeLab from
+  there (the thread details card stays this machine's); that machine refuses while an agent works in that folder or
+  while it has uncommitted changes you can see (commit or stash them there first; a hidden untracked file doesn't
+  count; a worktree thread's branch is its own). **Run script: …** in the palette runs that machine's
+  project scripts there. A new thread there can pick **New worktree** in the composer's checkout menu, and its branch chip then
+  picks the branch the worktree starts from (**From <branch>**). The status bar names that thread's folder and machine.
+  The Changes tab follows the thread you show there, and **Pull request** in Open a surface opens its PR. Quitting with
+  another machine's thread shown reopens it at the next launch, once that machine is back. A machine on SkyeLab from
   before Changes and Files came shows none of this; one that has them but not the newest still shows Changes, Files,
   the branch and count, Commit, Push, Pull, Open PR and the checkout menu, without the `@` files, the Files marks and
   branch switching.
@@ -204,7 +209,9 @@ that catches a reused name or a replaced machine, but not a machine that lies ab
 
 While a machine is connected, **Usage** lists its accounts under your own as **On <machine>**: each one's limit bars,
 **Limited** and **Not signed in**, as that machine last read them, and what each one's turns there cost in the range
-you picked (Today, 7 or 30 days; or their tokens). The totals and chart above stay this machine's. **Settings → Accounts**
+you picked (Today, 7 or 30 days; or their tokens). The total and the daily chart above add every connected machine's
+spend too (a muted part on each day's bar) and say how many other machines they count; pick one account to see only
+its own. **Settings → Accounts**
 shows the same machines read-only, with the agent CLIs installed there; change them in SkyeLab on that machine. The
 other machine must run a SkyeLab that speaks protocol 1.9 or newer; an older one is simply not listed.
 
