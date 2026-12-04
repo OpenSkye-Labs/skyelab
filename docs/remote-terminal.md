@@ -1,0 +1,55 @@
+# Terminals on another machine (protocol 1.13)
+
+T3 runs `terminal.*` on the machine that owns the project; SkyeLab does the same. ⌘J (or **New terminal**) on another
+machine's thread or new-thread page opens a shell **on that machine**, in the same bottom panel, tabs, splits and keys
+as a local terminal. Run script (the palette's **Run script: …**) runs that project's script there.
+
+## The wire
+
+- `terminal_open {terminal_id, project_id, thread_id?, script_id?, cols, rows}`: the client names its own
+  `terminal_id` (unique on its connection), so output that beats the `Ok` is never lost. The device sends ids only,
+  never a path: the serving machine picks the folder (the thread's own folder, its worktree, or the project's).
+- `terminal_write {terminal_id, data}` (standard base64, at most 64 KiB decoded per write: `MAX_TERMINAL_INPUT`,
+  checked before decoding), `terminal_resize {terminal_id, cols, rows}` (clamped to 1–1000), `terminal_close`.
+- Pushed `ServerMessage::Terminal`: `output {terminal_id, data}` (raw bytes, base64) and `exited {terminal_id}`, only to
+  the connection that opened it.
+- `Project.scripts` (1.13): each script's id and name. The command stays on the serving machine, which types it.
+- A client never sends these to a machine older than 1.13: `Client::terminal_open` fails at once with "update SkyeLab
+  on <machine>".
+
+## What the serving machine checks (`daemon/backend_terminal.rs`, `serve_terminal.rs`)
+
+- Every call needs the device's **Terminal** scope (R5's exhaustive call → scope map); with it off, nothing reaches the
+  store or the disk. Turning it off mid-session ends that device's shells at their next output, and every later call
+  is refused.
+- The project must be listed there and its folder reachable by R5's rules (`folders::Reach`: not hidden, not app data,
+  SkyeLab's own or an account's folder). A thread must be that project's, and its terminal opens in the folder its row
+  records. The folder must resolve to an account there, and a thread's to its own account; there is no default.
+- The shell starts exactly as a local terminal does: `skyelab_terminal`'s env filter (the parent's env minus
+  everything outside `skyelab_core::env::terminal_allowed`) plus `skyelab_core::terminal_env` for the folder's account
+  (`AccountsConfig::launch_env` there). A parent `CLAUDE_CONFIG_DIR` or secret never reaches it.
+- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections (an open counts from the moment it is asked).
+  Output is read into a 64-chunk queue per connection: a slow client slows its shells instead of growing memory.
+- Each terminal lives on its connection's peer entry: the connection ending (closed, idle, Disconnect, Revoke, sharing
+  off) drops them, and dropping one hangs up the shell's process group, then kills it after 300 ms. A process the user
+  detached on purpose (`nohup`, `setsid`) can outlive it, as with a local terminal.
+- Input and output are never logged; only the method name and size reach the debug log.
+
+## This machine's side
+
+`Terminal::remote` is the same grid as a local terminal, fed by a `RemoteFeed` instead of alacritty's PTY loop, and
+its typing, resizes and close come out as `RemoteInput` for `workspace/terminal_remote.rs` to send. Input waits until
+the open is answered, so the first resize isn't lost. `RemoteEnv` routes output by id
+(`environment_terminals.rs`). A refusal ends the pane with that machine's words (which scope to turn on), and a lost
+connection ends every one of that machine's panes with "the connection to <machine> was lost, so this terminal ended
+there": the shells are gone there, so a reconnect can't re-attach them. The tab shows **On <machine>** (its dot the
+connection) instead of an account, is never saved for a restart, shows only with its own thread, and closes with
+that thread's page.
+
+## Not yet
+
+- A Windows machine can't serve terminals (`RawPty` needs a Unix PTY there); it refuses with a message.
+- Re-attaching after a reconnect (T3 keeps a history buffer): the serving machine kills the shells when the connection
+  ends, by design here.
+- The thread header's script menu reads this machine's store, so on another machine's thread scripts run from the
+  palette.

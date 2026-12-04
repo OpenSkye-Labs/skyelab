@@ -125,8 +125,8 @@ store stays the source of truth. A thread not listed here (or archived) is `NotF
 1.6: `Client::shelve_thread` fails it locally with "update SkyeLab on <machine>". While the machine is offline the
 window refuses the action with a note instead of queueing it: a queued shelf would land later on a thread that may have
 moved on, and the owning store must decide. An agent on it may delegate here (`delegate`, 1.8) once this machine links its account: [remote-delegation.md](remote-delegation.md). It can forward ports from this machine's loopback (below). It can't turn on Full access,
-change accounts or existing bindings, open terminals or run anything else. With the scopes for it, it can browse
-folders and add projects (1.11, below). Remote calls run through the same `ThreadView` code a local prompt uses, so the account rules are
+change accounts or existing bindings or run anything else. With the scopes for it, it can browse
+folders, add projects (1.11, below) and open terminals (1.13, below). Remote calls run through the same `ThreadView` code a local prompt uses, so the account rules are
 identical: an unbound folder is refused with an error sent to the client (no fallback account, no thread row), and
 the account is recorded on the thread row. A remote-started thread shows in the local sidebar with an
 unread dot (never taking page or focus); closing it stops its agent. Every stored event, local or remote, is
@@ -139,7 +139,8 @@ Disconnect.
 files: [remote-thread-view.md](remote-thread-view.md).
 
 **Per-device scopes and remote Add project (1.11)**: what each approved device may do, checked here on every call, and
-browsing folders and adding projects on another machine, in [remote-projects.md](remote-projects.md).
+browsing folders and adding projects on another machine, in [remote-projects.md](remote-projects.md). **Terminals
+and scripts on another machine (1.13)**: [remote-terminal.md](remote-terminal.md).
 
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).

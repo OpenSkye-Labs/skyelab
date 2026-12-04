@@ -52,7 +52,8 @@ A connected device can list projects and threads, start a thread in an existing 
 model, effort and permission mode this machine offers, and images or text files up to 4 MB in all), interrupt, answer a permission request, answer an agent's questions and approve or reject its plan (approving moves the
 thread out of Plan mode here, as a click does). Each is answered once the agent took it, or with why it couldn't
 (within 20 seconds). It can't turn on Full access (only this machine can). With **Browse folders** and **Add projects** ticked it can also add a folder here as a project
-(below). It can't change accounts or existing bindings, or open terminals. Turning sharing off closes every connection.
+(below), and with **Terminal** ticked it can open a terminal here in one of this machine's projects (below). It can't
+change accounts or existing bindings. Turning sharing off closes every connection, and every terminal it opened.
 
 ### Add a project on another machine
 
@@ -63,6 +64,16 @@ SkyeLab's own settings and data, an account's config folder, or app data such as
 is no "leave unbound" and no default. That machine binds the folder in its own `accounts.toml`, exactly as its own
 Add project would, and the project shows in your sidebar with its **On <machine>** badge. A folder already bound there
 keeps its account. Without the scopes ticked on that machine, the page says which one to turn on there.
+
+### A terminal on another machine
+
+On another machine's thread (or its new-thread page), **⌘J** opens a terminal whose shell runs **on that machine**, in
+the thread's folder there (its worktree) or its project's, under the account that folder is bound to there. It opens
+in the usual bottom panel with the usual tabs, splits and keys; its tab says **On <machine>** instead of an account.
+**Run script: …** in the palette runs that project's scripts there the same way. That machine needs **Terminal**
+ticked for this device in its Settings → Sharing & access; otherwise the pane says which scope to turn on there. A
+device has at most 8 terminals open on a machine. When the connection drops, that machine ends the terminals and the
+pane says so; open a new one once it is back.
 
 ## Your machines
 

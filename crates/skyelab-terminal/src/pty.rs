@@ -12,10 +12,6 @@ pub enum PtyEvent {
     Exited,
 }
 
-/// Input queued but not yet read by the shell, in writes. A shell that stops reading fills it and further writes
-/// are refused, so the caller is never blocked.
-const QUEUED_WRITES: usize = 64;
-
 /// The write was refused: the shell isn't reading its input, or it has ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy;
@@ -35,8 +31,12 @@ mod unix {
     use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
     use rustix::process::{Pid, Signal, kill_process_group};
 
-    use super::{Busy, PtyEvent, QUEUED_WRITES, SpawnOptions};
+    use super::{Busy, PtyEvent, SpawnOptions};
     use crate::model::{launch, parent_names, window_size};
+
+    /// Input queued but not yet read by the shell, in writes. A shell that stops reading fills it and further writes
+    /// are refused, so the caller is never blocked.
+    const QUEUED_WRITES: usize = 64;
 
     /// How long a hung-up shell gets to end on its own before its process group is killed.
     const HANGUP_GRACE: Duration = Duration::from_millis(300);
