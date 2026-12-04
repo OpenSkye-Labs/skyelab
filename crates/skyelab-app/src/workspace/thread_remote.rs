@@ -108,6 +108,7 @@ impl ThreadView {
         };
         this.remote = Some(this.new_link(env, thread_id, title, cx));
         this.refresh_remote(cx);
+        this.remote_scripts_follow(cx);
         this.refresh_footer(cx);
         this.read_only = false;
         this
@@ -131,6 +132,7 @@ impl ThreadView {
             cx.observe(&env, |this, _, cx| {
                 this.refresh_remote(cx);
                 this.footer_follows_connection(cx);
+                this.remote_scripts_follow(cx);
             }),
             cx.observe(&machines, |this, _, cx| this.refresh_remote(cx)),
         ];

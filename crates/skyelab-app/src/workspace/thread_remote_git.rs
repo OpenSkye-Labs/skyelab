@@ -124,6 +124,24 @@ impl ThreadView {
         self.wt.use_worktree && self.remote.as_ref().is_some_and(|r| r.thread_id.is_none())
     }
 
+    /// The details card's scripts: the project's there, as that machine lists them (its rows' `scripts`).
+    pub(super) fn remote_scripts_follow(&mut self, cx: &mut Context<Self>) {
+        let Some(r) = self.remote.as_ref() else {
+            return;
+        };
+        let env = r.env.read(cx);
+        let project = env.projects.iter().find(|p| p.id == self.project_id);
+        // Another machine's text: invisible characters shown, length bounded, as the palette lists them.
+        let list: Vec<(i64, String)> = (project.iter().flat_map(|p| &p.scripts))
+            .map(|s| {
+                let name = skyelab_core::hidden_text::reveal(&s.name);
+                (s.id, name.chars().take(120).collect())
+            })
+            .collect();
+        self.scripts
+            .update(cx, |m, cx| m.set_remote_scripts(list, cx));
+    }
+
     /// The machine's connection changed: back up, the footer is read again.
     pub(super) fn footer_follows_connection(&mut self, cx: &mut Context<Self>) {
         let Some(r) = self.remote.as_mut() else {
