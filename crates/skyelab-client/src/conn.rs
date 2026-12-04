@@ -434,9 +434,16 @@ impl Live {
     async fn request(&mut self, cx: &Ctx, call: Call, waiter: Waiter) -> Result<(), End> {
         let id = self.next_id;
         self.next_id += 1;
+        // A git action there waits on hooks and GitHub: as long as that machine waits for it.
+        let wait = match &call {
+            Call::Git { op, .. } if !op.reads() => {
+                (cx.options.request_timeout).max(skyelab_protocol::GIT_WRITE_TIMEOUT)
+            }
+            _ => cx.options.request_timeout,
+        };
         let text = serde_json::to_string(&Request { id, call })
             .unwrap_or_else(|_| unreachable!("Request always serializes"));
-        let deadline = Instant::now() + cx.options.request_timeout;
+        let deadline = Instant::now() + wait;
         if let Some(call) = skyelab_core::debug::RpcCall::start("client", &text) {
             self.timing.insert(id, call);
         }

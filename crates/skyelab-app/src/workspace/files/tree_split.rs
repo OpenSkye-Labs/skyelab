@@ -110,7 +110,12 @@ impl FileTreePanel {
                 p
             }
         };
-        preview.update(cx, |p, cx| p.show(root, path, None, window, cx));
+        match self.remote.clone() {
+            Some((env, at)) => preview.update(cx, |p, cx| {
+                p.show_remote(&env, at, path.to_string_lossy().into_owned(), window, cx)
+            }),
+            None => preview.update(cx, |p, cx| p.show(root, path, None, window, cx)),
+        }
     }
 
     /// The tab's Close while the preview beside the tree holds edits: asks Save / Discard / Cancel first.

@@ -14,6 +14,8 @@ pub(super) mod fit;
 mod keys;
 #[path = "changes_pr.rs"]
 pub(super) mod pr;
+#[path = "changes_remote.rs"]
+pub(super) mod remote;
 #[path = "changes_rows.rs"]
 mod rows;
 #[cfg(test)]
@@ -109,6 +111,8 @@ pub struct ChangesView {
     pub(super) pr: Option<pr::PrSource>,
     /// The branch PR's title the header last drew: a PR read redraws the tab only when it changes it.
     pr_heading: Option<SharedString>,
+    /// Another machine's thread: its diff and git actions run there (`changes_remote.rs`).
+    pub(super) remote: Option<remote::RemoteSource>,
     _load: Option<Task<()>>,
     /// Reloads when the folder changes on disk (`folder_watch`).
     _watch: Option<Task<()>>,
@@ -198,6 +202,7 @@ impl ChangesView {
             annotated: false,
             pr: None,
             pr_heading: None,
+            remote: None,
             _load: None,
             _watch: None,
         }
@@ -217,6 +222,9 @@ impl ChangesView {
     fn load(&mut self, skip_same: bool, cx: &mut Context<Self>) {
         if self.pr.is_some() {
             return self.load_pr(cx);
+        }
+        if self.remote.is_some() {
+            return self.load_remote(skip_same, cx);
         }
         self.check_github(cx);
         let (dir, base, scope) = (self.dir.clone(), self.base.clone(), self.scope);

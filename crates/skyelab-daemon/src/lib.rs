@@ -15,6 +15,7 @@ mod backend;
 mod folders;
 mod forward;
 mod gate;
+mod git_reads;
 mod not_wired;
 mod peers;
 mod pose;
@@ -26,6 +27,7 @@ mod shell;
 mod slots;
 #[cfg(feature = "test-support")]
 pub mod testing;
+mod thread_files;
 mod tls;
 
 use std::net::{SocketAddr, TcpListener as StdListener};

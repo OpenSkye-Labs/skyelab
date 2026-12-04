@@ -1,6 +1,6 @@
 //! A backend call's reply, and what error text may leave this machine.
 
-use skyelab_protocol::{Call, ErrorCode, Reply, RpcError, ServerMessage};
+use skyelab_protocol::{Call, ErrorCode, GitOp, Reply, RpcError, ServerMessage};
 
 use crate::Backend;
 
@@ -63,6 +63,14 @@ pub(super) fn dispatch(
         Call::AddProject { path, account_id } => backend
             .add_project(&path, account_id.as_deref())
             .map(Reply::ProjectAdded),
+        Call::Git { at, op } => {
+            // The whole-repo reads hold a place per device while they run (`git_reads`).
+            let heavy = matches!(op, GitOp::Changes { .. } | GitOp::FileDiff { .. });
+            let _slot = heavy
+                .then(|| crate::git_reads::take(ctx.device()))
+                .transpose()?;
+            backend.git(at, op).map(|r| Reply::Git(Box::new(r)))
+        }
         Call::Delegate { caller, op } => ctx.run(backend, caller, op).map(Reply::Delegated),
         Call::ShelveThread {
             thread_id,

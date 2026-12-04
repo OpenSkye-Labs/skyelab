@@ -1,12 +1,13 @@
 //! What the daemon serves: [`Backend`] answers each RPC, [`StoreBackend`] is the real one.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use skyelab_core::AccountsConfig;
 
 use skyelab_protocol::{
-    ErrorCode, PermissionAnswer, Project, RpcError, ShellSnapshot, Thread, ThreadEvent, TurnOptions,
+    ErrorCode, GitAt, GitOp, GitReply, PermissionAnswer, Project, RpcError, ShellSnapshot, Thread,
+    ThreadEvent, TurnOptions,
 };
 use skyelab_store::{RowChange, Store};
 
@@ -15,8 +16,13 @@ pub use crate::not_wired::NotWired;
 use crate::not_wired::no_options;
 #[path = "backend_accounts.rs"]
 mod backend_accounts;
+#[path = "backend_agents.rs"]
+mod backend_agents;
+#[path = "backend_git.rs"]
+mod backend_git;
 use crate::shell::{Hub, ShellFeed};
 use backend_accounts::{accounts, read_rows, wire_project, wire_thread};
+pub use backend_agents::Agents;
 use serde_json::Value;
 use skyelab_protocol::{DelegateOp, Delegator};
 
@@ -80,55 +86,8 @@ pub trait Backend: Send + Sync + 'static {
     fn add_project(&self, _: &str, _: Option<&str>) -> Result<Project, RpcError> {
         NotWired::err()
     }
-}
-
-/// Runs agents for remote requests. The daemon never launches anything itself. An implementation resolves the
-/// folder's account once (`AccountsConfig::resolve`), records it on the thread row, and passes that same account
-/// to `skyelab_agent::start`, which aborts if the folder resolves elsewhere by spawn time.
-pub trait Agents: Send + Sync + 'static {
-    fn start_thread(&self, project_id: i64, prompt: &str) -> Result<i64, RpcError>;
-    fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError>;
-    /// A start with the composer's choices (1.10): the app checks each against this machine's own providers.
-    fn start_thread_with(
-        &self,
-        project_id: i64,
-        prompt: &str,
-        o: TurnOptions,
-    ) -> Result<i64, RpcError> {
-        no_options(&o)?;
-        self.start_thread(project_id, prompt)
-    }
-    /// As [`Agents::start_thread_with`], for a follow-up.
-    fn send_message_with(
-        &self,
-        thread_id: i64,
-        text: &str,
-        o: TurnOptions,
-    ) -> Result<(), RpcError> {
-        no_options(&o)?;
-        self.send_message(thread_id, text)
-    }
-    fn interrupt(&self, thread_id: i64) -> Result<(), RpcError>;
-    /// Answers the permission request `request_id` the thread's agent waits on.
-    fn answer_permission(&self, _: i64, _: &str, _: PermissionAnswer) -> Result<(), RpcError> {
-        NotWired::err()
-    }
-    /// Answers the AskUserQuestion `request_id` the thread's agent waits on: one list of labels per question.
-    fn answer_questions(&self, _: i64, _: &str, _: &[Vec<String>]) -> Result<(), RpcError> {
-        NotWired::err()
-    }
-    /// Puts the thread on a shelf through the app, so its sidebar changes with its store.
-    fn shelve_thread(&self, _: i64, _: bool, _: Option<i64>) -> Result<(), RpcError> {
-        NotWired::err()
-    }
-    /// Runs a `delegate` call; this machine checks its own links, logins, binding and caps.
-    fn delegate(&self, _: &Origin, _: Delegator, _: DelegateOp) -> Result<Value, RpcError> {
-        NotWired::err()
-    }
-    /// Binds the existing folder `dir` (links already followed) to `account` through the app's own Add project
-    /// path and lists it. `account` is this machine's own (local) account id: `StoreBackend` has already mapped the
-    /// id published in its resources back to it. `None` only for a folder that already resolves.
-    fn add_project(&self, _: &Path, _: Option<&str>) -> Result<Project, RpcError> {
+    /// Reads or acts on a thread's or project's folder here (1.12).
+    fn git(&self, _: GitAt, _: GitOp) -> Result<GitReply, RpcError> {
         NotWired::err()
     }
 }
@@ -255,6 +214,10 @@ impl<A: Agents> Backend for StoreBackend<A> {
             .map(|a| crate::folders::local_account(&self.accounts(), secret, a))
             .transpose()?;
         self.agents.add_project(&dir, account.as_deref())
+    }
+
+    fn git(&self, at: GitAt, op: GitOp) -> Result<GitReply, RpcError> {
+        self.serve_git(at, op)
     }
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {

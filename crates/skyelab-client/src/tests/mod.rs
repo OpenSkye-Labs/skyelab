@@ -9,6 +9,7 @@ mod disconnect_kind;
 mod events;
 mod fill_retry;
 mod forward;
+mod git;
 mod guard;
 mod hello;
 mod hostile;

@@ -420,6 +420,11 @@ impl Render for ThreadView {
                     .on_action(cx.listener(Self::confirm_discard))
                     .on_action(cx.listener(Self::cancel_discard))
             })
+            // Another machine's own Changes and checkout pick, when it speaks 1.12.
+            .when(self.remote.is_some() && self.remote_speaks_git(cx), |v| {
+                v.on_action(cx.listener(Self::toggle_worktree))
+                    .on_action(cx.listener(Self::open_changes))
+            })
             .on_action(cx.listener(Self::find_in_thread))
             .when(!self.is_side_chat() && self.remote.is_none(), |v| {
                 v.on_action(cx.listener(Self::new_side_chat))

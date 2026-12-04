@@ -23,6 +23,7 @@ fn start_thread_carries_options() {
             effort: Some("high".into()),
             mode: Some("plan".into()),
             attachments: vec![WireAttachment::new("a.png", b"\x89PNG")],
+            worktree: false,
         }),
     };
     let text = serde_json::to_string(&Request {

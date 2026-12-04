@@ -194,3 +194,8 @@ mod tests {
         );
     }
 }
+
+/// The fake https remote (`skyelab-git`'s test server), loaded once for every test that pushes or clones over https.
+#[cfg(all(unix, debug_assertions))]
+#[path = "../../skyelab-git/tests/support/https_remote.rs"]
+pub(crate) mod https_remote;

@@ -141,6 +141,9 @@ files: [remote-thread-view.md](remote-thread-view.md).
 **Per-device scopes and remote Add project (1.11)**: what each approved device may do, checked here on every call, and
 browsing folders and adding projects on another machine, in [remote-projects.md](remote-projects.md).
 
+**Changes, files and git (1.12)**: a remote thread's diff, Files tab, branch and Commit / Push / Pull / Open PR, run
+on its machine: [remote-changes.md](remote-changes.md).
+
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).
 

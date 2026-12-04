@@ -213,18 +213,9 @@ impl ThreadView {
 
     /// Reads the branch, the changed-file count and the machine name again (after each turn).
     pub(in crate::workspace) fn refresh_footer(&mut self, cx: &mut Context<Self>) {
-        // Another machine's thread: that machine's name; its git state is there (R6), never this folder's.
-        if let Some(r) = &self.remote {
-            let footer = Footer {
-                machine: Some(crate::workspace::env_linked::short(&r.host)),
-                branch: None,
-                changes: None,
-            };
-            if self.composer.footer != footer {
-                self.composer.footer = footer;
-                cx.notify();
-            }
-            return;
+        // Another machine's thread: that machine's name and its folder's git state there, never this folder's.
+        if self.remote.is_some() {
+            return self.refresh_remote_footer(cx);
         }
         let cwd = self.cwd.clone();
         let task = cx.background_spawn(async move {
