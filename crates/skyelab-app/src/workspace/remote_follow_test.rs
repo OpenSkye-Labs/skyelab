@@ -44,3 +44,29 @@ fn the_changes_tab_follows_the_shown_remote_thread(cx: &mut TestAppContext) {
         assert_eq!(c.thread.as_ref().map(|t| t.entity_id()), Some(shown.entity_id()), "it publishes for the shown one");
     });
 }
+
+/// That machine answered Add project: the project lists here at once and a new thread opens in it, as a local add
+/// selects its project, before the shell stream brings the row.
+#[gpui::test]
+fn a_remote_add_lists_and_selects_the_project_at_once(cx: &mut TestAppContext) {
+    let (_remote, _folder, ws, _local, view, cx) = opened(cx);
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("machine");
+    let added = skyelab_protocol::Project {
+        id: 4242,
+        name: "added".into(),
+        path: "/srv/added".into(),
+        created_at: 0,
+        provider: Some("claude".into()),
+        scripts: Vec::new(),
+    };
+    ws.update_in(cx, |ws, window, cx| ws.remote_project_added(&env, added, window, cx));
+    env.read_with(cx, |e, _| {
+        assert!(e.projects.iter().any(|p| p.id == 4242), "listed without waiting");
+        assert_eq!(e.project, Some(4242), "where New thread starts");
+    });
+    let shown = ws.read_with(cx, |ws, _| ws.remote_page_thread()).expect("a page there");
+    shown.read_with(cx, |v, _| {
+        assert_eq!(v.project_id, 4242, "a new thread in the added project");
+        assert_eq!(v.remote_thread_id(), None);
+    });
+}
