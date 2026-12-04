@@ -123,6 +123,11 @@ fn cap<T>(items: Vec<T>, f: impl FnMut(T) -> T) -> Vec<T> {
 }
 
 pub(crate) fn clean(s: &str) -> String {
+    clean_to(s, MAX_RESOURCE_TEXT)
+}
+
+/// `s` without control, bidi or zero-width characters, at most `max` characters, trimmed.
+pub(crate) fn clean_to(s: &str, max: usize) -> String {
     // The same set as skyelab_core::hidden_text::invisible (an app test keeps them equal): zero-width, direction,
     // tag and format marks, variation selectors and line separators.
     let hidden = |c: char| {
@@ -142,7 +147,7 @@ pub(crate) fn clean(s: &str) -> String {
     };
     s.chars()
         .filter(|&c| !c.is_control() && !hidden(c))
-        .take(MAX_RESOURCE_TEXT)
+        .take(max)
         .collect::<String>()
         .trim()
         .to_owned()

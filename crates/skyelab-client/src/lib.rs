@@ -19,6 +19,7 @@ mod conn;
 mod device_key;
 mod guard;
 mod options;
+mod projects;
 pub mod release;
 #[cfg(test)]
 mod release_test;
@@ -43,9 +44,9 @@ pub use device_key::{keychain_device_key, keychain_device_key_in};
 pub use guard::is_tailnet_ip;
 pub use options::{Options, PeerVerifier};
 pub use skyelab_protocol::{
-    AccountInfo, ErrorCode, Hello, MachineResources, ModelOption, PermissionAnswer, Project,
-    ProviderInfo, RpcError, ShellChange, ShellDelta, ShellSnapshot, Thread, ThreadEvent,
-    UsageLimit, Version, is_magicdns_name,
+    AccountInfo, ErrorCode, FolderEntry, FolderListing, Hello, MachineResources, ModelOption,
+    PermissionAnswer, Project, ProviderInfo, RpcError, ShellChange, ShellDelta, ShellSnapshot,
+    Thread, ThreadEvent, UsageLimit, Version, is_magicdns_name,
 };
 use skyelab_protocol::{Call, Reply, TurnOptions};
 #[cfg(debug_assertions)]

@@ -124,8 +124,9 @@ store stays the source of truth. A thread not listed here (or archived) is `NotF
 `Thread.snoozed_until` (1.6) carry the state to clients. A client never sends `shelve_thread` to a machine older than
 1.6: `Client::shelve_thread` fails it locally with "update SkyeLab on <machine>". While the machine is offline the
 window refuses the action with a note instead of queueing it: a queued shelf would land later on a thread that may have
-moved on, and the owning store must decide. An agent on it may delegate here (`delegate`, 1.8) once this machine links its account: [remote-delegation.md](remote-delegation.md). It can forward ports from this machine's loopback (below). It can't turn on Full access, add projects,
-change accounts or bindings, open terminals or run anything else. Remote calls run through the `ThreadView` code a local prompt uses, so the account rules are
+moved on, and the owning store must decide. An agent on it may delegate here (`delegate`, 1.8) once this machine links its account: [remote-delegation.md](remote-delegation.md). It can forward ports from this machine's loopback (below). It can't turn on Full access,
+change accounts or existing bindings, open terminals or run anything else. With the scopes for it, it can browse
+folders and add projects (1.11, below). Remote calls run through the `ThreadView` code a local prompt uses, so the account rules are
 identical: an unbound folder is refused with an error sent to the client (no fallback account, no thread row), and
 the account is recorded on the thread row. A remote-started thread shows in the local sidebar with an
 unread dot (never taking page or focus); closing it stops its agent. Every stored event, local or remote, is
@@ -136,6 +137,9 @@ Disconnect.
 
 **Machine resources (1.9)**: [remote-resources.md](remote-resources.md). **One thread view (1.10)**, picks and
 files: [remote-thread-view.md](remote-thread-view.md).
+
+**Per-device scopes and remote Add project (1.11)**: what each approved device may do, checked here on every call, and
+browsing folders and adding projects on another machine, in [remote-projects.md](remote-projects.md).
 
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).
@@ -175,26 +179,7 @@ Settings → Machines. A refused or untrusted connection closes that machine's p
 only when a hash of everything its rows draw changed; a "Done" mark is kept in memory for a thread that stopped
 working unseen.
 
-**A name that moves.** In a shared tailnet a device name can be reused by another node. So the desktop client checks
-the dialled address with its own Tailscale: right after the TCP connect, before TLS, `Options::verify_peer` (backed by
-the app's `TailscaleCli`, `skyelab_tailnet::verify_own_peer`) runs `tailscale whois` on the socket's peer address and
-requires one of your own, untagged devices, the daemon's `is_own_device` rule from the client's side. Another user, a
-tagged node, or a whois error or timeout is `DisconnectKind::NotYourDevice`, and nothing (not even a TLS hello) is
-sent. The check runs `tailscale status` and `tailscale whois`, each bounded by the CLI's 5 s limit, inside the 10 s
-connect budget; a Tailscale slow enough to use it all shows as a plain reconnect, still refused. Hello also carries
-the server's node StableID (1.1); with a verifier it must equal the whois id (`DisconnectKind::IdentityMismatch`
-otherwise, checked before the version so another node can't stop the client for good), and the client reports the
-whois id as `node_id`. On a mismatch the TLS and hello handshake already happened, but no request follows. The first connect to
-a name saves that id as `environment_nodes` in `settings.toml`; a later connect or reconnect that presents another node
-closes that machine's threads, lists nothing, sends nothing, and shows a warning with a "Trust it" button, which saves
-exactly the node shown (refused if a different one answers by then). A `settings.toml` that can't be read refuses the
-connection rather than trust an unchecked node. A client without a verifier gets the hello's id unchecked, which is
-only what the server says about itself (a node that took over the name and replays the old id passes it). Known
-limit, mobile: there is no Tailscale CLI and the official app's LocalAPI is sandboxed, so mobile passes no verifier
-and pins from the hello (`nodes.json`, same Trust it flow; missing id once pinned or unreadable pins refuse; a
-never-pinned name with no id connects unpinned). That is
-the server's word about itself: a node that took over the name and replays the old StableID passes. Upgrade path:
-an embedded libtailscale/tsnet node, or the app's LocalAPI if exposed. See [mobile.md](mobile.md), step 4.
+**A name that moves.** The client checks the dialled address with its own Tailscale and pins each name to its node: [remote-identity.md](remote-identity.md).
 
 **Nothing before the check, nothing after a refusal.** Both apps set `Options::approve_each_connection`: after
 hello the client sends nothing (watch refills and requests wait or fail `NotConnected`, pushes are dropped and

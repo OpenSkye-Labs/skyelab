@@ -1,6 +1,6 @@
 //! What the daemon serves: [`Backend`] answers each RPC, [`StoreBackend`] is the real one.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use skyelab_core::AccountsConfig;
@@ -73,6 +73,14 @@ pub trait Backend: Send + Sync + 'static {
     fn resources(&self) -> Option<crate::Resources> {
         None
     }
+    /// The subfolders a typed path lists here (1.11).
+    fn browse_folder(&self, _: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
+        NotWired::err()
+    }
+    /// Adds a folder here as a project bound to `account` (1.11).
+    fn add_project(&self, _: &str, _: Option<&str>) -> Result<Project, RpcError> {
+        NotWired::err()
+    }
 }
 
 /// Runs agents for remote requests. The daemon never launches anything itself. An implementation resolves the
@@ -118,6 +126,12 @@ pub trait Agents: Send + Sync + 'static {
     fn delegate(&self, _: &Origin, _: Delegator, _: DelegateOp) -> Result<Value, RpcError> {
         NotWired::err()
     }
+    /// Binds the existing folder `dir` (links already followed) to `account` through the app's own Add project
+    /// path and lists it. `account` is a published id from this machine's resources; `None` only for a folder that
+    /// already resolves.
+    fn add_project(&self, _: &Path, _: Option<&str>) -> Result<Project, RpcError> {
+        NotWired::err()
+    }
 }
 
 /// Keeps one reply well under a client's message limit; a client pages by asking again from the last seq.
@@ -133,6 +147,8 @@ pub struct StoreBackend<A> {
     /// Started by the first `subscribe_shell`, so a backend nobody streams from runs no worker.
     hub: OnceLock<Hub>,
     resources: crate::Resources,
+    /// What `~` means in a typed path here.
+    home: Option<PathBuf>,
     /// Keys the id an email-shaped account id goes out as (`skyelab_core::published_id`); `None`: it goes out as
     /// `private`.
     secret: Option<String>,
@@ -153,8 +169,15 @@ impl<A: Agents> StoreBackend<A> {
             accounts,
             hub: OnceLock::new(),
             resources: crate::Resources::default(),
+            home: dirs::home_dir(),
             secret: None,
         }
+    }
+
+    /// Reads `~` as `home` (tests).
+    pub fn with_home(mut self, home: Option<PathBuf>) -> Self {
+        self.home = home;
+        self
     }
 
     /// Shares `resources` instead of a value of its own, so a caller holding them can set what this serves.
@@ -171,6 +194,17 @@ impl<A: Agents> StoreBackend<A> {
 
     fn accounts(&self) -> AccountsConfig {
         accounts(self.accounts.as_deref())
+    }
+
+    /// What another device may browse and add (1.11): see `folders::Reach`.
+    fn reach(&self) -> Result<crate::folders::Reach, RpcError> {
+        let projects = self.with_store(|s| s.list_projects())?;
+        let projects = projects.into_iter().map(|p| p.path);
+        Ok(crate::folders::Reach::new(
+            self.home.clone(),
+            projects,
+            &self.accounts(),
+        ))
     }
 
     fn with_store<T>(&self, f: impl FnOnce(&Store) -> anyhow::Result<T>) -> Result<T, RpcError> {
@@ -193,6 +227,19 @@ fn internal(message: &str) -> RpcError {
 impl<A: Agents> Backend for StoreBackend<A> {
     fn resources(&self) -> Option<crate::Resources> {
         Some(self.resources.clone())
+    }
+
+    fn browse_folder(&self, path: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
+        crate::folders::browse(path, self.home.as_deref(), &self.reach()?)
+    }
+
+    fn add_project(&self, path: &str, account: Option<&str>) -> Result<Project, RpcError> {
+        let dir = crate::folders::project_dir(path, self.home.as_deref(), &self.reach()?)?;
+        let secret = self.secret.as_deref();
+        let account = account
+            .map(|a| crate::folders::local_account(&self.accounts(), secret, a))
+            .transpose()?;
+        self.agents.add_project(&dir, account.as_deref())
     }
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {
