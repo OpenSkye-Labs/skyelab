@@ -6,21 +6,19 @@ use std::sync::{Arc, Mutex, OnceLock};
 use skyelab_core::AccountsConfig;
 
 use skyelab_protocol::{
-    ErrorCode, PREVIEW_CHARS, PermissionAnswer, Project, RpcError, ShellDelta, ShellSnapshot,
-    Thread, ThreadEvent,
+    ErrorCode, PermissionAnswer, Project, RpcError, ShellSnapshot, Thread, ThreadEvent, TurnOptions,
 };
 use skyelab_store::{RowChange, Store};
 
 use crate::Origin;
-#[path = "backend_not_wired.rs"]
-mod not_wired;
-#[path = "backend_wire.rs"]
-mod wire;
+pub use crate::not_wired::NotWired;
+use crate::not_wired::no_options;
+#[path = "backend_accounts.rs"]
+mod backend_accounts;
 use crate::shell::{Hub, ShellFeed};
-pub use not_wired::NotWired;
+use backend_accounts::{accounts, read_rows, wire_project, wire_thread};
 use serde_json::Value;
 use skyelab_protocol::{DelegateOp, Delegator};
-use wire::{wire_project, wire_thread};
 
 /// Answers RPC calls. Called from a blocking thread, so implementations may block.
 pub trait Backend: Send + Sync + 'static {
@@ -30,6 +28,27 @@ pub trait Backend: Send + Sync + 'static {
     /// Returns the new thread's id.
     fn start_thread(&self, project_id: i64, prompt: &str) -> Result<i64, RpcError>;
     fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError>;
+    /// A start with the composer's model, effort, mode or attachments (1.10). A backend that can't honour them
+    /// refuses rather than run the thread without them.
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        o: TurnOptions,
+    ) -> Result<i64, RpcError> {
+        no_options(&o)?;
+        self.start_thread(project_id, prompt)
+    }
+    /// As [`Backend::start_thread_with`], for a follow-up.
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        o: TurnOptions,
+    ) -> Result<(), RpcError> {
+        no_options(&o)?;
+        self.send_message(thread_id, text)
+    }
     fn interrupt(&self, thread_id: i64) -> Result<(), RpcError>;
     fn answer_permission(&self, _: i64, _: &str, _: PermissionAnswer) -> Result<(), RpcError> {
         NotWired::err()
@@ -69,6 +88,26 @@ pub trait Backend: Send + Sync + 'static {
 pub trait Agents: Send + Sync + 'static {
     fn start_thread(&self, project_id: i64, prompt: &str) -> Result<i64, RpcError>;
     fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError>;
+    /// A start with the composer's choices (1.10): the app checks each against this machine's own providers.
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        o: TurnOptions,
+    ) -> Result<i64, RpcError> {
+        no_options(&o)?;
+        self.start_thread(project_id, prompt)
+    }
+    /// As [`Agents::start_thread_with`], for a follow-up.
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        o: TurnOptions,
+    ) -> Result<(), RpcError> {
+        no_options(&o)?;
+        self.send_message(thread_id, text)
+    }
     fn interrupt(&self, thread_id: i64) -> Result<(), RpcError>;
     /// Answers the permission request `request_id` the thread's agent waits on.
     fn answer_permission(&self, _: i64, _: &str, _: PermissionAnswer) -> Result<(), RpcError> {
@@ -220,7 +259,11 @@ impl<A: Agents> Backend for StoreBackend<A> {
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {
         let projects = self.with_store(|s| s.list_projects())?;
-        Ok(projects.into_iter().map(wire_project).collect())
+        let accounts = self.accounts();
+        Ok(projects
+            .into_iter()
+            .map(|p| wire_project(p, &accounts))
+            .collect())
     }
 
     fn list_threads(&self, project_id: i64) -> Result<Vec<Thread>, RpcError> {
@@ -262,6 +305,24 @@ impl<A: Agents> Backend for StoreBackend<A> {
 
     fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError> {
         self.agents.send_message(thread_id, text)
+    }
+
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        options: TurnOptions,
+    ) -> Result<i64, RpcError> {
+        self.agents.start_thread_with(project_id, prompt, options)
+    }
+
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        options: TurnOptions,
+    ) -> Result<(), RpcError> {
+        self.agents.send_message_with(thread_id, text, options)
     }
 
     fn interrupt(&self, thread_id: i64) -> Result<(), RpcError> {
@@ -343,7 +404,10 @@ impl<A: Agents> Backend for StoreBackend<A> {
             let accounts = self.accounts();
             Ok(ShellSnapshot {
                 seq: 0,
-                projects: projects.into_iter().map(wire_project).collect(),
+                projects: projects
+                    .into_iter()
+                    .map(|p| wire_project(p, &accounts))
+                    .collect(),
                 threads: threads
                     .into_iter()
                     .map(|t| {
@@ -355,64 +419,6 @@ impl<A: Agents> Backend for StoreBackend<A> {
             })
         })
     }
-}
-
-/// Read on each listing, so a label edited in Settings shows on the next one. A file that doesn't load gives
-/// no labels, never stale ones.
-fn accounts(path: Option<&Path>) -> AccountsConfig {
-    let Some(path) = path else {
-        return AccountsConfig::default();
-    };
-    AccountsConfig::load(path).unwrap_or_else(|e| {
-        eprintln!("skyelab-daemon: no account labels: {e:#}");
-        AccountsConfig::default()
-    })
-}
-
-/// Changed rows as they read now: listed, or removed. A project listed again brings its threads back.
-/// `None` when one can't be read: its change would be lost, so the caller restarts every stream.
-fn read_rows(
-    store: &Store,
-    rows: &[RowChange],
-    accounts: &AccountsConfig,
-    secret: Option<&str>,
-) -> Option<Vec<ShellDelta>> {
-    // A preview that can't be read fails the batch too: an update without it would blank the row's last reply.
-    let thread = |t: skyelab_store::Thread| {
-        let preview = store.last_reply(t.id, PREVIEW_CHARS)?;
-        let from = store.delegated_from(t.id)?;
-        anyhow::Ok(ShellDelta::ThreadUpdated(Box::new(wire_thread(
-            t, preview, accounts, from, secret,
-        ))))
-    };
-    let mut out = Vec::new();
-    for row in rows {
-        let read = match *row {
-            RowChange::Project(id) => store.shell_project(id).and_then(|p| {
-                let Some(p) = p else {
-                    return Ok(vec![ShellDelta::ProjectRemoved { id }]);
-                };
-                let threads = store.list_threads(id)?;
-                let mut deltas = vec![ShellDelta::ProjectUpdated(wire_project(p))];
-                for t in threads {
-                    deltas.push(thread(t)?);
-                }
-                Ok(deltas)
-            }),
-            RowChange::Thread(id) => store.shell_thread(id).and_then(|t| match t {
-                Some(t) => Ok(vec![thread(t)?]),
-                None => Ok(vec![ShellDelta::ThreadRemoved { id }]),
-            }),
-        };
-        match read {
-            Ok(deltas) => out.extend(deltas),
-            Err(e) => {
-                eprintln!("skyelab-daemon: shell read failed, restarting the streams: {e:#}");
-                return None;
-            }
-        }
-    }
-    Some(out)
 }
 
 /// Store event → wire event, for [`crate::Daemon::push_event`]. One too big for [`MAX_REPLY_BYTES`] keeps its

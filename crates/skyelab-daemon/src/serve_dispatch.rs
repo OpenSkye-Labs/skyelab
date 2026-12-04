@@ -18,12 +18,24 @@ pub(super) fn dispatch(
         Call::ThreadEventsSince { thread_id, seq } => backend
             .thread_events_since(thread_id, seq)
             .map(Reply::Events),
-        Call::StartThread { project_id, prompt } => backend
-            .start_thread(project_id, &prompt)
-            .map(|thread_id| Reply::ThreadStarted { thread_id }),
-        Call::SendMessage { thread_id, text } => {
-            backend.send_message(thread_id, &text).map(|()| Reply::Ok)
+        Call::StartThread {
+            project_id,
+            prompt,
+            options,
+        } => match options {
+            Some(o) => backend.start_thread_with(project_id, &prompt, o),
+            None => backend.start_thread(project_id, &prompt),
         }
+        .map(|thread_id| Reply::ThreadStarted { thread_id }),
+        Call::SendMessage {
+            thread_id,
+            text,
+            options,
+        } => match options {
+            Some(o) => backend.send_message_with(thread_id, &text, o),
+            None => backend.send_message(thread_id, &text),
+        }
+        .map(|()| Reply::Ok),
         Call::Interrupt { thread_id } => backend.interrupt(thread_id).map(|()| Reply::Ok),
         // `on_text` serves these itself: they act on the connection, not the backend.
         Call::ForwardPort { .. }

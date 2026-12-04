@@ -21,7 +21,7 @@ fn remote_send_while_reconnecting_keeps_the_prompt(cx: &mut TestAppContext) {
     });
 
     wait_until(cx, "account", |cx| {
-        view.read_with(cx, |v, cx| v.account(cx)).as_deref() == Some("work")
+        view.read_with(cx, |v, _| v.remote_account()).as_deref() == Some("work")
     });
 
     // Picking the machine you're on keeps the connection and its tabs.
@@ -33,7 +33,7 @@ fn remote_send_while_reconnecting_keeps_the_prompt(cx: &mut TestAppContext) {
         state(&ws, cx).starts_with("Reconnecting")
     });
     view.update_in(cx, |v, window, cx| {
-        v.submit("a long prompt I typed", window, cx)
+        v.send_text("a long prompt I typed", window, cx)
     });
     // A send that went out fails on the client's network thread and puts the text back later.
     wait_until(cx, "the failed send to give the text back", |cx| {

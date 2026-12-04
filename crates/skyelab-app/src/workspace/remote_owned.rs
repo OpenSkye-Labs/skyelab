@@ -22,6 +22,7 @@ const RECHECK: Duration = Duration::from_millis(500);
 
 struct Pending {
     text: String,
+    options: skyelab_protocol::TurnOptions,
     call: SendCall,
     /// The sharing session it arrived in: sharing off (or off and on again) revoked it.
     session: Option<u64>,
@@ -56,11 +57,13 @@ impl Workspace {
         &mut self,
         id: i64,
         text: String,
+        options: skyelab_protocol::TurnOptions,
         call: SendCall,
         cx: &mut Context<Self>,
     ) {
         let pending = Pending {
             text,
+            options,
             call,
             session: self.sharing_session(cx),
             since: cx.background_executor().now(),
@@ -252,7 +255,7 @@ fn step(
     if !ws.open_threads.contains(&view) {
         ws.track_thread(&view, window, cx);
     }
-    ws.remote_send_now(&view, &p.text, p.call.0, window, cx);
+    ws.remote_send_now(&view, &p.text, &p.options, p.call.0, window, cx);
     Step::Again
 }
 

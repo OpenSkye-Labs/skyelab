@@ -14,6 +14,7 @@ fn a_call_queued_before_a_revoke_never_runs(cx: &mut TestAppContext) {
         Call::StartThread {
             project_id,
             prompt: "hello from the phone".into(),
+            options: None,
         },
     );
     // Not pumping the app, so the call waits in the Workspace's queue.

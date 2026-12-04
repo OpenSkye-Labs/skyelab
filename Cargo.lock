@@ -8234,6 +8234,7 @@ dependencies = [
 name = "skyelab-protocol"
 version = "0.1.8"
 dependencies = [
+ "base64 0.23.1",
  "ring",
  "serde",
  "serde_json",

@@ -204,6 +204,7 @@ fn server_1_5() -> (u16, flume::Receiver<String>) {
                         name: "old-box".into(),
                         path: "/src/old".into(),
                         created_at: 0,
+                        provider: None,
                     }]),
                 },
                 Call::ListThreads { .. } => ServerMessage::Response {

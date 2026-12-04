@@ -277,14 +277,28 @@ impl Workspace {
     ) {
         let (gone, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.env.tabs)
             .into_iter()
-            .partition(|(t, _)| t.read(cx).env() == env);
+            .partition(|(t, _)| t.read(cx).remote_env() == Some(env));
         self.env.tabs = keep;
         for (tab, _) in gone {
-            tab.update(cx, |t, cx| t.closed(cx));
+            tab.update(cx, |t, _| t.remote_closed());
         }
         if !self.alive(&self.page, cx) {
             self.page = Page::Welcome;
             self.apply_page(window, cx);
+        }
+    }
+
+    /// Retry made `new` for the machine `old` was: its open thread pages follow, keeping their rows.
+    pub(super) fn rebind_tabs(
+        &mut self,
+        old: &Entity<RemoteEnv>,
+        new: &Entity<RemoteEnv>,
+        cx: &mut Context<Self>,
+    ) {
+        for (tab, _) in &self.env.tabs {
+            if tab.read(cx).remote_env() == Some(old) {
+                tab.update(cx, |t, cx| t.rebind_remote(new.clone(), cx));
+            }
         }
     }
 
@@ -294,8 +308,8 @@ impl Workspace {
             Page::RemoteThread(v) => v
                 .upgrade()
                 .map(|v| v.read(cx))
-                .filter(|v| v.env() == env)
-                .and_then(|v| v.thread_id()),
+                .filter(|v| v.remote_env() == Some(env))
+                .and_then(|v| v.remote_thread_id()),
             _ => None,
         }
     }

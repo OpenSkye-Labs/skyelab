@@ -168,6 +168,10 @@ impl BranchPicker {
     }
 
     fn reload(&mut self, cx: &mut Context<Self>) {
+        // A remote thread: no folder here.
+        if self.dir.as_os_str().is_empty() {
+            return;
+        }
         let dir = self.dir.clone();
         let task = cx.background_spawn(async move { skyelab_git::branches(&dir) });
         self._load = Some(cx.spawn(async move |this, cx| {

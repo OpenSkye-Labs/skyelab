@@ -72,6 +72,11 @@ impl ThreadView {
         }
         let view = cx.entity().downgrade();
         let current = self.mode;
+        // Another machine's thread offers that machine's modes (never Full access, which is turned on there).
+        let modes: Vec<skyelab_agent::Mode> = match &self.remote {
+            Some(r) => r.modes.clone(),
+            None => skyelab_agent::Mode::ALL.to_vec(),
+        };
         Button::new("permission-mode")
             .ghost()
             .small()
@@ -90,7 +95,7 @@ impl ThreadView {
                 menu = menu
                     .checks_right()
                     .label("Permissions");
-                for mode in skyelab_agent::Mode::ALL {
+                for &mode in &modes {
                     let (label, tip) = mode_label(mode);
                     let view = view.clone();
                     let item = PopupMenuItem::element(label, move |_, cx: &mut gpui::App| {

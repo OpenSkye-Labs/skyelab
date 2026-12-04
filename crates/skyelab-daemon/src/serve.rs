@@ -22,7 +22,13 @@ mod dispatch;
 use dispatch::{dispatch, without_paths};
 #[path = "serve_hello.rs"]
 mod hello;
+#[path = "serve_log.rs"]
+mod log;
+#[path = "serve_widen.rs"]
+mod widen;
 use hello::{hello_checked, next_change, next_event, next_resources};
+use log::{log_message, log_reply};
+use widen::widen;
 
 /// A reply, and for `subscribe_shell` its arrival number and the changes to forward once it is written.
 type Out = (ServerMessage, Option<(u64, flume::Receiver<ShellChange>)>);
@@ -65,6 +71,7 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // number: subscribes are answered as they finish, and an older one's late reply must not replace a newer stream.
     let mut shell: Option<(u64, flume::Receiver<ShellChange>)> = None;
     let mut idle_at = Instant::now() + config.idle_timeout;
+    let mut approved = false;
 
     loop {
         let step = tokio::select! {
@@ -140,6 +147,15 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
             },
             Some(_) = running.join_next(), if !running.is_empty() => Step::Nothing,
         };
+        // Its hello was just approved (the reply not sent yet, so the client has sent nothing more): only now may it
+        // send messages as big as the cap (1.10 attachments).
+        if !approved && events.is_some() {
+            approved = true;
+            match widen(sink, stream, config.max_message_bytes).await {
+                Some(halves) => (sink, stream) = halves,
+                None => break,
+            }
+        }
         let (msg, close) = match step {
             Step::Tunnel { id, port, ended } => {
                 let tcp = tokio::select! {
@@ -293,28 +309,6 @@ fn on_text(
 
 fn may_operate(shared: &Shared, who: &Who) -> bool {
     crate::scopes::may_operate(&shared.access, &shared.peers, who)
-}
-
-/// Logs a request answered here and now (the backend and forward tasks log their own).
-fn log_reply(timed: Option<skyelab_core::debug::RpcCall>, step: &Step) {
-    match step {
-        Step::Send(msg) | Step::SendAndClose(msg) => log_message(timed, msg),
-        _ => {
-            if let Some(timed) = timed {
-                timed.done(None);
-            }
-        }
-    }
-}
-
-/// Logs the reply to a timed request: its error, or success.
-fn log_message(timed: Option<skyelab_core::debug::RpcCall>, msg: &ServerMessage) {
-    if let Some(timed) = timed {
-        match msg {
-            ServerMessage::Error { error, .. } => timed.done(Some(&error.message)),
-            _ => timed.done(None),
-        }
-    }
 }
 
 /// A request past hello, and its timing for the debug log (`None` while debug mode is off).

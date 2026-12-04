@@ -46,6 +46,8 @@ mod resume;
 pub(in crate::workspace) use resume::{can_continue, history_refusal};
 #[path = "thread_push.rs"]
 mod push;
+#[path = "thread_remote.rs"]
+pub(super) mod remote_link;
 #[path = "thread_saves.rs"]
 mod saves;
 #[path = "thread_session.rs"]
@@ -54,7 +56,7 @@ mod session;
 mod teardown;
 #[path = "thread_window.rs"]
 mod window_owner;
-pub(in crate::workspace) use window_owner::{Motion, PLACEHOLDER, Timeline, new_list, sends};
+pub(in crate::workspace) use window_owner::{Motion, PLACEHOLDER, Timeline};
 
 #[path = "thread_context.rs"]
 pub(super) mod context_meter;
@@ -178,6 +180,8 @@ pub struct ThreadView {
     _task: Option<Task<()>>,
     pub(super) _subs: Vec<Subscription>,
     pub(super) _watch: Option<Task<()>>,
+    /// Set when the thread is on another machine (`thread_remote.rs`): `thread` and `session` then stay `None`.
+    pub(super) remote: Option<remote_link::RemoteLink>,
 }
 
 impl EventEmitter<ThreadViewEvent> for ThreadView {}
@@ -195,6 +199,7 @@ impl ThreadView {
             project.path.clone(),
             config,
             backend,
+            true,
             window,
             cx,
         );
@@ -217,6 +222,7 @@ impl ThreadView {
             thread.cwd.clone(),
             config,
             backend,
+            true,
             window,
             cx,
         );
@@ -300,11 +306,13 @@ impl ThreadView {
         this
     }
 
+    /// `local`: the folder is on this machine (a remote view has none to watch or read git in).
     fn build(
         project_id: i64,
         cwd: PathBuf,
         config: AccountsConfig,
         backend: Backend,
+        local: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -314,7 +322,9 @@ impl ThreadView {
             cx.on_app_quit(|this, _| this.quitting()),
         ];
         let lists = window_owner::Lists::new(window.window_handle(), cx);
-        let watch = super::folder_watch::watch(&cwd, cx, Self::folder_changed);
+        let watch = local
+            .then(|| super::folder_watch::watch(&cwd, cx, Self::folder_changed))
+            .flatten();
         let owner = cx.weak_entity();
         let branch_picker = cx.new(|cx| {
             super::branch_picker::BranchPicker::new(owner.clone(), cwd.clone(), window, cx)
@@ -397,6 +407,7 @@ impl ThreadView {
             _task: None,
             _watch: watch,
             _subs: subs,
+            remote: None,
         }
     }
 

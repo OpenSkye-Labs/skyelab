@@ -57,11 +57,14 @@ impl Workspace {
             let _ = reply.send(Err(super::refused(why)));
             return;
         }
+        // As the daemon lists it (1.10): the provider of the account the folder now runs on.
+        let provider = (self.config.resolve(&dir)).map(|a| a.provider.label().to_lowercase());
         self.add_project_quietly(
             dir,
             move |added| {
                 let answer = added
                     .map(|p| skyelab_protocol::Project {
+                        provider,
                         id: p.id,
                         name: p.name,
                         path: p.path.to_string_lossy().into_owned(),

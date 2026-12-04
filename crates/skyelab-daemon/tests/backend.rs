@@ -111,6 +111,7 @@ fn start_thread_not_wired() {
         Call::StartThread {
             project_id,
             prompt: "go".into(),
+            options: None,
         },
     );
     assert_eq!(error_code(recv(&mut ws)), ErrorCode::NotWired);
@@ -120,9 +121,46 @@ fn start_thread_not_wired() {
         Call::SendMessage {
             thread_id,
             text: "more".into(),
+            options: None,
         },
     );
     assert_eq!(error_code(recv(&mut ws)), ErrorCode::NotWired);
     send(&mut ws, 4, Call::Interrupt { thread_id });
     assert_eq!(error_code(recv(&mut ws)), ErrorCode::NotWired);
+}
+
+/// A backend that can't honour a start's model, mode or attachments refuses it, never runs it without them.
+#[test]
+fn options_are_refused_not_dropped() {
+    let (store, project_id, thread_id) = seeded();
+    let daemon = start(
+        FakeTailnet::new(Peer::Own),
+        store_backend(store),
+        test_config(),
+    );
+    let mut ws = connect_hello(daemon.local_addrs()[0]);
+    let options = Some(skyelab_protocol::TurnOptions {
+        model: Some("opus".into()),
+        ..Default::default()
+    });
+    send(
+        &mut ws,
+        2,
+        Call::StartThread {
+            project_id,
+            prompt: "go".into(),
+            options: options.clone(),
+        },
+    );
+    assert_eq!(error_code(recv(&mut ws)), ErrorCode::BadRequest);
+    send(
+        &mut ws,
+        3,
+        Call::SendMessage {
+            thread_id,
+            text: "more".into(),
+            options,
+        },
+    );
+    assert_eq!(error_code(recv(&mut ws)), ErrorCode::BadRequest);
 }

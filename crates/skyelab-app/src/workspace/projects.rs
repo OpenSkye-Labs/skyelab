@@ -288,6 +288,8 @@ impl Workspace {
                         this.mark_unread(view, cx);
                     }
                 }
+                // Only a remote view sends it, and remote views live in their machine's tab list.
+                ThreadViewEvent::RemoteStarted => {}
                 ThreadViewEvent::TurnDone => {
                     this.refresh_changes(view, cx);
                     this.refresh_details(cx);

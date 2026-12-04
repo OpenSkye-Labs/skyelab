@@ -87,6 +87,7 @@ fn round_trip_start_thread() {
         Call::StartThread {
             project_id: 4,
             prompt: "fix it".into(),
+            options: None,
         },
         json!({"id": 7, "method": "start_thread", "params": {"project_id": 4, "prompt": "fix it"}}),
     );
@@ -98,6 +99,7 @@ fn round_trip_send_message() {
         Call::SendMessage {
             thread_id: 3,
             text: "more".into(),
+            options: None,
         },
         json!({"id": 7, "method": "send_message", "params": {"thread_id": 3, "text": "more"}}),
     );
@@ -137,6 +139,7 @@ fn round_trip_every_reply() {
             name: "app".into(),
             path: "/src/app".into(),
             created_at: 0,
+            provider: None,
         }]),
         Reply::Threads(vec![Thread {
             id: 3,

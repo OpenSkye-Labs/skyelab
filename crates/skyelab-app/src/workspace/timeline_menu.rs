@@ -4,7 +4,6 @@
 //! the old kit's `context_menu` inside a list row: a `deferred(anchored(..))` inside a GPUI `list` row opens
 //! invisible and never paints.
 
-use super::remote_thread::RemoteThreadView;
 use super::thread::ThreadView;
 use super::thread_items::ItemsView;
 use super::turn_files::minimap::markdown_plain;
@@ -14,7 +13,6 @@ use gpui::{
     InteractiveElement as _, IntoElement, MouseButton, Pixels, Point, Subscription, Window,
     anchored, deferred, div, prelude::*, px,
 };
-use skyelab_core::terminal_context;
 
 type QuoteFn = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -392,74 +390,6 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         self.timeline.menu.render(
-            |this: &mut Self, window, cx| {
-                this.close_message_menu(window, cx);
-            },
-            cx,
-        )
-    }
-}
-
-impl RemoteThreadView {
-    pub(in crate::workspace) fn open_message_menu(
-        &mut self,
-        is_markdown: bool,
-        text: String,
-        at: Point<Pixels>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let weak = cx.weak_entity();
-        let quote_text = shown(is_markdown, &text);
-        let on_quote: Option<QuoteFn> = (!quote_text.trim().is_empty()).then(|| {
-            Box::new(move |window: &mut Window, cx: &mut App| {
-                let _ = weak.update(cx, |this, cx| {
-                    this.quote_into_prompt(&quote_text, window, cx);
-                });
-            }) as QuoteFn
-        });
-        let req = MenuRequest {
-            is_markdown,
-            text,
-            at,
-            fallback_focus: self.focus_handle(cx),
-            on_quote,
-        };
-        self.menu
-            .open(req, |this: &mut Self, cx| this.menu.clear(cx), window, cx);
-    }
-
-    /// Appends `text` as a markdown quote into the remote composer and focuses it.
-    fn quote_into_prompt(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let clipped = terminal_context::clip(text);
-        if clipped.trim().is_empty() {
-            return;
-        }
-        let quoted = terminal_context::quoted(&clipped);
-        let existing = self.prompt.read(cx).value().to_string();
-        let next = if existing.trim().is_empty() {
-            format!("{quoted}\n\n")
-        } else {
-            format!("{}\n\n{quoted}\n\n", existing.trim_end())
-        };
-        self.prompt
-            .update(cx, |p, cx| p.set_value(next, window, cx));
-        self.focus_prompt(window, cx);
-    }
-
-    pub(in crate::workspace) fn close_message_menu(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        self.menu.close(window, cx)
-    }
-
-    pub(in crate::workspace) fn render_message_menu(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        self.menu.render(
             |this: &mut Self, window, cx| {
                 this.close_message_menu(window, cx);
             },

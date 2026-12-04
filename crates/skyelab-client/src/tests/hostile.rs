@@ -88,6 +88,7 @@ fn serve(stream: TcpStream, n: usize, how: Misbehave, log: &Log) {
                             name: "x".repeat(64 * 1024),
                             path: "/p".into(),
                             created_at: 0,
+                            provider: None,
                         }]),
                     };
                     let _ = ws.send(Message::text(big.to_json()));

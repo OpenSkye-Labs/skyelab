@@ -6,6 +6,8 @@ use std::path::PathBuf;
 pub enum ThreadViewEvent {
     /// The thread got its store row (the first prompt was sent).
     Started(Box<Thread>),
+    /// A thread on another machine started there (its first message was taken): its machine's list is stale.
+    RemoteStarted,
     /// The agent's Result event arrived: its changes may be on disk now.
     TurnDone,
     /// The thread got a generated title (already stored).

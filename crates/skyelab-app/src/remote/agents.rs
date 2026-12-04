@@ -1,22 +1,28 @@
 //! The daemon's agent calls, forwarded to the UI thread so they run through the thread view's own launch path.
 
 use skyelab_daemon::{Agents, CallGate};
-use skyelab_protocol::{ErrorCode, PermissionAnswer, RpcError};
+use skyelab_protocol::{ErrorCode, PermissionAnswer, RpcError, TurnOptions};
 use std::time::Duration;
 
 pub type Reply<T> = flume::Sender<Result<T, RpcError>>;
+
+/// Most messages waiting in a thread's queue (a Cursor turn queues every follow-up) that another machine may add to.
+pub(crate) const MAX_OUTSIDE_QUEUED: usize = 16;
 
 /// `gate` is the daemon call's: cancelled once its device is revoked or disconnected.
 pub enum RemoteCall {
     Start {
         project_id: i64,
         prompt: String,
+        /// The client's model, effort, mode and attachments (1.10), checked by the workspace.
+        options: TurnOptions,
         reply: Reply<i64>,
         gate: CallGate,
     },
     Send {
         thread_id: i64,
         text: String,
+        options: TurnOptions,
         reply: Reply<()>,
         gate: CallGate,
     },
@@ -150,20 +156,40 @@ pub(crate) fn internal(message: &str) -> RpcError {
 
 impl Agents for UiAgents {
     fn start_thread(&self, project_id: i64, prompt: &str) -> Result<i64, RpcError> {
+        self.start_thread_with(project_id, prompt, TurnOptions::default())
+    }
+
+    fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError> {
+        self.send_message_with(thread_id, text, TurnOptions::default())
+    }
+
+    fn start_thread_with(
+        &self,
+        project_id: i64,
+        prompt: &str,
+        options: TurnOptions,
+    ) -> Result<i64, RpcError> {
         let prompt = prompt.to_owned();
         self.ask(|reply, gate| RemoteCall::Start {
             project_id,
             prompt,
+            options,
             reply,
             gate,
         })
     }
 
-    fn send_message(&self, thread_id: i64, text: &str) -> Result<(), RpcError> {
+    fn send_message_with(
+        &self,
+        thread_id: i64,
+        text: &str,
+        options: TurnOptions,
+    ) -> Result<(), RpcError> {
         let text = text.to_owned();
         self.ask(|reply, gate| RemoteCall::Send {
             thread_id,
             text,
+            options,
             reply,
             gate,
         })

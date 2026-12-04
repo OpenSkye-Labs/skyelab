@@ -3,7 +3,7 @@
 //! other machine's store dropped reads "not kept".
 
 use super::env_harness::*;
-use super::remote_thread::RemoteThreadView;
+use super::thread::ThreadView;
 use super::thread_find::FindHost as _;
 use super::thread_model::{Item, Record};
 use super::*;
@@ -21,7 +21,7 @@ fn open_thread(
     ws: &Entity<Workspace>,
     remote: &RemoteSide,
     cx: &mut VisualTestContext,
-) -> Entity<RemoteThreadView> {
+) -> Entity<ThreadView> {
     connect(ws, remote, cx);
     wait_until(cx, "remote threads", |cx| {
         sidebar(ws, cx)[1].1 == vec!["fix the login bug".to_owned()]

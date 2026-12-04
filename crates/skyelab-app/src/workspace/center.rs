@@ -3,7 +3,6 @@
 //! switches the page; it never adds a tab. Thread views stay alive while another page shows, so a running agent
 //! keeps running.
 
-use super::remote_thread::RemoteThreadView;
 use super::thread::ThreadView;
 use super::{GoBack, GoForward, OpenBots, OpenHome, OpenSettingsSection, OpenThread, Workspace};
 use crate::ui::dock::DockPlacement;
@@ -17,7 +16,8 @@ use gpui::{
 pub(crate) enum Page {
     Welcome,
     Thread(WeakEntity<ThreadView>),
-    RemoteThread(WeakEntity<RemoteThreadView>),
+    /// Another machine's thread: a `ThreadView` in remote mode, kept in its machine's tab list (`env_mode.rs`).
+    RemoteThread(WeakEntity<ThreadView>),
     /// A multi-model send's threads side by side, by comparison group.
     Compare(i64),
     /// The Pull requests or Issues page.
@@ -230,14 +230,19 @@ impl Workspace {
                         v.focus_prompt(window, cx)
                     }
                 });
+                self.offer_draft_machines(&view, cx);
                 self.follow_shown_thread(&view, cx);
                 view.into()
             }
             Page::RemoteThread(view) => {
                 let view = view.upgrade().expect("alive() checked it");
-                if !covered {
-                    view.update(cx, |v, cx| v.focus_prompt(window, cx));
-                }
+                view.update(cx, |v, cx| {
+                    v.attach(window, cx);
+                    if !covered {
+                        v.focus_prompt(window, cx)
+                    }
+                });
+                self.offer_draft_machines(&view, cx);
                 view.into()
             }
             Page::Compare(group) => self.compare_page(group, window, cx).into(),

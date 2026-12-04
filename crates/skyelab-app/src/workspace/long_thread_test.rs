@@ -1,7 +1,7 @@
 //! Acceptance: a 10,000-event thread opens and appends without re-laying out every row, in remote and local tabs,
 //! and both draw rows through the one shared renderer (`thread_items::render_item`).
 
-use super::remote_thread::RemoteThreadView;
+use super::thread::ThreadView;
 use super::thread_items::rows_built;
 use super::thread_model::Record;
 use super::*;
@@ -43,37 +43,37 @@ fn remote_thread_with_10k_events_opens_and_appends_without_full_relayout(cx: &mu
         )
         .expect("client thread");
         let env = cx.new(|cx| RemoteEnv::new(NODE_NAME.into(), client, None, cx));
-        RemoteThreadView::new(env, 1, Some((1, "long".into())), window, cx)
+        ThreadView::remote(env, 1, Some((1, "long".into())), super::threads_test::test_backend(), window, cx)
     });
 
     let t = Instant::now();
     view.update(cx, |v, cx| {
         for seq in 1..=N {
-            v.on_event(&event(seq), cx);
+            v.remote_event(&event(seq), cx);
         }
     });
     let open = frame(&view, cx);
     let open_time = t.elapsed();
-    let (items, count) = view.read_with(cx, |v, _| (v.items.len(), v.list.item_count()));
+    let (items, count) = view.read_with(cx, |v, _| (v.items.len(), v.own_list().item_count()));
     assert_eq!((items, count), (N as usize, N as usize));
     assert!(open > 0 && open < 100, "first frame built {open} rows");
 
     view.read_with(cx, |v, _| {
-        v.list.scroll_to(ListOffset {
+        v.own_list().scroll_to(ListOffset {
             item_ix: 5_000,
             offset_in_item: px(0.),
         })
     });
     frame(&view, cx);
     let t = Instant::now();
-    view.update(cx, |v, cx| v.on_event(&event(N + 1), cx));
+    view.update(cx, |v, cx| v.remote_event(&event(N + 1), cx));
     let append = frame(&view, cx);
     let append_time = t.elapsed();
     view.read_with(cx, |v, _| {
-        assert_eq!(v.list.item_count(), N as usize + 1);
+        assert_eq!(v.own_list().item_count(), N as usize + 1);
         // A `reset` would drop the scroll anchor and every measured height.
-        assert_eq!(v.list.logical_scroll_top().item_ix, 5_000);
-        assert!(v.list.bounds_for_item(5_000).is_some());
+        assert_eq!(v.own_list().logical_scroll_top().item_ix, 5_000);
+        assert!(v.own_list().bounds_for_item(5_000).is_some());
     });
     assert!(append < 100, "append frame built {append} rows");
     eprintln!(

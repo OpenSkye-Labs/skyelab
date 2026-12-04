@@ -423,3 +423,5 @@ mod sharing_waiting_names;
 mod shelve;
 mod status_bar_fit;
 mod tls_tests;
+#[cfg(unix)] // every test runs the fake agent, a shell script
+mod turn_options;
