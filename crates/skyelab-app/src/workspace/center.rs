@@ -243,6 +243,7 @@ impl Workspace {
                     }
                 });
                 self.offer_draft_machines(&view, cx);
+                self.follow_shown_remote(&view, cx);
                 view.into()
             }
             Page::Compare(group) => self.compare_page(group, window, cx).into(),

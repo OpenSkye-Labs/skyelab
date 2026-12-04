@@ -65,6 +65,13 @@ impl ChangesView {
             .is_some_and(|r| &r.env == env && r.thread_id == thread_id)
     }
 
+    /// Follows thread `thread_id` of the same machine (its folder's tab, as a local tab follows its folder's thread).
+    pub(in crate::workspace) fn retarget_remote(&mut self, thread_id: i64) {
+        if let Some(r) = self.remote.as_mut() {
+            (r.thread_id, r.loading) = (thread_id, false);
+        }
+    }
+
     /// Retry made `new` for the machine `old` was: this tab reads and acts through the new connection.
     pub(in crate::workspace) fn rebind_remote(
         &mut self,

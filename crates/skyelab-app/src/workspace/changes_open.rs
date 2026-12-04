@@ -62,6 +62,41 @@ impl Workspace {
         }
     }
 
+    /// The center shows another machine's thread: a Changes tab on another thread of that machine in the same folder
+    /// there follows it, as a local tab follows the shown thread of its folder.
+    pub(super) fn follow_shown_remote(
+        &mut self,
+        view: &Entity<ThreadView>,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(env), Some(id)) = (
+            view.read(cx).remote_env().cloned(),
+            view.read(cx).remote_thread_id(),
+        ) else {
+            return;
+        };
+        let folder = |id: i64| {
+            let e = env.read(cx);
+            let t = e.threads.iter().find(|t| t.id == id)?;
+            Some(t.row.worktree_path.clone().unwrap_or(t.row.cwd.clone()))
+        };
+        let shown = folder(id);
+        let tabs: Vec<_> = (self.changes_views.iter().filter_map(|c| c.upgrade()))
+            .filter(|changes| {
+                let other = changes
+                    .read(cx)
+                    .remote
+                    .as_ref()
+                    .filter(|r| r.env == env && r.thread_id != id);
+                other.is_some_and(|r| shown.is_some() && folder(r.thread_id) == shown)
+            })
+            .collect();
+        for changes in tabs {
+            changes.update(cx, |c, _| c.retarget_remote(id));
+            follow(&changes, view, cx);
+        }
+    }
+
     /// A file the thread's timeline names: its folder's Changes tab, scrolled to the file once the diff lists it.
     pub(super) fn open_path(
         &mut self,

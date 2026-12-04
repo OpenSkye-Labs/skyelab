@@ -18,6 +18,8 @@ const ROW: &str = "fix the login bug";
 mod changes;
 #[path = "remote_polish_test.rs"]
 mod polish;
+#[path = "remote_follow_test.rs"]
+mod follow;
 
 fn resources() -> MachineResources {
     let model = |id: &str, label: &str| ModelOption {
