@@ -54,9 +54,11 @@ impl Client {
             return Some(None);
         }
         // A new worktree there (1.12) is a choice a 1.10 machine would drop as well.
-        let needs = match options.worktree {
-            true => skyelab_protocol::GIT_SINCE_MINOR,
-            false => skyelab_protocol::TURN_OPTIONS_SINCE_MINOR,
+        // So is its base (1.14): an older machine would start the worktree from its current branch instead.
+        let needs = match (options.worktree_base.is_some(), options.worktree) {
+            (true, _) => skyelab_protocol::GIT_MORE_SINCE_MINOR,
+            (false, true) => skyelab_protocol::GIT_SINCE_MINOR,
+            (false, false) => skyelab_protocol::TURN_OPTIONS_SINCE_MINOR,
         };
         let old = self.hello().is_none_or(|h| h.protocol.minor < needs);
         (!old).then_some(Some(options))

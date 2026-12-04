@@ -30,6 +30,10 @@ pub struct TurnOptions {
     /// A new thread runs in its own new worktree there (1.12); ignored on a follow-up.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub worktree: bool,
+    /// The local branch there that new worktree starts from (1.14), as "From <branch>" picks it; `None`: its current
+    /// branch. That machine takes only one of its own local branches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree_base: Option<String>,
 }
 
 /// One attached file: its name and its bytes as standard base64.
@@ -56,6 +60,7 @@ impl TurnOptions {
             && self.mode.is_none()
             && self.attachments.is_empty()
             && !self.worktree
+            && self.worktree_base.is_none()
     }
 
     /// The attachments as (file name, bytes), refused whole when there are too many, they add up to more than

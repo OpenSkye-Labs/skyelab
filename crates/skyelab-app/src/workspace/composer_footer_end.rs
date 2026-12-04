@@ -27,7 +27,8 @@ impl ThreadView {
         let side = self.is_side_chat();
         let picks = self.footer_picks();
         // Another machine's sent thread (1.14): its branch chip switches there, as T3's branch toolbar does.
-        let remote_picks = self.remote_picker_target(cx).is_some();
+        let target = self.remote_picker_target(cx);
+        let remote_picks = target.is_some();
         let theme = cx.theme();
         let footer = &self.composer.footer;
         let view = cx.entity_id();
@@ -106,7 +107,13 @@ impl ThreadView {
                             .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
                             .on_open_change(move |is_open, window, cx| {
                                 open.update(cx, |p, cx| match is_open {
-                                    true => p.open_anchored(window, cx),
+                                    true => {
+                                        // Another machine's: where it reads now (a draft's checkout pick moves it).
+                                        if target.is_some() {
+                                            p.remote = target.clone();
+                                        }
+                                        p.open_anchored(window, cx)
+                                    }
                                     false => p.popover_closed(cx),
                                 })
                             })

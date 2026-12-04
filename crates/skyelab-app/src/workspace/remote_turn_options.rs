@@ -72,6 +72,17 @@ pub(super) fn check(
         Some(m) if offered.permission_modes.iter().any(|p| p == m) => Some(Mode::parse(m)),
         Some(m) => return Err(format!("permission mode {m:?} isn't offered here")),
     };
+    // A branch name, nothing an option or a path could hide in; worktree creation resolves it as a commit there.
+    if let Some(base) = &o.worktree_base {
+        let shape = !base.is_empty()
+            && base.len() <= skyelab_protocol::MAX_BRANCH_NAME
+            && !base.starts_with('-')
+            && !base.contains("..")
+            && !base.chars().any(|c| c.is_control() || c.is_whitespace());
+        if !shape || !o.worktree {
+            return Err("that base branch isn't one a new worktree can start from".into());
+        }
+    }
     let attachments = o
         .decoded()?
         .into_iter()
@@ -140,12 +151,17 @@ impl super::ThreadView {
         self.composer.external_attachments = checked.attachments;
         // A new thread's own worktree (1.12), as the checkout menu here picks it; a follow-up keeps its folder.
         let worktree = self.wt.use_worktree;
+        let base = self.branch_picker.read(cx).base.clone();
         if o.worktree && self.thread.is_none() {
             self.wt.use_worktree = true;
+            // "From <branch>" there: the launch starts the new worktree from it.
+            let picked = o.worktree_base.clone();
+            self.branch_picker.update(cx, |p, _| p.base = picked);
         }
         let sent = self.submit_remote(text, window, cx);
         if sent.is_err() {
             self.wt.use_worktree = worktree;
+            self.branch_picker.update(cx, |p, _| p.base = base);
         }
         // Files of a refused message never ride along with a later one, nor stay in this machine's composer (a
         // refused resume puts back what it took).
@@ -177,6 +193,7 @@ mod tests {
 
     fn opts(model: Option<&str>, effort: Option<&str>, mode: Option<&str>) -> TurnOptions {
         TurnOptions {
+            worktree_base: None,
             model: model.map(Into::into),
             effort: effort.map(Into::into),
             mode: mode.map(Into::into),
@@ -332,6 +349,28 @@ mod tests {
                 &none
             )
             .is_err()
+        );
+    }
+
+    /// A new worktree's base is a plain branch name, and only with a new worktree.
+    #[test]
+    fn a_worktree_base_is_a_branch_name_with_a_new_worktree() {
+        let with = |base: &str, worktree: bool| TurnOptions {
+            worktree,
+            worktree_base: Some(base.into()),
+            ..Default::default()
+        };
+        let none = Default::default();
+        assert!(check(&with("feature/x", true), Provider::Claude, &[], &none).is_ok());
+        for bad in ["-D", "a..b", "a b", "", "x\n"] {
+            assert!(
+                check(&with(bad, true), Provider::Claude, &[], &none).is_err(),
+                "{bad:?}"
+            );
+        }
+        assert!(
+            check(&with("main", false), Provider::Claude, &[], &none).is_err(),
+            "no worktree, no base"
         );
     }
 }

@@ -131,3 +131,51 @@ fn a_remote_thread_with_a_pr_offers_its_pull_request(cx: &mut TestAppContext) {
         Some("https://github.com/o/r/pull/7")
     );
 }
+
+/// A new thread there in a new worktree picks its base from that machine's branches ("From <branch>"), and the send
+/// carries it.
+#[gpui::test]
+fn a_remote_worktree_draft_picks_its_base_there(cx: &mut TestAppContext) {
+    let (remote, folder, ws, _local, view, cx) = opened(cx);
+    let cwd = std::fs::canonicalize(folder.path()).expect("canon");
+    for args in [&["commit", "-q", "--allow-empty", "-m", "init"][..], &["branch", "dev"]] {
+        let ok = std::process::Command::new("git")
+            .env_clear()
+            .envs(skyelab_core::env::inherited_agent_env(false))
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
+            .args(args)
+            .current_dir(&cwd)
+            .status()
+            .expect("git")
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("machine");
+    let host = env.read_with(cx, |e, _| e.host.clone());
+    let id = remote.project_id;
+    ws.update_in(cx, |ws, window, cx| {
+        ws.new_thread_on(&crate::workspace::env_mode::NewThreadOn { host, id }, window, cx)
+    });
+    let draft = ws.read_with(cx, |ws, _| ws.remote_page_thread()).expect("the draft");
+    draft.update(cx, |v, cx| {
+        v.wt.use_worktree = true;
+        cx.notify();
+    });
+    let target = draft.read_with(cx, |v, cx| v.remote_picker_target(cx)).expect("a target there");
+    let picker = draft.read_with(cx, |v, _| v.branch_picker.clone());
+    picker.update(cx, |p, cx| {
+        p.remote = Some(target);
+        p.set_open(true, cx);
+    });
+    wait_until(cx, "that machine's branches", |cx| {
+        picker.read_with(cx, |p, _| p.branches.local.contains(&"dev".to_owned()))
+    });
+    picker.update(cx, |p, cx| p.pick("dev".into(), cx));
+    assert_eq!(picker.read_with(cx, |p, _| p.base.clone()).as_deref(), Some("dev"), "picked, nothing switched");
+    draft.update_in(cx, |v, window, cx| v.send_text("go", window, cx));
+    wait_until(cx, "the start", |_| !remote.agents.options.lock().expect("options").is_empty());
+    let sent = remote.agents.options.lock().expect("options").clone();
+    let last = sent.last().expect("sent");
+    assert!(last.worktree);
+    assert_eq!(last.worktree_base.as_deref(), Some("dev"));
+}

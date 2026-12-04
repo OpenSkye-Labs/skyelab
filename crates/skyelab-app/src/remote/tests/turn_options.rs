@@ -32,6 +32,7 @@ fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppCon
     let project_id = f.ws.read_with(cx, |ws, _| ws.project_ids()[0]);
     let mut events = Vec::new();
     let options = TurnOptions {
+        worktree_base: None,
         model: Some("sonnet".into()),
         effort: Some("high".into()),
         mode: Some("plan".into()),

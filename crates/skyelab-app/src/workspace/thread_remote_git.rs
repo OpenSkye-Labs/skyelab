@@ -223,6 +223,12 @@ impl ThreadView {
         }
     }
 
+    /// The base a new worktree there starts from, as "From <branch>" picked it (1.14); `None`: its current branch.
+    pub(super) fn remote_worktree_base(&self, cx: &gpui::App) -> Option<String> {
+        self.remote_new_worktree()
+            .then(|| self.branch_picker.read(cx).base.clone())?
+    }
+
     /// The machine's name, then its branch and changed-file count when it speaks 1.12.
     pub(in crate::workspace) fn refresh_remote_footer(&mut self, cx: &mut Context<Self>) {
         let Some(r) = &self.remote else {

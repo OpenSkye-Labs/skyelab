@@ -388,7 +388,7 @@ impl ThreadView {
             return cx.notify();
         }
         let files = self.take_attachments(external);
-        let options = self.remote_options(&files);
+        let options = self.remote_options(&files, cx);
         let text = self.take_contexts(text, external);
         self.error = None;
         self.composer.menu = None;
@@ -434,7 +434,7 @@ impl ThreadView {
 
     /// What a send carries besides its text. Empty (nothing picked, the mode as it runs there, no files) goes out as a
     /// plain call any machine takes.
-    fn remote_options(&self, files: &[skyelab_agent::Attachment]) -> TurnOptions {
+    fn remote_options(&self, files: &[skyelab_agent::Attachment], cx: &gpui::App) -> TurnOptions {
         let known = self.remote.as_ref().map_or(Mode::Default, |r| r.known_mode);
         TurnOptions {
             model: self.composer.pick.model.clone(),
@@ -445,6 +445,7 @@ impl ThreadView {
                 .map(|a| WireAttachment::new(a.name.clone(), &a.data))
                 .collect(),
             worktree: self.remote_new_worktree(),
+            worktree_base: self.remote_worktree_base(cx),
         }
     }
 
