@@ -115,8 +115,8 @@ pub(super) fn on_call(
                 cols,
                 rows,
             } => {
-                let approval = match reserve(shared, who.peer_id, terminal_id) {
-                    Ok(a) => a,
+                let hold = match reserve(shared, who.peer_id, terminal_id) {
+                    Ok(h) => h,
                     Err(e) => return done(Err(e)),
                 };
                 let Ok(permit) = in_flight.clone().try_acquire_owned() else {
@@ -127,7 +127,7 @@ pub(super) fn on_call(
                     )));
                 };
                 let (backend, peers, peer) = (shared.backend.clone(), peers.clone(), who.peer_id);
-                let (access, timed) = (shared.access.clone(), timed.take());
+                let timed = timed.take();
                 let (replies, output, gate) = (
                     outbox.tx.clone(),
                     outbox.terminals.clone(),
@@ -135,7 +135,10 @@ pub(super) fn on_call(
                 );
                 running.spawn(async move {
                     let held = peers.clone();
+                    // `hold` lives in the blocking open, which runs to its end even after the connection's tasks are
+                    // dropped: the device's count can't be freed while this shell is still starting.
                     let open = move || {
+                        let hold = hold;
                         let spec =
                             gate.run(|| backend.terminal_spec(project_id, thread_id, script_id))?;
                         // Cut off, closed, or its scope gone (which clears the slot) while the folder was read.
@@ -165,19 +168,8 @@ pub(super) fn on_call(
                             eprintln!("skyelab-daemon: a terminal didn't start: {e:#}");
                             RpcError::new(ErrorCode::Internal, "the terminal didn't start here")
                         })?;
-                        // Counted against the device's cap from now until it is reaped, wherever it is dropped.
-                        *crate::access::lock(&access)
-                            .live_terminals
-                            .entry(approval.clone())
-                            .or_default() += 1;
-                        pty.on_reaped(move || {
-                            if let Some(n) = crate::access::lock(&access)
-                                .live_terminals
-                                .get_mut(&approval)
-                            {
-                                *n = n.saturating_sub(1);
-                            }
-                        });
+                        // The shell carries the device's count from here until it is reaped, wherever it is dropped.
+                        hold.hand_to(&mut pty);
                         // Checked again now it runs: anything else drops `pty` here, which ends the shell.
                         let mut map = lock_peers(&held);
                         let entry = map.get_mut(&peer).filter(|_| !gate.cancelled());
@@ -262,8 +254,8 @@ fn with_pty(
 /// Holds `terminal_id` while it opens, counted against the device's cap: two opens at once can't both pass it. The
 /// Terminal scope is read again under the same locks `access::set_scopes` takes (access, then peers), so a scope
 /// turned off just before can't let a reservation in that its clear then misses.
-fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<crate::Approval, RpcError> {
-    let access = crate::access::lock(&shared.access);
+fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<Hold, RpcError> {
+    let mut access = crate::access::lock(&shared.access);
     let mut map = lock_peers(&shared.peers);
     let Some(approval) = map.get(&peer).and_then(|e| e.approval.clone()) else {
         return Err(RpcError::new(
@@ -280,16 +272,9 @@ fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<crate::Approv
             "this device isn't allowed to open terminals on this machine any more",
         ));
     }
-    // Shells not reaped yet (open, or ending after a close), plus opens not placed yet.
+    // Every terminal the device has here, from its reservation until its shell is reaped (see `Hold`).
     let live = access.live_terminals.get(&approval).copied().unwrap_or(0);
-    drop(access);
-    let opening: usize = map
-        .values()
-        .filter(|e| e.approval.as_ref() == Some(&approval))
-        .flat_map(|e| e.terminals.values())
-        .filter(|s| !matches!(s, TermSlot::Open(_)))
-        .count();
-    if live + opening >= MAX_TERMINALS_PER_DEVICE {
+    if live >= MAX_TERMINALS_PER_DEVICE {
         return Err(RpcError::new(
             ErrorCode::TooManyRequests,
             format!(
@@ -307,7 +292,42 @@ fn reserve(shared: &Shared, peer: u64, terminal_id: u64) -> Result<crate::Approv
     entry
         .terminals
         .insert(terminal_id, TermSlot::Opening { exited: false });
-    Ok(approval)
+    *access.live_terminals.entry(approval.clone()).or_default() += 1;
+    Ok(Hold {
+        access: shared.access.clone(),
+        approval: Some(approval),
+    })
+}
+
+/// One terminal's place in its device's count (`Access::live_terminals`), taken at reservation. It is either handed
+/// to the shell, which gives it back once it is reaped, or given back when it drops (any failure before the shell
+/// started). So the count covers a terminal from its reservation to its shell's end, whatever ends the connection or
+/// the slot meanwhile.
+pub(super) struct Hold {
+    access: crate::access::SharedAccess,
+    /// `None` once handed to a shell.
+    approval: Option<crate::Approval>,
+}
+
+impl Hold {
+    fn hand_to(mut self, pty: &mut RawPty) {
+        let (access, approval) = (self.access.clone(), self.approval.take());
+        pty.on_reaped(move || release(&access, approval));
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        release(&self.access, self.approval.take());
+    }
+}
+
+fn release(access: &crate::access::SharedAccess, approval: Option<crate::Approval>) {
+    if let Some(a) = approval
+        && let Some(n) = crate::access::lock(access).live_terminals.get_mut(&a)
+    {
+        *n = n.saturating_sub(1);
+    }
 }
 
 /// Frees a slot whose open failed; an open shell's slot is never this one's to free.
