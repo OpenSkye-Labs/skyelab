@@ -278,6 +278,7 @@ pub fn install(
                     if watched {
                         keep_fresh(accounts, &bins, &shared, cx);
                         let more = [
+                            (skyelab_core::Provider::Codex, bins.codex.clone()),
                             (skyelab_core::Provider::Cursor, bins.cursor.clone()),
                             (
                                 skyelab_core::Provider::Antigravity,
