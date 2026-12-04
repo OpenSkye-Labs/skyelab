@@ -94,6 +94,18 @@ impl ThreadView {
                         // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
                         let (open, shown) =
                             (self.branch_picker.clone(), self.branch_picker.clone());
+                        // A new worktree's start, as the details card says it: "From <base>" (T3's base picker).
+                        let base = self.is_draft() && self.wt.use_worktree;
+                        let (b, tip) = match base {
+                            true => {
+                                let from = self.branch_picker.read(cx).base.clone();
+                                (
+                                    format!("From {}", from.as_deref().unwrap_or(&b)).into(),
+                                    "Pick the branch the new worktree starts from",
+                                )
+                            }
+                            false => (b, "Switch or create a branch"),
+                        };
                         Button::new("footer-branch-pick")
                             .ghost()
                             .xsmall()
@@ -101,7 +113,7 @@ impl ThreadView {
                             .label(b.clone())
                             .dropdown_caret(true)
                             .accessibility_label(format!("Branch: {b}"))
-                            .tooltip("Switch or create a branch")
+                            .tooltip(tip)
                             .disabled(self.read_only)
                             .min_w_0()
                             .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
