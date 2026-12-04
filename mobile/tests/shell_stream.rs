@@ -165,6 +165,7 @@ fn legacy_server(minor: u32) -> (u16, flume::Receiver<String>) {
                         name: "legacy-app".into(),
                         path: "/src/legacy".into(),
                         created_at: 0,
+                        provider: None,
                     }]),
                 },
                 Call::ListThreads { project_id } => ServerMessage::Response {

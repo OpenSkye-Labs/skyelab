@@ -124,17 +124,18 @@ store stays the source of truth. A thread not listed here (or archived) is `NotF
 `Thread.snoozed_until` (1.6) carry the state to clients. A client never sends `shelve_thread` to a machine older than
 1.6: `Client::shelve_thread` fails it locally with "update SkyeLab on <machine>". While the machine is offline the
 window refuses the action with a note instead of queueing it: a queued shelf would land later on a thread that may have
-moved on, and the owning store must decide. An agent on it may delegate here (`delegate`, 1.8) once this machine links its account: [remote-delegation.md](remote-delegation.md). It can forward ports from this machine's loopback (below). It can't change a thread's permission mode, add projects,
-change accounts or bindings, open terminals or run anything else. Remote calls run through the same `ThreadView` code a local prompt uses, so the account rules are
+moved on, and the owning store must decide. An agent on it may delegate here (`delegate`, 1.8) once this machine links its account: [remote-delegation.md](remote-delegation.md). It can forward ports from this machine's loopback (below). It can't turn on Full access, add projects,
+change accounts or bindings, open terminals or run anything else. Remote calls run through the `ThreadView` code a local prompt uses, so the account rules are
 identical: an unbound folder is refused with an error sent to the client (no fallback account, no thread row), and
-the account is recorded on the thread row. A remote-started thread appears in the local window's sidebar with an
-unread dot (it never takes the page or focus), and closing it stops its agent, as for any thread. Every stored event, local or remote, is
+the account is recorded on the thread row. A remote-started thread shows in the local sidebar with an
+unread dot (never taking page or focus); closing it stops its agent. Every stored event, local or remote, is
 pushed to connected clients. A reply to `thread_events_since` holds at most 500 events and 8 MiB (half the
 client's 16 MiB message limit), and the client asks again from the last seq until it has caught up. A single event
-over 8 MiB keeps its seq but arrives as a short notice to open the thread on its own machine. Settings → Sharing & access lists connected devices (MagicDNS name, login, address) with a
-Disconnect button.
+over 8 MiB keeps its seq but arrives as a short notice to open the thread on its own machine. Settings → Sharing & access lists connected devices (MagicDNS name, login, address) and
+Disconnect.
 
-**Machine resources (1.9)**: each machine's agent CLIs, models, accounts and usage limits, in [remote-resources.md](remote-resources.md).
+**Machine resources (1.9)**: [remote-resources.md](remote-resources.md). **One thread view (1.10)**, picks and
+files: [remote-thread-view.md](remote-thread-view.md).
 
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).
@@ -145,11 +146,11 @@ except those in `disabled_environments`) gets its own `RemoteEnv` at launch (`wo
 backoff. The window never becomes one machine: its projects join the sidebar's project filter with an "On <machine>"
 badge (a `remote_scope` of (host, project id) beside the local `scope`), its thread rows (built by
 `env_sidebar.rs::remote_row`) mix into the day groups with the machine in their meta line, and search filters them by
-title and last reply on the client (shortcut: a server-side search call would also match older messages). New thread
-aimed at one of its projects (a one-project scope, or the "New thread in…" picker) opens a `RemoteThreadView` that
+title and last reply on the client (shortcut: a server-side search would also match older messages). New thread
+aimed at one of its projects (a one-project scope, or the "New thread in…" picker) opens a new thread page that
 starts the thread with `start_thread`; that machine resolves the folder's account from its own accounts.toml. Settings
 → Machines lists the saved machines with an on/off switch (`ToggleLinkedEnvironment`), Retry (`RetryEnvironment`:
-drop and dial again, so the node and this device's approval are checked afresh), Trust it and Forget, plus online
+drop and dial again, so the node and this device's approval are checked afresh; open pages follow, `rebind_remote`), Trust it and Forget, plus online
 devices to add and a MagicDNS name field. Only MagicDNS names can be saved (`skyelab_protocol::is_magicdns_name`,
 shared with mobile). Older files' `recent_environments` (machines switched to before) are moved into the saved list on
 the first launch. Forget removes a machine and its cached shell (below) and leaves its trusted node in

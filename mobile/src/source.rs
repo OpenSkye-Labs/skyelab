@@ -115,6 +115,7 @@ impl FakeSource {
             name: name.into(),
             path: format!("/Users/me/code/{name}"),
             created_at: 0,
+            provider: None,
         };
         let thread = |id, project_id, title: &str, status: &str, ago_h: i64| Thread {
             id,
