@@ -219,7 +219,7 @@ The branch picker, project scripts, and per-turn checkpoints with rewind: [user-
 
 ## Other machines
 
-Sharing this machine over Tailscale, device approval, your other machines in this window and turning on agent delegation: [user-guide-remote.md](user-guide-remote.md).
+Sharing this machine, device approval, delegation: [user-guide-remote.md](user-guide-remote.md). Your machines, ports: [user-guide-machines.md](user-guide-machines.md).
 Apps outside SkyeLab (Claude Code, Codex) driving threads: [user-guide-outside-apps.md](user-guide-outside-apps.md).
 
 ## Device hub
