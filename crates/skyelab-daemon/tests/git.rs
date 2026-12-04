@@ -107,7 +107,7 @@ fn ask(rig: &Rig, at: GitAt, op: GitOp) -> Result<GitReply, RpcError> {
         Some(ServerMessage::Response {
             result: Reply::Git(r),
             ..
-        }) => Ok(r),
+        }) => Ok(*r),
         Some(ServerMessage::Error { error, .. }) => Err(error),
         other => panic!("unexpected {other:?}"),
     }

@@ -10,13 +10,14 @@ use skyelab_protocol::{
 fn round_trip<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug>(
     v: &T,
 ) {
-    let back: T = serde_json::from_str(&serde_json::to_string(v).unwrap()).unwrap();
+    let json = serde_json::to_string(v).expect("serializes");
+    let back: T = serde_json::from_str(&json).expect("reads back");
     assert_eq!(&back, v);
 }
 
 #[test]
 fn version_is_at_least_1_12() {
-    assert!(VERSION.minor >= 12);
+    const { assert!(VERSION.minor >= 12) };
     assert_eq!(GIT_SINCE_MINOR, 12);
 }
 
@@ -162,7 +163,7 @@ fn replies_round_trip() {
             url: "https://github.com/o/r/pull/1".into(),
         },
     ] {
-        round_trip(&Reply::Git(reply));
+        round_trip(&Reply::Git(Box::new(reply)));
     }
 }
 

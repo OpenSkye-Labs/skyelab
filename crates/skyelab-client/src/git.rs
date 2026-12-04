@@ -21,10 +21,12 @@ impl Client {
             return Pending(rx);
         }
         self.call(Call::Git { at, op }, |r| match r {
-            Reply::Git(GitReply::Changes(c)) => c.consistent().then_some(GitReply::Changes(c)),
-            Reply::Git(GitReply::Dir(l)) => Some(GitReply::Dir(l.bounded())),
-            Reply::Git(GitReply::Branch(b)) => Some(GitReply::Branch(b.bounded())),
-            Reply::Git(other) => Some(other),
+            Reply::Git(g) => match *g {
+                GitReply::Changes(c) => c.consistent().then_some(GitReply::Changes(c)),
+                GitReply::Dir(l) => Some(GitReply::Dir(l.bounded())),
+                GitReply::Branch(b) => Some(GitReply::Branch(b.bounded())),
+                other => Some(other),
+            },
             _ => None,
         })
     }

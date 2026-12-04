@@ -63,7 +63,7 @@ pub(super) fn dispatch(
         Call::AddProject { path, account_id } => backend
             .add_project(&path, account_id.as_deref())
             .map(Reply::ProjectAdded),
-        Call::Git { at, op } => backend.git(at, op).map(Reply::Git),
+        Call::Git { at, op } => backend.git(at, op).map(|r| Reply::Git(Box::new(r))),
         Call::Delegate { caller, op } => ctx.run(backend, caller, op).map(Reply::Delegated),
         Call::ShelveThread {
             thread_id,

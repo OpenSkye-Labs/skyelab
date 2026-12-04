@@ -35,7 +35,7 @@ fn machine(minor: u32, answer: GitReply) -> (Client, flume::Receiver<String>) {
                 }),
                 _ => {
                     let _ = seen_tx.send(t.to_string());
-                    Reply::Git(answer.clone())
+                    Reply::Git(Box::new(answer.clone()))
                 }
             };
             let reply = ServerMessage::Response { id: req.id, result };

@@ -280,8 +280,8 @@ pub enum Reply {
     Folders(FolderListing),
     /// The answer to `add_project` (1.11): the project as listed there.
     ProjectAdded(Project),
-    /// The answer to `git` (1.12).
-    Git(GitReply),
+    /// The answer to `git` (1.12), boxed: a diff is far larger than any other reply.
+    Git(Box<GitReply>),
     /// For calls with nothing to return (`send_message`, `interrupt`, `answer_permission`, `answer_questions`,
     /// `stop_forward`, `open_tunnel`, `shelve_thread`).
     Ok,

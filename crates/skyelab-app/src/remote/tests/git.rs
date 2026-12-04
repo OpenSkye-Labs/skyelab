@@ -3,8 +3,7 @@
 //! needs the device's Browse folders scope too.
 #![cfg(all(unix, debug_assertions))] // the fake gh is a shell script; the CA hook is debug-only
 
-#[path = "../../../../skyelab-git/tests/support/https_remote.rs"]
-mod https_remote;
+use crate::test_wait::https_remote;
 
 use super::calls::{connect_hello, error_of, sharing_workspace};
 use super::*;
@@ -52,7 +51,7 @@ fn answer(msg: ServerMessage) -> GitReply {
         ServerMessage::Response {
             result: Answer::Git(r),
             ..
-        } => r,
+        } => *r,
         other => panic!("expected a git answer, got {other:?}"),
     }
 }
