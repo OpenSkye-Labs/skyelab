@@ -88,8 +88,8 @@ pub(super) fn on_call(
                 Ok(())
             })),
             Call::TerminalClose { terminal_id } => {
-                // Its reader still sends `exited` once the shell is gone. The shell is ended after the lock is let go.
-                let (result, ended) = {
+                // Its reader still sends `exited` once the shell is gone. `_ended` drops at the end of this arm, after the lock.
+                let (result, _ended) = {
                     let mut map = lock_peers(peers);
                     match map.get_mut(&who.peer_id).map(|e| &mut e.terminals) {
                         Some(t) => match t.get_mut(&terminal_id) {
@@ -104,7 +104,6 @@ pub(super) fn on_call(
                         None => (Err(no_terminal()), None),
                     }
                 };
-                drop(ended);
                 done(result)
             }
             Call::TerminalOpen {
