@@ -91,6 +91,8 @@ pub fn rig(scopes: &[DeviceScope]) -> Rig {
     std::fs::create_dir_all(app.join("src")).expect("app");
     // A real repo: the daemon asks git where its root is.
     let init = std::process::Command::new("git")
+        .env_clear()
+        .envs(skyelab_core::env::inherited_agent_env(false))
         .args(["init", "-q"])
         .arg(&app)
         .status()

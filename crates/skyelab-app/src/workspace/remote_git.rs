@@ -78,10 +78,16 @@ impl Workspace {
             use crate::ui::Status;
             matches!(Status::parse(status), Status::Starting | Status::Running)
         };
+        // By the real folder, across every project: another project can hold the same checkout through a link.
+        let Ok(folder) = std::fs::canonicalize(&t.cwd) else {
+            return Err(refused(
+                ErrorCode::NotFound,
+                "that thread's folder is gone on this machine",
+            ));
+        };
         let same =
-            |cwd: &Path| std::fs::canonicalize(cwd).ok() == std::fs::canonicalize(&t.cwd).ok();
-        let rows =
-            crate::workspace::lock(&self.backend.store).and_then(|s| s.list_threads(t.project_id));
+            |cwd: &Path| std::fs::canonicalize(cwd).ok().as_deref() == Some(folder.as_path());
+        let rows = crate::workspace::lock(&self.backend.store).and_then(|s| s.list_all_threads());
         let Ok(rows) = rows else {
             return Err(refused(
                 ErrorCode::Internal,
@@ -106,7 +112,12 @@ impl Workspace {
         let dir = t.cwd.clone();
         Ok(cx.background_spawn(async move {
             let done = match create {
-                true => skyelab_git::create_branch(&dir, &branch),
+                // As a switch: uncommitted work there is never carried onto a new branch for another device.
+                true => match skyelab_git::status(&dir) {
+                    Ok(s) if !s.is_clean() => Err(skyelab_git::Error::Dirty(dir.clone())),
+                    Ok(_) => skyelab_git::create_branch(&dir, &branch),
+                    Err(e) => Err(e),
+                },
                 false => skyelab_git::switch_branch(&dir, &branch, skyelab_git::OnDirty::Refuse),
             };
             match done {

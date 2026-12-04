@@ -66,6 +66,8 @@ fn the_branch_picker_on_a_remote_thread_lists_and_switches_there(cx: &mut TestAp
     let cwd = std::fs::canonicalize(folder.path()).expect("canon");
     let git = |args: &[&str]| {
         let ok = std::process::Command::new("git")
+            .env_clear()
+            .envs(skyelab_core::env::inherited_agent_env(false))
             .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
             .args(args)
             .current_dir(&cwd)

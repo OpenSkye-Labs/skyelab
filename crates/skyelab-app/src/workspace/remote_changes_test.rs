@@ -25,7 +25,9 @@ pub(super) fn opened(
     std::fs::write(cwd.join("src/main.rs"), "fn main() {}\n").expect("file");
     std::fs::write(cwd.join(".env"), "SECRET=1\n").expect("hidden");
     // A git repo (the footer's count is git's) on a machine with an account (one with none shares no folders).
-    let init = std::process::Command::new("git").args(["init", "-q"]).arg(&cwd).status().expect("git");
+    let init = std::process::Command::new("git")
+            .env_clear()
+            .envs(skyelab_core::env::inherited_agent_env(false)).args(["init", "-q"]).arg(&cwd).status().expect("git");
     assert!(init.success(), "git init");
     let accounts = cwd.join(".accounts.toml");
     let config_dir = cwd.join(".claude-work").display().to_string();

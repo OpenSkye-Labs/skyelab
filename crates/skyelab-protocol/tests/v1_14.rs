@@ -78,11 +78,27 @@ fn a_client_keeps_only_plain_paths_and_bounded_branches() {
     }
     .bounded();
     assert_eq!(list.local.len(), MAX_BRANCHES);
-    assert_ne!(
-        list.current.as_deref(),
-        Some("m\u{202e}ain"),
-        "hidden characters shown"
+    // A name is the branch's identity: one that can't be shown as it is is dropped, never cleaned into another
+    // branch's name (a switch would then name the wrong one).
+    assert_eq!(
+        list.current, None,
+        "a hidden character is never cleaned into a name"
     );
+    let long = format!("{}/{}", "é".repeat(100), "é".repeat(100));
+    let names = BranchList {
+        current: Some("main".into()),
+        local: vec![
+            "main".into(),
+            "topic/\u{200b}fix".into(),
+            "topic/fix".into(),
+            long,
+        ],
+        elsewhere: vec!["topic/\u{200b}fix".into()],
+    }
+    .bounded();
+    assert_eq!(names.local, ["main", "topic/fix"]);
+    assert!(names.elsewhere.is_empty());
+    assert_eq!(names.current.as_deref(), Some("main"));
     let reply = GitReply::Branches(list);
     let back: GitReply = serde_json::from_str(&serde_json::to_string(&reply).unwrap()).unwrap();
     assert_eq!(back, reply);
@@ -141,5 +157,9 @@ fn a_path_with_invisible_characters_is_not_plain() {
     use skyelab_protocol::plain_path;
     assert!(!plain_path("src/ma\u{202e}in.rs"));
     assert!(!plain_path("a\u{200b}b"));
+    // A drive-letter path is absolute on Windows, whatever machine reads it.
+    assert!(!plain_path("C:/Windows/win.ini"));
+    assert!(!plain_path("c:relative"));
+    assert!(plain_path("src/a:b.rs"));
     assert!(plain_path("src/main.rs"));
 }

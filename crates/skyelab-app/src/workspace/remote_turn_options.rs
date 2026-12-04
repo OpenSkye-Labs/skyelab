@@ -113,7 +113,8 @@ impl super::ThreadView {
             .try_global::<crate::settings::KnownCodexModels>()
             .map(|k| k.0.clone())
             .unwrap_or_default();
-        let listed = crate::machine_models::KnownListed::get(cx);
+        // The folder's own account's list: another account of the same provider may offer other models.
+        let listed = crate::machine_models::KnownListed::get(cx).for_account(&account.id);
         let checked = check(o, account.provider, &codex, &listed)?;
         if let Some(why) = crate::workspace::thread::composer::unfit(&account, &checked.attachments)
         {
@@ -303,7 +304,7 @@ mod tests {
             is_default: true,
         };
         let mut listed = crate::machine_models::KnownListed::default();
-        listed.cursor = vec![auto];
+        listed.listed("work", Provider::Cursor, Ok(vec![auto]));
         assert!(
             check(
                 &opts(Some("auto"), None, None),

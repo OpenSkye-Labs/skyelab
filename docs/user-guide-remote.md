@@ -148,8 +148,10 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   files and models. The branch chip under the composer lists that machine's branches and switches or creates one
   there (the thread details card stays this machine's); that machine refuses while the agent works or while the folder has uncommitted changes (commit or stash them
   there first; a worktree thread's branch is its own). **Run script: …** in the palette runs that machine's
-  project scripts there. A new thread there can pick **New worktree** in the composer's checkout menu. A machine on an older SkyeLab
-  shows none of this (the `@` files, marks and branch switching need the newest).
+  project scripts there. A new thread there can pick **New worktree** in the composer's checkout menu. A machine on SkyeLab from
+  before Changes and Files came shows none of this; one that has them but not the newest still shows Changes, Files,
+  the branch and count, Commit, Push, Pull, Open PR and the checkout menu, without the `@` files, the Files marks and
+  branch switching.
 - Terminals, worktree discards and GitHub pages are this machine's only for now. Usage (Usage dialog) and
   Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the
   other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.

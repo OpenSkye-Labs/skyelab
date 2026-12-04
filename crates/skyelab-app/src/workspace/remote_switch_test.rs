@@ -5,7 +5,10 @@ use super::*;
 use skyelab_protocol::{GitOp, GitReply};
 
 fn git(dir: &std::path::Path, args: &[&str]) -> String {
+    // The allowlist only: an inherited GIT_DIR or GIT_WORK_TREE would point these at another repo.
     let out = std::process::Command::new("git")
+        .env_clear()
+        .envs(skyelab_core::env::inherited_agent_env(false))
         .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
         .args(args)
         .current_dir(dir)
@@ -49,9 +52,12 @@ fn a_switch_runs_like_the_pickers_and_never_under_live_work_or_over_changes(
     assert!(matches!(ask(&ws, &row, create, cx), Ok(GitReply::Done { .. })));
     assert_eq!(branch(), "feature/x");
 
-    // Uncommitted work there is never stashed or carried for another device.
+    // Uncommitted work there is never stashed or carried for another device, by a switch or a new branch.
     std::fs::write(dir.join("wip.txt"), "wip\n").expect("wip");
     let err = ask(&ws, &row, switch("main"), cx).unwrap_err();
+    assert!(err.message.contains("uncommitted"), "{err:?}");
+    let create = GitOp::CreateBranch { branch: "feature/y".into() };
+    let err = ask(&ws, &row, create, cx).unwrap_err();
     assert!(err.message.contains("uncommitted"), "{err:?}");
     assert_eq!(branch(), "feature/x");
     std::fs::remove_file(dir.join("wip.txt")).expect("rm");
@@ -89,13 +95,17 @@ fn another_threads_live_work_in_the_folder_or_a_failed_switch_says_nothing_of_it
     assert_eq!(git(&dir, &["branch", "--show-current"]), "main");
     std::fs::remove_file(dir.join(".env")).expect("rm");
 
-    // Another thread in the same folder is mid-turn there: this one's switch would move its checkout.
+    // A thread of another project, added through a link to the same checkout, is mid-turn there: this one's switch
+    // would move its checkout too.
     {
+        let link = dir.parent().expect("parent").join("demo-link");
+        std::os::unix::fs::symlink(&dir, &link).expect("link");
         let s = f.store.lock().expect("store");
+        let project = s.create_project("demo-link", &link).expect("project");
         let other = skyelab_store::NewThread {
-            project_id: row.project_id,
+            project_id: project.id,
             title: "busy",
-            cwd: &row.cwd,
+            cwd: &link,
             account_id: &row.account_id,
             status: "running",
         };

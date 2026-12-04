@@ -1,19 +1,19 @@
 //! Cursor's and Antigravity's models as this machine last listed them, for the machines it shares with (protocol
-//! 1.9 resources) and for checking their picks (1.10). Their CLIs list models per account, so the list is the one a
-//! composer here read last, or, while another machine watches, one read once per session through the first folder
-//! bound to such an account (as Settings reads Codex's).
+//! 1.9 resources) and for checking their picks (1.10). Their CLIs list models per account, so each account keeps its
+//! own list: the one a composer here read last, or, while another machine watches, one read once through the first
+//! folder bound to that account (as Settings reads Codex's). A pick is checked against its folder's account's list.
 
 use gpui::{App, AppContext as _, Global};
 use skyelab_agent::ModelInfo;
 use skyelab_core::{AccountsConfig, Provider};
 use std::path::PathBuf;
 
-/// Empty: not listed (yet). `asked`: a listing ran this session, so the watch never runs another.
+/// Each account's listed models (account id, provider, models). `asked`: accounts whose listing runs now or
+/// answered, so the watch never runs a second one; a failed or empty listing is forgotten, so the next refresh retries.
 #[derive(Default, Clone)]
 pub(crate) struct KnownListed {
-    pub cursor: Vec<ModelInfo>,
-    pub antigravity: Vec<ModelInfo>,
-    asked: Vec<Provider>,
+    lists: Vec<(String, Provider, Vec<ModelInfo>)>,
+    asked: Vec<String>,
 }
 impl Global for KnownListed {}
 
@@ -22,62 +22,145 @@ impl KnownListed {
         cx.try_global::<Self>().cloned().unwrap_or_default()
     }
 
-    /// `provider`'s models as `models` were just listed here.
-    pub(crate) fn remember(provider: Provider, models: &[ModelInfo], cx: &mut App) {
-        if models.is_empty() {
-            return;
-        }
+    /// Account `account`'s models of `provider` as just listed here; an empty list keeps the last good one.
+    pub(crate) fn remember(account: &str, provider: Provider, models: &[ModelInfo], cx: &mut App) {
         let mut known = Self::get(cx);
-        match provider {
-            Provider::Cursor => known.cursor = models.to_vec(),
-            Provider::Antigravity => known.antigravity = models.to_vec(),
-            Provider::Claude | Provider::Codex => return,
-        }
+        known.listed(account, provider, Ok(models.to_vec()));
         cx.set_global(known);
     }
 
-    /// The models listed for `provider`, empty for one whose models are fixed or listed elsewhere.
-    pub(crate) fn of(&self, provider: Provider) -> &[ModelInfo] {
-        match provider {
-            Provider::Cursor => &self.cursor,
-            Provider::Antigravity => &self.antigravity,
-            Provider::Claude | Provider::Codex => &[],
+    /// A listing of `account` ended: a nonempty list is kept, anything else lets the next refresh ask again.
+    pub(crate) fn listed(
+        &mut self,
+        account: &str,
+        provider: Provider,
+        models: anyhow::Result<Vec<ModelInfo>>,
+    ) {
+        match models {
+            Ok(models) if !models.is_empty() => {
+                self.lists.retain(|(id, _, _)| id != account);
+                self.lists.push((account.to_owned(), provider, models));
+                if !self.asked.iter().any(|a| a == account) {
+                    self.asked.push(account.to_owned());
+                }
+            }
+            _ => self.asked.retain(|a| a != account),
+        }
+    }
+
+    /// Every listed model of `provider`, each id once: what the resources offer for it.
+    pub(crate) fn of(&self, provider: Provider) -> Vec<ModelInfo> {
+        let mut out: Vec<ModelInfo> = Vec::new();
+        for (_, p, models) in &self.lists {
+            for m in models.iter().filter(|_| *p == provider) {
+                if !out.iter().any(|o| o.id == m.id) {
+                    out.push(m.clone());
+                }
+            }
+        }
+        out
+    }
+
+    /// Only `account`'s list: what a pick for a folder bound to it is checked against.
+    pub(crate) fn for_account(&self, account: &str) -> Self {
+        Self {
+            lists: self
+                .lists
+                .iter()
+                .filter(|(id, _, _)| id == account)
+                .cloned()
+                .collect(),
+            asked: Vec::new(),
         }
     }
 }
 
-/// While another machine watches: lists Cursor's and Antigravity's models once each, under the first folder bound to
-/// such an account, so a machine nobody opened a composer on still offers them.
+/// While another machine watches: lists each Cursor and Antigravity account's models once, under the first folder
+/// bound to it, so a machine nobody opened a composer on still offers them.
 pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 2], cx: &mut App) {
     for (provider, bin) in bins {
-        let mut known = KnownListed::get(cx);
-        if known.asked.contains(&provider) || !known.of(provider).is_empty() {
-            continue;
+        for account in config.accounts.iter().filter(|a| a.provider == provider) {
+            let mut known = KnownListed::get(cx);
+            if known.asked.iter().any(|a| *a == account.id) {
+                continue;
+            }
+            let folder = config.bindings.iter().find(|b| {
+                b.path.is_dir() && config.resolve(&b.path).is_some_and(|a| a.id == account.id)
+            });
+            let Some(dir) = folder.map(|b| b.path.clone()) else {
+                continue;
+            };
+            known.asked.push(account.id.clone());
+            cx.set_global(known);
+            let (config, account, bin) = (config.clone(), account.clone(), bin.clone());
+            let task = cx.background_spawn(async move {
+                let listed = match provider {
+                    Provider::Cursor => {
+                        skyelab_agent::list_cursor_models(&bin, &config, &account, &dir)
+                    }
+                    _ => skyelab_agent::list_antigravity_models(&bin, &config, &account, &dir),
+                };
+                (account.id, listed)
+            });
+            cx.spawn(async move |cx| {
+                let (id, listed) = task.await;
+                cx.update(|cx| {
+                    let mut known = KnownListed::get(cx);
+                    known.listed(&id, provider, listed);
+                    cx.set_global(known);
+                });
+            })
+            .detach();
         }
-        let found = config.bindings.iter().find_map(|b| {
-            let account = config.resolve(&b.path)?;
-            (account.provider == provider && b.path.is_dir())
-                .then(|| (account.clone(), b.path.clone()))
-        });
-        let Some((account, dir)) = found else {
-            continue;
-        };
-        known.asked.push(provider);
-        cx.set_global(known);
-        let config = config.clone();
-        let task = cx.background_spawn(async move {
-            match provider {
-                Provider::Cursor => {
-                    skyelab_agent::list_cursor_models(&bin, &config, &account, &dir)
-                }
-                _ => skyelab_agent::list_antigravity_models(&bin, &config, &account, &dir),
-            }
-        });
-        cx.spawn(async move |cx| {
-            if let Ok(models) = task.await {
-                cx.update(|cx| KnownListed::remember(provider, &models, cx));
-            }
-        })
-        .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model(id: &str) -> ModelInfo {
+        ModelInfo {
+            id: id.into(),
+            label: id.into(),
+            efforts: vec![],
+            default_effort: None,
+            is_default: false,
+        }
+    }
+
+    #[test]
+    fn each_account_keeps_its_own_list_and_a_failed_listing_is_asked_again() {
+        let mut k = KnownListed::default();
+        k.listed("a", Provider::Cursor, Ok(vec![model("auto"), model("gpt")]));
+        k.listed(
+            "b",
+            Provider::Cursor,
+            Ok(vec![model("auto"), model("sonnet")]),
+        );
+        let ids = |l: Vec<ModelInfo>| l.into_iter().map(|m| m.id).collect::<Vec<_>>();
+        assert_eq!(ids(k.of(Provider::Cursor)), ["auto", "gpt", "sonnet"]);
+        assert_eq!(
+            ids(k.for_account("b").of(Provider::Cursor)),
+            ["auto", "sonnet"]
+        );
+        assert!(k.of(Provider::Antigravity).is_empty());
+        // A failed or empty listing keeps no "asked" mark, so the next refresh lists again.
+        k.asked.push("c".into());
+        k.listed(
+            "c",
+            Provider::Antigravity,
+            Err(anyhow::anyhow!("cli failed")),
+        );
+        assert!(!k.asked.contains(&"c".to_owned()));
+        k.asked.push("c".into());
+        k.listed("c", Provider::Antigravity, Ok(vec![]));
+        assert!(!k.asked.contains(&"c".to_owned()));
+        // An empty answer for a listed account keeps its last good list.
+        k.listed("a", Provider::Cursor, Ok(vec![]));
+        assert_eq!(
+            ids(k.for_account("a").of(Provider::Cursor)),
+            ["auto", "gpt"]
+        );
     }
 }

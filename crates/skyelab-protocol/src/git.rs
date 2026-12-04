@@ -445,16 +445,14 @@ pub struct BranchList {
 }
 
 impl BranchList {
-    /// As a client keeps it: at most [`MAX_BRANCHES`] names, each cleaned and cut.
+    /// As a client keeps it: at most [`MAX_BRANCHES`] names. A name is the branch's identity (a switch sends it back),
+    /// so one that can't be shown exactly as it is (too long, a control, invisible or bidi character) is dropped,
+    /// never cleaned into another branch's name.
     pub fn bounded(self) -> Self {
-        let names = |v: Vec<String>| {
-            v.into_iter()
-                .take(MAX_BRANCHES)
-                .map(|b| clean_to(&b, MAX_BRANCH_NAME))
-                .collect()
-        };
+        let shown = |b: &String| b.len() <= MAX_BRANCH_NAME && clean_to(b, MAX_BRANCH_NAME) == *b;
+        let names = |v: Vec<String>| v.into_iter().filter(shown).take(MAX_BRANCHES).collect();
         Self {
-            current: self.current.map(|b| clean_to(&b, MAX_BRANCH_NAME)),
+            current: self.current.filter(shown),
             local: names(self.local),
             elsewhere: names(self.elsewhere),
         }
@@ -471,10 +469,14 @@ pub fn bounded_paths(paths: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// A relative path with no empty, `.` or `..` part, no control, invisible or bidi character, within [`MAX_GIT_PATH`].
+/// A relative path with no drive letter, no empty, `.` or `..` part, no control, invisible or bidi character, within
+/// [`MAX_GIT_PATH`].
 pub fn plain_path(p: &str) -> bool {
     // No invisible or bidi characters either: a name must look like what it is in the `@` menu and the marks.
+    let drive = p.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && p.as_bytes().get(1) == Some(&b':');
     !p.is_empty()
+        && !drive
         && clean_to(p, MAX_GIT_PATH) == p
         && p.len() <= MAX_GIT_PATH
         && !p.chars().any(char::is_control)

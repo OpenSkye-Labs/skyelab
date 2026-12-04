@@ -11,6 +11,8 @@ use skyelab_protocol::{ErrorCode, GitAt, GitOp, GitReply};
 
 fn git(dir: &std::path::Path, args: &[&str]) {
     let ok = std::process::Command::new("git")
+        .env_clear()
+        .envs(skyelab_core::env::inherited_agent_env(false))
         .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
         .args(args)
         .current_dir(dir)

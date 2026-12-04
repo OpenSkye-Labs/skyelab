@@ -281,6 +281,7 @@ impl ThreadView {
             return;
         };
         self.composer.cursor_models = Some(Ok(Vec::new())); // loading
+        let id = account.id.clone();
         let (bin, config, cwd) = (
             crate::workspace::github::cursor_bin(cx),
             self.config.clone(),
@@ -294,7 +295,7 @@ impl ThreadView {
             let listed = task.await;
             let _ = this.update(cx, |this, cx| {
                 if let Ok(models) = &listed {
-                    crate::machine_models::KnownListed::remember(Provider::Cursor, models, cx);
+                    crate::machine_models::KnownListed::remember(&id, Provider::Cursor, models, cx);
                 }
                 this.composer.cursor_models = Some(listed);
                 this.highlight_current(cx);
@@ -361,6 +362,7 @@ impl ThreadView {
             return;
         };
         self.composer.antigravity_models = Some(Ok(Vec::new())); // loading
+        let id = account.id.clone();
         let (bin, config, cwd) = (
             crate::workspace::github::antigravity_bin(cx),
             self.config.clone(),
@@ -374,7 +376,12 @@ impl ThreadView {
             let listed = task.await;
             let _ = this.update(cx, |this, cx| {
                 if let Ok(models) = &listed {
-                    crate::machine_models::KnownListed::remember(Provider::Antigravity, models, cx);
+                    crate::machine_models::KnownListed::remember(
+                        &id,
+                        Provider::Antigravity,
+                        models,
+                        cx,
+                    );
                 }
                 this.composer.antigravity_models = Some(listed);
                 this.highlight_current(cx);
