@@ -179,3 +179,22 @@ fn a_remote_worktree_draft_picks_its_base_there(cx: &mut TestAppContext) {
     assert!(last.worktree);
     assert_eq!(last.worktree_base.as_deref(), Some("dev"));
 }
+
+/// A relaunch reopens the remote thread the window showed, once its machine is back and lists it; the page saves as
+/// that machine's thread, not Welcome.
+#[gpui::test]
+fn a_relaunch_reopens_the_remote_thread_once_its_machine_is_back(cx: &mut TestAppContext) {
+    let remote = remote_side(FakeTailnet::default());
+    let (ws, _local, cx) = local_workspace(Arc::default(), None, remote.options(), cx);
+    let key = format!("remote:{}#{}", skyelab_daemon::testing::NODE_NAME, remote.thread_id);
+    ws.update_in(cx, |ws, window, cx| ws.restore_page(&key, window, cx));
+    assert!(ws.read_with(cx, |ws, _| ws.remote_page_thread().is_none()), "not before its machine is back");
+    connect(&ws, &remote, cx);
+    wait_until(cx, "the thread reopened", |cx| {
+        ws.read_with(cx, |ws, cx| {
+            ws.remote_page_thread().and_then(|v| v.read(cx).remote_thread_id()) == Some(remote.thread_id)
+        })
+    });
+    let saved = ws.read_with(cx, |ws, cx| ws.page.key(cx));
+    assert_eq!(saved, key);
+}

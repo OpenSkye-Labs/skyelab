@@ -65,6 +65,8 @@ pub(super) struct EnvMode {
     /// Saved machines' projects the sidebar is narrowed to, as (machine, project id there), beside the workspace's
     /// `scope` of this machine's projects; both empty means all.
     pub(super) remote_scope: Vec<(String, i64)>,
+    /// The remote thread the window showed at quit (machine, id), opened once that machine lists it again.
+    pub(super) restore: Option<(String, i64)>,
     pub(super) settings_path: Option<PathBuf>,
     options: Options,
     _save: Option<Task<()>>,

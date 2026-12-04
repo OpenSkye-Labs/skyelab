@@ -32,8 +32,8 @@ impl Page {
         matches!(self, Page::Github(_) | Page::Bots)
     }
 
-    /// How settings.toml remembers the page: `thread:<id>`, `settings:<section>`, `github:<page>` or `welcome`. A draft (no row yet)
-    /// and a remote thread (another machine's id) come back as Welcome.
+    /// How settings.toml remembers the page: `thread:<id>`, `remote:<machine>#<id>`, `github:<page>` or `welcome`. A
+    /// draft (no row yet) comes back as Welcome.
     pub(crate) fn key(&self, cx: &App) -> String {
         match self {
             Page::Github(kind) => format!("github:{}", kind.key()),
@@ -47,7 +47,15 @@ impl Page {
                         .map(|t| format!("thread:{}", t.id))
                 })
                 .unwrap_or_else(|| "welcome".into()),
-            Page::Welcome | Page::RemoteThread(_) | Page::Compare(_) => "welcome".into(),
+            // Another machine's thread by its machine and id there (its own id space), reopened once it is back.
+            Page::RemoteThread(view) => (view.upgrade())
+                .and_then(|v| {
+                    let v = v.read(cx);
+                    let host = v.remote_env()?.read(cx).host.clone();
+                    Some(format!("remote:{host}#{}", v.remote_thread_id()?))
+                })
+                .unwrap_or_else(|| "welcome".into()),
+            Page::Welcome | Page::Compare(_) => "welcome".into(),
         }
     }
 }
@@ -379,6 +387,13 @@ impl Workspace {
     pub(super) fn restore_page(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = key.strip_prefix("thread:").and_then(|id| id.parse().ok()) {
             self.open_thread(&OpenThread { id }, window, cx);
+        } else if let Some((host, id)) =
+            key.strip_prefix("remote:").and_then(|k| k.rsplit_once('#'))
+        {
+            // That machine connects after the window opens: its thread opens once it lists it (`restore_remote`).
+            if let Ok(id) = id.parse() {
+                self.env.restore = Some((host.to_owned(), id));
+            }
         } else if key == "bots" {
             self.show(Page::Bots, window, cx);
         } else if let Some(kind) = key

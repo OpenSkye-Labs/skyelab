@@ -107,4 +107,32 @@ impl Workspace {
         cx.notify();
         Some(changes)
     }
+
+    /// The remote thread the window showed at quit, once its machine is connected and lists it: opened, unless the
+    /// window has moved on to another page meanwhile.
+    pub(in crate::workspace) fn restore_remote(
+        &mut self,
+        env: &Entity<RemoteEnv>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((host, id)) = self.env.restore.clone() else {
+            return;
+        };
+        let e = env.read(cx);
+        let ready = e.state == crate::environment::ConnState::Connected
+            && e.threads.iter().any(|t| t.id == id);
+        if !e.host.eq_ignore_ascii_case(&host) || !ready {
+            return;
+        }
+        self.env.restore = None;
+        if !matches!(self.page, Page::Welcome) {
+            return;
+        }
+        let (handle, ws, env) = (self.window_handle, cx.entity().downgrade(), env.clone());
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |_, window, cx| {
+                let _ = ws.update(cx, |ws, cx| ws.open_thread_on(env, id, window, cx));
+            });
+        });
+    }
 }
