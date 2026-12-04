@@ -59,10 +59,11 @@ Three PRs passed their own CI and then broke `main` or another branch: #150's fo
   `main` moved since), `git fetch origin && git merge origin/main`, rerun `/verify` on that tree, and push the merge,
   so CI tests the combined tree too. The gate's `main-merged` step fails while the branch lacks the fetched
   `origin/main`. The PR template has a checkbox for it.
-- **Windows, locally:** the gate's `windows` step runs `scripts/check-windows.sh` (x86_64) when a diff since
-  `origin/main` changes a `cfg(unix|windows|target_os…)` line or a `mod` / `#[path]` line. That is about 2 minutes
-  cold and seconds warm. It skips with a note when cargo-xwin or llvm isn't installed; CI's Windows jobs still
-  run. It caught a unix-only helper in the PR that added it.
+- **Windows, locally:** the gate's `windows` step runs `scripts/check-windows.sh` (x86_64) whenever a `.rs`,
+  `Cargo.toml`, `Cargo.lock` or `.cargo/config.toml` changed since `origin/main`; about 80 s warm. It once ran only on
+  changed `cfg` / `mod` lines and missed three escapes (#272, #276, #277): a test helper with no cfg, used only by
+  `#[cfg(unix)]` tests in another file, is dead code on Windows and fails `clippy -D warnings`. It skips with a note
+  when cargo-xwin or llvm isn't installed; CI's Windows jobs still run.
 - **No test reads a value that differs between machines**: tests see one long machine name
   (`composer_machine::TEST_MACHINE`), so local runs and CI lay out the same footer.
 - **A test that orders two async results holds the first one** (a `.fake-hold-*` file the test removes), never a
@@ -105,6 +106,9 @@ it and attach the files plus `SHA256SUMS` (the in-app updater refuses anything i
   serde escapes it already.
 - `/w` or `/home/me/x` is not absolute (no drive). Code that checks `is_absolute()` (session import, account config
   dirs, bindings) rejects it, so tests build paths from a temp dir, or `C:\w` under `cfg(windows)`.
+- A temp dir is under `~\AppData`, which the daemon's remote folder rules deny. Remote and daemon tests that serve a
+  project folder put it under `target/` on Windows instead, or the request is refused and the test waits out its
+  timeout (R6's 60 s hangs).
 - `canonicalize` returns `\\?\C:\…`, git prints `C:/…`. Canonicalize both sides before comparing.
 - Git can't take a `\\?\C:\…` path as a folder to create: `git worktree add \\?\C:\…` fails with "could not
   create leading directories of '//?/C:/…': Invalid argument" (`-C \\?\…` works). Paths handed to git as
