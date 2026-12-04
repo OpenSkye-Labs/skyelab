@@ -87,3 +87,27 @@ fn a_client_keeps_only_plain_paths_and_bounded_branches() {
     let back: GitReply = serde_json::from_str(&serde_json::to_string(&reply).unwrap()).unwrap();
     assert_eq!(back, reply);
 }
+
+#[test]
+fn an_accounts_spend_is_kept_to_its_thirty_days() {
+    use skyelab_protocol::{AccountInfo, DaySpend, MachineResources, SPEND_DAYS};
+    let day = |days_ago| DaySpend {
+        days_ago,
+        cost_micros: 1,
+        tokens: 1,
+        turns: 1,
+    };
+    let sent = MachineResources {
+        accounts: vec![AccountInfo {
+            spend: vec![day(0), day(SPEND_DAYS - 1), day(SPEND_DAYS), day(400)],
+            ..AccountInfo::default()
+        }],
+        ..MachineResources::default()
+    };
+    let kept = sent.bounded();
+    assert_eq!(kept.accounts[0].spend, [day(0), day(SPEND_DAYS - 1)]);
+    // An older machine sends none: the field is optional on the wire.
+    let old: AccountInfo =
+        serde_json::from_value(json!({"id": "a", "label": "A", "provider": "claude"})).unwrap();
+    assert!(old.spend.is_empty());
+}

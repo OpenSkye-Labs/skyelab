@@ -69,6 +69,23 @@ pub struct AccountInfo {
     /// Until then (Unix seconds), when that reading said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limited_until: Option<i64>,
+    /// What its turns there cost per day, over the last [`SPEND_DAYS`] days (1.14; an older machine sends none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spend: Vec<DaySpend>,
+}
+
+/// How many days of spend an account publishes: the Usage page's longest range.
+pub const SPEND_DAYS: u16 = 30;
+
+/// One day of an account's turns, as their agents reported them there.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DaySpend {
+    /// 0 is today there, so machines in other time zones still line up by day.
+    pub days_ago: u16,
+    /// Millionths of a US dollar.
+    pub cost_micros: u64,
+    pub tokens: u64,
+    pub turns: u32,
 }
 
 /// One rate-limit window as last read.
@@ -112,6 +129,10 @@ impl MachineResources {
                     used_percent: u.used_percent.min(1000),
                     ..u
                 }),
+                spend: (a.spend.into_iter())
+                    .filter(|d| d.days_ago < SPEND_DAYS)
+                    .take(usize::from(SPEND_DAYS))
+                    .collect(),
                 ..a
             }),
         }

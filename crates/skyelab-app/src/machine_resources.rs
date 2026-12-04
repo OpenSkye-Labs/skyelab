@@ -21,6 +21,8 @@ pub(crate) struct Inputs<'a> {
     pub accounts: &'a [Account],
     pub signed_in: &'a dyn Fn(&Account) -> Option<bool>,
     pub usage: &'a [AccountUsage],
+    /// The Usage page's rows for the last 30 days (`Store::usage_days`), summed per account and day for the spend.
+    pub spend: &'a [skyelab_store::usage::UsageDay],
     pub versions: &'a [Option<String>],
     pub codex_models: &'a [ModelInfo],
     pub now_ms: i64,
@@ -113,6 +115,7 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     .unwrap_or_default(),
                 limited: limited.is_some(),
                 limited_until: limited.flatten(),
+                spend: spend_of(i.spend, &a.id),
             })
         })
         .collect();
@@ -120,6 +123,20 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
         providers,
         accounts,
     }
+}
+
+/// Account `id`'s turns per day, today first; days with none are left out.
+fn spend_of(rows: &[skyelab_store::usage::UsageDay], id: &str) -> Vec<skyelab_protocol::DaySpend> {
+    let daily = skyelab_store::usage::daily(rows, |r| r.account_id == id);
+    (daily.iter().rev().enumerate())
+        .filter(|(_, s)| s.turns > 0)
+        .map(|(ago, s)| skyelab_protocol::DaySpend {
+            days_ago: ago as u16,
+            cost_micros: (s.cost_usd.max(0.) * 1e6).round() as u64,
+            tokens: s.tokens(),
+            turns: u32::try_from(s.turns).unwrap_or(u32::MAX),
+        })
+        .collect()
 }
 
 /// Yes or no from the cached sign-in check; anything else (checking, not found, failed) is unknown.
@@ -213,10 +230,16 @@ pub fn install(
                                     .collect::<Vec<_>>()
                             })
                             .unwrap_or_default();
-                        Some((config.accounts, usage))
+                        let since = skyelab_store::usage::since(
+                            crate::workspace::usage_page::today_start(),
+                        );
+                        let spend = (crate::workspace::lock(&store).ok())
+                            .and_then(|s| s.usage_days(since).ok())
+                            .unwrap_or_default();
+                        Some((config.accounts, usage, spend))
                     })
                     .await;
-                let Some((accounts, usage)) = read else {
+                let Some((accounts, usage, spend)) = read else {
                     cx.background_executor().timer(EVERY).await;
                     continue;
                 };
@@ -233,6 +256,7 @@ pub fn install(
                         accounts: &accounts,
                         signed_in: &|a| signed_in(login.get(a)),
                         usage: &usage,
+                        spend: &spend,
                         versions: &versions,
                         codex_models: &codex,
                         now_ms: crate::ui::now_ms(),

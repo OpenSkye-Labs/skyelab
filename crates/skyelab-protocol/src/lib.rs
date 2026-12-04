@@ -27,8 +27,8 @@ pub use git::{
 };
 pub use magicdns::is_magicdns_name;
 pub use resources::{
-    AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
-    ProviderInfo, RESOURCES_SINCE_MINOR, UsageLimit,
+    AccountInfo, DaySpend, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
+    ProviderInfo, RESOURCES_SINCE_MINOR, SPEND_DAYS, UsageLimit,
 };
 pub use rows::{Project, Thread, ThreadRow};
 pub use shell::{ShellChange, ShellDelta, ShellSnapshot};

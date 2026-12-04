@@ -27,6 +27,7 @@ pub(super) fn check(
         accounts: &[],
         signed_in: &|_| None,
         usage: &[],
+        spend: &[],
         versions: &[],
         codex_models: codex,
         now_ms: 0,

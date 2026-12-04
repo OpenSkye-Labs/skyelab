@@ -141,7 +141,7 @@ pub fn derive(data: &UsageData, range: Range, metric: Metric) -> UsageView {
 }
 
 /// Local midnight today, in ms since the epoch.
-fn today_start() -> i64 {
+pub(crate) fn today_start() -> i64 {
     use chrono::{Local, TimeZone as _};
     let midnight = Local::now().date_naive().and_hms_opt(0, 0, 0);
     // A DST gap at midnight has no local midnight: UTC's is a day boundary too.
