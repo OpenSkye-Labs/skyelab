@@ -310,3 +310,62 @@ fn a_worktree_never_shows_the_branch_of_a_hidden_gitdir() {
     assert_eq!(wt.branch, None, "BRANCH LEAKED");
     assert!(!wt.git);
 }
+
+#[test]
+fn a_worktree_gitdir_hidden_below_a_repos_git_shows_no_branch() {
+    let rig = rig();
+    let private = rig.home.join("projects/repo/.git/.private");
+    std::fs::create_dir_all(&private).expect("mkdir");
+    std::fs::write(private.join("HEAD"), "ref: refs/heads/secret-branch\n").expect("head");
+    std::fs::create_dir_all(rig.home.join("projects/wt2")).expect("mkdir");
+    std::fs::write(
+        rig.home.join("projects/wt2/.git"),
+        format!("gitdir: {}\n", private.display()),
+    )
+    .expect("git file");
+    let wt = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "wt2")
+        .expect("listed");
+    assert_eq!(wt.branch, None, "BRANCH LEAKED");
+    assert!(!wt.git);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_symlinked_head_into_a_hidden_repo_shows_no_branch() {
+    let rig = rig();
+    let hidden = rig.home.join(".private-repo/.git");
+    std::fs::create_dir_all(&hidden).expect("mkdir");
+    std::fs::write(hidden.join("HEAD"), "ref: refs/heads/secret-branch\n").expect("head");
+    let git = rig.home.join("projects/repo3/.git");
+    std::fs::create_dir_all(&git).expect("mkdir");
+    std::os::unix::fs::symlink(hidden.join("HEAD"), git.join("HEAD")).expect("link");
+    let repo = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "repo3")
+        .expect("listed");
+    assert_eq!(repo.branch, None, "BRANCH LEAKED through a symlinked HEAD");
+}
+
+#[test]
+#[cfg(unix)]
+fn a_fifo_head_shows_no_branch_and_never_blocks() {
+    let rig = rig();
+    let git = rig.home.join("projects/repo4/.git");
+    std::fs::create_dir_all(&git).expect("mkdir");
+    let made = std::process::Command::new("mkfifo")
+        .arg(git.join("HEAD"))
+        .status()
+        .expect("mkfifo");
+    assert!(made.success());
+    // A blocking open would hang the listing until the test's read times out.
+    let repo = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "repo4")
+        .expect("listed");
+    assert_eq!(repo.branch, None);
+}

@@ -6,7 +6,7 @@ mod panel;
 mod scopes;
 mod status;
 
-pub(crate) use agents::internal;
+pub(crate) use agents::{MAX_OUTSIDE_QUEUED, internal};
 pub use agents::{RemoteCall, Reply, UiAgents};
 pub use panel::RemotePanel;
 pub(crate) use panel::{status_chip, status_details};

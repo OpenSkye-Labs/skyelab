@@ -6825,6 +6825,7 @@ dependencies = [
  "flume",
  "futures",
  "rcgen",
+ "rustix",
  "rustls",
  "serde_json",
  "skyelab-core",

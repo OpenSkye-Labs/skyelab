@@ -77,6 +77,17 @@ pub fn typed_path(query: &str, home: Option<&Path>) -> Option<PathBuf> {
 /// The subfolders of `b.dir` whose names start with the filter (ignoring case), then those containing it, each
 /// group sorted by name; hidden ones only when the filter starts with `.`. At most `limit`.
 pub fn list(b: &Browse, limit: usize) -> Vec<Folder> {
+    list_without_git(b, limit)
+        .into_iter()
+        .map(|f| Folder {
+            git: git_info(&f.path),
+            ..f
+        })
+        .collect()
+}
+
+/// [`list`] without reading any repo's git state (`git` is `None`), for a caller that checks where it points first.
+pub fn list_without_git(b: &Browse, limit: usize) -> Vec<Folder> {
     let Ok(entries) = std::fs::read_dir(&b.dir) else {
         return Vec::new();
     };
@@ -105,7 +116,7 @@ pub fn list(b: &Browse, limit: usize) -> Vec<Folder> {
         .into_iter()
         .take(limit)
         .map(|(_, name, path)| Folder {
-            git: git_info(&path),
+            git: None,
             name,
             path,
         })

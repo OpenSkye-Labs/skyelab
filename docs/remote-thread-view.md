@@ -36,14 +36,19 @@ picking moves the draft there with its text. Once the first message is sent the 
 (`{name, data}`, standard base64). A send with nothing picked, the mode as the thread runs there and no files carries
 no `options`, so a 1.9 machine still takes it. The client never sends `options` to a machine older than 1.10: the
 call fails at once with "update SkyeLab on <machine>" (`Client::start_thread_with`). The daemon's message cap is
-8 MiB to carry attachments: at most 10 files and 4 MiB decoded per message (`TurnOptions::decoded`, checked before
-decoding), names cut to their last path component.
+8 MiB to carry attachments, but only for an approved connection: until its hello is approved a connection reads
+messages of at most 64 KiB (`serve::widen` re-wraps the socket with the full cap; tokio-tungstenite can't change a
+live stream's config). A message carries at most 10 files and 4 MiB decoded (`TurnOptions::decoded`, checked before
+decoding), names cut to their last path component. A prompt over the 120,000-character limit is refused with that reason before
+anything else, and another machine's message is refused while 16 messages already wait behind a running turn
+(a Cursor turn queues every follow-up).
 
 ## What the serving machine checks
 
 Every value is checked against what that machine offers for the folder's provider, the same lists its resources
 advertise (`workspace/remote_turn_options.rs`): an unknown model, effort or mode is refused whole before anything
-runs, and so is `bypass` (Full access is turned on at that machine only). Each file goes through the agent's own
+runs, and so is `bypass` (Full access is turned on at that machine only). `accept_edits` (Accept edits) stays allowed: it is a
+mode this machine offers locally too, and an approved device can already allow each edit from its approval cards. Each file goes through the agent's own
 attachment checks (`Attachment::new`: size and kind by content; images, PDFs and text) and the provider's fit
 (`composer_fit::unfit`). The pick and mode then go on the thread as a pick there would, and the files ride with that
 one message only. The account is never the client's: the folder's binding there decides it, as for every remote call.
