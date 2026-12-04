@@ -300,6 +300,7 @@ impl Workspace {
                 tab.update(cx, |t, cx| t.rebind_remote(new.clone(), cx));
             }
         }
+        self.rebind_git_tabs(old, new, cx);
     }
 
     /// The thread of `env` the page shows, if any.

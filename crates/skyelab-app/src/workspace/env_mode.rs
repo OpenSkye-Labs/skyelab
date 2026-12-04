@@ -8,7 +8,7 @@ use super::env_linked::ToggleLinkedEnvironment;
 use super::env_picker::{
     ConnectTyped, EnvPicker, ForgetEnvironment, MENU_W, ShowEnvironments, ToggleEnvironments,
 };
-use super::thread::{ThreadView, ThreadViewEvent};
+use super::thread::ThreadView;
 use crate::environment::RemoteEnv;
 use crate::ui::ActiveTheme as _;
 use crate::ui::FocusTrapExt as _;
@@ -69,6 +69,9 @@ pub(super) struct EnvMode {
     options: Options,
     _save: Option<Task<()>>,
 }
+
+#[path = "env_remote_tab.rs"]
+mod remote_tab;
 
 impl Workspace {
     /// Shows the environment picker. `options` is how remote machines are dialed (tests allow loopback).
@@ -414,24 +417,6 @@ impl Workspace {
             )
         });
         self.add_remote_tab(view, window, cx);
-    }
-
-    fn add_remote_tab(
-        &mut self,
-        view: Entity<ThreadView>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // Every other event names this machine's folders, scripts or store: none applies to another machine's thread.
-        let sub = cx.subscribe(&view, |_, view, e: &ThreadViewEvent, cx| {
-            if let ThreadViewEvent::RemoteStarted = e
-                && let Some(env) = view.read(cx).remote_env().cloned()
-            {
-                env.update(cx, |e, cx| e.load_threads(cx));
-            }
-        });
-        self.env.tabs.push((view.clone(), sub));
-        self.show(Page::RemoteThread(view.downgrade()), window, cx);
     }
 
     /// The status bar's machines item: how many saved machines are on and connected. `None` with none saved.

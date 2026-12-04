@@ -53,9 +53,12 @@ impl Client {
         if options.is_empty() {
             return Some(None);
         }
-        let old = self
-            .hello()
-            .is_none_or(|h| h.protocol.minor < skyelab_protocol::TURN_OPTIONS_SINCE_MINOR);
+        // A new worktree there (1.12) is a choice a 1.10 machine would drop as well.
+        let needs = match options.worktree {
+            true => skyelab_protocol::GIT_SINCE_MINOR,
+            false => skyelab_protocol::TURN_OPTIONS_SINCE_MINOR,
+        };
+        let old = self.hello().is_none_or(|h| h.protocol.minor < needs);
         (!old).then_some(Some(options))
     }
 

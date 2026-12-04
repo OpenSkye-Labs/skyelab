@@ -2,21 +2,33 @@
 //! itself. The match is exhaustive, so a new call can't compile until it names its scope.
 
 use skyelab_core::DeviceScope;
-use skyelab_protocol::{Call, ErrorCode, RpcError};
+use skyelab_protocol::{Call, ErrorCode, GitOp, RpcError};
 
 use crate::access::{SharedAccess, Who, lock};
 use crate::peers::{Peers, lock_peers};
 
-/// The scope `call` needs. Every call from before 1.11 needs [`DeviceScope::OperateThreads`], which every approval
-/// had then, so nothing an older device did is lost and nothing new comes with it.
-pub(crate) fn required(call: &Call) -> DeviceScope {
+/// The scopes `call` needs, all of them. Every call from before 1.11 needs [`DeviceScope::OperateThreads`], which every
+/// approval had then, so nothing an older device did is lost and nothing new comes with it. Reading a folder's files
+/// and diff (1.12) needs Browse folders and Run threads too: browsing alone never read a file's contents.
+pub(crate) fn required(call: &Call) -> &'static [DeviceScope] {
+    use DeviceScope::{AddProjects, BrowseFolders, OperateThreads, Terminal};
     match call {
-        Call::BrowseFolder { .. } => DeviceScope::BrowseFolders,
-        Call::AddProject { .. } => DeviceScope::AddProjects,
+        Call::BrowseFolder { .. } => &[BrowseFolders],
+        Call::AddProject { .. } => &[AddProjects],
         Call::TerminalOpen { .. }
         | Call::TerminalWrite { .. }
         | Call::TerminalResize { .. }
-        | Call::TerminalClose { .. } => DeviceScope::Terminal,
+        | Call::TerminalClose { .. } => &[Terminal],
+        Call::Git { op, .. } => match op {
+            GitOp::Changes { .. }
+            | GitOp::FileDiff { .. }
+            | GitOp::ListDir { .. }
+            | GitOp::ReadFile { .. }
+            | GitOp::Branch => &[BrowseFolders, OperateThreads],
+            GitOp::Commit { .. } | GitOp::Push | GitOp::Pull | GitOp::CreatePr { .. } => {
+                &[OperateThreads]
+            }
+        },
         Call::Hello { .. }
         | Call::ListProjects
         | Call::ListThreads { .. }
@@ -32,8 +44,18 @@ pub(crate) fn required(call: &Call) -> DeviceScope {
         | Call::ShelveThread { .. }
         | Call::SubscribeShell
         | Call::Delegate { .. }
-        | Call::SubscribeResources => DeviceScope::OperateThreads,
+        | Call::SubscribeResources => &[OperateThreads],
     }
+}
+
+/// The refusal for the first scope `call` needs that the connection's approval lacks now.
+pub(crate) fn refused(
+    call: &Call,
+    access: &SharedAccess,
+    peers: &Peers,
+    who: &Who,
+) -> Option<RpcError> {
+    (required(call).iter()).find_map(|scope| refusal(access, peers, who, *scope))
 }
 
 /// `None` when the connection's approval has `scope` now, else the refusal to send. Read at each call, so a change

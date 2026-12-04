@@ -141,6 +141,8 @@ pub fn approvals() -> Vec<crate::Approval> {
 
 mod tailnet;
 pub use tailnet::{FakeTailnet, Peer, node};
+mod ran;
+pub use ran::Ran;
 
 /// Daemon settings for tests: `port` (0 picks one), the default gate timeout, and the test key approved
 /// ([`approvals`]). The gate covers whois and the TLS handshake, so a short one rejects good clients on a loaded
@@ -151,19 +153,6 @@ pub fn config(port: u16) -> Config {
         approved: approvals(),
         ..Config::default()
     }
-}
-
-/// What the agents backend was asked to run.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Ran {
-    Start(i64, String),
-    Send(i64, String),
-    Interrupt(i64),
-    Answer(i64, String, skyelab_protocol::PermissionAnswer),
-    Questions(i64, String, Vec<Vec<String>>),
-    Shelve(i64, bool, Option<i64>),
-    /// A `delegate` call: the origin node the connection proved, and the op as JSON.
-    Delegate(String, String),
 }
 
 /// The agent calls an [`Env`] saw. With `fail`, every call is still recorded, then fails like an unwired desktop.
@@ -177,6 +166,8 @@ pub struct Recorder {
     pub callers: Mutex<Vec<skyelab_protocol::Delegator>>,
     /// The options of every start or send that carried some (1.10), in order.
     pub options: Mutex<Vec<skyelab_protocol::TurnOptions>>,
+    /// Every `git` op that reached the agents (1.12), with its thread.
+    pub git: Mutex<Vec<(Option<i64>, skyelab_protocol::GitOp)>>,
 }
 
 /// Records calls; a start creates the thread row (account "work") with its prompt, so it can be listed and watched.
@@ -306,6 +297,59 @@ impl Agents for RecordingAgents {
             serde_json::json!({"ok": true, "origin": origin.node_id, "device": origin.device,
             "thread_id": 900, "status": "running", "done": true}),
         )
+    }
+    /// `a.txt` changed ("one" to "two") on `main`; an action answers what it ran.
+    fn git(
+        &self,
+        thread_id: Option<i64>,
+        _: &std::path::Path,
+        op: skyelab_protocol::GitOp,
+    ) -> Result<skyelab_protocol::GitReply, RpcError> {
+        use skyelab_protocol::{DiffRow as R, GitOp, GitReply, LineKind};
+        let git = &self.recorder.git;
+        git.lock().expect("git lock").push((thread_id, op.clone()));
+        let line = |kind, old, new, text: &str| R::Line {
+            old,
+            new,
+            kind,
+            text: text.into(),
+        };
+        Ok(match op {
+            GitOp::Changes { .. } | GitOp::FileDiff { .. } => {
+                GitReply::Changes(skyelab_protocol::WireChanges {
+                    files: vec![skyelab_protocol::ChangedFile {
+                        path: "a.txt".into(),
+                        old_path: None,
+                        status: skyelab_protocol::FileStatus::Modified,
+                        binary: false,
+                    }],
+                    rows: vec![
+                        R::File { file: 0 },
+                        R::Hunk {
+                            header: "@@ -1 +1 @@".into(),
+                        },
+                        line(LineKind::Removed, Some(1), None, "one"),
+                        line(LineKind::Added, None, Some(1), "two"),
+                    ],
+                    tree: Some("a".repeat(40)),
+                    uncommitted: 1,
+                    pending: vec!["a.txt".into()],
+                    ..Default::default()
+                })
+            }
+            GitOp::Branch => GitReply::Branch(skyelab_protocol::BranchInfo {
+                branch: Some("main".into()),
+                repo: true,
+                changed: Some(1),
+                ..Default::default()
+            }),
+            GitOp::CreatePr { .. } => GitReply::PrOpened {
+                url: "https://github.com/o/r/pull/1".into(),
+            },
+            other => GitReply::Done {
+                note: format!("ran {}", serde_json::to_value(&other).expect("op")["op"]),
+            },
+        })
     }
     /// Writes the store as the app does, so a listing shows the shelf.
     fn shelve_thread(

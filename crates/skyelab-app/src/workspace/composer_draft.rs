@@ -188,6 +188,10 @@ impl ThreadView {
         if self.thread.is_none() && self.composer.extras.pending_pr.is_some() {
             return;
         }
+        // Another machine's draft: its project id names a project there, never one of this store's.
+        if self.remote.is_some() {
+            return;
+        }
         let text = self.prompt.read(cx).value();
         if *text != *self.composer.extras.saved_text {
             self.composer.extras.saved_text = text.to_string();

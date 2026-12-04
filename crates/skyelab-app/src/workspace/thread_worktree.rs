@@ -40,8 +40,9 @@ impl ThreadView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // A remote draft's checkout is its machine's (R6).
-        if self.thread.is_none() && !self.starting && self.remote.is_none() {
+        // A remote draft picks its machine's checkout only when that machine can take it (1.12).
+        let here = self.remote.is_none() || self.remote_speaks_git(cx);
+        if self.thread.is_none() && !self.starting && here && self.is_draft() {
             self.wt.use_worktree = !self.wt.use_worktree;
             cx.notify();
         }

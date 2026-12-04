@@ -63,7 +63,8 @@ that impossible: **every folder is bound to exactly one account (Claude, Codex, 
   terminals get the same through the `skyelab thread …` command line (`start`, `send`, `show --follow`, `wait`,
   `stop`, with `--json`; `skyelab --help` or `skyelab <command> --help` lists them; `skyelab --version` prints the version) on macOS and Linux; on Windows its output reaches only a redirect for now (#115).
 - **Your machines**: share a machine over your Tailscale tailnet and run threads on it from another one, in the same
-  thread page and composer as a local thread (that machine's models, modes and your attachments); agents can
+  thread page and composer as a local thread (that machine's models, modes and your attachments, and its diff, files
+  and Commit / Push / PR, run there); agents can
   delegate there too, under that machine's own account for each folder, and you can add a project on it from here
   (with the scopes you tick per device on that machine), or open a terminal and run its scripts there. A mobile
   client is in progress.

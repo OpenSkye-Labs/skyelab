@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 
 use super::thread_checkpoints::shared_claims::{self, Attribution};
 
+#[path = "changes_wire.rs"]
+pub(super) mod wire;
+
 /// Untracked files come from the agent, so what is read of them for display is capped per file and in total.
 const MAX_UNTRACKED_FILE: u64 = 1 << 20;
 const MAX_UNTRACKED_TOTAL: u64 = 16 << 20;

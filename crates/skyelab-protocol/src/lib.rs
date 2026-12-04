@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 mod delegate;
 mod device;
 mod folders;
+mod git;
 mod magicdns;
 mod resources;
 mod rows;
@@ -18,6 +19,11 @@ mod turn;
 pub use delegate::{DELEGATION_SINCE_MINOR, DelegateOp, DelegatedFrom, Delegator, Login};
 pub use device::{device_code, device_key_hash, is_device_key, new_device_key};
 pub use folders::{FolderEntry, FolderListing, MAX_BROWSE_PATH, MAX_FOLDERS, PROJECTS_SINCE_MINOR};
+pub use git::{
+    BranchInfo, ChangedFile, DiffRow, DirEntry, DirListing, EntryKind, FileContent, FileStatus,
+    GIT_SINCE_MINOR, GIT_WRITE_TIMEOUT, GitAt, GitOp, GitReply, LineKind, MAX_COMMIT_PATHS,
+    MAX_DIFF_BYTES, MAX_DIR_ENTRIES, MAX_GIT_PATH, MAX_GIT_TEXT, WireChanges,
+};
 pub use magicdns::is_magicdns_name;
 pub use resources::{
     AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
@@ -241,6 +247,12 @@ pub enum Call {
     TerminalClose {
         terminal_id: u64,
     },
+    /// Reads or acts on a thread's (or project's) folder here (1.12): [`Reply::Git`]. Reads need the device's browse
+    /// and run-threads scopes; commit, push, pull and PRs need run threads.
+    Git {
+        at: GitAt,
+        op: GitOp,
+    },
 }
 
 /// What a remote user may answer a permission request with (1.3).
@@ -309,6 +321,8 @@ pub enum Reply {
     Folders(FolderListing),
     /// The answer to `add_project` (1.11): the project as listed there.
     ProjectAdded(Project),
+    /// The answer to `git` (1.12), boxed: a diff outweighs every other reply.
+    Git(Box<GitReply>),
     /// For calls with nothing to return (`send_message`, `interrupt`, `answer_permission`, `answer_questions`,
     /// `stop_forward`, `open_tunnel`, `shelve_thread`).
     Ok,

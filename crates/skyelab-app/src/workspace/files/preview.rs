@@ -12,18 +12,20 @@ use crate::ui::{h_flex, v_flex};
 use crate::workspace::thread_find::{
     CloseFind, Find, FindInThread, FindNext, FindPrevious, find_bar, open_bar,
 };
-use anyhow::Context as _;
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, ObjectFit,
     SharedString, Task, Window, div, img, prelude::*,
 };
 use skyelab_core::files::Preview;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[path = "preview_edit.rs"]
 mod edit;
+#[path = "preview_remote.rs"]
+mod remote;
 pub(in crate::workspace) use edit::{SAVE_KEY, SaveFile};
+pub(in crate::workspace) use remote::{image, is_remote, remote_root};
 
 #[cfg(all(test, unix))] // the workspace fixture runs the fake agent, a shell script
 #[path = "../preview_edit_test.rs"]
@@ -293,38 +295,6 @@ impl PreviewPanel {
     }
 }
 
-/// The image file `full` (already checked by `read_preview`: inside the folder, at most its size cap), read once. Its
-/// format comes from its bytes, as GPUI's path loader did, and is one of `read_preview`'s rasters: never SVG (it can
-/// load files from its hrefs).
-pub(in crate::workspace) fn image(full: &Path) -> anyhow::Result<Arc<gpui::Image>> {
-    // The cap again: the file may have grown since it was checked.
-    let mut bytes = Vec::new();
-    std::io::Read::read_to_end(
-        &mut std::io::Read::take(
-            std::fs::File::open(full).context("Can't read this file.")?,
-            skyelab_core::files::MAX_IMAGE_BYTES + 1,
-        ),
-        &mut bytes,
-    )
-    .context("Can't read this file.")?;
-    if bytes.len() as u64 > skyelab_core::files::MAX_IMAGE_BYTES {
-        anyhow::bail!("This file is too large to preview.");
-    }
-    use gpui::ImageFormat as F;
-    let format = match bytes.as_slice() {
-        [0x89, b'P', b'N', b'G', ..] => F::Png,
-        [0xFF, 0xD8, 0xFF, ..] => F::Jpeg,
-        [b'G', b'I', b'F', b'8', ..] => F::Gif,
-        b if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => F::Webp,
-        [b'B', b'M', ..] => F::Bmp,
-        _ => anyhow::bail!("This file isn't an image this preview draws."),
-    };
-    use crate::ui::image_limits::Refused;
-    crate::ui::image_limits::image(format, bytes).map_err(|refused| match refused {
-        Refused::TooLarge(_) => anyhow::anyhow!("This image is too large to preview."),
-        Refused::Unreadable => anyhow::anyhow!("This file isn't an image this preview draws."),
-    })
-}
 impl EventEmitter<OpenInEditor> for PreviewPanel {}
 impl EventEmitter<ClosePreview> for PreviewPanel {}
 impl EventEmitter<ToggleFileTree> for PreviewPanel {}
@@ -349,7 +319,8 @@ impl BasePanel for PreviewPanel {
         !self.edit.dirty
     }
     fn on_removed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.path.as_os_str().is_empty() {
+        // Another machine's file can't be reopened as a file here.
+        if !self.path.as_os_str().is_empty() && !is_remote(&self.root) {
             let (root, path) = (self.root.clone(), self.path.clone());
             crate::workspace::reopen::remember(
                 window,
@@ -425,19 +396,22 @@ impl Render for PreviewPanel {
                         .on_click(cx.listener(|this, _, window, cx| this.toggle_edit(window, cx))),
                 )
             })
-            .child(
-                Button::new("preview-open-editor")
-                    .ghost()
-                    .xsmall()
-                    .icon(SkyeIcon::ExternalLink)
-                    .tooltip("Open in editor")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        cx.emit(OpenInEditor {
-                            root: this.root.clone(),
-                            path: this.path.clone(),
-                        })
-                    })),
-            )
+            // Another machine's file has no editor here to open in.
+            .when(!is_remote(&self.root), |row| {
+                row.child(
+                    Button::new("preview-open-editor")
+                        .ghost()
+                        .xsmall()
+                        .icon(SkyeIcon::ExternalLink)
+                        .tooltip("Open in editor")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.emit(OpenInEditor {
+                                root: this.root.clone(),
+                                path: this.path.clone(),
+                            })
+                        })),
+                )
+            })
             .when(self.in_files_tab, |row| {
                 let shown = self.tree_shown;
                 row.child(

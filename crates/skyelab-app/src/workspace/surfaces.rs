@@ -51,14 +51,18 @@ pub(super) fn bind_keys(cx: &mut App) {
 #[derive(Clone, Copy, PartialEq, Default)]
 struct Avail {
     thread: bool,
+    /// The thread's folder is on this machine: Search reads it here.
+    local: bool,
     pr: bool,
     side_chat: bool,
 }
 
-fn avail(v: &ThreadView) -> Avail {
+/// Another machine's thread has Files and Diff when it speaks 1.12 (R6); Search stays this machine's.
+fn avail(v: &ThreadView, cx: &App) -> Avail {
     let row = v.thread.as_ref();
     Avail {
-        thread: true,
+        thread: v.remote.is_none() || v.remote_speaks_git(cx),
+        local: v.remote.is_none(),
         pr: row.is_some_and(|t| t.pr_url.is_some()),
         side_chat: row.is_some_and(|t| t.side_of.is_none()),
     }
@@ -90,18 +94,24 @@ impl SurfacesPanel {
         }
     }
 
+    /// Files and Diff, and Search, are on for the thread followed (tests).
+    #[cfg(test)]
+    pub(in crate::workspace) fn offers(&self) -> (bool, bool) {
+        (self.avail.thread, self.avail.thread && self.avail.local)
+    }
+
     /// Follows `view`, the thread the window shows (none on Welcome or Settings).
     pub(super) fn set_thread(&mut self, view: Option<Entity<ThreadView>>, cx: &mut Context<Self>) {
         self._sub = view.as_ref().map(|view| {
             cx.observe(view, |this, view, cx| {
-                let now = avail(view.read(cx));
+                let now = avail(view.read(cx), cx);
                 if now != this.avail {
                     this.avail = now;
                     cx.notify();
                 }
             })
         });
-        self.avail = view.map(|v| avail(v.read(cx))).unwrap_or_default();
+        self.avail = view.map(|v| avail(v.read(cx), cx)).unwrap_or_default();
         cx.notify();
     }
 }
@@ -172,7 +182,7 @@ impl Render for SurfacesPanel {
                 SkyeIcon::Search,
                 "Search",
                 "/",
-                a.thread,
+                a.thread && a.local,
                 "Available from a thread.",
                 Box::new(SearchFiles),
             ),
@@ -328,15 +338,15 @@ impl Workspace {
         el: gpui::Stateful<gpui::Div>,
         cx: &Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        // A remote thread's Changes and side chats are its machine's (R6): not offered while one is shown.
+        // A remote thread's Changes come from its machine (R6, `open_remote_changes`); its side chats aren't offered.
         let local = !self.shows_remote_thread();
-        el.when(local, |el| {
-            el.on_action(cx.listener(|this, _: &OpenThreadChanges, window, cx| {
-                if let Some(view) = this.current_thread() {
-                    this.open_changes(&view, window, cx);
-                }
-            }))
-        })
+        el.on_action(cx.listener(|this, _: &OpenThreadChanges, window, cx| {
+            if let Some(view) = this.current_thread() {
+                this.open_changes(&view, window, cx);
+            } else if let Some(view) = this.shown_remote_view() {
+                this.open_remote_changes(&view, window, cx);
+            }
+        }))
         .on_action(cx.listener(|this, _: &OpenSurfaceTerminal, window, cx| {
             this.new_terminal(&NewTerminal, window, cx);
             // Terminals live in the drawer: a panel left showing only this picker goes away.

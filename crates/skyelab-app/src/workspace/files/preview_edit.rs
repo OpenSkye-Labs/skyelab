@@ -79,7 +79,7 @@ impl PreviewPanel {
         self.edit.dirty
     }
 
-    pub(super) fn can_edit(&self) -> bool {
+    pub(in crate::workspace) fn can_edit(&self) -> bool {
         matches!(self.body, Body::Text) && self.edit.base.is_some()
     }
 
