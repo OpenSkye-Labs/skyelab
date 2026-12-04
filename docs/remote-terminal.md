@@ -62,6 +62,9 @@ there": the shells are gone there, so a reconnect can't re-attach them. The tab 
 connection) instead of an account, is never saved for a restart, shows only with its own thread, and closes with
 that thread's page.
 
+An open sent just before a drop can go out on the next connection after its pane ended there; the pane's task closes
+that shell as soon as the open answers, so it never runs unseen or holds a slot of the device's cap.
+
 ## Not yet
 
 - A Windows machine can't serve terminals (`RawPty` has no ConPTY reader yet); it refuses with a message, pinned by
@@ -72,7 +75,5 @@ that thread's page.
 - Scripts on another machine's thread run from the palette (`RunRemoteScript`, which no key can be bound to: script
   ids are each machine's own). The details card isn't drawn for a remote thread; its script list is still fed from that
   machine's project rows (never this machine's store under a remote id) and Run goes through `RunRemoteScript`.
-- An open sent just before a drop can go out on the next connection after its pane ended there; the pane's task closes
-  that shell as soon as the open answers, so it never runs unseen or holds a slot of the device's cap.
 - Closing a remote tab never asks first (there is no process probe across machines), and a remote pane's path links and
   Add to prompt do nothing.
