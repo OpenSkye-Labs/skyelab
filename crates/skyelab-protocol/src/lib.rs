@@ -210,8 +210,8 @@ pub enum Call {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         account_id: Option<String>,
     },
-    /// Reads or acts on a thread's (or project's) folder on this machine (1.12), answered with [`Reply::Git`]. Reads
-    /// need the device's browse scope and its run-threads scope there; commit, push, pull and PRs need run threads.
+    /// Reads or acts on a thread's (or project's) folder here (1.12): [`Reply::Git`]. Reads need the device's browse
+    /// and run-threads scopes; commit, push, pull and PRs need run threads.
     Git {
         at: GitAt,
         op: GitOp,
@@ -282,7 +282,7 @@ pub enum Reply {
     Folders(FolderListing),
     /// The answer to `add_project` (1.11): the project as listed there.
     ProjectAdded(Project),
-    /// The answer to `git` (1.12), boxed: a diff is far larger than any other reply.
+    /// The answer to `git` (1.12), boxed: a diff outweighs every other reply.
     Git(Box<GitReply>),
     /// For calls with nothing to return (`send_message`, `interrupt`, `answer_permission`, `answer_questions`,
     /// `stop_forward`, `open_tunnel`, `shelve_thread`).

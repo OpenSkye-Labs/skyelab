@@ -52,15 +52,16 @@ Connected devices are listed in Settings → Sharing & access, each with a **Dis
 A connected device can list projects and threads, start a thread in an existing project, send follow-ups (with a
 model, effort and permission mode this machine offers, and images or text files up to 4 MB in all), interrupt, answer a permission request, answer an agent's questions and approve or reject its plan (approving moves the
 thread out of Plan mode here, as a click does). Each is answered once the agent took it, or with why it couldn't
-(within 20 seconds). It can't turn on Full access (only this machine can). With **Browse folders** and **Add projects** ticked it can also add a folder here as a project
-(below). It can't change accounts or existing bindings, or open terminals. Turning sharing off closes every connection.
+(within 20 seconds). With **Browse folders** and **Add projects** ticked it can also add a folder here as a project
+(below). It can't turn on Full access (only this machine can), change accounts or existing bindings, or open
+terminals. Turning sharing off closes every connection.
 
 ### Add a project on another machine
 
 With another machine connected, **Add project** first asks where: this machine (the usual page) or one of your
 machines. On another machine, type a path there (`~/code/app`): its folders are listed as you type, and Tab completes.
-Only its home, its projects' folders and its bound folders can be reached from another device, never a hidden folder,
-SkyeLab's own settings and data, an account's config folder, or app data such as `~/Library`; for a folder elsewhere (another volume), bind it or add a project there on that machine first. **Add** then asks which of *that* machine's accounts the folder runs on; there
+Only its home, its projects' folders and its bound folders can be reached from another device, never a hidden folder
+in them (a project or bound folder that is itself hidden is the exception), SkyeLab's own settings and data, an account's config folder, or app data such as `~/Library`; for a folder elsewhere (another volume), bind it or add a project there on that machine first. **Add** then asks which of *that* machine's accounts the folder runs on; there
 is no "leave unbound" and no default. That machine binds the folder in its own `accounts.toml`, exactly as its own
 Add project would, and the project shows in your sidebar with its **On <machine>** badge. A folder already bound there
 keeps its account. Without the scopes ticked on that machine, the page says which one to turn on there.
@@ -129,9 +130,10 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   threads**), a thread there shows that machine's branch and changed-file count under its composer, and **Open
   Changes** shows its diff as that machine has it, read again every few seconds. **Commit**, **Push**, **Pull** and
   **Open PR** run there, under the account that machine has bound to the folder and its GitHub login: nothing of
-  yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing
-  outside the folder). A new thread there can pick **New worktree** in the composer's checkout menu. Switching its
-  branch is done on that machine. A machine on an older SkyeLab shows none of this.
+  yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The
+  **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing outside the folder).
+  A new thread there can pick **New worktree** in the composer's checkout menu. Switching its branch is done on that
+  machine. A machine on an older SkyeLab shows none of this.
 - Terminals, worktree discards and GitHub pages are this machine's only for now. Usage (Usage dialog) and
   Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the
   other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.

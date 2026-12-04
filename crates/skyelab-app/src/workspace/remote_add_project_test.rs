@@ -33,6 +33,11 @@ fn it_binds_to_the_asked_account_and_lists_the_project(cx: &mut TestAppContext) 
     let project = add(&rig, &app, Some("home"), cx).expect("added");
     assert_eq!(project.path, app.display().to_string());
     assert_eq!(project.name, "app");
+    assert_eq!(
+        project.provider.as_deref(),
+        Some("claude"),
+        "the bound account's provider (1.10)"
+    );
     assert_eq!(rig.bound_to(&app).as_deref(), Some("home"));
     rig.wait_project(&app, cx);
     assert_eq!(

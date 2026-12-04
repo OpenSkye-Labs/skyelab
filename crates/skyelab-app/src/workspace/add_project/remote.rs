@@ -90,9 +90,10 @@ fn remote_page(ws: WeakEntity<Workspace>, env: Entity<RemoteEnv>, name: String) 
 fn folder_search(ws: WeakEntity<Workspace>, env: Entity<RemoteEnv>, name: String) -> Search {
     Rc::new(move |query: String, cx: &mut App| {
         // Empty: that machine's home, as T3 starts its browse there.
-        let typed = match query.trim() {
-            "" => "~/".to_owned(),
-            q => q.to_owned(),
+        // As typed otherwise: a trailing space can be part of a folder's name.
+        let typed = match query.trim().is_empty() {
+            true => "~/".to_owned(),
+            false => query.trim_start().to_owned(),
         };
         let pending = env.read(cx).client().browse_folder(typed.clone());
         let (ws, env, name) = (ws.clone(), env.clone(), name.clone());

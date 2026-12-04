@@ -33,7 +33,8 @@ fn checked(path: &str) -> Result<&str, RpcError> {
     if path.len() > MAX_BROWSE_PATH || path.contains('\0') {
         return Err(bad("that path is too long"));
     }
-    let path = path.trim();
+    // Only leading space goes: on Unix `app ` and `app` are different folders.
+    let path = path.trim_start();
     if Path::new(path)
         .components()
         .any(|c| c == Component::ParentDir)
@@ -299,12 +300,20 @@ pub(crate) fn browse(
     let dir = reach.resolve(&b.dir)?;
     let typed = paths::typed_path(path, home)
         .and_then(|t| real_dir(&t))
-        .filter(|t| reach.reachable(t) && reach.addable(t).is_ok());
+        .filter(|t| reach.reachable(t) && reach.addable(t).is_ok())
+        // Sent back as typed to add it: exact UTF-8 only (a lossy one could name a sibling), and with a final
+        // separator so a trailing space survives the client's trim.
+        .and_then(|t| Some(format!("{}{}", t.to_str()?, std::path::MAIN_SEPARATOR)));
     let b = paths::Browse { dir, ..b };
-    let folders = paths::list_without_git(&b, MAX_FOLDERS)
+    // Every match first: the limit counts only folders that are listed.
+    let folders = paths::list_without_git(&b, usize::MAX)
         .into_iter()
         .filter_map(|f| {
+            if f.name.starts_with('.') {
+                return None; // a hidden name, wherever it points
+            }
             let real = real_dir(&f.path).filter(|r| reach.reachable(r))?;
+            let path = real.to_str()?.to_owned();
             // A worktree's `.git` may point anywhere: HEAD is read only once its git dir is checked.
             let git = paths::git_dir(&real)
                 .and_then(|g| std::fs::canonicalize(g).ok())
@@ -312,16 +321,17 @@ pub(crate) fn browse(
                 .map(|g| head_branch(&g));
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
-                path: real.display().to_string(),
+                path,
                 git: git.is_some(),
                 branch: git.flatten(),
                 name: f.name,
             })
         })
+        .take(MAX_FOLDERS)
         .collect();
     Ok(FolderListing {
         dir: b.dir.display().to_string(),
-        typed: typed.map(|t| t.display().to_string()),
+        typed,
         folders,
     })
 }

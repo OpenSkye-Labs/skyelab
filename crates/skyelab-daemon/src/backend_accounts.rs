@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use skyelab_core::AccountsConfig;
-use skyelab_protocol::{Project, Thread, ThreadRow};
+use skyelab_protocol::{PREVIEW_CHARS, Project, ShellDelta, Thread, ThreadRow};
+use skyelab_store::{RowChange, Store};
 
 /// Read on each listing, so a label edited in Settings shows on the next one. A file that doesn't load gives
 /// no labels, never stale ones.
@@ -91,4 +92,50 @@ pub(super) fn wire_thread(
             }),
         },
     }
+}
+
+/// Changed rows as they read now: listed, or removed. A project listed again brings its threads back.
+/// `None` when one can't be read: its change would be lost, so the caller restarts every stream.
+pub(super) fn read_rows(
+    store: &Store,
+    rows: &[RowChange],
+    accounts: &AccountsConfig,
+    secret: Option<&str>,
+) -> Option<Vec<ShellDelta>> {
+    // A preview that can't be read fails the batch too: an update without it would blank the row's last reply.
+    let thread = |t: skyelab_store::Thread| {
+        let preview = store.last_reply(t.id, PREVIEW_CHARS)?;
+        let from = store.delegated_from(t.id)?;
+        anyhow::Ok(ShellDelta::ThreadUpdated(Box::new(wire_thread(
+            t, preview, accounts, from, secret,
+        ))))
+    };
+    let mut out = Vec::new();
+    for row in rows {
+        let read = match *row {
+            RowChange::Project(id) => store.shell_project(id).and_then(|p| {
+                let Some(p) = p else {
+                    return Ok(vec![ShellDelta::ProjectRemoved { id }]);
+                };
+                let threads = store.list_threads(id)?;
+                let mut deltas = vec![ShellDelta::ProjectUpdated(wire_project(p, accounts))];
+                for t in threads {
+                    deltas.push(thread(t)?);
+                }
+                Ok(deltas)
+            }),
+            RowChange::Thread(id) => store.shell_thread(id).and_then(|t| match t {
+                Some(t) => Ok(vec![thread(t)?]),
+                None => Ok(vec![ShellDelta::ThreadRemoved { id }]),
+            }),
+        };
+        match read {
+            Ok(deltas) => out.extend(deltas),
+            Err(e) => {
+                eprintln!("skyelab-daemon: shell read failed, restarting the streams: {e:#}");
+                return None;
+            }
+        }
+    }
+    Some(out)
 }
