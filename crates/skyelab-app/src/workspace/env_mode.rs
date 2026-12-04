@@ -128,6 +128,8 @@ impl Workspace {
             settings_path,
             options,
             _save: load,
+            // A saved page restored before the machines were set up (windows reopened from the list) still waits.
+            restore: self.env.restore.take(),
             ..EnvMode::default()
         };
     }
