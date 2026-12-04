@@ -234,22 +234,40 @@ fn follow(path: &Path) -> PathBuf {
 
 /// The branch `gitdir`'s HEAD names, read from that already checked folder and nowhere else: `None` when HEAD is
 /// detached, unreadable, or not a regular file. A symlinked HEAD (legacy, rare) isn't followed: it could point into
-/// a hidden repo.
+/// a hidden repo. What is checked is the opened handle itself, so a link swapped in after a check can't be read.
 fn head_branch(gitdir: &Path) -> Option<String> {
     use std::io::Read as _;
-    let head = gitdir.join("HEAD");
-    if !std::fs::symlink_metadata(&head).is_ok_and(|m| m.is_file()) {
+    let file = open_head(&gitdir.join("HEAD"))?;
+    if !file.metadata().ok()?.is_file() {
         return None;
     }
     let mut text = String::new();
-    std::fs::File::open(&head)
-        .ok()?
-        .take(64 * 1024)
-        .read_to_string(&mut text)
-        .ok()?;
+    file.take(64 * 1024).read_to_string(&mut text).ok()?;
     text.trim()
         .strip_prefix("ref: refs/heads/")
         .map(str::to_owned)
+}
+
+/// Opens `head` without following a link at its last component, and without blocking on a FIFO.
+#[cfg(unix)]
+fn open_head(head: &Path) -> Option<std::fs::File> {
+    use rustix::fs::OFlags;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let flags = (OFlags::NOFOLLOW | OFlags::NONBLOCK).bits();
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(i32::try_from(flags).ok()?)
+        .open(head)
+        .ok()
+}
+
+/// No `O_NOFOLLOW` here: a link at HEAD is refused before opening.
+#[cfg(not(unix))]
+fn open_head(head: &Path) -> Option<std::fs::File> {
+    std::fs::symlink_metadata(head)
+        .ok()
+        .filter(|m| m.is_file())?;
+    std::fs::File::open(head).ok()
 }
 
 /// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.

@@ -34,7 +34,7 @@ Unlike the local picker, another device stays inside this machine's roots (`daem
 home, each project's folder and each bound folder in its accounts.toml (its confirmed folder; a stale binding isn't a
 root), all canonicalized. A folder outside them is `not_permitted` whether it exists or not, and a listed link that
 points outside (`~/code/escape -> /etc`) is left out, since every entry is compared with links followed; a repo's
-branch is read only when its git dir is inside a root too. To reach a folder on another volume, bind it or add a
+branch is read only when its git dir is reachable too (no hidden folder below the root but `.git` itself), from that checked git dir's `HEAD` opened without following a link (`O_NOFOLLOW`, and non-blocking so a FIFO can't stall it; on Windows a link there is refused before opening), and only when the opened handle is a regular file. Not covered: swapping a parent folder between the check and the read. That needs a local process with write access on the serving machine, which is outside the remote-device threat model. To reach a folder on another volume, bind it or add a
 project there on that machine first. Nothing hidden (`~/.ssh/`, `~/.claude-work/`) and nothing **denied** is listed,
 browsed or added: SkyeLab's own config, data and cache dirs (release and debug; they hold the device keys, approvals,
 scopes and accounts.toml), every account's config and gh dirs, and the platform app-data trees in home (`~/Library`,
