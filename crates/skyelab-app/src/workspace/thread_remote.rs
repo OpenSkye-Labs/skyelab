@@ -347,8 +347,9 @@ impl ThreadView {
             }
             _ => {}
         }
-        // A turn ended there: its branch and changed files may have moved.
-        if matches!(record, Record::Agent(skyelab_agent::Event::Result { .. })) {
+        // A turn ended there since this view opened (not an old one replayed): its git state may have moved.
+        let fresh = event.created_at >= link.opened_ms - 5_000;
+        if fresh && matches!(record, Record::Agent(skyelab_agent::Event::Result { .. })) {
             self.refresh_footer(cx);
         }
         cx.notify();
