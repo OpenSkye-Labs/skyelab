@@ -31,7 +31,13 @@ listing names that couldn't be asked for again.
 
 - **The folder** comes from its own store: the thread's folder (its worktree when it has one), or the project's.
   R5's `Reach` (`folders.rs`) checks it: inside a root (home, a project, a bound folder) and not hidden or denied. The
-  one exception is the thread's own SkyeLab worktree, which lives in the data dir, and only when it holds nothing denied.
+  one exception is the thread's own SkyeLab worktree (its row's worktree path): `<project>/.skyelab/worktrees/<name>`
+  of a reachable project, or one in the data dir, and only when it holds nothing denied.
+- **The diff and Commit keep to that folder** (`backend_git.rs`). git names files from the repo's root, which can be
+  above the folder (a monorepo, a repo at home), so the daemon drops every changed file outside the folder, or hidden
+  or denied in it, from the reply (`WireChanges::retain_files`), and refuses a commit that names one. A remote commit
+  always names its files (never "every change"), so it takes only files the client was shown; concluding a merge,
+  which needs every change, is done on that machine.
 - **Files** (`thread_files.rs`) are listed and read by the daemon with the Files view's code (`skyelab_core::files`:
   nothing outside the folder, links never followed out). R5's rule applies below the folder too: no hidden part (so
   never `.git`, `.env`), nothing denied, whatever a link points at. Hidden entries are left out of listings.
@@ -47,7 +53,8 @@ listing names that couldn't be asked for again.
 ## The UI here
 
 - **Changes** (`changes_remote.rs`): a remote thread's footer button and the Commit & push actions open a Changes tab
-  fed by `git changes`. It is read again every 4 s while open. That decision is polling, simple and bounded: a read
+  fed by `git changes`. It is read again every 4 s while open (a poll waits while a read is still out), and follows
+  Retry onto the new connection. A git write waits up to 3 minutes on both sides (`GIT_WRITE_TIMEOUT`). That decision is polling, simple and bounded: a read
   that finds the same diff draws nothing. Commit / Push / Pull / Open PR send `git` writes. Turns, rewind, line comments
   and generated commit text are local-only for now.
 - **Files** (`files/tree_remote.rs`, `files/preview_remote.rs`): the Files tab lists the remote thread's folder, one
