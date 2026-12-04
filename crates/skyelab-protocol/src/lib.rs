@@ -7,9 +7,13 @@
 use serde::{Deserialize, Serialize};
 
 mod delegate;
+mod device;
+mod folders;
 mod resources;
 mod shell;
 pub use delegate::{DELEGATION_SINCE_MINOR, DelegateOp, DelegatedFrom, Delegator, Login};
+pub use device::{device_code, device_key_hash, is_device_key, new_device_key};
+pub use folders::{FolderEntry, FolderListing, MAX_BROWSE_PATH, MAX_FOLDERS, PROJECTS_SINCE_MINOR};
 pub use resources::{
     AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
     ProviderInfo, RESOURCES_SINCE_MINOR, UsageLimit,
@@ -17,7 +21,10 @@ pub use resources::{
 pub use shell::{ShellChange, ShellDelta, ShellSnapshot};
 
 /// Minor bumps only add optional fields, methods or error codes. A major bump breaks the wire format.
-pub const VERSION: Version = Version { major: 1, minor: 9 };
+pub const VERSION: Version = Version {
+    major: 1,
+    minor: 11,
+};
 
 /// The minor version that added port forwarding (`forward_port`, `stop_forward`, `open_tunnel`).
 pub const FORWARDS_SINCE_MINOR: u32 = 5;
@@ -51,43 +58,6 @@ pub fn is_magicdns_name(name: &str) -> bool {
     let labels: Vec<&str> = name.split('.').collect();
     matches!(labels.as_slice(), [machine, tailnet, ts, net]
         if label(machine) && label(tailnet) && ts.eq_ignore_ascii_case("ts") && net.eq_ignore_ascii_case("net"))
-}
-
-/// A new random device key: 32 bytes as 64 lowercase hex chars. A client makes one per install and keeps it; the
-/// machine it connects to approves the key, not just the device.
-pub fn new_device_key() -> std::io::Result<String> {
-    use ring::rand::SecureRandom as _;
-    let mut bytes = [0u8; 32];
-    ring::rand::SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| std::io::Error::other("the system random number generator failed"))?;
-    Ok(hex(&bytes))
-}
-
-/// 64 lowercase hex chars, the only form [`new_device_key`] makes.
-pub fn is_device_key(key: &str) -> bool {
-    key.len() == 64 && key.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// What the serving machine stores and compares: SHA-256 of the key, hex. The key itself never leaves the client
-/// except in hello, over TLS.
-pub fn device_key_hash(key: &str) -> String {
-    hex(ring::digest::digest(&ring::digest::SHA256, key.as_bytes()).as_ref())
-}
-
-/// The code both screens show for a key, four groups of four hex digits, so the person approving can tell their
-/// device's request from another one. 64 bits of the hash: too many to grind a look-alike key for a code seen on screen.
-pub fn device_code(key_hash: &str) -> String {
-    let head = key_hash.get(..16).unwrap_or(key_hash).to_ascii_uppercase();
-    head.as_bytes()
-        .chunks(4)
-        .map(|c| String::from_utf8_lossy(c).into_owned())
-        .collect::<Vec<_>>()
-        .join("-")
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,6 +191,19 @@ pub enum Call {
     /// This machine's providers, models, accounts and usage limits now, answered with [`Reply::Resources`], then the
     /// whole set again as [`ServerMessage::Resources`] each time it changes (1.9). Subscribing again sends it anew.
     SubscribeResources,
+    /// The subfolders of a typed path on this machine (1.11), answered with [`Reply::Folders`]. Needs the device's
+    /// browse scope there.
+    BrowseFolder {
+        path: String,
+    },
+    /// Adds a folder on this machine as a project bound to one of its accounts (1.11), answered with
+    /// [`Reply::ProjectAdded`]. `account_id` is an [`AccountInfo::id`] from its resources; it may be left out only
+    /// when the folder already runs on an account there. Needs the device's add-projects scope there.
+    AddProject {
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account_id: Option<String>,
+    },
 }
 
 /// What a remote user may answer a permission request with (1.3).
@@ -283,6 +266,10 @@ pub enum Reply {
     Delegated(serde_json::Value),
     /// The answer to `subscribe_resources` (1.9).
     Resources(MachineResources),
+    /// The answer to `browse_folder` (1.11).
+    Folders(FolderListing),
+    /// The answer to `add_project` (1.11): the project as listed there.
+    ProjectAdded(Project),
     /// For calls with nothing to return (`send_message`, `interrupt`, `answer_permission`, `answer_questions`,
     /// `stop_forward`, `open_tunnel`, `shelve_thread`).
     Ok,
@@ -331,6 +318,9 @@ pub enum ErrorCode {
     Denied,
     /// A `delegate` call this machine doesn't allow (1.8): no link, a login that doesn't match, another provider.
     DelegationNotAllowed,
+    /// The device is approved but not allowed this call there (1.11): turn the scope on in Settings → Sharing &
+    /// access on that machine.
+    NotPermitted,
     /// A code from a newer minor version.
     #[serde(other)]
     Unknown,

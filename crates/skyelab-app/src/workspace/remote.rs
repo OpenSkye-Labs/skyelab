@@ -22,6 +22,8 @@ pub(super) struct RemoteHook {
     _observe: Subscription,
 }
 
+#[path = "remote_add.rs"]
+mod add;
 pub(super) use super::remote_reply::{answer_within, decision_of, no_agent_running, refused};
 use skyelab_protocol::{ErrorCode, RpcError};
 
@@ -218,6 +220,12 @@ impl Workspace {
                 reply,
                 ..
             } => self.remote_shelve(thread_id, settled, snoozed_until, reply, cx),
+            RemoteCall::AddProject {
+                dir,
+                account,
+                reply,
+                ..
+            } => self.remote_add_project(dir, account.as_deref(), reply, cx),
         }
     }
 

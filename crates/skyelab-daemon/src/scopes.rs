@@ -1,0 +1,69 @@
+//! Which scope each call needs (1.11), checked on this machine for every call after hello: a client never gates
+//! itself. The match is exhaustive, so a new call can't compile until it names its scope.
+
+use skyelab_core::DeviceScope;
+use skyelab_protocol::{Call, ErrorCode, RpcError};
+
+use crate::access::{SharedAccess, Who, lock};
+use crate::peers::{Peers, lock_peers};
+
+/// The scope `call` needs. Every call from before 1.11 needs [`DeviceScope::OperateThreads`], which every approval
+/// had then, so nothing an older device did is lost and nothing new comes with it.
+pub(crate) fn required(call: &Call) -> DeviceScope {
+    match call {
+        Call::BrowseFolder { .. } => DeviceScope::BrowseFolders,
+        Call::AddProject { .. } => DeviceScope::AddProjects,
+        Call::Hello { .. }
+        | Call::ListProjects
+        | Call::ListThreads { .. }
+        | Call::ThreadEventsSince { .. }
+        | Call::StartThread { .. }
+        | Call::SendMessage { .. }
+        | Call::Interrupt { .. }
+        | Call::AnswerPermission { .. }
+        | Call::AnswerQuestions { .. }
+        | Call::ForwardPort { .. }
+        | Call::StopForward { .. }
+        | Call::OpenTunnel { .. }
+        | Call::ShelveThread { .. }
+        | Call::SubscribeShell
+        | Call::Delegate { .. }
+        | Call::SubscribeResources => DeviceScope::OperateThreads,
+    }
+}
+
+/// `None` when the connection's approval has `scope` now, else the refusal to send. Read at each call, so a change
+/// in Settings applies to the next call without closing the connection.
+pub(crate) fn refusal(
+    access: &SharedAccess,
+    peers: &Peers,
+    who: &Who,
+    scope: DeviceScope,
+) -> Option<RpcError> {
+    // Peers, then access, never both held: `access::check` nests them the other way.
+    let approval = lock_peers(peers)
+        .get(&who.peer_id)
+        .and_then(|e| e.approval.clone());
+    let granted = approval.is_some_and(|a| lock(access).scopes_of(&a).contains(&scope));
+    (!granted).then(|| {
+        RpcError::new(
+            ErrorCode::NotPermitted,
+            format!(
+                "this device isn't allowed to {} on this machine: turn on “{}” for it in Settings → Sharing & \
+                 access there",
+                what(scope),
+                scope.label()
+            ),
+        )
+    })
+}
+
+fn what(scope: DeviceScope) -> &'static str {
+    match scope {
+        DeviceScope::OperateThreads => "list or run threads",
+        DeviceScope::BrowseFolders => "browse folders",
+        DeviceScope::AddProjects => "add projects",
+        DeviceScope::Terminal => "open terminals",
+        DeviceScope::Unknown => "do that",
+    }
+}

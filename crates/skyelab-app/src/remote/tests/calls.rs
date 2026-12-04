@@ -68,6 +68,7 @@ pub(super) fn sharing_workspace_named<'a>(
             key_hash: skyelab_protocol::device_key_hash(PHONE_KEY),
             name: "phone.example.ts.net".into(),
             user: "me@example.com".into(),
+            scopes: skyelab_core::DeviceScope::defaults(),
         }],
         ..AppSettings::default()
     }

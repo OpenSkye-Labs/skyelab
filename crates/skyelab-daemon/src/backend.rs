@@ -12,7 +12,10 @@ use skyelab_protocol::{
 use skyelab_store::{RowChange, Store};
 
 use crate::Origin;
+#[path = "backend_not_wired.rs"]
+mod not_wired;
 use crate::shell::{Hub, ShellFeed};
+pub use not_wired::NotWired;
 use serde_json::Value;
 use skyelab_protocol::{DelegateOp, Delegator};
 
@@ -47,6 +50,14 @@ pub trait Backend: Send + Sync + 'static {
     fn resources(&self) -> Option<crate::Resources> {
         None
     }
+    /// The subfolders a typed path lists here (1.11).
+    fn browse_folder(&self, _: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
+        NotWired::err()
+    }
+    /// Adds a folder here as a project bound to `account` (1.11).
+    fn add_project(&self, _: &str, _: Option<&str>) -> Result<Project, RpcError> {
+        NotWired::err()
+    }
 }
 
 /// Runs agents for remote requests. The daemon never launches anything itself. An implementation resolves the
@@ -72,29 +83,11 @@ pub trait Agents: Send + Sync + 'static {
     fn delegate(&self, _: &Origin, _: Delegator, _: DelegateOp) -> Result<Value, RpcError> {
         NotWired::err()
     }
-}
-
-/// Every call fails with [`ErrorCode::NotWired`].
-pub struct NotWired;
-
-impl NotWired {
-    fn err<T>() -> Result<T, RpcError> {
-        Err(RpcError::new(
-            ErrorCode::NotWired,
-            "running agents remotely is not wired up yet",
-        ))
-    }
-}
-
-impl Agents for NotWired {
-    fn start_thread(&self, _: i64, _: &str) -> Result<i64, RpcError> {
-        Self::err()
-    }
-    fn send_message(&self, _: i64, _: &str) -> Result<(), RpcError> {
-        Self::err()
-    }
-    fn interrupt(&self, _: i64) -> Result<(), RpcError> {
-        Self::err()
+    /// Binds the existing folder `dir` (links already followed) to `account` through the app's own Add project
+    /// path and lists it. `account` is a published id from this machine's resources; `None` only for a folder that
+    /// already resolves.
+    fn add_project(&self, _: &Path, _: Option<&str>) -> Result<Project, RpcError> {
+        NotWired::err()
     }
 }
 
@@ -111,6 +104,8 @@ pub struct StoreBackend<A> {
     /// Started by the first `subscribe_shell`, so a backend nobody streams from runs no worker.
     hub: OnceLock<Hub>,
     resources: crate::Resources,
+    /// What `~` means in a typed path here.
+    home: Option<PathBuf>,
 }
 
 impl<A: Agents> StoreBackend<A> {
@@ -128,7 +123,14 @@ impl<A: Agents> StoreBackend<A> {
             accounts,
             hub: OnceLock::new(),
             resources: crate::Resources::default(),
+            home: dirs::home_dir(),
         }
+    }
+
+    /// Reads `~` as `home` (tests).
+    pub fn with_home(mut self, home: Option<PathBuf>) -> Self {
+        self.home = home;
+        self
     }
 
     /// Shares `resources` instead of a value of its own, so a caller holding them can set what this serves.
@@ -139,6 +141,18 @@ impl<A: Agents> StoreBackend<A> {
 
     fn accounts(&self) -> AccountsConfig {
         accounts(self.accounts.as_deref())
+    }
+
+    /// What another device may browse and add under (1.11): home, every project's folder, every bound folder.
+    fn roots(&self) -> Result<Vec<PathBuf>, RpcError> {
+        let projects = self.with_store(|s| s.list_projects())?;
+        let bound = self.accounts().bindings.into_iter().map(|b| b.path);
+        let home = self.home.clone();
+        Ok(crate::folders::roots(
+            home.into_iter()
+                .chain(projects.into_iter().map(|p| p.path))
+                .chain(bound),
+        ))
     }
 
     fn with_store<T>(&self, f: impl FnOnce(&Store) -> anyhow::Result<T>) -> Result<T, RpcError> {
@@ -161,6 +175,15 @@ fn internal(message: &str) -> RpcError {
 impl<A: Agents> Backend for StoreBackend<A> {
     fn resources(&self) -> Option<crate::Resources> {
         Some(self.resources.clone())
+    }
+
+    fn browse_folder(&self, path: &str) -> Result<skyelab_protocol::FolderListing, RpcError> {
+        crate::folders::browse(path, self.home.as_deref(), &self.roots()?)
+    }
+
+    fn add_project(&self, path: &str, account: Option<&str>) -> Result<Project, RpcError> {
+        let dir = crate::folders::project_dir(path, self.home.as_deref(), &self.roots()?)?;
+        self.agents.add_project(&dir, account)
     }
 
     fn list_projects(&self) -> Result<Vec<Project>, RpcError> {

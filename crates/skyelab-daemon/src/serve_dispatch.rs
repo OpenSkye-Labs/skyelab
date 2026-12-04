@@ -47,6 +47,10 @@ pub(super) fn dispatch(
         } => backend
             .answer_questions(thread_id, &request_id, &answers)
             .map(|()| Reply::Ok),
+        Call::BrowseFolder { path } => backend.browse_folder(&path).map(Reply::Folders),
+        Call::AddProject { path, account_id } => backend
+            .add_project(&path, account_id.as_deref())
+            .map(Reply::ProjectAdded),
         Call::Delegate { caller, op } => ctx.run(backend, caller, op).map(Reply::Delegated),
         Call::ShelveThread {
             thread_id,

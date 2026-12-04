@@ -17,18 +17,7 @@ impl Workspace {
             let store = lock(&store)?;
             let mut first = None;
             for dir in dirs {
-                // A removed project comes back with its threads.
-                let id = match store.readd_project(&dir)? {
-                    Some(p) => p.id,
-                    None => {
-                        let name = dir.file_name().map_or_else(
-                            || dir.display().to_string(),
-                            |n| n.to_string_lossy().into_owned(),
-                        );
-                        store.create_project(&name, &dir)?.id
-                    }
-                };
-                first.get_or_insert(id);
+                first.get_or_insert(stored(&store, &dir)?.id);
             }
             first.ok_or_else(|| anyhow::anyhow!("no folder to add"))
         });
@@ -50,4 +39,41 @@ impl Workspace {
         })
         .detach();
     }
+}
+
+impl Workspace {
+    /// Stores `dir` as a project (or finds it) without selecting it, lists it, then hands `done` the stored row:
+    /// another device's add must not take this window's page.
+    pub(in crate::workspace) fn add_project_quietly(
+        &mut self,
+        dir: PathBuf,
+        done: impl FnOnce(anyhow::Result<skyelab_store::Project>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let store = self.backend.store.clone();
+        let task = cx.background_spawn(async move { stored(&*lock(&store)?, &dir) });
+        cx.spawn(async move |this, cx| {
+            let added = task.await;
+            if added.is_ok() {
+                let _ = this.update(cx, |this, cx| this.load_projects(None, cx));
+            }
+            done(added);
+        })
+        .detach();
+    }
+}
+
+/// The project stored at `dir`: a removed one comes back with its threads, else a new one named after the folder.
+fn stored(
+    store: &skyelab_store::Store,
+    dir: &std::path::Path,
+) -> anyhow::Result<skyelab_store::Project> {
+    if let Some(p) = store.readd_project(dir)? {
+        return Ok(p);
+    }
+    let name = dir.file_name().map_or_else(
+        || dir.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    store.create_project(&name, dir)
 }

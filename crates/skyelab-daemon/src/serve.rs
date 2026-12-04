@@ -320,6 +320,13 @@ fn on_call(
         error: RpcError::new(code, message),
     };
     let step = (|| {
+        let scope = crate::scopes::required(&call);
+        if let Some(refused) = crate::scopes::refusal(&shared.access, &shared.peers, who, scope) {
+            return Step::Send(ServerMessage::Error {
+                id: Some(id),
+                error: refused,
+            });
+        }
         match call {
             Call::ForwardPort { port } => {
                 if let Some(why) = forward::refusal(port, &shared.own_ports) {

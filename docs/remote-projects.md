@@ -1,0 +1,48 @@
+# Per-device scopes and remote Add project (protocol 1.11)
+
+Part of [remote.md](remote.md).
+
+**Scopes.** Each approved device (`approved_devices` in `settings.toml`) carries `scopes`: `operate_threads`,
+`browse_folders`, `add_projects`, `terminal` (`skyelab_core::DeviceScope`). The daemon checks them for every call after
+hello (`daemon/src/scopes.rs`), so a client never gates itself; a refusal is `not_permitted` naming the checkbox to tick
+on the serving machine. `operate_threads` covers every call from before 1.11 (lists, events, start, send, interrupt,
+answers, shelves, the shell and resources streams, forwards, delegate); the map is an exhaustive match, so a new call
+doesn't compile until it names its scope. `terminal` is stored and shown; remote terminals will check it.
+
+- An approval written before 1.11 has no `scopes` and reads as `[operate_threads]`, what it could do then; a new Allow
+  gets the same. Browse and add-project are opt-in per device. An unknown scope from a newer version grants nothing.
+- Scopes live beside the approval (node, key hash), not in it, so changing one never closes the connection: the next
+  call reads them. The daemon starts with them in `Config.scopes`, and the app sends scopes before approvals
+  (`remote/scopes.rs`), so no call runs under defaults a narrowed device doesn't have.
+- Ticking a scope is saved first and applied only once saved. Unticking applies first, then saves; if the save fails,
+  the error shows and the scope stays off, kept out of later saves too (as a failed Revoke is).
+
+**`browse_folder { path }`** (`Reply::Folders`): the same parsing, listing and hidden-folder rule as the local Add
+project page (`skyelab_core::add_project`): `~/code/ap` lists `~/code`'s subfolders matching `ap`, folders only, hidden
+ones only when the typed name starts with `.`, at most 200, each with its git branch and its Tab completion. The listed
+folder is canonicalized (links followed) and `typed` is set when the whole path is a folder. Paths over 4096 bytes,
+with NUL or with `..` are refused. The client keeps at most 200 entries and cleans every string
+(`FolderListing::bounded`).
+
+**Roots.** Unlike the local picker, another device stays inside this machine's roots (`daemon/src/folders.rs`): its
+home, each project's folder and each bound folder in its accounts.toml, all canonicalized. A folder outside them is
+`not_permitted`, and a listed link that points outside (`~/code/escape -> /etc`) is left out, since every entry is
+compared with links followed. To reach a folder on another volume, bind it or add a project there on that machine
+first. `add_project` also refuses a folder with a hidden component below its root (`~/.ssh`, `~/.config/x`).
+
+**`add_project { path, account_id? }`** (`Reply::ProjectAdded`): the path must start with `~` or `/` and name an
+existing folder inside a root, which is canonicalized before the app sees it. The app then runs the local Add project path:
+`bind_project` through `edit_accounts` (whose `binding_root` and `check_unclaimed` refuse the disk root and folders
+another binding owns), then stores and lists the project without taking the window's page. The account
+(`skyelab_core::remote_project::remote_binding`): required for an unbound folder and must be one of this machine's
+accounts (no default, an unknown id is refused, the client never sends a config dir); a folder that already resolves
+keeps its account, and a different id is refused: a remote device never rebinds. The id is the one this machine
+publishes in its resources (1.9). The new project reaches every connected client through the shell stream (1.7).
+
+**Older peers.** The client never sends either call to a machine older than 1.11: it fails at once with "update
+SkyeLab on <machine>".
+
+**The dialog.** With another machine connected, Add project first asks which machine (T3's choose-environment step);
+this machine opens the usual page, another one a page whose path field lists that machine's folders through
+`browse_folder`, then an account page listing that machine's accounts from its resources. The native folder dialog is
+for this machine only (`workspace/add_project/remote.rs`).

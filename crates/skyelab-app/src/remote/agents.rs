@@ -49,6 +49,13 @@ pub enum RemoteCall {
         reply: Reply<serde_json::Value>,
         gate: CallGate,
     },
+    /// Adds a folder (links followed already) as a project bound to an account (protocol 1.11).
+    AddProject {
+        dir: std::path::PathBuf,
+        account: Option<String>,
+        reply: Reply<skyelab_protocol::Project>,
+        gate: CallGate,
+    },
     /// Settled, snoozed until a time, or neither (protocol 1.6).
     Shelve {
         thread_id: i64,
@@ -66,6 +73,9 @@ impl RemoteCall {
         match self {
             RemoteCall::Start { reply, gate, .. } => reply.is_disconnected() || gate.cancelled(),
             RemoteCall::Delegate { reply, gate, .. } => reply.is_disconnected() || gate.cancelled(),
+            RemoteCall::AddProject { reply, gate, .. } => {
+                reply.is_disconnected() || gate.cancelled()
+            }
             RemoteCall::Send { reply, gate, .. }
             | RemoteCall::Interrupt { reply, gate, .. }
             | RemoteCall::Answer { reply, gate, .. }
@@ -79,6 +89,7 @@ impl RemoteCall {
         match self {
             RemoteCall::Start { reply, .. } => _ = reply.send(Err(error)),
             RemoteCall::Delegate { reply, .. } => _ = reply.send(Err(error)),
+            RemoteCall::AddProject { reply, .. } => _ = reply.send(Err(error)),
             RemoteCall::Send { reply, .. }
             | RemoteCall::Interrupt { reply, .. }
             | RemoteCall::Answer { reply, .. }
@@ -207,6 +218,20 @@ impl Agents for UiAgents {
         let origin = origin.clone();
         self.ask(|reply, gate| RemoteCall::Delegate {
             call: Box::new((origin, caller, op)),
+            reply,
+            gate,
+        })
+    }
+
+    fn add_project(
+        &self,
+        dir: &std::path::Path,
+        account: Option<&str>,
+    ) -> Result<skyelab_protocol::Project, RpcError> {
+        let (dir, account) = (dir.to_owned(), account.map(str::to_owned));
+        self.ask(|reply, gate| RemoteCall::AddProject {
+            dir,
+            account,
             reply,
             gate,
         })

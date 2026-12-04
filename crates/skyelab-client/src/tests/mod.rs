@@ -14,6 +14,7 @@ mod hello;
 mod hostile;
 mod keepalive;
 mod keychain;
+mod projects;
 mod reconnect;
 mod resources;
 mod rpc;

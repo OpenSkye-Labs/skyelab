@@ -13,6 +13,7 @@ use skyelab_core::add_project as paths;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+mod remote;
 mod search;
 use search::{clone_search, folder_search, new_project_search};
 
@@ -89,7 +90,11 @@ impl Workspace {
     ) {
         // Nothing focused (onboarding just closed): Back returns to the workspace.
         let prev = window.focused(cx).unwrap_or_else(|| self.focus.clone());
-        let spec = self.add_project_page(cx);
+        // Another machine connected: which machine first, as T3 asks.
+        let spec = match self.add_project_machines(cx) {
+            Some(spec) => spec,
+            None => self.add_project_page(cx),
+        };
         crate::palette::open_spec(spec, prev, window, cx);
     }
 

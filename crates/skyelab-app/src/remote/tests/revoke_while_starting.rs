@@ -21,6 +21,7 @@ fn a_revoke_while_sharing_starts_still_keeps_the_device_out(cx: &mut TestAppCont
             key_hash: device_key_hash(KEY),
             name: "phone.example.ts.net".into(),
             user: "me@example.com".into(),
+            scopes: skyelab_core::DeviceScope::defaults(),
         }],
         ..AppSettings::default()
     }

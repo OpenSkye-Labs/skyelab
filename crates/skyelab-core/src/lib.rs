@@ -37,12 +37,13 @@ pub mod process;
 pub mod project_import;
 pub mod project_rules;
 pub mod prompt;
+pub mod remote_project;
 pub mod scratch;
 pub mod snooze;
 pub use app_settings::{
-    AppSettings, AppearanceSettings, ApprovedDevice, ColorMode, DiffSettings, MotionMode,
-    ScheduledSettings, SendShortcut, SidebarView, TerminalSettings, ThreadSettings, WindowLayout,
-    same_locale,
+    AppSettings, AppearanceSettings, ApprovedDevice, ColorMode, DeviceScope, DiffSettings,
+    MotionMode, ScheduledSettings, SendShortcut, SidebarView, TerminalSettings, ThreadSettings,
+    WindowLayout, same_locale,
 };
 pub mod visual_replies;
 pub use visual_replies::{HtmlWidth, MAX_HTML_WIDTH, MIN_HTML_WIDTH, VisualReplySettings};
