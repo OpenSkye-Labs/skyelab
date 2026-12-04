@@ -19,7 +19,7 @@ fn opened(
     Entity<ThreadView>,
     &mut VisualTestContext,
 ) {
-    let folder = tempfile::tempdir().expect("folder");
+    let folder = test_folder();
     let cwd = std::fs::canonicalize(folder.path()).expect("canon");
     std::fs::create_dir_all(cwd.join("src")).expect("src");
     std::fs::write(cwd.join("src/main.rs"), "fn main() {}\n").expect("file");
@@ -45,7 +45,26 @@ fn opened(
     click_row(&ws, ROW, cx);
     wait_until(cx, "the thread page", |cx| ws.read_with(cx, |ws, _| ws.remote_tabs().len()) == 1);
     let view = ws.read_with(cx, |ws, _| ws.remote_tabs()[0].clone());
+    // That machine reads the folder for this device: a refusal fails here with its reason, never as a 60 s wait.
+    let env = view.read_with(cx, |v, _| v.remote_env().cloned()).expect("the machine");
+    let client = env.read_with(cx, |e, _| e.client());
+    let at = skyelab_protocol::GitAt::Thread(remote.thread_id);
+    match client.git(at, GitOp::Branch).recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(skyelab_protocol::GitReply::Branch(_)) => {}
+        other => panic!("that machine doesn't read the test folder for this device: {other:?}"),
+    }
     (remote, folder, ws, local, view, cx)
+}
+
+/// A folder another device may reach. Windows keeps temp folders in `~\AppData\Local\Temp`, and `~\AppData` is one
+/// another device never reaches (R5's denied list), so there it is made in the build's target folder.
+fn test_folder() -> tempfile::TempDir {
+    if cfg!(windows) {
+        let target = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/remote-test");
+        std::fs::create_dir_all(&target).expect("target dir");
+        return tempfile::tempdir_in(target).expect("folder");
+    }
+    tempfile::tempdir().expect("folder")
 }
 
 fn ops(remote: &RemoteSide) -> Vec<GitOp> {
