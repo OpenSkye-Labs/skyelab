@@ -104,7 +104,8 @@ many are connected; hover it for each one's state, click it for Settings → Mac
 - Turning a machine off (or Forget) closes its threads' pages and drops its rows. The command palette lists
   **Connect to <machine>** for each machine with a checkbox, and each connected machine's threads as **Open thread:
   <title> · <machine>**.
-- Terminals, files, worktree controls, GitHub pages and usage are this machine's only for now. A screenshot the
+- Terminals, files, worktree controls and GitHub pages are this machine's only for now. Usage (Usage dialog) and
+  Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the
   other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.
 
 ### Forwarding a port from the other machine
@@ -150,6 +151,13 @@ permission requests wait above the message box with buttons big enough for a thu
 The mobile app remembers the machine for the name too, with the same **Trust it** warning ("This isn't the machine
 you connected to before"). It can't ask a local Tailscale, so it goes by the node id the machine reports about itself:
 that catches a reused name or a replaced machine, but not a machine that lies about its id.
+
+## Other machines' accounts and usage
+
+While a machine is connected, **Usage** lists its accounts under your own as **On <machine>**: each one's limit bars,
+**Limited** and **Not signed in**, as that machine last read them. Spend stays on each machine. **Settings → Accounts**
+shows the same machines read-only, with the agent CLIs installed there; change them in SkyeLab on that machine. The
+other machine must run a SkyeLab that speaks protocol 1.9 or newer; an older one is simply not listed.
 
 ## Letting agents delegate to another machine
 

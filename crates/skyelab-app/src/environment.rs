@@ -63,7 +63,7 @@ impl ConnState {
             Update::Disconnected(d) => Self::Reconnecting(d.message.clone()),
             Update::Fatal(Error::UnsupportedVersion(why)) => Self::VersionMismatch(why.clone()),
             Update::Fatal(e) => Self::Stopped(e.to_string()),
-            Update::Connected(_) | Update::Event(_) => return None,
+            Update::Connected(_) | Update::Event(_) | Update::Resources(_) => return None,
         })
     }
 
@@ -159,6 +159,8 @@ pub struct RemoteEnv {
     _refresh: Option<Task<()>>,
     /// The shell stream (1.7): the snapshot, then every row change as it happens.
     _shell: Option<Task<()>>,
+    /// The resources reply (1.9); later changes come as updates.
+    _resources: Option<Task<()>>,
     _node: Option<Task<()>>,
     _trust: Option<Task<()>>,
     /// Whether the rows shown came from this run's connections (else they are the cached ones, or none).
@@ -210,6 +212,7 @@ impl RemoteEnv {
             _threads: None,
             _refresh: None,
             _shell: None,
+            _resources: None,
             _node: None,
             _trust: None,
             live: false,
@@ -219,6 +222,11 @@ impl RemoteEnv {
             pending_forwards: Default::default(),
         };
         env.load_cache(cx);
+        let (host, me) = (env.host.clone(), cx.entity_id());
+        cx.on_release(move |_, cx| {
+            resources::Machines::shared(cx).update(cx, |m, cx| m.put(&host, me, None, cx));
+        })
+        .detach();
         env
     }
 
@@ -242,6 +250,7 @@ impl RemoteEnv {
                 cx.emit(EnvEvent::Thread(event))
             }
             Update::Event(_) => {}
+            Update::Resources(r) => self.got_resources(Some(r), cx),
             Update::Connected(hello) => self.on_connected(hello, cx),
             update => {
                 // Whoever answered wasn't proven to be this machine (a certificate for another name included).
@@ -260,6 +269,7 @@ impl RemoteEnv {
                     self.node = None;
                     self.hello = None;
                     self.drop_forwards();
+                    self.got_resources(None, cx);
                     if untrusted {
                         return self.refuse(state, cx);
                     }
@@ -390,6 +400,7 @@ impl RemoteEnv {
             true => self.subscribe_shell(cx),
             false => self.load_projects(cx),
         }
+        self.subscribe_resources(cx);
         cx.notify();
     }
 
@@ -432,6 +443,10 @@ pub use cache::{ShellCacheDir, forget_cache};
 
 #[path = "environment_shell.rs"]
 mod shell;
+
+#[path = "environment_resources.rs"]
+mod resources;
+pub use resources::Machines;
 
 #[path = "environment_forwards.rs"]
 mod forwards;

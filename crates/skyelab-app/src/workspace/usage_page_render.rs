@@ -2,6 +2,8 @@
 
 mod accounts;
 mod chart;
+mod machines;
+pub(crate) use machines::{provider, short_host};
 mod projects;
 
 use super::timeline_text::count;
@@ -31,6 +33,20 @@ fn value(metric: Metric, s: &Spend) -> String {
         Metric::Cost => usd(s.cost_usd),
         Metric::Tokens => count(s.tokens()),
     }
+}
+
+fn account_count(n: usize) -> String {
+    match n {
+        1 => "1 account".into(),
+        n => format!("{n} accounts"),
+    }
+}
+
+#[test]
+fn one_account_is_singular() {
+    assert_eq!(account_count(1), "1 account");
+    assert_eq!(account_count(0), "0 accounts");
+    assert_eq!(account_count(2), "2 accounts");
 }
 
 fn turns(n: u64) -> String {
@@ -268,6 +284,10 @@ impl UsagePage {
                 .into_any_element();
         }
         if view.accounts.is_empty() {
+            // Other machines' accounts still show when this one has none.
+            if let Some(machines) = self.machines(cx) {
+                return scroll(content.child(machines).into_any_element());
+            }
             return div()
                 .size_full()
                 .flex()
@@ -434,6 +454,7 @@ impl UsagePage {
             content
                 .child(ui::group(&theme).p_5().child(overview))
                 .child(accounts)
+                .children(self.machines(cx))
                 .child(
                     v_flex()
                         .gap_2()

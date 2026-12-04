@@ -30,7 +30,7 @@ pub struct UsageWindow {
 
 impl UsageWindow {
     /// The window has reset since its reading, so its percentage no longer holds (`now` in Unix seconds).
-    pub(super) fn is_reset(&self, now: i64) -> bool {
+    pub(crate) fn is_reset(&self, now: i64) -> bool {
         self.resets_at.is_some_and(|at| at <= now)
     }
 }
@@ -114,7 +114,7 @@ const LIMITED_TRUST_MS: i64 = 6 * 3600 * 1000;
 
 /// "Limited · resets in 2h 14m" while the newest reading says limited and its reset is ahead; a plain "Limited"
 /// until it is 6 h old (`now_ms` and `at_ms` in ms since the epoch).
-pub(super) fn limit_text(
+pub(crate) fn limit_text(
     limited: Option<Option<i64>>,
     at_ms: Option<i64>,
     now_ms: i64,

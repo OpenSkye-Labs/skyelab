@@ -146,7 +146,7 @@ fn send_show(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn token() -> Result<String> {
+pub(crate) fn token() -> Result<String> {
     use ring::rand::SecureRandom as _;
     let mut bytes = [0u8; 16];
     ring::rand::SystemRandom::new()
@@ -157,7 +157,7 @@ fn token() -> Result<String> {
 
 /// Writes `text` to `path`, 0600 on unix (the token lets a process ask for a window; on Windows the data dir's
 /// inherited ACL keeps it private).
-fn write_private(path: &Path, text: &str) -> Result<()> {
+pub(crate) fn write_private(path: &Path, text: &str) -> Result<()> {
     let mut opts = OpenOptions::new();
     opts.create(true).write(true).truncate(true);
     #[cfg(unix)]

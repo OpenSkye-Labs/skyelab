@@ -5,21 +5,24 @@ use std::sync::Arc;
 
 use futures::{SinkExt, StreamExt};
 use skyelab_protocol::{
-    Call, ErrorCode, Hello, Reply, Request, RpcError, ServerMessage, ShellChange,
+    Call, ErrorCode, MachineResources, Reply, Request, RpcError, ServerMessage, ShellChange,
     TUNNEL_CAPABILITY, ThreadEvent,
 };
-use tokio::sync::{Notify, Semaphore, broadcast, mpsc};
+use tokio::sync::{Notify, Semaphore, broadcast, mpsc, watch};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until, timeout};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::access::{self, Verdict, Who};
+use crate::access::Who;
 use crate::peers::lock_peers;
 use crate::{Shared, Ws, forward};
 
 #[path = "serve_dispatch.rs"]
 mod dispatch;
 use dispatch::{dispatch, without_paths};
+#[path = "serve_hello.rs"]
+mod hello;
+use hello::{hello_checked, next_change, next_event, next_resources};
 
 /// A reply, and for `subscribe_shell` its arrival number and the changes to forward once it is written.
 type Out = (ServerMessage, Option<(u64, flume::Receiver<ShellChange>)>);
@@ -29,6 +32,8 @@ type Out = (ServerMessage, Option<(u64, flume::Receiver<ShellChange>)>);
 struct Outbox {
     tx: mpsc::Sender<Out>,
     subscribes: u64,
+    /// Set by `subscribe_resources` (1.9), after its reply holds the value then.
+    resources: Option<watch::Receiver<MachineResources>>,
 }
 
 enum Step {
@@ -49,7 +54,11 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     let (mut sink, mut stream) = ws.split();
     let in_flight = Arc::new(Semaphore::new(config.max_in_flight));
     let (tx, mut replies) = mpsc::channel(config.max_in_flight);
-    let mut outbox = Outbox { tx, subscribes: 0 };
+    let mut outbox = Outbox {
+        tx,
+        subscribes: 0,
+        resources: None,
+    };
     let mut running = JoinSet::new();
     let mut events: Option<broadcast::Receiver<ThreadEvent>> = None;
     // Set with the snapshot reply, so no change goes out before the snapshot it follows. Kept with its arrival
@@ -102,6 +111,13 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 None => {
                     eprintln!("skyelab-daemon: closing {peer}: too slow for the shell stream, it must reconnect and resubscribe");
                     Step::Close
+                }
+            },
+            resources = next_resources(&mut outbox.resources) => match resources {
+                Some(resources) => Step::Send(ServerMessage::Resources(resources)),
+                None => {
+                    outbox.resources = None; // the backend went: nothing more will change
+                    Step::Nothing
                 }
             },
             event = next_event(&mut events) => match event {
@@ -279,36 +295,6 @@ fn log_message(timed: Option<skyelab_core::debug::RpcCall>, msg: &ServerMessage)
     }
 }
 
-/// Hello's device-key check, then the version.
-fn hello_checked(
-    id: skyelab_protocol::RequestId,
-    protocol: skyelab_protocol::Version,
-    tunnel: bool,
-    device_key: Option<&str>,
-    shared: &Shared,
-    who: &Who,
-    events: &mut Option<broadcast::Receiver<ThreadEvent>>,
-) -> Step {
-    let error = move |code, message: &str| ServerMessage::Error {
-        id: Some(id),
-        error: RpcError::new(code, message),
-    };
-    match access::check(&shared.access, &shared.peers, who, device_key) {
-        Verdict::Approved => hello(id, protocol, tunnel, shared, events),
-        Verdict::NotApproved => {
-            eprintln!("skyelab-daemon: {:?} isn't approved yet", who.device);
-            Step::SendAndClose(error(
-                ErrorCode::NotApproved,
-                "this device isn't approved here yet: allow it in Settings → Sharing & access there",
-            ))
-        }
-        Verdict::Denied => Step::SendAndClose(error(
-            ErrorCode::Denied,
-            "this device was turned down on this machine",
-        )),
-    }
-}
-
 /// A request past hello, and its timing for the debug log (`None` while debug mode is off).
 struct Incoming {
     id: skyelab_protocol::RequestId,
@@ -366,6 +352,21 @@ fn on_call(
                 });
                 Step::Nothing
             }
+            Call::SubscribeResources => match shared.backend.resources() {
+                None => Step::Send(error(
+                    ErrorCode::NotWired,
+                    "this machine doesn't share its resources",
+                )),
+                Some(resources) => {
+                    let mut rx = resources.subscribe();
+                    let now = rx.borrow_and_update().clone();
+                    replies.resources = Some(rx);
+                    Step::Send(ServerMessage::Response {
+                        id,
+                        result: Reply::Resources(now),
+                    })
+                }
+            },
             Call::StopForward { port, token } => {
                 forward::stop(&shared.peers, who.peer_id, port, &token);
                 Step::Send(ServerMessage::Response {
@@ -438,58 +439,4 @@ fn on_call(
     })();
     log_reply(timed, &step);
     step
-}
-
-fn hello(
-    id: skyelab_protocol::RequestId,
-    protocol: skyelab_protocol::Version,
-    tunnel: bool,
-    shared: &Shared,
-    events: &mut Option<broadcast::Receiver<ThreadEvent>>,
-) -> Step {
-    match crate::pose::negotiate(protocol) {
-        Ok(protocol) => {
-            // A tunnel gets no pushed events: its next frame must be the `open_tunnel` reply. A receiver whose
-            // sender is gone never yields one.
-            *events = Some(match tunnel {
-                true => broadcast::channel(1).1,
-                false => shared.events.subscribe(),
-            });
-            Step::Send(ServerMessage::Response {
-                id,
-                result: Reply::Hello(Hello {
-                    protocol,
-                    capabilities: vec!["events".into()],
-                    node_id: Some(shared.node_id.clone()),
-                }),
-            })
-        }
-        Err(error) => Step::SendAndClose(ServerMessage::Error {
-            id: Some(id),
-            error,
-        }),
-    }
-}
-
-/// The next pushed event; `None` if this connection fell behind and missed some. Pends forever before hello.
-async fn next_event(events: &mut Option<broadcast::Receiver<ThreadEvent>>) -> Option<ThreadEvent> {
-    if let Some(rx) = events {
-        match rx.recv().await {
-            Ok(event) => return Some(event),
-            Err(broadcast::error::RecvError::Lagged(_)) => return None,
-            Err(broadcast::error::RecvError::Closed) => {}
-        }
-    }
-    std::future::pending().await
-}
-
-/// The next shell change; `None` once the stream ended (this connection fell behind). Pends forever before
-/// `subscribe_shell` was answered.
-async fn next_change(
-    shell: &mut Option<(u64, flume::Receiver<ShellChange>)>,
-) -> Option<ShellChange> {
-    match shell {
-        Some((_, rx)) => rx.recv_async().await.ok(),
-        None => std::future::pending().await,
-    }
 }

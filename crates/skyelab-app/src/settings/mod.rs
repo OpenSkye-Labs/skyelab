@@ -197,9 +197,11 @@ impl Settings {
         let binding_account = None;
         let focus = cx.focus_handle();
         let login = crate::workspace::login_status::LoginStatus::shared(cx);
+        let machines = crate::environment::Machines::shared(cx);
         let subs = vec![
             // A redraw, not a notify: the workspace takes a Settings notify as "accounts saved" and re-reads them.
             cx.observe(&login, |_, _, cx| cx.refresh_windows()),
+            cx.observe(&machines, |_, _, cx| cx.refresh_windows()),
             cx.subscribe(&test_input, |this, _, e: &TextInputEvent, cx| {
                 if matches!(e, TextInputEvent::Change) {
                     this.refresh_fs(cx);
@@ -422,6 +424,7 @@ impl Focusable for Settings {
 mod about;
 mod accounts;
 mod accounts_card;
+mod accounts_machines;
 pub(crate) use accounts::provider_mark;
 mod appearance;
 mod binding_undo;

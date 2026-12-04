@@ -7,12 +7,17 @@
 use serde::{Deserialize, Serialize};
 
 mod delegate;
+mod resources;
 mod shell;
 pub use delegate::{DELEGATION_SINCE_MINOR, DelegateOp, DelegatedFrom, Delegator, Login};
+pub use resources::{
+    AccountInfo, MAX_RESOURCE_ITEMS, MAX_RESOURCE_TEXT, MachineResources, ModelOption,
+    ProviderInfo, RESOURCES_SINCE_MINOR, UsageLimit,
+};
 pub use shell::{ShellChange, ShellDelta, ShellSnapshot};
 
 /// Minor bumps only add optional fields, methods or error codes. A major bump breaks the wire format.
-pub const VERSION: Version = Version { major: 1, minor: 8 };
+pub const VERSION: Version = Version { major: 1, minor: 9 };
 
 /// The minor version that added port forwarding (`forward_port`, `stop_forward`, `open_tunnel`).
 pub const FORWARDS_SINCE_MINOR: u32 = 5;
@@ -213,6 +218,9 @@ pub enum Call {
         caller: Delegator,
         op: DelegateOp,
     },
+    /// This machine's providers, models, accounts and usage limits now, answered with [`Reply::Resources`], then the
+    /// whole set again as [`ServerMessage::Resources`] each time it changes (1.9). Subscribing again sends it anew.
+    SubscribeResources,
 }
 
 /// What a remote user may answer a permission request with (1.3).
@@ -242,6 +250,9 @@ pub enum ServerMessage {
     /// A change to the listed projects and threads (1.7), pushed only after this connection's `subscribe_shell`
     /// was answered, in seq order.
     Shell(ShellChange),
+    /// This machine's resources after a change (1.9), pushed only after this connection's `subscribe_resources` was
+    /// answered. The newest one replaces the last.
+    Resources(MachineResources),
 }
 
 impl ServerMessage {
@@ -270,6 +281,8 @@ pub enum Reply {
     Shell(ShellSnapshot),
     /// A `delegate` call's answer (1.8): the same JSON the local tool would give.
     Delegated(serde_json::Value),
+    /// The answer to `subscribe_resources` (1.9).
+    Resources(MachineResources),
     /// For calls with nothing to return (`send_message`, `interrupt`, `answer_permission`, `answer_questions`,
     /// `stop_forward`, `open_tunnel`, `shelve_thread`).
     Ok,
