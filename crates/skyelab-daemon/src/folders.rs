@@ -177,23 +177,56 @@ impl Reach {
     /// denied folder, whether it exists or not, so nothing there can be probed. A missing folder that would be
     /// reachable is `NotFound`.
     fn resolve(&self, path: &Path) -> Result<PathBuf, RpcError> {
-        let (near, rest) = match real_dir(path) {
-            Some(dir) => (dir, PathBuf::new()),
-            None => path
-                .ancestors()
-                .skip(1)
-                .find_map(|a| Some((real_dir(a)?, path.strip_prefix(a).ok()?.to_owned())))
-                .ok_or_else(outside)?,
+        let (dir, found) = match real_dir(path) {
+            Some(dir) => (dir, true),
+            None => (follow(path), false),
         };
-        let root = self.root_of(&near).ok_or_else(outside)?;
-        let found = rest.as_os_str().is_empty();
-        // `join("")` would add a trailing separator to a folder that exists.
-        let dir = if found { near } else { near.join(&rest) };
+        let root = self.root_of(&dir).ok_or_else(outside)?;
         if self.private(root, &dir) {
             return Err(private());
         }
         found.then_some(dir).ok_or_else(missing)
     }
+}
+
+/// `path` with every link on it followed, even one whose target is missing (`canonicalize` gives up there), so a
+/// dangling link into a hidden or denied folder counts as being there. The missing rest stays as typed. At most 40
+/// links, as the OS allows.
+fn follow(path: &Path) -> PathBuf {
+    use std::collections::VecDeque;
+    let parts = |p: &Path| -> VecDeque<std::ffi::OsString> {
+        p.components().map(|c| c.as_os_str().to_owned()).collect()
+    };
+    let mut todo = parts(path);
+    let (mut cur, mut hops) = (PathBuf::new(), 0);
+    while let Some(part) = todo.pop_front() {
+        if part == ".." {
+            cur.pop();
+            continue;
+        }
+        let next = cur.join(&part);
+        match std::fs::read_link(&next) {
+            Ok(target) if hops < 40 => {
+                hops += 1;
+                let mut again = parts(&cur.join(target)); // an absolute target replaces `cur`
+                again.extend(todo.drain(..));
+                todo = again;
+                cur = PathBuf::new();
+            }
+            _ => cur = next,
+        }
+    }
+    cur
+}
+
+/// The repository a git dir belongs to: the folder holding its `.git` (`~/x/.git/worktrees/w` → `~/x`), else the git
+/// dir itself (a bare one). Its own `.git` is hidden by name, so the check goes on the repository.
+fn repo_of(gitdir: &Path) -> &Path {
+    gitdir
+        .ancestors()
+        .find(|a| a.file_name().is_some_and(|n| n == ".git"))
+        .and_then(Path::parent)
+        .unwrap_or(gitdir)
 }
 
 /// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.
@@ -227,10 +260,10 @@ pub(crate) fn browse(
         .into_iter()
         .filter_map(|f| {
             let real = real_dir(&f.path).filter(|r| reach.reachable(r))?;
-            // A worktree's `.git` may point anywhere: its branch is read only from inside a root.
+            // A worktree's `.git` may point anywhere: its branch is read only from a reachable gitdir.
             let git_inside = paths::git_dir(&real)
                 .and_then(|g| std::fs::canonicalize(g).ok())
-                .is_some_and(|g| reach.root_of(&g).is_some());
+                .is_some_and(|g| reach.reachable(repo_of(&g)));
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
                 path: real.display().to_string(),

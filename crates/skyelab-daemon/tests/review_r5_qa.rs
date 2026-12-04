@@ -17,6 +17,7 @@ use skyelab_store::Store;
 struct Rig {
     daemon: skyelab_daemon::Daemon,
     home: std::path::PathBuf,
+    accounts: std::path::PathBuf,
     _dir: tempfile::TempDir,
 }
 
@@ -68,7 +69,7 @@ fn rig() -> Rig {
         StoreBackend::shared(
             Arc::new(Mutex::new(Store::open_in_memory().expect("store"))),
             NotWired,
-            Some(accounts),
+            Some(accounts.clone()),
         )
         .with_home(Some(linked)),
     );
@@ -81,6 +82,7 @@ fn rig() -> Rig {
     Rig {
         daemon,
         home,
+        accounts,
         _dir: dir,
     }
 }
@@ -181,6 +183,7 @@ fn hidden_folders_are_never_listed_even_behind_a_link() {
         .map(|f| f.name)
         .collect();
     assert_eq!(names, ["web"], "a link to ~/.ssh isn't listed");
+    #[cfg(unix)] // the link exists only there
     assert_eq!(
         refused(&rig, add("~/projects/innocent")),
         ErrorCode::NotPermitted
@@ -250,4 +253,60 @@ fn a_denied_folder_not_created_yet_counts_through_a_linked_parent() {
         ErrorCode::NotPermitted,
         "CASE"
     );
+}
+
+#[test]
+fn unreadable_accounts_toml_shares_no_folders() {
+    let rig = rig();
+    std::fs::write(&rig.accounts, "not [valid toml").expect("break it");
+    // Its account dirs can't be told apart now: nothing is browsed or added rather than all of them.
+    for call in [browse("~/projects/"), add("~/projects/web")] {
+        match ask(&rig, call.clone()) {
+            Some(ServerMessage::Error { error, .. }) => {
+                assert!(!error.message.contains('/'), "{}", error.message)
+            }
+            other => panic!("FAIL OPEN for {call:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn a_dangling_link_into_a_hidden_folder_is_refused_like_a_live_one() {
+    let rig = rig();
+    std::os::unix::fs::symlink(
+        rig.home.join(".ssh/new"),
+        rig.home.join("projects/dangling"),
+    )
+    .expect("link");
+    assert_eq!(
+        refused(&rig, browse("~/projects/dangling/")),
+        ErrorCode::NotPermitted,
+        "DANGLING"
+    );
+    assert_eq!(
+        refused(&rig, add("~/projects/dangling")),
+        ErrorCode::NotPermitted
+    );
+}
+
+#[test]
+fn a_worktree_never_shows_the_branch_of_a_hidden_gitdir() {
+    let rig = rig();
+    let gitdir = rig.home.join(".private-repo/.git/worktrees/x");
+    std::fs::create_dir_all(&gitdir).expect("mkdir");
+    std::fs::write(gitdir.join("HEAD"), "ref: refs/heads/secret-branch\n").expect("head");
+    std::fs::create_dir_all(rig.home.join("projects/wt")).expect("mkdir");
+    std::fs::write(
+        rig.home.join("projects/wt/.git"),
+        format!("gitdir: {}\n", gitdir.display()),
+    )
+    .expect("git file");
+    let wt = listing(&rig, "~/projects/")
+        .folders
+        .into_iter()
+        .find(|f| f.name == "wt")
+        .expect("listed");
+    assert_eq!(wt.branch, None, "BRANCH LEAKED");
+    assert!(!wt.git);
 }

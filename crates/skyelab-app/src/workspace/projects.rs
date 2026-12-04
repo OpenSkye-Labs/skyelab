@@ -2,7 +2,7 @@
 
 use super::center::Page;
 use super::thread::{ThreadView, ThreadViewEvent};
-use super::{NewThreadIn, OpenThread, SelectProject, Workspace, account_label, lock};
+use super::{NewThreadIn, OpenThread, SelectProject, Workspace, account_label};
 use gpui::{AppContext as _, Context, Entity, Window};
 
 use skyelab_store::Thread;
@@ -26,6 +26,10 @@ pub(in crate::workspace) use project_name::name_project;
 impl Workspace {
     /// Lists projects from the store (off the UI thread), selecting `select`, else the current one, else the first.
     pub(super) fn load_projects(&mut self, select: Option<i64>, cx: &mut Context<Self>) {
+        // A later load replaces this one's task, not its selection (another device's add mid-way through a local one).
+        if select.is_some() {
+            self.load_select = select;
+        }
         let local = self.local.clone();
         let task = cx.background_spawn(async move { shell(&local).map(|s| s.projects) });
         self._load = Some(cx.spawn(async move |this, cx| {
@@ -42,6 +46,7 @@ impl Workspace {
                         this.resolve_project_accounts(cx);
                         this.load_threads(cx);
                         let current = this.project.as_ref().map(|p| p.id);
+                        let select = this.load_select.take();
                         if let Some(id) = select.or(current).or(this.projects.first().map(|p| p.id))
                         {
                             this.select(id, cx);
@@ -405,4 +410,9 @@ impl Workspace {
         self.sync_setup(cx);
         self.sync_terminals_soon(cx); // a rebind can move a shown shell's folder to another account
     }
+}
+
+pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> anyhow::Result<std::sync::MutexGuard<'_, T>> {
+    m.lock()
+        .map_err(|_| anyhow::anyhow!("a background task panicked holding the lock"))
 }

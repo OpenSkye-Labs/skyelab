@@ -48,9 +48,18 @@ impl FolderListing {
     /// zero-width characters. A path or completion that cleaning would change is dropped, not altered: it goes back
     /// to that machine, and an altered one could name a different folder there.
     pub fn bounded(self) -> Self {
-        let exact = |s: &str| (clean_to(s, MAX_BROWSE_PATH) == s).then(|| s.to_owned());
+        let exact = |s: &str| {
+            (s.len() <= MAX_BROWSE_PATH && clean_to(s, MAX_BROWSE_PATH) == s).then(|| s.to_owned())
+        };
+        let mut dir = clean_to(&self.dir, MAX_BROWSE_PATH);
+        // The limit is in bytes: cut at the last character boundary under it.
+        let cut = (0..=MAX_BROWSE_PATH.min(dir.len()))
+            .rev()
+            .find(|&i| dir.is_char_boundary(i))
+            .unwrap_or(0);
+        dir.truncate(cut);
         Self {
-            dir: clean_to(&self.dir, MAX_BROWSE_PATH),
+            dir,
             typed: self.typed.as_deref().and_then(exact),
             folders: self
                 .folders

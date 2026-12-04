@@ -203,10 +203,7 @@ pub struct LocalBackend(pub Arc<dyn skyelab_daemon::Backend>);
 
 impl gpui::Global for LocalBackend {}
 
-pub(crate) fn lock<T>(m: &Mutex<T>) -> anyhow::Result<std::sync::MutexGuard<'_, T>> {
-    m.lock()
-        .map_err(|_| anyhow::anyhow!("a background task panicked holding the lock"))
-}
+pub(crate) use projects::lock;
 
 /// What threads need to run: where they persist and which binary they launch.
 #[derive(Clone)]
@@ -314,6 +311,8 @@ pub struct Workspace {
     waiters: std::collections::HashMap<usize, (gpui::EntityId, Subscription)>,
     next_waiter: usize,
     _load: Option<Task<()>>,
+    /// A load's project to select, kept when a later load replaces it (`load_projects`).
+    load_select: Option<i64>,
     _add: Option<Task<()>>,
     _threads: Option<Task<()>>,
     /// This machine's shell stream (`local_shell.rs`), followed from the first thread load.
@@ -524,6 +523,7 @@ impl Workspace {
             waiters: Default::default(),
             next_waiter: 0,
             _load: None,
+            load_select: None,
             _add: None,
             _threads: None,
             _local_shell: None,
