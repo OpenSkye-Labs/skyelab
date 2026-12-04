@@ -310,9 +310,9 @@ impl Daemon {
         access::set_approved(&self.access, &self.peers, approved);
     }
 
-    /// Replaces what each approved device may do. Open connections keep going: each call reads its scope anew.
+    /// Replaces what each approved device may do; see `access::set_scopes` for which connections close.
     pub fn set_scopes(&self, scopes: Vec<(Approval, Vec<skyelab_core::DeviceScope>)>) {
-        access::lock(&self.access).set_scopes(scopes);
+        access::set_scopes(&self.access, &self.peers, scopes);
     }
 
     /// Devices waiting for the user to allow or deny them, oldest first.

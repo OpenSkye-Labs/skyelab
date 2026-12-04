@@ -94,10 +94,6 @@ impl Access {
         self.scopes.get(approval).cloned().unwrap_or_default()
     }
 
-    pub(crate) fn set_scopes(&mut self, scopes: Vec<(Approval, Vec<DeviceScope>)>) {
-        self.scopes = scopes.into_iter().collect();
-    }
-
     fn expire(&mut self) {
         self.requests
             .retain(|(_, seen)| seen.elapsed() < REQUEST_TTL);
@@ -196,6 +192,31 @@ pub(crate) fn set_approved(access: &SharedAccess, peers: &Peers, approved: Vec<A
             .or_insert_with(DeviceScope::defaults);
     }
     access.approved = approved;
+}
+
+/// Replaces every device's scopes. A connection whose device gained or lost Run threads is closed (its calls already
+/// read are refused): the client reconnects and subscribes again, so its shell and resources streams stop and start
+/// with the scope. Other scopes apply to its next call without closing it.
+pub(crate) fn set_scopes(
+    access: &SharedAccess,
+    peers: &Peers,
+    scopes: Vec<(Approval, Vec<DeviceScope>)>,
+) {
+    let mut access = lock(access);
+    let new: HashMap<_, _> = scopes.into_iter().collect();
+    let operates = |m: &HashMap<Approval, Vec<DeviceScope>>, a: &Approval| {
+        m.get(a)
+            .is_some_and(|s| s.contains(&DeviceScope::OperateThreads))
+    };
+    for entry in lock_peers(peers).values() {
+        if let Some(a) = &entry.approval
+            && operates(&access.scopes, a) != operates(&new, a)
+        {
+            entry.gate.cancel();
+            entry.kick.notify_one();
+        }
+    }
+    access.scopes = new;
 }
 
 pub(crate) fn deny(access: &SharedAccess, node_id: &str, key_hash: &str) {

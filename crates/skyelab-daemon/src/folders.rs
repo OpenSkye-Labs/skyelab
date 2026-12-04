@@ -62,9 +62,33 @@ pub(crate) struct Reach {
     home: Option<PathBuf>,
 }
 
-/// Canonicalized when it exists, as typed when it doesn't (a missing path is compared the same way).
+/// `p` with links followed as far as it exists: its nearest existing ancestor canonicalized, the missing rest
+/// joined back (an account dir before its first login, under a linked parent, still matches).
 fn real_or_as_is(p: PathBuf) -> PathBuf {
-    std::fs::canonicalize(&p).unwrap_or(p)
+    p.ancestors()
+        .find_map(|a| {
+            let real = std::fs::canonicalize(a).ok()?;
+            let rest = p.strip_prefix(a).ok()?;
+            Some(match rest.as_os_str().is_empty() {
+                true => real,
+                false => real.join(rest),
+            })
+        })
+        .unwrap_or_else(|| p.clone())
+}
+
+/// `path` is `base` or inside it. Case-insensitive where the file system usually is (macOS, Windows), so a folder
+/// that doesn't exist yet can't be reached by another spelling of it.
+fn under(path: &Path, base: &Path) -> bool {
+    if !cfg!(any(target_os = "macos", windows)) {
+        return path.starts_with(base);
+    }
+    let lower = |p: &Path| -> Vec<String> {
+        p.components()
+            .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+            .collect()
+    };
+    lower(path).starts_with(&lower(base))
 }
 
 impl Reach {
@@ -76,6 +100,8 @@ impl Reach {
         projects: impl Iterator<Item = PathBuf>,
         accounts: &skyelab_core::AccountsConfig,
     ) -> Self {
+        // Home with links followed first: everything denied under it is compared that way.
+        let home = home.map(real_or_as_is);
         let bound = accounts
             .bindings
             .iter()
@@ -113,7 +139,7 @@ impl Reach {
         Self {
             roots,
             denied,
-            home: home.and_then(|h| real_dir(&h)),
+            home: home.filter(|h| h.is_dir()),
         }
     }
 
@@ -124,7 +150,20 @@ impl Reach {
 
     /// Inside a hidden folder below `root`, or inside a denied folder.
     fn private(&self, root: &Path, dir: &Path) -> bool {
-        hidden_below(root, dir) || self.denied.iter().any(|d| dir.starts_with(d))
+        hidden_below(root, dir) || self.denied.iter().any(|d| under(dir, d))
+    }
+
+    /// A git dir that may be read: inside a root, not denied, and with no hidden folder on the way down from the root
+    /// except `.git` itself (`~/x/.git/worktrees/w` is fine, `~/x/.git/.private` and `~/.repo/.git` are not).
+    fn git_reachable(&self, gitdir: &Path) -> bool {
+        let Some(root) = self.root_of(gitdir) else {
+            return false;
+        };
+        let hidden = gitdir.strip_prefix(root).is_ok_and(|rest| {
+            rest.iter()
+                .any(|c| c != ".git" && c.to_string_lossy().starts_with('.'))
+        });
+        !hidden && !self.denied.iter().any(|d| under(gitdir, d))
     }
 
     /// Inside a root, and not private.
@@ -141,7 +180,7 @@ impl Reach {
                 "another device can't add the home folder itself: pick a folder in it",
             ));
         }
-        if self.denied.iter().any(|d| d.starts_with(dir)) {
+        if self.denied.iter().any(|d| under(d, dir)) {
             return Err(private());
         }
         Ok(())
@@ -151,18 +190,11 @@ impl Reach {
     /// denied folder, whether it exists or not, so nothing there can be probed. A missing folder that would be
     /// reachable is `NotFound`.
     fn resolve(&self, path: &Path) -> Result<PathBuf, RpcError> {
-        let (near, rest) = match real_dir(path) {
-            Some(dir) => (dir, PathBuf::new()),
-            None => path
-                .ancestors()
-                .skip(1)
-                .find_map(|a| Some((real_dir(a)?, path.strip_prefix(a).ok()?.to_owned())))
-                .ok_or_else(outside)?,
+        let (dir, found) = match real_dir(path) {
+            Some(dir) => (dir, true),
+            None => (follow(path), false),
         };
-        let root = self.root_of(&near).ok_or_else(outside)?;
-        let found = rest.as_os_str().is_empty();
-        // `join("")` would add a trailing separator to a folder that exists.
-        let dir = if found { near } else { near.join(&rest) };
+        let root = self.root_of(&dir).ok_or_else(outside)?;
         if self.private(root, &dir) {
             return Err(private());
         }
@@ -204,6 +236,74 @@ fn is_worktree(dir: &Path) -> bool {
         .any(|w| dir.starts_with(w) && dir != w)
 }
 
+/// `path` with every link on it followed, even one whose target is missing (`canonicalize` gives up there), so a
+/// dangling link into a hidden or denied folder counts as being there. The missing rest stays as typed. At most 40
+/// links, as the OS allows.
+fn follow(path: &Path) -> PathBuf {
+    use std::collections::VecDeque;
+    let parts = |p: &Path| -> VecDeque<std::ffi::OsString> {
+        p.components().map(|c| c.as_os_str().to_owned()).collect()
+    };
+    let mut todo = parts(path);
+    let (mut cur, mut hops) = (PathBuf::new(), 0);
+    while let Some(part) = todo.pop_front() {
+        if part == ".." {
+            cur.pop();
+            continue;
+        }
+        let next = cur.join(&part);
+        match std::fs::read_link(&next) {
+            Ok(target) if hops < 40 => {
+                hops += 1;
+                let mut again = parts(&cur.join(target)); // an absolute target replaces `cur`
+                again.extend(todo.drain(..));
+                todo = again;
+                cur = PathBuf::new();
+            }
+            _ => cur = next,
+        }
+    }
+    cur
+}
+
+/// The branch `gitdir`'s HEAD names, read from that already checked folder and nowhere else: `None` when HEAD is
+/// detached, unreadable, or not a regular file. A symlinked HEAD (legacy, rare) isn't followed: it could point into
+/// a hidden repo. What is checked is the opened handle itself, so a link swapped in after a check can't be read.
+fn head_branch(gitdir: &Path) -> Option<String> {
+    use std::io::Read as _;
+    let file = open_head(&gitdir.join("HEAD"))?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut text = String::new();
+    file.take(64 * 1024).read_to_string(&mut text).ok()?;
+    text.trim()
+        .strip_prefix("ref: refs/heads/")
+        .map(str::to_owned)
+}
+
+/// Opens `head` without following a link at its last component, and without blocking on a FIFO.
+#[cfg(unix)]
+fn open_head(head: &Path) -> Option<std::fs::File> {
+    use rustix::fs::OFlags;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let flags = (OFlags::NOFOLLOW | OFlags::NONBLOCK).bits();
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(i32::try_from(flags).ok()?)
+        .open(head)
+        .ok()
+}
+
+/// No `O_NOFOLLOW` here: a link at HEAD is refused before opening.
+#[cfg(not(unix))]
+fn open_head(head: &Path) -> Option<std::fs::File> {
+    std::fs::symlink_metadata(head)
+        .ok()
+        .filter(|m| m.is_file())?;
+    std::fs::File::open(head).ok()
+}
+
 /// A hidden folder (`.ssh`, `.claude-work`) on the way down from `root` to `dir`.
 fn hidden_below(root: &Path, dir: &Path) -> bool {
     dir.strip_prefix(root)
@@ -231,19 +331,20 @@ pub(crate) fn browse(
         .and_then(|t| real_dir(&t))
         .filter(|t| reach.reachable(t) && reach.addable(t).is_ok());
     let b = paths::Browse { dir, ..b };
-    let folders = paths::list(&b, MAX_FOLDERS)
+    let folders = paths::list_without_git(&b, MAX_FOLDERS)
         .into_iter()
         .filter_map(|f| {
             let real = real_dir(&f.path).filter(|r| reach.reachable(r))?;
-            // A worktree's `.git` may point anywhere: its branch is read only from inside a root.
-            let git_inside = paths::git_dir(&real)
+            // A worktree's `.git` may point anywhere: HEAD is read only once its git dir is checked.
+            let git = paths::git_dir(&real)
                 .and_then(|g| std::fs::canonicalize(g).ok())
-                .is_some_and(|g| reach.root_of(&g).is_some());
+                .filter(|g| reach.git_reachable(g))
+                .map(|g| head_branch(&g));
             Some(FolderEntry {
                 complete: paths::complete(&b, &f.name),
                 path: real.display().to_string(),
-                git: f.git.is_some() && git_inside,
-                branch: f.git.flatten().filter(|_| git_inside),
+                git: git.is_some(),
+                branch: git.flatten(),
                 name: f.name,
             })
         })

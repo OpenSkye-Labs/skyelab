@@ -156,12 +156,22 @@ impl<A: Agents> StoreBackend<A> {
 
     /// What another device may browse and add (1.11): see `folders::Reach`.
     fn reach(&self) -> Result<crate::folders::Reach, RpcError> {
+        // Fails closed: without accounts.toml its account dirs can't be denied, so no folder is shared.
+        let accounts = match &self.accounts {
+            Some(path) => AccountsConfig::load(path).map_err(|e| {
+                eprintln!("skyelab-daemon: sharing no folders: {e:#}");
+                internal(
+                    "this machine's account settings can't be read, so it shares no folders now",
+                )
+            })?,
+            None => AccountsConfig::default(),
+        };
         let projects = self.with_store(|s| s.list_projects())?;
         let projects = projects.into_iter().map(|p| p.path);
         Ok(crate::folders::Reach::new(
             self.home.clone(),
             projects,
-            &self.accounts(),
+            &accounts,
         ))
     }
 

@@ -8151,6 +8151,7 @@ dependencies = [
  "futures",
  "hotpath",
  "rcgen",
+ "rustix",
  "rustls",
  "serde_json",
  "skyelab-client",

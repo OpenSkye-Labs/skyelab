@@ -57,11 +57,12 @@ fn an_approval_dropped_from_the_scope_map_gets_nothing() {
     let mut ws = connect_hello(daemon.local_addrs()[0]);
     daemon.set_scopes(vec![]); // the revoke window: scopes replaced, approval not yet removed
     send(&mut ws, 2, Call::ListProjects);
-    assert_eq!(
-        error_code(recv(&mut ws)),
-        ErrorCode::NotPermitted,
-        "FAIL-OPEN"
-    );
+    // Refused, or closed outright (Run threads went with it); never answered.
+    match recv(&mut ws) {
+        None => {}
+        Some(ServerMessage::Error { error, .. }) => assert_eq!(error.code, ErrorCode::NotPermitted),
+        other => panic!("FAIL-OPEN: {other:?}"),
+    }
 }
 
 fn ask(daemon: &skyelab_daemon::Daemon, call: Call) -> ErrorCode {

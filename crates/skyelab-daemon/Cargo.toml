@@ -32,6 +32,10 @@ hotpath = ["dep:hotpath", "hotpath/hotpath"]
 # Never in a shipped build.
 test-support = ["dep:rcgen", "dep:tempfile"]
 
+# `rustix`: open a listed repo's HEAD without following a link (`folders.rs`).
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 skyelab-daemon = { workspace = true, features = ["test-support"] }
 skyelab-client = { workspace = true, features = ["test-support"] }
