@@ -175,6 +175,11 @@ fn the_files_tab_lists_and_previews_that_machines_files_read_only(cx: &mut TestA
     tree.read_with(cx, |t, _| {
         assert!(!t.rows.iter().any(|r| r.path == ".env"), "no hidden file from another machine");
     });
+    // Its change marks are that machine's (1.14): the untracked file there and the folder holding it.
+    wait_until(cx, "that machine's marks", |cx| {
+        tree.read_with(cx, |t, _| t.marks.dir_changed("src") && t.marks.file("src/main.rs").is_some())
+    });
+    tree.read_with(cx, |t, _| assert!(t.marks.file(".env").is_none(), "no mark for a hidden file"));
     tree.update(cx, |t, cx| t.toggle("src", cx));
     wait_until(cx, "its file listed", |cx| {
         tree.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "src/main.rs"))

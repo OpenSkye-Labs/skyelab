@@ -82,6 +82,28 @@ impl Marks {
         marks
     }
 
+    /// Marks from another machine's `status` (1.14), already named from the tree's folder there. It can't tell an
+    /// untracked file from an added one, so both read as added.
+    pub fn from_remote(files: &[skyelab_protocol::ChangedFile]) -> Marks {
+        use skyelab_protocol::FileStatus as S;
+        let mut marks = Marks::default();
+        for f in files {
+            let mark = match f.status {
+                S::Deleted => continue,
+                S::Added => Mark::Added,
+                S::Unmerged => Mark::Conflict,
+                _ => Mark::Modified,
+            };
+            let parts: Vec<&str> = f.path.split('/').collect();
+            for end in 1..parts.len() {
+                marks.dirs.insert(parts[..end].join("/"));
+            }
+            let slot = marks.files.entry(f.path.clone()).or_insert(mark);
+            *slot = (*slot).max(mark);
+        }
+        marks
+    }
+
     pub fn file(&self, path: &str) -> Option<Mark> {
         self.files.get(path).copied()
     }

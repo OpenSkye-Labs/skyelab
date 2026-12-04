@@ -84,12 +84,12 @@ fn status_marks_changed_files_by_the_diffs_folder_rule() {
         !paths.iter().any(|p| *p == "key" || *p == "out"),
         "{paths:?}"
     );
-    // The thread in `src`: only what is in its folder, still named from the repo's root.
+    // The thread in `src`: only what is in its folder, named from there (the Files tree's names).
     let Ok(GitReply::Status(sub)) = ask(&rig, GitAt::Thread(rig.sub), GitOp::Status) else {
         panic!("status")
     };
     let sub: Vec<&str> = sub.iter().map(|f| f.path.as_str()).collect();
-    assert_eq!(sub, ["src/blob.bin", "src/new.rs"]);
+    assert_eq!(sub, ["blob.bin", "new.rs"]);
 }
 
 #[test]

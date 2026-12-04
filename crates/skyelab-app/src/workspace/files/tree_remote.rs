@@ -1,8 +1,9 @@
 //! The Files tab on another machine's thread (protocol 1.12): each folder is listed there (`git list_dir`, inside the
-//! thread's folder, never a hidden one) when it is opened, as a local folder is. Nothing here is watched: the header's
-//! Refresh reads the open folders again.
+//! thread's folder, never a hidden one) when it is opened, as a local folder is, and its change marks come from that
+//! machine's `git status` (1.14). Nothing here is watched: the header's Refresh reads the open folders and marks again.
 
 use super::FileTreePanel;
+use super::tree_model::Marks;
 use crate::environment::RemoteEnv;
 use gpui::{AppContext as _, Context, Entity, Task};
 use skyelab_core::files::{Entry, EntryKind, Listing};
@@ -22,7 +23,33 @@ impl FileTreePanel {
         self.clear(cx);
         (self._watch, self._status) = (None, None);
         self.read_shown(cx);
+        self.read_remote_status(cx);
         cx.notify();
+    }
+
+    /// The change marks, as that machine's `status` names them (1.14). An older machine, a refusal or a lost
+    /// connection marks nothing, never a stale or a local mark.
+    pub(super) fn read_remote_status(&mut self, cx: &mut Context<Self>) {
+        let Some((env, at)) = self.remote.as_ref() else {
+            return;
+        };
+        let client = env.read(cx).client();
+        if !client.speaks_git_more() {
+            return;
+        }
+        let (pending, generation) = (client.git(*at, GitOp::Status), self.generation);
+        self._status = Some(cx.spawn(async move |this, cx| {
+            let marks = match pending.recv_async().await {
+                Ok(GitReply::Status(files)) => Marks::from_remote(&files),
+                _ => Marks::default(),
+            };
+            let _ = this.update(cx, |this, cx| {
+                if this.generation == generation && this.marks != marks {
+                    this.marks = marks;
+                    cx.notify();
+                }
+            });
+        }));
     }
 
     /// Folder `dir`'s listing from the other machine, or `None` for a folder here.

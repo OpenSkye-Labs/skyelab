@@ -184,7 +184,7 @@ pub enum GitReply {
     },
     /// Folder-relative, `/`-separated (1.14).
     Files(Vec<String>),
-    /// Repo-relative, as the diff names them (1.14).
+    /// Named from the folder, `/`-separated, as the Files tree names them (1.14).
     Status(Vec<ChangedFile>),
     Branches(BranchList),
 }

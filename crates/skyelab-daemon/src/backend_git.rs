@@ -59,7 +59,22 @@ impl<A: Agents> StoreBackend<A> {
             // The Files tab's marks: the diff's files and statuses, by the diff's own folder rule, without the diff.
             GitOp::Status => {
                 let s = skyelab_git::status(&dir).map_err(failed)?;
-                Ok(GitReply::Status(status_files(&s, keep)))
+                // git names them from the repo's root; the tree is the folder's, so they go out named from there.
+                let prefix = dir.strip_prefix(&root).unwrap_or(Path::new(""));
+                let under = |p: &str| {
+                    let rel = Path::new(p).strip_prefix(prefix).ok()?.to_str()?;
+                    Some(rel.replace('\\', "/"))
+                };
+                let mut files = status_files(&s, keep);
+                files.retain_mut(|f| match under(&f.path) {
+                    Some(rel) => {
+                        f.path = rel;
+                        f.old_path = f.old_path.as_deref().and_then(under);
+                        true
+                    }
+                    None => false,
+                });
+                Ok(GitReply::Status(files))
             }
             GitOp::Branches => {
                 let b = skyelab_git::branches(&dir).map_err(failed)?;
