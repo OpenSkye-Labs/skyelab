@@ -201,8 +201,9 @@ fn a_huge_diff_is_cut_per_file() {
             DiffRow::File { file: 0 },
             line(&big),
             DiffRow::TooLarge { lines: 2 },
+            // Every file keeps its header; once the budget is spent, later files' lines are cut too.
             DiffRow::File { file: 1 },
-            line("small"),
+            DiffRow::TooLarge { lines: 1 },
         ]
     );
     assert!(c.consistent());
