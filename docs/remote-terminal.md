@@ -20,16 +20,18 @@ as a local terminal. Run script (the palette's **Run script: …**) runs that pr
 ## What the serving machine checks (`daemon/backend_terminal.rs`, `serve_terminal.rs`)
 
 - Every call needs the device's **Terminal** scope (R5's exhaustive call → scope map); with it off, nothing reaches the
-  store or the disk. Turning it off mid-session ends that device's shells at their next output, and every later call
-  is refused.
+  store or the disk. Turning it off mid-session ends that device's shells at once (`access::set_scopes`), silent ones
+  too; their `exited` still goes out, so the panes say so, and every later call is refused.
 - The project must be listed there and its folder reachable by R5's rules (`folders::Reach`: not hidden, not app data,
   SkyeLab's own or an account's folder). A thread must be that project's, and its terminal opens in the folder its row
   records. The folder must resolve to an account there, and a thread's to its own account; there is no default.
 - The shell starts exactly as a local terminal does: `skyelab_terminal`'s env filter (the parent's env minus
   everything outside `skyelab_core::env::terminal_allowed`) plus `skyelab_core::terminal_env` for the folder's account
   (`AccountsConfig::launch_env` there). A parent `CLAUDE_CONFIG_DIR` or secret never reaches it.
-- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections (an open counts from the moment it is asked).
-  Output is read into a 64-chunk queue per connection: a slow client slows its shells instead of growing memory.
+- At most `MAX_TERMINALS_PER_DEVICE` (8) per device across its connections (an open counts from the moment it is asked;
+  a close sent while it opens frees the slot, and the shell it started ends at once).
+  Output is read into a 64-chunk queue per connection: a slow client slows its shells instead of growing memory. The
+  connection reads it after thread events, so a shell printing fast never starves them.
 - Each terminal lives on its connection's peer entry: the connection ending (closed, idle, Disconnect, Revoke, sharing
   off) drops them, and dropping one hangs up the shell's process group, then kills it after 300 ms. A process the user
   detached on purpose (`nohup`, `setsid`) can outlive it, as with a local terminal.
@@ -39,7 +41,9 @@ as a local terminal. Run script (the palette's **Run script: …**) runs that pr
 
 `Terminal::remote` is the same grid as a local terminal, fed by a `RemoteFeed` instead of alacritty's PTY loop, and
 its typing, resizes and close come out as `RemoteInput` for `workspace/terminal_remote.rs` to send. Input waits until
-the open is answered, so the first resize isn't lost. `RemoteEnv` routes output by id
+the open is answered, so the first resize isn't lost, and writes go one at a time, so a paste never loses a middle
+chunk. The pane reaches the machine's client through a weak link: it never keeps a connection up, and a machine turned
+off ends its panes. `RemoteEnv` routes output by id
 (`environment_terminals.rs`). A refusal ends the pane with that machine's words (which scope to turn on), and a lost
 connection ends every one of that machine's panes with "the connection to <machine> was lost, so this terminal ended
 there": the shells are gone there, so a reconnect can't re-attach them. The tab shows **On <machine>** (its dot the
@@ -52,4 +56,6 @@ that thread's page.
 - Re-attaching after a reconnect (T3 keeps a history buffer): the serving machine kills the shells when the connection
   ends, by design here.
 - The thread header's script menu reads this machine's store, so on another machine's thread scripts run from the
-  palette.
+  palette (`RunRemoteScript`, which no key can be bound to: script ids are each machine's own).
+- Closing a remote tab never asks first (there is no process probe across machines), and a remote pane's path links and
+  Add to prompt do nothing.

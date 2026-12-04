@@ -178,7 +178,9 @@ impl Workspace {
                 .title(p.name.clone())
                 .subtitle(short(&p.path))
         }));
-        let scripts: Vec<(i64, SharedString)> = match self.shows_remote_thread() {
+        // The shown remote thread's project scripts run there (`RunRemoteScript`), never a local id's.
+        let remote = self.shows_remote_thread();
+        let scripts: Vec<(i64, SharedString)> = match remote {
             true => self.remote_scripts(cx),
             false => self
                 .scripts
@@ -188,13 +190,11 @@ impl Workspace {
         };
         out.extend(scripts.into_iter().map(|(id, name)| {
             let label = format!("Run script: {name}");
-            let action = super::scripts::RunProjectScript { id };
-            dispatch(
-                label,
-                Kind::Action("skyelab::RunProjectScript"),
-                Box::new(action),
-            )
-            .title(name)
+            let action: Box<dyn gpui::Action> = match remote {
+                true => Box::new(super::terminals::RunRemoteScript { id }),
+                false => Box::new(super::scripts::RunProjectScript { id }),
+            };
+            dispatch(label, Kind::Action("skyelab::RunProjectScript"), action).title(name)
         }));
         // Every project's threads; another project's name their project, as search results do.
         let current = self.project.as_ref().map(|p| p.id);

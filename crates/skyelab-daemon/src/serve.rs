@@ -138,7 +138,6 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                     Step::Nothing
                 }
             },
-            Some(ev) = terminal_out.recv() => terminal::pushed(ev, shared, who),
             event = next_event(&mut events) => match event {
                 Some(_) if !may_operate(shared, who) => Step::Nothing,
                 Some(event) => Step::Send(ServerMessage::Event(event)),
@@ -148,6 +147,8 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                     Step::Close
                 }
             },
+            // After thread events: a shell printing faster than the socket drains must never starve them.
+            Some(ev) = terminal_out.recv() => terminal::pushed(ev, shared, who),
             Some(_) = running.join_next(), if !running.is_empty() => Step::Nothing,
         };
         let (msg, close) = match step {

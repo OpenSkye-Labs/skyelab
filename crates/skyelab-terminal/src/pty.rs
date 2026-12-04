@@ -121,8 +121,11 @@ mod unix {
         /// Hangs the shell's process group up, kills it if it is still there after a grace, then reaps the shell. On
         /// a thread of its own, so a shell that ignores the hangup never holds up the caller.
         fn drop(&mut self) {
-            let (pty, pid) = (self.pty.take(), self.pid);
-            let end = move || {
+            let job = std::sync::Arc::new(std::sync::Mutex::new(Some((self.pty.take(), self.pid))));
+            let end = |job: &std::sync::Mutex<Option<(Option<tty::Pty>, Option<Pid>)>>| {
+                let Some((pty, pid)) = job.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+                    return;
+                };
                 if let Some(pid) = pid {
                     // The shell isn't reaped until `pty` drops, so its pid (the group's id) can't be reused meanwhile.
                     let _ = kill_process_group(pid, Signal::HUP);
@@ -131,11 +134,13 @@ mod unix {
                 }
                 drop(pty);
             };
-            if let Err(e) = std::thread::Builder::new()
+            let theirs = job.clone();
+            let spawned = std::thread::Builder::new()
                 .name("skyelab-pty-end".into())
-                .spawn(end)
-            {
-                eprintln!("skyelab-terminal: no thread to end a pty, ending it inline: {e}");
+                .spawn(move || end(&theirs));
+            if spawned.is_err() {
+                // No thread: end it here, killing the group first so the reap can't wait on a shell ignoring HUP.
+                end(&job);
             }
         }
     }

@@ -36,7 +36,7 @@ impl RemoteEnv {
         }
     }
 
-    /// The connection went: the machine ended every terminal it opened.
+    /// The connection went (or the machine was turned off here): that machine ended every terminal it opened.
     pub(super) fn end_terminals(&mut self) {
         let note = format!(
             "the connection to {} was lost, so this terminal ended there",
@@ -45,5 +45,12 @@ impl RemoteEnv {
         for (_, feed) in self.terminals.drain() {
             feed.ended(&note);
         }
+    }
+}
+
+impl Drop for RemoteEnv {
+    /// Turned off, forgotten or its window closed: the client goes with it, and so do its terminals there.
+    fn drop(&mut self) {
+        self.end_terminals();
     }
 }

@@ -14,6 +14,14 @@ use skyelab_core::terminal_layout::Axis;
 use skyelab_terminal::{RemoteInput, Terminal, TerminalView};
 use std::path::PathBuf;
 
+/// Runs script `id` of the shown remote thread's project, on that machine (the palette's entries there). Not
+/// bindable to a key: ids are each machine's own.
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct RunRemoteScript {
+    pub id: i64,
+}
+
 /// Where a remote pane's shell runs, so a split opens another one beside it.
 #[derive(Clone)]
 pub struct RemotePane {
@@ -73,6 +81,21 @@ impl Workspace {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    pub(in crate::workspace) fn on_run_remote_script(
+        &mut self,
+        a: &RunRemoteScript,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let script = self
+            .remote_scripts(cx)
+            .into_iter()
+            .find(|(id, _)| *id == a.id);
+        if let Some(script) = script {
+            self.new_remote_terminal(Some(script), window, cx);
+        }
     }
 
     /// ⌘J (or Run script, with `script`) on another machine's thread: a new tab whose shell runs there.
@@ -160,6 +183,7 @@ impl Workspace {
         env.update(cx, |e, _| e.add_terminal(id, feed));
         let open = client.terminal_open(id, target, 80, 24);
         let weak = env.downgrade();
+        drop(client); // the machine's client is reached through `weak`: a pane never keeps a connection up
         cx.spawn(async move |_, cx| {
             if let Err(e) = open.recv_async().await {
                 let note = format!("couldn't open a terminal there: {e}");
@@ -167,15 +191,20 @@ impl Workspace {
                 return;
             }
             while let Some(input) = inputs.next().await {
-                // Each answer is dropped: a refused write (the shell stopped reading) loses only that input.
+                let Ok(client) = weak.read_with(cx, |env, _| env.client()) else {
+                    return; // the machine was turned off or forgotten: its terminals ended with it
+                };
                 match input {
-                    RemoteInput::Write(bytes) => drop(client.terminal_write(id, &bytes)),
+                    // One write at a time, in order: a paste never loses a middle chunk to a full queue there.
+                    RemoteInput::Write(bytes) => {
+                        let _ = client.terminal_write(id, &bytes).recv_async().await;
+                    }
                     RemoteInput::Resize { cols, lines } => {
                         drop(client.terminal_resize(id, cols, lines))
                     }
                     RemoteInput::Close => {
                         drop(client.terminal_close(id));
-                        break;
+                        return;
                     }
                 }
             }

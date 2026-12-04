@@ -139,15 +139,17 @@ pub(super) fn on_call(
                         let _ = pty.write(typed.into_bytes());
                     }
                     // The connection ended (or was cut off) meanwhile: `pty` drops here, killing the shell.
+                    // A close sent while it opened took the reservation (and its slot): the shell ends here.
                     let mut map = lock_peers(&held);
-                    match map.get_mut(&peer).filter(|_| !gate.cancelled()) {
-                        Some(entry) => {
-                            entry.terminals.insert(terminal_id, Some(pty));
+                    let entry = map.get_mut(&peer).filter(|_| !gate.cancelled());
+                    match entry.and_then(|e| e.terminals.get_mut(&terminal_id)) {
+                        Some(slot @ None) => {
+                            *slot = Some(pty);
                             Ok(())
                         }
-                        None => Err(RpcError::new(
-                            ErrorCode::NotApproved,
-                            "this device was cut off",
+                        _ => Err(RpcError::new(
+                            ErrorCode::NotFound,
+                            "that terminal was closed, or this device was cut off",
                         )),
                     }
                 };
@@ -254,12 +256,19 @@ pub(super) fn pushed(ev: TerminalEvent, shared: &Shared, who: &Who) -> Step {
     let Some(entry) = map.get_mut(&who.peer_id) else {
         return Step::Nothing;
     };
+    let exited = matches!(ev, TerminalEvent::Exited { .. });
     if !allowed {
-        // Terminal went off in Settings: its shells end now, and say nothing more.
+        // Terminal went off in Settings: its shells end now (`access::set_scopes` already ended them), and only
+        // their ends go out, so the device's panes say so rather than freeze.
         entry.terminals.clear();
-        return Step::Nothing;
+        if !exited {
+            return Step::Nothing;
+        }
     }
-    if let TerminalEvent::Exited { terminal_id } = &ev {
+    if let TerminalEvent::Exited { terminal_id } = &ev
+        && matches!(entry.terminals.get(terminal_id), Some(Some(_)))
+    {
+        // An end that beats its open's insert leaves the reservation: the open then sees the shell is gone.
         entry.terminals.remove(terminal_id);
     }
     Step::Send(ServerMessage::Terminal(ev))

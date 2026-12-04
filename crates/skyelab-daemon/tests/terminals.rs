@@ -334,3 +334,74 @@ fn child_env_is_the_folders_account() {
     read_until(&mut ws, &mut out, &want);
     assert!(!out.contains("/parent/claude"), "{out}");
 }
+
+#[test]
+fn turning_terminal_off_ends_even_a_silent_shell_and_says_so() {
+    let rig = terminal_rig();
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    let mut out = String::new();
+    send(&mut ws, 2, open_call(&rig, 1));
+    answer(&mut ws, 2, &mut out).expect("opened");
+    write(&mut ws, 3, 1, "echo PID=$$; exec sleep 600\n");
+    answer(&mut ws, 3, &mut out).expect("written");
+    let pid = |out: &str| -> Option<String> {
+        out.split("PID=")
+            .map(|s| {
+                s.chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect::<String>()
+            })
+            .find(|p| !p.is_empty())
+    };
+    read_while(&mut ws, &mut out, |o| pid(o).is_none());
+    let pid = pid(&out).expect("pid");
+    rig.daemon.set_scopes(vec![(
+        approvals()[0].clone(),
+        vec![DeviceScope::OperateThreads],
+    )]);
+    let until = Instant::now() + Duration::from_secs(10);
+    while alive(&pid) {
+        assert!(
+            Instant::now() < until,
+            "pid {pid} outlived its Terminal scope"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // The device hears that it ended, so its pane doesn't freeze.
+    loop {
+        if let Some(ServerMessage::Terminal(TerminalEvent::Exited { terminal_id: 1 })) =
+            recv(&mut ws)
+        {
+            break;
+        }
+    }
+}
+
+#[test]
+fn a_close_sent_while_opening_frees_the_slot_and_ends_the_shell() {
+    let rig = terminal_rig();
+    let mut ws = connect_hello(rig.daemon.local_addrs()[0]);
+    let n = MAX_TERMINALS_PER_DEVICE as u64 + 4;
+    for t in 1..=n {
+        send(&mut ws, 100 + t, open_call(&rig, t));
+        send(&mut ws, 200 + t, Call::TerminalClose { terminal_id: t });
+    }
+    // Replies come in any order: wait for all of them.
+    let mut waiting: std::collections::HashSet<u64> =
+        (1..=n).flat_map(|t| [100 + t, 200 + t]).collect();
+    while !waiting.is_empty() {
+        match recv(&mut ws).expect("connection closed") {
+            ServerMessage::Response { id, .. } | ServerMessage::Error { id: Some(id), .. } => {
+                waiting.remove(&id);
+            }
+            _ => {}
+        }
+    }
+    // However the two raced, no terminal is left open: each was closed.
+    let mut out = String::new();
+    for t in 1..=n {
+        write(&mut ws, 300 + t, t, "");
+        let err = answer(&mut ws, 300 + t, &mut out).expect_err("closed");
+        assert_eq!(err.code, ErrorCode::NotFound, "terminal {t} still open");
+    }
+}

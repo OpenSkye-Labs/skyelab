@@ -120,15 +120,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if self.shows_remote_thread() {
-            // A script of the project there, in a terminal there.
-            let script = self
-                .remote_scripts(cx)
-                .into_iter()
-                .find(|(id, _)| *id == a.id);
-            if let Some(script) = script {
-                self.new_remote_terminal(Some(script), window, cx);
-            }
-            return;
+            return; // ids are this machine's: another machine's scripts run through `RunRemoteScript`
         }
         let Some(script) = self.scripts.iter().find(|s| s.id == a.id).cloned() else {
             return;

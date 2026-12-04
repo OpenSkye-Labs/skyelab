@@ -208,12 +208,21 @@ pub(crate) fn set_scopes(
         m.get(a)
             .is_some_and(|s| s.contains(&DeviceScope::OperateThreads))
     };
-    for entry in lock_peers(peers).values() {
+    let terminal = |m: &HashMap<Approval, Vec<DeviceScope>>, a: &Approval| {
+        m.get(a).is_some_and(|s| s.contains(&DeviceScope::Terminal))
+    };
+    for entry in lock_peers(peers).values_mut() {
         if let Some(a) = &entry.approval
             && operates(&access.scopes, a) != operates(&new, a)
         {
             entry.gate.cancel();
             entry.kick.notify_one();
+        }
+        // Terminal went off: its shells end now (each drop kills one on a thread of its own), even a silent one.
+        if let Some(a) = &entry.approval
+            && !terminal(&new, a)
+        {
+            entry.terminals.clear();
         }
     }
     access.scopes = new;

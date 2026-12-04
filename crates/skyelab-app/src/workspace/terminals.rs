@@ -10,7 +10,7 @@ use skyelab_terminal::{SpawnOptions, Terminal, TerminalEvent, TerminalView};
 
 #[path = "terminal_remote.rs"]
 mod remote;
-pub(super) use remote::RemotePane;
+pub(super) use remote::{RemotePane, RunRemoteScript};
 
 impl Workspace {
     pub(super) fn new_terminal(
@@ -231,6 +231,11 @@ impl Workspace {
             .iter()
             .map(|t| t.read(cx))
             .filter(|t| t.name.is_none() && folder(t) == mine)
+            // A path on another machine is another folder, even when it reads the same.
+            .filter(|t| {
+                t.panes.iter().any(|p| p.remote.is_some())
+                    == panel.read(cx).panes.iter().any(|p| p.remote.is_some())
+            })
             .filter(|t| owner.is_none() || t.owner.is_none() || t.owner == owner)
             .map(|t| t.number)
             .collect();

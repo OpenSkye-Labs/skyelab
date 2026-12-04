@@ -9,7 +9,7 @@ use skyelab_protocol::{
 
 #[test]
 fn version_is_1_10() {
-    assert_eq!(VERSION.minor, 10);
+    const { assert!(VERSION.minor >= 10) };
     assert_eq!(TURN_OPTIONS_SINCE_MINOR, 10);
 }
 

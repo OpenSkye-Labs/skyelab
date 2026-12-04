@@ -170,7 +170,11 @@ fn run_script_runs_that_projects_script_there(cx: &mut TestAppContext) {
     let (ws, cx) = open_remote_thread(&remote, cx);
     let listed = ws.read_with(cx, |ws, cx| ws.remote_scripts(cx));
     assert_eq!(listed, vec![(script, "Answer".into())]);
+    // A local script id never runs there: ids are each machine's own.
     cx.dispatch_action(super::scripts::RunProjectScript { id: script });
+    cx.run_until_parked();
+    assert!(ws.read_with(cx, |ws, _| ws.terminals.is_empty()));
+    cx.dispatch_action(super::terminals::RunRemoteScript { id: script });
     wait_for_text(&ws, "ANSWER_42", cx);
     let name = ws.read_with(cx, |ws, cx| ws.terminals[0].read(cx).name.clone());
     assert_eq!(name.as_deref(), Some("Run: Answer"));

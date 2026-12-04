@@ -60,17 +60,17 @@ impl<A: Agents> StoreBackend<A> {
                 .ok_or_else(|| not_found("folder"))
         };
         let config = self.accounts();
+        // The project's own folder must be reachable, for a thread's terminal too (a scratch project in SkyeLab's
+        // data is refused either way).
+        let root = real(&project.path)?;
+        if !self.reach()?.reachable(&root) {
+            return Err(refused(
+                "another device can't open a terminal in that folder here: it is hidden, or holds this \
+                 machine's own settings or accounts",
+            ));
+        }
         let (cwd, account) = match (thread_id, thread) {
-            (None, _) => {
-                let dir = real(&project.path)?;
-                if !self.reach()?.reachable(&dir) {
-                    return Err(refused(
-                        "another device can't open a terminal in that folder here: it is hidden, or holds this \
-                         machine's own settings or accounts",
-                    ));
-                }
-                (dir, None)
-            }
+            (None, _) => (root.clone(), None),
             (Some(_), Some(t)) if t.project_id == project_id => {
                 let dir = t.worktree_path.as_deref().unwrap_or(&t.cwd);
                 (real(dir)?, Some(t.account_id))
@@ -107,9 +107,8 @@ impl<A: Agents> StoreBackend<A> {
                     .into_iter()
                     .find(|s| s.id == id)
                     .ok_or_else(|| not_found("script in that project"))?;
-                let project_root = real(&project.path)?;
-                env.insert("SKYELAB_PROJECT_ROOT".into(), text(&project_root)?);
-                if cwd != project_root {
+                env.insert("SKYELAB_PROJECT_ROOT".into(), text(&root)?);
+                if cwd != root {
                     env.insert("SKYELAB_WORKTREE_PATH".into(), text(&cwd)?);
                 }
                 let typed =
