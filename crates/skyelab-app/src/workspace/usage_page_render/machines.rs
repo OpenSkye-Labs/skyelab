@@ -8,6 +8,7 @@ use crate::workspace::details_panel::{UsageWindow, limit_text};
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px};
 use skyelab_core::Provider;
 use skyelab_protocol::{AccountInfo, UsageLimit};
+use skyelab_store::usage::Spend;
 
 /// The window labels a machine may send that this one draws; others are left out.
 const LABELS: [&str; 4] = ["5h", "Weekly", "Weekly · Opus", "Weekly · Sonnet"];
@@ -61,6 +62,21 @@ impl UsagePage {
         if a.signed_in == Some(false) {
             said.push("not signed in".into());
         }
+        // Its turns there in the chosen range (1.14), in the chosen metric; an older machine sends none.
+        let spend = (a.spend.iter())
+            .filter(|d| i64::from(d.days_ago) < self.range.days())
+            .fold(Spend::default(), |mut s, d| {
+                s.cost_usd += d.cost_micros as f64 / 1e6;
+                s.input = s.input.saturating_add(d.tokens);
+                s.turns = s.turns.saturating_add(u64::from(d.turns));
+                s
+            });
+        let spent = (!a.spend.is_empty()).then(|| super::value(self.metric, &spend));
+        said.extend(
+            spent
+                .iter()
+                .map(|v| format!("{v} in {}", self.range.label())),
+        );
         let name = format!("{} on {}: {}", a.label, short_host(host), said.join(", "));
         let limits = windows
             .iter()
@@ -109,6 +125,12 @@ impl UsagePage {
                             .child("No limit reading yet")
                     })),
             )
+            .children(spent.map(|v| {
+                div()
+                    .flex_shrink_0()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(v)
+            }))
             .children((a.signed_in == Some(false)).then(|| {
                 div()
                     .flex_shrink_0()

@@ -31,6 +31,21 @@ fn lab() -> MachineResources {
                     resets_at: None,
                     at_ms: 1,
                 }],
+                // A turn today and one ten days ago there: the range picks what counts.
+                spend: vec![
+                    skyelab_protocol::DaySpend {
+                        days_ago: 0,
+                        cost_micros: 124_600,
+                        tokens: 9,
+                        turns: 1,
+                    },
+                    skyelab_protocol::DaySpend {
+                        days_ago: 10,
+                        cost_micros: 1_000_000,
+                        tokens: 9,
+                        turns: 1,
+                    },
+                ],
                 ..AccountInfo::default()
             },
             AccountInfo {
@@ -96,7 +111,7 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
     crate::test_wait::wait_until(cx, "usage read", |cx| {
         page.read_with(cx, |p, _| p.data.is_some())
     });
-    let usage_row = "Lab Work on lab: 5h 42% used, not signed in";
+    let usage_row = "Lab Work on lab: 5h 42% used, not signed in, $0.12 in 7 days";
     let shown = names(cx);
     assert!(
         shown.iter().any(|n| n == usage_row),
@@ -110,6 +125,16 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
         shown.iter().any(|n| n == "Lab Reset on lab: 5h reset"),
         "a window past its reset says so: {shown:?}"
     );
+
+    // Its spend there follows the page's range.
+    page.update(cx, |p, cx| {
+        p.set_range(skyelab_store::usage::Range::Month, cx)
+    });
+    let month = "Lab Work on lab: 5h 42% used, not signed in, $1.12 in 30 days";
+    assert!(names(cx).iter().any(|n| n == month), "{:?}", names(cx));
+    page.update(cx, |p, cx| {
+        p.set_range(skyelab_store::usage::Range::Week, cx)
+    });
 
     put(None, cx);
     let shown = names(cx);

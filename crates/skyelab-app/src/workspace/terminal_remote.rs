@@ -196,13 +196,20 @@ impl Workspace {
         let weak = env.downgrade();
         drop(client); // the machine's client is reached through `weak`: a pane never keeps a connection up
         cx.spawn(async move |_, cx| {
-            if let Err(e) = open.recv_async().await {
-                let note = format!("couldn't open a terminal there: {e}");
-                let _ = weak.update(cx, |env, _| {
-                    // An open that timed out here may still finish there: the close ends that shell when it does.
+            let opened = open.recv_async().await;
+            // One close for both: an open that failed here may still finish there, and one whose pane ended while it
+            // was on its way (the connection dropped, the open went out on the next one) has no pane here.
+            let closed = weak.update(cx, |env, _| {
+                let gone = opened.is_err() || !env.has_terminal(id);
+                if gone {
                     drop(env.client().terminal_close(id));
-                    env.end_terminal(id, &note)
-                });
+                }
+                if let Err(e) = &opened {
+                    env.end_terminal(id, &format!("couldn't open a terminal there: {e}"));
+                }
+                gone
+            });
+            if !matches!(closed, Ok(false)) {
                 return;
             }
             while let Some(input) = inputs.next().await {

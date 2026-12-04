@@ -143,7 +143,8 @@ browsing folders and adding projects on another machine, in [remote-projects.md]
 and scripts on another machine (1.13)**: [remote-terminal.md](remote-terminal.md).
 
 **Changes, files and git (1.12)**: a remote thread's diff, Files tab, branch and Commit / Push / Pull / Open PR, run
-on its machine: [remote-changes.md](remote-changes.md).
+on its machine: [remote-changes.md](remote-changes.md). **1.14** adds the `@` menu's files, the Files tab's marks and
+branch switching (`git files`, `status`, `branches`, `switch`, `create_branch`), in the same file.
 
 **Port forwarding (1.5).** A connected device may forward a port on this machine's loopback to itself; the rules
 are in [remote-port-forwarding.md](remote-port-forwarding.md).

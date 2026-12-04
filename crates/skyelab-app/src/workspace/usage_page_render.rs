@@ -28,7 +28,7 @@ pub(super) fn usd(v: f64) -> String {
     }
 }
 
-fn value(metric: Metric, s: &Spend) -> String {
+pub(super) fn value(metric: Metric, s: &Spend) -> String {
     match metric {
         Metric::Cost => usd(s.cost_usd),
         Metric::Tokens => count(s.tokens()),

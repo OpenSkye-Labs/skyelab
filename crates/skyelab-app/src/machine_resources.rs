@@ -21,8 +21,12 @@ pub(crate) struct Inputs<'a> {
     pub accounts: &'a [Account],
     pub signed_in: &'a dyn Fn(&Account) -> Option<bool>,
     pub usage: &'a [AccountUsage],
+    /// The Usage page's rows for the last 30 days (`Store::usage_days`), summed per account and day for the spend.
+    pub spend: &'a [skyelab_store::usage::UsageDay],
     pub versions: &'a [Option<String>],
     pub codex_models: &'a [ModelInfo],
+    /// Cursor's and Antigravity's, as last listed here (`machine_models`).
+    pub listed: &'a crate::machine_models::KnownListed,
     pub now_ms: i64,
     /// Keys the opaque id an email-shaped account id goes out as (`skyelab_core::published_id`).
     /// `None` (no secret could be made): accounts with an email-shaped id are left out.
@@ -35,6 +39,17 @@ pub(crate) fn kind(p: Provider) -> String {
 
 fn option(m: &ModelInfo) -> ModelOption {
     ModelOption {
+        id: m.id.clone(),
+        label: m.label.clone(),
+        efforts: m.efforts.clone(),
+        default_effort: m.default_effort.clone(),
+        is_default: m.is_default,
+    }
+}
+
+/// A model another machine offers, as this machine's picker lists it.
+pub(crate) fn info(m: &ModelOption) -> ModelInfo {
+    ModelInfo {
         id: m.id.clone(),
         label: m.label.clone(),
         efforts: m.efforts.clone(),
@@ -69,8 +84,9 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     })
                     .collect(),
                 Provider::Codex => i.codex_models.iter().map(option).collect(),
-                // shortcut: Cursor and Antigravity list models per account by running their CLI; R4 may ask for them.
-                Provider::Cursor | Provider::Antigravity => Vec::new(),
+                Provider::Cursor | Provider::Antigravity => {
+                    i.listed.common(p).iter().map(option).collect()
+                }
             },
             permission_modes: modes.clone(),
         })
@@ -113,6 +129,11 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
                     .unwrap_or_default(),
                 limited: limited.is_some(),
                 limited_until: limited.flatten(),
+                spend: spend_of(i.spend, &a.id),
+                // Per account for the providers whose CLI lists per account: a thread offers its own account's.
+                models: (i.listed.for_account(&a.id).of(a.provider).iter())
+                    .map(option)
+                    .collect(),
             })
         })
         .collect();
@@ -120,6 +141,32 @@ pub(crate) fn build(i: &Inputs) -> MachineResources {
         providers,
         accounts,
     }
+}
+
+/// Account `id`'s turns per day, today first; days with none are left out.
+fn spend_of(rows: &[skyelab_store::usage::UsageDay], id: &str) -> Vec<skyelab_protocol::DaySpend> {
+    let daily = skyelab_store::usage::daily(rows, |r| r.account_id == id);
+    (daily.iter().rev().enumerate())
+        .filter(|(_, s)| s.turns > 0)
+        .map(|(ago, s)| skyelab_protocol::DaySpend {
+            days_ago: ago as u16,
+            cost_micros: (s.cost_usd.max(0.) * 1e6).round() as u64,
+            tokens: s.tokens(),
+            turns: u32::try_from(s.turns).unwrap_or(u32::MAX),
+        })
+        .collect()
+}
+
+/// Account `account`'s own models there, where that machine keeps one list per account (Cursor, Antigravity).
+pub(crate) fn account_models(
+    r: Option<&MachineResources>,
+    account: Option<&str>,
+) -> Option<Vec<ModelOption>> {
+    let a = r?
+        .accounts
+        .iter()
+        .find(|a| Some(a.id.as_str()) == account)?;
+    (!a.models.is_empty()).then(|| a.models.clone())
 }
 
 /// Yes or no from the cached sign-in check; anything else (checking, not found, failed) is unknown.
@@ -213,26 +260,44 @@ pub fn install(
                                     .collect::<Vec<_>>()
                             })
                             .unwrap_or_default();
-                        Some((config.accounts, usage))
+                        let since = skyelab_store::usage::since(
+                            crate::workspace::usage_page::today_start(),
+                        );
+                        let spend = (crate::workspace::lock(&store).ok())
+                            .and_then(|s| s.usage_days(since).ok())
+                            .unwrap_or_default();
+                        Some((config, usage, spend))
                     })
                     .await;
-                let Some((accounts, usage)) = read else {
+                let Some((config, usage, spend)) = read else {
                     cx.background_executor().timer(EVERY).await;
                     continue;
                 };
+                let accounts = &config.accounts;
                 let built = cx.update(|cx| {
                     if watched {
-                        keep_fresh(&accounts, &bins, &shared, cx);
+                        keep_fresh(accounts, &bins, &shared, cx);
+                        let more = [
+                            (skyelab_core::Provider::Cursor, bins.cursor.clone()),
+                            (
+                                skyelab_core::Provider::Antigravity,
+                                bins.antigravity.clone(),
+                            ),
+                        ];
+                        crate::machine_models::discover(&config, more, cx);
                     }
                     let login = login.read(cx);
                     let codex = cx
                         .try_global::<crate::settings::KnownCodexModels>()
                         .map(|k| k.0.clone())
                         .unwrap_or_default();
+                    let listed = crate::machine_models::KnownListed::get(cx);
                     build(&Inputs {
-                        accounts: &accounts,
+                        accounts,
+                        listed: &listed,
                         signed_in: &|a| signed_in(login.get(a)),
                         usage: &usage,
+                        spend: &spend,
                         versions: &versions,
                         codex_models: &codex,
                         now_ms: crate::ui::now_ms(),

@@ -40,6 +40,11 @@ impl Workspace {
                         tab.update(cx, |c, cx| c.run_git(*action, window, cx));
                     }
                 }
+                // The card's script: run there, as the palette's Run script does (ids are that machine's).
+                ThreadViewEvent::RunScript(s) => {
+                    let run = super::super::terminals::RunRemoteScript { id: s.id };
+                    this.on_run_remote_script(&run, window, cx);
+                }
                 ThreadViewEvent::Preview(path, _) => {
                     let v = view.read(cx);
                     let at = v.remote_git_at().filter(|_| v.remote_speaks_git(cx));

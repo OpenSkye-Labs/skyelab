@@ -35,6 +35,8 @@ fn sample() -> MachineResources {
             }],
             limited: false,
             limited_until: None,
+            spend: Vec::new(),
+            models: Vec::new(),
         }],
     }
 }

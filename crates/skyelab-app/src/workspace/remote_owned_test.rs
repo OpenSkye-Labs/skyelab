@@ -185,3 +185,7 @@ fn a_client_started_thread_outlives_its_window(cx: &mut TestAppContext) {
     assert_eq!(answer_of(&answer, &mut hcx), Ok(()), "the hub reached the agent");
     wait_until(&mut hcx, "the cut turn's events in the store", |_| events() > before);
 }
+
+/// Branch switching from another device (1.14).
+#[path = "remote_switch_test.rs"]
+mod switch;

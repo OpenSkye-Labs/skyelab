@@ -395,9 +395,9 @@ impl FileTreePanel {
     }
 
     fn read_status(&mut self, cx: &mut Context<Self>) {
-        // shortcut: no change marks on another machine's files; its Changes tab shows them.
+        // Another machine's files: marked from its `status` (1.14), never this disk's.
         if self.remote.is_some() {
-            return;
+            return self.read_remote_status(cx);
         }
         let (root, generation) = (self.root.clone(), self.generation);
         let read = cx.background_spawn(async move {

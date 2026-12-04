@@ -13,6 +13,11 @@ impl RemoteEnv {
         self.terminals.insert(terminal_id, feed);
     }
 
+    /// `terminal_id` still has a pane here (it didn't end or fail).
+    pub fn has_terminal(&self, terminal_id: u64) -> bool {
+        self.terminals.contains_key(&terminal_id)
+    }
+
     /// Writes `note` into `terminal_id`'s pane; it keeps running.
     pub fn note_terminal(&self, terminal_id: u64, note: &str) {
         if let Some(feed) = self.terminals.get(&terminal_id) {

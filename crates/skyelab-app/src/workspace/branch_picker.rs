@@ -22,6 +22,10 @@ use std::path::PathBuf;
 
 #[path = "branch_picker_anchored.rs"]
 mod anchored;
+#[path = "branch_picker_guard.rs"]
+mod guard;
+#[path = "branch_picker_remote.rs"]
+mod remote;
 
 /// The most rows listed at once; the search narrows a longer list.
 const MAX_ROWS: usize = 50;
@@ -46,6 +50,8 @@ pub struct BranchPicker {
     /// The worktree base picked for a new thread (`None`: the current branch).
     pub(super) base: Option<String>,
     busy: bool,
+    /// Another machine's thread (1.14): its connection and thread there, set by the owner (`branch_picker_remote.rs`).
+    pub(super) remote: Option<remote::Target>,
     /// Where the focus goes back to when the list closes: the search it took is no longer drawn then.
     return_focus: Option<(gpui::AnyWindowHandle, gpui::FocusHandle)>,
     _load: Option<Task<()>>,
@@ -95,6 +101,7 @@ impl BranchPicker {
             shown_tree: None,
             base: None,
             busy: false,
+            remote: None,
             return_focus: None,
             _load: None,
             _switch: None,
@@ -167,10 +174,10 @@ impl BranchPicker {
         }
     }
 
-    fn reload(&mut self, cx: &mut Context<Self>) {
-        // A remote thread: no folder here.
+    pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
+        // A remote thread: no folder here; that machine lists them.
         if self.dir.as_os_str().is_empty() {
-            return;
+            return self.reload_remote(cx);
         }
         let dir = self.dir.clone();
         let task = cx.background_spawn(async move { skyelab_git::branches(&dir) });
@@ -182,43 +189,6 @@ impl BranchPicker {
                 cx.notify();
             });
         }));
-    }
-
-    /// The folder's checkout must not change under the agent's live work: a running turn, or work it runs between
-    /// turns (a background command, a subagent, an open approval). A plain idle agent runs nothing.
-    fn refuse_while_running(&mut self, cx: &mut Context<Self>) -> bool {
-        let (turn, background) = self.owner.upgrade().map_or((false, false), |o| {
-            let o = o.read(cx);
-            (o.working(), o.holds_background_work())
-        });
-        (self.offers_stop, self.refused_turn) = (turn || background, turn);
-        let refusal = match (turn, background) {
-            (true, _) => "Stop the turn before switching branches.",
-            (false, true) => {
-                "The agent's background work is still running. Stop the agent before switching branches."
-            }
-            (false, false) => return false,
-        };
-        self.error = Some(refusal.into());
-        cx.notify();
-        true
-    }
-
-    /// The refusal's Stop, for what it refused: the turn (the agent stays; one still starting is stopped), or the agent
-    /// with its background work. Nothing when that already ended by itself.
-    pub(super) fn stop_turn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let turn = self.refused_turn;
-        if let Some(owner) = self.owner.upgrade() {
-            owner.update(cx, |t, cx| {
-                if turn && t.turn_running() {
-                    t.interrupt(&super::thread::Interrupt, window, cx)
-                } else if (turn && t.working()) || (!turn && t.holds_background_work()) {
-                    t.stop(&super::thread::Stop, window, cx)
-                }
-            });
-        }
-        (self.error, self.offers_stop) = (None, false);
-        cx.notify();
     }
 
     pub(super) fn pick(&mut self, name: String, cx: &mut Context<Self>) {
@@ -255,6 +225,9 @@ impl BranchPicker {
             return;
         }
         self.busy = true;
+        if let Some(task) = self.remote_task(&name, false, cx) {
+            return self.finish(name, task, cx);
+        }
         let dir = self.dir.clone();
         let target = name.clone();
         let shown_tree = self.shown_tree.clone();
@@ -279,6 +252,9 @@ impl BranchPicker {
             return;
         }
         self.busy = true;
+        if let Some(task) = self.remote_task(&name, true, cx) {
+            return self.finish(name, task, cx);
+        }
         let dir = self.dir.clone();
         let target = name.clone();
         let task = cx.background_spawn(async move {
@@ -295,27 +271,34 @@ impl BranchPicker {
     ) {
         self._switch = Some(cx.spawn(async move |this, cx| {
             let done = task.await;
-            let _ = this.update(cx, |this, cx| {
+            let switched = this.update(cx, |this, cx| {
                 this.busy = false;
-                match done {
+                let owner = match done {
                     Ok(Outcome::Done) => {
                         this.set_open(false, cx);
                         this.reload(cx);
-                        if let Some(owner) = this.owner.upgrade() {
-                            owner.update(cx, |t, cx| {
-                                // The details card's branch row reads the footer.
-                                t.refresh_footer(cx);
-                                cx.emit(ThreadViewEvent::FilesChanged)
-                            });
-                        }
+                        this.owner.upgrade()
                     }
                     Ok(Outcome::HeldBack(status, tree)) => {
-                        (this.dirty, this.shown_tree) = (Some((name, status)), tree)
+                        (this.dirty, this.shown_tree) = (Some((name, status)), tree);
+                        None
                     }
-                    Err(e) => this.error = Some(format!("{e:#}").into()),
-                }
+                    Err(e) => {
+                        this.error = Some(format!("{e:#}").into());
+                        None
+                    }
+                };
                 cx.notify();
+                owner
             });
+            // After the picker's update: the owner's footer read can update the picker back (a remote one does).
+            if let Ok(Some(owner)) = switched {
+                owner.update(cx, |t, cx| {
+                    // The details card's branch row reads the footer.
+                    t.refresh_footer(cx);
+                    cx.emit(ThreadViewEvent::FilesChanged)
+                });
+            }
         }));
     }
 }

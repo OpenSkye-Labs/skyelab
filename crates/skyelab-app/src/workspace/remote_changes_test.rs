@@ -9,7 +9,7 @@ use skyelab_core::DeviceScope;
 use skyelab_protocol::GitOp;
 
 /// The remote thread's page, its machine letting this device read folders there.
-fn opened(
+pub(super) fn opened(
     cx: &mut TestAppContext,
 ) -> (
     RemoteSide,
@@ -25,7 +25,9 @@ fn opened(
     std::fs::write(cwd.join("src/main.rs"), "fn main() {}\n").expect("file");
     std::fs::write(cwd.join(".env"), "SECRET=1\n").expect("hidden");
     // A git repo (the footer's count is git's) on a machine with an account (one with none shares no folders).
-    let init = std::process::Command::new("git").args(["init", "-q"]).arg(&cwd).status().expect("git");
+    let init = std::process::Command::new("git")
+            .env_clear()
+            .envs(skyelab_core::env::inherited_agent_env(false)).args(["init", "-q"]).arg(&cwd).status().expect("git");
     assert!(init.success(), "git init");
     let accounts = cwd.join(".accounts.toml");
     let config_dir = cwd.join(".claude-work").display().to_string();
@@ -67,7 +69,7 @@ fn test_folder() -> tempfile::TempDir {
     tempfile::tempdir().expect("folder")
 }
 
-fn ops(remote: &RemoteSide) -> Vec<GitOp> {
+pub(super) fn ops(remote: &RemoteSide) -> Vec<GitOp> {
     remote.agents.git.lock().expect("git").iter().map(|(_, op)| op.clone()).collect()
 }
 
@@ -175,6 +177,11 @@ fn the_files_tab_lists_and_previews_that_machines_files_read_only(cx: &mut TestA
     tree.read_with(cx, |t, _| {
         assert!(!t.rows.iter().any(|r| r.path == ".env"), "no hidden file from another machine");
     });
+    // Its change marks are that machine's (1.14): the untracked file there and the folder holding it.
+    wait_until(cx, "that machine's marks", |cx| {
+        tree.read_with(cx, |t, _| t.marks.dir_changed("src") && t.marks.file("src/main.rs").is_some())
+    });
+    tree.read_with(cx, |t, _| assert!(t.marks.file(".env").is_none(), "no mark for a hidden file"));
     tree.update(cx, |t, cx| t.toggle("src", cx));
     wait_until(cx, "its file listed", |cx| {
         tree.read_with(cx, |t, _| t.rows.iter().any(|r| r.path == "src/main.rs"))
@@ -222,3 +229,4 @@ fn the_changes_tab_follows_a_retry_onto_the_new_connection(cx: &mut TestAppConte
     tab.update_in(cx, |c, window, cx| c.run_git(GitAction::Push, window, cx));
     wait_until(cx, "a push through it", |_| ops(&remote).contains(&GitOp::Push));
 }
+

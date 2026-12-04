@@ -29,6 +29,21 @@ fn relative(p: &str) -> Option<PathBuf> {
         .then_some(path)
 }
 
+/// What a client hears of a failed switch or create: never git's own text, which names files there.
+fn switch_refusal(e: &skyelab_git::Error, branch: &str) -> String {
+    use skyelab_git::Error as E;
+    match e {
+        E::BranchExists(_) => format!("a branch named {branch} already exists there"),
+        E::InvalidBranch(_) => "that isn't a branch name git takes".into(),
+        // Our own checks' words name only the branch: no branch by that name, or it's checked out elsewhere.
+        E::Invalid(why) => why.clone(),
+        _ => {
+            "git couldn't switch there (a file there would be overwritten, or the checkout failed)"
+                .into()
+        }
+    }
+}
+
 fn branch(dir: &Path) -> BranchInfo {
     BranchInfo {
         repo: skyelab_git::repo_root(dir).is_ok(),
@@ -40,6 +55,85 @@ fn branch(dir: &Path) -> BranchInfo {
 }
 
 impl Workspace {
+    /// The footer picker's switch or create on another device: as the local picker does it, refused while the
+    /// thread's agent works (a turn, or background work between turns) and, for a switch, while the folder has
+    /// uncommitted changes (the local picker asks first; across machines nothing is stashed or carried unasked).
+    fn remote_switch(
+        &self,
+        row: Option<&skyelab_store::Thread>,
+        branch: String,
+        create: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<gpui::Task<Result<GitReply, RpcError>>, RpcError> {
+        let t = row
+            .ok_or_else(|| refused(ErrorCode::BadRequest, "switching branches acts on a thread"))?;
+        if t.worktree_path.is_some() {
+            return Err(refused(
+                ErrorCode::BadRequest,
+                "a worktree thread's branch is its own: it doesn't switch",
+            ));
+        }
+        // Any thread in this folder (not only this one): a switch rewrites the checkout under every agent there.
+        let running = |status: &str| {
+            use crate::ui::Status;
+            matches!(Status::parse(status), Status::Starting | Status::Running)
+        };
+        // By the real folder, across every project: another project can hold the same checkout through a link.
+        let Ok(folder) = std::fs::canonicalize(&t.cwd) else {
+            return Err(refused(
+                ErrorCode::NotFound,
+                "that thread's folder is gone on this machine",
+            ));
+        };
+        let same =
+            |cwd: &Path| std::fs::canonicalize(cwd).ok().as_deref() == Some(folder.as_path());
+        let rows = crate::workspace::lock(&self.backend.store).and_then(|s| s.list_all_threads());
+        let Ok(rows) = rows else {
+            return Err(refused(
+                ErrorCode::Internal,
+                "couldn't read this machine's threads",
+            ));
+        };
+        let row_busy =
+            rows.iter().any(|r| same(&r.cwd) && running(&r.status)) || running(&t.status);
+        let busy = (rows.iter().chain([t]))
+            .filter(|r| same(&r.cwd))
+            .filter_map(|r| self.open_view(r.id, cx))
+            .any(|v| {
+                let v = v.read(cx);
+                v.working() || v.holds_background_work()
+            });
+        if busy || row_busy {
+            return Err(refused(
+                ErrorCode::BadRequest,
+                "the agent is working in this folder: stop it before switching branches",
+            ));
+        }
+        let dir = t.cwd.clone();
+        Ok(cx.background_spawn(async move {
+            let done = match create {
+                // As a switch: uncommitted work there is never carried onto a new branch for another device.
+                true => match skyelab_git::status(&dir) {
+                    Ok(s) if !s.is_clean() => Err(skyelab_git::Error::Dirty(dir.clone())),
+                    Ok(_) => skyelab_git::create_branch(&dir, &branch),
+                    Err(e) => Err(e),
+                },
+                false => skyelab_git::switch_branch(&dir, &branch, skyelab_git::OnDirty::Refuse),
+            };
+            match done {
+                Ok(()) => Ok(GitReply::Done {
+                    note: format!("On {branch}"),
+                }),
+                Err(skyelab_git::Error::Dirty(_)) => Err(refused(
+                    ErrorCode::BadRequest,
+                    "this folder has uncommitted changes there: commit or stash them before switching",
+                )),
+                // Fixed words: git's own lists the files it would overwrite, hidden ones included.
+                Err(e) => Err(refused(ErrorCode::BadRequest, &switch_refusal(&e, &branch))),
+            }
+        }))
+    }
+
     pub(in crate::workspace) fn remote_git(
         &mut self,
         thread_id: Option<i64>,
@@ -86,6 +180,7 @@ impl Workspace {
             .map(|c| GitReply::Changes(wire::to_wire(&c, only.as_deref())))
             .map_err(failed)
         };
+        let create = matches!(op, GitOp::CreateBranch { .. });
         let task = match op {
             GitOp::Changes { ignore_whitespace } => {
                 cx.background_spawn(async move { changes(ignore_whitespace, None) })
@@ -106,7 +201,20 @@ impl Workspace {
             GitOp::Branch => {
                 cx.background_spawn(async move { Ok(GitReply::Branch(branch(&branch_dir))) })
             }
-            GitOp::ListDir { .. } | GitOp::ReadFile { .. } => {
+            GitOp::Switch { branch } | GitOp::CreateBranch { branch } => {
+                match self.remote_switch(row.as_ref(), branch, create, cx) {
+                    Ok(task) => task,
+                    Err(e) => {
+                        let _ = reply.send(Err(e));
+                        return;
+                    }
+                }
+            }
+            GitOp::ListDir { .. }
+            | GitOp::ReadFile { .. }
+            | GitOp::Files
+            | GitOp::Status
+            | GitOp::Branches => {
                 let _ = reply.send(Err(refused(ErrorCode::BadRequest, "not an app call")));
                 return;
             }

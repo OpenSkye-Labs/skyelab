@@ -69,6 +69,30 @@ pub struct AccountInfo {
     /// Until then (Unix seconds), when that reading said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limited_until: Option<i64>,
+    /// What its turns there cost per day, over the last [`SPEND_DAYS`] days (1.14; an older machine sends none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spend: Vec<DaySpend>,
+    /// This account's own models, for a provider whose CLI lists them per account (Cursor, Antigravity; 1.14). Empty:
+    /// its provider's list holds for it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<ModelOption>,
+}
+
+/// How many days of spend an account publishes: the Usage page's longest range.
+pub const SPEND_DAYS: u16 = 30;
+/// The most one day's cost (in millionths of a dollar) or tokens can be, as a client keeps it: about a billion dollars
+/// or a quadrillion tokens, far past any real day, and small enough that thirty of them add up without overflowing.
+pub const MAX_DAY_VALUE: u64 = 1 << 50;
+
+/// One day of an account's turns, as their agents reported them there.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DaySpend {
+    /// 0 is today there, so machines in other time zones still line up by day.
+    pub days_ago: u16,
+    /// Millionths of a US dollar.
+    pub cost_micros: u64,
+    pub tokens: u64,
+    pub turns: u32,
 }
 
 /// One rate-limit window as last read.
@@ -94,13 +118,7 @@ impl MachineResources {
                 kind: clean(&p.kind),
                 label: clean(&p.label),
                 version: p.version.as_deref().map(clean),
-                models: cap(p.models, |m| ModelOption {
-                    id: clean(&m.id),
-                    label: clean(&m.label),
-                    efforts: cap(m.efforts, |e| clean(&e)),
-                    default_effort: m.default_effort.as_deref().map(clean),
-                    is_default: m.is_default,
-                }),
+                models: cap(p.models, bounded_model),
                 permission_modes: cap(p.permission_modes, |m| clean(&m)),
             }),
             accounts: cap(self.accounts, |a| AccountInfo {
@@ -112,9 +130,30 @@ impl MachineResources {
                     used_percent: u.used_percent.min(1000),
                     ..u
                 }),
+                // Each value cut so the thirty days' sum can't overflow where it is added up.
+                models: cap(a.models, bounded_model),
+                spend: (a.spend.into_iter())
+                    .filter(|d| d.days_ago < SPEND_DAYS)
+                    .take(usize::from(SPEND_DAYS))
+                    .map(|d| DaySpend {
+                        cost_micros: d.cost_micros.min(MAX_DAY_VALUE),
+                        tokens: d.tokens.min(MAX_DAY_VALUE),
+                        ..d
+                    })
+                    .collect(),
                 ..a
             }),
         }
+    }
+}
+
+fn bounded_model(m: ModelOption) -> ModelOption {
+    ModelOption {
+        id: clean(&m.id),
+        label: clean(&m.label),
+        efforts: cap(m.efforts, |e| clean(&e)),
+        default_effort: m.default_effort.as_deref().map(clean),
+        is_default: m.is_default,
     }
 }
 

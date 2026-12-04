@@ -166,7 +166,7 @@ pub struct Recorder {
     pub callers: Mutex<Vec<skyelab_protocol::Delegator>>,
     /// The options of every start or send that carried some (1.10), in order.
     pub options: Mutex<Vec<skyelab_protocol::TurnOptions>>,
-    /// Every `git` op that reached the agents (1.12), with its thread.
+    /// `git` ops that reached the agents (1.12).
     pub git: Mutex<Vec<(Option<i64>, skyelab_protocol::GitOp)>>,
 }
 
@@ -298,14 +298,14 @@ impl Agents for RecordingAgents {
             "thread_id": 900, "status": "running", "done": true}),
         )
     }
-    /// `a.txt` changed ("one" to "two") on `main`; an action answers what it ran.
+    /// `a.txt` changed ("one" to "two") on `main`; an action says what it ran.
     fn git(
         &self,
         thread_id: Option<i64>,
         _: &std::path::Path,
         op: skyelab_protocol::GitOp,
     ) -> Result<skyelab_protocol::GitReply, RpcError> {
-        use skyelab_protocol::{DiffRow as R, GitOp, GitReply, LineKind};
+        use skyelab_protocol::{DiffRow as R, FileStatus, GitOp, GitReply, LineKind};
         let git = &self.recorder.git;
         git.lock().expect("git lock").push((thread_id, op.clone()));
         let line = |kind, old, new, text: &str| R::Line {
@@ -320,7 +320,7 @@ impl Agents for RecordingAgents {
                     files: vec![skyelab_protocol::ChangedFile {
                         path: "a.txt".into(),
                         old_path: None,
-                        status: skyelab_protocol::FileStatus::Modified,
+                        status: FileStatus::Modified,
                         binary: false,
                     }],
                     rows: vec![

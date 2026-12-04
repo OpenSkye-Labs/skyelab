@@ -20,9 +20,11 @@ use std::rc::Rc;
 mod answers;
 #[path = "thread_remote_git.rs"]
 mod git;
+#[cfg(test)]
+pub(in crate::workspace) use git::REMOTE_FOOTER_POLL;
 
-/// The composer's hint on another machine's thread: its `@` `$` `/` `#` menus list this machine's files, skills,
-/// commands and threads, so they are off there and the hint doesn't name them.
+/// The composer's hint on another machine's thread: its `$` `/` `#` menus would list this machine's skills, commands
+/// and threads, so they are off there, and its `@` menu needs a 1.14 machine; the hint names none of them.
 pub(in crate::workspace) const REMOTE_PLACEHOLDER: &str = "Ask anything";
 
 /// The other machine a remote thread view acts on, and what it knows of the thread there.
@@ -56,6 +58,7 @@ pub(in crate::workspace) struct RemoteLink {
     /// The mode the thread runs in there, as last known: a send carries the mode only when it differs.
     known_mode: Mode,
     skipped: usize,
+    footer: git::FooterFollow,
     _subs: Vec<Subscription>,
 }
 
@@ -105,6 +108,7 @@ impl ThreadView {
         };
         this.remote = Some(this.new_link(env, thread_id, title, cx));
         this.refresh_remote(cx);
+        this.remote_scripts_follow(cx);
         this.refresh_footer(cx);
         this.read_only = false;
         this
@@ -125,7 +129,11 @@ impl ThreadView {
                 }
             }),
             // Its state, rows and resources follow the machine.
-            cx.observe(&env, |this, _, cx| this.refresh_remote(cx)),
+            cx.observe(&env, |this, _, cx| {
+                this.refresh_remote(cx);
+                this.footer_follows_connection(cx);
+                this.remote_scripts_follow(cx);
+            }),
             cx.observe(&machines, |this, _, cx| this.refresh_remote(cx)),
         ];
         let (client, host) = {
@@ -139,6 +147,7 @@ impl ThreadView {
             self.mode = known_mode;
         }
         let watch = thread_id.map(|id| client.watch(id, 0));
+        let footer = git::FooterFollow::new(env.read(cx).ups, cx);
         RemoteLink {
             env,
             client,
@@ -157,6 +166,7 @@ impl ThreadView {
             sending: false,
             known_mode,
             skipped: 0,
+            footer,
             _subs: subs,
         }
     }
@@ -262,24 +272,16 @@ impl ThreadView {
             });
         }
         link.provider = provider.or(link.provider);
+        // The thread's own account's list where that machine keeps one per account (Cursor, Antigravity).
+        let account = thread.map(|t| t.account_id.as_str());
+        let own = crate::machine_resources::account_models(resources.as_ref(), account);
         let offered = link.provider.and_then(|p| {
             let kind = crate::machine_resources::kind(p);
             resources?.providers.into_iter().find(|i| i.kind == kind)
         });
-        link.models = offered
-            .as_ref()
-            .map(|o| {
-                o.models
-                    .iter()
-                    .map(|m| ModelInfo {
-                        id: m.id.clone(),
-                        label: m.label.clone(),
-                        efforts: m.efforts.clone(),
-                        default_effort: m.default_effort.clone(),
-                        is_default: m.is_default,
-                    })
-                    .collect()
-            })
+        link.models = own
+            .or_else(|| offered.as_ref().map(|o| o.models.clone()))
+            .map(|models| models.iter().map(crate::machine_resources::info).collect())
             .unwrap_or_default();
         // Full access is turned on at that machine, never from here (the serving machine refuses it too).
         link.modes = offered
@@ -337,8 +339,9 @@ impl ThreadView {
             }
             _ => {}
         }
-        // A turn ended there: its branch and changed files may have moved.
-        if matches!(record, Record::Agent(skyelab_agent::Event::Result { .. })) {
+        // A turn ended there since this view opened (not an old one replayed): its git state may have moved.
+        let fresh = event.created_at >= link.opened_ms - 5_000;
+        if fresh && matches!(record, Record::Agent(skyelab_agent::Event::Result { .. })) {
             self.refresh_footer(cx);
         }
         cx.notify();

@@ -139,13 +139,19 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   **Connect to <machine>** for each machine with a checkbox, and each connected machine's threads as **Open thread:
   <title> · <machine>**.
 - **Changes, files and git there.** With **Browse folders** ticked for this device on that machine (beside **Run
-  threads**), a thread there shows that machine's branch and changed-file count under its composer, and **Open
+  threads**), a thread there shows that machine's branch and changed-file count under its composer (read again every
+  15 seconds and after a reconnect), and **Open
   Changes** shows its diff as that machine has it, read again every few seconds. **Commit**, **Push**, **Pull** and
   **Open PR** run there, under the account that machine has bound to the folder and its GitHub login: nothing of
-  yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The
-  **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing outside the folder).
-  A new thread there can pick **New worktree** in the composer's checkout menu. Switching its branch is done on that
-  machine. A machine on an older SkyeLab shows none of this.
+  yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing
+  outside the folder), with the same change marks as a local tree. Typing **@** in the composer lists that machine's
+  files and models. The branch chip under the composer lists that machine's branches and switches or creates one
+  there (the thread details card stays this machine's); that machine refuses while the agent works or while the folder has uncommitted changes (commit or stash them
+  there first; a worktree thread's branch is its own). **Run script: …** in the palette runs that machine's
+  project scripts there. A new thread there can pick **New worktree** in the composer's checkout menu. A machine on SkyeLab from
+  before Changes and Files came shows none of this; one that has them but not the newest still shows Changes, Files,
+  the branch and count, Commit, Push, Pull, Open PR and the checkout menu, without the `@` files, the Files marks and
+  branch switching.
 - Terminals, worktree discards and GitHub pages are this machine's only for now. Usage (Usage dialog) and
   Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the
   other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.
@@ -197,7 +203,8 @@ that catches a reused name or a replaced machine, but not a machine that lies ab
 ## Other machines' accounts and usage
 
 While a machine is connected, **Usage** lists its accounts under your own as **On <machine>**: each one's limit bars,
-**Limited** and **Not signed in**, as that machine last read them. Spend stays on each machine. **Settings → Accounts**
+**Limited** and **Not signed in**, as that machine last read them, and what each one's turns there cost in the range
+you picked (Today, 7 or 30 days; or their tokens). The totals and chart above stay this machine's. **Settings → Accounts**
 shows the same machines read-only, with the agent CLIs installed there; change them in SkyeLab on that machine. The
 other machine must run a SkyeLab that speaks protocol 1.9 or newer; an older one is simply not listed.
 

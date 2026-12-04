@@ -183,7 +183,11 @@ impl Render for SurfacesPanel {
                 "Search",
                 "/",
                 a.thread && a.local,
-                "Available from a thread.",
+                // Search reads this machine's folders: on another machine's thread there is none to read.
+                match a.thread {
+                    true => "Only this machine's folders.",
+                    false => "Available from a thread.",
+                },
                 Box::new(SearchFiles),
             ),
             (
@@ -312,6 +316,8 @@ impl Render for SurfacesPanel {
                             "surfaces-keys",
                             "Press a letter to open it while this tab has focus.",
                         )
+                        // Wraps in a narrow dock: one centred line was cut at both ends.
+                        .whitespace_normal()
                         .mb_3()
                         .text_center()
                         .text_size(ui::META)

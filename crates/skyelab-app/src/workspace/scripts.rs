@@ -207,6 +207,8 @@ pub struct ScriptMenu {
     command: Entity<TextInput>,
     setup: bool,
     pub(super) error: Option<SharedString>,
+    /// Another machine's thread: its project's scripts there, set by the owner; run there, edited only there.
+    pub(super) remote: bool,
     _task: Option<Task<()>>,
     _enter: gpui::Subscription,
 }
@@ -240,6 +242,7 @@ impl ScriptMenu {
             command,
             setup: false,
             error: None,
+            remote: false,
             _task: None,
             _enter,
         };
@@ -256,7 +259,34 @@ impl ScriptMenu {
         cx.notify();
     }
 
+    /// Another machine's project scripts (id, name), as its owner reads them there: this machine's store is never
+    /// read or written for them (a local project may share the id), and a read already on its way is dropped.
+    pub(in crate::workspace) fn set_remote_scripts(
+        &mut self,
+        list: Vec<(i64, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        self.remote = true;
+        self._task = None;
+        let scripts: Vec<ProjectScript> = (list.into_iter())
+            .map(|(id, name)| ProjectScript {
+                id,
+                project_id: self.project_id,
+                name,
+                command: String::new(),
+                setup: false,
+            })
+            .collect();
+        if self.scripts != scripts {
+            self.scripts = scripts;
+            cx.notify();
+        }
+    }
+
     fn reload(&mut self, cx: &mut Context<Self>) {
+        if self.remote {
+            return;
+        }
         let id = self.project_id;
         self.store_job(false, move |s| s.project_scripts(id), cx);
     }
@@ -294,6 +324,9 @@ impl ScriptMenu {
     }
 
     pub(super) fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.remote {
+            return;
+        }
         let name = self.name.read(cx).value().trim().to_owned();
         let command = self.command.read(cx).value().trim().to_owned();
         if name.is_empty() || typed(&command).is_err() {
@@ -316,6 +349,9 @@ impl ScriptMenu {
     }
 
     fn remove(&mut self, script: i64, cx: &mut Context<Self>) {
+        if self.remote {
+            return;
+        }
         let id = self.project_id;
         self.store_job(
             true,
@@ -386,15 +422,17 @@ impl Render for ScriptMenu {
                             .child("setup"),
                     )
                 })
-                .child(
-                    Button::new(("remove-script", s.id as u64))
-                        .ghost()
-                        .xsmall()
-                        .icon(crate::ui::Icon::new(crate::ui::SkyeIcon::Trash))
-                        .tooltip("Remove script")
-                        .accessibility_label(format!("Remove script: {}", s.name))
-                        .on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))),
-                )
+                .when(!self.remote, |r| {
+                    r.child(
+                        Button::new(("remove-script", s.id as u64))
+                            .ghost()
+                            .xsmall()
+                            .icon(crate::ui::Icon::new(crate::ui::SkyeIcon::Trash))
+                            .tooltip("Remove script")
+                            .accessibility_label(format!("Remove script: {}", s.name))
+                            .on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))),
+                    )
+                })
         });
         let setup = self.setup;
         v_flex()
@@ -408,49 +446,61 @@ impl Render for ScriptMenu {
                         .px_1()
                         .text_size(ui::META)
                         .text_color(theme.muted_foreground)
-                        .child("No scripts yet. They run in a terminal on this folder's account."),
+                        .child(match self.remote {
+                            false => {
+                                "No scripts yet. They run in a terminal on this folder's account."
+                            }
+                            true => "No scripts in this project on that machine. Add them there.",
+                        }),
                 )
             })
             .children(rows)
-            .child(caption("Add a script"))
-            .child(
-                div().debug_selector(|| "script-name".into()).child(
-                    TextField::new(&self.name)
-                        .small()
-                        .accessibility_label("Script name"),
-                ),
-            )
-            .child(
-                div().debug_selector(|| "script-command".into()).child(
-                    TextField::new(&self.command)
-                        .small()
-                        .accessibility_label("Script command"),
-                ),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
+            .when(self.remote, |v| {
+                v.child(caption("Scripts run in a terminal on that machine"))
+            })
+            .when(!self.remote, |v| {
+                v.child(caption("Add a script"))
                     .child(
-                        Checkbox::new("script-setup")
-                            .xsmall()
-                            .label("Run in every new worktree")
-                            .checked(setup)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.setup = !this.setup;
-                                cx.notify();
-                            })),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        div().debug_selector(|| "add-script".into()).child(
-                            Button::new("add-script")
+                        div().debug_selector(|| "script-name".into()).child(
+                            TextField::new(&self.name)
                                 .small()
-                                .primary()
-                                .label("Add")
-                                .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
+                                .accessibility_label("Script name"),
                         ),
-                    ),
-            )
+                    )
+                    .child(
+                        div().debug_selector(|| "script-command".into()).child(
+                            TextField::new(&self.command)
+                                .small()
+                                .accessibility_label("Script command"),
+                        ),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(
+                                Checkbox::new("script-setup")
+                                    .xsmall()
+                                    .label("Run in every new worktree")
+                                    .checked(setup)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.setup = !this.setup;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(div().flex_1())
+                            .child(
+                                div().debug_selector(|| "add-script".into()).child(
+                                    Button::new("add-script")
+                                        .small()
+                                        .primary()
+                                        .label("Add")
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| this.add(window, cx)),
+                                        ),
+                                ),
+                            ),
+                    )
+            })
             .children(self.error.clone().map(|e| {
                 div()
                     .px_1()
