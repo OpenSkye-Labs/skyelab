@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use skyelab_core::files::{self, Preview};
+use skyelab_core::files;
 use skyelab_protocol::{
     DirEntry, DirListing, EntryKind, ErrorCode, FileContent, GitReply, MAX_DIR_ENTRIES, RpcError,
 };
@@ -70,11 +70,71 @@ pub(crate) fn read(reach: &Reach, folder: &Path, rel: &str) -> Result<GitReply, 
     if reach.private_below(folder, &full) {
         return Err(private());
     }
-    let content = match files::read_preview(folder, rel).map_err(|_| gone())? {
-        Preview::Text(text) => FileContent::Text(text),
-        // An image isn't sent: the preview here shows text only for another machine's files.
-        Preview::Image(_) | Preview::Binary => FileContent::Binary,
-        Preview::TooLarge(n) => FileContent::TooLarge(n),
-    };
-    Ok(GitReply::File(content))
+    // Read from one handle, never by the path again: opened without following a link, and checked to be the file
+    // at `full` now, so a link swapped in after the checks above reads nothing.
+    let file = crate::folders::open_head(&full).ok_or_else(gone)?;
+    let meta = file.metadata().map_err(|_| gone())?;
+    let now = std::fs::canonicalize(&full).ok().filter(|p| *p == full);
+    if !meta.is_file() || !now.is_some_and(|p| same_file(&meta, &p)) {
+        return Err(gone());
+    }
+    Ok(GitReply::File(content(file, meta.len())))
+}
+
+/// The preview's rules (`read_preview`): its size cap, a NUL in the first 8 KB or bad UTF-8 is binary. An image isn't
+/// sent: the preview here shows only text for another machine's files.
+fn content(file: std::fs::File, len: u64) -> FileContent {
+    use std::io::Read as _;
+    if len > files::MAX_TEXT_BYTES {
+        return FileContent::TooLarge(len);
+    }
+    let mut bytes = Vec::new();
+    // The cap again: the file may have grown since its size was read.
+    let read = file.take(files::MAX_TEXT_BYTES + 1).read_to_end(&mut bytes);
+    if read.is_err() || bytes.len() as u64 > files::MAX_TEXT_BYTES {
+        return FileContent::TooLarge(len.max(bytes.len() as u64));
+    }
+    if bytes[..bytes.len().min(8192)].contains(&0) {
+        return FileContent::Binary;
+    }
+    String::from_utf8(bytes).map_or(FileContent::Binary, FileContent::Text)
+}
+
+/// The opened file is the one at `path` now (same device and inode).
+#[cfg(unix)]
+fn same_file(opened: &std::fs::Metadata, path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    std::fs::metadata(path).is_ok_and(|m| m.dev() == opened.dev() && m.ino() == opened.ino())
+}
+
+// shortcut: no inode on Windows' std metadata; `open_head` refuses a link at the last part, and `path` was just
+// canonicalized. Compare file ids once std exposes them.
+#[cfg(not(unix))]
+fn same_file(opened: &std::fs::Metadata, path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| m.len() == opened.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_handle_reads_by_the_previews_rules_and_only_the_checked_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (a, b) = (dir.path().join("a.txt"), dir.path().join("b.bin"));
+        std::fs::write(&a, "hi\n").expect("a");
+        std::fs::write(&b, [0u8, 1]).expect("b");
+        let open = |p: &Path| std::fs::File::open(p).expect("open");
+        assert_eq!(content(open(&a), 3), FileContent::Text("hi\n".into()));
+        assert_eq!(content(open(&b), 2), FileContent::Binary);
+        let big = files::MAX_TEXT_BYTES + 1;
+        assert_eq!(content(open(&a), big), FileContent::TooLarge(big));
+        let opened = open(&a).metadata().expect("meta");
+        assert!(same_file(&opened, &a));
+        #[cfg(unix)]
+        assert!(
+            !same_file(&opened, &b),
+            "another file at the path is refused"
+        );
+    }
 }

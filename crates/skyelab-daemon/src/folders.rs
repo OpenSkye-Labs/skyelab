@@ -300,7 +300,7 @@ fn head_branch(gitdir: &Path) -> Option<String> {
 
 /// Opens `head` without following a link at its last component, and without blocking on a FIFO.
 #[cfg(unix)]
-fn open_head(head: &Path) -> Option<std::fs::File> {
+pub(crate) fn open_head(head: &Path) -> Option<std::fs::File> {
     use rustix::fs::OFlags;
     use std::os::unix::fs::OpenOptionsExt as _;
     let flags = (OFlags::NOFOLLOW | OFlags::NONBLOCK).bits();
@@ -313,7 +313,7 @@ fn open_head(head: &Path) -> Option<std::fs::File> {
 
 /// No `O_NOFOLLOW` here: a link at HEAD is refused before opening.
 #[cfg(not(unix))]
-fn open_head(head: &Path) -> Option<std::fs::File> {
+pub(crate) fn open_head(head: &Path) -> Option<std::fs::File> {
     std::fs::symlink_metadata(head)
         .ok()
         .filter(|m| m.is_file())?;

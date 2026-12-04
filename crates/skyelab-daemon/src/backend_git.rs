@@ -57,10 +57,11 @@ impl<A: Agents> StoreBackend<A> {
     }
 }
 
-/// The repo `dir` is in: the nearest folder up from it holding `.git` (a worktree's is a file), else `dir`.
+/// The repo `dir` is in, as git itself finds it (the app's diff is named from there): a `.git` entry git doesn't take
+/// as a repo, such as an empty folder an agent made, never moves it. Outside a repo, `dir`.
 fn repo_root(dir: &Path) -> PathBuf {
-    (dir.ancestors())
-        .find(|a| a.join(".git").symlink_metadata().is_ok())
-        .unwrap_or(dir)
-        .to_owned()
+    skyelab_git::repo_root(dir)
+        .ok()
+        .and_then(|r| std::fs::canonicalize(r).ok())
+        .unwrap_or_else(|| dir.to_owned())
 }

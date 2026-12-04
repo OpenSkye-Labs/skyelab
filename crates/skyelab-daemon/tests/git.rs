@@ -77,8 +77,13 @@ fn rig(scopes: &[DeviceScope]) -> Rig {
     let elsewhere = tempfile::tempdir().expect("tempdir");
     let app = home.path().join("code/app");
     std::fs::create_dir_all(app.join("src")).expect("app");
-    std::fs::create_dir_all(app.join(".git")).expect("git dir");
-    std::fs::write(app.join(".git/config"), "[remote]\n").expect("config");
+    // A real repo: the daemon asks git where its root is.
+    let init = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .arg(&app)
+        .status()
+        .expect("git");
+    assert!(init.success(), "git init");
     std::fs::write(app.join(".env"), "SECRET=1\n").expect("env");
     std::fs::write(app.join("README.md"), "hello\n").expect("readme");
     std::fs::write(app.join("src/blob.bin"), [0u8, 1, 2]).expect("bin");
@@ -378,5 +383,34 @@ fn a_thread_in_its_own_project_worktree_is_reachable() {
     assert_eq!(
         ask(&rig, GitAt::Thread(id), read("README.md")).unwrap(),
         GitReply::File(FileContent::Text("hi\n".into()))
+    );
+}
+
+/// A `.git` folder the agent made in the thread's folder isn't a repo to git: git's own root (above it) is what the
+/// files are named from, so a file outside the folder is still left out.
+#[test]
+fn a_fake_git_folder_never_moves_the_repo_root() {
+    let rig = rig(&BOTH);
+    std::fs::create_dir_all(rig.home.path().join("code/app/src/.git")).expect("fake .git");
+    let at = GitAt::Thread(rig.sub);
+    let Ok(GitReply::Changes(c)) = ask(
+        &rig,
+        at,
+        GitOp::Changes {
+            ignore_whitespace: false,
+        },
+    ) else {
+        panic!("changes")
+    };
+    let paths: Vec<&str> = c.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["src/main.rs"]);
+    let commit = GitOp::Commit {
+        message: "m".into(),
+        paths: vec!["README.md".into()],
+        tree: "a".repeat(40),
+    };
+    assert_eq!(
+        ask(&rig, at, commit).unwrap_err().code,
+        ErrorCode::NotPermitted
     );
 }

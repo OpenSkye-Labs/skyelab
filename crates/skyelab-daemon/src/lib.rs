@@ -15,6 +15,7 @@ mod backend;
 mod folders;
 mod forward;
 mod gate;
+mod git_reads;
 mod not_wired;
 mod peers;
 mod pose;

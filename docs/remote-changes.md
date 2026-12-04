@@ -34,7 +34,8 @@ listing names that couldn't be asked for again.
   one exception is the thread's own SkyeLab worktree (its row's worktree path): `<project>/.skyelab/worktrees/<name>`
   of a reachable project, or one in the data dir, and only when it holds nothing denied.
 - **The diff and Commit keep to that folder** (`backend_git.rs`). git names files from the repo's root, which can be
-  above the folder (a monorepo, a repo at home), so the daemon drops every changed file outside the folder, or hidden
+  above the folder (a monorepo, a repo at home). The daemon asks git for that root (`skyelab_git::repo_root`), so a fake
+  `.git` folder an agent made never moves it, and drops every changed file outside the folder, or hidden
   or denied in it, from the reply (`WireChanges::retain_files`), and refuses a commit that names one. A remote commit
   always names its files (never "every change"), so it takes only files the client was shown; concluding a merge,
   which needs every change, is done on that machine.
@@ -48,7 +49,16 @@ listing names that couldn't be asked for again.
   PR use that account's GitHub login (its gh config dir from the binding), and hooks run with the env allowlist
   (`hook_env`). Commit takes only the ticked repo-relative paths, and only while the tree is still the one the client
   was shown. The client never sends an account, a token or a config dir.
-- Errors leave the machine with every path cut out (`serve_dispatch::without_paths`).
+- **Hooks run.** A remote Commit, Push or Pull runs the repo's own git hooks there (pre-commit, pre-push and the
+  rest), exactly as that machine's own buttons do, with the hook env allowlist. Whoever may run threads from another
+  device may run those hooks.
+- A file is read from one handle opened without following a link and checked to be the file at the checked path,
+  never by the path again, so a link swapped in after the checks reads nothing.
+- At most two whole-repo diff reads (`changes`, `file_diff`) run per device at a time (`git_reads.rs`); one more is
+  refused with `too_many_requests`, and a client's poll keeps what it shows. A read the client gave up on still runs to
+  its end there.
+- Errors leave the machine with every path cut out (`serve_dispatch::without_paths`); the debug log records them
+  through `debug::Entry::failed`, which redacts them.
 
 ## The UI here
 

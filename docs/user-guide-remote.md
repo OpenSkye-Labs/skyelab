@@ -129,7 +129,7 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   threads**), a thread there shows that machine's branch and changed-file count under its composer, and **Open
   Changes** shows its diff as that machine has it, read again every few seconds. **Commit**, **Push**, **Pull** and
   **Open PR** run there, under the account that machine has bound to the folder and its GitHub login: nothing of
-  yours is sent. The **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing
+  yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing
   outside the folder). A new thread there can pick **New worktree** in the composer's checkout menu. Switching its
   branch is done on that machine. A machine on an older SkyeLab shows none of this.
 - Terminals, worktree discards and GitHub pages are this machine's only for now. Usage (Usage dialog) and

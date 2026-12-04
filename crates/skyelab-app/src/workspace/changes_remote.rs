@@ -97,7 +97,19 @@ impl ChangesView {
             r.loading = true;
         }
         self._load = Some(cx.spawn(async move |this, cx| {
-            let loaded = match pending.recv_async().await {
+            let answer = pending.recv_async().await;
+            // That machine is busy reading for this device: a poll keeps what is shown, the next one asks again.
+            let busy = matches!(&answer, Err(skyelab_client::Error::Rpc(e))
+                if e.code == skyelab_protocol::ErrorCode::TooManyRequests);
+            let loaded = match answer {
+                _ if busy && skip_same => {
+                    let _ = this.update(cx, |this, _| {
+                        if let Some(r) = this.remote.as_mut() {
+                            r.loading = false;
+                        }
+                    });
+                    return;
+                }
                 Ok(GitReply::Changes(c)) => Ok(wire::from_wire(c)),
                 Ok(_) => Err(anyhow::anyhow!("that machine answered something else")),
                 Err(e) => Err(anyhow::anyhow!("{e}")),
