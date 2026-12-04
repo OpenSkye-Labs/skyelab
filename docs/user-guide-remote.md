@@ -145,10 +145,10 @@ many are connected; hover it for each one's state, click it for Settings → Mac
   **Open PR** run there, under the account that machine has bound to the folder and its GitHub login: nothing of
   yours is sent. The repo's own git hooks (pre-commit, pre-push) run there, as with that machine's own buttons. The **Files** tab lists that thread's folder and opens files read-only (no hidden files, nothing
   outside the folder), with the same change marks as a local tree. Typing **@** in the composer lists that machine's
-  files and models. The thread details card's branch row lists that machine's branches and switches or creates one
-  there; that machine refuses while the agent works or while the folder has uncommitted changes (commit or stash them
-  there first; a worktree thread's branch is its own). The card's **Project scripts** are that machine's and run
-  there. A new thread there can pick **New worktree** in the composer's checkout menu. A machine on an older SkyeLab
+  files and models. The branch chip under the composer lists that machine's branches and switches or creates one
+  there (the thread details card stays this machine's); that machine refuses while the agent works or while the folder has uncommitted changes (commit or stash them
+  there first; a worktree thread's branch is its own). **Run script: …** in the palette runs that machine's
+  project scripts there. A new thread there can pick **New worktree** in the composer's checkout menu. A machine on an older SkyeLab
   shows none of this (the `@` files, marks and branch switching need the newest).
 - Terminals, worktree discards and GitHub pages are this machine's only for now. Usage (Usage dialog) and
   Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the

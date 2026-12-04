@@ -108,7 +108,8 @@ background work, or its row says running), while the folder has uncommitted chan
 or carry them; across machines nothing is stashed or carried unasked), and on a worktree thread. The client never
 sends these to a machine older than 1.14 and keeps only plain paths and bounded branch names. In the app: the composer's
 `@` menu lists that machine's models and `files` (`thread_remote_git.rs`); the Files tree marks from `status`; the
-details card's branch picker reads `branches` and switches there (`branch_picker_remote.rs`; the owner hands the
+footer's branch chip on a sent thread there is the branch picker (T3's branch toolbar; the details card stays local),
+reading `branches` and switching there (`branch_picker_remote.rs`; the owner hands the
 picker its target, so the picker never reads its thread view mid-update).
 
 ## Not yet

@@ -26,6 +26,8 @@ impl ThreadView {
     ) -> gpui::Div {
         let side = self.is_side_chat();
         let picks = self.footer_picks();
+        // Another machine's sent thread (1.14): its branch chip switches there, as T3's branch toolbar does.
+        let remote_picks = self.remote_picker_target(cx).is_some();
         let theme = cx.theme();
         let footer = &self.composer.footer;
         let view = cx.entity_id();
@@ -86,7 +88,7 @@ impl ThreadView {
                 footer
                     .branch
                     .clone()
-                    .filter(|_| picks && !floor && self.remote.is_none())
+                    .filter(|_| ((picks && self.remote.is_none()) || remote_picks) && !floor)
                     .map(|b| {
                         // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
                         let (open, shown) =
@@ -115,8 +117,10 @@ impl ThreadView {
                 footer
                     .branch
                     .clone()
-                    // Another machine's branch is only shown: switching it there isn't offered (R6).
-                    .filter(|_| (!picks || self.remote.is_some()) && !side && !floor)
+                    // Another machine's draft, worktree thread or older machine: its branch is only shown.
+                    .filter(|_| {
+                        (!picks || self.remote.is_some()) && !remote_picks && !side && !floor
+                    })
                     .map(|b| {
                         // The thread's own branch (its sidebar row's: the worktree's, else the recorded one), when the
                         // folder has another checked out now (#261). Both are already read: no git call here.

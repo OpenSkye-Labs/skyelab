@@ -81,6 +81,18 @@ fn the_branch_picker_on_a_remote_thread_lists_and_switches_there(cx: &mut TestAp
     wait_until(cx, "that machine's branches", |cx| {
         picker.read_with(cx, |p, _| p.branches.local.contains(&"dev".to_owned()))
     });
+    // The footer's branch chip is the picker there (the details card stays this machine's), as T3's branch toolbar.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let chip = cx
+        .update(|window, _| crate::ui::test_support::snapshots(window))
+        .into_iter()
+        .find(|s| s.path().last() == Some(&gpui::ElementId::Name("footer-branch-pick".into())))
+        .expect("the branch chip is a picker on that machine's thread")
+        .bounds();
+    cx.simulate_click(chip.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(picker.read_with(cx, |p, _| p.open), "the chip opened the picker");
     picker.update(cx, |p, cx| p.pick("dev".into(), cx));
     wait_until(cx, "the switch sent there", |_| {
         ops(&_remote_side).contains(&GitOp::Switch { branch: "dev".into() })
