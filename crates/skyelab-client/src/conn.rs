@@ -327,6 +327,13 @@ impl Live {
                 reply(Err(crate::too_old(&cx.host, "machine resources")));
                 Ok(())
             }
+            Command::Call { call, reply }
+                if matches!(*call, Call::BrowseFolder { .. } | Call::AddProject { .. })
+                    && cx.speaks_below(skyelab_protocol::PROJECTS_SINCE_MINOR) =>
+            {
+                reply(Err(crate::too_old(&cx.host, "adding projects")));
+                Ok(())
+            }
             Command::Call { call, reply } => self.request(cx, *call, Waiter::User(reply)).await,
             Command::Watch { id, after_seq } => {
                 cx.watch(id, after_seq);

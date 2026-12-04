@@ -2,7 +2,10 @@
 //! keys turned down since the daemon started. Checked at hello, under one lock that a revoke also takes, so a
 //! revoke can't miss a hello passing at the same moment.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use skyelab_core::DeviceScope;
 use std::time::{Duration, Instant};
 
 use skyelab_protocol::{device_code, device_key_hash, is_device_key};
@@ -10,7 +13,7 @@ use skyelab_protocol::{device_code, device_key_hash, is_device_key};
 use crate::peers::{Peers, lock_peers};
 
 /// One approved device: a client install's key, on the tailnet node it was approved for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Approval {
     /// The node's Tailscale StableID, from whois.
     pub node_id: String,
@@ -42,6 +45,8 @@ const REQUEST_TTL: Duration = Duration::from_secs(600);
 #[derive(Default)]
 pub(crate) struct Access {
     approved: Vec<Approval>,
+    /// What each approval may do (1.11); one not listed has [`DeviceScope::defaults`].
+    scopes: HashMap<Approval, Vec<DeviceScope>>,
     requests: Vec<(AccessRequest, Instant)>,
     denied: Vec<Approval>,
 }
@@ -69,11 +74,28 @@ pub(crate) enum Verdict {
 }
 
 impl Access {
-    pub(crate) fn new(approved: Vec<Approval>) -> Self {
+    /// An approval given no scopes gets [`DeviceScope::defaults`], as an approval saved before scopes existed.
+    pub(crate) fn new(approved: Vec<Approval>, scopes: Vec<(Approval, Vec<DeviceScope>)>) -> Self {
+        let mut scopes: HashMap<_, _> = scopes.into_iter().collect();
+        for a in &approved {
+            scopes
+                .entry(a.clone())
+                .or_insert_with(DeviceScope::defaults);
+        }
         Self {
             approved,
+            scopes,
             ..Self::default()
         }
+    }
+
+    /// Fails closed: an approval missing from the map (dropped by `set_scopes` while a revoke lands) may do nothing.
+    pub(crate) fn scopes_of(&self, approval: &Approval) -> Vec<DeviceScope> {
+        self.scopes.get(approval).cloned().unwrap_or_default()
+    }
+
+    pub(crate) fn set_scopes(&mut self, scopes: Vec<(Approval, Vec<DeviceScope>)>) {
+        self.scopes = scopes.into_iter().collect();
     }
 
     fn expire(&mut self) {
@@ -163,6 +185,15 @@ pub(crate) fn set_approved(access: &SharedAccess, peers: &Peers, approved: Vec<A
             // notify_one keeps the wakeup if the serve loop isn't waiting right now.
             entry.kick.notify_one();
         }
+    }
+    // A device approved just now without scopes gets the defaults; one that left takes its scopes with it.
+    let before = std::mem::take(&mut access.approved);
+    access.scopes.retain(|a, _| approved.contains(a));
+    for a in approved.iter().filter(|a| !before.contains(a)) {
+        access
+            .scopes
+            .entry(a.clone())
+            .or_insert_with(DeviceScope::defaults);
     }
     access.approved = approved;
 }

@@ -107,6 +107,11 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 Step::Send(reply)
             }
             change = next_change(&mut shell) => match change {
+                // Run threads went off: the stream ends here, as a new subscribe would be refused.
+                Some(_) if !may_operate(shared, who) => {
+                    shell = None;
+                    Step::Nothing
+                }
                 Some(change) => Step::Send(ServerMessage::Shell(change)),
                 None => {
                     eprintln!("skyelab-daemon: closing {peer}: too slow for the shell stream, it must reconnect and resubscribe");
@@ -114,6 +119,10 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 }
             },
             resources = next_resources(&mut outbox.resources) => match resources {
+                Some(_) if !may_operate(shared, who) => {
+                    outbox.resources = None;
+                    Step::Nothing
+                }
                 Some(resources) => Step::Send(ServerMessage::Resources(resources)),
                 None => {
                     outbox.resources = None; // the backend went: nothing more will change
@@ -121,6 +130,7 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 }
             },
             event = next_event(&mut events) => match event {
+                Some(_) if !may_operate(shared, who) => Step::Nothing,
                 Some(event) => Step::Send(ServerMessage::Event(event)),
                 None => {
                     // seq is per thread, so a client can't see a gap on a thread whose events were all dropped.
@@ -252,6 +262,14 @@ fn on_text(
                 Step::Send(error(ErrorCode::BadRequest, "already said hello"))
             }
             (_, false) => Step::Send(error(ErrorCode::HelloRequired, "send hello first")),
+            (Call::OpenTunnel { .. }, true)
+                if tunnel && !crate::scopes::may_operate(&shared.access, &shared.peers, who) =>
+            {
+                Step::SendAndClose(error(
+                    ErrorCode::NotPermitted,
+                    "this device isn't allowed to forward ports on this machine",
+                ))
+            }
             (Call::OpenTunnel { port, token }, true) if tunnel => {
                 match forward::join(&shared.peers, who.peer_id, port, &token) {
                     Ok(ended) => Step::Tunnel { id, port, ended },
@@ -279,6 +297,10 @@ fn on_text(
     })();
     log_reply(timed, &step);
     step
+}
+
+fn may_operate(shared: &Shared, who: &Who) -> bool {
+    crate::scopes::may_operate(&shared.access, &shared.peers, who)
 }
 
 /// Logs a request answered here and now (the backend and forward tasks log their own).
@@ -328,6 +350,13 @@ fn on_call(
         error: RpcError::new(code, message),
     };
     let step = (|| {
+        let scope = crate::scopes::required(&call);
+        if let Some(refused) = crate::scopes::refusal(&shared.access, &shared.peers, who, scope) {
+            return Step::Send(ServerMessage::Error {
+                id: Some(id),
+                error: refused,
+            });
+        }
         match call {
             Call::ForwardPort { port } => {
                 if let Some(why) = forward::refusal(port, &shared.own_ports) {

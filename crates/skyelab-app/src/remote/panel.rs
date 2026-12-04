@@ -197,7 +197,8 @@ impl Render for RemotePanel {
                                     .text_size(ui::META)
                                     .text_color(theme.muted_foreground)
                                     .truncate()
-                                }),
+                                })
+                                .child(super::scopes::checkboxes(d)),
                         )
                         .child(
                             Button::new(SharedString::from(format!(
@@ -275,8 +276,9 @@ impl Render for RemotePanel {
                                         .child(div().text_size(ui::META).text_color(theme.muted_foreground).child(
                                             "Only your own untagged devices on your tailnet can connect, over TLS with this \
                                              machine's Tailscale certificate (needs MagicDNS and HTTPS Certificates on in the \
-                                             tailnet's admin console), and only after you allow each one here. They can list \
-                                             projects and threads and run agents here, under each folder's bound account.",
+                                             tailnet's admin console), and only after you allow each one here. Each allowed device \
+                                             gets only what is ticked under it: running threads here (under each folder's bound \
+                                             account), browsing folders, adding projects, terminals.",
                                         )),
                                 )
                                 .child(

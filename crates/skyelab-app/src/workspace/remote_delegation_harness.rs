@@ -151,6 +151,7 @@ pub(super) fn b_side(setup: Setup, cx: &mut TestAppContext) -> (B, &mut VisualTe
             key_hash: device_key_hash(DEVICE_KEY),
             name: A_NAME.into(),
             user: "me@example.com".into(),
+            scopes: skyelab_core::DeviceScope::defaults(),
         }],
         ..AppSettings::default()
     };

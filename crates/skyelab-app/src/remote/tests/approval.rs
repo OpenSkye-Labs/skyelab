@@ -8,18 +8,25 @@ use skyelab_protocol::{device_code, device_key_hash};
 const KEY: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const OTHER_KEY: &str = "2222222222222222222222222222222222222222222222222222222222222222";
 
-struct Sharing {
-    _dir: tempfile::TempDir,
-    settings: PathBuf,
-    remote: Entity<Remote>,
+pub(super) struct Sharing {
+    pub(super) _dir: tempfile::TempDir,
+    pub(super) settings: PathBuf,
+    pub(super) remote: Entity<Remote>,
+    #[cfg(unix)] // only the unix-only scopes test reads it
+    pub(super) store: workspace::SharedStore,
 }
 
-fn sharing(cx: &mut TestAppContext) -> (Sharing, &mut VisualTestContext) {
+pub(super) fn sharing(cx: &mut TestAppContext) -> (Sharing, &mut VisualTestContext) {
     cx.executor().allow_parking();
     let cx = cx.add_empty_window();
     let dir = tempfile::tempdir().expect("tempdir");
     let store = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
-    let (h, _calls) = host(dir.path(), Arc::default(), store, DaemonSlot::default());
+    let (h, _calls) = host(
+        dir.path(),
+        Arc::default(),
+        store.clone(),
+        DaemonSlot::default(),
+    );
     let settings = h.settings_path.clone().expect("settings path");
     let remote = cx.new(|cx| Remote::new(h, cx));
     remote.update(cx, |r, cx| r.toggle(cx));
@@ -29,12 +36,14 @@ fn sharing(cx: &mut TestAppContext) -> (Sharing, &mut VisualTestContext) {
             _dir: dir,
             settings,
             remote,
+            #[cfg(unix)]
+            store,
         },
         cx,
     )
 }
 
-fn client(
+pub(super) fn client(
     remote: &Entity<Remote>,
     key: &str,
     cx: &mut VisualTestContext,
@@ -54,7 +63,7 @@ fn client(
 }
 
 /// Pumps until the client reports `want`, skipping other updates.
-fn wait_for(
+pub(super) fn wait_for(
     client: &skyelab_client::Client,
     what: &str,
     want: impl Fn(&Update) -> bool,
@@ -65,7 +74,7 @@ fn wait_for(
     });
 }
 
-fn requests(
+pub(super) fn requests(
     remote: &Entity<Remote>,
     cx: &mut VisualTestContext,
 ) -> Vec<skyelab_daemon::AccessRequest> {

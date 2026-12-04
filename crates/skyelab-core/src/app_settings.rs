@@ -6,9 +6,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+#[path = "device_scope.rs"]
+mod device_scope;
 #[path = "app_settings_machines.rs"]
 mod machines;
+pub use device_scope::DeviceScope;
 
+#[cfg(test)]
+#[path = "device_scopes_test.rs"]
+mod device_scopes_test;
 #[cfg(test)]
 #[path = "dictation_locales_test.rs"]
 mod dictation_locales_test;
@@ -380,6 +386,9 @@ pub struct ApprovedDevice {
     /// The MagicDNS name and login it had when allowed, for the list.
     pub name: String,
     pub user: String,
+    /// What it may do here (1.11). Absent in an older file: [`DeviceScope::defaults`], what it could do before.
+    #[serde(default = "DeviceScope::defaults")]
+    pub scopes: Vec<DeviceScope>,
 }
 
 impl AppSettings {
