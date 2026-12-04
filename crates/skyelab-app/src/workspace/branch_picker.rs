@@ -293,7 +293,7 @@ impl BranchPicker {
             });
             // After the picker's update: the owner's footer read can update the picker back (a remote one does).
             if let Ok(Some(owner)) = switched {
-                let _ = owner.update(cx, |t, cx| {
+                owner.update(cx, |t, cx| {
                     // The details card's branch row reads the footer.
                     t.refresh_footer(cx);
                     cx.emit(ThreadViewEvent::FilesChanged)
