@@ -241,6 +241,7 @@ const TABLE: &[(Area, &[&str])] = &[
             "AllowDevice",
             "DenyDevice",
             "RevokeDevice",
+            "SetDeviceScope",
             "DisconnectPeer",
             "AllowDelegation",
             "DenyDelegation",

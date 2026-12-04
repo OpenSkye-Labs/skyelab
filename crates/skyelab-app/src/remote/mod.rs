@@ -3,14 +3,17 @@
 mod agents;
 pub mod delegation_panel;
 mod panel;
+mod scopes;
+mod status;
 
 pub(crate) use agents::{MAX_OUTSIDE_QUEUED, internal};
 pub use agents::{RemoteCall, Reply, UiAgents};
 pub use panel::RemotePanel;
 pub(crate) use panel::{status_chip, status_details};
+pub use scopes::SetDeviceScope;
+pub use status::Status;
 
-use crate::ui::Theme;
-use gpui::{Action, AppContext as _, Context, Hsla, SharedString, Task, actions};
+use gpui::{Action, AppContext as _, Context, Task, actions};
 use skyelab_core::{AppSettings, ApprovedDevice};
 use skyelab_daemon::{AccessRequest, Approval, Backend, Config, Daemon, Peer, SharedTailnet};
 use skyelab_store::Store;
@@ -75,66 +78,6 @@ pub fn push_events(store: &mut Store, slot: DaemonSlot) {
     });
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Status {
-    Off,
-    Starting,
-    /// `name` is the MagicDNS name clients dial; the TLS certificate is for it and valid until `cert_until`.
-    Sharing {
-        name: String,
-        port: u16,
-        cert_until: String,
-    },
-    Failed(String),
-}
-
-impl Status {
-    pub fn label(&self) -> SharedString {
-        match self {
-            Status::Off => "Not sharing".into(),
-            Status::Starting => "Starting sharing…".into(),
-            Status::Sharing {
-                name,
-                port,
-                cert_until,
-            } => format!("Sharing on {name}:{port} · certificate valid until {cert_until}").into(),
-            Status::Failed(e) => format!("Not sharing: {e}").into(),
-        }
-    }
-
-    /// The long part of `label`, shown on its own line under the short pill (#156): where it shares and until when
-    /// its certificate holds, or why it failed.
-    pub fn details(&self) -> Option<SharedString> {
-        match self {
-            Status::Sharing {
-                name,
-                port,
-                cert_until,
-            } => Some(format!("On {name}:{port} · certificate valid until {cert_until}").into()),
-            Status::Failed(e) => Some(e.clone().into()),
-            Status::Off | Status::Starting => None,
-        }
-    }
-
-    /// The status bar's word for it; `label` has the details.
-    pub fn short_label(&self) -> &'static str {
-        match self {
-            Status::Off => "Not sharing",
-            Status::Starting => "Starting…",
-            Status::Sharing { .. } => "Sharing",
-            Status::Failed(_) => "Sharing failed",
-        }
-    }
-
-    pub fn color(&self, theme: &Theme) -> Hsla {
-        match self {
-            Status::Sharing { .. } => theme.success,
-            Status::Failed(_) => theme.danger,
-            _ => theme.muted_foreground,
-        }
-    }
-}
-
 pub struct Host {
     pub settings_path: Option<PathBuf>,
     pub tailnet: SharedTailnet,
@@ -167,6 +110,8 @@ pub struct Remote {
     pub approval_error: Option<String>,
     /// Revokes whose save failed: kept out of every later save, so a later Allow can't bring them back.
     unsaved_revokes: Vec<Approval>,
+    /// Scopes turned off whose save failed, kept out of every later save the same way.
+    unsaved_scope_offs: Vec<(Approval, skyelab_core::DeviceScope)>,
     /// Bumped on every stop, so a start that finishes after it drops its daemon instead of sharing.
     generation: Arc<AtomicU64>,
     /// Held while binding and while dropping a daemon, so a quick off→on never finds port 7287 still taken.
@@ -196,6 +141,7 @@ impl Remote {
             delegation_links: Vec::new(),
             approval_error: None,
             unsaved_revokes: Vec::new(),
+            unsaved_scope_offs: Vec::new(),
             generation: Arc::default(),
             bind: Arc::default(),
             retired: Retired::default(),
@@ -277,7 +223,11 @@ impl Remote {
                 .iter()
                 .any(|r| r.node_id == d.node_id && r.key_hash == d.key_hash)
         });
-        config.approved = approvals(&self.approved);
+        scopes::strip(&mut self.approved, &self.unsaved_scope_offs);
+        // Nobody is let in until the handoff below applies the list as it is then: a revoke or a scope turned off
+        // while it starts is never answered from a copy taken here.
+        config.approved = Vec::new();
+        config.scopes = Vec::new();
         // Shells out to tailscale (status, then cert, which can take tens of seconds the first time).
         let started = cx.background_spawn(async move {
             let _bind = lock_unpoisoned(&bind);
@@ -308,7 +258,7 @@ impl Remote {
                     Ok((daemon, port)) => {
                         let cert = daemon.certificate();
                         // The list may have changed while it started (a Revoke during "Starting").
-                        daemon.set_approved(approvals(&this.approved));
+                        scopes::apply(&daemon, &this.approved);
                         *lock_slot(&this.host.slot) = Some(daemon);
                         this.poll_peers(cx);
                         Status::Sharing {
@@ -418,6 +368,7 @@ impl Remote {
             key_hash: request.key_hash,
             name: request.device,
             user: request.user,
+            scopes: skyelab_core::DeviceScope::defaults(),
         };
         let saved = self.save_approved(|list| {
             if !list
@@ -460,7 +411,10 @@ impl Remote {
     /// Changes the saved list; on success `approved` is what the file now says. False (with the error shown) if
     /// it couldn't be saved.
     fn save_approved(&mut self, change: impl FnOnce(&mut Vec<ApprovedDevice>)) -> bool {
-        let revoked = self.unsaved_revokes.clone();
+        let (revoked, offs) = (
+            self.unsaved_revokes.clone(),
+            self.unsaved_scope_offs.clone(),
+        );
         let saved = match &self.host.settings_path {
             Some(path) => AppSettings::update(path, |s| {
                 change(&mut s.approved_devices);
@@ -469,6 +423,7 @@ impl Remote {
                         .iter()
                         .any(|r| r.node_id == d.node_id && r.key_hash == d.key_hash)
                 });
+                scopes::strip(&mut s.approved_devices, &offs);
             })
             .map(|(s, ())| s.approved_devices),
             None => Err(anyhow::anyhow!(
@@ -480,6 +435,7 @@ impl Remote {
                 self.approved = list;
                 self.approval_error = None;
                 self.unsaved_revokes.clear();
+                self.unsaved_scope_offs.clear();
                 true
             }
             Err(e) => {
@@ -493,7 +449,7 @@ impl Remote {
 
     fn apply_approved(&mut self, cx: &mut Context<Self>) {
         if let Some(daemon) = &*lock_slot(&self.host.slot) {
-            daemon.set_approved(approvals(&self.approved));
+            scopes::apply(daemon, &self.approved);
         }
         self.refresh_peers(cx);
     }

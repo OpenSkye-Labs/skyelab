@@ -6,6 +6,7 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+dirs.workspace = true
 anyhow.workspace = true
 flume.workspace = true
 futures.workspace = true
@@ -30,6 +31,10 @@ hotpath = ["dep:hotpath", "hotpath/hotpath"]
 # The shared remote-test harness (test CA, fake tailnet, served store) for this and other crates' tests.
 # Never in a shipped build.
 test-support = ["dep:rcgen", "dep:tempfile"]
+
+# `rustix`: open a listed repo's HEAD without following a link (`folders.rs`).
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [dev-dependencies]
 skyelab-daemon = { workspace = true, features = ["test-support"] }

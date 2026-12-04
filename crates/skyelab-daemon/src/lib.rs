@@ -12,12 +12,14 @@
 
 mod access;
 mod backend;
+mod folders;
 mod forward;
 mod gate;
 mod not_wired;
 mod peers;
 mod pose;
 mod resources;
+mod scopes;
 mod serve;
 mod serve_delegate;
 mod shell;
@@ -91,6 +93,9 @@ pub struct Config {
     pub cert_retry: Duration,
     /// The devices allowed in from the first connection on. Change them with [`Daemon::set_approved`].
     pub approved: Vec<Approval>,
+    /// What each approved device may do (1.11); one not listed has `DeviceScope::defaults`. Change them with
+    /// [`Daemon::set_scopes`].
+    pub scopes: Vec<(Approval, Vec<skyelab_core::DeviceScope>)>,
 }
 
 impl Default for Config {
@@ -107,6 +112,7 @@ impl Default for Config {
             cert_check_every: Duration::from_secs(24 * 3600),
             cert_retry: Duration::from_secs(3600),
             approved: Vec::new(),
+            scopes: Vec::new(),
         }
     }
 }
@@ -222,6 +228,7 @@ impl Daemon {
         let peers = Peers::default();
         let access = Arc::new(std::sync::Mutex::new(access::Access::new(
             config.approved.clone(),
+            config.scopes.clone(),
         )));
         let delegation = serve_delegate::SharedRequests::default();
         let shared = Arc::new(Shared {
@@ -300,6 +307,11 @@ impl Daemon {
     /// already made are cancelled ([`CallGate`]): one still waiting to dispatch is refused.
     pub fn set_approved(&self, approved: Vec<Approval>) {
         access::set_approved(&self.access, &self.peers, approved);
+    }
+
+    /// Replaces what each approved device may do; see `access::set_scopes` for which connections close.
+    pub fn set_scopes(&self, scopes: Vec<(Approval, Vec<skyelab_core::DeviceScope>)>) {
+        access::set_scopes(&self.access, &self.peers, scopes);
     }
 
     /// Devices waiting for the user to allow or deny them, oldest first.

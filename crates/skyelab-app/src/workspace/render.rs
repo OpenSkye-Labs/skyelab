@@ -78,6 +78,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::allow_device))
             .on_action(cx.listener(Self::deny_device))
             .on_action(cx.listener(Self::revoke_device))
+            .on_action(cx.listener(Self::set_device_scope))
             .on_action(cx.listener(Self::allow_delegation))
             .on_action(cx.listener(Self::toggle_delegation_target))
             .on_action(cx.listener(Self::deny_delegation))

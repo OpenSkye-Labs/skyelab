@@ -3,7 +3,6 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use futures::stream::{SplitSink, SplitStream};
 use futures::{SinkExt, StreamExt};
 use skyelab_protocol::{
     Call, ErrorCode, MachineResources, Reply, Request, RpcError, ServerMessage, ShellChange,
@@ -23,7 +22,13 @@ mod dispatch;
 use dispatch::{dispatch, without_paths};
 #[path = "serve_hello.rs"]
 mod hello;
+#[path = "serve_log.rs"]
+mod log;
+#[path = "serve_widen.rs"]
+mod widen;
 use hello::{hello_checked, next_change, next_event, next_resources};
+use log::{log_message, log_reply};
+use widen::widen;
 
 /// A reply, and for `subscribe_shell` its arrival number and the changes to forward once it is written.
 type Out = (ServerMessage, Option<(u64, flume::Receiver<ShellChange>)>);
@@ -109,6 +114,11 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 Step::Send(reply)
             }
             change = next_change(&mut shell) => match change {
+                // Run threads went off: the stream ends here, as a new subscribe would be refused.
+                Some(_) if !may_operate(shared, who) => {
+                    shell = None;
+                    Step::Nothing
+                }
                 Some(change) => Step::Send(ServerMessage::Shell(change)),
                 None => {
                     eprintln!("skyelab-daemon: closing {peer}: too slow for the shell stream, it must reconnect and resubscribe");
@@ -116,6 +126,10 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 }
             },
             resources = next_resources(&mut outbox.resources) => match resources {
+                Some(_) if !may_operate(shared, who) => {
+                    outbox.resources = None;
+                    Step::Nothing
+                }
                 Some(resources) => Step::Send(ServerMessage::Resources(resources)),
                 None => {
                     outbox.resources = None; // the backend went: nothing more will change
@@ -123,6 +137,7 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
                 }
             },
             event = next_event(&mut events) => match event {
+                Some(_) if !may_operate(shared, who) => Step::Nothing,
                 Some(event) => Step::Send(ServerMessage::Event(event)),
                 None => {
                     // seq is per thread, so a client can't see a gap on a thread whose events were all dropped.
@@ -203,24 +218,6 @@ pub(crate) async fn serve(ws: Ws, peer: SocketAddr, shared: &Shared, who: &Who, 
     // Dropping `running` drops pending replies; a running backend call still finishes on its thread.
 }
 
-/// A client must wait for the hello reply before sending more: bytes it sent meanwhile are dropped here.
-/// The connection again, reading messages up to `limit`. tokio-tungstenite can't change a live stream's config, so
-/// the socket is taken out and wrapped anew; called before anything follows the hello, so no read is lost.
-async fn widen(
-    sink: SplitSink<Ws, Message>,
-    stream: SplitStream<Ws>,
-    limit: usize,
-) -> Option<(SplitSink<Ws, Message>, SplitStream<Ws>)> {
-    let socket = sink.reunite(stream).ok()?.into_inner();
-    let config = crate::ws_config(limit);
-    let ws = Ws::from_raw_socket(
-        socket,
-        tokio_tungstenite::tungstenite::protocol::Role::Server,
-        Some(config),
-    );
-    Some(ws.await.split())
-}
-
 fn on_text(
     text: &str,
     shared: &Shared,
@@ -273,6 +270,14 @@ fn on_text(
                 Step::Send(error(ErrorCode::BadRequest, "already said hello"))
             }
             (_, false) => Step::Send(error(ErrorCode::HelloRequired, "send hello first")),
+            (Call::OpenTunnel { .. }, true)
+                if tunnel && !crate::scopes::may_operate(&shared.access, &shared.peers, who) =>
+            {
+                Step::SendAndClose(error(
+                    ErrorCode::NotPermitted,
+                    "this device isn't allowed to forward ports on this machine",
+                ))
+            }
             (Call::OpenTunnel { port, token }, true) if tunnel => {
                 match forward::join(&shared.peers, who.peer_id, port, &token) {
                     Ok(ended) => Step::Tunnel { id, port, ended },
@@ -302,26 +307,8 @@ fn on_text(
     step
 }
 
-/// Logs a request answered here and now (the backend and forward tasks log their own).
-fn log_reply(timed: Option<skyelab_core::debug::RpcCall>, step: &Step) {
-    match step {
-        Step::Send(msg) | Step::SendAndClose(msg) => log_message(timed, msg),
-        _ => {
-            if let Some(timed) = timed {
-                timed.done(None);
-            }
-        }
-    }
-}
-
-/// Logs the reply to a timed request: its error, or success.
-fn log_message(timed: Option<skyelab_core::debug::RpcCall>, msg: &ServerMessage) {
-    if let Some(timed) = timed {
-        match msg {
-            ServerMessage::Error { error, .. } => timed.done(Some(&error.message)),
-            _ => timed.done(None),
-        }
-    }
+fn may_operate(shared: &Shared, who: &Who) -> bool {
+    crate::scopes::may_operate(&shared.access, &shared.peers, who)
 }
 
 /// A request past hello, and its timing for the debug log (`None` while debug mode is off).
@@ -349,6 +336,13 @@ fn on_call(
         error: RpcError::new(code, message),
     };
     let step = (|| {
+        let scope = crate::scopes::required(&call);
+        if let Some(refused) = crate::scopes::refusal(&shared.access, &shared.peers, who, scope) {
+            return Step::Send(ServerMessage::Error {
+                id: Some(id),
+                error: refused,
+            });
+        }
         match call {
             Call::ForwardPort { port } => {
                 if let Some(why) = forward::refusal(port, &shared.own_ports) {

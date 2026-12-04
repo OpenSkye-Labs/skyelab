@@ -6748,9 +6748,11 @@ name = "skyelab-daemon"
 version = "0.1.8"
 dependencies = [
  "anyhow",
+ "dirs 7.0.0",
  "flume",
  "futures",
  "rcgen",
+ "rustix",
  "rustls",
  "serde_json",
  "skyelab-core",
