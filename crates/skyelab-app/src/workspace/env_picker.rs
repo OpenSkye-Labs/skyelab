@@ -49,7 +49,7 @@ pub struct ForgetEnvironment {
 pub const THIS_MAC: &str = "This Mac";
 
 /// Your machines with none saved, in the menu and in Settings → Machines.
-pub(super) const NONE_ADDED: &str = "None added yet. Pick an online device below, or add one by its MagicDNS name in Settings → Machines.";
+const NONE_ADDED: &str = "None added yet. Pick an online device below, or add one by its MagicDNS name in Settings → Machines.";
 
 /// The menu's width: roomy enough for a full MagicDNS name.
 pub(super) const MENU_W: f32 = 340.;

@@ -19,8 +19,11 @@ use gpui::{Context, Entity, IntoElement, SharedString, Subscription, Window, div
 const SHARING_ON: &str =
     "Your other devices can drive this machine once you allow each one in Sharing & access.";
 const SHARING_OFF: &str = "Lets your other devices drive this machine. Turn it on and choose who may connect in Sharing & access.";
-/// Your machines with none saved: the menu's note.
-const NONE_ADDED: &str = super::env_picker::NONE_ADDED;
+/// Sharing is on but not running (why is the line above it).
+const SHARING_FAILED: &str = "Sharing is on but isn't running. Fix what the line above says, then turn sharing off \
+     and on in Sharing & access.";
+/// Your machines with none saved (the menu's note points here instead).
+const NONE_ADDED: &str = "None added yet. Add an online device below, or one by its MagicDNS name at the bottom of this page.";
 
 pub struct MachinesPage {
     picker: Entity<EnvPicker>,
@@ -124,8 +127,11 @@ impl Render for MachinesPage {
                         .children(crate::remote::status_details(&r.status, theme))
                         // Says "Turn it on" only while it is off (#286).
                         .child(if r.enabled {
-                            muted(SHARING_ON.into())
-                                .debug_selector(|| "machines-sharing-note-on".into())
+                            let note = match r.status {
+                                crate::remote::Status::Failed(_) => SHARING_FAILED,
+                                _ => SHARING_ON,
+                            };
+                            muted(note.into()).debug_selector(|| "machines-sharing-note-on".into())
                         } else {
                             muted(SHARING_OFF.into())
                                 .debug_selector(|| "machines-sharing-note-off".into())
