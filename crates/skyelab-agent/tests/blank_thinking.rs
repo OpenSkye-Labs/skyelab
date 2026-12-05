@@ -70,3 +70,32 @@ fn real_thinking_still_shows() {
     ]);
     assert_eq!(got, vec!["Read it".to_owned()]);
 }
+
+#[test]
+fn a_stop_during_blank_thinking_leaves_the_finished_text_unmarked() {
+    let mut items = Items::default();
+    for r in [
+        Record::Prompt("go".into()),
+        Record::Agent(Event::Assistant {
+            content: vec![Block::Text {
+                text: "Done reading.".into(),
+            }],
+        }),
+        delta(" "),
+        Record::Agent(Event::Result {
+            is_error: true,
+            duration_ms: 1,
+            total_cost_usd: 0.0,
+            result: Some("interrupted".into()),
+            prompts: 1,
+            usage: None,
+            turn_cost_usd: None,
+        }),
+    ] {
+        apply(&mut items, &r);
+    }
+    assert!(
+        !items.iter().any(|i| matches!(i, Item::Interrupted)),
+        "the text was complete before the stop"
+    );
+}

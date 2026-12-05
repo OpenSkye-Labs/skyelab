@@ -1,7 +1,7 @@
 //! Streaming rows: a long streaming reply is split into rows of whole markdown blocks while it grows, and joined
 //! again when it settles.
 
-use super::{DeltaKind, Item, Items, settled};
+use super::{DeltaKind, Item, Items};
 
 /// Settles rows still streaming: a block that never completed (the turn failed or was stopped) stays as it
 /// streamed, its split parts (see [`split_live`]) joined again; one that streamed only blanks goes. Returns the
@@ -149,4 +149,44 @@ pub(super) fn split_extra(items: &[Item]) -> usize {
         })
         .count()
         .saturating_sub(1)
+}
+
+/// A complete text or thinking row at `ix`.
+pub(super) fn settled(kind: DeltaKind, text: String, ix: usize) -> Item {
+    match kind {
+        DeltaKind::Text => Item::Text(text),
+        DeltaKind::Thinking => Item::Thinking {
+            id: format!("thinking-{ix}"),
+            text,
+        },
+    }
+}
+
+/// A complete text or thinking block: it replaces its streaming row (returned as changed), or is pushed. An empty
+/// one (thinking the agent didn't show) keeps what streamed, or adds nothing; when only blanks streamed, the
+/// streaming row goes too.
+pub(super) fn finish(items: &mut Items, kind: DeltaKind, text: &str) -> Option<usize> {
+    // The streaming row and the parts split off before it (`split_live`) become the one complete row.
+    let at = super::live(items, kind).map(|last| live_run_start(items, last, kind)..last + 1);
+    let text = match (text.trim().is_empty(), &at) {
+        (false, _) => text.to_owned(),
+        (true, Some(run)) => live_text(items, run.clone()),
+        (true, None) => return None,
+    };
+    if let (true, Some(run)) = (text.trim().is_empty(), &at) {
+        items.remove(run.clone());
+        return Some(run.start);
+    }
+    match at {
+        Some(run) => {
+            let ix = run.start;
+            items.remove(ix + 1..run.end);
+            items[ix] = settled(kind, text, ix);
+            Some(ix)
+        }
+        None => {
+            items.push(settled(kind, text, items.len()));
+            None
+        }
+    }
 }

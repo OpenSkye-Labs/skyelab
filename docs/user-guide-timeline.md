@@ -24,7 +24,7 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
 - The agent's todo list (Claude's `TodoWrite`, Codex's plan) is one checklist per turn that updates in place.
 - Edits (`Edit`, `Write`, `MultiEdit`) show their diff inline, colored by the file's language: added and removed
   lines are tinted, and unchanged lines away from a change fold into **N unchanged lines** (click to show them). A long
-  diff shows its first 16 rows; **Show all** shows the rest. A line too long for the card wraps onto the next line,
+  diff shows its first 16 rows; **Show all** shows up to 400 (the rest is in the Changes tab). A line too long for the card wraps onto the next line,
   as in T3 Code, so none of it is hidden. Click the file name to open it in the Changes tab. A
   finished Claude edit numbers its lines where they sit in the file, from the result Claude sends back; when that
   place isn't certain (a replace-all, a MultiEdit, another agent's edit, an edit saved by an older SkyeLab) it shows no

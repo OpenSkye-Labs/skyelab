@@ -1,6 +1,6 @@
 //! The timeline's diffs (edit cards, approval previews), after T3's: one line-number gutter, add / remove rows tinted
 //! across the whole row with a colored bar and sign, syntax colors by file type, unchanged runs folded to "N unchanged
-//! lines". A diff is prepared once (lines, syntax spans) and cached by key, so a frame only builds the rows it shows.
+//! lines". A diff is prepared once (lines, syntax spans) and cached by key.
 
 use super::changes_model::LineKind;
 use super::thread_items::ItemsView;
@@ -10,6 +10,7 @@ use crate::ui::syntax::{self, Spans};
 use crate::ui::{ActiveTheme as _, Theme};
 use crate::ui::{Icon, h_flex};
 use gpui::{AnyElement, Context, Hsla, Pixels, SharedString, StyledText, div, prelude::*, px};
+use skyelab_agent::timeline::cards::DIFF_LINES;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -17,9 +18,9 @@ use std::rc::Rc;
 /// A diff line: old and new line numbers, its kind, its text.
 pub(super) type Line = (Option<u32>, Option<u32>, LineKind, String);
 
-/// A row's height, a wrapped row's per line; a folded run's.
+/// One line's height: a row's, or each line of a wrapped one.
 pub(super) const ROW_H: f32 = 20.;
-/// Rows an edit card shows; Show all shows the rest.
+/// Rows an edit card shows until Show all.
 pub(super) const MAX_ROWS: usize = 16;
 /// Unchanged lines kept on each side of a change.
 pub(super) const CONTEXT: usize = 3;
@@ -187,7 +188,7 @@ pub(in crate::workspace) fn colors(kind: LineKind, theme: &Theme) -> Option<(Hsl
     ))
 }
 
-/// Line `ix` of `p` as a row. A long line wraps under itself: what it hid past the edge would still be written.
+/// Line `ix` of `p` as a row, a long line wrapped: what it hid past the edge would still be written.
 pub(super) fn line_row(p: &Prepared, ix: usize, theme: &Theme) -> gpui::Div {
     let (old, new, kind, text) = &p.lines[ix];
     let runs = syntax_runs(&p.spans[ix], theme);
@@ -291,9 +292,8 @@ pub(super) fn rows_built() -> usize {
     ROWS_BUILT.with(|n| n.get())
 }
 
-/// `p`'s rows for a card, long lines wrapped as T3 draws them (never cut at the edge, #289): the first
-/// [`MAX_ROWS`], or all of them once Show all (under [`all_key`]) is on. A folded run opens on click. Also gives how
-/// many rows there are.
+/// `p`'s rows for a card, long lines wrapped: the first [`MAX_ROWS`], or up to [`DIFF_LINES`] once Show all (under
+/// [`all_key`]) is on. A folded run opens on click. Also gives how many rows there are.
 pub(super) fn body<V: ItemsView + 'static>(
     this: &V,
     id: &str,
@@ -303,12 +303,12 @@ pub(super) fn body<V: ItemsView + 'static>(
     let rows = p.rows(|start| this.is_expanded(&gap_key(id, start)));
     let count = rows.len();
     let shown = if this.is_expanded(&all_key(id)) {
-        count
+        count.min(DIFF_LINES)
     } else {
         count.min(MAX_ROWS)
     };
-    // shortcut: Show all builds every row each frame the card is in view (a Write holds up to DIFF_LINES); move to a
-    // virtualized `list` if a long open card ever slows scrolling.
+    // shortcut: Show all builds up to DIFF_LINES rows each frame the card is in view (the rest is in Changes); move
+    // to a virtualized `list` if a long open card ever slows scrolling.
     #[cfg(test)]
     ROWS_BUILT.with(|n| n.set(n.get() + shown));
     let theme = cx.theme();

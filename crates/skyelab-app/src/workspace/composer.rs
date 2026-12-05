@@ -399,44 +399,7 @@ impl ThreadView {
                 .disabled(true)
                 .into_any_element()
         } else if running && empty {
-            // T3's Stop: a solid destructive circle with a small rounded square. Drawn here: a `ui::Button`
-            // variant fills with a tint, not solid.
-            let danger = cx.theme().danger;
-            div()
-                .id("interrupt")
-                .role(gpui::accesskit::Role::Button)
-                .aria_label(if self.is_side_chat() {
-                    "Interrupt side chat"
-                } else {
-                    "Interrupt"
-                })
-                .accessibility_id("interrupt")
-                .size(px(32.))
-                .flex_shrink_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .bg(danger.opacity(0.9))
-                .hover(move |this| this.bg(danger))
-                .cursor_pointer()
-                .tooltip(|window, cx| {
-                    crate::ui::Tooltip::new("Interrupt")
-                        .action(&thread::Interrupt, Some(thread::CONTEXT))
-                        .build(window, cx)
-                })
-                .child(
-                    div()
-                        .size(px(12.))
-                        .rounded(px(3.))
-                        .bg(cx.theme().danger_foreground),
-                )
-                .on_click(
-                    cx.listener(|this, _, window, cx| {
-                        this.interrupt(&thread::Interrupt, window, cx)
-                    }),
-                )
-                .into_any_element()
+            self.stop_button(cx)
         } else if docked {
             return out;
         } else {
@@ -471,7 +434,51 @@ impl ThreadView {
                 )
                 .into_any_element()
         };
+        // A waiting ask with a draft keeps a stop beside Send, which would decline and redirect (#289).
+        if running && !empty && self.asks_user() && self.composer.interrupting.is_none() {
+            out.push(self.stop_button(cx));
+        }
         out.push(button);
         out
+    }
+
+    /// T3's Stop: a solid destructive circle with a small rounded square. Drawn here: a `ui::Button` variant fills
+    /// with a tint, not solid.
+    fn stop_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        let danger = cx.theme().danger;
+        div()
+            .id("interrupt")
+            .debug_selector(|| "composer-stop".into())
+            .role(gpui::accesskit::Role::Button)
+            .aria_label(if self.is_side_chat() {
+                "Interrupt side chat"
+            } else {
+                "Interrupt"
+            })
+            .accessibility_id("interrupt")
+            .size(px(32.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .bg(danger.opacity(0.9))
+            .hover(move |this| this.bg(danger))
+            .cursor_pointer()
+            .tooltip(|window, cx| {
+                crate::ui::Tooltip::new("Interrupt")
+                    .action(&thread::Interrupt, Some(thread::CONTEXT))
+                    .build(window, cx)
+            })
+            .child(
+                div()
+                    .size(px(12.))
+                    .rounded(px(3.))
+                    .bg(cx.theme().danger_foreground),
+            )
+            .on_click(
+                cx.listener(|this, _, window, cx| this.interrupt(&thread::Interrupt, window, cx)),
+            )
+            .into_any_element()
     }
 }

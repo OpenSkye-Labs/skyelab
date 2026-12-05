@@ -14,7 +14,7 @@ pub mod subagent;
 pub use cards::result_text;
 pub use keys::Items;
 pub use live::settle_live;
-use live::{live_run_start, live_text, split_extra, split_live};
+use live::{finish, live_run_start, live_text, split_extra, split_live};
 pub use record::Record;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,7 +126,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
     match record {
         Record::Prompt(text) => items.push(Item::Prompt(text.clone())),
         Record::Steer(text) => items.push(Item::Steer(text.clone())),
-        // An empty delta (a block's opening frame) would start a row with nothing in it.
+        // An empty delta would start a row with nothing in it.
         Record::Agent(Event::Delta { text, .. }) if text.is_empty() => {}
         Record::Agent(Event::Delta { kind, text }) => match live(items, *kind) {
             Some(ix) => {
@@ -227,12 +227,26 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
             turn_cost_usd,
             ..
         }) => {
+            // Claude sends text an interrupt cut off as a complete message, so it reaches here unmarked. A steer or
+            // follow-up sent while it streamed may sit below it. Judged before settling: a blank thinking row
+            // settling away must not leave the text before it looking cut.
+            let cut_text = items
+                .iter()
+                .rfind(|i| !matches!(i, Item::Prompt(_) | Item::Steer(_)))
+                .is_some_and(|i| {
+                    matches!(
+                        i,
+                        Item::Text(_)
+                            | Item::Live {
+                                kind: DeltaKind::Text,
+                                ..
+                            }
+                    )
+                });
             if let Some(ix) = settle_live(items) {
                 first_changed = Some(first_changed.map_or(ix, |f: usize| f.min(ix)));
             }
-            // Claude sends text an interrupt cut off as a complete message, so it reaches here unmarked. A steer or
-            // follow-up sent while it streamed may sit below it.
-            if *is_error && result.as_deref().map(str::trim) == Some("interrupted") {
+            if cut_text && *is_error && result.as_deref().map(str::trim) == Some("interrupted") {
                 let last = items
                     .iter()
                     .rposition(|i| !matches!(i, Item::Prompt(_) | Item::Steer(_)));
@@ -430,46 +444,6 @@ fn live(items: &[Item], kind: DeltaKind) -> Option<usize> {
         .take_while(|(_, i)| matches!(i, Item::Live { .. } | Item::Prompt(_) | Item::Steer(_)))
         .find(|(_, i)| matches!(i, Item::Live { kind: k, .. } if *k == kind))
         .map(|(ix, _)| ix)
-}
-
-/// A complete text or thinking row at `ix`.
-fn settled(kind: DeltaKind, text: String, ix: usize) -> Item {
-    match kind {
-        DeltaKind::Text => Item::Text(text),
-        DeltaKind::Thinking => Item::Thinking {
-            id: format!("thinking-{ix}"),
-            text,
-        },
-    }
-}
-
-/// A complete text or thinking block: it replaces its streaming row (returned as changed), or is pushed. An empty
-/// one (thinking the agent didn't show) keeps what streamed, or adds nothing; when only blanks streamed, the
-/// streaming row goes too (#289: no empty "Thought" rows).
-fn finish(items: &mut Items, kind: DeltaKind, text: &str) -> Option<usize> {
-    // The streaming row and the parts split off before it (`split_live`) become the one complete row.
-    let at = live(items, kind).map(|last| live_run_start(items, last, kind)..last + 1);
-    let text = match (text.trim().is_empty(), &at) {
-        (false, _) => text.to_owned(),
-        (true, Some(run)) => live_text(items, run.clone()),
-        (true, None) => return None,
-    };
-    if let (true, Some(run)) = (text.trim().is_empty(), &at) {
-        items.remove(run.clone());
-        return Some(run.start);
-    }
-    match at {
-        Some(run) => {
-            let ix = run.start;
-            items.remove(ix + 1..run.end);
-            items[ix] = settled(kind, text, ix);
-            Some(ix)
-        }
-        None => {
-            items.push(settled(kind, text, items.len()));
-            None
-        }
-    }
 }
 
 /// Dates the last turn divider, if `apply` just added it: `at_ms` is the event's time (now, for a live one).

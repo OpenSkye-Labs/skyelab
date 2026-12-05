@@ -14,7 +14,7 @@ Drawing code line by line: the timeline's diffs (`workspace/diff_view.rs`) and a
   `theme.highlight_theme.style(name)` per drawn row so a theme switch recolors, and cache the parse per diff
   (`diff_view::prepared`): a frame then builds only the rows it shows.
 - A view's `render` holds its entity leased: `cx.entity().read(cx)` inside a render helper panics. Pass `this: &V`
-  in (`diff_view::body`), and give a `uniform_list` closure a `cx.weak_entity()` for its clicks.
+  in (`diff_view::body`); a `uniform_list` closure gets a `cx.weak_entity()` for its clicks.
 - `items_center()` centers an icon on the whole text block, so beside text that can wrap or hold newlines (a shell
   row's multi-line command) the icon floats between lines. Use `items_start()`, a set `line_height`, and put each
   icon in a box one line tall (`shell_card.rs`, #261).

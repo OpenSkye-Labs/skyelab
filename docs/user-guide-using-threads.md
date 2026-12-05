@@ -109,7 +109,8 @@ the folder's path) with the provider (**Claude** or **Codex**) and
 the account it runs on. While a turn runs, **Working for 1m 12s** above the composer counts how long (while a new agent starts,
 that line names its step, such as **Starting Claude…** or **Starting MCP servers (3)…**), and while the
 composer is empty, Send turns into **Interrupt**, which stops the current turn (it shows **Stopping…** until the turn
-ends; after 10 seconds without an answer it works again and **Force stop** appears). <kbd>⌘.</kbd> interrupts too.
+ends; after 10 seconds without an answer it works again and **Force stop** appears). While an approval or plan waits,
+**Interrupt** stays beside Send even with text typed. <kbd>⌘.</kbd> interrupts too.
 An interrupted turn's reply is marked **(interrupted)** and the thread shows as **Interrupted** in the sidebar until
 your next turn ends.
 **Stop Agent** (command palette, or <kbd>⌥⌘.</kbd>) ends the agent; there is no Stop button. **Restart Agent Session**
