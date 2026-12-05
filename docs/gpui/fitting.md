@@ -36,6 +36,9 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
 - **A `ui::Popover` trigger is a closure of the open state** (`.trigger(|open| ..)`), so it can be any element, our
   own `RenderOnce` included. A smaller clickable inside it (the pill's Retry) needs
   `on_mouse_down(Left, |_, _, cx| cx.stop_propagation())`, or the press also toggles the popover.
+  A `ui::Button` there has no `on_click`, so it gets no AX Click (#290's Scheduler settings answered only ScrollTo
+  and SetFocus): open a popover from a button with `Button::dropdown_popover`, which wires one
+  (`no_button_is_a_bare_popover_trigger` guards the source; headless tests build no AX tree).
 - **`theme.muted` can equal the sidebar's background** in light themes (the pill vanished at rest). For a control
   surface on the sidebar, wash the sidebar's own ink over it (`sidebar_foreground.opacity(0.06)`, 0.1 hovered): it
   contrasts in every theme.

@@ -18,6 +18,8 @@ mod account_test;
 mod badge_test;
 #[cfg(test)]
 mod bypass_test;
+#[cfg(all(test, unix))] // focus_rig's rig is unix-only
+mod empty_page_290_test;
 #[cfg(test)]
 mod guard_test;
 #[cfg(test)]
@@ -34,8 +36,6 @@ mod review_test;
 mod test_util;
 #[cfg(test)]
 mod windows_test;
-#[cfg(test)]
-mod empty_page_290_test;
 
 use super::thread::ThreadView;
 use super::{SharedStore, Workspace, lock, windows};

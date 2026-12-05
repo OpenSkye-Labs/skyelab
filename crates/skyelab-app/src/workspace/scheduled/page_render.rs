@@ -35,11 +35,13 @@ fn capitalize(s: &str) -> String {
 impl Render for ScheduledPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let prefs = ui::Popover::new("sched-prefs")
-            .trigger(|open| Button::new("sched-prefs-button").ghost().small()
-                .icon(SkyeIcon::Settings2).tooltip("Scheduler settings")
-                .accessibility_expanded(open))
-            .content(|_, cx| {
+        // The kit's dropdown trigger: a screen reader's Click opens it too, not only a mouse down (#290).
+        let prefs = Button::new("sched-prefs-button")
+            .ghost()
+            .small()
+            .icon(SkyeIcon::Settings2)
+            .tooltip("Scheduler settings")
+            .dropdown_popover(gpui::Anchor::TopRight, |_, cx| {
                 let skip = super::settings(cx).skip_missed;
                 let theme = cx.theme();
                 let muted = theme.muted_foreground;
@@ -106,7 +108,8 @@ impl Render for ScheduledPage {
             )
             .children(self.editor.is_none().then_some(filter).flatten())
             .children(self.editor.is_none().then_some(prefs))
-            .children(self.editor.is_none().then(|| {
+            // An empty list has its own New task in the middle (#290: not two).
+            .children((self.editor.is_none() && !self.rows.is_empty()).then(|| {
                 Button::new("sched-new")
                     .primary()
                     .small()
@@ -202,6 +205,7 @@ impl ScheduledPage {
                             div()
                                 .text_size(ui::META)
                                 .text_color(muted)
+                                .text_center()
                                 .child(empty_hint()),
                         ),
                 )
