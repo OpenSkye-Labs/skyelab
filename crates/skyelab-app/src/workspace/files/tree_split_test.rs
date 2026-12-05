@@ -106,7 +106,7 @@ fn unsaved_edits_beside_the_tree_are_never_dropped(cx: &mut gpui::TestAppContext
         |cx: &mut VisualTestContext| p.read_with(cx, |p, cx| p.editor.read(cx).value().to_string());
     assert!(text(cx).contains("edit "), "typed into the preview");
 
-    click(cx, "Close preview");
+    click(cx, "Back to files"); // the default width gives the preview the whole tab (#290)
     assert!(
         cx.update(crate::ui::has_active_dialog),
         "CLOSE_SILENT: Close preview must ask Save / Discard / Cancel"

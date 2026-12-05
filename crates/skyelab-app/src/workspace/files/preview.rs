@@ -369,6 +369,19 @@ impl Render for PreviewPanel {
             .border_b_1()
             .border_color(theme.border)
             .text_size(ui::META)
+            // A preview that took the whole tab leads with the way back to the tree (#290), not a lone ✕.
+            .when(self.in_files_tab && !self.tree_shown, |row| {
+                row.child(
+                    Button::new("preview-close")
+                        .ghost()
+                        .xsmall()
+                        .icon(SkyeIcon::ChevronLeft)
+                        .tooltip("Back to files")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.close_in_place(window, cx)),
+                        ),
+                )
+            })
             // The name gives way before the buttons, so the ✕ never runs under the tree's divider (#122).
             .child(
                 div()
@@ -427,16 +440,18 @@ impl Render for PreviewPanel {
                         })
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(ToggleFileTree))),
                 )
-                .child(
-                    Button::new("preview-close")
-                        .ghost()
-                        .xsmall()
-                        .icon(SkyeIcon::Close)
-                        .tooltip("Close preview")
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.close_in_place(window, cx)),
-                        ),
-                )
+                .when(shown, |row| {
+                    row.child(
+                        Button::new("preview-close")
+                            .ghost()
+                            .xsmall()
+                            .icon(SkyeIcon::Close)
+                            .tooltip("Close preview")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_in_place(window, cx)),
+                            ),
+                    )
+                })
             });
         let note = |text: SharedString| {
             div()

@@ -13,8 +13,8 @@ and the search never follows a symlink. They aren't available while the window s
   **Show file tree** in the file's header (the panel button) brings the tree back as a column on the right, and
   **Hide file tree** puts it away again. On a wider panel the tree shows beside the file by itself, 224 pt wide at
   first, narrowing to 160 pt so the file keeps at least 256 pt; drag the line between them, or focus it and press
-  <kbd>←</kbd> / <kbd>→</kbd>, to resize the column. **Close preview** in the file's header returns to the tree
-  alone; unsaved edits there ask first, as in the Preview tab. <kbd>↑</kbd> /
+  <kbd>←</kbd> / <kbd>→</kbd>, to resize the column. **Close preview** in the file's header (**Back to files**, at
+  its start, when the file has the whole tab) returns to the tree alone; unsaved edits there ask first, as in the Preview tab. <kbd>↑</kbd> /
   <kbd>↓</kbd> move, and typing the start of a name jumps to it. The `.git` folder and files git ignores aren't
   listed; dotfiles are. Files git sees as changed are marked **M** (modified), **A** (added), **U** (untracked) or a
   red **!** (a merge conflict), and a dot marks a folder holding changes. A folder is read only when you open it, and

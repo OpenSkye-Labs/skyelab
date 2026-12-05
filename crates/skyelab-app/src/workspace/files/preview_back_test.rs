@@ -22,11 +22,22 @@ fn a_whole_tab_preview_goes_back_to_the_files(cx: &mut gpui::TestAppContext) {
     cx.dispatch_action(OpenFileTree);
     let t = tree(&ws, cx);
     open_readme(&t, cx);
-    assert!(has(cx, "Back to files"), "NO_BACK: the whole-tab preview has no way back named as one");
+    assert!(
+        has(cx, "Back to files"),
+        "NO_BACK: the whole-tab preview has no way back named as one"
+    );
     assert!(!has(cx, "Close preview"), "a lone ✕ beside Back");
-    let back = cx.debug_bounds("preview-close").expect("the back button");
+    let back = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .find(|s| s.label() == Some("Back to files"))
+        .expect("the back button")
+        .bounds();
     let title = cx.debug_bounds("file-preview-pane").expect("the pane");
-    assert!(back.left() - title.left() < gpui::px(40.), "BACK_NOT_LEADING: {back:?} in {title:?}");
+    assert!(
+        back.left() - title.left() < gpui::px(40.),
+        "BACK_NOT_LEADING: {back:?} in {title:?}"
+    );
     click(cx, "Back to files");
     assert_eq!(shown_file(&t, cx), None, "Back closes the preview");
 
