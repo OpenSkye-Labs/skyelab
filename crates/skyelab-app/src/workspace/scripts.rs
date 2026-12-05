@@ -335,8 +335,14 @@ impl ScriptMenu {
         }
         let name = self.name.read(cx).value().trim().to_owned();
         let command = self.command.read(cx).value().trim().to_owned();
-        if name.is_empty() || typed(&command).is_err() {
-            self.error = Some("A script needs a name and a command.".into());
+        // A command typed but refused (a pasted line break) says why; Add is drawn off for it too.
+        let bad = typed(&command).err().filter(|_| !command.is_empty());
+        if name.is_empty() || command.is_empty() || bad.is_some() {
+            self.error = Some(
+                bad.map_or("A script needs a name and a command.".into(), |e| {
+                    format!("{e:#}").into()
+                }),
+            );
             cx.notify();
             return;
         }
