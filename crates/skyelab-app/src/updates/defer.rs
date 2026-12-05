@@ -193,7 +193,7 @@ fn apply_now(cx: &mut App) -> bool {
                 if cx.has_global::<Defer>() {
                     cx.global_mut::<Defer>().applying = false;
                 }
-                set_step(&tag, Step::Failed(format!("{e:#}")), cx);
+                set_step(&tag, Step::Failed(super::plain(&e, "update swap")), cx);
             }
         });
     });

@@ -1,6 +1,6 @@
-//! The update pill's label, icon and inline action for every update state, and where it collapses.
+//! The update pill's label and icon for every update state, where it collapses, and the popover title's wrap.
 
-use super::update_notice::{Fit, Inline, expanded, fit, look};
+use super::update_notice::{Fit, expanded, fit, look, nowrap_version};
 use crate::ui::SkyeIcon;
 use crate::updates::{Step, UpdateStatus};
 use gpui::px;
@@ -14,7 +14,7 @@ fn updating(step: Step) -> UpdateStatus {
 }
 
 #[test]
-fn each_state_has_a_short_label_and_only_a_failure_has_an_inline_action() {
+fn each_state_has_a_short_label_and_icon() {
     let available = UpdateStatus::Available {
         tag: "v9.9.9".into(),
         url: String::new(),
@@ -41,21 +41,22 @@ fn each_state_has_a_short_label_and_only_a_failure_has_an_inline_action() {
         total: Some(100),
     });
     assert_eq!(label(&all_in, false), "Checking…");
+    // It turns while it checks, so the verify and copy never looks stuck.
+    assert_eq!(look(&all_in, false).expect("shown").icon, SkyeIcon::Loader);
     assert_eq!(label(&updating(Step::Ready), false), "Ready to restart");
     assert_eq!(label(&updating(Step::Ready), true), "Ready to install");
     let deferred = look(&updating(Step::Deferred), false).expect("shown");
     assert_eq!(deferred.label, "Updating when idle");
     assert_eq!(deferred.short, "When idle");
     assert_eq!(deferred.tip, "Updating to 9.9.9 when idle");
-    assert!(!deferred.failed && deferred.inline.is_none());
+    assert!(!deferred.failed);
     let failed = look(&updating(Step::Failed("no network".into())), false).expect("shown");
     assert_eq!(failed.label, "Update failed");
     assert!(failed.failed);
     assert_eq!(failed.icon, SkyeIcon::CircleAlert);
-    assert_eq!(failed.inline, Some(Inline::Retry));
     for s in [&available, &half, &updating(Step::Ready)] {
         let l = look(s, false).expect("shown");
-        assert!(!l.failed && l.inline.is_none(), "{l:?}");
+        assert!(!l.failed, "{l:?}");
     }
     for s in [
         UpdateStatus::Idle,
@@ -74,26 +75,20 @@ fn the_pill_collapses_to_a_circle_under_80_px_of_room() {
 }
 
 #[test]
-fn the_open_pill_drops_the_icon_then_the_full_label_then_the_action() {
-    let f = |full, inline, icon| Fit { full, inline, icon };
-    // Labels 90 and 40 wide, no action: 24 of padding, the icon adds 20.
-    assert_eq!(fit(px(90.), px(40.), None, px(134.)), f(true, false, true));
-    assert_eq!(fit(px(90.), px(40.), None, px(114.)), f(true, false, false));
-    assert_eq!(fit(px(90.), px(40.), None, px(84.)), f(false, false, true));
-    assert_eq!(fit(px(90.), px(40.), None, px(64.)), f(false, false, false));
-    // With a 30 wide Retry (plus its 6 of gap).
-    assert_eq!(
-        fit(px(90.), px(40.), Some(px(30.)), px(150.)),
-        f(true, true, false)
-    );
-    assert_eq!(
-        fit(px(90.), px(40.), Some(px(30.)), px(100.)),
-        f(false, true, false)
-    );
-    assert_eq!(
-        fit(px(90.), px(40.), Some(px(30.)), px(80.)),
-        f(false, false, false)
-    );
+fn the_open_pill_drops_the_icon_then_the_full_label() {
+    let f = |full, icon| Fit { full, icon };
+    // Labels 90 and 40 wide: 24 of padding, the icon adds 20.
+    assert_eq!(fit(px(90.), px(40.), px(134.)), f(true, true));
+    assert_eq!(fit(px(90.), px(40.), px(114.)), f(true, false));
+    assert_eq!(fit(px(90.), px(40.), px(84.)), f(false, true));
+    assert_eq!(fit(px(90.), px(40.), px(64.)), f(false, false));
+}
+
+#[test]
+fn the_popover_title_never_wraps_inside_a_version() {
+    let title = nowrap_version("Couldn't update to Nightly 0.1.9-nightly.20261204");
+    assert!(!title.contains('-'), "{title}");
+    assert!(title.ends_with("0.1.9\u{2011}nightly.20261204"));
 }
 
 #[test]
@@ -111,4 +106,58 @@ fn a_nightly_offer_says_nightly() {
         shown.tip,
         "SkyeLab Nightly 0.1.8-nightly.20261128 is available"
     );
+}
+
+/// Hosts the sidebar's pill slot alone.
+struct PillHost;
+
+impl gpui::Render for PillHost {
+    fn render(&mut self, window: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        use gpui::{ParentElement as _, Styled as _};
+        let view = cx.entity_id();
+        gpui::div()
+            .p_4()
+            .w(px(260.))
+            .children(super::update_notice::pill(view, window, cx))
+    }
+}
+
+#[gpui::test]
+fn the_pill_is_a_named_button_that_opens_its_details(cx: &mut gpui::TestAppContext) {
+    use crate::ui::test_support::snapshots;
+    let fetch: crate::updates::Fetch = std::sync::Arc::new(|_| {
+        Ok(skyelab_client::release::Release {
+            tag: "v99.0.0".into(),
+            url: format!("{}tag/v99.0.0", skyelab_core::update::RELEASES_PAGE),
+            assets: vec![],
+        })
+    });
+    crate::ui::test_support::setup(cx);
+    cx.update(|cx| crate::updates::init(None, fetch, cx));
+    cx.update(|cx| crate::updates::check(true, cx));
+    cx.run_until_parked();
+    let (_, cx) = cx.add_window_view(|_, _| PillHost);
+    cx.run_until_parked();
+    let pill = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, _| snapshots(window))
+            .into_iter()
+            .find(|s| s.label() == Some("Update available"))
+            .expect("the pill is in the accessibility tree")
+    };
+    let shown = pill(cx);
+    assert_eq!(shown.role(), Some(gpui::accesskit::Role::Button));
+    assert_eq!(shown.description(), Some("SkyeLab 99.0.0 is available"));
+    assert_eq!(shown.expanded(), Some(false));
+
+    cx.simulate_click(shown.bounds().center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(pill(cx).expanded(), Some(true));
+    let labels: Vec<String> = cx
+        .update(|window, _| snapshots(window))
+        .into_iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
+    // No installer here, so Download (the release page); no inline Retry anywhere.
+    assert!(labels.iter().any(|l| l == "Download"), "{labels:?}");
+    assert!(!labels.iter().any(|l| l.contains("Retry")), "{labels:?}");
 }
