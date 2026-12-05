@@ -63,7 +63,7 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   thread, so it is there when you reopen it. When no picture can be taken (Linux is untested so far), the card says so
   and the expand button still opens the page.
 - A finished turn folds its work (tool calls, thinking, the text in between) under one line above the reply:
-  **Worked for 4.2s ›** followed, fainter, by that turn's own tokens and cost (**12.3k in · 175 out · $0.0421**;
+  **Worked for 3m 14s ›** (whole seconds under a minute: **Worked for 42s**) followed, fainter, by that turn's own tokens and cost (**12.3k in · 175 out · $0.0421**;
   no token counts when the agent reported none, as Claude does for a turn you stopped). Click
   it to open or fold the work. A turn with nothing to fold shows the same line above its reply, without the chevron. A running turn shows
   everything; one that failed, or was stopped before it finished, isn't folded and keeps its line after the turn: a

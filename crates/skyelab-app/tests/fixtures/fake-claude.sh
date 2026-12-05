@@ -18,12 +18,12 @@ if [ "$1 $2" = "auth status" ]; then
   exit 1
 fi
 # Stand-in for `claude` (tests and SKYELAB_CLAUDE_BIN): replays a recorded session, reports the
-# account dir and args it got, then echoes every stdin line so tests can see what was sent.
+# account dir and args it got, then echoes every stdin line for tests.
 # A prompt starting "permit" asks to run `make deploy` ("permit tool" streams the Bash call first, with a timeout) (a can_use_tool control request; under bypassPermissions it
 # runs without asking and reports `fake_answer` "bypassed"), waits for the answer,
 # reports it as `fake_answer` and ends the turn ("permit write" asks a 2,000-line Write, "permit edit" an Edit, "permit multi" a two-edit MultiEdit and "permit big multi" one of 26 rows
 # instead); one starting "crash" writes to stderr and exits 3, and one starting
-# "partial" streams half an answer first (text deltas, no final message), then exits 3 the same way.
+# "partial" streams half an answer first (text deltas, no final message), then exits 3.
 # "hang" runs until Stop, then ends as Claude Code ends an aborted turn ("hang fail": a real API error instead).
 # "turn" ends a plain turn ($0.0125, 1200 in, 80 out) with Claude's running totals.
 # "question" asks an AskUserQuestion and "plan" an ExitPlanMode ("plan tool" streams the call first, as #103
@@ -31,7 +31,7 @@ fi
 # turn with every rich row (thinking, text deltas, todos, an edit, bash output, usage), then a usage limit, a proposed
 # plan and a question (left waiting). "cut" streams half a reply until the interrupt. "stream" streams a long answer fast (fake-stream.sh, ~30 s). "subagent" runs two subagents (fake-subagent.sh), and "login" fails the turn
 # the way a signed-out Claude Code does. "context" ends a turn whose last call held 170k tokens of a 200k window
-# (85%: the meter warns and hints /compact). "write" makes real edits (fake-replies.sh). With a .fake-session-gone file in the folder, a --resume start fails the way
+# (85%: meter warns). "write" makes real edits (fake-replies.sh). With a .fake-session-gone file in the folder, a --resume start fails the way
 # Claude Code does for a session it doesn't have; a fresh start then reports session fake-sess-new.
 # A `get_usage` control request (the usage poll) answers with the account dir's fake-usage.json (else signed out) and
 # appends the dir to fake-usage.calls there.
@@ -224,6 +224,7 @@ while IFS= read -r line; do
         *'"content":"hang fail'*) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"result":"API Error: 500 overloaded","total_cost_usd":0}\n' ;;
         *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}\n' ;;
       esac ;;
+    *'"content":"turn long'*) sh "$R" turn-long ;;
     *'"content":"turn'*)
       total=$(awk "BEGIN{print $total + 0.0125}") in_total=$((in_total + 1200)) out_total=$((out_total + 80))
       printf '{"type":"assistant","message":{"id":"msg_t%s","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Turn done."}]},"session_id":"fake-sess-1"}\n' "$in_total"
