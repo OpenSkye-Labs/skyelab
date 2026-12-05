@@ -9,6 +9,7 @@ use crate::ui;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::Tooltip;
 use crate::ui::{Icon, v_flex};
 use crate::ui::{TextInput, TextInputEvent};
@@ -46,6 +47,9 @@ pub struct ForgetEnvironment {
 }
 
 pub const THIS_MAC: &str = "This Mac";
+
+/// Your machines with none saved, in the menu and in Settings → Machines.
+pub(super) const NONE_ADDED: &str = "None added yet. Pick an online device below, or add one by its MagicDNS name in Settings → Machines.";
 
 /// The menu's width: roomy enough for a full MagicDNS name.
 pub(super) const MENU_W: f32 = 340.;
@@ -169,7 +173,7 @@ impl EnvPicker {
                     label: p.clone().into(),
                     kind: MachineKind::Device,
                     on: false,
-                    status: (theme.success, "Online · not added".into()),
+                    status: (theme.success, "Online".into()),
                 });
             }
         }
@@ -299,8 +303,19 @@ impl Render for EnvPicker {
                 None => format!("{} · this machine", m.label).into(),
             };
             let row_label = format!("{} · {}", m.label, m.status.1);
+            // Keyed by host, this machine as "this": tests read the name and find the dot by it.
+            let key = m.host.clone().unwrap_or_else(|| "this".into());
+            // An online device shows its short name: the heading says the rest, and its full name is cut mid-domain.
+            let name: SharedString = match (&m.kind, &m.host) {
+                (MachineKind::Device, Some(h)) => {
+                    h.split('.').next().unwrap_or(h).to_owned().into()
+                }
+                _ => m.label.clone(),
+            };
             ui::row(SharedString::from(format!("env-{}", m.label)), false, theme)
+                .role(gpui::accesskit::Role::MenuItem)
                 .aria_label(row_label)
+                .test_support()
                 .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                 .on_click(move |_, window, cx| {
                     crate::workspace::dispatch(action.boxed_clone(), window, cx)
@@ -310,16 +325,29 @@ impl Render for EnvPicker {
                         .size_3p5()
                         .text_color(theme.muted_foreground),
                 )
-                .child(div().flex_1().min_w_0().truncate().child(m.label))
-                .child(
+                // The dot left of the name, as in Settings → Machines.
+                .child({
+                    let key = key.clone();
                     div()
-                        .flex_shrink_0()
-                        .text_size(ui::META)
-                        .text_color(theme.muted_foreground)
-                        .child(m.status.1.clone()),
+                        .debug_selector(move || format!("env-dot-{key}"))
+                        .child(ui::StatusDot::new(m.status.0))
+                })
+                .child(
+                    super::shown_text::label(format!("env-name-{key}"), name)
+                        .flex_1()
+                        .min_w_0()
+                        .text_ellipsis(),
                 )
-                .when(m.kind != MachineKind::This, |r| {
-                    r.child(ui::StatusDot::new(m.status.0))
+                // Only a saved machine's state says something its heading doesn't.
+                .when(m.kind == MachineKind::Saved, |r| {
+                    r.child(
+                        div()
+                            .debug_selector(move || format!("env-status-{key}"))
+                            .flex_shrink_0()
+                            .text_size(ui::META)
+                            .text_color(theme.muted_foreground)
+                            .child(m.status.1.clone()),
+                    )
                 })
         };
         let mut this = None;
@@ -342,6 +370,9 @@ impl Render for EnvPicker {
         };
         v_flex()
             .id("env-menu")
+            .role(gpui::accesskit::Role::Menu)
+            .aria_label("Machines")
+            .test_support()
             .debug_selector(|| "env-menu".into())
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
@@ -368,9 +399,7 @@ impl Render for EnvPicker {
             .child(caption("This machine", cx))
             .children(this.map(row))
             .child(caption("Your machines", cx))
-            .when(saved.is_empty(), |l| {
-                l.child(note("None added yet. Pick an online device below, or add one in Settings → Machines.".into()))
-            })
+            .when(saved.is_empty(), |l| l.child(note(NONE_ADDED.into())))
             .children(saved.into_iter().map(row))
             .when(!devices.is_empty(), |l| {
                 l.child(caption("Online, not added", cx))
@@ -387,7 +416,9 @@ impl Render for EnvPicker {
             .child(div().my_1().h(px(1.)).bg(theme.border))
             .child(
                 ui::row("env-manage", false, theme)
+                    .role(gpui::accesskit::Role::MenuItem)
                     .aria_label("Manage machines…")
+                    .test_support()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.close(window, cx);
                         crate::workspace::dispatch(

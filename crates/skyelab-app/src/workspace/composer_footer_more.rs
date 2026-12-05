@@ -42,6 +42,8 @@ impl ThreadView {
             .collect::<Vec<_>>()
             .join(", ");
         let view = cx.entity().downgrade();
+        // A started thread can't move machines: its item only names where it runs, as its chip does (#286).
+        let draft = self.is_draft();
         Self::more_button(holds)
             .disabled(self.read_only && machine.is_none())
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |mut menu, _, _| {
@@ -49,6 +51,7 @@ impl ThreadView {
                     menu = menu.item(
                         ui::PopupMenuItem::new(format!("Machines ({m})"))
                             .icon(Icon::new(SkyeIcon::Monitor))
+                            .disabled(!draft)
                             .on_click(|e, window, cx| {
                                 use crate::workspace::env_picker as env;
                                 // A keyboard press has no point (0, 0): open it unanchored, as the palette does.

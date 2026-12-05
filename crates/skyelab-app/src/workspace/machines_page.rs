@@ -15,6 +15,13 @@ use crate::ui::{Button, Switch, TextField};
 use crate::ui::{Icon, h_flex, v_flex};
 use gpui::{Context, Entity, IntoElement, SharedString, Subscription, Window, div, prelude::*};
 
+/// The This machine card's note while sharing is on, and while it is off.
+const SHARING_ON: &str =
+    "Your other devices can drive this machine once you allow each one in Sharing & access.";
+const SHARING_OFF: &str = "Lets your other devices drive this machine. Turn it on and choose who may connect in Sharing & access.";
+/// Your machines with none saved: the menu's note.
+const NONE_ADDED: &str = super::env_picker::NONE_ADDED;
+
 pub struct MachinesPage {
     picker: Entity<EnvPicker>,
     /// This machine's sharing; `None` without a tailnet hook.
@@ -108,16 +115,21 @@ impl Render for MachinesPage {
                                 .flex_wrap()
                                 .gap_x_2()
                                 .gap_y_1()
-                                .child(div().font_weight(gpui::FontWeight::MEDIUM).child(
-                                    format!("Share {} on my tailnet", EnvPicker::this_machine()),
-                                ))
+                                .child(div().font_weight(gpui::FontWeight::MEDIUM).child(format!(
+                                    "Share {} on my tailnet",
+                                    EnvPicker::this_machine()
+                                )))
                                 .child(crate::remote::status_chip(&r.status, theme)),
                         )
                         .children(crate::remote::status_details(&r.status, theme))
-                        .child(muted(
-                            "Lets your other devices drive this machine. Turn it on and choose who may connect in Sharing & access."
-                                .into(),
-                        )),
+                        // Says "Turn it on" only while it is off (#286).
+                        .child(if r.enabled {
+                            muted(SHARING_ON.into())
+                                .debug_selector(|| "machines-sharing-note-on".into())
+                        } else {
+                            muted(SHARING_OFF.into())
+                                .debug_selector(|| "machines-sharing-note-off".into())
+                        }),
                 )
                 // The switch lives on Sharing & access, next to who may connect: one place to turn it on.
                 .child(
@@ -136,7 +148,12 @@ impl Render for MachinesPage {
                         }),
                 )
         });
-        let rows = machines.into_iter().enumerate().map(|(n, m)| {
+        // The menu's groups in its order (#286): this machine is the card above, then saved ones, then devices.
+        let (saved, devices): (Vec<_>, Vec<_>) = machines
+            .into_iter()
+            .filter(|m| m.kind != MachineKind::This)
+            .partition(|m| m.kind == MachineKind::Saved);
+        let row = |n: usize, m: super::env_picker::Machine| {
             let id = SharedString::from(format!("machine-{}", m.label));
             let host = m.host.clone().unwrap_or_default();
             let state = states
@@ -170,8 +187,10 @@ impl Render for MachinesPage {
                 }
                 _ => None,
             };
+            let selector = format!("machine-row-{}", m.label);
             ui::group_row(n == 0, theme)
                 .id(id)
+                .debug_selector(move || selector)
                 .child(
                     Icon::new(machine_icon(m.kind))
                         .size_4()
@@ -238,7 +257,33 @@ impl Render for MachinesPage {
                             }))),
                     )
                 })
-        });
+        };
+        let empty = |selector: &'static str, text: SharedString| {
+            ui::group_row(true, theme)
+                .debug_selector(move || selector.into())
+                .child(muted(text))
+        };
+        let saved_rows: Vec<_> = if saved.is_empty() {
+            vec![empty("machines-yours-empty", NONE_ADDED.into()).into_any_element()]
+        } else {
+            saved
+                .into_iter()
+                .enumerate()
+                .map(|(n, m)| row(n, m).into_any_element())
+                .collect()
+        };
+        let device_rows: Vec<_> = if devices.is_empty() {
+            let why = peers_error
+                .clone()
+                .unwrap_or("No other online devices of yours.".into());
+            vec![empty("machines-online-empty", why).into_any_element()]
+        } else {
+            devices
+                .into_iter()
+                .enumerate()
+                .map(|(n, m)| row(n, m).into_any_element())
+                .collect()
+        };
         let add = ui::group_row(true, theme)
             .items_start()
             .child(
@@ -303,16 +348,22 @@ impl Render for MachinesPage {
                     .children(sharing.map(|row| {
                         v_flex()
                             .gap_2p5()
-                            .child(section("This machine"))
+                            .child(section("This machine").debug_selector(|| "machines-section-this".into()))
                             .child(ui::group(theme).child(row))
                     }))
+                    .child(
+                        v_flex()
+                            .gap_2p5()
+                            .child(section("Your machines").debug_selector(|| "machines-section-yours".into()))
+                            .child(ui::group(theme).children(saved_rows)),
+                    )
                     .child(
                         v_flex()
                             .gap_2p5()
                             .child(
                                 h_flex()
                                     .justify_between()
-                                    .child(section("Your machines"))
+                                    .child(section("Online, not added").debug_selector(|| "machines-section-online".into()))
                                     .child(
                                         // Its label's end lines up with the card's edge.
                                         div().mr(-ui::Size::Xs.pad_x()).child(
@@ -320,14 +371,14 @@ impl Render for MachinesPage {
                                             .xsmall()
                                             .ghost()
                                             .label("Refresh")
+                                            .accessibility_label("Refresh online devices")
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.picker.update(cx, |p, cx| p.load_peers(cx))
                                             })),
                                         ),
                                     ),
                             )
-                            .child(ui::group(theme).children(rows))
-                            .children(peers_error.map(|e| muted(e).px_1())),
+                            .child(ui::group(theme).children(device_rows)),
                     )
                     .children(super::machines_waiting::section(&self.waiting, theme))
                     .children(super::machines_delegation::section(&self.delegation, theme))

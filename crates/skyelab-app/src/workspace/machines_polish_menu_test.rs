@@ -5,7 +5,7 @@
 use super::env_harness::*;
 use super::*;
 use crate::ui::test_support::snapshots;
-use gpui::{TestAppContext, accesskit::Role};
+use gpui::{TestAppContext, VisualTestContext, accesskit::Role};
 
 const LAPTOP: &str = "laptop.example.ts.net";
 

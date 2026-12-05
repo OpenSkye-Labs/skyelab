@@ -198,7 +198,7 @@ impl Render for RemotePanel {
                                     .text_color(theme.muted_foreground)
                                     .truncate()
                                 })
-                                .child(super::scopes::checkboxes(d)),
+                                .child(super::scopes::checkboxes(d, theme)),
                         )
                         .child(
                             Button::new(SharedString::from(format!(
@@ -331,8 +331,9 @@ impl Render for RemotePanel {
     }
 }
 
-/// Revoke's look on an allowed device's row: destructive, not a ghost that read as plain text (#254).
-pub(crate) const REVOKE: ui::Variant = ui::Variant::Danger;
+/// Revoke's look on an allowed device's row: destructive, not a ghost that read as plain text (#254), and an outline
+/// rather than a solid fill that shouted over the row in dark mode (#286).
+pub(crate) const REVOKE: ui::Variant = ui::Variant::DangerOutline;
 
 /// The sharing status chip: the short state ("Sharing", "Sharing failed"), named by the whole status. Its long part
 /// is [`status_details`], a line of its own: cut to one line with the rest in a tooltip, it read as a bug (#156).
@@ -369,5 +370,6 @@ pub(crate) fn status_details(
 }
 
 /// What ticking Terminal for a device grants, said where it is ticked.
-const TERMINAL_NOTE: &str = "Terminal lets that device run any command here as you. Revoking it, or turning Terminal \
-     off, ends the shells it opened, but not processes deliberately detached from them (nohup, setsid).";
+pub(crate) const TERMINAL_NOTE: &str = "Terminal lets a device run any command here as you. Revoking the device, or \
+     turning its Terminal off, ends the shells it opened, but not processes deliberately detached from them (nohup, \
+     setsid).";
