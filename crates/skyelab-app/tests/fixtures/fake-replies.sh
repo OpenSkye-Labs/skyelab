@@ -3,9 +3,12 @@
 # `read` (Read calls by absolute path), `mermaid`, `table`, `testtable` (#199's 3-column test table), `filetable` (#187's file:line table, then 30 lines),
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `shell-lines` (a Bash call whose command spans three lines, run), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
-# call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) and `plan-tool` (a plan asked with its call streamed first, as #103 saw). Runs in the thread's
+# call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) `plan-tool` (a plan asked with its call streamed first, as #103 saw) and `turn-long` (a turn Claude timed at 193.8 s, #288). Runs in the thread's
 # folder.
 case "$1" in
+  turn-long)
+    printf '{"type":"assistant","message":{"id":"msg_long","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Long turn done."}]},"session_id":"fake-sess-1"}\n'
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":193800,"num_turns":1,"result":"Long turn done.","session_id":"fake-sess-1","total_cost_usd":0}\n' ;;
   shell-lines)
     printf '{"type":"assistant","message":{"id":"msg_sl","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"toolu_sl","name":"Bash","input":{"command":"node -e %s\\nconsole.log(1)\\nconsole.log(2)%s"}}]},"session_id":"fake-sess-1"}\n' "'" "'"
     printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_sl","content":"1\\n2","is_error":false}]},"session_id":"fake-sess-1"}\n'
@@ -152,7 +155,7 @@ case "$1" in
     ;;
   filetable)
   # #187's reply: a table of file:line links, lines and code (four process.argv reads), then 30 more lines so the
-  # timeline scrolls (the Scroll to end pill); the turn line reads "Worked for 5.9s · 65.3k in · 486 out · $0.0421".
+  # timeline scrolls (the Scroll to end pill); the turn line reads "Worked for 6s · 65.3k in · 486 out · $0.0421".
   rows='| File | Line | Code |\n|---|---|---|\n| `scripts/check-intents.ts:13` | 13 | `if (process.argv[2] === '"'"'--hash'"'"')` |\n| `scripts/sites-matrix.ts:4` | 4 | `const all = process.argv.slice(2)` |\n| `scripts/build-docs.ts:21` | 21 | `const out = process.argv[3] ?? '"'"'dist'"'"'` |\n| `scripts/release-notes.ts:8` | 8 | `const tag = process.argv.at(-1)` |'
   more=$(seq 1 30 | awk '{printf "%d. Line %d of the notes that follow the table, long enough to wrap in a narrow lane.\\n", $1, $1}')
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Four reads of process.argv:\\n\\n%s\\n\\n%s"}]},"parent_tool_use_id":null}\n' "$rows" "$more"

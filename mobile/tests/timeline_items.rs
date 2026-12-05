@@ -172,7 +172,7 @@ fn a_finished_turn_folds_its_work(cx: &mut TestAppContext) {
             ]
         );
         // Every work row is hidden, the first one under the header; the reply and prompt show.
-        assert_eq!(a.fold_header(1).as_deref(), Some("Worked for 4.2s"));
+        assert_eq!(a.fold_header(1).as_deref(), Some("Worked for 4s"));
         for ix in 1..=5 {
             assert!(a.row_hidden(ix), "row {ix} folds");
         }

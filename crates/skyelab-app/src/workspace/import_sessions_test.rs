@@ -210,6 +210,6 @@ fn a_turn_with_no_recorded_time_reads_without_one() {
     assert_eq!(divider_text("Failed after", 0.0, None, 0.0), "Failed");
     assert_eq!(
         divider_text("Worked for", 1.0, None, 0.0),
-        "Worked for 1.0s"
+        "Worked for 1s"
     );
 }

@@ -71,13 +71,37 @@ pub fn clean_title(raw: &str) -> Option<String> {
         .trim_start_matches(['#', '*', '-', '>', ' '])
         .trim_start_matches("Title:")
         .trim_matches(|c: char| c.is_whitespace() || "\"'`*_“”‘’".contains(c));
-    let words: Vec<&str> = line.split_whitespace().take(MAX_WORDS).collect();
+    let mut words: Vec<&str> = line.split_whitespace().take(MAX_WORDS).collect();
+    // Whole words only: a cut mid-word reads as broken.
+    while words.len() > 1 && words.join(" ").chars().count() > MAX_CHARS {
+        words.pop();
+    }
+    // A cut that lands after a joining word ("… and") reads as cut off mid-phrase (#288). An uncut title keeps its
+    // last word: "Add sign in" is whole.
+    let cut = words.len() < line.split_whitespace().count();
+    while cut
+        && words.len() > 1
+        && words
+            .last()
+            .is_some_and(|w| joins(w.trim_end_matches(['.', ':', ';', ','])))
+    {
+        words.pop();
+    }
     let mut t: String = words.join(" ").chars().take(MAX_CHARS).collect();
     while t.ends_with(['.', ':', ';', ',']) {
         t.pop();
     }
     let t = t.trim().to_owned();
     (!t.is_empty() && !t.chars().any(char::is_control)).then_some(t)
+}
+
+/// Whether `word` only joins what comes after it (a conjunction, preposition or article), so a title can't end on it.
+fn joins(word: &str) -> bool {
+    const JOINING: &[&str] = &[
+        "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on",
+        "or", "the", "then", "to", "via", "vs", "with",
+    ];
+    JOINING.contains(&word.to_lowercase().as_str())
 }
 
 /// Whether a title line reads as JSON or code rather than words: a code fence, a JSON array or object, a closing tag,
@@ -253,6 +277,27 @@ mod tests {
         assert_eq!(
             clean_title("Fix\u{202E}gol bug").as_deref(),
             Some("Fixgol bug")
+        );
+    }
+
+    /// #288: a title cut at [`MAX_WORDS`] ended on "and", reading as cut off mid-phrase.
+    #[test]
+    fn a_cut_title_never_ends_on_a_joining_word() {
+        assert_eq!(
+            clean_title("Read the config, edit the parser and then run tests").as_deref(),
+            Some("Read the config, edit the parser")
+        );
+        assert_eq!(
+            clean_title("Add retries to the fetch loop for the client").as_deref(),
+            Some("Add retries to the fetch loop")
+        );
+        let long = format!("Fix {} bug", "a".repeat(90));
+        assert_eq!(clean_title(&long).as_deref(), Some("Fix"), "no half word");
+        assert_eq!(clean_title("and").as_deref(), Some("and"), "never emptied");
+        assert_eq!(
+            clean_title("Add sign in").as_deref(),
+            Some("Add sign in"),
+            "an uncut title keeps its last word"
         );
     }
 

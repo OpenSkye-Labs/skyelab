@@ -100,7 +100,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::toggle_debug_overlay))
             .on_action(cx.listener(Self::open_debug_log))
             .on_action(cx.listener(Self::dump_debug_state))
-            .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.clear_ring(cx)))
+            .capture_any_mouse_down(cx.listener(|this, _, window, cx| {
+                this.clear_ring(cx);
+                this.mark_seen(window, cx); // a click in the window looks at the thread it shows (#288)
+            }))
             .map(|el| self.env_actions(el, cx))
             .map(|el| self.manage_actions(el, cx))
             .map(|el| self.shelf_actions(el, cx))
