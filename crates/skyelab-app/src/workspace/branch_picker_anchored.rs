@@ -8,7 +8,7 @@ impl BranchPicker {
     pub fn open_anchored(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.set_open(true, cx);
         self.anchored = Some(window.window_handle());
-        self.query.update(cx, |q, cx| q.focus(window, cx));
+        self.focus_empty_search(window, cx);
     }
 
     /// The popover closed by itself (Escape, a press outside): nothing left to close.
