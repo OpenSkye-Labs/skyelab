@@ -9,11 +9,11 @@ use super::thread::GitAction;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
-use crate::ui::TextField;
+use crate::ui::{TextField, TextInput, TextInputEvent};
 use crate::ui::{h_flex, v_flex};
 use anyhow::{Context as _, Result, bail};
 use gpui::Focusable as _;
-use gpui::{AnyElement, App, Context, Window, div, prelude::*};
+use gpui::{AnyElement, App, Context, Entity, Window, div, prelude::*};
 use skyelab_core::AccountsConfig;
 use skyelab_git::GitHub;
 use std::path::PathBuf;
@@ -376,6 +376,8 @@ impl ChangesView {
                 .children(lines)
                 .into_any_element();
         }
+        // git refuses an empty message: Commit waits for one (#290).
+        let no_message = self.commit_message.read(cx).value().trim().is_empty();
         let theme = cx.theme();
         v_flex()
             .px_4()
@@ -405,7 +407,7 @@ impl ChangesView {
                     .child(
                         button("commit", commit_label)
                             .primary()
-                            .disabled(self.busy || nothing)
+                            .disabled(self.busy || nothing || no_message)
                             .on_click(cx.listener(|this, _, window, cx| this.commit(window, cx))),
                     )
                     .child(push),
@@ -445,4 +447,26 @@ impl ChangesView {
             .children(self.publish_lines(cx))
             .into_any_element()
     }
+}
+
+/// The commit message field. Commit turns on and off as it gains or loses its text, without a redraw per keystroke.
+pub(super) fn message_field(
+    window: &mut Window,
+    cx: &mut Context<ChangesView>,
+) -> Entity<TextInput> {
+    let message = cx.new(|cx| {
+        TextInput::new(window, cx)
+            .auto_grow(1, 6)
+            .placeholder("Commit message")
+    });
+    let mut was_empty = true;
+    cx.subscribe(&message, move |_, m, e: &TextInputEvent, cx| {
+        let empty = m.read(cx).value().trim().is_empty();
+        if *e == TextInputEvent::Change && empty != was_empty {
+            was_empty = empty;
+            cx.notify();
+        }
+    })
+    .detach(); // the field lives and dies with the view
+    message
 }

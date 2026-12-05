@@ -142,11 +142,7 @@ impl ChangesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let commit_message = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .auto_grow(1, 6)
-                .placeholder("Commit message")
-        });
+        let commit_message = super::changes_publish::message_field(window, cx);
         let pr_title = cx.new(|cx| TextInput::new(window, cx).placeholder("Pull request title"));
         let pr_body = cx.new(|cx| {
             TextInput::new(window, cx)
