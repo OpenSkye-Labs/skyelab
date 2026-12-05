@@ -17,6 +17,8 @@ mod composer_footer_overflow_draft_test;
 #[cfg(all(test, unix))]
 mod side_chat_no_machine_test;
 #[cfg(all(test, unix))]
+mod machines_polish_chip_test;
+#[cfg(all(test, unix))]
 mod composer_footer_more_keys_test;
 // #287: the sent thread's branch chip opens the picker, and the "…" sits at the footer's start.
 #[cfg(all(test, unix))]

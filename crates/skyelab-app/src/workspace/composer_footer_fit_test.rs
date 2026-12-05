@@ -73,7 +73,7 @@ fn footer_chips_draw_their_whole_label_or_move_into_the_overflow(cx: &mut gpui::
             moved += usize::from(machine.is_none());
             let names = names(cx);
             assert!(
-                names.iter().any(|n| n == &format!("Machines ({MACHINE})")
+                names.iter().any(|n| n == &format!("Machines ({MACHINE})") || n == &format!("Runs on {MACHINE}")
                     || (n.starts_with("More footer controls") && n.contains(&format!("Machine: {MACHINE}")))),
                 "the machine chip, or the \"…\" holding it, keeps the whole name at {at}"
             );

@@ -48,6 +48,26 @@ impl ScrollbarHandle for ListState {
     }
 }
 
+/// A plain scrolling div's handle (a Settings page): its laid-out bounds are the viewport.
+impl ScrollbarHandle for gpui::ScrollHandle {
+    fn viewport_bounds(&self) -> Bounds<Pixels> {
+        self.bounds()
+    }
+
+    fn offset(&self) -> Point<Pixels> {
+        gpui::ScrollHandle::offset(self)
+    }
+
+    fn set_offset(&self, offset: Point<Pixels>) {
+        gpui::ScrollHandle::set_offset(self, offset);
+    }
+
+    fn content_size(&self) -> Size<Pixels> {
+        let max = self.max_offset();
+        self.bounds().size + gpui::size(max.x, max.y)
+    }
+}
+
 const TRACK: Pixels = px(16.);
 const THUMB: Pixels = px(6.);
 const THUMB_HOT: Pixels = px(8.);

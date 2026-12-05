@@ -145,7 +145,7 @@ impl ThreadView {
                     m,
                     SkyeIcon::Monitor,
                     gpui::transparent_black(),
-                    self.composer.machines.len() > 1,
+                    self.is_draft(),
                 )
                 .into_any_element()
             });
@@ -287,13 +287,8 @@ impl ThreadView {
                         // The chip keeps a letter or two of the name (#83), and a long Computer Name never takes the
                         // row.
                         let chip = self.render_machine_pick(m.clone()).unwrap_or_else(|| {
-                            machine_chip(
-                                m,
-                                SkyeIcon::Monitor,
-                                theme.accent,
-                                self.composer.machines.len() > 1,
-                            )
-                            .into_any_element()
+                            machine_chip(m, SkyeIcon::Monitor, theme.accent, self.is_draft())
+                                .into_any_element()
                         });
                         tag(
                             0,

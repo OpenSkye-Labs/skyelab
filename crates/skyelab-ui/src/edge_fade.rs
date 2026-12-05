@@ -101,7 +101,10 @@ pub fn vertical_fades(
 }
 
 /// `scroller` (a column that tracks `scroll`) in a box that fills the rest of its column, with [`vertical_fades`] in
-/// `color` at its edges. Tests find the fades as `{name}-fade-top` and `{name}-fade-bottom`.
+/// `color` at its edges and the overlay [`crate::Scrollbar`] (shown as the system's "Show scroll bars" says): a
+/// fade alone read as content clipped by the edge (#286). Tests find the fades as `{name}-fade-top` and
+/// `{name}-fade-bottom`; `name` also keys the bar's state, so two scrollers drawn at once (the Settings nav and page)
+/// each keep their own.
 pub fn with_vertical_fades(
     scroller: impl gpui::IntoElement,
     scroll: &ScrollHandle,
@@ -117,6 +120,14 @@ pub fn with_vertical_fades(
         .child(scroller)
         .children(top.map(|d| d.debug_selector(move || format!("{name}-fade-top"))))
         .children(bottom.map(|d| d.debug_selector(move || format!("{name}-fade-bottom"))))
+        // Over the fades, so they never dim the thumb.
+        .child(
+            div()
+                .id(name)
+                .absolute()
+                .inset_0()
+                .child(crate::Scrollbar::vertical(scroll)),
+        )
         .child(check)
 }
 
