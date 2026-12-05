@@ -64,7 +64,7 @@ pub(super) fn headed(items: &super::thread_model::Items, done: usize) -> bool {
 /// The turn line's token and cost items' line height: the line's box is one line tall.
 const META_LINE: gpui::Pixels = gpui::px(18.);
 
-/// T3's turn row: "Worked for 4.2s ›", then the turn's tokens and cost in a fainter tone. With `fold` (open, key) it
+/// T3's turn row: "Worked for 3m 14s ›", then the turn's tokens and cost in a fainter tone. With `fold` (open, key) it
 /// opens or folds the turn's work; without it the turn had nothing to fold and the line has no chevron.
 fn header<V: ItemsView>(
     done: &Item,

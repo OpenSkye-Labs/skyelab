@@ -184,11 +184,11 @@ fn divider_limit_notice_question_and_plan_draw(cx: &mut TestAppContext) {
             }),
             0.1667
         ),
-        "Worked for 4.2s · 269.9k in · 175 out · $0.1667"
+        "Worked for 4s · 269.9k in · 175 out · $0.1667"
     );
     assert_eq!(
         divider_text("Worked for", 1.0, None, 0.0),
-        "Worked for 1.0s"
+        "Worked for 1s"
     );
 }
 

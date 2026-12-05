@@ -43,7 +43,7 @@ fn stored_agent_rows_render_as_text() {
         (
             "agent",
             r#"{"Result":{"is_error":false,"duration_ms":5,"total_cost_usd":0.0,"result":"All done"}}"#,
-            "Worked for 0.0s",
+            "Worked for 1s",
         ),
     ] {
         assert_eq!(event_text(kind, payload), want, "{payload}");

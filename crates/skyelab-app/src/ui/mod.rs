@@ -1,6 +1,8 @@
 //! The app's side of SkyeLab's UI kit (`crates/skyelab-ui`): the kit is re-exported here, so app code keeps its
 //! `crate::ui::` paths, plus the pieces that name app code (the UI Gallery, the terminal's theme colors) and their tests.
 
+/// Turn durations: the one format, shared with the turn line (#288).
+pub use skyelab_agent::timeline::cards::elapsed;
 pub use skyelab_ui::*;
 
 pub mod gallery;

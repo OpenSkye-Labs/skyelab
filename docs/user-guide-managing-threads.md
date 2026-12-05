@@ -35,7 +35,8 @@
   running right now. The account's files are only read, never changed; each
   session is read up to 32 MB, and lines that don't parse are skipped (the notice says how many).
 - **Unread.** When a turn finishes in a thread you aren't looking at, or a thread starts in the background
-  (delegated, or from another device), the thread's title turns bold and its row says **Done** until you open it. You
+  (delegated, or from another device), the thread's title turns bold and its row says **Done** until you open it (a click or key in the window
+  showing it counts). You
   also get a notice: a toast in the window if SkyeLab is in front, or a system notification if it
   is in the background (system notifications need the bundled app; macOS asks for permission the first time).
   Archived threads stay quiet.

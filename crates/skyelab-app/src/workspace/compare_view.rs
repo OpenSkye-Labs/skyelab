@@ -193,7 +193,7 @@ impl Render for CompareView {
                 1 => "1 file".to_owned(),
                 n => format!("{n} files"),
             };
-            let meta = format!("{cost} · {:.1}s · {files}", c.ms as f64 / 1000.);
+            let meta = format!("{cost} · {} · {files}", ui::elapsed(c.ms as i64));
             let key =
                 c.id.map_or_else(|| format!("draft-{ix}"), |id| id.to_string());
             v_flex()

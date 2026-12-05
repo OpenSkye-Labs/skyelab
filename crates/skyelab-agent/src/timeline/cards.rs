@@ -109,8 +109,8 @@ pub fn undelivered(items: &[super::Item], ix: usize) -> bool {
     false
 }
 
-/// The turn divider's text: "Worked for 4.2s · 12.3k in · 175 out · $0.0421".
-/// A turn that recorded nothing (an imported session's) reads "Worked", not "Worked for 0.0s".
+/// The turn divider's text: "Worked for 3m 14s · 12.3k in · 175 out · $0.0421".
+/// A turn that recorded nothing (an imported session's) reads "Worked", not "Worked for 0s".
 pub fn divider_text(verb: &str, secs: f64, usage: Option<Usage>, cost: f64) -> String {
     // Claude ends an interrupted turn with every count at 0, even after a long reply: that reports nothing.
     let usage = usage.filter(|u| u.input > 0 || u.output > 0);
@@ -128,7 +128,27 @@ pub fn divider_text(verb: &str, secs: f64, usage: Option<Usage>, cost: f64) -> S
     } else {
         String::new()
     };
-    format!("{verb} {secs:.1}s{tokens}{cost}")
+    // Whole seconds, and a turn that took any time reads at least "1s", never "0s".
+    let ms = if secs > 0.0 {
+        (secs.round() as i64).max(1) * 1000
+    } else {
+        0
+    };
+    format!("{verb} {}{tokens}{cost}", elapsed(ms))
+}
+
+/// How long a turn ran, as T3's working timer and the finished turn's "Worked for" both say it: `12s`, `1m 12s`,
+/// `1h 05m`. The one duration format for turns, so the live timer and the finished line agree (#288).
+pub fn elapsed(ms: i64) -> String {
+    let secs = ms.max(0) / 1000;
+    let (m, h) = (secs / 60, secs / 3600);
+    if m < 1 {
+        format!("{secs}s")
+    } else if h < 1 {
+        format!("{m}m {:02}s", secs % 60)
+    } else {
+        format!("{h}h {:02}m", m % 60)
+    }
 }
 
 /// A token count as T3 writes it: 175, 12.3k, 1.2M.

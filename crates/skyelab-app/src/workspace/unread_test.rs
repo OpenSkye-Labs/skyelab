@@ -110,3 +110,28 @@ fn every_thread_on_a_compare_page_is_seen(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!r.row(a).expect("row").unread, "seen once the window is back");
 }
+
+/// #288: the thread on screen kept its "Done" while the user clicked and typed in it. Whatever left the mark, any
+/// click or key in the window that shows the thread is a look at it.
+#[gpui::test]
+fn a_click_or_key_in_the_window_clears_the_shown_threads_mark(cx: &mut TestAppContext) {
+    let (r, cx) = rig(cx);
+    let a = r.thread("watched", cx);
+    let view = r.open(a, cx);
+    let mark = |cx: &mut gpui::VisualTestContext| {
+        r.ws.update(cx, |ws, cx| ws.mark_unread(&view, cx));
+        cx.run_until_parked();
+        assert_eq!(r.marks(a, cx), (false, true), "marked");
+    };
+
+    mark(cx);
+    cx.simulate_click(gpui::point(gpui::px(400.), gpui::px(300.)), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(r.marks(a, cx), (false, false), "a click looks at it");
+    assert!(!r.row(a).expect("row").unread, "stored as seen");
+
+    mark(cx);
+    cx.simulate_keystrokes("x");
+    cx.run_until_parked();
+    assert_eq!(r.marks(a, cx), (false, false), "a key looks at it");
+}

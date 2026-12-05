@@ -246,7 +246,10 @@ impl Workspace {
         let (ws, here) = (cx.weak_entity(), self.window_handle);
         let keys = cx.intercept_keystrokes(move |e, window, cx| {
             if window.window_handle() == here {
-                let _ = ws.update(cx, |ws, cx| ws.revive_keys(&e.keystroke, window, cx));
+                let _ = ws.update(cx, |ws, cx| {
+                    ws.mark_seen(window, cx); // typing here looks at the thread shown (#288)
+                    ws.revive_keys(&e.keystroke, window, cx)
+                });
             }
         });
         self._attention = vec![activation, search, lost, keys];
