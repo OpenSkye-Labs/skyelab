@@ -34,6 +34,8 @@ mod review_test;
 mod test_util;
 #[cfg(test)]
 mod windows_test;
+#[cfg(test)]
+mod empty_page_290_test;
 
 use super::thread::ThreadView;
 use super::{SharedStore, Workspace, lock, windows};

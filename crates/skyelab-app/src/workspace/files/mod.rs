@@ -61,6 +61,8 @@ mod tree_split_test;
 mod tree_view_test;
 #[cfg(all(test, unix))] // the workspace rig runs the fake agent, a shell script
 mod tree_ws_test;
+#[cfg(all(test, unix))] // uses tree_split_test's rig (the fake agent is a shell script)
+mod preview_back_test;
 
 pub(super) use links::{lexically_inside, link_line, linkify, plain_file};
 pub(super) use tree::DraggedFile;

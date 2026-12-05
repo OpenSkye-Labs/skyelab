@@ -17,7 +17,7 @@ pub(super) fn tree(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity
         .expect("the Files tab")
 }
 
-fn shown_file(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) -> Option<String> {
+pub(super) fn shown_file(t: &Entity<FileTreePanel>, cx: &mut VisualTestContext) -> Option<String> {
     t.read_with(cx, |t, cx| {
         t.preview
             .as_ref()
