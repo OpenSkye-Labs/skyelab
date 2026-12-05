@@ -400,6 +400,16 @@ pub fn can_install(cx: &App) -> bool {
         })
 }
 
+/// What the notice says about a failed update `e`: its outermost context in words. The tool output behind it goes
+/// to the debug log only, as `what`.
+fn plain(e: &anyhow::Error, what: &str) -> String {
+    skyelab_core::debug::record(|| {
+        skyelab_core::debug::Entry::new(skyelab_core::debug::Kind::Process, what)
+            .failed(&format!("{e:#}"))
+    });
+    e.to_string()
+}
+
 fn set_step(tag: &str, step: Step, cx: &mut App) {
     if let Some((shown, url)) = shown(cx).filter(|(t, _)| t == tag) {
         set_status(
@@ -468,17 +478,7 @@ pub fn install(cx: &mut App) {
                 cx.global_mut::<Updates>().staged = Some(staged);
                 set_step(&tag, Step::Ready, cx);
             }
-            Err(e) => {
-                // The notice says what failed in words; the tool output behind it goes to the debug log only.
-                skyelab_core::debug::record(|| {
-                    skyelab_core::debug::Entry::new(
-                        skyelab_core::debug::Kind::Process,
-                        "update install",
-                    )
-                    .failed(&format!("{e:#}"))
-                });
-                set_step(&tag, Step::Failed(e.to_string()), cx)
-            }
+            Err(e) => set_step(&tag, Step::Failed(plain(&e, "update install")), cx),
         });
     });
     cx.global_mut::<Updates>()._install = Some(task);
