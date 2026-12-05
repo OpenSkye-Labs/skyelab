@@ -158,10 +158,17 @@ impl ThreadView {
             .branch
             .as_ref()
             .map_or(BRANCH_FLOOR, |b| {
-                let floor = h_flex()
-                    .gap_1p5()
-                    .child(Icon::new(SkyeIcon::GitBranch).size_3())
-                    .child(ui::shown_text::readable_suffix(b));
+                let suffix = ui::shown_text::readable_suffix(b);
+                // The chip as drawn: a button with its caret where it opens the picker (#287), else the plain name.
+                let floor = match self.footer_branch_switches(cx) {
+                    true => Self::branch_button(div().child(suffix).into_any_element())
+                        .into_any_element(),
+                    false => h_flex()
+                        .gap_1p5()
+                        .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                        .child(suffix)
+                        .into_any_element(),
+                };
                 (measure(floor, whole, &family, window, cx) + px(1.)).max(BRANCH_FLOOR)
             });
         let end = self.render_footer_end(true, true, true, branch_floor, cx);
@@ -265,6 +272,13 @@ impl ThreadView {
             // Room goes out in order (#178): each slot starts at its floor and grows to its measured width, the
             // account first (see the `*_GROW` weights). None shrinks by weight: shrink weights cut the protected item
             // a fraction of a pixel too (docs/gpui/fitting.md).
+            // The "…" at the row's start, where the machine it holds was, never between two chips (#287).
+            .children(more.map(|m| {
+                let m = div()
+                    .debug_selector(move || format!("footer-more-{view}"))
+                    .child(m);
+                tag(4, m.into_any_element()).flex_shrink_0()
+            }))
             .children(
                 machine
                     .zip(machine_w)
@@ -334,12 +348,6 @@ impl ThreadView {
                     .flex_grow(1.)
                     // Whole, never cut: the fit moves a draft's menu into the "…" before it would be.
                     .min_w(w)
-            }))
-            .children(more.map(|m| {
-                let m = div()
-                    .debug_selector(move || format!("footer-more-{view}"))
-                    .child(m);
-                tag(4, m.into_any_element()).flex_shrink_0()
             }))
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
