@@ -254,14 +254,6 @@ pub(super) fn render_approval<V: ItemsView>(
                     .ghost()
                     .when_some(this.ask_focus().filter(|_| docked), |b, h| b.track_focus(&h)),
             )
-            .child(
-                Button::new(SharedString::from(format!("interrupt-{}", a.id)))
-                    .xsmall()
-                    .ghost()
-                    .label("Interrupt")
-                    .tooltip(format!("Stop this turn instead ({})", crate::ui::keys("⌘.")))
-                    .on_click(cx.listener(|this, _, window, cx| this.interrupt_turn(window, cx))),
-            )
             .into_any_element()
     } else {
         div()

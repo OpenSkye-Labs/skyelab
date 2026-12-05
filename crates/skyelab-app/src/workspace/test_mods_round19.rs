@@ -38,3 +38,6 @@ mod tab_close_locked_test;
 mod nav_round19_test;
 #[cfg(all(test, unix))] // the rig's fake agent is a shell script
 mod nav_round19_review_test;
+// #289.2: a waiting ask's card draws no Interrupt beside the composer's.
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod approval_one_interrupt_test;

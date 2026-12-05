@@ -343,9 +343,6 @@ impl ItemsView for ThreadView {
             lock(&session)?.allow_thread_prefix(&id, &prefix)
         });
     }
-    fn interrupt_turn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.interrupt(&super::Interrupt, window, cx)
-    }
     fn open_path(&mut self, path: &str, cx: &mut Context<Self>) {
         ThreadView::open_path(self, path, cx)
     }
