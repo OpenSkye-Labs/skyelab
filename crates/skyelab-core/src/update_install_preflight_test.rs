@@ -9,7 +9,7 @@ fn a_translocated_bundle_is_recognised_by_its_path() {
     assert!(!translocated(Path::new("/Applications/SkyeLab.app")));
     // Only a whole component counts.
     assert!(!translocated(Path::new(
-        "/Users/me/AppTranslocationNotes/SkyeLab.app"
+        "/opt/AppTranslocationNotes/SkyeLab.app"
     )));
 }
 
