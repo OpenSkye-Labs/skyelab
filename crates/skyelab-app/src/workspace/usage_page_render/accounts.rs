@@ -1,6 +1,6 @@
 use super::{Metric, UsagePage, count, ui, usd, value};
 use crate::ui::{ActiveTheme as _, Button, Theme, h_flex, v_flex};
-use crate::workspace::details_panel::{UsageWindow, limit_text, usage_color};
+use crate::workspace::details_panel::{AccountUsage, UsageWindow, limit_text, usage_color};
 use crate::workspace::login_status::{LoginStatus, Status};
 use crate::workspace::usage_page::AccountLine;
 use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*, px};
@@ -65,6 +65,18 @@ pub(super) fn limit(w: &UsageWindow, now: i64, compact: bool, theme: &Theme) -> 
         .into_any_element()
 }
 
+/// Whether a card says "No limit reading yet": not when its "Not signed in" line already says why, and (full cards)
+/// not when a Limited or a failed poll fills the place.
+pub(in crate::workspace) fn shows_no_reading(
+    a: &AccountUsage,
+    signed_out: bool,
+    compact: bool,
+) -> bool {
+    a.windows.is_empty()
+        && !signed_out
+        && (compact || (a.limited.is_none() && a.refresh_error.is_none()))
+}
+
 impl UsagePage {
     fn account_card(
         &self,
@@ -122,7 +134,7 @@ impl UsagePage {
                         .gap_3()
                         .flex_wrap()
                         .children(limits)
-                        .children(a.windows.is_empty().then(|| {
+                        .children(shows_no_reading(a, signed_out, true).then(|| {
                             div()
                                 .text_color(theme.muted_foreground)
                                 .child("No limit reading yet")
@@ -202,17 +214,12 @@ impl UsagePage {
                                 .text_color(ui::ink(theme, theme.warning))
                                 .child(e)
                         }))
-                        .children(
-                            (a.windows.is_empty()
-                                && a.limited.is_none()
-                                && a.refresh_error.is_none())
-                            .then(|| {
-                                div()
-                                    .text_size(ui::META)
-                                    .text_color(theme.muted_foreground)
-                                    .child("No limit reading yet")
-                            }),
-                        ),
+                        .children(shows_no_reading(a, signed_out, false).then(|| {
+                            div()
+                                .text_size(ui::META)
+                                .text_color(theme.muted_foreground)
+                                .child("No limit reading yet")
+                        })),
                 )
                 .into_any_element()
         };

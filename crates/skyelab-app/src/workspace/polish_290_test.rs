@@ -45,6 +45,7 @@ fn a_signed_out_account_has_no_second_empty_note() {
 fn a_new_thread_draft_says_how_to_get_a_side_chat(cx: &mut TestAppContext) {
     let (r, cx) = rig_with_threads(1, cx);
     cx.simulate_resize(size(px(1940.), px(1290.)));
+    cx.dispatch_action(super::NewThread);
     cx.run_until_parked();
     shown_text::clear();
     if !r.ws.read_with(cx, |ws, cx| ws.dock.read(cx).is_dock_open(DockPlacement::Right)) {
@@ -68,9 +69,9 @@ fn commit_waits_for_a_message(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(node_id(cx, "commit").disabled(), Some(true), "COMMIT_ON_EMPTY_MESSAGE");
-    changes.update_in(cx, |c, window, cx| {
-        c.commit_message.update(cx, |m, cx| m.set_value("Add new.txt", window, cx))
-    });
+    let field = super::git_menu_signin_test::node(cx, "Commit message").bounds().center();
+    cx.simulate_click(field, gpui::Modifiers::none());
+    cx.simulate_input("Add new.txt");
     cx.run_until_parked();
     assert_eq!(node_id(cx, "commit").disabled(), None, "a message turns Commit on");
     assert!(drawn_id(cx, "commit").is_some());

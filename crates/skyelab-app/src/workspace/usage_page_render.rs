@@ -1,6 +1,8 @@
 //! Usage dialog and account summary cards.
 
 mod accounts;
+#[cfg(all(test, unix))] // polish_290_test is unix-only
+pub(super) use accounts::shows_no_reading;
 mod chart;
 mod machines;
 pub(crate) use machines::{provider, short_host};
