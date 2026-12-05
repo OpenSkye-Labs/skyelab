@@ -382,15 +382,22 @@ pub fn download(cx: &mut App) {
     }
 }
 
+/// Why this copy can't update itself though it has an installer (macOS runs it translocated), shown in place of
+/// Download and install.
+pub fn blocked(cx: &App) -> Option<&'static str> {
+    install::blocked(&cx.try_global::<Updates>()?.installer.as_ref()?.install)
+}
+
 /// Whether Download and install is offered: this copy can update itself and the release has its asset.
 pub fn can_install(cx: &App) -> bool {
-    cx.try_global::<Updates>().is_some_and(|u| {
-        let (Some(i), Some(r)) = (&u.installer, &u.release) else {
-            return false;
-        };
-        install::pick(&r.assets, &r.tag, &i.install, std::env::consts::ARCH).is_some()
-            && r.assets.iter().any(|a| a.name == update::CHECKSUMS)
-    })
+    blocked(cx).is_none()
+        && cx.try_global::<Updates>().is_some_and(|u| {
+            let (Some(i), Some(r)) = (&u.installer, &u.release) else {
+                return false;
+            };
+            install::pick(&r.assets, &r.tag, &i.install, std::env::consts::ARCH).is_some()
+                && r.assets.iter().any(|a| a.name == update::CHECKSUMS)
+        })
 }
 
 fn set_step(tag: &str, step: Step, cx: &mut App) {
@@ -417,6 +424,9 @@ pub fn install(cx: &mut App) {
     let (Some(i), Some(release)) = (&u.installer, u.release.clone()) else {
         return;
     };
+    if install::blocked(&i.install).is_some() {
+        return;
+    }
     let (inst, get, dir) = (i.install.clone(), i.download.clone(), i.dir.clone());
     set_step(
         &tag,
@@ -458,7 +468,17 @@ pub fn install(cx: &mut App) {
                 cx.global_mut::<Updates>().staged = Some(staged);
                 set_step(&tag, Step::Ready, cx);
             }
-            Err(e) => set_step(&tag, Step::Failed(format!("{e:#}")), cx),
+            Err(e) => {
+                // The notice says what failed in words; the tool output behind it goes to the debug log only.
+                skyelab_core::debug::record(|| {
+                    skyelab_core::debug::Entry::new(
+                        skyelab_core::debug::Kind::Process,
+                        "update install",
+                    )
+                    .failed(&format!("{e:#}"))
+                });
+                set_step(&tag, Step::Failed(e.to_string()), cx)
+            }
         });
     });
     cx.global_mut::<Updates>()._install = Some(task);
