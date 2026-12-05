@@ -1,5 +1,5 @@
-//! The edit card's diff draws only the rows in view: a 2,000-line Write builds a card's worth per frame, Show all
-//! lifts the height, and a folded unchanged run opens on click.
+//! The edit card's diff builds only the rows it shows: a 2,000-line Write builds a card's worth per frame until Show
+//! all, and a folded unchanged run opens on click.
 
 use super::claude_folded_turns_test::one_view;
 use super::diff_view::{MAX_ROWS, rows_built};
@@ -44,7 +44,7 @@ fn a_long_write_builds_only_the_rows_in_view_and_runs_fold(cx: &mut TestAppConte
     cx.run_until_parked();
     assert!(rows_built() > before && cx.debug_bounds("edit-card").is_some());
     // One more frame: two cards of at most MAX_ROWS each (a list may lay a row out twice), never the 400 a Write
-    // card holds.
+    // card holds before Show all.
     let before = rows_built();
     one.view.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();

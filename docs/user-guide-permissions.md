@@ -47,7 +47,7 @@ suggested rule, or the tool when it has none); while this agent runs, and after 
 **Allow "cargo test …" for this thread** (any one plain command starting with those words, the first two to start, by
 the same rules as a project prefix below: never one that chains, pipes, substitutes or redirects, never a shell or
 interpreter; while this agent runs, and not in Plan mode; its row then says **Allowed for this thread** and the rule),
-**Allow for this project** (below) or **Deny**, or **Interrupt** to stop the turn instead. Afterwards the call's row
+**Allow for this project** (below) or **Deny** (to stop the whole turn instead, use the composer's **Interrupt**). Afterwards the call's row
 says what was decided.
 When the input holds hidden characters (below), the card says so in a warning line, shows them as tokens such as
 `⟪RLO⟫`, and offers only **Allow once** and **Deny**: no thread or project allow.

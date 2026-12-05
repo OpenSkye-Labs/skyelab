@@ -95,12 +95,7 @@ pub(super) fn render_thinking<V: ItemsView>(
     } else {
         theme.muted_foreground
     };
-    let first = text
-        .lines()
-        .find(|l| !l.trim().is_empty())
-        .unwrap_or_default()
-        .trim_matches('*')
-        .to_owned();
+    let first = thought_preview(text);
     let label = if live { "Thinking…" } else { "Thought" };
     let body = (open && !text.is_empty()).then(|| {
         let theme = cx.theme();
@@ -124,6 +119,24 @@ pub(super) fn render_thinking<V: ItemsView>(
         )
         .children(body)
         .into_any_element()
+}
+
+/// A thought's collapsed preview: its first line with words, as plain text.
+fn thought_preview(text: &str) -> String {
+    text.lines()
+        .map(skyelab_core::markdown::plain_line)
+        .find(|l| !l.is_empty())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+#[test]
+fn a_thought_preview_drops_markdown_marks() {
+    assert_eq!(
+        thought_preview("\n**Checking** the `value` field\nmore"),
+        "Checking the value field"
+    );
+    assert_eq!(thought_preview("---\nNext the parser"), "Next the parser");
 }
 
 /// The turn's todo list, T3's plan card: done / total, then each step with its state.
@@ -284,6 +297,8 @@ pub(super) fn render_edit<V: ItemsView + 'static>(
     let (body, rows) = diff_view::body(this, &tool.id, p, cx);
     let theme = cx.theme();
     let all = this.is_expanded(&diff_view::all_key(&tool.id));
+    // Show all draws up to DIFF_LINES rows of a long Edit too.
+    let cut = cut || (all && rows > DIFF_LINES);
     let key = diff_view::all_key(&tool.id);
     let foot = (rows > diff_view::MAX_ROWS || cut).then(|| {
         h_flex()

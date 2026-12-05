@@ -339,7 +339,6 @@ pub(super) fn render_questions<V: ItemsView>(
                             this.answer(&skip, Decision::Deny, window, cx)
                         })),
                 )
-                .child(interrupt(&a.id, cx))
                 .into_any_element(),
         )
     } else if this.agent_alive() {
@@ -418,8 +417,6 @@ pub(super) fn render_plan<V: ItemsView>(
                         this.answer_plan(&no, false, window, cx)
                     })),
             )
-            // Bordered like its neighbours, so it reads as a button and not a label.
-            .child(interrupt(&a.id, cx).outline())
     });
     let theme = cx.theme();
     card(theme)
@@ -514,17 +511,4 @@ fn plan_body<V: ItemsView>(
         .child(body)
         .children(toggle)
         .into_any_element()
-}
-
-/// The approval card's Interrupt: stop the turn instead of answering.
-fn interrupt<V: ItemsView>(id: &str, cx: &mut Context<V>) -> Button {
-    Button::new(SharedString::from(format!("interrupt-{id}")))
-        .xsmall()
-        .ghost()
-        .label("Interrupt")
-        .tooltip(format!(
-            "Stop this turn instead ({})",
-            crate::ui::keys("⌘.")
-        ))
-        .on_click(cx.listener(|this, _, window, cx| this.interrupt_turn(window, cx)))
 }

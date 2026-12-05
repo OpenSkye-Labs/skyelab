@@ -4,7 +4,6 @@
 //! and the wait doesn't count once it is answered. A long plan collapses with Expand plan, as T3's card does.
 
 use super::claude_folded_turns_test::{One, one_view, wait_until};
-use super::thread_items::ItemsView as _;
 use super::thread_model::Item;
 use crate::ui::test_support::snapshots;
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
@@ -102,7 +101,7 @@ fn the_wait_does_not_count_toward_working_for(cx: &mut TestAppContext) {
 #[gpui::test]
 fn stopping_a_waiting_plan_reads_no_error(cx: &mut TestAppContext) {
     let (one, cx) = waiting_plan(cx);
-    one.view.update_in(cx, |v, window, cx| v.interrupt_turn(window, cx));
+    one.view.update_in(cx, |v, window, cx| v.interrupt(&super::thread::Interrupt, window, cx));
     // Interrupt marks the turn ended at once; the agent's own end (the call's error result) comes after.
     wait_until(cx, "the agent ends the call as Claude does on a stop", |cx| {
         one.view.read_with(cx, |v, _| {

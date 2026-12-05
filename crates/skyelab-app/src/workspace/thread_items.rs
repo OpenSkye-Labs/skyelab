@@ -71,8 +71,6 @@ pub(super) trait ItemsView: Sized + 'static {
     }
     /// Opens the dialog that shows the project rule for ask `id` before saving it.
     fn allow_for_project(&mut self, _id: &str, _window: &mut Window, _cx: &mut Context<Self>) {}
-    /// Stops the running turn instead of answering (T3 keeps Interrupt beside a pending ask).
-    fn interrupt_turn(&mut self, window: &mut Window, cx: &mut Context<Self>);
     /// Shows `path` (a tool card's file) in the Changes tab. Remote tabs have no local files.
     fn open_path(&mut self, _path: &str, _cx: &mut Context<Self>) {}
     /// The local folder reply links resolve in; `None` (remote) links no paths and opens no file links.

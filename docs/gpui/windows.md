@@ -88,3 +88,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply.
 A standalone modal drawn in the workspace uses its own key context for Escape and registers a modal trap on the element that holds its focus handle. The workspace's Escape binding can otherwise take the focus back to the composer before a raw key handler sees it.
 
 For a custom hover treatment on a kit Button, put the group on its wrapper and use `group_hover` on the button. GPUI allows one direct hover refinement and the Button already supplies it.
+
+- A window that is fully covered, minimized, on another Space or on a sleeping display draws no frames: gpui-pre's
+  macOS window stops its display link on `occlusionState` (`window_did_change_occlusion_state`). A window-only
+  capture (`screencapture -l`) of it keeps the last frame shown, so a reply that streamed meanwhile looks like it
+  popped in as one block when the window shows again (#289: frozen at "Working for 0s", then the whole reply at
+  "Working for 10s" after a restore). Judge motion only on a window that stays visible: `SKYELAB_VERIFY_TOPMOST=1`.

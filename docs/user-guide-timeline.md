@@ -16,14 +16,16 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   the same way. Clicking anywhere around the prompt in the message box puts the cursor in it.
 - Text and thinking stream in as the agent writes. Each new paragraph, list item or code block fades in once (600 ms,
   as in T3 Code), and words added to a paragraph already shown appear at once. A reply that arrives all at once fades
-  in the same way. Thinking is a **Thought** row; click it to read it.
+  in the same way. Thinking is a **Thought** row, its first line as plain text; click it to read it. Thinking the
+  agent didn't show (an empty block) leaves no row.
   Complete blocks are saved. Text a turn cut off (Stop, Interrupt, a crash) is saved as far as it got and marked
   **(interrupted)**, also when the agent sent the cut-off text as a complete message, so a reopened thread still
   shows it.
 - The agent's todo list (Claude's `TodoWrite`, Codex's plan) is one checklist per turn that updates in place.
 - Edits (`Edit`, `Write`, `MultiEdit`) show their diff inline, colored by the file's language: added and removed
   lines are tinted, and unchanged lines away from a change fold into **N unchanged lines** (click to show them). A long
-  diff scrolls inside its card; **Show all** lets it grow. A line too long for the card fades out at its edge. Click the file name to open it in the Changes tab. A
+  diff shows its first 16 rows; **Show all** shows up to 400 (the rest is in the Changes tab). A line too long for the card wraps onto the next line,
+  as in T3 Code, so none of it is hidden. Click the file name to open it in the Changes tab. A
   finished Claude edit numbers its lines where they sit in the file, from the result Claude sends back; when that
   place isn't certain (a replace-all, a MultiEdit, another agent's edit, an edit saved by an older SkyeLab) it shows no
   numbers rather than wrong ones. A Write counts from 1, as the new file does. While an edit waits for your approval,

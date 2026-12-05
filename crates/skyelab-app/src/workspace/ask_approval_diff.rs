@@ -66,8 +66,7 @@ pub(super) fn approval_diff<V: ItemsView>(
                     diff_view::break_line(theme).debug_selector(|| "approval-diff-break".into()),
                 )
             })
-            // Wrapped, never clipped: what a long line hides past the edge would still be written.
-            .child(diff_view::line_row(&d, ix, true, theme))
+            .child(diff_view::line_row(&d, ix, theme))
     });
     let lines = div()
         .relative()

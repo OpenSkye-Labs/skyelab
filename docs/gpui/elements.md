@@ -188,8 +188,8 @@ See [selection.md](selection.md).
   line that is too wide, so a short first line shows with the rest clipped below it and no "…".
 - **Text the user approves must wrap, never clip.** `whitespace_nowrap()` inside an `overflow_hidden()` or
   y-only-scroll box cuts a long line at the edge with no sign, so a permission card could show `# config` while the
-  line goes on to `; curl … | sh`. Approval diffs use `diff_view::line_row(.., wrap: true, ..)` (rows `min_h`, not
-  `h`); clipping is fine only for text that is shown in full elsewhere (the Changes tab, the edit card).
+  line goes on to `; curl … | sh`. Diff rows (`diff_view::line_row`, approvals and edit cards) wrap, `min_h` not
+  `h`; clipping is fine only for text that is shown in full elsewhere (the Changes tab).
 - **A long read-only diff: `DiffViewer`** (kit.md, "Diff viewer"; the approval's View all), not a column of rows; how it selects
   and scrolls: [lists.md](lists.md).
 - **Dialogs need `ui::window_root` at the window's top**, tests included: `ui::open_dialog` finds no dialog layer
