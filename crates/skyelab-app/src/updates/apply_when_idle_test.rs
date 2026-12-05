@@ -239,7 +239,10 @@ fn failed_swap_surfaces_error_without_quitting(cx: &mut TestAppContext) {
     let (target, _) = stage_appimage(vcx, dir.path());
     TestAppContext::update(vcx, |cx| {
         updates::defer::set_applier(
-            Some(Arc::new(|_| anyhow::bail!("permission denied on swap"))),
+            // The words, not the tool output behind them (#284).
+            Some(Arc::new(|_| {
+                Err(anyhow::anyhow!("codesign: raw stderr").context("permission denied on swap"))
+            })),
             cx,
         );
     });
@@ -248,7 +251,7 @@ fn failed_swap_surfaces_error_without_quitting(cx: &mut TestAppContext) {
         matches!(step(cx), Some(Step::Failed(_)))
     });
     match step(vcx) {
-        Some(Step::Failed(msg)) => assert!(msg.contains("permission denied on swap"), "{msg}"),
+        Some(Step::Failed(msg)) => assert_eq!(msg, "permission denied on swap"),
         other => panic!("expected Failed, got {other:?}"),
     }
     assert_eq!(quits(vcx), 0, "failed swap does not quit");

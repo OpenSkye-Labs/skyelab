@@ -3,9 +3,11 @@
 Once a day at most, when SkyeLab starts (and every hour after that it checks whether a day has passed), it asks
 GitHub for the latest release of SkyeLab. When that release is newer than yours, a small pill appears in the
 sidebar's bottom row, beside Refresh: **Update available**, then **Downloading… 42%**, **Ready to
-restart** or **Update failed** (with **Retry**). A narrow sidebar shortens the label, and a very narrow one shows only
-its icon (hover it for the label). Click the pill for the details and the actions: **Download and install** and
-**Skip this version**, which hides it until a newer one comes out.
+restart** or **Update failed**. A narrow sidebar shortens the label, and a very narrow one shows only
+its icon (hover it for the label). Click the pill (or reach it with Tab, VoiceOver or Accessibility tools: it is a
+button named by its label) for the details and the actions: **Download and install** and **Skip this version**,
+which hides it until a newer one comes out. **Settings → About** shows the same status and the same actions beside
+**Check now**.
 **Check for Updates** (the palette, or the SkyeLab menu on macOS) and **Check now** in **Settings → About** check
 right away, skipped version included. Before the first release is published, they say **No release published
 yet**. The requests carry nothing about you. **Settings → General → Check for
@@ -23,7 +25,8 @@ Both channels download and verify the same way.
 it against the `SHA256SUMS` list published with the release. On macOS it also opens the disk image, copies the new
 app next to yours; it must be SkyeLab (the same bundle identifier) and, when your SkyeLab is signed with a Developer ID, signed by the
 same developer and accepted by Gatekeeper. On Windows a signed SkyeLab runs only an installer validly signed by the
-same publisher. Nothing you run changes yet. When it says **SkyeLab x.y.z is ready**, click **Restart to
+same publisher. While it checks and copies, the pill and the popover show a turning spinner rather than a bar
+stuck at 100%. Nothing you run changes yet. When it says **SkyeLab x.y.z is ready**, click **Restart to
 update**: SkyeLab replaces itself and opens again.
 
 If a thread is working or waiting on you (or a scheduled task is due shortly), **Restart to update** asks first
@@ -39,5 +42,12 @@ you **Restart now** or **Cancel**.
   and **Show in folder** opens it there; install it with your package manager. A nightly package's version reads
   `0.1.8~nightly.20261128`, so apt sorts it below `0.1.8` and treats the stable release as an upgrade.
 
-If anything fails, the pill says so, and its details say why and offer **Try again** and **Release page**; your installed SkyeLab is left
-as it was. A copy that can't update itself (built from source) shows **Download**, which opens the release page.
+If anything fails, the pill says so, and its details say why in plain words (the tools' own output goes only to the
+debug log) and offer **Try again** and **Release page**; your installed SkyeLab is left as it was.
+
+**macOS, "running from a temporary read-only copy":** when the app still carries the quarantine mark from its
+download and was never moved in Finder, macOS runs it from a hidden read-only copy (App Translocation), where nothing
+can be replaced. SkyeLab notices this before downloading anything and offers **Download** (the release page)
+instead. In Finder, move SkyeLab into Applications (if it's already there, drag it out and back in), then reopen
+it. SkyeLab never removes the quarantine mark itself. Likewise, a SkyeLab in a folder you can't write to (or run from
+the disk image) says so before downloading. A copy that can't update itself (built from source) shows **Download**, which opens the release page.

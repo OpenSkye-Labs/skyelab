@@ -1,8 +1,8 @@
 //! The sidebar's update pill (T3's `SidebarUpdateCapsule`): a 32 px rounded pill in the footer's control row with a
-//! muted label ("Update available", "Downloading… 42%", "Ready to restart", "Update failed") and, after a failure, an
-//! underlined Retry. Under [`COLLAPSE_BELOW`] of room it is an icon-only circle. A click opens a popover above it
-//! with the details and every action (Download and install, Skip this version, Restart to update, Show in folder,
-//! Try again, Release page). Shown only while `updates` has one.
+//! muted label ("Update available", "Downloading… 42%", "Ready to restart", "Update failed"). Under [`COLLAPSE_BELOW`]
+//! of room it is an icon-only circle. A click (or the a11y Click, Enter or Space) opens a popover above it with the
+//! details and every action (Download and install, Skip this version, Restart to update, Show in folder, Try again,
+//! Release page); Settings → About shows the same actions. Shown only while `updates` has one.
 
 use crate::ui;
 use crate::ui::ActiveTheme as _;
@@ -27,12 +27,6 @@ pub(super) const COLLAPSE_BELOW: Pixels = px(80.);
 /// The popover's width: fits Download and install beside Skip this version.
 const POPOVER_W: Pixels = px(280.);
 
-/// The pill's inline action.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Inline {
-    Retry,
-}
-
 /// What the pill says for an update `status`; `None` when there's nothing to show. `folder`: the staged file is a
 /// package the user installs (Show in folder, not Restart).
 #[derive(Debug, PartialEq)]
@@ -42,7 +36,6 @@ pub(super) struct Look {
     pub short: String,
     pub icon: SkyeIcon,
     pub failed: bool,
-    pub inline: Option<Inline>,
     /// The pill's tooltip: the popover's headline, with the version.
     pub tip: String,
 }
@@ -59,7 +52,6 @@ pub(super) fn look(status: &UpdateStatus, folder: bool) -> Option<Look> {
         short,
         icon,
         failed: false,
-        inline: None,
         tip: tip.clone(),
     };
     Some(match step {
@@ -74,9 +66,7 @@ pub(super) fn look(status: &UpdateStatus, folder: bool) -> Option<Look> {
             SkyeIcon::ArrowDown,
         ),
         Some(Step::Downloading { done, total }) => match total {
-            Some(t) if done >= t => {
-                plain("Checking…".into(), "Checking".into(), SkyeIcon::ArrowDown)
-            }
+            Some(t) if done >= t => plain("Checking…".into(), "Checking".into(), SkyeIcon::Loader),
             Some(t) => {
                 let p = percent(*done, *t);
                 plain(
@@ -107,7 +97,6 @@ pub(super) fn look(status: &UpdateStatus, folder: bool) -> Option<Look> {
             short: "Failed".into(),
             icon: SkyeIcon::CircleAlert,
             failed: true,
-            inline: Some(Inline::Retry),
             tip,
         },
     })
@@ -122,71 +111,50 @@ pub(super) fn expanded(room: Pixels) -> bool {
     room >= COLLAPSE_BELOW
 }
 
-/// What the open pill shows in `room`, given the widths of its full and short labels and of its inline action.
+/// What the open pill shows in `room`, given the widths of its full and short labels.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Fit {
     pub full: bool,
-    pub inline: bool,
     pub icon: bool,
 }
 
-/// Gives up the trailing icon first, then the full label, then the inline action (the popover has every action).
-pub(super) fn fit(full: Pixels, short: Pixels, action: Option<Pixels>, room: Pixels) -> Fit {
-    // pl_3 and pr_3; the icon's 32 px column replaces the pr_3, the action adds its pl_1p5.
+/// Gives up the trailing icon first, then the full label.
+pub(super) fn fit(full: Pixels, short: Pixels, room: Pixels) -> Fit {
+    // pl_3 and pr_3; the icon's 32 px column replaces the pr_3.
     let pad = px(24.);
     let icon = SIZE - px(12.);
-    let tries = |w: Pixels, full: bool| {
-        let mut t = vec![];
-        match action {
-            Some(a) => t.push((
-                w + a + px(6.),
-                Fit {
-                    full,
-                    inline: true,
-                    icon: false,
-                },
-            )),
-            None => {
-                t.push((
-                    w + icon,
-                    Fit {
-                        full,
-                        inline: false,
-                        icon: true,
-                    },
-                ));
-                t.push((
-                    w,
-                    Fit {
-                        full,
-                        inline: false,
-                        icon: false,
-                    },
-                ));
-            }
-        }
-        t
-    };
-    tries(full, true)
-        .into_iter()
-        .chain(tries(short, false))
-        .chain([(
-            short,
+    [
+        (
+            full + icon,
             Fit {
-                full: false,
-                inline: false,
+                full: true,
+                icon: true,
+            },
+        ),
+        (
+            full,
+            Fit {
+                full: true,
                 icon: false,
             },
-        )])
-        .find(|(w, _)| *w + pad <= room)
-        .map_or(
+        ),
+        (
+            short + icon,
             Fit {
                 full: false,
-                inline: false,
-                icon: false,
+                icon: true,
             },
-            |(_, f)| f,
-        )
+        ),
+    ]
+    .into_iter()
+    .find(|(w, _)| *w + pad <= room)
+    .map_or(
+        Fit {
+            full: false,
+            icon: false,
+        },
+        |(_, f)| f,
+    )
 }
 
 /// The pill's slot in the footer row (it takes the row's free space), or `None` without an update. `view` is the
@@ -273,7 +241,6 @@ impl RenderOnce for PillTrigger {
             short,
             icon,
             failed,
-            inline,
             tip,
         } = self.look;
         let size = ui::META.to_pixels(window.rem_size());
@@ -292,25 +259,33 @@ impl RenderOnce for PillTrigger {
                 + px(1.)
         };
         let fit = match self.open {
-            true => fit(
-                measure(&label),
-                measure(&short),
-                inline.map(|_| measure("Retry")),
-                self.room,
-            ),
+            true => fit(measure(&label), measure(&short), self.room),
             false => Fit {
                 full: false,
-                inline: false,
                 icon: true,
             },
         };
         let text = if fit.full { label.clone() } else { short };
-        let show_inline = fit.inline;
+        // The popover's Toggle goes to this handle, inside the popover's own key context (as `ui::Button`'s dropdown).
+        let focus = window
+            .use_keyed_state("update-pill-focus", cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
         let theme = cx.theme();
-        div()
-            .id("update-pill")
-            .flex()
-            .items_center()
+        let ink = ui::ink(theme, if failed { theme.danger } else { theme.primary });
+        let ring = theme.ring;
+        ui::Pressable::new("update-pill")
+            .track_focus(&focus)
+            .accessibility_label(label)
+            .aria_description(tip.clone())
+            .aria_expanded(self.menu_open)
+            // The pointer opens it through the popover's own press; this is the a11y Click (Enter and Space are bound).
+            .on_a11y_action(gpui::accesskit::Action::Click, {
+                let focus = focus.clone();
+                move |_, window, cx| focus.dispatch_action(&ui::TogglePopover, window, cx)
+            })
+            .keyboard_ring(move |s| s.border_2().border_color(ring))
+            .justify_start()
             .h(SIZE)
             .w(self.width)
             .flex_shrink_0()
@@ -330,37 +305,19 @@ impl RenderOnce for PillTrigger {
             .when(failed, |d| {
                 d.border_1().border_color(theme.danger.opacity(0.4))
             })
-            .tooltip(ui::Tooltip::text(tip))
+            // Not over the open popover: it says the same.
+            .when(!self.menu_open, |d| d.tooltip(ui::Tooltip::text(tip)))
             .when(self.open, |d| {
                 d.child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .pl_3()
-                        .when(!show_inline && !fit.icon, |d| d.pr_3())
+                        .when(!fit.icon, |d| d.pr_3())
                         .truncate()
                         .opacity(self.t)
                         .when(failed, |d| d.text_color(ui::ink(theme, theme.danger)))
                         .child(text),
-                )
-            })
-            .when_some(inline.filter(|_| show_inline), |d, inline| {
-                d.child(
-                    div()
-                        .id("update-pill-action")
-                        .role(gpui::accesskit::Role::Button)
-                        .aria_label("Retry update")
-                        .flex_shrink_0()
-                        .pl_1p5()
-                        .pr_3()
-                        .opacity(self.t)
-                        .underline()
-                        .child(match inline {
-                            Inline::Retry => "Retry",
-                        })
-                        // Its own click: the pill's opens the popover.
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(|_, _, cx| crate::updates::install(cx)),
                 )
             })
             .when(fit.icon, |d| {
@@ -371,41 +328,64 @@ impl RenderOnce for PillTrigger {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(Icon::new(icon).size_3p5().text_color(if failed {
-                            ui::ink(theme, theme.danger)
+                        .child(if icon == SkyeIcon::Loader {
+                            // Checking: it turns, so the long verify and copy never looks stuck.
+                            ui::Spinner::new()
+                                .size(px(14.))
+                                .color(ink)
+                                .into_any_element()
                         } else {
-                            ui::ink(theme, theme.primary)
-                        })),
+                            Icon::new(icon)
+                                .size_3p5()
+                                .text_color(ink)
+                                .into_any_element()
+                        }),
                 )
             })
     }
 }
 
-/// The popover: what's happening and every action that applies.
-fn details(cx: &App) -> AnyElement {
-    let Some(updates) = cx.try_global::<Updates>() else {
-        return div().into_any_element();
-    };
-    let (tag, step) = match &updates.status {
-        UpdateStatus::Available { tag, .. } => (tag, None),
-        UpdateStatus::Updating { tag, step, .. } => (tag, Some(step)),
-        // The update went away while open (skipped, installed): nothing to say.
-        _ => return div().into_any_element(),
-    };
-    let theme = cx.theme();
-    let title = headline(tag, step);
-    let progress = match step {
-        Some(Step::Downloading {
-            done,
-            total: Some(t),
-        }) => Some(percent(*done, *t)),
+/// The update shown, if any: its tag and where Download and install is.
+fn shown(cx: &App) -> Option<(&String, Option<&Step>)> {
+    match &cx.try_global::<Updates>()?.status {
+        UpdateStatus::Available { tag, .. } => Some((tag, None)),
+        UpdateStatus::Updating { tag, step, .. } => Some((tag, Some(step))),
         _ => None,
+    }
+}
+
+/// Whether `step` is the long verify and copy after the download (all of it in).
+fn checking(step: Option<&Step>) -> bool {
+    matches!(step, Some(Step::Downloading { done, total: Some(t) }) if done >= t)
+}
+
+/// What the popover (and Settings → About) says under the headline: why it failed, why it can't install, or what
+/// is under way.
+pub(crate) fn note(cx: &App) -> Option<String> {
+    let (_, step) = shown(cx)?;
+    match step {
+        Some(Step::Failed(e)) => Some(e.clone()),
+        None => crate::updates::blocked(cx).map(str::to_owned),
+        Some(Step::Deferred) => {
+            Some("SkyeLab will restart and install once active threads finish.".into())
+        }
+        s if checking(s) => Some(
+            "Checking the download and copying the new app. This can take a few seconds.".into(),
+        ),
+        _ => None,
+    }
+}
+
+/// Every action that applies to the update shown, as buttons (the popover's, and Settings → About's).
+pub(crate) fn actions(cx: &App) -> Vec<AnyElement> {
+    let Some((_, step)) = shown(cx) else {
+        return vec![];
     };
     let button = |id: &'static str, label: &'static str, primary: bool| {
         let b = Button::new(id).xsmall().label(label);
         if primary { b.primary() } else { b.ghost() }
     };
-    let actions: Vec<AnyElement> = match step {
+    match step {
         None => vec![
             if crate::updates::can_install(cx) {
                 button("update-install", "Download and install", true)
@@ -442,6 +422,7 @@ fn details(cx: &App) -> AnyElement {
                 .into_any_element(),
         ],
         Some(Step::Failed(_)) => vec![
+            // The one retry: the pill has none of its own.
             button("update-retry", "Try again", true)
                 .on_click(|_, _, cx| crate::updates::install(cx))
                 .into_any_element(),
@@ -449,7 +430,26 @@ fn details(cx: &App) -> AnyElement {
                 .on_click(|_, _, cx| crate::updates::download(cx))
                 .into_any_element(),
         ],
+    }
+}
+
+/// The popover: what's happening and every action that applies.
+fn details(cx: &App) -> AnyElement {
+    // The update went away while open (skipped, installed): nothing to say.
+    let Some((tag, step)) = shown(cx) else {
+        return div().into_any_element();
     };
+    let theme = cx.theme();
+    let title = nowrap_version(&headline(tag, step));
+    let checking = checking(step);
+    let progress = match step {
+        Some(Step::Downloading {
+            done,
+            total: Some(t),
+        }) if !checking => Some(percent(*done, *t)),
+        _ => None,
+    };
+    let actions = actions(cx);
     v_flex()
         .w(POPOVER_W)
         .gap_2()
@@ -469,10 +469,18 @@ fn details(cx: &App) -> AnyElement {
                         .text_size(ui::META)
                         .text_color(theme.muted_foreground)
                         .child(format!("{p}%"))
-                })),
+                }))
+                // No percent to show while it checks: it turns instead, so it never looks stuck at 100%.
+                .when(checking, |d| {
+                    d.child(
+                        ui::Spinner::new()
+                            .size(px(14.))
+                            .color(theme.muted_foreground),
+                    )
+                }),
         )
         // A plain bar, not the old kit's Progress: that animates every value change.
-        .when(matches!(step, Some(Step::Downloading { .. })), |d| {
+        .when_some(progress, |d, p| {
             d.child(
                 div()
                     .h(px(4.))
@@ -484,40 +492,34 @@ fn details(cx: &App) -> AnyElement {
                             .h_full()
                             .rounded_full()
                             .bg(ui::ink(theme, theme.info))
-                            .w(relative(progress.unwrap_or(0) as f32 / 100.)),
+                            .w(relative(p as f32 / 100.)),
                     ),
             )
         })
-        .when(matches!(step, Some(Step::Deferred)), |d| {
+        .when_some(note(cx), |d, e| {
             d.child(
                 div()
+                    .id("update-note")
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(e.clone())
                     .text_size(ui::META)
                     .text_color(theme.muted_foreground)
-                    .child("SkyeLab will restart and install once active threads finish."),
+                    .child(e),
             )
         })
-        .when_some(
-            match step {
-                Some(Step::Failed(e)) => Some(e.clone()),
-                _ => None,
-            },
-            |d, e| {
-                d.child(
-                    div()
-                        .text_size(ui::META)
-                        .text_color(theme.muted_foreground)
-                        .child(e),
-                )
-            },
-        )
         .when(!actions.is_empty(), |d| {
             d.child(h_flex().flex_wrap().justify_end().gap_1().children(actions))
         })
         .into_any_element()
 }
 
+/// `text` with each hyphen non-breaking, so a version (`0.1.9-nightly.20261204`) never wraps at its hyphen.
+pub(super) fn nowrap_version(text: &str) -> String {
+    text.replace('-', "\u{2011}")
+}
+
 /// What the popover's title and the pill's tooltip say about `tag` at `step`.
-fn headline(tag: &str, step: Option<&Step>) -> String {
+pub(crate) fn headline(tag: &str, step: Option<&Step>) -> String {
     let version = skyelab_core::update::display_version(tag);
     let version = if skyelab_core::update::is_nightly(tag) {
         format!("Nightly {version}")

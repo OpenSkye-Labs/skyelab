@@ -34,8 +34,15 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   None).width` (+1 px for rounding), checked in render against the measured room; truncation alone turned
   "Downloading… 42%" into "Downlo…". Keep a short form to fall back to (`update_notice::fit`).
 - **A `ui::Popover` trigger is a closure of the open state** (`.trigger(|open| ..)`), so it can be any element, our
-  own `RenderOnce` included. A smaller clickable inside it (the pill's Retry) needs
-  `on_mouse_down(Left, |_, _, cx| cx.stop_propagation())`, or the press also toggles the popover.
+  own `RenderOnce` included. A custom one is still a control (#284: the pill was missing from the macOS tree): build
+  it on `ui::Pressable` with a keyed focus handle (`track_focus`), a label, `aria_expanded(open)`, and
+  `on_a11y_action(Click)` sending `ui::TogglePopover` to that handle. Never its `on_click`: the popover host toggles
+  on mouse down, so a click handler toggles a second time on mouse up. Keep no button inside it (the pill's old
+  Retry was a nested control and a second retry beside the popover's Try again).
+- **GPUI wraps a line after a hyphen**, so a popover title broke "0.1.9-" / "nightly.20261204". Text that must stay
+  whole (a version) swaps `-` for U+2011, the non-breaking hyphen (`update_notice::nowrap_version`).
+- **Hide a trigger's tooltip while its popover is open** (`.when(!open, |d| d.tooltip(..))`): it stayed up over the
+  status bar, saying what the popover already says.
 - **`theme.muted` can equal the sidebar's background** in light themes (the pill vanished at rest). For a control
   surface on the sidebar, wash the sidebar's own ink over it (`sidebar_foreground.opacity(0.06)`, 0.1 hovered): it
   contrasts in every theme.
