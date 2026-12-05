@@ -101,3 +101,33 @@ fn add_script_waits_for_a_name_and_a_command(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(node_id(cx, "add-script").disabled(), None, "both filled turns Add on");
 }
+
+/// Review finding: a commit clears the message with set_value (no Change event); typing again must turn Commit back on.
+#[gpui::test]
+fn commit_turns_on_again_after_the_message_was_cleared(cx: &mut TestAppContext) {
+    let f = super::worktree_thread_test::fixture();
+    let (_thread, changes, cx) = thread_and_changes(&f, cx);
+    std::fs::write(f.project.join("new.txt"), "hi\n").expect("write");
+    changes.update(cx, |c, cx| c.refresh(cx));
+    wait_until(cx, "new.txt ticked", |cx| {
+        changes.read_with(cx, |c, _| !c.selected.is_empty())
+    });
+    cx.run_until_parked();
+    let type_in = |cx: &mut gpui::VisualTestContext, text: &str| {
+        let field = super::git_menu_signin_test::node(cx, "Commit message").bounds().center();
+        cx.simulate_click(field, gpui::Modifiers::none());
+        cx.simulate_input(text);
+        cx.run_until_parked();
+    };
+    type_in(cx, "first");
+    assert_eq!(node_id(cx, "commit").disabled(), None, "typed: Commit on");
+    // What a finished commit does: clear the field with set_value, then redraw.
+    changes.update_in(cx, |c, window, cx| {
+        c.commit_message.update(cx, |m, cx| m.set_value("", window, cx));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(node_id(cx, "commit").disabled(), Some(true), "cleared: Commit off");
+    type_in(cx, "second");
+    assert_eq!(node_id(cx, "commit").disabled(), None, "STALE_WAS_EMPTY: typing again must turn Commit on");
+}

@@ -378,6 +378,7 @@ impl ChangesView {
         }
         // git refuses an empty message: Commit waits for one (#290).
         let no_message = self.commit_message.read(cx).value().trim().is_empty();
+        self.drawn_empty.set(no_message);
         let theme = cx.theme();
         v_flex()
             .px_4()
@@ -459,11 +460,10 @@ pub(super) fn message_field(
             .auto_grow(1, 6)
             .placeholder("Commit message")
     });
-    let mut was_empty = true;
-    cx.subscribe(&message, move |_, m, e: &TextInputEvent, cx| {
+    // Against what was last drawn, not a copy kept here: set_value (a commit's clear, Generate) sends no Change.
+    cx.subscribe(&message, |this, m, e: &TextInputEvent, cx| {
         let empty = m.read(cx).value().trim().is_empty();
-        if *e == TextInputEvent::Change && empty != was_empty {
-            was_empty = empty;
+        if *e == TextInputEvent::Change && empty != this.drawn_empty.get() {
             cx.notify();
         }
     })
