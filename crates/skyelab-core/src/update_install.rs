@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 mod mac;
+#[cfg(test)]
+#[path = "update_install_preflight_test.rs"]
+mod preflight_test;
 mod windows;
 pub use mac::{Signature, installed_team, signature_policy, team_id};
 use mac::{check_app, stage_app};
@@ -83,6 +86,48 @@ pub fn detect(exe: &Path, appimage: Option<&Path>, os: &str) -> Option<Install> 
         },
         _ => None,
     }
+}
+
+/// What a translocated SkyeLab says instead of updating ([`blocked`]).
+pub const TRANSLOCATED: &str = "macOS is running SkyeLab from a temporary read-only copy, so it can't update \
+itself. In Finder, move SkyeLab to Applications (if it's already there, drag it out and back in), then reopen it.";
+
+/// Whether macOS runs `path` from an App Translocation mount (a quarantined app it hasn't seen moved): a randomized,
+/// read-only copy, so nothing can be written next to it.
+pub fn translocated(path: &Path) -> bool {
+    path.components()
+        .any(|c| c.as_os_str() == "AppTranslocation")
+}
+
+/// Why `install` can't update itself, known from its path alone (no I/O, so a view can ask): translocated.
+pub fn blocked(install: &Install) -> Option<&'static str> {
+    match install {
+        Install::MacApp(app) if translocated(app) => Some(TRANSLOCATED),
+        _ => None,
+    }
+}
+
+/// Checks that an update could land before anything downloads: not [`blocked`], and the folder holding a swapped
+/// install takes a new entry (a read-only volume or a folder this user can't write to fails here).
+pub fn preflight(install: &Install) -> anyhow::Result<()> {
+    if let Some(why) = blocked(install) {
+        bail!(why);
+    }
+    let (Install::MacApp(target) | Install::AppImage(target)) = install else {
+        return Ok(());
+    };
+    let probe = beside(target, "probe")?;
+    remove_all(&probe);
+    if fs::create_dir(&probe).is_err() {
+        let folder = target.parent().unwrap_or(target);
+        bail!(
+            "SkyeLab can't write to {}, where it is installed. Move SkyeLab to a folder you can write to, then \
+             reopen it.",
+            folder.display()
+        );
+    }
+    let _ = fs::remove_dir(&probe);
+    Ok(())
 }
 
 fn from_appimage_mount(exe: &Path) -> bool {
@@ -166,7 +211,8 @@ impl Write for Capped {
 }
 
 /// Downloads release `tag`'s asset for this install into `dir`, checks it against that release's `SHA256SUMS` and
-/// stages it. Nothing that runs is touched; on failure nothing it downloaded is left behind.
+/// stages it, after [`preflight`] says it can land. Nothing that runs is touched; on failure nothing it downloaded is
+/// left behind.
 pub fn prepare(
     install: &Install,
     assets: &[Asset],
@@ -176,6 +222,7 @@ pub fn prepare(
     get: &mut Get,
     progress: &mut dyn FnMut(u64, Option<u64>),
 ) -> anyhow::Result<Staged> {
+    preflight(install)?;
     let asset = pick(assets, tag, install, arch)
         .context("this release has no download for this computer")?;
     let sums = assets

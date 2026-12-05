@@ -162,7 +162,7 @@ mod timeline_text;
 mod timeline_view;
 mod tool_cards;
 mod turn_files;
-mod update_notice;
+pub(crate) mod update_notice;
 mod windows;
 pub(crate) use click::dispatch;
 pub use windows::{
