@@ -404,6 +404,8 @@ mod acks;
 mod approval;
 mod bottom_bar;
 mod calls;
+mod machines_groups;
+mod machines_polish_copy;
 #[path = "tests/git_test.rs"] // `_test`: its git helper reads a short-lived child's output
 mod git;
 #[cfg(unix)] // the fake agent is a shell script
