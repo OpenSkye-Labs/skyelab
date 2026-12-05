@@ -15,9 +15,9 @@ mod changes_pr_signed_out_test;
 mod changes_pr_title_test;
 #[cfg(all(test, unix))] // the fake adb and xcrun are shell scripts
 mod devices_variants_test;
-// #260 item 3: a cut line in an Edit card fades at the edge.
+// #260 item 3, #289.1: a long line in an Edit card wraps.
 #[cfg(all(test, unix))] // the fake agent is a shell script
-mod diff_view_fade_test;
+mod diff_view_wrap_test;
 // #260 item 4: the "+" tab stays last.
 #[cfg(all(test, unix))]
 mod surfaces_last_test;

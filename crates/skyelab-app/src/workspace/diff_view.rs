@@ -1,19 +1,15 @@
 //! The timeline's diffs (edit cards, approval previews), after T3's: one line-number gutter, add / remove rows tinted
 //! across the whole row with a colored bar and sign, syntax colors by file type, unchanged runs folded to "N unchanged
-//! lines". A diff is prepared once (lines, syntax spans) and cached by key, so a frame only builds the rows in view.
+//! lines". A diff is prepared once (lines, syntax spans) and cached by key, so a frame only builds the rows it shows.
 
 use super::changes_model::LineKind;
 use super::thread_items::ItemsView;
 use crate::ui;
-use crate::ui::A11yScrollArea as _;
 use crate::ui::SkyeIcon;
 use crate::ui::syntax::{self, Spans};
 use crate::ui::{ActiveTheme as _, Theme};
 use crate::ui::{Icon, h_flex};
-use gpui::{
-    AnyElement, App, Context, Hsla, Pixels, SharedString, StyledText, div, prelude::*, px,
-    uniform_list,
-};
+use gpui::{AnyElement, Context, Hsla, Pixels, SharedString, StyledText, div, prelude::*, px};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -21,9 +17,9 @@ use std::rc::Rc;
 /// A diff line: old and new line numbers, its kind, its text.
 pub(super) type Line = (Option<u32>, Option<u32>, LineKind, String);
 
-/// Every row's height, the folded run's too: the card lays its rows out with `uniform_list`.
+/// A row's height, a wrapped row's per line; a folded run's.
 pub(super) const ROW_H: f32 = 20.;
-/// Rows an edit card shows before it scrolls inside; Show all lifts it.
+/// Rows an edit card shows; Show all shows the rest.
 pub(super) const MAX_ROWS: usize = 16;
 /// Unchanged lines kept on each side of a change.
 pub(super) const CONTEXT: usize = 3;
@@ -191,29 +187,17 @@ pub(in crate::workspace) fn colors(kind: LineKind, theme: &Theme) -> Option<(Hsl
     ))
 }
 
-/// Line `ix` of `p` as a row; `wrap` lets a long line wrap under itself instead of clipping.
-pub(super) fn line_row(p: &Prepared, ix: usize, wrap: bool, theme: &Theme) -> gpui::Div {
+/// Line `ix` of `p` as a row. A long line wraps under itself: what it hid past the edge would still be written.
+pub(super) fn line_row(p: &Prepared, ix: usize, theme: &Theme) -> gpui::Div {
     let (old, new, kind, text) = &p.lines[ix];
     let runs = syntax_runs(&p.spans[ix], theme);
-    // A cut line fades out at the card's edge into the row's own tint, as the Changes tab's do (#211, #260).
-    let under = colors(*kind, theme).map_or(theme.background, |t| theme.background.blend(t.0));
     row_frame(new.or(*old), *kind, p.gutter, theme).child(
         div()
-            .relative()
             .flex_1()
             .min_w_0()
             .text_color(theme.foreground)
-            .map(|d| {
-                if wrap {
-                    d.whitespace_normal()
-                } else {
-                    d.whitespace_nowrap().overflow_hidden()
-                }
-            })
-            .child(StyledText::new(text.clone()).with_highlights(runs))
-            .when(!wrap, |d| {
-                d.child(ui::edge_fade::cut_fade(text.clone(), under))
-            }),
+            .whitespace_normal()
+            .child(StyledText::new(text.clone()).with_highlights(runs)),
     )
 }
 
@@ -307,8 +291,9 @@ pub(super) fn rows_built() -> usize {
     ROWS_BUILT.with(|n| n.get())
 }
 
-/// `p`'s rows for a card: only the ones in view are built. Up to [`MAX_ROWS`] tall, then it scrolls, unless Show
-/// all (under [`all_key`]) is on. A folded run opens on click. Also gives how many rows there are.
+/// `p`'s rows for a card, long lines wrapped as T3 draws them (never cut at the edge, #289): the first
+/// [`MAX_ROWS`], or all of them once Show all (under [`all_key`]) is on. A folded run opens on click. Also gives how
+/// many rows there are.
 pub(super) fn body<V: ItemsView + 'static>(
     this: &V,
     id: &str,
@@ -316,75 +301,61 @@ pub(super) fn body<V: ItemsView + 'static>(
     cx: &mut Context<V>,
 ) -> (AnyElement, usize) {
     let rows = p.rows(|start| this.is_expanded(&gap_key(id, start)));
-    let all = this.is_expanded(&all_key(id));
-    let shown = if all {
-        rows.len()
-    } else {
-        rows.len().min(MAX_ROWS)
-    };
-    let (view, key) = (cx.weak_entity(), id.to_owned());
     let count = rows.len();
-    let list = uniform_list(
-        SharedString::from(format!("diff-{id}")),
-        count,
-        move |range, _, cx: &mut App| {
-            #[cfg(test)]
-            ROWS_BUILT.with(|n| n.set(n.get() + range.len()));
-            let theme = cx.theme();
-            range
-                .filter_map(|i| rows.get(i).copied())
-                .map(|row| match row {
-                    Row::Line(ix) => line_row(&p, ix, false, theme)
-                        .h(px(ROW_H))
-                        .into_any_element(),
-                    Row::Gap { start, len } => {
-                        let (view, key) = (view.clone(), gap_key(&key, start));
-                        let label = format!(
-                            "Show {len} unchanged line{}",
-                            if len == 1 { "" } else { "s" }
-                        );
-                        h_flex()
-                            .id(SharedString::from(key.clone()))
-                            .role(gpui::accesskit::Role::Button)
-                            .aria_label(label)
-                            .debug_selector(|| "diff-gap".into())
-                            .h(px(ROW_H))
-                            .w_full()
-                            .gap_2()
-                            .cursor_pointer()
-                            .bg(theme.muted.opacity(0.6))
-                            .hover(|s| s.bg(theme.accent))
-                            .text_color(theme.muted_foreground)
-                            .child(
-                                div()
-                                    .w(p.gutter)
-                                    .flex_none()
-                                    .flex()
-                                    .justify_end()
-                                    .pr_2()
-                                    .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3()),
-                            )
-                            .child(format!(
-                                "{len} unchanged line{}",
-                                if len == 1 { "" } else { "s" }
-                            ))
-                            .on_click(move |_, _, cx| {
-                                view.update(cx, |this, cx| this.toggle_tool(&key, cx)).ok();
-                            })
-                            .into_any_element()
-                    }
-                })
-                .collect()
-        },
-    )
-    .h(px(ROW_H * shown as f32))
-    .w_full();
-    // Past MAX_ROWS the list scrolls inside its card.
+    let shown = if this.is_expanded(&all_key(id)) {
+        count
+    } else {
+        count.min(MAX_ROWS)
+    };
+    // shortcut: Show all builds every row each frame the card is in view (a Write holds up to DIFF_LINES); move to a
+    // virtualized `list` if a long open card ever slows scrolling.
+    #[cfg(test)]
+    ROWS_BUILT.with(|n| n.set(n.get() + shown));
+    let theme = cx.theme();
+    let built = rows[..shown].iter().map(|row| match *row {
+        Row::Line(ix) => line_row(&p, ix, theme).into_any_element(),
+        Row::Gap { start, len } => {
+            let key = gap_key(id, start);
+            let label = format!(
+                "Show {len} unchanged line{}",
+                if len == 1 { "" } else { "s" }
+            );
+            h_flex()
+                .id(SharedString::from(key.clone()))
+                .role(gpui::accesskit::Role::Button)
+                .aria_label(label)
+                .debug_selector(|| "diff-gap".into())
+                .h(px(ROW_H))
+                .w_full()
+                .flex_shrink_0()
+                .gap_2()
+                .cursor_pointer()
+                .bg(theme.muted.opacity(0.6))
+                .hover(|s| s.bg(theme.accent))
+                .text_color(theme.muted_foreground)
+                .child(
+                    div()
+                        .w(p.gutter)
+                        .flex_none()
+                        .flex()
+                        .justify_end()
+                        .pr_2()
+                        .child(Icon::new(SkyeIcon::ChevronsUpDown).size_3()),
+                )
+                .child(format!(
+                    "{len} unchanged line{}",
+                    if len == 1 { "" } else { "s" }
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&key, cx)))
+                .into_any_element()
+        }
+    });
     let list = gpui::div()
         .id(SharedString::from(format!("diff-area-{id}")))
-        .a11y_uniform_list_area()
+        .flex()
+        .flex_col()
         .w_full()
-        .child(list)
+        .children(built.collect::<Vec<_>>())
         .into_any_element();
     (list, count)
 }
