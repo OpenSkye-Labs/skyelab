@@ -18,6 +18,8 @@ mod account_test;
 mod badge_test;
 #[cfg(test)]
 mod bypass_test;
+#[cfg(all(test, unix))] // focus_rig's rig is unix-only
+mod empty_page_290_test;
 #[cfg(test)]
 mod guard_test;
 #[cfg(test)]

@@ -226,12 +226,18 @@ impl ScriptMenu {
         let _enter = cx.subscribe_in(
             &command,
             window,
-            |this, _, e: &TextInputEvent, window, cx| {
-                if matches!(e, TextInputEvent::PressEnter { .. }) {
-                    this.add(window, cx);
-                }
+            |this, _, e: &TextInputEvent, window, cx| match e {
+                TextInputEvent::PressEnter { .. } => this.add(window, cx),
+                TextInputEvent::Change => cx.notify(), // Add turns on with both fields
+                _ => {}
             },
         );
+        cx.subscribe(&name, |_, _, e: &TextInputEvent, cx| {
+            if *e == TextInputEvent::Change {
+                cx.notify();
+            }
+        })
+        .detach(); // the field lives and dies with this menu
         let mut this = Self {
             owner,
             store,
@@ -329,8 +335,14 @@ impl ScriptMenu {
         }
         let name = self.name.read(cx).value().trim().to_owned();
         let command = self.command.read(cx).value().trim().to_owned();
-        if name.is_empty() || typed(&command).is_err() {
-            self.error = Some("A script needs a name and a command.".into());
+        // A command typed but refused (a pasted line break) says why; Add is drawn off for it too.
+        let bad = typed(&command).err().filter(|_| !command.is_empty());
+        if name.is_empty() || command.is_empty() || bad.is_some() {
+            self.error = Some(
+                bad.map_or("A script needs a name and a command.".into(), |e| {
+                    format!("{e:#}").into()
+                }),
+            );
             cx.notify();
             return;
         }
@@ -382,6 +394,8 @@ impl ScriptMenu {
 impl Render for ScriptMenu {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("ScriptMenu");
+        let ready = !self.name.read(cx).value().trim().is_empty()
+            && typed(self.command.read(cx).value().trim()).is_ok();
         let theme = cx.theme();
         let caption = |text: &'static str| {
             div()
@@ -494,6 +508,7 @@ impl Render for ScriptMenu {
                                         .small()
                                         .primary()
                                         .label("Add")
+                                        .disabled(!ready)
                                         .on_click(
                                             cx.listener(|this, _, window, cx| this.add(window, cx)),
                                         ),

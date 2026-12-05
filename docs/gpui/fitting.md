@@ -39,6 +39,9 @@ Lessons from the sidebar's update pill (`workspace/update_notice.rs`).
   `on_a11y_action(Click)` sending `ui::TogglePopover` to that handle. Never its `on_click`: the popover host toggles
   on mouse down, so a click handler toggles a second time on mouse up. Keep no button inside it (the pill's old
   Retry was a nested control and a second retry beside the popover's Try again).
+  A `ui::Button` trigger has no `on_click`, so it gets no AX Click (#290's Scheduler settings answered only ScrollTo
+  and SetFocus): open a popover from a button with `Button::dropdown_popover`, which wires one
+  (`no_button_is_a_bare_popover_trigger` guards the source; headless tests build no AX tree).
 - **GPUI wraps a line after a hyphen**, so a popover title broke "0.1.9-" / "nightly.20261204". Text that must stay
   whole (a version) swaps `-` for U+2011, the non-breaking hyphen (`update_notice::nowrap_version`).
 - **Hide a trigger's tooltip while its popover is open** (`.when(!open, |d| d.tooltip(..))`): it stayed up over the

@@ -70,6 +70,8 @@ pub struct ChangesView {
     pub(super) thread: Option<gpui::WeakEntity<ThreadView>>,
     /// A subject, then a blank line and a body when there is one.
     pub(super) commit_message: Entity<TextInput>,
+    /// Commit drawn off, empty (`message_field`).
+    pub(super) drawn_empty: std::cell::Cell<bool>,
     pub(super) pr_title: Entity<TextInput>,
     pub(super) pr_body: Entity<TextInput>,
     /// Files ticked for the next commit, exactly what Commit takes (`picked_paths`).
@@ -142,11 +144,7 @@ impl ChangesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let commit_message = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .auto_grow(1, 6)
-                .placeholder("Commit message")
-        });
+        let commit_message = super::changes_publish::message_field(window, cx);
         let pr_title = cx.new(|cx| TextInput::new(window, cx).placeholder("Pull request title"));
         let pr_body = cx.new(|cx| {
             TextInput::new(window, cx)
@@ -177,6 +175,7 @@ impl ChangesView {
             find: Default::default(),
             thread: thread.map(|t| t.downgrade()),
             commit_message,
+            drawn_empty: true.into(),
             pr_title,
             pr_body,
             selected: HashSet::new(),

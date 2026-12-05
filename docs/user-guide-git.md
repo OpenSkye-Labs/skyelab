@@ -58,7 +58,7 @@ them back. See
 
 ## Project scripts
 
-The thread details card's **Add project script** / **Run project script** row holds a project's scripts: a name and a command, such as `npm run dev`. Click one to run
+The thread details card's **Add project script** / **Run project script** row holds a project's scripts: a name and a command, such as `npm run dev` (**Add** turns on once both are filled). Click one to run
 it in a new terminal tab in the thread's folder (or its worktree), on the folder's account, with the terminal's
 usual environment plus `SKYELAB_PROJECT_ROOT` and, in a worktree, `SKYELAB_WORKTREE_PATH`. A folder with no
 account bound runs nothing. Tick **Run in every new worktree** for setup scripts such as `pnpm install`: they run as

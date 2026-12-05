@@ -55,6 +55,8 @@ struct Avail {
     local: bool,
     pr: bool,
     side_chat: bool,
+    /// A new-thread draft: no thread yet to open a side chat from.
+    draft: bool,
 }
 
 /// Another machine's thread has Files and Diff when it speaks 1.12 (R6); Search stays this machine's.
@@ -65,6 +67,7 @@ fn avail(v: &ThreadView, cx: &App) -> Avail {
         local: v.remote.is_none(),
         pr: v.shown_pr_url(cx).is_some(),
         side_chat: row.is_some_and(|t| t.side_of.is_none()),
+        draft: row.is_none(),
     }
 }
 
@@ -234,7 +237,11 @@ impl Render for SurfacesPanel {
                 "Side chat",
                 "S",
                 a.side_chat,
-                "Available in a thread, not inside a side chat.",
+                if a.draft {
+                    "Send a first message to start a side chat."
+                } else {
+                    "Available in a thread, not inside a side chat."
+                },
                 Box::new(OpenSideChat),
             ),
         ];

@@ -175,9 +175,16 @@ pub fn limited_text(resets_at: Option<i64>, now: i64) -> String {
     )
 }
 
-/// `left` seconds as "2h 14m", rounded up to the minute.
+/// `left` seconds as "2h 14m", rounded up to the minute; a day or more as "5d 4h", the minutes dropped.
 pub fn wait(left: i64) -> String {
     let minutes = (left + 59) / 60;
+    if minutes >= 24 * 60 {
+        let hours = minutes / 60;
+        return match (hours / 24, hours % 24) {
+            (d, 0) => format!("{d}d"),
+            (d, h) => format!("{d}d {h}h"),
+        };
+    }
     match (minutes / 60, minutes % 60) {
         (0, m) => format!("{m}m"),
         (h, 0) => format!("{h}h"),

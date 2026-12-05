@@ -27,6 +27,11 @@ fn a_signed_out_account_gets_sign_in_and_inert_github_buttons(cx: &mut TestAppCo
     cx.run_until_parked();
     assert_eq!(node_id(cx, "push").disabled(), Some(true), "Push waits for a login");
     assert_eq!(drawn_id(cx, "pr-form-open"), None, "Pull request… waits unseen: the note says why (#260)");
+    // Commit waits only for its message (#290), never for a login.
+    let field = node(cx, "Commit message").bounds().center();
+    cx.simulate_click(field, Modifiers::none());
+    cx.simulate_input("Add new.txt");
+    cx.run_until_parked();
     assert_eq!(node_id(cx, "commit").disabled(), None, "Commit needs no login");
 
     let sign_in = node(cx, "Sign in to GitHub").bounds().center();

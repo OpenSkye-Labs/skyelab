@@ -473,14 +473,24 @@ pub(super) fn usage_bar(w: &UsageWindow, now_ms: i64, theme: &Theme) -> AnyEleme
         )
         .child(
             div()
-                .w(gpui::px(24.))
+                .min_w(gpui::px(24.))
                 .flex()
                 .justify_end()
                 .text_color(theme.muted_foreground)
                 .font_weight(FontWeight::NORMAL)
-                .child(ui::ago(now_ms, w.at_ms)),
+                .child(usage_age(reset, now_ms, w.at_ms)),
         )
         .into_any_element()
+}
+
+/// How old a bar's reading is: "3m", or "22h ago" after "reset", where a bare "22h" reads as "resets in 22h".
+pub(super) fn usage_age(reset: bool, now_ms: i64, at_ms: i64) -> String {
+    let age = ui::ago(now_ms, at_ms);
+    if reset && age != "now" {
+        format!("{age} ago")
+    } else {
+        age
+    }
 }
 
 /// Plain until a window is nearly spent.
