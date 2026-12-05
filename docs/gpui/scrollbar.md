@@ -2,8 +2,12 @@
 
 - Ours since stage 8e, like for like with gpui-base 0.11.0's: `Scrollbar::vertical(&handle)` overlays the right edge
   of the handle's viewport (`.viewport_from_layout()` takes its own bounds, as the diff viewer's overlay does). A
-  `ScrollbarHandle` is a `ListState`, `PaddedList` (command list) or the text area's `Scroll`. Only vertical bars:
-  no call needs another axis.
+  `ScrollbarHandle` is a `ListState`, `PaddedList` (command list), the text area's `Scroll` or a plain div's
+  `ScrollHandle` (every page through `edge_fade::with_vertical_fades`, #286: a fade alone read as a card clipped by the
+  modal's edge). Only vertical bars: no call needs another axis.
+- A bar's state is keyed by its call site (`ElementId::CodeLocation`) under its ancestors' ids. A helper that builds
+  bars for several scrollers drawn at once (the Settings nav and page) wraps each in a div whose `.id()` is that
+  scroller's name, or they share one hover/fade state.
 - Mode (`ScrollbarMode`) comes from the system once at `ui::init`: macOS auto-hide → Scrolling, else Hover. Shows
   for 2 s after a scroll, drag or hover; fades in 300 ms linear, out 500 ms ease-in-cubic, a reversal scaled by the
   distance left. In Hover mode the hovered thumb slides in. A hidden Scrolling-mode bar ignores the pointer.
