@@ -168,3 +168,10 @@ A crowded strip shrinks each tab to its floor and clips the title from the right
 title (a remote terminal's "On <machine>" pill) pushes the tab's own × out of it. Give the badge `min_w_0`,
 `overflow_hidden` and a truncating text, the title a small floor (`min_w(px(28.))`, a few letters), and the ×
 `flex_shrink_0` (`terminal_tab.rs`; `eight_remote_tabs_each_keep_their_close_button` measures all 8).
+
+## A measured floor comes from the chip as drawn
+
+A floor measured from a stand-in (the composer footer's branch: icon plus the name's last six letters) must use the
+drawn chip's chrome. When the branch became a `Button` with a caret after a send (#287), a floor measured from the
+plain label left the name a few letters short of six. Build the floor from the same helper that draws the chip
+(`ThreadView::branch_button`), with only the label swapped, and a layout change keeps them equal.
