@@ -76,8 +76,11 @@ pub fn clean_title(raw: &str) -> Option<String> {
     while words.len() > 1 && words.join(" ").chars().count() > MAX_CHARS {
         words.pop();
     }
-    // A cut that lands after a joining word ("… and") reads as cut off mid-phrase (#288).
-    while words.len() > 1
+    // A cut that lands after a joining word ("… and") reads as cut off mid-phrase (#288). An uncut title keeps its
+    // last word: "Add sign in" is whole.
+    let cut = words.len() < line.split_whitespace().count();
+    while cut
+        && words.len() > 1
         && words
             .last()
             .is_some_and(|w| joins(w.trim_end_matches(['.', ':', ';', ','])))
@@ -285,12 +288,17 @@ mod tests {
             Some("Read the config, edit the parser")
         );
         assert_eq!(
-            clean_title("Add retries to the fetch loop for the").as_deref(),
+            clean_title("Add retries to the fetch loop for the client").as_deref(),
             Some("Add retries to the fetch loop")
         );
         let long = format!("Fix {} bug", "a".repeat(90));
         assert_eq!(clean_title(&long).as_deref(), Some("Fix"), "no half word");
         assert_eq!(clean_title("and").as_deref(), Some("and"), "never emptied");
+        assert_eq!(
+            clean_title("Add sign in").as_deref(),
+            Some("Add sign in"),
+            "an uncut title keeps its last word"
+        );
     }
 
     #[test]
