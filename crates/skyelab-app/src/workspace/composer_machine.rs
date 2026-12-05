@@ -45,37 +45,48 @@ pub(in crate::workspace) fn machine_name() -> Option<String> {
     .clone()
 }
 
-/// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector).
+/// The machine the thread runs on, as a chip that opens the machine menu (T3's environment selector) while
+/// `interactive` (a draft). A started thread can't move machines, so its chip is a plain label (T3's locked
+/// environment, #286): no click, no hover, named "Runs on …".
 pub(in crate::workspace) fn machine_chip(
     name: SharedString,
     icon: SkyeIcon,
     hover: gpui::Hsla,
-    choices: bool,
+    interactive: bool,
 ) -> crate::ui::ObservedElement<gpui::Stateful<gpui::Div>> {
-    let tip: SharedString = format!("Runs on {name}. Click to switch machine").into();
+    let tip: SharedString = match interactive {
+        true => format!("Runs on {name}. Click to see your machines"),
+        false => format!("Runs on {name}"),
+    }
+    .into();
     h_flex()
         .id("composer-machine")
-        .test_support()
-        .role(gpui::accesskit::Role::Button)
-        .aria_label(format!("Machines ({name})"))
+        .when(interactive, |chip| {
+            chip.role(gpui::accesskit::Role::Button)
+                .aria_label(format!("Machines ({name})"))
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .on_click(|e, window, cx| {
+                    crate::workspace::dispatch(
+                        Box::new(crate::workspace::env_picker::ShowEnvironments::at(
+                            e.position(),
+                        )),
+                        window,
+                        cx,
+                    )
+                })
+        })
+        .when(!interactive, |chip| {
+            chip.role(gpui::accesskit::Role::Label)
+                .aria_label(format!("Runs on {name}"))
+        })
         // A narrow footer (a side chat) cuts the name rather than draw over its neighbours (#83).
         .min_w_0()
         .gap_1p5()
         .px_1p5()
         .py_0p5()
         .rounded(ui::RADIUS)
-        .cursor_pointer()
-        .hover(move |s| s.bg(hover))
         .tooltip(move |window, cx| crate::ui::Tooltip::new(tip.clone()).build(window, cx))
-        .on_click(|e, window, cx| {
-            crate::workspace::dispatch(
-                Box::new(crate::workspace::env_picker::ShowEnvironments::at(
-                    e.position(),
-                )),
-                window,
-                cx,
-            )
-        })
         .child(Icon::new(icon).size_3().flex_shrink_0())
         // Without room for the whole name (up to the chip's cap) the footer moves the chip into its "…" (#252).
         .child(
@@ -83,8 +94,5 @@ pub(in crate::workspace) fn machine_chip(
                 .min_w(px(28.))
                 .truncate(),
         )
-        // The ↕ only where there is a machine to switch to (a draft whose project another machine holds too).
-        .when(choices, |chip| {
-            chip.child(Icon::new(SkyeIcon::ChevronsUpDown).size_3().flex_shrink_0())
-        })
+        .test_support()
 }

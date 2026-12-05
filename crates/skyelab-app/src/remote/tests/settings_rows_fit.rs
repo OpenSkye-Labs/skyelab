@@ -58,7 +58,7 @@ fn machines_status_and_allowed_device_rows_fit_at_900(cx: &mut TestAppContext) {
     );
     assert_eq!(
         crate::remote::panel::REVOKE,
-        crate::ui::Variant::Danger,
-        "Revoke reads as a destructive button"
+        crate::ui::Variant::DangerOutline,
+        "Revoke reads as a destructive button (an outline since #286)"
     );
 }
