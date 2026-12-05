@@ -8,8 +8,8 @@ use super::side_chat_account_cut_test::{LONG, by, with_meter};
 use crate::workspace::worktree_thread_test::{fixture, open_thread, send, wait_until};
 use gpui::{px, size};
 
-/// A short machine name: room for it beside the long account in a wide window.
-const MACHINE: &str = "Studio Mac";
+/// A short machine name: room for it beside the long account in a wide window (and, since #287, the branch's caret).
+const MACHINE: &str = "Studio";
 
 #[gpui::test]
 fn the_account_gives_way_only_after_the_machine(cx: &mut gpui::TestAppContext) {

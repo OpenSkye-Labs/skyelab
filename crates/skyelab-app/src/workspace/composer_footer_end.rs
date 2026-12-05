@@ -25,10 +25,9 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let side = self.is_side_chat();
-        let picks = self.footer_picks();
         // Another machine's sent thread (1.14): its branch chip switches there, as T3's branch toolbar does.
         let target = self.remote_picker_target(cx);
-        let remote_picks = target.is_some();
+        let switches = self.footer_branch_switches(cx);
         let theme = cx.theme();
         let footer = &self.composer.footer;
         let view = cx.entity_id();
@@ -89,34 +88,79 @@ impl ThreadView {
                 footer
                     .branch
                     .clone()
-                    .filter(|_| ((picks && self.remote.is_none()) || remote_picks) && !floor)
+                    .filter(|_| !floor && (switches || !side))
                     .map(|b| {
-                        // Before the first send the branch is picked here (#126), in a popover on the chip (#142).
-                        let (open, shown) =
-                            (self.branch_picker.clone(), self.branch_picker.clone());
+                        // The thread's own branch (its sidebar row's: the worktree's, else the recorded one), when the
+                        // folder has another checked out now (#261). Both are already read: no git call here.
+                        let ran_on = self
+                            .thread
+                            .as_ref()
+                            .and_then(|t| t.worktree_branch.as_deref().or(t.branch.as_deref()))
+                            .filter(|own| *own != b.as_ref())
+                            .map(str::to_owned);
                         // A new worktree's start, as the details card says it: "From <base>" (T3's base picker).
-                        let base = self.is_draft() && self.wt.use_worktree;
-                        let (b, tip) = match base {
+                        let base = self.is_draft() && self.wt.use_worktree && switches;
+                        let shown: gpui::SharedString = match base {
                             true => {
                                 let from = self.branch_picker.read(cx).base.clone();
-                                (
-                                    format!("From {}", from.as_deref().unwrap_or(&b)).into(),
-                                    "Pick the branch the new worktree starts from",
-                                )
+                                format!("From {}", from.as_deref().unwrap_or(&b)).into()
                             }
-                            false => (b, "Switch or create a branch"),
+                            false => b.clone(),
                         };
-                        Button::new("footer-branch-pick")
-                            .ghost()
-                            .xsmall()
-                            .icon(Icon::new(SkyeIcon::GitBranch))
-                            .label(b.clone())
-                            .dropdown_caret(true)
-                            .accessibility_label(format!("Branch: {b}"))
+                        let (tip, name) = match (&ran_on, base) {
+                            (Some(own), _) => (
+                                format!("Checked out: {b}. This thread ran on {own}"),
+                                format!("Branch: {b}, thread ran on {own}"),
+                            ),
+                            (None, true) => (
+                                "Pick the branch the new worktree starts from".to_owned(),
+                                format!("Branch: {shown}"),
+                            ),
+                            (None, false) if switches => (
+                                "Switch or create a branch".to_owned(),
+                                format!("Branch: {b}"),
+                            ),
+                            (None, false) => (b.to_string(), format!("Branch: {b}")),
+                        };
+                        let warn = crate::ui::ink(theme, theme.warning);
+                        let label = crate::workspace::shown_text::label(
+                            // The measured copy keeps out of the drawn label's record.
+                            format!(
+                                "footer-branch-{}{view}",
+                                if measuring { "measure-" } else { "" }
+                            ),
+                            shown,
+                        )
+                        .min_w_0()
+                        .when(ran_on.is_some(), |l| l.text_color(warn))
+                        // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
+                        .text_ellipsis_start();
+                        if !switches {
+                            // A worktree thread, a side chat, another machine's draft or older machine: only shown.
+                            return h_flex()
+                                .id("footer-branch")
+                                .tooltip(move |window, cx| {
+                                    crate::ui::Tooltip::new(tip.clone()).build(window, cx)
+                                })
+                                .test_support()
+                                .role(gpui::accesskit::Role::Label)
+                                .aria_label(name)
+                                // Keeps the end of its name in a full footer, like the machine chip (#83).
+                                .min_w(branch_floor)
+                                .gap_1p5()
+                                .child(Icon::new(SkyeIcon::GitBranch).size_3())
+                                .child(label)
+                                .into_any_element();
+                        }
+                        // Picked here before the first send (#126) and after it (#287), in a popover on the chip (#142).
+                        let (open, picker) =
+                            (self.branch_picker.clone(), self.branch_picker.clone());
+                        Self::branch_button(label.into_any_element())
+                            .accessibility_label(name)
                             .tooltip(tip)
                             .disabled(self.read_only)
-                            .min_w_0()
-                            .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| shown.clone())
+                            .min_w(branch_floor)
+                            .dropdown_popover(gpui::Anchor::BottomRight, move |_, _| picker.clone())
                             .on_open_change(move |is_open, window, cx| {
                                 open.update(cx, |p, cx| match is_open {
                                     true => {
@@ -132,58 +176,33 @@ impl ThreadView {
                             .into_any_element()
                     }),
             )
-            .children(
-                footer
-                    .branch
-                    .clone()
-                    // Another machine's draft, worktree thread or older machine: its branch is only shown.
-                    .filter(|_| {
-                        (!picks || self.remote.is_some()) && !remote_picks && !side && !floor
-                    })
-                    .map(|b| {
-                        // The thread's own branch (its sidebar row's: the worktree's, else the recorded one), when the
-                        // folder has another checked out now (#261). Both are already read: no git call here.
-                        let ran_on = self
-                            .thread
-                            .as_ref()
-                            .and_then(|t| t.worktree_branch.as_deref().or(t.branch.as_deref()))
-                            .filter(|own| *own != b.as_ref())
-                            .map(str::to_owned);
-                        let (tip, name) = match &ran_on {
-                            Some(own) => (
-                                format!("Checked out: {b}. This thread ran on {own}").into(),
-                                format!("Branch: {b}, thread ran on {own}"),
-                            ),
-                            None => (b.clone(), format!("Branch: {b}")),
-                        };
-                        let warn = crate::ui::ink(theme, theme.warning);
-                        h_flex()
-                            .id("footer-branch")
-                            .tooltip(move |window, cx| {
-                                crate::ui::Tooltip::new(tip.clone()).build(window, cx)
-                            })
-                            .test_support()
-                            .role(gpui::accesskit::Role::Label)
-                            .aria_label(name)
-                            .when(ran_on.is_some(), |d| d.text_color(warn))
-                            // Keeps the end of its name in a full footer, like the machine chip (#83).
-                            .min_w(branch_floor)
-                            .gap_1p5()
-                            .child(Icon::new(SkyeIcon::GitBranch).size_3())
-                            .child(
-                                crate::workspace::shown_text::label(
-                                    // The measured copy keeps out of the drawn label's record.
-                                    format!(
-                                        "footer-branch-{}{view}",
-                                        if measuring { "measure-" } else { "" }
-                                    ),
-                                    b,
-                                )
-                                .min_w_0()
-                                // The end of a branch name is what tells `prefix/one` from `prefix/two` (#78).
-                                .text_ellipsis_start(),
-                            )
-                    }),
-            )
+    }
+
+    /// Whether the footer's branch chip opens the picker: this machine's folder (a draft, or a sent thread not in a
+    /// worktree of its own, #287), or another machine's thread that switches there (1.14).
+    pub(super) fn footer_branch_switches(&self, cx: &gpui::App) -> bool {
+        // A read-only sent thread keeps its plain label rather than a disabled button.
+        let own_folder = || {
+            !self.read_only
+                && self
+                    .thread
+                    .as_ref()
+                    .is_some_and(|t| t.worktree_branch.is_none())
+        };
+        self.remote_picker_target(cx).is_some()
+            || (self.remote.is_none()
+                && (self.footer_picks() || (!self.is_side_chat() && own_folder())))
+    }
+
+    /// The branch chip that opens the picker, around its `label` (the name, or its readable end for the floor).
+    pub(super) fn branch_button(label: gpui::AnyElement) -> Button {
+        Button::new("footer-branch-pick")
+            .ghost()
+            .xsmall()
+            .icon(Icon::new(SkyeIcon::GitBranch))
+            .child(label)
+            .dropdown_caret(true)
+            // Callers name it after the branch; the floor's measured copy keeps this.
+            .accessibility_label("Branch")
     }
 }

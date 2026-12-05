@@ -3,7 +3,8 @@
 //! label moves into the footer's "…" menu, as T3's composer moves its controls into "More composer controls". The
 //! account is the only place a window shows it (#69), so it always keeps at least `MIN_SHOWN` letters of its name,
 //! whatever the width. Room goes out in the footer's order (#178): the account (whole, against the context meter's short
-//! form, #236), then the meter's word and the git state, then the machine, then the checkout. The chips' widths are
+//! form, #236), then the meter's word and the git state, then a draft's checkout menu, then the machine (#287: the
+//! Local/New worktree choice stays beside the branch while it can still be made, as T3's does). The chips' widths are
 //! measured in render; the row's comes from the last frame, so the view redraws only when the choice changes
 //! (docs/gpui/fitting.md).
 
@@ -84,17 +85,19 @@ fn choose(row: Pixels, w: Widths) -> Labels {
         false => (w.end_short, w.end_max - (w.end_min - w.end_short)),
     };
     room -= end_max.min(room - more).max(end_min);
-    // The checkout gives way first, then the machine (#211): the machine stays only with room for the "…" the
-    // checkout then moves into.
-    let menu_more = w.checkout_menu.map_or(Pixels::ZERO, |_| more);
-    // Both come after the meter's word, or a wider row would give the word the machine's room and hide it.
-    let machine = meter && w.machine.is_some_and(|m| room >= chip(m) + menu_more);
-    if let Some(m) = w.machine.filter(|_| machine) {
-        room -= chip(m);
-    }
+    // One order, kept (#211): the machine gives way first, then a draft's checkout menu (#287). The menu stays only
+    // with room for the machine beside it or the "…" the machine then moves into.
+    let machine_room = w.machine.map_or(Pixels::ZERO, |m| chip(m).min(more));
+    // Both come after the meter's word, or a wider row would give the word the chips' room and hide it.
     let checkout = meter
-        && (machine || w.machine.is_none())
-        && w.checkout_menu.is_some_and(|c| room >= chip(c));
+        && w.checkout_menu
+            .is_some_and(|c| room >= chip(c) + machine_room);
+    if let Some(c) = w.checkout_menu.filter(|_| checkout) {
+        room -= chip(c);
+    }
+    let machine = meter
+        && (checkout || w.checkout_menu.is_none())
+        && w.machine.is_some_and(|m| room >= chip(m));
     Labels {
         machine,
         checkout,
@@ -168,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn the_checkout_gives_way_first_then_the_machine() {
+    fn the_machine_gives_way_first_then_the_checkout() {
         // 24 of chrome, account 100, end 180: 304, then each chip with its divider takes 17 more.
         let wide = choose(px(304. + 167. + 127.), widths());
         assert_eq!(
@@ -180,17 +183,18 @@ mod tests {
                 more: false,
             }
         );
-        let mid = choose(px(304. + 167. + 32.), widths());
+        // #287: room for the checkout menu and the "…" but not the machine: the menu stays beside the branch.
+        let mid = choose(px(304. + 127. + 32.), widths());
         assert_eq!(
             mid,
             Labels {
-                machine: true,
-                checkout: false,
+                machine: false,
+                checkout: true,
                 meter: true,
                 more: true,
             }
         );
-        let narrow = choose(px(304. + 167.), widths());
+        let narrow = choose(px(304. + 127. + 31.), widths());
         assert_eq!(
             narrow,
             Labels {
@@ -199,8 +203,15 @@ mod tests {
                 meter: true,
                 more: true,
             },
-            "no room for the machine and the \"…\": the checkout went before it (#211)"
+            "no room for the checkout and the \"…\": both went into it (#211: one order)"
         );
+        // After a send there is no menu: the machine alone decides.
+        let sent = Widths {
+            checkout_menu: None,
+            ..widths()
+        };
+        assert!(choose(px(304. + 167.), sent).machine);
+        assert!(!choose(px(304. + 166.), sent).machine);
     }
 
     #[test]

@@ -4,12 +4,12 @@ Back to the [user guide](user-guide.md).
 
 ## Branches
 
-The branch row in the thread details card (⇧⌘B), or a new thread's branch under the composer (its list opens right on the
-chip and leaves the details card closed), lists the folder's local branches, most recent first, with a search. When the
+The branch row in the thread details card (⇧⌘B), or the branch under the composer (its list opens right on the
+chip and leaves the details card closed; on a worktree thread it only shows the branch), lists the folder's local branches, most recent first, with a search. When the
 name you type matches no branch, **Create branch** is selected and **Enter** creates it. On a thread
 that runs in the project folder, picking one switches the folder's checkout; type a name that doesn't exist and
 pick **Create branch** to make it from the current commit and switch to it (your changes stay as they are). The
-search has the focus as soon as the list opens. A branch checked out in another worktree (a worktree thread's) is
+search has the focus as soon as the list opens, and it opens empty, so every branch is listed again. A branch checked out in another worktree (a worktree thread's) is
 marked **in a worktree**: git can't switch to it here, so SkyeLab says so and changes nothing. A long name wraps in
 the **Create branch** row, so you can read all of it first. Switching or creating works while the agent sits idle
 between turns. During a turn SkyeLab refuses ("Stop the turn before switching branches.") and shows **Stop turn**

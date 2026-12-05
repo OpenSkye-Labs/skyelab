@@ -1,5 +1,5 @@
 //! #252 item 5, before the first send: the checkout menu showed only its folder icon on a narrow footer. It now shows
-//! "Local checkout" or moves into the footer's "…" menu, and it gives way before the machine does.
+//! "Local checkout" or moves into the footer's "…" menu, and the machine gives way before it does (#287).
 
 use super::composer_footer_overflow_test::{MACHINE, docks, more_name, names, redraw};
 use super::worktree_thread_test::{fixture, open_thread, wait_until};
@@ -30,8 +30,8 @@ fn the_drafts_checkout_shows_its_label_or_moves_into_the_overflow(cx: &mut gpui:
                 .debug_bounds(Box::leak(format!("footer-machine-{id}").into_boxed_str()))
                 .is_some();
             assert!(
-                !menu || machine,
-                "ORDER: the checkout keeps its label while the machine went into the \"…\" at {at}"
+                menu || !machine,
+                "ORDER: the machine keeps its label while the checkout went into the \"…\" at {at}"
             );
             if !menu {
                 moved += 1;

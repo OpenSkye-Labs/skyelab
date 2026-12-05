@@ -152,7 +152,16 @@ impl BranchPicker {
             Some(owner.read(cx).focus_handle(cx))
         });
         self.return_focus = back.map(|h| (window.window_handle(), h));
-        self.query.update(cx, |q, cx| q.focus(window, cx));
+        self.focus_empty_search(window, cx);
+    }
+
+    /// Focuses the search, emptied: a name typed last time (a branch since made or switched to) would hide the
+    /// rest of the list (#285).
+    pub(super) fn focus_empty_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.query.update(cx, |q, cx| {
+            q.set_value("", window, cx);
+            q.focus(window, cx)
+        });
     }
 
     /// Picking sets the worktree base rather than switching: a new thread that will run in its own worktree.

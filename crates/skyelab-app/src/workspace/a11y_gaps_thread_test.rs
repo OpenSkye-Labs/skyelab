@@ -71,7 +71,9 @@ fn after_a_turn(cx: &mut TestAppContext) -> Vec<ElementSnapshot> {
 #[gpui::test]
 fn the_footer_chips_are_named_labels(cx: &mut TestAppContext) {
     let t = after_a_turn(cx);
-    let names = labels(&t, Role::Label);
+    let mut names = labels(&t, Role::Label);
+    // The branch opens its picker after a send too (#287): a named button.
+    names.extend(labels(&t, Role::Button));
     for chip in ["Account: ", "Branch: ", "Checkout: "] {
         assert!(
             names.iter().any(|l| l.starts_with(chip) && l.len() > chip.len()),

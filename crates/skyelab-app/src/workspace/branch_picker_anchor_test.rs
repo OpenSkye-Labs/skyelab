@@ -65,4 +65,6 @@ fn the_branch_chip_opens_its_picker_on_the_chip(cx: &mut TestAppContext) {
     let picker = thread.read_with(cx, |t, _| t.branch_picker.clone());
     picker.read_with(cx, |p, _| assert!(p.open && p.anchored.is_none(), "open in the card"));
     assert!(popover(cx).is_none(), "not in a popover");
+    // #285: the name typed in the chip's search is gone, so the card lists every branch again.
+    assert_eq!(node(cx, "Filter branches").value(), Some(""), "STALE_FILTER");
 }
