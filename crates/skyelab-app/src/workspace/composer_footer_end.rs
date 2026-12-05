@@ -181,10 +181,13 @@ impl ThreadView {
     /// Whether the footer's branch chip opens the picker: this machine's folder (a draft, or a sent thread not in a
     /// worktree of its own, #287), or another machine's thread that switches there (1.14).
     pub(super) fn footer_branch_switches(&self, cx: &gpui::App) -> bool {
+        // A read-only sent thread keeps its plain label rather than a disabled button.
         let own_folder = || {
-            self.thread
-                .as_ref()
-                .is_some_and(|t| t.worktree_branch.is_none())
+            !self.read_only
+                && self
+                    .thread
+                    .as_ref()
+                    .is_some_and(|t| t.worktree_branch.is_none())
         };
         self.remote_picker_target(cx).is_some()
             || (self.remote.is_none()
