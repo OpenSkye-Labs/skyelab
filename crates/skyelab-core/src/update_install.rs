@@ -116,16 +116,15 @@ pub fn preflight(install: &Install) -> anyhow::Result<()> {
     let (Install::MacApp(target) | Install::AppImage(target)) = install else {
         return Ok(());
     };
-    let probe = beside(target, "probe")?;
-    remove_all(&probe);
-    if fs::create_dir(&probe).is_err() {
-        let folder = target.parent().unwrap_or(target);
-        bail!(
+    // Unique per process, and never removed unless this call made it, so an entry already there is left alone.
+    let probe = beside(target, &format!("probe-{}", std::process::id()))?;
+    fs::create_dir(&probe).with_context(|| {
+        format!(
             "SkyeLab can't write to {}, where it is installed. Move SkyeLab to a folder you can write to, then \
              reopen it.",
-            folder.display()
-        );
-    }
+            target.parent().unwrap_or(target).display()
+        )
+    })?;
     let _ = fs::remove_dir(&probe);
     Ok(())
 }

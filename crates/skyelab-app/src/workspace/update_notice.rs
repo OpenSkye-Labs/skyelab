@@ -499,6 +499,9 @@ fn details(cx: &App) -> AnyElement {
         .when_some(note(cx), |d, e| {
             d.child(
                 div()
+                    .id("update-note")
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(e.clone())
                     .text_size(ui::META)
                     .text_color(theme.muted_foreground)
                     .child(e),

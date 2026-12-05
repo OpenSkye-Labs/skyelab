@@ -56,12 +56,15 @@ fn a_folder_it_cannot_write_to_is_refused_up_front() {
     let dir = tempfile::tempdir().expect("tempdir");
     let target = dir.path().join("SkyeLab.app");
     std::fs::create_dir(&target).expect("mkdir");
+    let theirs = dir.path().join(".SkyeLab.app.probe");
+    std::fs::create_dir(&theirs).expect("mkdir");
     preflight(&Install::MacApp(target.clone())).expect("writable");
     assert_eq!(
         std::fs::read_dir(dir.path()).expect("dir").count(),
-        1,
-        "the probe is cleaned up"
+        2,
+        "the probe is cleaned up and an entry it didn't make is kept"
     );
+    assert!(theirs.is_dir());
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).expect("chmod");
     let err = preflight(&Install::MacApp(target)).expect_err("read-only");
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).expect("chmod");
