@@ -271,6 +271,40 @@ fn no_installer_means_no_install_button(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_translocated_copy_says_why_and_never_downloads(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (fetch, _) = counting_fetch("v99.0.0");
+    cx.update(|cx| updates::init(Some(dir.path().join("s.toml")), fetch, cx));
+    cx.run_until_parked();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let download: updates::Download = Arc::new(move |_, _, _| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        Err(std::io::Error::other("unused"))
+    });
+    let app = Path::new("/private/var/folders/ab/T/AppTranslocation/0A1B/d/SkyeLab.app");
+    cx.update(|cx| {
+        updates::set_installer(
+            Some(updates::Installer {
+                install: skyelab_core::update_install::Install::MacApp(app.to_owned()),
+                download,
+                dir: dir.path().join("downloads"),
+            }),
+            cx,
+        )
+    });
+    assert_eq!(
+        cx.update(|cx| updates::blocked(cx)),
+        Some(skyelab_core::update_install::TRANSLOCATED)
+    );
+    assert!(!cx.update(|cx| updates::can_install(cx)));
+    cx.update(updates::install);
+    cx.run_until_parked();
+    assert_eq!(step(cx), None);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[gpui::test]
 fn a_failed_install_shows_on_the_next_start(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("tempdir");
     let downloads = dir.path().join("downloads");

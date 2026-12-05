@@ -95,33 +95,45 @@ impl Remote {
     }
 }
 
-/// The device's scopes as checkboxes, on one wrapping line under its name. Each click dispatches [`SetDeviceScope`]
-/// to the Workspace, which owns the sharing.
-pub(super) fn checkboxes(d: &ApprovedDevice) -> impl gpui::IntoElement {
-    use gpui::{ParentElement as _, Styled as _};
-    crate::ui::h_flex()
-        .flex_wrap()
-        .gap_x_4()
-        .gap_y_1()
+/// The device's scopes as checkboxes under its name, each with what it allows beside it (#286). Each click dispatches
+/// [`SetDeviceScope`] to the Workspace, which owns the sharing.
+pub(super) fn checkboxes(d: &ApprovedDevice, theme: &crate::ui::Theme) -> impl gpui::IntoElement {
+    use gpui::{InteractiveElement as _, ParentElement as _, Styled as _};
+    crate::ui::v_flex()
+        .gap_1()
         .pt_1()
         .children(DeviceScope::ALL.map(|scope| {
             let (node_id, key_hash) = (d.node_id.clone(), d.key_hash.clone());
-            crate::ui::Checkbox::new(gpui::SharedString::from(format!(
-                "scope-{}-{}-{scope:?}",
-                d.node_id, d.key_hash
-            )))
-            .xsmall()
-            .checked(d.scopes.contains(&scope))
-            .label(scope.label())
-            .accessibility_label(format!("{}: {}", d.name, scope.label()))
-            .on_click(move |on, window, cx| {
-                let set = SetDeviceScope {
-                    node_id: node_id.clone(),
-                    key_hash: key_hash.clone(),
-                    scope,
-                    on: *on,
-                };
-                crate::workspace::dispatch(Box::new(set), window, cx)
-            })
+            let hint = format!("scope-hint-{}-{scope:?}", d.node_id);
+            crate::ui::h_flex()
+                .flex_wrap()
+                .gap_x_2()
+                .child(
+                    crate::ui::Checkbox::new(gpui::SharedString::from(format!(
+                        "scope-{}-{}-{scope:?}",
+                        d.node_id, d.key_hash
+                    )))
+                    .xsmall()
+                    .checked(d.scopes.contains(&scope))
+                    .label(scope.label())
+                    .accessibility_label(format!("{}: {}", d.name, scope.label()))
+                    .on_click(move |on, window, cx| {
+                        let set = SetDeviceScope {
+                            node_id: node_id.clone(),
+                            key_hash: key_hash.clone(),
+                            scope,
+                            on: *on,
+                        };
+                        crate::workspace::dispatch(Box::new(set), window, cx)
+                    }),
+                )
+                .child(
+                    gpui::div()
+                        .debug_selector(move || hint)
+                        .min_w_0()
+                        .text_size(crate::ui::META)
+                        .text_color(theme.muted_foreground)
+                        .child(scope.hint()),
+                )
         }))
 }

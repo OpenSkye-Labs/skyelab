@@ -41,8 +41,9 @@ pub fn verify_own_peer(tailnet: &dyn Tailnet, peer: SocketAddr) -> Result<String
     Ok(who.node.stable_id)
 }
 
-/// The peers an environment picker offers: the user's own untagged devices that are online, never this node.
-/// The same ownership rule as [`is_own_device`], from `status` instead of `whois`.
+/// The peers an environment picker offers: the user's own untagged devices that are online, never this node, and
+/// never a phone, tablet or TV (they only connect, never share). The same ownership rule as [`is_own_device`], from
+/// `status` instead of `whois`.
 pub fn own_online_peers(self_node: &Node, peers: Vec<Node>) -> Vec<Node> {
     let Some(me) = self_node.user_id.filter(|&id| id != 0) else {
         return Vec::new();
@@ -58,6 +59,14 @@ pub fn own_online_peers(self_node: &Node, peers: Vec<Node>) -> Vec<Node> {
                 && p.user_id == Some(me)
                 && !p.stable_id.is_empty()
                 && p.stable_id != self_node.stable_id
+                && !is_client_only(&p.os)
         })
         .collect()
+}
+
+/// Tailscale's `Hostinfo.OS` for devices that can't run SkyeLab's sharing: "iOS" (iPhone and iPad), "android", "tvOS".
+fn is_client_only(os: &str) -> bool {
+    ["ios", "ipados", "android", "tvos"]
+        .iter()
+        .any(|m| os.eq_ignore_ascii_case(m))
 }

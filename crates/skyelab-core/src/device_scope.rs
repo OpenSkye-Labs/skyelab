@@ -44,4 +44,21 @@ impl DeviceScope {
             DeviceScope::Unknown => "Unknown",
         }
     }
+
+    /// What it lets the device do, one line under its checkbox in Settings → Sharing & access.
+    pub fn hint(self) -> &'static str {
+        match self {
+            DeviceScope::OperateThreads => {
+                "List, read and run threads here, under each folder's bound account."
+            }
+            DeviceScope::BrowseFolders => {
+                "See this machine's folders and read their files and changes."
+            }
+            DeviceScope::AddProjects => {
+                "Add a folder here as a project. Picking the folder needs Browse folders."
+            }
+            DeviceScope::Terminal => "Open shells here that run any command as you.",
+            DeviceScope::Unknown => "",
+        }
+    }
 }

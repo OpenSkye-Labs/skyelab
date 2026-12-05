@@ -38,7 +38,11 @@ impl Status {
                 name,
                 port,
                 cert_until,
-            } => Some(format!("On {name}:{port} · certificate valid until {cert_until}").into()),
+            } => {
+                // No-break spaces: the date, time and "UTC" never wrap apart (#286).
+                let until = cert_until.replace(' ', "\u{a0}");
+                Some(format!("On {name}:{port} · certificate valid until {until}").into())
+            }
             Status::Failed(e) => Some(e.clone().into()),
             Status::Off | Status::Starting => None,
         }

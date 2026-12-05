@@ -9,10 +9,13 @@ Every machine you add is part of this window: it connects when SkyeLab starts, r
 switch to a machine, and nothing about a project tells you where it lives except a small **On <machine>** badge.
 
 **Settings → Machines** (under Connections) manages them: whether this machine is shared (its **Sharing &
-access…** button goes to the switch and who may connect), and under **Your machines** every machine you added, with
+access…** button goes to the switch and who may connect; its note says whether sharing is off, on, or on but failing), then
+the same groups as the machine menu: under **Your machines** every machine you added (or a note that there are none yet), with
 its state, an on/off switch, **Retry** (while it is on and not connected: a fresh connection, its wait starting over; that machine's open thread pages stay and pick up where they were),
 **Trust it** (when the name now answers from another machine, below) and **Forget** (removes it and turns off delegating to it; adding it again still
-checks it is the same machine). Your online tailnet devices not added yet are listed there too, with **Add**. **Add by
+checks it is the same machine). Your online tailnet devices not added yet are listed under **Online, not added**, with
+**Add** (and **Refresh**). Phones, tablets and TVs on your tailnet are never offered: they can connect to a machine but
+can't share one. **Add by
 MagicDNS name**: type a name such as `desktop.example.ts.net` and click **Connect**. Only full MagicDNS names work,
 not IP addresses or short names. The other machine must have sharing turned on. The first time, it must also allow
 this device: Settings → Machines → **Waiting for approval** shows this device's code; check that the other machine
@@ -23,10 +26,12 @@ and says so, and SkyeLab asks again the next time it connects. Machines you swit
 are added (on) the first time this version starts.
 
 The machine chip at the start of the strip under the composer (**Studio Mac ⌃⌄**, your machine's name) opens a menu
-of this machine, your machines with their state, and online devices not added yet (picking one adds it). Its last
+of this machine, your machines with their state, and online devices not added yet, by their short names (picking one
+adds it); each row's dot shows its state. Its last
 row, **Manage machines…**, opens Settings → Machines, as does picking one of your machines. The status bar's
 **Machines** item (**1 machine**, **1 of 2 machines** while one is still connecting, **Machines off**) says how
-many are connected; hover it for each one's state, click it for Settings → Machines.
+many are connected; hover it for each one's state, click it for Settings → Machines. Once a thread has its first
+message, its chip is a plain label (**Runs on Studio Mac**) with no menu: a thread stays on its machine.
 
 - **One list.** A machine's threads join the sidebar under **Pinned**, **Working** and the days, mixed in by when
   they last changed, each row with its project, the agent's last reply, its status and its account. Each row's bottom

@@ -51,6 +51,9 @@ mod machine_menu_test;
 #[path = "machines_page_test.rs"]
 mod machines_page_test;
 
+#[path = "machines_polish_menu_test.rs"]
+mod machines_polish_menu_test;
+
 #[path = "settings_scroll_cue_test.rs"]
 mod settings_scroll_cue_test;
 
