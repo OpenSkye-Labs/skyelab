@@ -63,12 +63,13 @@ pub(super) fn stage_app(dmg: &Path, target: &Path) -> anyhow::Result<PathBuf> {
             "-mountpoint",
         ])
         .arg(mount.path())
-        .arg(dmg))?;
+        .arg(dmg))
+    .context("couldn't open the update's disk image")?;
     let new = beside(target, "update")?;
     let copied = single_app(mount.path()).and_then(|app| {
         remove_all(&new);
         run(tool(DITTO).arg(&app).arg(&new))
-            .with_context(|| format!("couldn't write next to {}", target.display()))
+            .with_context(|| format!("couldn't copy the new app next to {}", target.display()))
     });
     let _ = run(tool(HDIUTIL).arg("detach").arg(mount.path()).arg("-force"));
     let checked = copied.and_then(|_| check_app(target, &new));
@@ -113,7 +114,7 @@ pub(super) fn check_app(target: &Path, new: &Path) -> anyhow::Result<()> {
         .filter(|id| !id.is_empty())
     };
     let current = Signature {
-        team: team(target)?,
+        team: team(target).context("couldn't read this SkyeLab's signature")?,
         bundle_id: bundle_id(target),
         ..Default::default()
     };
@@ -137,10 +138,7 @@ pub fn installed_team(success: bool, codesign_dv: &str) -> Result<Option<String>
     if codesign_dv.contains("is not signed at all") {
         return Ok(None);
     }
-    Err(format!(
-        "couldn't read this SkyeLab's signature: {}",
-        codesign_dv.trim()
-    ))
+    Err(format!("codesign: {}", codesign_dv.trim()))
 }
 
 /// The `TeamIdentifier=` in `codesign -dv`'s output; `None` when "not set" (ad-hoc) or missing.
