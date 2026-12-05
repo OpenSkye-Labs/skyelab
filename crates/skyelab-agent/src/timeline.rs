@@ -126,6 +126,8 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
     match record {
         Record::Prompt(text) => items.push(Item::Prompt(text.clone())),
         Record::Steer(text) => items.push(Item::Steer(text.clone())),
+        // An empty delta (a block's opening frame) would start a row with nothing in it.
+        Record::Agent(Event::Delta { text, .. }) if text.is_empty() => {}
         Record::Agent(Event::Delta { kind, text }) => match live(items, *kind) {
             Some(ix) => {
                 if let Item::Live { text: t, .. } = &mut items[ix] {
@@ -442,7 +444,8 @@ fn settled(kind: DeltaKind, text: String, ix: usize) -> Item {
 }
 
 /// A complete text or thinking block: it replaces its streaming row (returned as changed), or is pushed. An empty
-/// one (thinking the agent didn't show) keeps what streamed, or adds nothing.
+/// one (thinking the agent didn't show) keeps what streamed, or adds nothing; when only blanks streamed, the
+/// streaming row goes too (#289: no empty "Thought" rows).
 fn finish(items: &mut Items, kind: DeltaKind, text: &str) -> Option<usize> {
     // The streaming row and the parts split off before it (`split_live`) become the one complete row.
     let at = live(items, kind).map(|last| live_run_start(items, last, kind)..last + 1);
@@ -451,6 +454,10 @@ fn finish(items: &mut Items, kind: DeltaKind, text: &str) -> Option<usize> {
         (true, Some(run)) => live_text(items, run.clone()),
         (true, None) => return None,
     };
+    if let (true, Some(run)) = (text.trim().is_empty(), &at) {
+        items.remove(run.clone());
+        return Some(run.start);
+    }
     match at {
         Some(run) => {
             let ix = run.start;

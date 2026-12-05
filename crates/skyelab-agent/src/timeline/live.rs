@@ -4,7 +4,8 @@
 use super::{DeltaKind, Item, Items, settled};
 
 /// Settles rows still streaming: a block that never completed (the turn failed or was stopped) stays as it
-/// streamed, its split parts (see [`split_live`]) joined again. Returns the first row that changed.
+/// streamed, its split parts (see [`split_live`]) joined again; one that streamed only blanks goes. Returns the
+/// first row that changed.
 pub fn settle_live(items: &mut Items) -> Option<usize> {
     let mut first = None;
     // Rows before the last turn divider were settled when that turn ended; a replayed thread ends hundreds of turns.
@@ -16,9 +17,13 @@ pub fn settle_live(items: &mut Items) -> Option<usize> {
         if let Item::Live { kind, .. } = items[ix] {
             let end = live_run_end(items, ix, kind);
             let text = live_text(items, ix..end);
+            first = first.or(Some(ix));
+            if text.trim().is_empty() {
+                items.remove(ix..end);
+                continue;
+            }
             items.remove(ix + 1..end);
             items[ix] = settled(kind, text, ix);
-            first = first.or(Some(ix));
         }
         ix += 1;
     }

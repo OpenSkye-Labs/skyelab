@@ -95,12 +95,7 @@ pub(super) fn render_thinking<V: ItemsView>(
     } else {
         theme.muted_foreground
     };
-    let first = text
-        .lines()
-        .find(|l| !l.trim().is_empty())
-        .unwrap_or_default()
-        .trim_matches('*')
-        .to_owned();
+    let first = thought_preview(text);
     let label = if live { "Thinking…" } else { "Thought" };
     let body = (open && !text.is_empty()).then(|| {
         let theme = cx.theme();
@@ -124,6 +119,24 @@ pub(super) fn render_thinking<V: ItemsView>(
         )
         .children(body)
         .into_any_element()
+}
+
+/// A thought's collapsed preview: its first line with words, as plain text (no `**` or backticks shown, #289).
+fn thought_preview(text: &str) -> String {
+    let first = text
+        .lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or_default();
+    skyelab_core::markdown::plain_line(first)
+}
+
+#[cfg(test)]
+#[test]
+fn a_thought_preview_drops_markdown_marks() {
+    assert_eq!(
+        thought_preview("\n**Checking** the `value` field\nmore"),
+        "Checking the value field"
+    );
 }
 
 /// The turn's todo list, T3's plan card: done / total, then each step with its state.
