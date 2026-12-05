@@ -34,7 +34,12 @@ impl Settings {
             UpdateStatus::Failed(e) => Some(format!("Couldn't check: {e}")),
         }
         .map(|said| match update_notice::note(cx) {
-            Some(note) => format!("{said}. {note}"),
+            // A failure reads "couldn't …": its own sentence here.
+            Some(note) => {
+                let mut c = note.chars();
+                let first = c.next().map(|f| f.to_uppercase().collect::<String>());
+                format!("{said}. {}{}", first.unwrap_or_default(), c.as_str())
+            }
             None => said,
         });
         let control = gpui::div()
