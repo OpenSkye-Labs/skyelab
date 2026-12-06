@@ -236,35 +236,36 @@ fn thread_row(
     let machine_named = account_named(line, others + account_w, readable_width(&machine, window));
     // The project on line 1 the same way, beside the time or state (or the hover buttons), else its monogram alone;
     // each item there sits after a `gap_1p5`.
-    let hovered_row =
-        snooze.hovered.is_some() && snooze.hovered == marks.shelf.as_ref().map(|s| s.id);
-    let hover_w = if hovered_row {
+    // The hover buttons take room whenever they are drawn: on hover, or while their menu stays open.
+    let shelf_id = marks.shelf.as_ref().map(|s| s.id);
+    let hovered = shelf_id.is_some() && snooze.hovered == shelf_id;
+    let menu_open = marks
+        .shelf
+        .as_ref()
+        .is_some_and(|s| snooze.open.as_ref().is_some_and(|o| o.0 == s.id));
+    let hover_w = if hovered || menu_open {
         gpui::px(56.)
     } else {
         gpui::px(0.)
     };
-    let badges = [pinned, marks.scheduled, marks.group.is_some()]
-        .into_iter()
-        .filter(|on| *on)
-        .count() as f32;
-    let line1 = gpui::px(16. + 6. * 3.) + right_w.max(hover_w) + gpui::px(30. * badges);
+    let badges_w = super::sidebar_badges::badges_width(
+        pinned,
+        marks.group.map(|g| g.0),
+        marks.scheduled,
+        window,
+    );
+    let line1 = gpui::px(16. + 6. * 3.) + right_w.max(hover_w) + badges_w;
     let project_named = account_named(line, line1, readable_width(&project, window));
     let account = account.map(|b| b.dot_only(!named));
     let muted = theme.muted_foreground;
     let selector = format!("row-{}", item.id);
     let group = SharedString::from(format!("hover-{}", item.id));
-    let menu_open = marks
-        .shelf
-        .as_ref()
-        .is_some_and(|s| snooze.open.as_ref().is_some_and(|o| o.0 == s.id));
     let actions = marks
         .shelf
         .clone()
         .map(|s| hover_actions(s, &shelf_name(item, marks, &project), snooze, now, theme));
     // On hover (or with its menu open) the buttons take the status's place in the layout, so the title gives them
     // room and ends in "…" (#104); drawn over it, they cut its letters with no ellipsis.
-    let shelf_id = marks.shelf.as_ref().map(|s| s.id);
-    let hovered = shelf_id.is_some() && snooze.hovered == shelf_id;
     let right = h_flex().text_size(ui::META).map(|el| match actions {
         Some(a) if hovered || menu_open => {
             let fill = if item.selected {
