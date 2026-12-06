@@ -2,6 +2,12 @@
 
 [Back to threads](user-guide-using-threads.md)
 
+- **What a row leaves out.** A thread row's second line, smaller and grayer than its title, skips what every row
+  would repeat: the project while the list shows one project (the project filter is set to one, or only one project
+  has listed threads), and the account while it is the folder's bound account and every listed thread runs on one
+  account. A thread on an account other than its folder's, or a list mixing accounts, names it. The branch, the pull
+  request, a saved machine's name, the state and the time always show; the hover card and screen readers keep the
+  project and account.
 - **Search.** The field at the top of the sidebar filters the listed threads by title and by what was
   said in them (your prompts and the agent's answers, not tool output). Every word must match, in any order. A
   word under four letters must start a word (`out` finds `out` and `outdated`, not `about` or `stdout`); longer

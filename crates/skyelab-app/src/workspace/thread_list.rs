@@ -58,6 +58,7 @@ impl Workspace {
             .and_then(|(_, hits)| hits.as_ref());
         let one_project = self.scope.len() == 1 && self.env.remote_scope.is_empty();
         let same_project = self.lists_one_project();
+        let one_account = self.lists_one_account();
         let mut marks = std::collections::HashMap::new();
         let mut item = |t: &Thread| {
             let id: SharedString = format!("thread-{}", t.id).into();
@@ -147,6 +148,8 @@ impl Workspace {
                     nested: false,
                     machine: None,
                     same_project,
+                    same_account: one_account
+                        && matches!(account, Some(Some(a)) if a.id == t.account_id),
                 },
             );
             SidebarItem {

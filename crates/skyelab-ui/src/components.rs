@@ -22,6 +22,7 @@ pub struct AccountBadge {
     provider: Option<Provider>,
     chip: bool,
     dot_only: bool,
+    size: gpui::Rems,
 }
 
 impl AccountBadge {
@@ -31,6 +32,7 @@ impl AccountBadge {
             provider: None,
             chip: false,
             dot_only: false,
+            size: META,
         }
     }
 
@@ -44,6 +46,7 @@ impl AccountBadge {
             provider: None,
             chip: false,
             dot_only: false,
+            size: META,
         }
     }
 
@@ -83,6 +86,12 @@ impl AccountBadge {
         short
     }
 
+    /// Its text size (`META` unless set), e.g. to match a smaller line around it.
+    pub fn text_size(mut self, size: gpui::Rems) -> Self {
+        self.size = size;
+        self
+    }
+
     /// A tinted 20 px chip instead of inline text.
     pub fn chip(mut self) -> Self {
         self.chip = true;
@@ -101,7 +110,7 @@ impl RenderOnce for AccountBadge {
         h_flex()
             .min_w_0()
             .gap_1p5()
-            .text_size(META)
+            .text_size(self.size)
             .child(StatusDot::new(color))
             .when(!self.dot_only, |row| {
                 row.child(

@@ -3,10 +3,14 @@
 use super::*;
 
 /// Room above a section header.
-const SECTION_GAP: f32 = 20.;
+const SECTION_GAP: f32 = 24.;
+/// Room between a header and its first row.
+const UNDER_HEAD: f32 = 8.;
+/// Room between two rows: their cards read apart.
+const ROW_GAP: f32 = 6.;
 
 impl Sidebar {
-    /// List line `ix`: 20 px above a section header (the groups read apart), 4 under it, 2 between rows.
+    /// List line `ix`: 24 px above a section header (the groups read apart), 8 under it, 6 between rows.
     pub(super) fn render_entry(
         &self,
         ix: usize,
@@ -30,11 +34,11 @@ impl Sidebar {
                 let open = self.opened.contains(&shelf.title);
                 let head = self.fold_head(&shelf.title, shelf.items.len(), open, cx);
                 // The pinned Settled head sits right under its divider.
-                let top = if shelf.paged { 4. } else { 16. };
+                let top = if shelf.paged { 4. } else { SECTION_GAP };
                 (top, focusable(head, self.row_focus(ix), window, ring))
             }
             Entry::ShelfRow(k, i) => (
-                2.,
+                ROW_GAP,
                 self.row(
                     ix,
                     &self.shelves[k].items[i],
@@ -54,7 +58,10 @@ impl Sidebar {
                     .text_color(theme.muted_foreground)
                     .on_click(cx.listener(|this, _, _, cx| this.show_more(cx)))
                     .child(format!("Show {more} more"));
-                (2., focusable(row, self.row_focus(ix), window, theme.ring))
+                (
+                    ROW_GAP,
+                    focusable(row, self.row_focus(ix), window, theme.ring),
+                )
             }
             Entry::Header(s) => {
                 let s = &self.sections[s];
@@ -79,16 +86,16 @@ impl Sidebar {
                     window,
                     theme,
                 );
-                (if i == 0 { 4. } else { 2. }, row)
+                (if i == 0 { UNDER_HEAD } else { ROW_GAP }, row)
             }
             Entry::ArchivedHead => {
                 let head = self.archived_head(theme);
                 let head = focusable(head, self.row_focus(ix), window, theme.ring);
-                (if ix == 0 { 0. } else { 16. }, head)
+                (if ix == 0 { 0. } else { SECTION_GAP }, head)
             }
             Entry::Archived(i) => match &self.archived {
                 Some(a) => (
-                    2.,
+                    ROW_GAP,
                     self.row(ix, &a.items[i], true, (now, fade_now), window, theme),
                 ),
                 None => (0., div().into_any_element()),

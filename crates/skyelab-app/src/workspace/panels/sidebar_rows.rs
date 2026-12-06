@@ -5,8 +5,8 @@ use super::sidebar::{Ask, RowAccount, RowMarks, SidebarItem, SidebarSection, Sno
 use super::sidebar_a11y::{shelf_name, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
 use super::sidebar_meta::{
-    MetaWidth, account_named, account_readable, branch_icon_width, meta_floors, meta_width,
-    shares_line,
+    MetaWidth, ROW_META, account_named, account_readable, branch_icon_width, meta_floors,
+    row_meta_width, shares_line,
 };
 use super::sidebar_snooze::hover_actions;
 use super::*;
@@ -201,11 +201,13 @@ fn thread_row(
             .into_any_element(),
     };
     let account = match &item.account {
+        // Every row would repeat it (`RowMarks::same_account`).
+        _ if marks.same_account => None,
         // Without the provider: the meta line is narrow, and the label names the login.
         Some(RowAccount::Bound(acc)) => {
-            Some(ui::AccountBadge::new(acc.id.clone(), acc.label.clone()))
+            Some(ui::AccountBadge::new(acc.id.clone(), acc.label.clone()).text_size(ROW_META))
         }
-        Some(RowAccount::Unbound) => Some(ui::AccountBadge::unbound()),
+        Some(RowAccount::Unbound) => Some(ui::AccountBadge::unbound().text_size(ROW_META)),
         Some(RowAccount::Hidden) | None => None,
     };
     // The account keeps a readable name where the line holds it beside the other items at their floors, else its
@@ -280,9 +282,9 @@ fn thread_row(
         ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
-        // T3's card inset (8 px above and below the two lines), so neighbouring rows don't touch.
-        .py_2()
-        .gap_0p5()
+        // 10 px above and below the two lines and 4 between them: a 62 px card (#302's was 56).
+        .py_2p5()
+        .gap_1()
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list
         .font_weight(gpui::FontWeight::NORMAL)
         .on_click(move |_, window, cx| dispatch(action.boxed_clone(), window, cx))
@@ -325,16 +327,16 @@ fn thread_row(
         )
         .child(
             h_flex()
-                .h(gpui::px(18.))
+                .h(gpui::px(16.))
                 .min_w_0()
                 .gap_1()
                 .relative()
                 .children(meta.recorder(marks.nested, snooze.sidebar.clone()))
-                .text_size(ui::META)
+                .text_size(ROW_META)
                 .text_color(muted)
                 // Empty under a one-project filter; left out under a comparison group's row and when every row shares it.
                 .when(marks.shows_project(&project), |el| {
-                    let w = meta_width(&project, window);
+                    let w = row_meta_width(&project, window);
                     el.child(ui::Monogram::new(&project)).child(
                         crate::workspace::shown_text::label(
                             format!("row-project:{}", item.id),
@@ -386,7 +388,7 @@ fn thread_row(
                         .rsplit_once('/')
                         .map_or(b.as_ref(), |(_, end)| end)
                         .to_owned();
-                    let w = meta_width(&end, window);
+                    let w = row_meta_width(&end, window);
                     h_flex()
                         .map(|el| shares_line(el, branch_icon_width(window), w, 4., gpui::px(56.)))
                         .gap_0p5()

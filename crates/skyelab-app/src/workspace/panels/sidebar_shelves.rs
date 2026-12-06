@@ -7,7 +7,7 @@ use crate::ui::SkyeIcon;
 const SHELF_ROOM: gpui::Pixels = gpui::px(160.);
 
 /// How tall the opened Settled shelf's rows get before they scroll (three rows), so the list keeps the room.
-const PINNED_MAX_H: gpui::Pixels = gpui::px(184.);
+const PINNED_MAX_H: gpui::Pixels = gpui::px(204.);
 
 impl Sidebar {
     pub(super) fn entries(&self) -> Vec<Entry> {

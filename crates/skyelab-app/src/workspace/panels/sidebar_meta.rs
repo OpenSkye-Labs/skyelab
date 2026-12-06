@@ -3,10 +3,22 @@
 use crate::ui;
 use gpui::Styled as _;
 
-/// `text`'s width on a meta line (+1 px for rounding, `docs/gpui/fitting.md`).
+/// A thread row's meta line text: a step under the title's time and status, so the title carries the row.
+pub(super) const ROW_META: gpui::Rems = ui::MICRO;
+
+/// `text`'s width in `META` (+1 px for rounding, `docs/gpui/fitting.md`).
 pub(in crate::workspace) fn meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
+    text_width(text, ui::META, window)
+}
+
+/// `text`'s width on a thread row's meta line ([`ROW_META`]).
+pub(super) fn row_meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
+    text_width(text, ROW_META, window)
+}
+
+fn text_width(text: &str, size: gpui::Rems, window: &gpui::Window) -> gpui::Pixels {
     let style = window.text_style();
-    let size = ui::META.to_pixels(window.rem_size());
+    let size = size.to_pixels(window.rem_size());
     window
         .text_system()
         .shape_line(
@@ -43,7 +55,7 @@ pub(super) fn gives_way(el: gpui::Div, readable: gpui::Pixels) -> gpui::Div {
 
 /// The account's narrowest readable width on a meta line: its dot, the badge's gap and the name's first letters.
 pub(super) fn account_readable(label: &str, window: &gpui::Window) -> gpui::Pixels {
-    gpui::px(6. + 6.) + meta_width(&ui::shown_text::readable_prefix(label), window)
+    gpui::px(6. + 6.) + row_meta_width(&ui::shown_text::readable_prefix(label), window)
 }
 
 /// Whether the account keeps its name: a `meta` line (unknown before the first frame: yes) less what the other items
@@ -116,17 +128,17 @@ pub(super) fn meta_floors(
     let mut items = vec![px(0.)]; // the spacer
     let project = item.project.clone().unwrap_or_default();
     if marks.shows_project(&project) {
-        items.push(px(16.) + px(4.) + meta_width(&project, window).min(px(120.)));
+        items.push(px(16.) + px(4.) + row_meta_width(&project, window).min(px(120.)));
     }
     if let Some(m) = &marks.machine {
-        items.push((icon + gap + meta_width(m, window)).min(px(96.)));
+        items.push((icon + gap + row_meta_width(m, window)).min(px(96.)));
     }
     if let Some(pr) = &marks.pr {
-        items.push(icon + gap + meta_width(&pr.label, window) + icon + gap);
+        items.push(icon + gap + row_meta_width(&pr.label, window) + icon + gap);
     }
     if let Some(b) = &marks.branch {
         let end = b.rsplit_once('/').map_or(b.as_ref(), |(_, end)| end);
-        items.push(branch_icon_width(window) + meta_width(end, window).min(px(56.)));
+        items.push(branch_icon_width(window) + row_meta_width(end, window).min(px(56.)));
     }
     // One gap (`gap_1`) between each pair, the account included.
     items.iter().copied().fold(px(0.), |a, b| a + b) + px(4.) * items.len() as f32
