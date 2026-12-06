@@ -81,7 +81,9 @@ mod terminals;
 pub(crate) mod usage_page;
 pub(crate) mod usage_page_render;
 pub(crate) mod usage_poll;
-use terminal_launch::{terminal_env, unbound_root};
+#[cfg(test)]
+use terminal_launch::terminal_env;
+use terminal_launch::unbound_root;
 mod accounts_file;
 mod add_project;
 mod delegate_remote;
@@ -421,7 +423,7 @@ impl Workspace {
             dock,
             dock_skin,
             account: account_label(&config, &folder),
-            account_id: config.resolve(&folder).map(|a| a.id.clone()),
+            account_id: config.default_for(&folder).map(|a| a.id.clone()),
             project_accounts: Default::default(),
             _project_accounts: None,
             folder_label: match dirs::home_dir() {

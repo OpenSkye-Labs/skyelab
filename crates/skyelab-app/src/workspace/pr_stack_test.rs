@@ -165,12 +165,13 @@ fn pr_stack_stops_at_a_failed_layer_and_keeps_the_dialog_open(cx: &mut gpui::Tes
 }
 
 #[gpui::test]
-fn pr_stack_a_rebound_folder_is_refused_before_gh_runs(cx: &mut gpui::TestAppContext) {
+fn pr_stack_a_removed_account_is_refused_before_gh_runs(cx: &mut gpui::TestAppContext) {
     let (r, cx) = rig(cx);
     let gh = stacked(&r, "SUCCESS", cx);
     let (_, dialog) = thread_dialog(&r, cx);
     let mut config = AccountsConfig::load(&r.f.accounts_path).expect("load");
     config.remove_binding(&r.f.project_dir).expect("unbind");
+    config.accounts.retain(|a| a.id != "acme");
     config.save(&r.f.accounts_path).expect("save");
     press(&dialog, cx);
     press(&dialog, cx);
@@ -178,7 +179,10 @@ fn pr_stack_a_rebound_folder_is_refused_before_gh_runs(cx: &mut gpui::TestAppCon
         dialog.read_with(cx, |d, _| d.error.is_some())
     });
     let error = dialog.read_with(cx, |d, _| d.error.clone()).expect("error");
-    assert!(error.contains("isn't bound"), "{error}");
+    assert!(
+        error.contains("account 'acme' is not in accounts.toml"),
+        "{error}"
+    );
     assert!(lines(&gh.join("fake-gh.actions")).is_empty());
 }
 

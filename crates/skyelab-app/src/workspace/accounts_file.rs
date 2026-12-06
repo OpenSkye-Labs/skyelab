@@ -24,5 +24,5 @@ pub(super) fn account_label(
     config: &skyelab_core::AccountsConfig,
     folder: &std::path::Path,
 ) -> Option<gpui::SharedString> {
-    config.resolve(folder).map(|a| a.label.clone().into())
+    config.default_for(folder).map(|a| a.label.clone().into())
 }

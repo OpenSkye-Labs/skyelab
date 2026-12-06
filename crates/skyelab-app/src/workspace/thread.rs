@@ -338,7 +338,7 @@ impl ThreadView {
             window: window.window_handle(),
             branch_picker,
             scripts,
-            folder_account: config.resolve(&cwd).cloned(),
+            folder_account: config.thread_account(&cwd, None).ok().cloned(),
             _live: skyelab_core::debug::Live::new("thread views"),
             focus: cx.focus_handle(),
             ask_focus: cx.focus_handle(),

@@ -1,5 +1,5 @@
 //! Sign in on a needs-auth MCP row: a terminal runs the agent CLI's per-server login in the thread's folder, under
-//! the folder's bound account only, then the workspace offers to restart the agent so the server reconnects.
+//! the thread's own account only, then the workspace offers to restart the agent so the server reconnects.
 
 use super::github::mcp_login_args;
 use super::thread::ThreadViewEvent;
@@ -58,28 +58,43 @@ fn sign_in_opens_a_terminal_under_the_folder_account(cx: &mut gpui::TestAppConte
 }
 
 #[gpui::test]
-fn sign_in_refuses_a_folder_bound_elsewhere(cx: &mut gpui::TestAppContext) {
+fn sign_in_refuses_an_account_the_folder_turned_off(cx: &mut gpui::TestAppContext) {
     let f = fixture();
     let (ws, thread, cx) = open_thread(&f, cx);
     send(cx);
     wait_until(cx, "thread stored", |cx| {
         thread.read_with(cx, |t, _| t.thread.is_some())
     });
-    // The thread claims an account the folder isn't bound to: never sign in under either.
-    thread.update(cx, |t, cx| {
-        if let Some(row) = t.thread.as_mut() {
-            row.account_id = "other".into();
-        }
-        cx.emit(ThreadViewEvent::McpSignIn("linear".into()));
-    });
-    cx.run_until_parked();
+    // The thread runs under "other", which the folder turned off: never sign in under either account.
+    let mut off = f.config.clone();
+    off.bindings[0].disabled = vec!["other".into()];
+    ws.update(cx, |ws, _| ws.config = off);
+    let sign_in = |cx: &mut VisualTestContext| {
+        thread.update(cx, |t, cx| {
+            if let Some(row) = t.thread.as_mut() {
+                row.account_id = "other".into();
+            }
+            cx.emit(ThreadViewEvent::McpSignIn("linear".into()));
+        });
+        cx.run_until_parked();
+    };
+    sign_in(cx);
     wait_until(cx, "an error on the thread", |cx| {
         thread.read_with(cx, |t, _| t.error.is_some())
     });
+    let error = thread.read_with(cx, |t, _| t.error.clone()).expect("error");
+    assert!(error.contains("account 'other' is turned off"), "{error}");
     let before = tab_names(&ws, cx);
     assert!(!before.iter().any(|n| n.starts_with("Sign in")), "{before:?}");
+    let other_login = f.project.parent().expect("parent").join(".claude-other/fake-mcp-login");
     assert!(!f.account_dir.join("fake-mcp-login").exists());
-    assert!(!f.project.parent().expect("parent").join(".claude-other/fake-mcp-login").exists());
+    assert!(!other_login.exists());
+
+    // Another default alone no longer stops it: the sign-in runs under the thread's own account.
+    ws.update(cx, |ws, _| ws.config = f.config.clone());
+    sign_in(cx);
+    wait_until(cx, "the fake ran mcp login as other", |_| other_login.exists());
+    assert!(!f.account_dir.join("fake-mcp-login").exists());
 }
 
 #[gpui::test]

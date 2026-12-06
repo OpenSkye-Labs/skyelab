@@ -40,7 +40,7 @@ pub(super) fn scan(
     project: &Project,
     taken: &std::collections::HashSet<String>,
 ) -> Result<Scan> {
-    let Some(account) = config.resolve(&project.path).cloned() else {
+    let Some(account) = config.default_for(&project.path).cloned() else {
         bail!(
             "{} isn't bound to an account. Bind it in Settings, then import its sessions.",
             project.path.display()
@@ -54,7 +54,11 @@ pub(super) fn scan(
     let rows = import::list(account.provider, &account.config_dir, &folder)
         .into_iter()
         // A subfolder bound to another account runs there: its sessions aren't this account's to continue.
-        .filter(|t| config.resolve(&t.cwd).is_some_and(|a| a.id == account.id))
+        .filter(|t| {
+            config
+                .default_for(&t.cwd)
+                .is_some_and(|a| a.id == account.id)
+        })
         .map(|t| Row {
             imported: taken.contains(&t.id),
             checked: false,
@@ -87,7 +91,7 @@ pub(super) fn import_picks(
     picks: &[Transcript],
 ) -> Result<Imported> {
     let account = config
-        .resolve(&project.path)
+        .default_for(&project.path)
         .filter(|a| a.id == account_id)
         .with_context(|| {
             format!(
@@ -99,7 +103,7 @@ pub(super) fn import_picks(
     for pick in picks {
         let ours = pick.path.starts_with(&account.config_dir)
             && config
-                .resolve(&pick.cwd)
+                .default_for(&pick.cwd)
                 .is_some_and(|a| a.id == account.id);
         let read = ours
             .then(|| {

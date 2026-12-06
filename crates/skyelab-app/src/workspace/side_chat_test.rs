@@ -1,7 +1,7 @@
 //! Acceptance: `/side <question>` opens a side chat in the right dock that runs in the parent's folder under the
 //! parent's account, as its own agent session (the parent's session, timeline and events are untouched), hidden from
 //! the sidebar and listed in the parent's details; "Bring back" puts its answer in the parent's composer as a chip;
-//! a folder rebound to another account (or unbound) refuses to make one.
+//! a folder with the parent's account turned off (or the account removed) refuses to make one.
 
 use super::*;
 #[cfg(unix)]
@@ -187,7 +187,7 @@ fn a_side_chat_runs_beside_its_thread_and_brings_its_answer_back(cx: &mut gpui::
 }
 
 #[test]
-fn a_rebound_or_unbound_folder_makes_no_side_chat() {
+fn a_turned_off_or_removed_account_makes_no_side_chat() {
     let f = fixture();
     let mut s = f.store.lock().expect("store");
     let p = s.create_project("demo", &f.project).expect("project");
@@ -205,14 +205,27 @@ fn a_rebound_or_unbound_folder_makes_no_side_chat() {
 
     let mut rebound = f.config.clone();
     rebound.bindings.clear();
+    let unbound = rebound.clone();
     rebound
         .add_binding(Binding::new(f.project.clone(), "other".into()))
         .expect("bind other");
-    let mut unbound = f.config.clone();
-    unbound.bindings.clear();
     for config in [&rebound, &unbound] {
+        let ok = config.thread_account(&f.project, Some("acme"));
+        assert!(ok.is_ok(), "another default or none doesn't stop acme");
+    }
+    let mut off = f.config.clone();
+    off.bindings.clear();
+    let mut removed = off.clone();
+    removed.remove_account("acme").expect("remove");
+    let mut binding = Binding::new(f.project.clone(), "other".into());
+    binding.disabled = vec!["acme".into()];
+    off.add_binding(binding).expect("bind other");
+    for (config, says) in [
+        (&off, "account 'acme' is turned off for"),
+        (&removed, "account 'acme' is not in accounts.toml any more"),
+    ] {
         let e = create(&mut s, config, &parent, "Side").expect_err("refused");
-        assert!(e.to_string().contains("isn't bound to acme"), "{e}");
+        assert!(e.to_string().contains(says), "{e}");
     }
     assert!(
         s.side_chats(parent.id).expect("list").is_empty(),

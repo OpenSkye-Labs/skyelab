@@ -111,13 +111,8 @@ pub(super) fn create(
     if let Some(why) = crate::workspace::thread::history_refusal(parent) {
         bail!(why);
     }
-    match config.resolve(&parent.cwd) {
-        Some(a) if a.id == parent.account_id => {}
-        _ => bail!(
-            "{} isn't bound to {} any more, so a side chat can't start there",
-            parent.cwd.display(),
-            parent.account_id
-        ),
+    if let Err(e) = config.thread_account(&parent.cwd, Some(&parent.account_id)) {
+        bail!("A side chat can't start there: {e:#}");
     }
     let events = store.events_since(parent.id, 0)?;
     let context = crate::workspace::thread_extras::fork::side_prompt(&parent.title, &events);
@@ -163,13 +158,11 @@ impl ThreadView {
         if let Some(why) = crate::workspace::thread::history_refusal(row) {
             return Some(why);
         }
-        match self.config.resolve(&self.cwd) {
-            Some(a) if a.id == row.account_id => None,
-            _ => Some(format!(
-                "This folder isn't bound to {} any more, so a side chat can't start here.",
-                row.account_id
-            )),
-        }
+        (self
+            .config
+            .thread_account(&self.cwd, Some(&row.account_id))
+            .err())
+        .map(|e| format!("A side chat can't start here: {e:#}"))
     }
 
     pub(in crate::workspace) fn new_side_chat(

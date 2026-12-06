@@ -85,7 +85,7 @@ impl<A: Agents> StoreBackend<A> {
             }
             (Some(_), _) => return Err(not_found("thread in that project")),
         };
-        let bound = config.resolve(&cwd).map(|a| a.id.clone());
+        let bound = config.default_for(&cwd).map(|a| a.id.clone());
         match (&bound, &account) {
             (None, _) => {
                 return Err(refused(

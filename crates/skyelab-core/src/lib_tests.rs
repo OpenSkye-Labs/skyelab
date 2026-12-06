@@ -40,7 +40,7 @@ fn cfg() -> AccountsConfig {
 }
 
 fn resolved(dir: &str) -> Option<String> {
-    cfg().resolve(&p(dir)).map(|a| a.id.clone())
+    cfg().default_for(&p(dir)).map(|a| a.id.clone())
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn relative_dir_and_dotdot_binding_never_resolve() {
     let mut c = cfg();
     c.bindings[0].path = p("/nonexistent/x/../work/acme");
     assert!(c.validate().is_err());
-    assert!(c.resolve(&p("/nonexistent/work/acme")).is_none());
+    assert!(c.default_for(&p("/nonexistent/work/acme")).is_none());
 }
 
 #[test]

@@ -66,7 +66,7 @@ fn marker_bin(dir: &Path) -> PathBuf {
 fn resume_passes_flag_and_id() {
     let dir = temp_dir("flag");
     let cfg = config(&dir, "a");
-    let a = cfg.resolve(&dir).cloned().expect("bound");
+    let a = cfg.default_for(&dir).cloned().expect("bound");
     let launch = Launch {
         account: &a,
         dir: &dir,
@@ -89,7 +89,7 @@ fn resume_passes_flag_and_id() {
 fn resume_rejects_flag_like_id() {
     let dir = temp_dir("badid");
     let cfg = config(&dir, "a");
-    let a = cfg.resolve(&dir).cloned().expect("bound");
+    let a = cfg.default_for(&dir).cloned().expect("bound");
     for id in ["--dangerously-skip-permissions", "-x", "a b", "", "a;b"] {
         let launch = Launch {
             account: &a,
@@ -110,11 +110,11 @@ fn resume_rejects_flag_like_id() {
     assert!(!dir.join("ran").exists(), "a refused resume started claude");
 }
 
-/// The caller resolved "a" and recorded it; by spawn time the folder is bound to "b".
+/// The caller planned "a"; by spawn time "a" is turned off for the folder, or gone from the config.
 #[test]
 fn binding_changed_between_plan_and_spawn_aborts() {
     let dir = temp_dir("toctou");
-    let planned = config(&dir, "a").resolve(&dir).cloned().expect("bound");
+    let planned = config(&dir, "a").default_for(&dir).cloned().expect("bound");
     let launch = Launch {
         account: &planned,
         dir: &dir,
@@ -126,15 +126,17 @@ fn binding_changed_between_plan_and_spawn_aborts() {
         attachments: &[],
         mode: Default::default(),
     };
-    let err = start_with_bin(&marker_bin(&dir), &config(&dir, "b"), &launch)
+    let mut turned_off = config(&dir, "b");
+    turned_off.bindings[0].disabled = vec!["a".into()];
+    let err = start_with_bin(&marker_bin(&dir), &turned_off, &launch)
         .err()
-        .expect("a rebound folder must not start");
-    assert!(err.to_string().contains("now bound to 'b'"), "{err:#}");
-    let unbound = AccountsConfig {
-        bindings: vec![],
-        ..config(&dir, "a")
+        .expect("an account turned off by spawn time must not start");
+    assert!(err.to_string().contains("turned off"), "{err:#}");
+    let removed = AccountsConfig {
+        accounts: vec![account("b", &dir)],
+        ..config(&dir, "b")
     };
-    assert!(start_with_bin(&marker_bin(&dir), &unbound, &launch).is_err());
+    assert!(start_with_bin(&marker_bin(&dir), &removed, &launch).is_err());
     assert!(
         !dir.join("ran").exists(),
         "an aborted launch started claude"
@@ -154,7 +156,7 @@ fn group_alive(pgid: i64) -> bool {
 fn kill_does_not_wait_behind_a_blocked_write() {
     let dir = temp_dir("blocked");
     let cfg = config(&dir, "a");
-    let a = cfg.resolve(&dir).cloned().expect("bound");
+    let a = cfg.default_for(&dir).cloned().expect("bound");
     let launch = Launch {
         account: &a,
         dir: &dir,

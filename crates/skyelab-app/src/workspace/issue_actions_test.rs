@@ -98,7 +98,9 @@ fn close_not_planned_with_a_comment_rereads_the_row_and_reopen_brings_it_back(
 }
 
 #[gpui::test]
-fn gh_errors_stay_in_the_dialog_and_a_rebind_is_refused_before_gh(cx: &mut gpui::TestAppContext) {
+fn gh_errors_stay_in_the_dialog_and_a_removed_account_is_refused_before_gh(
+    cx: &mut gpui::TestAppContext,
+) {
     let (r, cx) = rig(cx);
     let gh = github(&r, cx);
     let page = issues_page(&r, cx);
@@ -116,11 +118,15 @@ fn gh_errors_stay_in_the_dialog_and_a_rebind_is_refused_before_gh(cx: &mut gpui:
     let before = lines(&gh.join("fake-gh.actions")).len();
     let mut config = AccountsConfig::load(&r.f.accounts_path).expect("load");
     config.remove_binding(&r.f.project_dir).expect("unbind");
+    config.accounts.retain(|a| a.id != "acme");
     config.save(&r.f.accounts_path).expect("save");
     d.update_in(cx, |d, window, cx| d.act(Act::Comment, window, cx));
     wait_until(cx, "refused", |cx| {
         d.read_with(cx, |d, _| {
-            !d.busy && d.error.as_ref().is_some_and(|e| e.contains("isn't bound"))
+            !d.busy
+                && d.error
+                    .as_ref()
+                    .is_some_and(|e| e.contains("account 'acme' is not in accounts.toml"))
         })
     });
     assert_eq!(lines(&gh.join("fake-gh.actions")).len(), before);

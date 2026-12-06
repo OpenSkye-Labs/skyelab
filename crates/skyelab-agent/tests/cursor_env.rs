@@ -81,7 +81,7 @@ fn env_check_in_child() {
     let err = start_with_bin(&bin, &AccountsConfig::default(), &launch)
         .err()
         .expect("unbound folder must not start");
-    assert!(err.to_string().contains("not bound"), "{err:#}");
+    assert!(err.to_string().contains("not in accounts.toml"), "{err:#}");
     let mut moved = config.clone();
     moved.accounts[0].provider = Provider::Claude;
     let err = start_with_bin(&bin, &moved, &launch)

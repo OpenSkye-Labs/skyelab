@@ -168,7 +168,7 @@ fn path_lookup_in_child() {
     }
     let dir = PathBuf::from(std::env::var(DIR).expect("dir"));
     let cfg = bound(&dir, &dir.join("acct"));
-    let account = cfg.resolve(&dir).cloned().expect("bound");
+    let account = cfg.default_for(&dir).cloned().expect("bound");
     let launch = Launch {
         account: &account,
         dir: &dir,

@@ -53,14 +53,14 @@ fn a_symlinked_skyelab_folder_is_refused(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn worktrees_bound_to_another_account_are_refused(cx: &mut TestAppContext) {
+fn worktrees_that_turn_the_account_off_are_refused(cx: &mut TestAppContext) {
     let mut f = fixture();
     let dir = f.project.join(".skyelab/worktrees");
     std::fs::create_dir_all(&dir).expect("mkdir");
-    f.config
-        .add_binding(Binding::new(dir.clone(), "other".into()))
-        .expect("bind");
-    assert_refused(&f, cx, "not this thread's account");
+    let mut off = Binding::new(dir.clone(), "other".into());
+    off.disabled = vec!["acme".into()];
+    f.config.add_binding(off).expect("bind");
+    assert_refused(&f, cx, "account 'acme' is turned off");
     let left: Vec<_> = std::fs::read_dir(&dir).expect("read").collect();
     assert!(
         left.is_empty(),

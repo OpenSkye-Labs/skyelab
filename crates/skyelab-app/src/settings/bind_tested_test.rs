@@ -74,7 +74,7 @@ fn the_tested_path_binds_in_place(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let saved = AccountsConfig::load(&path).expect("load");
-    assert_eq!(saved.resolve(&api).map(|a| a.id.as_str()), Some("home"));
+    assert_eq!(saved.default_for(&api).map(|a| a.id.as_str()), Some("home"));
     view.read_with(cx, |v, _| {
         assert_eq!(
             v.test_result

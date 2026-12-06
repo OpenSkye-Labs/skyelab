@@ -89,7 +89,7 @@ fn cursor_launch_env_and_strict_binding_invariant() {
         ]
     );
     assert!(
-        c.resolve(&unbound_dir).is_none(),
+        c.default_for(&unbound_dir).is_none(),
         "unbound folders never fall back to a Cursor account"
     );
     assert!(c.launch_env(&unbound_dir).is_err());
@@ -117,7 +117,7 @@ fn cursor_launch_env_and_strict_binding_invariant() {
     );
     let stale_cfg = load(&stale_toml).expect("load stale");
     assert!(
-        stale_cfg.resolve(&bound_dir).is_none(),
+        stale_cfg.default_for(&bound_dir).is_none(),
         "stale binding without resolved snapshot must refuse"
     );
 }

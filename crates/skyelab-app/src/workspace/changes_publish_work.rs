@@ -1,5 +1,5 @@
 //! What Commit, Push, Pull and Open PR run, off the UI thread: the Changes tab's buttons here and another device's
-//! `git` calls (protocol 1.12) run these same steps, under the thread's recorded account and its folder's binding.
+//! `git` calls (protocol 1.12) run these same steps, under the thread's recorded account, checked in its folder.
 
 use super::Target;
 use crate::workspace::changes_hooks::{hook_env, hooks_note};
@@ -9,8 +9,8 @@ use anyhow::{Context as _, Result};
 use skyelab_git::GitHub;
 use std::path::{Path, PathBuf};
 
-/// The binding as saved right now, like an agent launch (an outside edit may have moved the folder): the folder must
-/// still resolve to the thread's account, and an action that needs GitHub gets that account's gh config dir.
+/// accounts.toml as saved right now, like an agent launch (an outside edit may have changed it): the thread's account
+/// must still be allowed in the folder, and an action that needs GitHub gets that account's gh config dir.
 pub(in crate::workspace) fn prepare(
     target: &mut Target,
     github: bool,
@@ -19,7 +19,7 @@ pub(in crate::workspace) fn prepare(
     target.config = crate::workspace::accounts_now(accounts_file, &target.config);
     push_account(&target.config, &target.dir, &target.account_id)?;
     if github {
-        target.gh_dir = Some(target.config.github_config_dir(&target.dir)?);
+        target.gh_dir = Some(target.config.account_github_dir(&target.account_id)?);
     }
     Ok(())
 }

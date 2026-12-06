@@ -301,7 +301,7 @@ fn worktree_thread_runs_in_the_worktree_under_the_projects_account(cx: &mut Test
         })
     });
 
-    // A terminal there runs under the thread's account, and refuses once the folder means another.
+    // A terminal there runs under the thread's account, and refuses once the folder turns it off.
     let opts = worktree::terminal_options(&f.config, &wt, "acme").expect("terminal options");
     assert_eq!(opts.cwd, wt);
     assert_eq!(
@@ -309,13 +309,16 @@ fn worktree_thread_runs_in_the_worktree_under_the_projects_account(cx: &mut Test
         f.account_dir.to_str()
     );
     let mut rebound = f.config.clone();
+    let mut off = Binding::new(f.project.join(".skyelab/worktrees"), "other".into());
+    off.disabled = vec!["acme".into()];
     rebound
-        .add_binding(Binding::new(
-            f.project.join(".skyelab/worktrees"),
-            "other".into(),
-        ))
-        .expect("bind worktrees to another account");
-    assert!(worktree::terminal_options(&rebound, &wt, "acme").is_err());
+        .add_binding(off)
+        .expect("turn acme off for the worktrees");
+    let err = worktree::terminal_options(&rebound, &wt, "acme").err();
+    assert!(
+        err.as_ref().is_some_and(|e| format!("{e:#}").contains("turned off")),
+        "{err:?}"
+    );
 
     // Discard: refused while the agent runs, then removes the clean worktree and clears the row.
     std::fs::remove_file(wt.join("agent.txt")).expect("clean up");

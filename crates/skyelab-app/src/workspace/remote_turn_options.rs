@@ -123,7 +123,7 @@ impl super::ThreadView {
         if let Some(why) = skyelab_core::prompt::over_limit(text) {
             return Err(why);
         }
-        let Some(account) = self.config.resolve(&self.cwd).cloned() else {
+        let Some(account) = self.config.default_for(&self.cwd).cloned() else {
             return Err(
                 "this folder isn't bound to an account on this machine; bind it there first".into(),
             );

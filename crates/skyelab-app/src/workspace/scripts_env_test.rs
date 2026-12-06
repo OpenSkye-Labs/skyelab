@@ -43,7 +43,7 @@ fn a_script_terminal_gets_only_the_bound_accounts_env() {
         assert!(known, "unexpected {k} in a script's env");
     }
 
-    // A worktree names itself too; a thread's account must still be the folder's.
+    // A worktree names itself too; a script runs under the thread's own account, unless it is turned off there.
     let wt = f.project.join(".skyelab/worktrees/w");
     std::fs::create_dir_all(&wt).expect("mkdir");
     let (options, _) = script_options(&f.config, &wt, &f.project, Some("acme")).expect("worktree");
@@ -51,7 +51,24 @@ fn a_script_terminal_gets_only_the_bound_accounts_env() {
         options.env["SKYELAB_WORKTREE_PATH"],
         wt.to_str().expect("utf-8")
     );
-    assert!(script_options(&f.config, &wt, &f.project, Some("other")).is_err());
+    let (options, account) =
+        script_options(&f.config, &wt, &f.project, Some("other")).expect("other's thread");
+    assert_eq!(account.map(|a| a.id).as_deref(), Some("other"));
+    let other = f.config.accounts.iter().find(|a| a.id == "other").expect("other");
+    assert_eq!(
+        options.env["CLAUDE_CONFIG_DIR"],
+        other.config_dir.to_str().expect("utf-8"),
+        "the thread's account, not the folder's default"
+    );
+    let terminal = super::worktree::terminal_options(&f.config, &wt, "other").expect("terminal");
+    assert_eq!(
+        terminal.env["CLAUDE_CONFIG_DIR"],
+        other.config_dir.to_str().expect("utf-8"),
+        "a thread's terminal runs under the thread's account too"
+    );
+    let mut off = f.config.clone();
+    off.bindings[0].disabled = vec!["other".into()];
+    assert!(script_options(&off, &wt, &f.project, Some("other")).is_err());
     let unbound = f.project.parent().expect("parent").to_path_buf();
     assert!(script_options(&f.config, &unbound, &unbound, None).is_err());
 

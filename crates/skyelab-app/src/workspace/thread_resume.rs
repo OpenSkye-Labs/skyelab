@@ -16,7 +16,7 @@ impl ThreadView {
         text: String,
         attachments: Vec<skyelab_agent::Attachment>,
         thread: Thread,
-        resolved: Option<Account>,
+        resolved: Result<Account, String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -35,14 +35,12 @@ impl ThreadView {
             self.resume_refused = Some(BUSY_ELSEWHERE.into());
             return cx.notify();
         }
-        match refusal(&thread.account_id, resolved.as_ref()) {
-            None => {
+        match resolved {
+            Ok(account) => {
                 self.resume_refused = None;
-                if let Some(account) = resolved {
-                    self.launch(text, attachments, account, Some(thread), window, cx);
-                }
+                self.launch(text, attachments, account, Some(thread), window, cx);
             }
-            Some(why) => {
+            Err(why) => {
                 self.composer.attachments.extend(attachments); // kept with the unsent text
                 self.resume_refused = Some(why.into());
                 cx.notify();
@@ -109,19 +107,23 @@ pub(in crate::workspace) fn can_continue(t: &Thread) -> bool {
         && (t.agent_session_id.is_some() || t.forked_from.is_some() || t.side_of.is_some())
 }
 
-/// Why a thread that ran under `account_id` can't continue under the folder's binding `now` (its session lives in
-/// that account's dir); `None` when it can. Never another account. No path: this text also goes to remote clients.
-pub(in crate::workspace) fn refusal(account_id: &str, now: Option<&Account>) -> Option<String> {
-    match now {
-        Some(a) if a.id == account_id => None,
-        Some(other) => Some(format!(
-            "This folder is now bound to {} ({}), but this thread ran under {account_id}. Its session can't \
-             continue under another account.",
-            other.label, other.id
-        )),
-        None => Some(format!(
-            "This folder isn't bound to {account_id} any more (unbound, or its binding needs re-confirming in \
-             Settings), so this thread can't continue."
-        )),
+/// Why a thread that ran under `account_id` can't continue in `dir` now (the account is gone, changed or turned off
+/// there); `None` when it can. Never another account. No path: this text also goes to remote clients.
+pub(in crate::workspace) fn refusal(
+    config: &skyelab_core::AccountsConfig,
+    dir: &std::path::Path,
+    account_id: &str,
+) -> Option<String> {
+    config
+        .thread_account(dir, Some(account_id))
+        .err()
+        .map(|e| refusal_text(Some(account_id), &e))
+}
+
+/// The can't-continue notice for a thread under `stored` (none: a new thread) that `e` refused.
+pub(in crate::workspace) fn refusal_text(stored: Option<&str>, e: &anyhow::Error) -> String {
+    match stored {
+        Some(id) => format!("This thread runs under {id}, which can't run here now: {e:#}"),
+        None => format!("{e:#}"),
     }
 }

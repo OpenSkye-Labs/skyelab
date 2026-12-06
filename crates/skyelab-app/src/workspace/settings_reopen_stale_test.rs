@@ -35,11 +35,11 @@ fn reopened_settings_does_not_clobber_an_outside_edit(cx: &mut TestAppContext) {
 
     let saved = AccountsConfig::load(&f.accounts_path).expect("load");
     assert!(
-        saved.resolve(&f.project_dir).is_none(),
+        saved.default_for(&f.project_dir).is_none(),
         "the Settings edit reached disk"
     );
     assert!(
-        saved.resolve(&other).is_some(),
+        saved.default_for(&other).is_some(),
         "STALE SETTINGS CLOBBERED the outside binding"
     );
 }

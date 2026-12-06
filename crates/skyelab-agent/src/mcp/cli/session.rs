@@ -51,7 +51,7 @@ impl Session {
             Some(_) => None,
             None => AccountsConfig::load(&dirs.accounts)
                 .map_err(|e| Fail(exit::FAILED, format!("{e:#}")))?
-                .resolve(cwd)
+                .default_for(cwd)
                 .map(|a| a.id.clone()),
         };
         let client = clients::cli_client(&settings.outside, account, folder_account.as_deref())
@@ -177,7 +177,7 @@ impl Session {
                 ),
             )
         })?;
-        match config.resolve(&dir) {
+        match config.default_for(&dir) {
             Some(a) if a.id == self.account => {}
             Some(a) => {
                 return Err(Fail(

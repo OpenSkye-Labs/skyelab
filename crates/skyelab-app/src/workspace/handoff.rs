@@ -101,12 +101,15 @@ impl Workspace {
                 bail!("this thread already runs on {}", to.label());
             }
             let cwd = crate::workspace::thread_extras::fork::start_folder(&src, &project.path);
-            let account = match config.resolve(&cwd) {
-                Some(a) if a.provider == to => a.clone(),
-                bound => {
+            // The project's default when it is of that provider, else the first such account allowed here.
+            let pick = (config.default_for(&cwd).filter(|a| a.provider == to))
+                .or_else(|| (config.allowed_accounts(&cwd).into_iter()).find(|a| a.provider == to));
+            let account = match pick {
+                Some(a) => a.clone(),
+                None => {
                     return Ok(Outcome::NeedsBinding {
                         folder: crate::ui::short_path(&cwd, dirs::home_dir().as_deref()),
-                        bound: bound.map(account_name),
+                        bound: config.default_for(&cwd).map(account_name),
                         accounts: config
                             .accounts
                             .iter()

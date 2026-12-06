@@ -85,7 +85,7 @@ pub fn check_remote_target<'a>(
     link: &DelegationLink,
     dir: &Path,
 ) -> Result<&'a Account, Refusal> {
-    let Some(target) = config.resolve(dir) else {
+    let Some(target) = config.default_for(dir) else {
         return Err(Refusal::BadRequest(
             "that project's folder isn't bound to an account on this machine; SkyeLab never picks one".into(),
         ));

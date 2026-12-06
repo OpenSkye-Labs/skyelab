@@ -291,7 +291,7 @@ pub(crate) fn dated<T>(rows: Vec<T>, updated: impl Fn(&T) -> &str) -> Arc<Vec<Da
 /// One project's list, blocking: the folder's bound account in `config` (accounts.toml as saved now), then that
 /// account's gh, only when it has a GitHub login. The repo is the folder's github.com `origin`.
 pub(crate) fn read_group(config: &AccountsConfig, dir: &Path, gh: &Path, filter: Filter) -> Group {
-    let Some(account) = config.resolve(dir) else {
+    let Some(account) = config.default_for(dir) else {
         return Group {
             account: None,
             listing: Listing::Unbound,

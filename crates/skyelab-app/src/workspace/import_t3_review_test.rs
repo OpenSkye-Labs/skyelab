@@ -169,8 +169,8 @@ fn a_parent_and_its_child_on_different_accounts_both_come_in(cx: &mut TestAppCon
     let text = import(&view, cx);
     assert!(!text.contains("left out"), "{text}");
     let after = AccountsConfig::load(&rig.f.accounts_path).expect("load");
-    assert_eq!(after.resolve(&parent).map(|a| a.id.as_str()), Some("acme"));
-    assert_eq!(after.resolve(&child).map(|a| a.id.as_str()), Some("other"));
+    assert_eq!(after.default_for(&parent).map(|a| a.id.as_str()), Some("acme"));
+    assert_eq!(after.default_for(&child).map(|a| a.id.as_str()), Some("other"));
 }
 
 #[test]

@@ -22,7 +22,7 @@ pub(super) type HookEnv = Vec<(OsString, OsString)>;
 /// agents could have written them; `None` when the repo's folders couldn't be listed, so nobody knows.
 pub(super) fn hook_env(config: &AccountsConfig, dir: &Path) -> Result<(HookEnv, Option<bool>)> {
     let account = config
-        .resolve(dir)
+        .default_for(dir)
         .with_context(|| format!("{} isn't bound to an account", dir.display()))?;
     let mut env: Vec<(OsString, OsString)> = account
         .launch_env()?

@@ -22,7 +22,7 @@ impl ChangesView {
         let dir = self.dir.clone();
         let task = cx.background_spawn(async move {
             let config = super::accounts_now(file.as_deref(), &config);
-            let account = config.resolve(&dir)?;
+            let account = config.default_for(&dir)?;
             let signed_in = account
                 .gh_config_dir
                 .as_deref()

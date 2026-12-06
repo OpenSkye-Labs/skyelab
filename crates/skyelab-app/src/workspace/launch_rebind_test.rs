@@ -1,4 +1,4 @@
-//! The launch checks the folder's binding as accounts.toml says right before it spawns, not as the
+//! The launch checks its account in the folder as accounts.toml says right before it spawns, not as the
 //! view's copy of the config said when the prompt was sent.
 
 use super::thread::ThreadView;
@@ -13,14 +13,14 @@ fn a_rebind_saved_just_before_launch_is_refused(cx: &mut TestAppContext) {
     let accounts = r.home.path().join("accounts.toml");
     let mut rebound = r.config.clone();
     rebound.remove_binding(&r.dir).expect("unbind");
-    rebound
-        .add_binding(Binding::new(r.dir.clone(), "me".into()))
-        .expect("rebind");
-    assert_eq!(rebound.resolve(&r.dir).map(|a| a.id.as_str()), Some("me"));
+    let mut off = Binding::new(r.dir.clone(), "me".into());
+    off.disabled = vec!["work".into()];
+    rebound.add_binding(off).expect("rebind");
+    assert_eq!(rebound.default_for(&r.dir).map(|a| a.id.as_str()), Some("me"));
     rebound.save(&accounts).expect("save");
     cx.update(|cx| cx.set_global(AccountsFile(accounts.clone())));
 
-    // The view still believes the folder is work's.
+    // The view still believes work may run here.
     let (config, backend, project) = (r.config.clone(), backend(&r), r.project.clone());
     let (view, cx) =
         cx.add_window_view(|window, cx| ThreadView::new(&project, config, backend, window, cx));
@@ -36,6 +36,6 @@ fn a_rebind_saved_just_before_launch_is_refused(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.session.is_none()),
         "no agent started"
     );
-    assert!(error.contains("now bound to 'me'"), "{error}");
+    assert!(error.contains("account 'work' is turned off for"), "{error}");
     assert_ne!(row(&r).map(|t| t.status).as_deref(), Some("running"));
 }

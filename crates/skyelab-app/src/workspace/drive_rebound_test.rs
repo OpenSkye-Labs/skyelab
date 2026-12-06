@@ -1,4 +1,4 @@
-//! A parent can't read, check or message its own child once the child's project is bound to another account:
+//! A parent can't read, check or message its own child once the child's project turns the parent's account off:
 //! `check_drive` holds on the connection thread (`drivable`) and again on the UI thread (`delegated_send`).
 #![cfg(unix)]
 
@@ -10,7 +10,7 @@ use skyelab_agent::mcp::{Caller, Tool};
 use skyelab_core::Binding;
 
 #[gpui::test]
-fn a_child_rebound_to_another_account_is_out_of_reach(cx: &mut TestAppContext) {
+fn a_child_whose_folder_turns_the_account_off_is_out_of_reach(cx: &mut TestAppContext) {
     let (rig, accounts, config) = rig();
     let (ws, cx) = open(&rig, accounts, config.clone(), cx);
     let store = rig.store.clone();
@@ -51,8 +51,14 @@ fn a_child_rebound_to_another_account_is_out_of_reach(cx: &mut TestAppContext) {
     rebound
         .add_binding(Binding::new(work_b, "me".into()))
         .expect("rebind");
+    // Another default alone keeps the child in reach.
+    cx.update(|_, cx| orchestrate::set_config(cx, &rebound));
+    host_call(cx, caller(), Tool::ThreadStatus { thread_id: child }).expect("still reachable");
+    if let Some(b) = rebound.bindings.last_mut() {
+        b.disabled = vec!["work".into()];
+    }
 
-    // The connection thread's config sees the rebind.
+    // The connection thread's config sees "work" turned off.
     cx.update(|_, cx| orchestrate::set_config(cx, &rebound));
     for tool in [
         Tool::ThreadStatus { thread_id: child },
@@ -67,7 +73,7 @@ fn a_child_rebound_to_another_account_is_out_of_reach(cx: &mut TestAppContext) {
     ] {
         let what = format!("{tool:?}");
         let err = host_call(cx, caller(), tool).expect_err(&what);
-        assert!(err.contains("'me'"), "{what}: {err}");
+        assert!(err.contains("'work' is turned off"), "{what}: {err}");
     }
 
     // Only the UI's config sees it: the UI re-checks before sending.
@@ -82,7 +88,7 @@ fn a_child_rebound_to_another_account_is_out_of_reach(cx: &mut TestAppContext) {
         },
     )
     .expect_err("the UI's check refuses");
-    assert!(err.contains("'me'"), "{err}");
+    assert!(err.contains("'work' is turned off"), "{err}");
 
     let rows = store
         .lock()

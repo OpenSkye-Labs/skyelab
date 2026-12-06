@@ -73,7 +73,7 @@ impl Workspace {
                     if let Some(b) = config.binding_for(&path) {
                         bindings.insert(id, b.path.clone());
                     }
-                    (id, config.resolve(&path).cloned())
+                    (id, config.default_for(&path).cloned())
                 })
                 .collect();
             (accounts, bindings)

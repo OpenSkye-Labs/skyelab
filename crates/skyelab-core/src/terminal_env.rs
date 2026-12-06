@@ -5,7 +5,7 @@ use anyhow::Context as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::AccountsConfig;
+use crate::{Account, AccountsConfig};
 
 /// Env for a terminal in `dir`, on top of the inherited allowlist skyelab-terminal keeps: the bound account's dirs,
 /// and git's https credentials from its gh only (none at all without one). A provider home the account doesn't
@@ -16,14 +16,27 @@ pub fn terminal_env(
     dir: &Path,
     unbound: &Path,
 ) -> anyhow::Result<HashMap<String, String>> {
+    terminal_env_as(config, dir, config.default_for(dir), unbound)
+}
+
+/// [`terminal_env`] under `account` (a thread's own, already checked with [`AccountsConfig::check_use`]) instead of
+/// the folder's default.
+pub fn terminal_env_as(
+    config: &AccountsConfig,
+    dir: &Path,
+    account: Option<&Account>,
+    unbound: &Path,
+) -> anyhow::Result<HashMap<String, String>> {
     let text = |p: &Path| {
         p.to_str()
             .map(str::to_owned)
             .with_context(|| format!("{} is not valid UTF-8", p.display()))
     };
-    let account = config.resolve(dir);
     let bound = match account {
-        Some(_) => config.launch_env(dir)?,
+        Some(a) => {
+            config.check_use(dir, a)?;
+            a.launch_env()?
+        }
         None => Vec::new(),
     };
     let mut env = HashMap::new();

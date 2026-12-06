@@ -176,7 +176,7 @@ impl Workspace {
                 let saved = c.clone();
                 for choice in &choices {
                     let dir = &choice.dir;
-                    match saved.resolve(dir) {
+                    match saved.default_for(dir) {
                         Some(a) if a.id == choice.account => accepted.push(choice.clone()),
                         Some(a) => {
                             refused.push((dir.clone(), format!("it is now bound to {}", a.label)))

@@ -185,7 +185,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(account) = self.config.resolve(target.dir()) {
+        if let Some(account) = self.config.default_for(target.dir()) {
             let id = account.id.clone();
             return self.finish_add(target, Some(id), window, cx);
         }
@@ -274,7 +274,7 @@ fn add_row(
         Target::Clone { .. } => SkyeIcon::Link,
         _ => SkyeIcon::FolderPlus,
     };
-    let bound = config.resolve(&dir).map(|a| a.label.clone());
+    let bound = config.default_for(&dir).map(|a| a.label.clone());
     let subtitle = match (&bound, paths::git_info(&dir)) {
         (Some(label), _) => format!("Runs on {label}, the account its folder is bound to"),
         (None, Some(Some(branch))) => format!("git · {branch} · choose its account next"),
@@ -290,7 +290,7 @@ fn add_row(
     .group("Add");
     match bound {
         Some(_) => {
-            let id = config.resolve(&dir).map(|a| a.id.clone());
+            let id = config.default_for(&dir).map(|a| a.id.clone());
             Entry {
                 run: run_on(ws, move |ws, window, cx| {
                     ws.finish_add(target.clone(), id.clone(), window, cx)

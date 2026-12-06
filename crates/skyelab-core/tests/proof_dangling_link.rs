@@ -23,7 +23,7 @@ fn bound_folder_swapped_for_a_dangling_link_is_stale() {
     std::os::unix::fs::symlink(root.join("not-there-yet"), &acme).expect("dangling symlink");
     assert!(c.bindings[0].is_stale(), "DANGLING_NOT_STALE");
     assert_eq!(
-        c.resolve(&acme.join("x")).map(|a| a.id.clone()),
+        c.default_for(&acme.join("x")).map(|a| a.id.clone()),
         None,
         "DANGLING_NOT_STALE"
     );

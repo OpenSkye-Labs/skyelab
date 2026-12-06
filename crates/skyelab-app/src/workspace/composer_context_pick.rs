@@ -30,7 +30,7 @@ pub(crate) fn may_reference(
 ) -> bool {
     t.account_id == account
         && config
-            .resolve(bound_folder(t, project_path))
+            .default_for(bound_folder(t, project_path))
             .is_some_and(|a| a.id == account)
 }
 

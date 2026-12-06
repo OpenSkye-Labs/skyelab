@@ -118,7 +118,7 @@ fn an_undo_toast_closes_when_its_folder_is_bound_again(cx: &mut TestAppContext) 
     assert_eq!(
         AccountsConfig::load(&r.path)
             .expect("load")
-            .resolve(&r.api)
+            .default_for(&r.api)
             .map(|a| a.id.clone()),
         Some("spare".to_owned()),
         "precondition: bound again to another account"

@@ -131,13 +131,8 @@ impl Workspace {
                 bail!(why);
             }
             let cwd = start_folder(&src, &project.path);
-            match config.resolve(&cwd) {
-                Some(a) if a.id == src.account_id => {}
-                _ => bail!(
-                    "{} isn't bound to {} any more, so this thread can't be forked",
-                    cwd.display(),
-                    src.account_id
-                ),
+            if let Err(e) = config.thread_account(&cwd, Some(&src.account_id)) {
+                bail!("This thread can't be forked here: {e:#}");
             }
             let events = s.events_since(id, 0)?;
             let kept = cut(&events, turns);

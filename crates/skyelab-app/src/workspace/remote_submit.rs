@@ -26,6 +26,15 @@ impl ThreadView {
         if let Some(why) = skyelab_core::prompt::over_limit(text) {
             return Err(why);
         }
+        // shortcut: another machine's new thread runs under this folder's default only; upgrade when a remote turn carries its own account.
+        if self.thread.is_none()
+            && self.required_account.is_none()
+            && self.config.default_for(&self.cwd).is_none()
+        {
+            return Err(
+                "this folder isn't bound to an account on this machine; bind it there first".into(),
+            );
+        }
         if let Some(why) = self
             .thread
             .as_ref()
@@ -62,7 +71,7 @@ impl ThreadView {
         Err(if self.needs_binding {
             "this folder isn't bound to an account on this machine; bind it there first"
         } else if rebound {
-            "this folder is now bound to another account; start a new thread"
+            "this thread's account can't run in this folder now; start a new thread"
         } else if self.read_only {
             "this thread has ended"
         } else {
@@ -72,10 +81,11 @@ impl ThreadView {
     }
 }
 
-/// A refusal as another machine may read it: one naming an account by an email-shaped label or id says so in general
-/// words instead (nothing with an '@' leaves this machine); the details stay in this machine's tab.
+/// A refusal as another machine may read it: one naming an account by an email-shaped label or id, or a local path,
+/// says so in general words instead (nothing with an '@' or a path leaves this machine); the details stay in this
+/// machine's tab.
 fn for_remote(why: String) -> String {
-    match why.contains('@') {
+    match why.contains(['@', '/', '\\']) {
         true => {
             "this thread can't continue here: its folder or account changed on this machine".into()
         }

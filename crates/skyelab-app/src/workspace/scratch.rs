@@ -100,7 +100,7 @@ impl Workspace {
             (Err(e), _) => return self.scratch_failed(&format!("{e:#}"), window, cx),
             (Ok(()), None) => return, // `prepare` ran and returned, so the folder is set
         };
-        let label = self.config.resolve(&dir).map(|acct| acct.label.clone());
+        let label = self.config.default_for(&dir).map(|acct| acct.label.clone());
         let name = project_name(label.as_deref().unwrap_or(&a.account));
         let store = self.backend.store.clone();
         let stored = cx.background_spawn(async move {

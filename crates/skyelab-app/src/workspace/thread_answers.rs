@@ -264,7 +264,7 @@ impl ItemsView for ThreadView {
         // The folder's account only before the thread has a row: a stored thread keeps the provider it ran under.
         let provider = match &self.thread {
             Some(_) => self.provider(),
-            None => self.config.resolve(&self.cwd).map(|a| a.provider),
+            None => self.folder_account.as_ref().map(|a| a.provider),
         };
         (provider == Some(skyelab_core::Provider::Claude)).then_some(|this, text, window, cx| {
             if let Err(why) = this.submit_remote(text, window, cx) {

@@ -117,7 +117,7 @@ pub fn find_accounts(home: &Path, config: &AccountsConfig) -> Vec<FoundAccount> 
 /// Binds `dir` to `account` for a new project, unless it already resolves to that account. A folder bound to
 /// another account stays an error from `add_binding`: the user picks again, nothing is overwritten.
 pub fn bind_project(config: &mut AccountsConfig, dir: &Path, account: &str) -> Result<()> {
-    if config.resolve(dir).is_some_and(|a| a.id == account) {
+    if config.default_for(dir).is_some_and(|a| a.id == account) {
         return Ok(());
     }
     config.add_binding(Binding::new(dir.to_path_buf(), account.to_string()))

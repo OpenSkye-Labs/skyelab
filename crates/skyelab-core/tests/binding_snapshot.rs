@@ -23,7 +23,7 @@ fn config(path: &Path) -> AccountsConfig {
 }
 
 fn id(c: &AccountsConfig, dir: &Path) -> Option<String> {
-    c.resolve(dir).map(|a| a.id.clone())
+    c.default_for(dir).map(|a| a.id.clone())
 }
 
 fn real_tempdir() -> (tempfile::TempDir, PathBuf) {

@@ -158,10 +158,16 @@ mod reads {
             "{view:?}"
         );
         assert_eq!((calls(&s.gh_acme), calls(&s.gh_other)), (1, 0));
-        // A thread recorded under another account than the folder's binding is refused, as Push refuses it.
+        // A thread under another account than the folder's default reads with that account's own gh.
         let view = read_pr(&s.config, &s.project, "other", URL, &fake_gh());
+        assert!(matches!(view, PrView::Status(_)), "{view:?}");
+        assert_eq!((calls(&s.gh_acme), calls(&s.gh_other)), (1, 1));
+        // Once the folder turns that account off it is refused, as Push refuses it.
+        let mut off = s.config.clone();
+        off.bindings[0].disabled = vec!["other".into()];
+        let view = read_pr(&off, &s.project, "other", URL, &fake_gh());
         assert!(matches!(view, PrView::Failed(_)), "{view:?}");
-        assert_eq!((calls(&s.gh_acme), calls(&s.gh_other)), (1, 0));
+        assert_eq!((calls(&s.gh_acme), calls(&s.gh_other)), (1, 1));
     }
 
     #[test]

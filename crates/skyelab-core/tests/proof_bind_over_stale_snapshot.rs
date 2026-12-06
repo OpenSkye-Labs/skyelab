@@ -30,7 +30,7 @@ fn binding_the_old_target_of_a_stale_link_is_not_silently_dead() {
     symlink(&other, &link).expect("retarget");
 
     let added = c.add_binding(Binding::new(real.clone(), "acme".into()));
-    let got = c.resolve(&real).map(|a| a.id.clone());
+    let got = c.default_for(&real).map(|a| a.id.clone());
     assert!(
         added.is_err() || got.as_deref() == Some("acme"),
         "SILENT_DEAD_BINDING: add_binding accepted {} but resolve gives {got:?}",

@@ -69,8 +69,10 @@ fn login_status_models_title_usage_and_import_for_antigravity() {
         models.iter().any(|m| m.id == "claude-sonnet-4-5"),
         "Antigravity lists non-Gemini models too"
     );
-    // Unbound folder refused.
-    assert!(list_antigravity_models(&bin, &config, &acct_a, &root).is_err());
+    // An account whose login changed since it was read is refused.
+    let mut moved = acct_a.clone();
+    moved.config_dir = root.join("elsewhere");
+    assert!(list_antigravity_models(&bin, &config, &moved, &proj).is_err());
 
     // generate_title uses bounded ACP one_shot.
     let prompt = title_prompt("Fix login", "Fixed it.");

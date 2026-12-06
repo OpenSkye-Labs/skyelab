@@ -81,11 +81,11 @@ fn nothing_is_bound_without_a_pick_and_nothing_is_hidden(cx: &mut TestAppContext
     import(&view, cx);
     let after = AccountsConfig::load(&rig.f.accounts_path).expect("load");
     assert_eq!(after.bindings.len(), before.bindings.len() + 1, "exactly one new binding");
-    assert_eq!(after.resolve(&alpha).map(|a| a.id.as_str()), Some("acme"));
+    assert_eq!(after.default_for(&alpha).map(|a| a.id.as_str()), Some("acme"));
     assert_eq!(after.accounts, before.accounts, "accounts untouched");
     let new = after.bindings.iter().find(|b| b.path == alpha).expect("alpha's binding");
     assert_eq!(new.resolved(), Some(alpha.as_path()), "bound to the folder the preview showed");
-    assert!(after.resolve(&beta).is_none());
+    assert!(after.default_for(&beta).is_none());
     assert!(project_at(&rig, &alpha));
     assert!(!project_at(&rig, &beta), "an unchecked project writes nothing");
 
@@ -132,7 +132,7 @@ fn a_binding_changed_after_the_preview_keeps_that_folder_out(cx: &mut TestAppCon
     assert!(text.contains("alpha was left out: it is now bound to Personal"), "{text}");
     assert!(!project_at(&rig, &alpha));
     let now = AccountsConfig::load(&rig.f.accounts_path).expect("load");
-    assert_eq!(now.resolve(&alpha).map(|a| a.id.as_str()), Some("other"));
+    assert_eq!(now.default_for(&alpha).map(|a| a.id.as_str()), Some("other"));
 }
 
 /// `n` threads with no messages in the rig's own (bound) project, written in one transaction.

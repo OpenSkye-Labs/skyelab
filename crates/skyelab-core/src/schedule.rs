@@ -206,7 +206,7 @@ pub fn run_account<'a>(
     folder: &Path,
     saved: &str,
 ) -> Result<&'a Account, String> {
-    match config.resolve(folder) {
+    match config.default_for(folder) {
         Some(a) if a.id == saved => Ok(a),
         Some(a) => Err(format!(
             "Its folder is now bound to {}, not {saved}. Edit and save it to switch.",

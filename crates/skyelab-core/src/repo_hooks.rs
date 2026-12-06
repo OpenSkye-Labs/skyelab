@@ -11,7 +11,7 @@ impl AccountsConfig {
     /// agent working there could plant a hook that would run with this account's login. Unbound or stale counts as
     /// another account.
     pub fn repo_hooks_allowed(&self, dir: &Path, folders: &[PathBuf]) -> bool {
-        let Some(me) = self.resolve(dir) else {
+        let Some(me) = self.default_for(dir) else {
             return false;
         };
         let roots: Vec<PathBuf> = folders.iter().filter_map(|w| canonical(w)).collect();
@@ -35,7 +35,7 @@ impl AccountsConfig {
             .iter()
             .cloned()
             .chain(bound)
-            .all(|f| self.resolve(&f).is_some_and(|a| a.id == me.id))
+            .all(|f| self.default_for(&f).is_some_and(|a| a.id == me.id))
     }
 }
 

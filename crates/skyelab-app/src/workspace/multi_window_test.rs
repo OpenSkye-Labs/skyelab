@@ -133,7 +133,7 @@ fn two_windows_share_one_thread_view(cx: &mut TestAppContext) {
         .expect("settings open");
     settings.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();
-    let b_bound = cx.update(|_, cx| b.read(cx).config.resolve(&f.project_dir).is_some());
+    let b_bound = cx.update(|_, cx| b.read(cx).config.default_for(&f.project_dir).is_some());
     assert!(!b_bound, "B reloaded the accounts A saved");
 
     // 2: closing (archiving) it in one window removes it from both.

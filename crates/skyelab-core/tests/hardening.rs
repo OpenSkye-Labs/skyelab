@@ -80,10 +80,10 @@ fn symlinked_binding_depth_uses_canonical_path() {
     let c = load(&toml).expect("valid");
     let work = deep.join("src");
     std::fs::create_dir_all(&work).expect("mkdir");
-    assert_eq!(c.resolve(&work).map(|a| a.id.as_str()), Some("inner"));
-    assert_eq!(c.resolve(&deep).map(|a| a.id.as_str()), Some("inner"));
+    assert_eq!(c.default_for(&work).map(|a| a.id.as_str()), Some("inner"));
+    assert_eq!(c.default_for(&deep).map(|a| a.id.as_str()), Some("inner"));
     assert_eq!(
-        c.resolve(&parent.join("x")).map(|a| a.id.as_str()),
+        c.default_for(&parent.join("x")).map(|a| a.id.as_str()),
         Some("outer")
     );
 }
@@ -129,6 +129,6 @@ fn empty_or_relative_binding_rejected() {
         let mut c = load(&accounts).expect("valid");
         let b = Binding::new(PathBuf::from(bad), "a".into());
         assert!(c.add_binding(b).is_err(), "add_binding accepted {bad:?}");
-        assert!(c.resolve(&abs("/anywhere")).is_none());
+        assert!(c.default_for(&abs("/anywhere")).is_none());
     }
 }

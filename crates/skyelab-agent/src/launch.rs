@@ -11,8 +11,8 @@ use std::process::Command;
 /// none of the account's claude.ai connectors, which agent turns load.
 pub(crate) const NO_CLAUDEAI_MCP: (&str, &str) = ("ENABLE_CLAUDEAI_MCP_SERVERS", "false");
 
-/// The agent's command for `account` in `dir`, checked and scrubbed: `dir` (canonicalized, returned) must still resolve
-/// to `account`, and the env is the allowlist plus the account's own, never the parent's.
+/// The agent's command for `account` in `dir`, checked and scrubbed: `account` must still be allowed in `dir`
+/// (canonicalized, returned) by [`AccountsConfig::check_use`], and the env is the allowlist plus the account's own, never the parent's.
 pub(crate) fn agent_command(
     bin: &Path,
     config: &AccountsConfig,
@@ -21,21 +21,7 @@ pub(crate) fn agent_command(
 ) -> Result<(Command, PathBuf, PathBuf)> {
     // The child starts in the exact folder that was checked, even if a link in `dir` is retargeted.
     let dir = std::fs::canonicalize(dir).with_context(|| format!("opening {}", dir.display()))?;
-    match config.resolve(&dir) {
-        Some(now) if now.same_login(account) => {}
-        Some(now) if now.id == account.id => bail!(
-            "account '{}' changed since this launch was prepared (its config dir, gh login or ssh setting); \
-             nothing was started",
-            now.id
-        ),
-        Some(now) => bail!(
-            "{} is now bound to '{}', not '{}'; nothing was started",
-            dir.display(),
-            now.id,
-            account.id
-        ),
-        None => bail!("{} is not bound to an account", dir.display()),
-    }
+    config.check_use(&dir, account)?;
     let env = account.launch_env()?;
     // A relative dir would resolve inside the untrusted project, and an empty one means ~/.claude.
     if let Some((var, v)) = env.iter().find(|(_, v)| !v.is_absolute()) {

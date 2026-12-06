@@ -133,7 +133,7 @@ impl ThreadView {
             self.composer_account().is_some_and(|a| a.id == *account)
                 && self
                     .config
-                    .resolve(folder)
+                    .default_for(folder)
                     .is_some_and(|a| a.id == *account)
         })
     }

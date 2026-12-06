@@ -146,13 +146,10 @@ pub(super) fn read_pr(
     if let Err(e) = resolves_to(config, dir, account) {
         return PrView::Failed(format!("{e:#}").into());
     }
-    if config
-        .resolve(dir)
-        .is_some_and(|a| a.gh_config_dir.is_none())
-    {
+    if (config.accounts.iter()).any(|a| a.id == account && a.gh_config_dir.is_none()) {
         return PrView::SignIn;
     }
-    let gh_dir = match config.github_config_dir(dir) {
+    let gh_dir = match config.account_github_dir(account) {
         Ok(d) => d,
         Err(e) => return PrView::Failed(format!("{e:#}").into()),
     };

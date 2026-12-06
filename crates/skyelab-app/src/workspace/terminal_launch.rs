@@ -31,7 +31,7 @@ impl Workspace {
         move || {
             let config = config();
             // The tab shows the account this env was built for, from the same read of accounts.toml.
-            let account = config.resolve(&folder).cloned();
+            let account = config.default_for(&folder).cloned();
             let options = SpawnOptions {
                 env: terminal_env(&config, &folder, &unbound_root()?)?,
                 cwd: folder,

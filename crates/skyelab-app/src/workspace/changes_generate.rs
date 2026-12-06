@@ -56,7 +56,7 @@ pub(super) fn generate(
     dir: &Path,
     paths: &[PathBuf],
 ) -> Result<Text> {
-    let account = match config.resolve(dir) {
+    let account = match config.default_for(dir) {
         Some(a) if a.id == account_id => a.clone(),
         _ => bail!(
             "{} isn't bound to {account_id} any more, so its agent can't write this",

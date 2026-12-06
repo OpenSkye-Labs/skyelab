@@ -409,7 +409,7 @@ impl Settings {
             .filter(|p| p.is_absolute() && p.is_dir())
             .and_then(|p| std::fs::canonicalize(p).ok());
         self.test_result =
-            (!text.is_empty()).then(|| self.config.resolve(Path::new(text)).cloned());
+            (!text.is_empty()).then(|| self.config.default_for(Path::new(text)).cloned());
     }
 }
 

@@ -39,7 +39,7 @@ impl Settings {
             return;
         }
         let found = self.config.bindings.iter().find_map(|b| {
-            let account = self.config.resolve(&b.path)?;
+            let account = self.config.default_for(&b.path)?;
             (account.provider == Provider::Codex && b.path.is_dir())
                 .then(|| (account.clone(), b.path.clone()))
         });

@@ -241,6 +241,7 @@ impl AccountsConfig {
                     b.account
                 );
             }
+            self.check_off_list(b)?;
             // A path that can't be resolved now (a broken link) loads as stale, so the user can fix it.
             let Some(real) = canonical(&b.path) else {
                 continue;
@@ -335,6 +336,7 @@ impl AccountsConfig {
         if !self.accounts.iter().any(|a| a.id == binding.account) {
             bail!("unknown account '{}'", binding.account);
         }
+        self.check_off_list(&binding)?;
         let new = binding_root(&binding.path)?;
         self.check_unclaimed(&new, None)?;
         binding.resolved = Some(new);
@@ -400,14 +402,7 @@ impl AccountsConfig {
         Ok(())
     }
 
-    /// The account bound to `dir`: deepest binding wins. `None` means unbound, and the
-    /// caller must ask the user. Never fall back to a default account, that is the bug we exist to prevent.
-    pub fn resolve(&self, dir: &Path) -> Option<&Account> {
-        let b = self.binding_for(dir)?;
-        self.accounts.iter().find(|a| a.id == b.account)
-    }
-
-    /// The binding [`AccountsConfig::resolve`] goes by for `dir`: the folder that decides its account.
+    /// The binding [`AccountsConfig::default_for`] goes by for `dir`: the folder that decides its account.
     pub fn binding_for(&self, dir: &Path) -> Option<&Binding> {
         if !dir.is_absolute() {
             return None;
@@ -445,7 +440,7 @@ impl AccountsConfig {
 
     /// Env to launch the bound account's agent with for `dir`. Errors when the folder is unbound.
     pub fn launch_env(&self, dir: &Path) -> Result<Vec<(&'static str, PathBuf)>> {
-        self.resolve(dir)
+        self.default_for(dir)
             .with_context(|| format!("{} is not bound to an account", dir.display()))?
             .launch_env()
     }
@@ -454,7 +449,7 @@ impl AccountsConfig {
     /// account has no GitHub identity: a push or PR never falls back to the parent's `gh` login.
     pub fn github_config_dir(&self, dir: &Path) -> Result<PathBuf> {
         let account = self
-            .resolve(dir)
+            .default_for(dir)
             .with_context(|| format!("{} is not bound to an account", dir.display()))?;
         check_account(account)?;
         account

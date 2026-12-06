@@ -93,7 +93,7 @@ fn import_binds_each_ticked_folder_to_its_shown_account(cx: &mut TestAppContext)
     let ws = rig.ws.clone();
     wait_until(cx, "three projects", |cx| ws.read_with(cx, |ws, _| ws.projects.len() == 3));
     let saved = rig.saved();
-    let on = |name: &str| saved.resolve(&p(name)).map(|a| a.id.clone());
+    let on = |name: &str| saved.default_for(&p(name)).map(|a| a.id.clone());
     assert_eq!(on("recent").as_deref(), Some("claude"));
     assert_eq!(on("shared").as_deref(), Some("claude-work"));
     assert_eq!(on("bound/inner").as_deref(), Some("claude-work"));

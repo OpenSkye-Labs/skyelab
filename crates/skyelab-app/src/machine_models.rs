@@ -111,7 +111,10 @@ pub(crate) fn discover(config: &AccountsConfig, bins: [(Provider, PathBuf); 3], 
                 continue;
             }
             let folder = config.bindings.iter().find(|b| {
-                b.path.is_dir() && config.resolve(&b.path).is_some_and(|a| a.id == account.id)
+                b.path.is_dir()
+                    && config
+                        .default_for(&b.path)
+                        .is_some_and(|a| a.id == account.id)
             });
             let Some(dir) = folder.map(|b| b.path.clone()) else {
                 continue;

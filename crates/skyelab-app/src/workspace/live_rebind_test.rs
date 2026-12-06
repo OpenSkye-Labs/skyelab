@@ -1,6 +1,6 @@
-//! A send to a still-running agent re-checks the folder's binding. Rebound or unbound since the agent started, the
-//! message never reaches it: the agent ends and the thread shows "This thread can't continue here", with the other
-//! provider's Continue button when the folder is now bound there.
+//! A send to a still-running agent re-checks its account in the folder. Turned off or removed since the agent
+//! started, the message never reaches it: the agent ends and the thread says why, with the other provider's Continue
+//! button when an account of that provider may run there.
 
 use super::composer_review_test::{account, rebind, send, sent, settle, slow_claude, view_with};
 use super::thread::ThreadView;
@@ -40,24 +40,30 @@ fn cta_shown(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> bool {
     cx.debug_bounds("handoff-cta").is_some()
 }
 
-fn ends_the_running_agent(unbind: bool, cx: &mut TestAppContext) {
+fn ends_the_running_agent(remove: bool, cx: &mut TestAppContext) {
     let scratch = tempfile::tempdir().expect("tempdir");
     let bin = slow_claude(scratch.path());
     let (_home, dir, mut config, view, cx) = view_with(cx, Some(bin));
     send(&view, "one", cx);
     settle(cx, |cx| running(&view, cx) && sent(&dir).len() == 1);
-    if unbind {
+    if remove {
         config.bindings.clear();
+        view.update(cx, |t, cx| t.set_config(config.clone(), cx));
+        send(&view, "unbound", cx);
+        settle(cx, |cx| {
+            running(&view, cx) && sent(&dir).iter().any(|s| s == "unbound")
+        });
+        config.remove_account("acme").expect("remove");
     } else {
         rebind(&mut config, &dir, "beta");
     }
     view.update(cx, |t, cx| t.set_config(config, cx));
     send(&view, "two", cx);
     let why = refused(&view, cx);
-    let want = if unbind {
-        "isn't bound to acme"
+    let want = if remove {
+        "account 'acme' is not in accounts.toml any more"
     } else {
-        "now bound to beta"
+        "account 'acme' is turned off for"
     };
     assert!(why.contains(want), "{why}");
     assert!(!sent(&dir).iter().any(|s| s == "two"), "{:?}", sent(&dir));
@@ -70,7 +76,7 @@ fn a_rebound_folder_ends_the_running_agent(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn an_unbound_folder_ends_the_running_agent(cx: &mut TestAppContext) {
+fn a_removed_account_ends_the_running_agent(cx: &mut TestAppContext) {
     ends_the_running_agent(true, cx);
 }
 
@@ -95,7 +101,7 @@ fn a_rebind_only_on_disk_is_caught_before_the_send(cx: &mut TestAppContext) {
     let why = view.read_with(cx, |t, _| t.resume_refused.clone().map(|r| r.to_string()));
     assert!(
         why.as_deref()
-            .is_some_and(|w| w.contains("now bound to beta")),
+            .is_some_and(|w| w.contains("account 'acme' is turned off for")),
         "{why:?}"
     );
     assert!(!sent(&dir).iter().any(|s| s == "two"), "{:?}", sent(&dir));
@@ -123,7 +129,7 @@ fn a_claude_thread_rebound_to_codex_offers_continue_in_codex(cx: &mut TestAppCon
     view.update(cx, |t, cx| t.set_config(config, cx));
     send(&view, "two", cx);
     let why = refused(&view, cx);
-    assert!(why.contains("now bound to oai"), "{why}");
+    assert!(why.contains("account 'acme' is turned off for"), "{why}");
     assert!(cta_shown(&view, cx), "Continue in Codex shows");
 }
 
@@ -143,7 +149,7 @@ fn a_codex_thread_rebound_to_claude_offers_continue_in_claude(cx: &mut TestAppCo
     view.update(cx, |t, cx| t.set_config(config, cx));
     send(&view, "two", cx);
     let why = refused(&view, cx);
-    assert!(why.contains("now bound to acme"), "{why}");
+    assert!(why.contains("account 'oai' is turned off for"), "{why}");
     assert_eq!(
         view.read_with(cx, |t, _| t.provider()),
         Some(Provider::Codex)

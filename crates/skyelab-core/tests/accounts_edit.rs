@@ -117,7 +117,7 @@ fn binding_add_rejects_unknown_account_and_duplicate_path() {
     c.add_binding(bind("/nonexistent/work/acme/fork", "personal"))
         .expect("nested binding");
     assert_eq!(
-        c.resolve(&abs("/nonexistent/work/acme/fork/src"))
+        c.default_for(&abs("/nonexistent/work/acme/fork/src"))
             .map(|a| a.id.as_str()),
         Some("personal")
     );
@@ -129,6 +129,6 @@ fn binding_remove_unbinds_and_rejects_unknown_path() {
     assert!(c.remove_binding(&abs("/nonexistent/nope")).is_err());
     c.remove_binding(&abs("/nonexistent/work/acme"))
         .expect("remove");
-    assert!(c.resolve(&abs("/nonexistent/work/acme")).is_none());
+    assert!(c.default_for(&abs("/nonexistent/work/acme")).is_none());
     c.remove_account("acme").expect("now unbound, removable");
 }

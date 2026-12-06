@@ -29,7 +29,7 @@ pub fn remote_binding(
         }
         None => None,
     };
-    match (config.resolve(dir).map(|a| a.id.as_str()), asked) {
+    match (config.default_for(dir).map(|a| a.id.as_str()), asked) {
         (Some(bound), None) => Ok(bound.to_owned()),
         (Some(bound), Some(a)) if a == bound => Ok(bound.to_owned()),
         (Some(_), Some(_)) => Err(

@@ -123,7 +123,7 @@ fn bind_project_binds_once_and_never_overwrites() {
     bind_project(&mut config, &repo, "a").expect("already a's");
     assert_eq!(config.bindings.len(), 1, "inherited binding is enough");
     bind_project(&mut config, &repo, "b").expect("deeper binding");
-    assert_eq!(config.resolve(&repo).map(|a| a.id.as_str()), Some("b"));
+    assert_eq!(config.default_for(&repo).map(|a| a.id.as_str()), Some("b"));
     assert!(
         bind_project(&mut config, &repo, "a").is_err(),
         "bound to b: not overwritten"
@@ -142,14 +142,14 @@ fn rebind_folder_replaces_only_the_folders_own_binding() {
         .add_binding(Binding::new(work.clone(), "a".into()))
         .expect("bind");
     rebind_folder(&mut config, &repo, "b").expect("inherited: a deeper binding");
-    assert_eq!(config.resolve(&repo).map(|a| a.id.as_str()), Some("b"));
+    assert_eq!(config.default_for(&repo).map(|a| a.id.as_str()), Some("b"));
     assert_eq!(
-        config.resolve(&work).map(|a| a.id.as_str()),
+        config.default_for(&work).map(|a| a.id.as_str()),
         Some("a"),
         "the parent keeps its account"
     );
     rebind_folder(&mut config, &repo, "a").expect("its own binding is replaced");
-    assert_eq!(config.resolve(&repo).map(|a| a.id.as_str()), Some("a"));
+    assert_eq!(config.default_for(&repo).map(|a| a.id.as_str()), Some("a"));
     assert_eq!(
         config.bindings.len(),
         1,
@@ -157,7 +157,7 @@ fn rebind_folder_replaces_only_the_folders_own_binding() {
     );
     assert!(rebind_folder(&mut config, &repo, "nobody").is_err());
     assert_eq!(
-        config.resolve(&repo).map(|a| a.id.as_str()),
+        config.default_for(&repo).map(|a| a.id.as_str()),
         Some("a"),
         "an unknown account changes nothing"
     );

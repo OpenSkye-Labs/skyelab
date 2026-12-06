@@ -1,8 +1,8 @@
-//! #128: "Continue in Codex" on a folder bound to a Claude account never makes rebinding the easy default. The
-//! dialog's primary button keeps the binding; rebinding is a plain button that names the folder and the account;
-//! Enter and Escape write nothing.
+//! #128: "Continue in Codex" on a folder bound to a Claude account, with no Codex account allowed there, never makes
+//! rebinding the easy default. The dialog's primary button keeps the binding; rebinding is a plain button that names
+//! the folder and the account; Enter and Escape write nothing.
 
-use super::handoff_test::{bind, fake_codex, rebind, thread_count};
+use super::handoff_test::{bind, fake_codex, rebind_off, thread_count};
 use crate::ui::test_support::tree;
 use crate::workspace::CodexBin;
 use crate::workspace::thread_extras::handoff::HandOffThread;
@@ -27,7 +27,8 @@ fn the_bind_dialog_keeps_by_default_and_names_the_rebind(cx: &mut TestAppContext
     let f = fixture(true);
     bind(&f, Some("acme"));
     let (ws, cx) = open_workspace(&f, cx);
-    rebind(&f, &ws, Some("acme"), cx);
+    // The only Codex account is off here, so the handoff asks.
+    rebind_off(&f, &ws, Some("acme"), &["oai"], cx);
     let src = project_thread(&f, &ws, cx);
     type_and_send(&src, cx);
     wait_done(&src, cx);
@@ -121,7 +122,7 @@ fn the_bind_dialog_keeps_by_default_and_names_the_rebind(cx: &mut TestAppContext
     wait_until(cx, "the folder rebound", |_| {
         AccountsConfig::load(&f.accounts_path)
             .expect("load")
-            .resolve(&f.project_dir)
+            .default_for(&f.project_dir)
             .is_some_and(|a| a.id == "oai")
     });
 }
