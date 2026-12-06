@@ -133,7 +133,7 @@ impl Sidebar {
 pub(crate) const FOOTER_BUTTON_IDS: &[&str] = &["sidebar-update-check"];
 
 /// The sidebar footer, as T3's: the update control at the row's end (the check button, or the update pill taking the
-/// free space). Threads update live, so there is no Refresh button; `RefreshThreads` stays bindable in Settings → Keys.
+/// free space). Refresh threads lives in the command palette (and Settings → Keys) instead.
 pub(super) fn footer(update: gpui::AnyElement) -> impl IntoElement {
     h_flex()
         .flex_shrink_0()
