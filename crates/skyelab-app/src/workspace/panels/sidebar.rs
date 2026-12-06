@@ -295,10 +295,12 @@ impl Sidebar {
         }
         self.entries = self.entries();
         let top = self.list.logical_scroll_top();
-        self.list.reset(self.entries.len());
+        // The list ends where the pinned Settled shelf starts; the list's End line keeps it at least one long.
+        let listed = self.pinned_at();
+        self.list.reset(listed);
         self.focus_rows(cx);
         self.list.scroll_to(ListOffset {
-            item_ix: top.item_ix.min(self.entries.len() - 1),
+            item_ix: top.item_ix.min(listed - 1),
             offset_in_item: top.offset_in_item,
         });
         self.sync_tick(cx);
@@ -395,6 +397,7 @@ impl Render for Sidebar {
                         window,
                     )),
             )
+            .children(self.pinned(window, cx))
             // T3's footer: the last thread action's Undo, else the update pill.
             .child(footer(self.render_undo(cx).or(pill)))
             .children(self.snooze.render())

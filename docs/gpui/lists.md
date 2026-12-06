@@ -86,3 +86,8 @@ Part of [docs/gpui.md](../gpui.md).
   unmeasured, as a long list's always are. Before the first layout (a zero viewport) say no: guessing yes redraws every
   new view once, which the sidebar spinner tests caught (`edge_fade::list_bottom_fade`, #253). Scroll it in a test with
   wheel events (`ScrollEvent`); `scroll_by` and `scroll_to_reveal_item` over unmeasured rows didn't move it.
+- **Rows pinned outside a `list` keep the list's one roving focus** (the sidebar's Settled shelf). Keep one entry
+  vector and index space; reset the `list` to the entries before the pinned ones and draw the rest in a plain block
+  under it. `splice_focusable` gets only the list's handles (the pinned rows `track_focus` their own), only list
+  entries go through `scroll_to_reveal_item` / `bounds_for_item`, and the block repeats the list's `key_context`, or
+  its arrow, Return and menu bindings never fire there.
