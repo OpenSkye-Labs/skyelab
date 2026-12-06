@@ -242,16 +242,14 @@ impl Sidebar {
         let shelf = marks.shelf.clone();
         let delete = marks.delete.as_ref().map(|a| a.boxed_clone());
         // A pinned row (under the list) isn't one of the list's: its menu opens at the list's bottom edge, just above it.
-        let at = self.list.bounds_for_item(ix).map_or_else(
-            || match ix < self.pinned_at() {
-                true => self.list.viewport_bounds().origin,
-                false => {
-                    self.list.viewport_bounds().bottom_left()
-                        + gpui::point(gpui::px(16.), gpui::px(0.))
-                }
-            },
-            |b| gpui::point(b.left() + gpui::px(16.), b.bottom()),
-        );
+        let view = self.list.viewport_bounds();
+        let at = if ix < self.pinned_at() {
+            self.list.bounds_for_item(ix).map_or(view.origin, |b| {
+                gpui::point(b.left() + gpui::px(16.), b.bottom())
+            })
+        } else {
+            view.bottom_left() + gpui::point(gpui::px(16.), gpui::px(0.))
+        };
         self.open_row_menu(entries, shelf, delete, at, window, cx);
     }
 }
