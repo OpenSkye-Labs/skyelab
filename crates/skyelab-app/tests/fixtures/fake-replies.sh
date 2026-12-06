@@ -3,9 +3,17 @@
 # `read` (Read calls by absolute path), `mermaid`, `table`, `testtable` (#199's 3-column test table), `filetable` (#187's file:line table, then 30 lines),
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `shell-lines` (a Bash call whose command spans three lines, run), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
-# call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) `plan-tool` (a plan asked with its call streamed first, as #103 saw) and `turn-long` (a turn Claude timed at 193.8 s, #288). Runs in the thread's
+# call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) `plan-tool` (a plan asked with its call streamed first, as #103 saw), `turn-long` (a turn Claude timed at 193.8 s, #288) and `big-multi` (`permit big multi`). Runs in the thread's
 # folder.
 case "$1" in
+  big-multi)
+      # 26 diff rows (one line for one, then twelve for twelve): past the card's 20, so it offers View all.
+      old=$(awk 'BEGIN { for (i = 1; i <= 12; i++) printf "let old_%d = %d;\\n", i, i }')
+      new=$(awk 'BEGIN { for (i = 1; i <= 12; i++) printf "let new_%d = %d;\\n", i, i }')
+      printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"MultiEdit","input":{"file_path":"%s/src/lib.rs","edits":[{"old_string":"pub fn a() {}","new_string":"pub fn a() -> u8 { 1 }"},{"old_string":"%s","new_string":"%s"}]},"tool_use_id":"toolu_p"}}\n' "$PWD" "$old" "$new"
+      IFS= read -r reply
+      printf '{"type":"fake_answer","reply":%s}\n' "$reply"
+      printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
   turn-long)
     printf '{"type":"assistant","message":{"id":"msg_long","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Long turn done."}]},"session_id":"fake-sess-1"}\n'
     printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":193800,"num_turns":1,"result":"Long turn done.","session_id":"fake-sess-1","total_cost_usd":0}\n' ;;
