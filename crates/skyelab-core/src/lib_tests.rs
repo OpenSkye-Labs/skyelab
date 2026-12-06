@@ -101,13 +101,27 @@ fn bind(c: &mut AccountsConfig, path: &str, account: &str) {
 
 #[test]
 fn single_account_repo_keeps_hooks() {
-    let c = cfg();
     let repo = "/nonexistent/work/acme/api";
+    assert!(
+        !hooks(&cfg(), repo, &[repo]),
+        "another account may still run there, so its agents could write the hooks"
+    );
+    let c = others_off(cfg());
     assert!(hooks(&c, repo, &[repo]));
     // A worktree under the same account, and a deeper binding to the same account, still keep them.
     let mut c = cfg();
     bind(&mut c, "/nonexistent/work/acme/api/web", "acme");
+    let c = others_off(c);
     assert!(hooks(&c, repo, &[repo, "/nonexistent/work/acme/api-wt"]));
+}
+
+/// Every binding turns every account but its own default off.
+fn others_off(mut c: AccountsConfig) -> AccountsConfig {
+    let ids: Vec<String> = c.accounts.iter().map(|a| a.id.clone()).collect();
+    for b in &mut c.bindings {
+        b.disabled = ids.iter().filter(|id| **id != b.account).cloned().collect();
+    }
+    c
 }
 
 #[test]

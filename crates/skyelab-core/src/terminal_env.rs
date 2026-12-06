@@ -19,8 +19,8 @@ pub fn terminal_env(
     terminal_env_as(config, dir, config.default_for(dir), unbound)
 }
 
-/// [`terminal_env`] under `account` (a thread's own, already checked with [`AccountsConfig::check_use`]) instead of
-/// the folder's default.
+/// [`terminal_env`] under `account` (a thread's own) instead of the folder's default. Errors when
+/// [`AccountsConfig::check_use`] refuses it in `dir`.
 pub fn terminal_env_as(
     config: &AccountsConfig,
     dir: &Path,

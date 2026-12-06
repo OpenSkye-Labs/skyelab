@@ -7,7 +7,7 @@ use crate::{AccountsConfig, canonical};
 impl AccountsConfig {
     /// Whether Commit, Push and Pull in `dir` may run the repo's own hooks. `folders` are where those hooks could be
     /// written from (`skyelab_git::hook_folders`: every worktree, the git dir, the hooks dir). Each of them, every
-    /// bound folder inside one and every bound folder above one must resolve to `dir`'s account: another account's
+    /// bound folder inside one and every bound folder above one must have `dir`'s account as its default and turn every other account off: another account's
     /// agent working there could plant a hook that would run with this account's login. Unbound or stale counts as
     /// another account.
     pub fn repo_hooks_allowed(&self, dir: &Path, folders: &[PathBuf]) -> bool {
@@ -31,11 +31,10 @@ impl AccountsConfig {
                         dirs.iter().any(|d| roots.iter().any(|r| d.starts_with(r)))
                     })
             });
-        roots
-            .iter()
-            .cloned()
-            .chain(bound)
-            .all(|f| self.default_for(&f).is_some_and(|a| a.id == me.id))
+        roots.iter().cloned().chain(bound).all(|f| {
+            self.default_for(&f).is_some_and(|a| a.id == me.id)
+                && self.allowed_accounts(&f).iter().all(|a| a.id == me.id)
+        })
     }
 }
 

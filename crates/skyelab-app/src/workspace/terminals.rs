@@ -31,7 +31,7 @@ impl Workspace {
             match v.launch_account() {
                 Some(id) => self.open_thread_terminal(&view, cwd, id, window, cx),
                 None => {
-                    let job = self.terminal_job_in(cwd, cx); // an unbound draft: no account, like any unbound folder
+                    let job = self.terminal_job_in(cwd, None, cx); // an unbound draft: no account, like any unbound folder
                     self.open_terminal(
                         job,
                         |_, _| true,
@@ -97,8 +97,8 @@ impl Workspace {
             return self.split_remote(panel, remote, axis, window, cx);
         }
         let cwd = pane.view.read(cx).terminal().cwd().to_path_buf();
-        // The new pane starts where the split one did (a worktree, a script's folder), under that folder's account.
-        let job = self.terminal_job_in(cwd, cx);
+        // The new pane starts where the split one did (a worktree, a script's folder), under the same account.
+        let job = self.terminal_job_in(cwd, pane.account.as_ref().map(|a| a.id.clone()), cx);
         let options = cx.background_spawn(async move { job() });
         cx.spawn_in(window, async move |this, cx| {
             let options = options.await;

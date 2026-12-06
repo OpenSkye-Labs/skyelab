@@ -402,7 +402,7 @@ impl AccountsConfig {
         Ok(())
     }
 
-    /// The binding [`AccountsConfig::default_for`] goes by for `dir`: the folder that decides its account.
+    /// The deepest binding over `dir`: the one that sets its project default (which an outer binding may turn off).
     pub fn binding_for(&self, dir: &Path) -> Option<&Binding> {
         if !dir.is_absolute() {
             return None;
@@ -438,14 +438,14 @@ impl AccountsConfig {
         Some(b)
     }
 
-    /// Env to launch the bound account's agent with for `dir`. Errors when the folder is unbound.
+    /// Env to launch the project default's agent with for `dir`. Errors when the folder has no default.
     pub fn launch_env(&self, dir: &Path) -> Result<Vec<(&'static str, PathBuf)>> {
         self.default_for(dir)
             .with_context(|| format!("{} is not bound to an account", dir.display()))?
             .launch_env()
     }
 
-    /// The `gh` config dir of the account bound to `dir`. Errors when the folder is unbound or its
+    /// The `gh` config dir of `dir`'s project default. Errors when the folder has no default or its
     /// account has no GitHub identity: a push or PR never falls back to the parent's `gh` login.
     pub fn github_config_dir(&self, dir: &Path) -> Result<PathBuf> {
         let account = self

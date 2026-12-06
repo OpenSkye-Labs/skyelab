@@ -94,7 +94,7 @@ impl Workspace {
         let folders: Vec<PathBuf> = tree.leaves().into_iter().cloned().collect();
         let jobs: Vec<_> = folders
             .iter()
-            .map(|f| (f.is_dir(), self.terminal_job_in(f.clone(), cx)))
+            .map(|f| (f.is_dir(), self.terminal_job_in(f.clone(), None, cx)))
             .collect();
         let options = cx.background_spawn(async move {
             jobs.into_iter()

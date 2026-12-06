@@ -29,7 +29,7 @@ pub struct RunProjectScript {
 
 /// A script's terminal: the folder's terminal env under the thread's account (`account_id`, which must still be
 /// allowed in `cwd`), else the folder's default account, plus `SKYELAB_PROJECT_ROOT` and, in a worktree,
-/// `SKYELAB_WORKTREE_PATH`. An unbound folder is refused: a script never runs without an account.
+/// `SKYELAB_WORKTREE_PATH`. With no thread account and no default, it is refused: a script never runs without one.
 pub(super) fn script_options(
     config: &AccountsConfig,
     cwd: &Path,

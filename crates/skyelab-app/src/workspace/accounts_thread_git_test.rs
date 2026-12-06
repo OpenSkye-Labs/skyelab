@@ -82,3 +82,26 @@ fn thread_without_gh_login_refuses_push(cx: &mut TestAppContext) {
         "refused for acme's missing login, never pushed as the default's: {e}"
     );
 }
+
+#[gpui::test]
+fn commit_hooks_run_with_the_threads_env_not_the_folder_default(cx: &mut TestAppContext) {
+    let f = fixture();
+    let config = f.config.clone();
+    let (_thread, _changes, cx) = thread_and_changes(&f, cx);
+    let saved = default_to_other(&f, &config, cx);
+    let (env, hooks) =
+        super::changes_hooks::hook_env(&saved, &f.project, "acme").expect("acme may still run here");
+    let home = env
+        .iter()
+        .find(|(k, _)| k == "CLAUDE_CONFIG_DIR")
+        .map(|(_, v)| v.clone());
+    assert_eq!(home, Some(f.config.accounts[0].config_dir.clone().into_os_string()));
+    assert_ne!(hooks, Some(true), "the default (other) may run here, so its agents could have written hooks");
+
+    let mut unbound = saved.clone();
+    unbound.bindings.clear();
+    assert!(
+        super::changes_hooks::hook_env(&unbound, &f.project, "acme").is_ok(),
+        "an unbound folder's thread can still commit"
+    );
+}

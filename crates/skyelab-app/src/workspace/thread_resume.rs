@@ -108,7 +108,7 @@ pub(in crate::workspace) fn can_continue(t: &Thread) -> bool {
 }
 
 /// Why a thread that ran under `account_id` can't continue in `dir` now (the account is gone, changed or turned off
-/// there); `None` when it can. Never another account. No path: this text also goes to remote clients.
+/// there); `None` when it can. Never another account. It may name a path: remote clients get it through `for_remote`.
 pub(in crate::workspace) fn refusal(
     config: &skyelab_core::AccountsConfig,
     dir: &std::path::Path,

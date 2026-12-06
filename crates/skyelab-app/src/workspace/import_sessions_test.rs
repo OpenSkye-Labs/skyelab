@@ -60,8 +60,8 @@ fn import_sessions_lists_the_bound_accounts_sessions_and_imports_them_once(
     let other_dir = f.account_dir.with_file_name(".claude-other");
     let sub = f.project_dir.join("vendor");
     std::fs::create_dir_all(&sub).expect("temp dir");
-    // `vendor` is bound to another account: its sessions (even in acme's dir) are not acme's to continue, and the
-    // other account's sessions for the project folder are never offered.
+    // `vendor` turned acme off: its sessions (even in acme's dir) can't continue under acme, and the other account's
+    // sessions for the project folder are never offered.
     let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
     config
         .add_account(Account {
@@ -73,9 +73,9 @@ fn import_sessions_lists_the_bound_accounts_sessions_and_imports_them_once(
             provider: Default::default(),
         })
         .expect("add account");
-    config
-        .add_binding(Binding::new(sub.clone(), "other".into()))
-        .expect("bind");
+    let mut vendor = Binding::new(sub.clone(), "other".into());
+    vendor.disabled = vec!["acme".into()];
+    config.add_binding(vendor).expect("bind");
     config.save(&f.accounts_path).expect("save");
     let file = f.accounts_path.clone();
     cx.update(|_, cx| cx.set_global(super::AccountsFile(file)));

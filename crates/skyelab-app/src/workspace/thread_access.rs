@@ -45,11 +45,12 @@ impl ThreadView {
             .map_err(|e| super::resume::refusal_text(stored, &e))
     }
 
-    /// The account a launch for this thread runs under: the thread's own, or a draft's folder's when it was opened.
+    /// The account a terminal or script for this thread runs under: the thread's own, or a draft's project default
+    /// (never the first account: an unbound draft's terminal gets no account's credentials).
     pub(in crate::workspace) fn launch_account(&self) -> Option<String> {
         match &self.thread {
             Some(t) => Some(t.account_id.clone()),
-            None => self.folder_account.as_ref().map(|a| a.id.clone()),
+            None => self.config.default_for(&self.cwd).map(|a| a.id.clone()),
         }
     }
 

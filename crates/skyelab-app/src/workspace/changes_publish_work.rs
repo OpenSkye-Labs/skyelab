@@ -34,7 +34,7 @@ pub(in crate::workspace) fn commit(
     let paths = paths.context("nothing to commit: tick the files to commit")?;
     let tree = tree
         .context("the files were changing while the Changes tab loaded; refresh it, then commit")?;
-    let (env, hooks) = hook_env(&t.config, &t.dir)?;
+    let (env, hooks) = hook_env(&t.config, &t.dir, &t.account_id)?;
     let sha = skyelab_git::commit(
         &t.dir,
         message,
@@ -50,7 +50,7 @@ pub(in crate::workspace) fn commit(
 }
 
 pub(in crate::workspace) fn push(t: &Target, gh: Option<GitHub>) -> Result<String> {
-    let (env, hooks) = hook_env(&t.config, &t.dir)?;
+    let (env, hooks) = hook_env(&t.config, &t.dir, &t.account_id)?;
     let gh = gh.context("no GitHub login")?;
     let to = skyelab_git::push_with(&t.dir, &gh, &env, hooks == Some(true))?;
     Ok(hooks_note(format!("Pushed to {to}"), hooks))
@@ -58,7 +58,7 @@ pub(in crate::workspace) fn push(t: &Target, gh: Option<GitHub>) -> Result<Strin
 
 /// Fetches and fast-forwards to the upstream; refused when the tree is dirty or the branch diverged.
 pub(in crate::workspace) fn pull(t: &Target, gh: Option<GitHub>) -> Result<String> {
-    let (env, hooks) = hook_env(&t.config, &t.dir)?;
+    let (env, hooks) = hook_env(&t.config, &t.dir, &t.account_id)?;
     let gh = gh.context("no GitHub login")?;
     let note = skyelab_git::pull_ff(&t.dir, &gh, &env, hooks == Some(true))?;
     Ok(hooks_note(note, hooks))

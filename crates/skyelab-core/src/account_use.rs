@@ -17,11 +17,10 @@ enum Place<'a> {
 }
 
 impl AccountsConfig {
-    /// The project's default account for `dir`: the deepest binding's. `None` when no binding covers `dir`, or
-    /// one that does can't be trusted (stale, tied, malformed); the caller asks or uses the user's pick.
+    /// The project's default account for `dir`: the deepest binding's. `None` when no binding covers `dir`, one that
+    /// does can't be trusted (stale, tied, malformed), or an outer binding turned the default off.
     pub fn default_for(&self, dir: &Path) -> Option<&Account> {
         match self.place(dir) {
-            // An outer binding may have turned the inner default off: then there is no usable default.
             Place::Bound { deepest, off } if !off.contains(&deepest.account.as_str()) => {
                 self.accounts.iter().find(|a| a.id == deepest.account)
             }
@@ -81,7 +80,7 @@ impl AccountsConfig {
 
     /// Account `id`'s `gh` config dir: its GitHub login. Errors when the account is unknown or has no GitHub identity:
     /// a push or PR never falls back to another login.
-    pub fn account_github_dir(&self, id: &str) -> Result<std::path::PathBuf> {
+    pub fn account_github_dir(&self, id: &str) -> Result<PathBuf> {
         let Some(account) = self.accounts.iter().find(|a| a.id == id) else {
             bail!("account '{id}' is not in accounts.toml any more");
         };
