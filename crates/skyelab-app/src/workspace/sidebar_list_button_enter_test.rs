@@ -19,6 +19,7 @@ fn return_presses_a_button_inside_the_sidebar_list(cx: &mut TestAppContext) {
                 empty_hint: "".into(),
                 button: Some(("Probe toggle".into(), Box::new(ToggleRightPanel))),
                 foldable: false,
+                headless: false,
             },
         );
         s.rows_changed(cx);

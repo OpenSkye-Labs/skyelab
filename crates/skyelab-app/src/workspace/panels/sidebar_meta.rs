@@ -52,6 +52,12 @@ pub(super) fn gives_way(el: gpui::Div, readable: gpui::Pixels) -> gpui::Div {
     el.flex_shrink(1000.).min_w(readable)
 }
 
+/// A name's narrowest readable width on a meta line: its first `MIN_SHOWN` letters and "…" (all of a short one).
+pub(super) fn readable_width(label: &str, window: &gpui::Window) -> gpui::Pixels {
+    row_meta_width(&ui::shown_text::readable_prefix(label), window)
+        .min(row_meta_width(label, window))
+}
+
 /// The account's narrowest readable width on a meta line: its dot, the badge's gap and the name's first letters.
 pub(super) fn account_readable(label: &str, window: &gpui::Window) -> gpui::Pixels {
     gpui::px(6. + 6.) + row_meta_width(&ui::shown_text::readable_prefix(label), window)
@@ -114,9 +120,9 @@ pub(super) fn branch_icon_width(window: &gpui::Window) -> gpui::Pixels {
     gpui::rems(0.75 + 0.125).to_pixels(window.rem_size())
 }
 
-/// What the meta line's items other than the account need at their floors, with the line's gaps: the project
-/// (monogram and up to 120 px of name), the machine (capped at 96 px), the spacer, the pull request and the branch's end
-/// (up to 56 px), as `thread_row` lays them out.
+/// What line 3's items other than the account and the machine's name need at their floors, with the line's gaps: the
+/// machine's icon, the spacer, the pull request, the branch's end (up to 56 px) and the provider's logo, as
+/// `thread_row` lays them out.
 pub(super) fn meta_floors(
     item: &super::sidebar::SidebarItem,
     marks: &super::sidebar::RowMarks,
@@ -125,13 +131,7 @@ pub(super) fn meta_floors(
     use gpui::px;
     let (icon, gap) = (px(12.), px(2.));
     let mut items = vec![px(0.)]; // the spacer
-    let project = item.project.clone().unwrap_or_default();
-    if marks.shows_project(&project) {
-        items.push(px(16.) + px(4.) + row_meta_width(&project, window).min(px(120.)));
-    }
-    if let Some(m) = &marks.machine {
-        items.push((icon + gap + row_meta_width(m, window)).min(px(96.)));
-    }
+    items.push(branch_icon_width(window) + px(2.)); // the machine's icon and its `gap_1`
     if let Some(pr) = &marks.pr {
         items.push(icon + gap + row_meta_width(&pr.label, window) + icon + gap);
     }
@@ -139,8 +139,11 @@ pub(super) fn meta_floors(
         let end = b.rsplit_once('/').map_or(b.as_ref(), |(_, end)| end);
         items.push(branch_icon_width(window) + row_meta_width(end, window).min(px(56.)));
     }
-    // One gap (`gap_1`) between each pair, the account included.
-    items.iter().copied().fold(px(0.), |a, b| a + b) + px(4.) * items.len() as f32
+    if matches!(item.account, Some(super::sidebar::RowAccount::Bound(_))) {
+        items.push(icon);
+    }
+    // One gap (`gap_1`) between each pair, the account included, and the account's own margin (`ml_1`).
+    items.iter().copied().fold(px(0.), |a, b| a + b) + px(4.) * (items.len() + 1) as f32
 }
 
 #[cfg(test)]

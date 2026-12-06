@@ -138,21 +138,13 @@ pub(super) fn remote_project_names(ws: &Entity<Workspace>, cx: &mut VisualTestCo
 }
 
 /// The sidebar as (title, row labels), folded to what the machine tests check: "Projects" (the saved machines'
-/// projects, which list in the project filter), then "Threads" (every thread section's rows: Pinned, Working, the
-/// days), then any other section ("Machines").
+/// projects, which list in the project filter), then "Threads" (the list's rows, then Working's), then any other
+/// section ("Machines").
 pub(super) fn sidebar(
     ws: &Entity<Workspace>,
     cx: &mut VisualTestContext,
 ) -> Vec<(String, Vec<String>)> {
-    const THREADS: [&str; 7] = [
-        "Pinned",
-        "Working",
-        "Today",
-        "Yesterday",
-        "Previous 7 days",
-        "Older",
-        "Threads",
-    ];
+    const THREADS: [&str; 2] = ["Threads", "Working"];
     let raw = raw_sidebar(ws, cx);
     let rows_of = |pick: &dyn Fn(&str) -> bool| -> Vec<String> {
         raw.iter()

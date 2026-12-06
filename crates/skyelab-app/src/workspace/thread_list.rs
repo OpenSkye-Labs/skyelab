@@ -1,5 +1,5 @@
-//! The sidebar's rows: every project's threads in one list (pinned, working, then by day), the archived split, the
-//! project scope filter and the thread filter.
+//! The sidebar's rows: every project's threads in one list (pinned first, then newest), the Working group pinned
+//! under it, the archived split, the project scope filter and the thread filter.
 
 use super::panels::{
     ArchivedRows, RowAccount, RowCard, RowMarks, ScopeMenu, ScopeProject, SidebarItem,
@@ -8,8 +8,7 @@ use super::panels::{
 use super::thread_rows::row_state;
 use super::{AddProject, OpenThread, Workspace, lock};
 use gpui::{Action, AppContext as _, Context, SharedString};
-use skyelab_agent::thread_list::{DAYS, day_starts};
-pub(super) use skyelab_agent::thread_list::{day_bucket, preview_text};
+pub(super) use skyelab_agent::thread_list::preview_text;
 use skyelab_store::Thread;
 use std::collections::HashMap;
 
@@ -346,10 +345,11 @@ impl Workspace {
         groups
     }
 
-    /// The order thread keys walk (previous/next, 1–9): the sidebar's, shelved and archived ones left out.
+    /// The order thread keys walk (previous/next, 1–9): the sidebar's as drawn (the list, then Working pinned under
+    /// it), shelved and archived ones left out.
     pub(super) fn thread_order(&self, cx: &gpui::App) -> Vec<i64> {
         let [pinned, working, rest, ..] = self.thread_groups(cx);
-        [pinned, working, rest]
+        [pinned, rest, working]
             .concat()
             .iter()
             .map(|t| t.id)
@@ -381,11 +381,10 @@ pub(super) fn plain_section(title: &str, items: Vec<SidebarItem>) -> SidebarSect
         empty_hint: "".into(),
         button: None,
         foldable: false,
+        headless: false,
     }
 }
 
-/// The flat list's sections: Pinned, Working, then `rest` by the day it last changed (each row's `updated_ms`),
-/// every section keeping the order given; empty ones are left out. Shared by this machine's sidebar and another's.
 /// T3's Snoozed and Settled shelves, those with rows; Settled lists a page at a time.
 pub(super) fn shelves(
     snoozed: Vec<SidebarItem>,
@@ -402,24 +401,24 @@ pub(super) fn shelves(
         .collect()
 }
 
+/// The flat list's sections, after T3's: one list with no headers (pinned, then `rest`, each in the order given), and
+/// Working, which the sidebar pins under the list above Settled; an empty one is left out. Shared by this machine's
+/// sidebar and another's.
 pub(super) fn flat_sections(
     pinned: Vec<SidebarItem>,
     working: Vec<SidebarItem>,
     rest: Vec<SidebarItem>,
 ) -> Vec<SidebarSection> {
-    let starts = day_starts();
-    let mut days: [Vec<SidebarItem>; 4] = Default::default();
-    for item in rest {
-        days[day_bucket(starts, item.updated_ms.unwrap_or_default())].push(item);
-    }
-    let shelves = [("Pinned", pinned), ("Working", working)];
-    shelves
+    let threads = SidebarSection {
+        headless: true,
+        ..plain_section("Threads", pinned.into_iter().chain(rest).collect())
+    };
+    let working = SidebarSection {
+        foldable: true,
+        ..plain_section("Working", working)
+    };
+    [threads, working]
         .into_iter()
-        .chain(DAYS.into_iter().zip(days))
-        .filter(|(_, items)| !items.is_empty())
-        .map(|(title, items)| SidebarSection {
-            foldable: title == "Working",
-            ..plain_section(title, items)
-        })
+        .filter(|s| !s.items.is_empty())
         .collect()
 }

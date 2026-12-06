@@ -70,9 +70,11 @@ fn remote_sidebar_lists_every_projects_threads_flat(cx: &mut TestAppContext) {
         remote_project_names(&ws, cx) == ["app", "web"]
             && raw_sidebar(&ws, cx)
             == [
-                ("Pinned".to_owned(), vec!["ship the release".to_owned()]),
+                (
+                    "Threads".to_owned(),
+                    vec!["ship the release".to_owned(), "fix the login bug".to_owned()]
+                ),
                 ("Working".to_owned(), vec!["migrate the db".to_owned()]),
-                ("Today".to_owned(), vec!["fix the login bug".to_owned()]),
             ]
     });
     ws.read_with(cx, |ws, cx| {

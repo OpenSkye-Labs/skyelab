@@ -50,3 +50,22 @@ pub(super) fn group_badge(
 pub(super) fn scheduled_badge() -> ui::Pill {
     ui::Pill::new("Scheduled")
 }
+
+/// Line 1's badges at their drawn widths, each with its `gap_1p5`: the pin icon, the group's "×N" pill with its
+/// chevron (`px_1`, `gap_0p5`) and the Scheduled pill (`px_1p5`).
+pub(super) fn badges_width(
+    pinned: bool,
+    group: Option<usize>,
+    scheduled: bool,
+    window: &gpui::Window,
+) -> gpui::Pixels {
+    let meta = super::sidebar_meta::meta_width;
+    [
+        pinned.then(|| gpui::px(12. + 6.)),
+        group.map(|count| meta(&format!("×{count}"), window) + gpui::px(8. + 2. + 12. + 6.)),
+        scheduled.then(|| meta("Scheduled", window) + gpui::px(12. + 6.)),
+    ]
+    .into_iter()
+    .flatten()
+    .fold(gpui::px(0.), |a, b| a + b)
+}

@@ -106,7 +106,7 @@ thread waits in the folded **Snoozed** shelf with how long until it wakes; then 
 for a few seconds (it stays while the pointer is on it; with the sidebar hidden it is a notice instead). Right after a
 row's button acts, the rows below slide up: a second press within half a second is ignored, so a double click never
 settles the next thread too. Opening the Snoozed shelf near the bottom scrolls it into view; the arrow keys go on from the list's last row to
-Settled. A settled row's hover button un-settles it, and a snoozed row's
+Working and Settled. A settled row's hover button un-settles it, and a snoozed row's
 wakes it now. The row's right-click menu has the same entries, and the palette has **Settle Thread** and **Snooze
 Thread** for the open thread. A thread that starts working shows under Working whatever its shelf, and a settled or
 snoozed thread leaves Pinned while it's shelved. Archived threads can't be settled or snoozed.

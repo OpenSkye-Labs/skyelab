@@ -34,6 +34,7 @@ fn sidebar(cx: &mut TestAppContext) -> (Entity<Sidebar>, &mut VisualTestContext)
         empty_hint: "".into(),
         button: None,
         foldable: false,
+        headless: false,
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
         let mut s = Sidebar::new(vec![section], window, cx);

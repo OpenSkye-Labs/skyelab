@@ -34,13 +34,13 @@ The **Files** tab (a tree of the thread's folder), **Go to File** (<kbd>⌘P</kb
 
 ## Layout
 
-The sidebar lists the threads of all your projects in one list: **Pinned** first, then **Working** (agents running
-now, even on a page you're not looking at), then the rest by when they last changed: **Today**, **Yesterday**, **Previous 7 days** and **Older**. A thread
-waiting for your answer is your turn, not the agent's: it lists by time, its row saying what it waits for. Each row
-shows the title, then a line with the project (left out while every listed thread is in one project; screen readers still hear it), the account the
+The sidebar lists the threads of all your projects in one list, pinned first, then by when they last changed.
+**Working** (agents running now, on any page) sits under it, above **Settled**. A thread
+waiting for your answer is your turn, not the agent's: it stays in the list, naming what it waits for. A row
+has three lines: the project's two-letter badge and name (left out while every listed thread is in one project; screen readers still hear it) with the time or state, the title, then the machine it runs on, the account the
 thread runs on (only when it isn't the folder's or the list mixes accounts; **No account**, amber, if the folder has none), the pull request opened from the
-thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch that thread works on, by the part after its last `/` (`feature/alpha-one` shows **alpha-one**, the part that tells threads apart; hover the row for the whole name) (its worktree's branch, else the branch its folder had checked out at its last turn or its own branch switch; another thread switching the folder doesn't change it, and a thread from before SkyeLab recorded branches shows none until its next turn). The composer's footer shows the branch the folder has checked out now; when that isn't the thread's own, it turns amber and its tooltip says which branch the thread ran on.
-Beside the title is the thread's state (**Working 1m 12s**, counting up while the turn runs,
+thread (**#24**, its icon and color showing open, draft, merged or closed, plus its checks while open) and the branch that thread works on, by the part after its last `/` (`feature/alpha-one` shows **alpha-one**, the part that tells threads apart; hover the row for the whole name) (its worktree's branch, else the branch its folder had checked out at its last turn or its own branch switch; another thread switching the folder doesn't change it, and a thread from before SkyeLab recorded branches shows none until its next turn), and the provider's logo. The composer's footer shows the branch the folder has checked out now; when that isn't the thread's own, it turns amber and its tooltip says which branch the thread ran on.
+Above the title is the thread's state (**Working 1m 12s**, counting up while the turn runs,
 **Approval** while the agent waits for a permission, **Input** for its question, **Plan ready** for a plan to approve, **Failed**, **Interrupted**, **Done** for a finished turn you
 haven't seen) or how long ago its last activity was (updates live while active): your last message or the agent's last finished turn, as in T3 Code (a status change, a rename or a relaunch doesn't move it, and the list is ordered by it). In the thread itself the line above the composer says **Working for 1m 12s**. Until a newly launched agent
 reports its session, the line names the step it is on instead: **Starting Claude… 2s** (or Codex, Cursor or Antigravity), **Resuming Claude
@@ -65,7 +65,7 @@ it opens Add project. Neither ever opens the system folder picker.
 [user-guide-projects.md](user-guide-projects.md). **Saved views** keep the ticked projects and the search text under a name: **Save current
 view…** asks for one (a name you already used replaces that view), picking a view brings both back, and **Delete
 view** removes one. An empty menu says what a view keeps. The view the list shows now is checked. Views are kept in `settings.toml` (`[[sidebar_views]]`),
-projects by folder, so a project you remove is skipped. The **Working** header shows how many threads work now; click it to fold them away.
+projects by folder, so a project you remove is skipped. Click the **Working** header (its count of running threads) to fold it.
 
 **Settle and snooze** move a thread off the list until you need it again (a check and an alarm clock on the hovered
 row): see [user-guide-managing-threads.md](user-guide-managing-threads.md#settle-and-snooze).

@@ -132,3 +132,23 @@ fn the_editor_runs_without_a_shell_and_with_a_terminal_env() {
         assert_ne!(k, "CLAUDE_CONFIG_DIR");
     }
 }
+
+/// ⌘1–9 and Previous/Next walk the drawn order: the list (pinned, then the rest), then Working pinned under it.
+#[gpui::test]
+fn thread_keys_follow_the_drawn_order_with_working_below(cx: &mut TestAppContext) {
+    let (r, cx) = rig(cx);
+    let a = r.thread("a", cx);
+    let b = r.thread("b", cx);
+    let c = r.thread("c", cx);
+    r.f.store
+        .lock()
+        .expect("lock")
+        .set_thread_status(c, "running")
+        .expect("status");
+    r.reload(cx);
+    assert_eq!(
+        r.ws.read_with(cx, |ws, cx| ws.thread_order(cx)),
+        [b, a, c],
+        "ORDER: the list (b, a), then Working (c)"
+    );
+}

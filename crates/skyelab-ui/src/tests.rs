@@ -52,6 +52,40 @@ fn account_color_is_stable_and_never_danger(cx: &mut TestAppContext) {
 }
 
 #[test]
+fn monogram_initials_read_as_t3s() {
+    use crate::monogram::initials;
+    assert_eq!(initials("data-api"), "DA", "two words: their first letters");
+    assert_eq!(initials("old mta tools"), "OM", "only the first two words");
+    assert_eq!(initials("skyelab"), "SB", "one word: its first and last letters");
+    assert_eq!(initials("x"), "X", "one letter stays one");
+    assert_eq!(initials("éclair"), "ÉR");
+    assert_eq!(initials("--"), "·", "nothing to read");
+    assert_eq!(initials("ßeta"), "SA", "a letter that uppercases to two keeps one");
+    assert_eq!(initials("ﬁle-app").chars().count(), 2);
+}
+
+#[gpui::test]
+fn project_color_is_stable_per_name_and_never_red(cx: &mut TestAppContext) {
+    use crate::monogram::{project_color, project_palette};
+    let t = theme(cx);
+    // Pinned: FNV-1a picks the same slot for a name in every session and on every OS.
+    assert_eq!(project_color(&t, "work"), project_palette(&t)[6]);
+    assert_eq!(project_color(&t, "demo"), project_color(&t, "demo"));
+    let names = ["demo", "other", "data-api", "skyelab", "website", "notes", "api", "web"];
+    let colors: Vec<_> = names.iter().map(|n| project_color(&t, n)).collect();
+    for c in &colors {
+        assert_ne!(*c, t.red, "a project never reads as an error");
+        assert_ne!(*c, t.danger);
+    }
+    let distinct = colors
+        .iter()
+        .enumerate()
+        .filter(|(i, c)| !colors[..*i].contains(c))
+        .count();
+    assert!(distinct > 3, "names spread over the palette, got {distinct} colors");
+}
+
+#[test]
 fn ago_formats() {
     let now = 1_000_000_000_000;
     let (s, m, h, d) = (1000, 60_000, 3_600_000, 86_400_000);
