@@ -52,9 +52,30 @@ fn show_selects_the_account_and_add_opens_the_dialog(cx: &mut TestAppContext) {
     assert_eq!(selected(&ws, cx).as_deref(), Some("b"), "Show didn't select b");
     ws.update_in(cx, |ws, window, cx| ws.close_settings(window, cx));
     cx.run_until_parked();
+    // Active, as a user's window is: Settings closes when the focus leaves it only while the window is active, and
+    // the dialog takes the focus (live check, 2026-12-06).
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert!(cx.update(|window, _| window.is_window_active()), "the test window didn't activate");
+    // Settings open and holding the focus first, as when + is pressed on the page.
+    cx.dispatch_action(super::OpenSettingsSection {
+        section: crate::settings::Section::Accounts,
+    });
+    cx.run_until_parked();
+    let settings = ws
+        .read_with(cx, |ws, _| ws.settings.clone())
+        .expect("settings");
+    let held = cx.update(|window, cx| {
+        gpui::Focusable::focus_handle(settings.read(cx), cx).contains_focused(window, cx)
+    });
+    assert!(held, "Settings doesn't hold the focus");
     cx.dispatch_action(AddProviderAccount);
     cx.run_until_parked();
     assert!(adding(&ws, cx), "AddProviderAccount didn't open the add dialog");
+    assert!(
+        ws.read_with(cx, |ws, _| ws.settings_open),
+        "opening the add dialog closed Settings under it"
+    );
     cx.update(crate::ui::close_dialog);
     ws.update_in(cx, |ws, window, cx| ws.close_settings(window, cx));
     cx.run_until_parked();

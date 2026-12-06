@@ -226,9 +226,9 @@ impl Settings {
             }),
             // The modal has no focus trap of its own: anything that takes the focus away (F6, the palette, a new
             // terminal) closes it, so nothing opens hidden under it. Not the window going inactive (another app,
-            // the folder picker): GPUI reports that as a focus-out too.
-            cx.on_focus_out(&focus, window, |_, _, window, cx| {
-                if window.is_window_active() {
+            // the folder picker): GPUI reports that as a focus-out too. Nor its own Add provider dialog.
+            cx.on_focus_out(&focus, window, |this, _, window, cx| {
+                if window.is_window_active() && this.add_step().is_none() {
                     cx.emit(SettingsEvent::Closed)
                 }
             }),

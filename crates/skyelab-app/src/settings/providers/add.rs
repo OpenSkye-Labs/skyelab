@@ -156,6 +156,7 @@ fn act_button(
         .child(
             Button::new(id)
                 .label(label)
+                .small()
                 .variant(if primary {
                     crate::ui::Variant::Primary
                 } else {
@@ -170,14 +171,8 @@ fn act_button(
 
 fn footer(step: AddStep, settings: WeakEntity<Settings>) -> AnyElement {
     let s = &settings;
-    h_flex()
-        .w_full()
-        .gap_2()
-        .child(
-            div()
-                .flex_1()
-                .child(crate::ui::dialog_cancel("add-provider-cancel")),
-        )
+    crate::ui::dialog_footer()
+        .child(crate::ui::dialog_cancel("add-provider-cancel").small())
         .when(step != AddStep::Provider, |d| {
             d.child(act_button(
                 "add-provider-back",
@@ -247,6 +242,7 @@ impl AddDialog {
             .gap_2()
             .children(Provider::ALL.chunks(2).map(|pair| {
                 h_flex()
+                    .items_stretch()
                     .gap_2()
                     .children(pair.iter().map(|&p| self.provider_card(p, picked == p, cx)))
             }))
