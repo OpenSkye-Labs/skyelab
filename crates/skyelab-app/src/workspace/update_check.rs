@@ -1,13 +1,10 @@
 //! The sidebar footer's update control (T3's idle "Check for updates" button): the update pill when there is an
 //! update, else an icon button that runs Check for Updates and says how the last check went.
 
-use crate::ui;
-use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
 use crate::ui::{Icon, h_flex};
 use crate::updates::{UpdateStatus, Updates};
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, EntityId, InteractiveElement as _, IntoElement, ParentElement as _,
     Styled as _, Window, div,
@@ -20,8 +17,9 @@ pub(super) struct CheckLook {
     /// The accessible name: the state, then what a click does.
     pub name: String,
     pub tip: String,
+    /// Its only state cue besides the name and tooltip: `Button` draws every icon in its own ink, as T3's idle
+    /// button does (no red for a failed check).
     pub icon: SkyeIcon,
-    pub failed: bool,
     /// Checking: a spinner, and clicks do nothing.
     pub busy: bool,
 }
@@ -31,7 +29,6 @@ pub(super) fn check_look(status: &UpdateStatus) -> Option<CheckLook> {
         name: name.into(),
         tip: name.into(),
         icon,
-        failed: false,
         busy: false,
     };
     Some(match status {
@@ -47,7 +44,6 @@ pub(super) fn check_look(status: &UpdateStatus) -> Option<CheckLook> {
         }
         UpdateStatus::Failed(e) => CheckLook {
             tip: format!("Couldn't check for updates: {e}. Click to try again."),
-            failed: true,
             ..plain(
                 "Couldn't check for updates. Try again",
                 SkyeIcon::CircleAlert,
@@ -68,9 +64,6 @@ pub(super) fn control(view: EntityId, window: &mut Window, cx: &mut App) -> AnyE
     let Some(look) = check_look(status) else {
         return div().flex_1().into_any_element();
     };
-    let theme = cx.theme();
-    let icon =
-        Icon::new(look.icon).when(look.failed, |i| i.text_color(ui::ink(theme, theme.danger)));
     h_flex()
         .flex_1()
         .justify_end()
@@ -78,7 +71,7 @@ pub(super) fn control(view: EntityId, window: &mut Window, cx: &mut App) -> AnyE
             Button::new("sidebar-update-check")
                 .debug_selector(|| "sidebar-update-check".into())
                 .ghost()
-                .icon(icon)
+                .icon(Icon::new(look.icon))
                 .loading(look.busy)
                 .accessibility_label(look.name)
                 .tooltip(look.tip)

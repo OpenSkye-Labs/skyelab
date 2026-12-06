@@ -9,7 +9,7 @@ button named by its label) for the details and the actions: **Download and insta
 which hides it until a newer one comes out. **Settings → About** shows the same status and the same actions beside
 **Check now**.
 Without an update, the bottom row ends in a **Check for updates** button: it turns while it checks, shows a check
-mark when SkyeLab is up to date, and a red alert when the check failed (its tooltip says why; click to try again).
+mark when SkyeLab is up to date, and an alert when the check failed (its tooltip says why; click to try again).
 The thread list updates live, so the row has no refresh button.
 That button, **Check for Updates** (the palette, or the SkyeLab menu on macOS) and **Check now** in **Settings → About** check
 right away, skipped version included. Before the first release is published, they say **No release published

@@ -169,7 +169,7 @@ fn the_check_button_says_each_state_the_pill_leaves_out() {
     for s in [UpdateStatus::Idle, UpdateStatus::NoRelease] {
         let idle = l(s);
         assert_eq!((idle.name.as_str(), idle.icon), ("Check for updates", SkyeIcon::RefreshCw));
-        assert!(!idle.busy && !idle.failed);
+        assert!(!idle.busy);
     }
     let checking = l(UpdateStatus::Checking);
     assert_eq!(checking.name, "Checking for updates…");
@@ -178,7 +178,7 @@ fn the_check_button_says_each_state_the_pill_leaves_out() {
     assert_eq!((fresh.name.as_str(), fresh.icon), ("SkyeLab is up to date. Check again", SkyeIcon::CircleCheck));
     let failed = l(UpdateStatus::Failed("offline".into()));
     assert_eq!((failed.name.as_str(), failed.icon), ("Couldn't check for updates. Try again", SkyeIcon::CircleAlert));
-    assert!(failed.failed && !failed.busy);
+    assert!(!failed.busy);
     assert_eq!(failed.tip, "Couldn't check for updates: offline. Click to try again.");
     // An offer or an install in progress is the pill's.
     let available = UpdateStatus::Available { tag: "v9.9.9".into(), url: String::new() };
