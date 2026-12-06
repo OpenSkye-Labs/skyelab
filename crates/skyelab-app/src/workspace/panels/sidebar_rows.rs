@@ -204,10 +204,12 @@ fn thread_row(
         // Every row would repeat it (`RowMarks::same_account`).
         _ if marks.same_account => None,
         // Without the provider: the meta line is narrow, and the label names the login.
-        Some(RowAccount::Bound(acc)) => {
-            Some(ui::AccountBadge::new(acc.id.clone(), acc.label.clone()).text_size(ROW_META))
-        }
-        Some(RowAccount::Unbound) => Some(ui::AccountBadge::unbound().text_size(ROW_META)),
+        Some(RowAccount::Bound(acc)) => Some(
+            ui::AccountBadge::new(acc.id.clone(), acc.label.clone())
+                .text_size(ROW_META)
+                .muted(),
+        ),
+        Some(RowAccount::Unbound) => Some(ui::AccountBadge::unbound().text_size(ROW_META)), // a warning: not muted
         Some(RowAccount::Hidden) | None => None,
     };
     // The account keeps a readable name where the line holds it beside the other items at their floors, else its
@@ -282,9 +284,10 @@ fn thread_row(
         ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
-        // 10 px above and below the two lines and 4 between them: a 62 px card (#302's was 56).
-        .py_2p5()
-        .gap_1()
+        // 11 px above and below the two lines and 4 between them: a 64 px card (#302's was 56). In px: rem steps
+        // follow the text size.
+        .py(gpui::px(11.))
+        .gap(gpui::px(4.))
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list
         .font_weight(gpui::FontWeight::NORMAL)
         .on_click(move |_, window, cx| dispatch(action.boxed_clone(), window, cx))

@@ -23,6 +23,7 @@ pub struct AccountBadge {
     chip: bool,
     dot_only: bool,
     size: gpui::Rems,
+    muted: bool,
 }
 
 impl AccountBadge {
@@ -33,6 +34,7 @@ impl AccountBadge {
             chip: false,
             dot_only: false,
             size: META,
+            muted: false,
         }
     }
 
@@ -47,6 +49,7 @@ impl AccountBadge {
             chip: false,
             dot_only: false,
             size: META,
+            muted: false,
         }
     }
 
@@ -92,6 +95,13 @@ impl AccountBadge {
         self
     }
 
+    /// Its name in the surrounding text's color and weight, so it reads as one of a line's details; the dot keeps the
+    /// account's color.
+    pub fn muted(mut self) -> Self {
+        self.muted = true;
+        self
+    }
+
     /// A tinted 20 px chip instead of inline text.
     pub fn chip(mut self) -> Self {
         self.chip = true;
@@ -121,8 +131,10 @@ impl RenderOnce for AccountBadge {
                         // shrink (the thread header, #69) still has a bounded width.
                         .when(self.chip, |d| d.max_w(px(CHIP_LABEL_MAX)))
                         .truncate()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.foreground),
+                        .when(!self.muted, |d| {
+                            d.font_weight(FontWeight::MEDIUM)
+                                .text_color(theme.foreground)
+                        }),
                 )
             })
             // Said once: "Claude Work" needs no "Claude" after it (#68). Squeezed, the provider truncates before the

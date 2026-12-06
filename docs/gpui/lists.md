@@ -91,3 +91,6 @@ Part of [docs/gpui.md](../gpui.md).
   under it. `splice_focusable` gets only the list's handles (the pinned rows `track_focus` their own), only list
   entries go through `scroll_to_reveal_item` / `bounds_for_item`, and the block repeats the list's `key_context`, or
   its arrow, Return and menu bindings never fire there.
+- **Spacing steps are rems, and our rem is the text size** (`WindowRoot` sets it to the theme's 14 px), so `py_2p5`
+  is 8.75 px, not 10. A row sized to a pixel target (the sidebar's 64 px thread card) takes `px(..)` for its padding
+  and gaps; the first pass with rem steps came out 3 px short of its plan.
