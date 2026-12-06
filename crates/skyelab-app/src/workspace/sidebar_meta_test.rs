@@ -39,8 +39,8 @@ fn project_keeps_its_name_beside_a_branch(cx: &mut TestAppContext) {
     }
 }
 
-/// #104, round 7: a hovered row's Snooze and Settle take room from the title, which ends in "…" before them; they
-/// drew over its last letters, so the title looked broken rather than shortened.
+/// #104, round 7: a hovered row's Snooze and Settle never draw over the title (they drew over its last letters, so
+/// the title looked broken rather than shortened). They take the time's place on the line above it.
 #[gpui::test]
 fn hover_buttons_take_space_from_the_title(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
@@ -63,9 +63,12 @@ fn hover_buttons_take_space_from_the_title(cx: &mut TestAppContext) {
         .find(|s| s.label().is_some_and(|l| l.starts_with("Snooze:")) && s.visible())
         .expect("Snooze shows on hover");
     assert!(
-        title_box.right() <= snooze.bounds().left() + gpui::px(0.5),
-        "COVERED: title ends at {:?}, Snooze starts at {:?}",
-        title_box.right(),
-        snooze.bounds().left()
+        !title_box.intersects(&snooze.bounds()),
+        "COVERED: title at {title_box:?}, Snooze at {:?}",
+        snooze.bounds()
+    );
+    assert!(
+        snooze.bounds().bottom() <= title_box.top() + gpui::px(0.5),
+        "Snooze sits on the line above the title"
     );
 }

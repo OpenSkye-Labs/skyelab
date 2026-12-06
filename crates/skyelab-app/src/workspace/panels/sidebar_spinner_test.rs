@@ -33,6 +33,7 @@ fn sidebar<'a>(
         empty_hint: "".into(),
         button: None,
         foldable: false,
+        headless: false,
     };
     let (_, cx) = cx.add_window_view(|window, cx| {
         let mut s = Sidebar::new(vec![section], window, cx);

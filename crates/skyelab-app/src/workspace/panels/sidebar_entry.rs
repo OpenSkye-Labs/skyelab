@@ -24,8 +24,8 @@ impl Sidebar {
                 let s = &self.sections[s];
                 let open = !self.folded.contains(&s.title);
                 let head = self.fold_head(&s.title, s.items.len(), open, cx);
-                let head = focusable(head, self.row_focus(ix), window, ring);
-                (if ix == 0 { 0. } else { SECTION_GAP }, head)
+                // Pinned under the list (Working): its head sits right under the divider.
+                (4., focusable(head, self.row_focus(ix), window, ring))
             }
             Entry::ShelfHead(k) => {
                 let shelf = &self.shelves[k];
@@ -43,7 +43,7 @@ impl Sidebar {
                     false,
                     (now, fade_now),
                     window,
-                    theme,
+                    cx,
                 ),
             ),
             Entry::ShelfMore(k) => {
@@ -82,7 +82,7 @@ impl Sidebar {
                     false,
                     (now, fade_now),
                     window,
-                    theme,
+                    cx,
                 );
                 (if i == 0 { UNDER_HEAD } else { ROW_GAP }, row)
             }
@@ -94,7 +94,7 @@ impl Sidebar {
             Entry::Archived(i) => match &self.archived {
                 Some(a) => (
                     ROW_GAP,
-                    self.row(ix, &a.items[i], true, (now, fade_now), window, theme),
+                    self.row(ix, &a.items[i], true, (now, fade_now), window, cx),
                 ),
                 None => (0., div().into_any_element()),
             },
@@ -110,7 +110,7 @@ impl Sidebar {
         indent: bool,
         (now, fade_now): (i64, ui::motion::Appeared),
         window: &Window,
-        theme: &crate::ui::Theme,
+        cx: &gpui::App,
     ) -> AnyElement {
         let row = sidebar_row(
             item,
@@ -125,7 +125,7 @@ impl Sidebar {
             },
             &self.snooze,
             window,
-            theme,
+            cx,
         );
         let since = self
             .appeared

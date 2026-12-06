@@ -6,7 +6,7 @@ use super::sidebar_a11y::{shelf_name, thread_label};
 use super::sidebar_badges::{group_badge, scheduled_badge};
 use super::sidebar_meta::{
     MetaWidth, ROW_META, account_named, account_readable, branch_icon_width, meta_floors,
-    row_meta_width, shares_line,
+    readable_width, row_meta_width, shares_line,
 };
 use super::sidebar_snooze::hover_actions;
 use super::*;
@@ -80,8 +80,9 @@ pub(super) fn sidebar_row(
     look: RowLook,
     snooze: &SnoozeMenu,
     window: &gpui::Window,
-    theme: &crate::ui::Theme,
+    cx: &gpui::App,
 ) -> AnyElement {
+    let theme = cx.theme();
     let RowLook {
         cards,
         searching,
@@ -90,7 +91,7 @@ pub(super) fn sidebar_row(
         focus,
     } = look;
     let row = if item.project.is_some() {
-        thread_row(item, marks, searching, snooze, (now, &meta), window, theme)
+        thread_row(item, marks, searching, snooze, (now, &meta), window, cx)
     } else {
         plain_row(item, marks, indent, now, theme)
     };
@@ -128,10 +129,10 @@ fn has_menu(marks: &RowMarks) -> bool {
     !marks.menu.is_empty() || marks.shelf.is_some()
 }
 
-/// A flat list's thread row, after T3's: the title with its status or time, then a meta line with the project, the
-/// account its folder is bound to (SkyeLab's point), the pull request and the branch. While searching, the matched
-/// line (or the last reply) sits between them in two muted lines, saying why the row matched; otherwise rows stay two
-/// lines tall, as T3's have no reply preview.
+/// A flat list's thread row, after T3's three lines: the project's badge and name with the row's time or state, the
+/// title, then the machine it runs on, the account (SkyeLab's point), the pull request, the branch and the provider's
+/// logo. While searching, the matched line (or the last reply) sits under the title in two muted lines, saying why the
+/// row matched.
 fn thread_row(
     item: &SidebarItem,
     marks: Option<&RowMarks>,
@@ -139,8 +140,9 @@ fn thread_row(
     snooze: &SnoozeMenu,
     (now, meta): (i64, &MetaWidth),
     window: &gpui::Window,
-    theme: &crate::ui::Theme,
+    cx: &gpui::App,
 ) -> gpui::Stateful<gpui::Div> {
+    let theme = cx.theme();
     let action = item.action.boxed_clone();
     let empty = RowMarks::default();
     let marks = marks.unwrap_or(&empty);
@@ -184,6 +186,13 @@ fn thread_row(
         // T3's "Done": a finished turn nobody has looked at yet.
         unread.then_some((SkyeIcon::CircleCheck, "Done".into(), theme.success, false))
     };
+    // What line 1 gives the right side: the state with its icon, else the time.
+    let right_w = match &status {
+        Some((_, word, ..)) => gpui::px(12. + 4.) + super::sidebar_meta::meta_width(word, window),
+        None => item.updated_ms.map_or(gpui::px(0.), |t| {
+            super::sidebar_meta::meta_width(&ui::ago(now, t), window)
+        }),
+    };
     let right = match status {
         Some((icon, word, color, spin)) => h_flex()
             .flex_shrink_0()
@@ -213,11 +222,30 @@ fn thread_row(
     };
     // The account keeps a readable name where the line holds it beside the other items at their floors, else its
     // dot alone (#184); the row's hover card and accessible name keep the whole name.
+    // The machine it runs on: a linked machine's, else this one (T3's environment line).
+    let machine = marks
+        .machine
+        .clone()
+        .unwrap_or_else(crate::workspace::env_picker::EnvPicker::this_machine);
+    let line = meta.get(marks.nested);
+    let others = meta_floors(item, marks, window);
     let readable = account
         .as_ref()
         .map(|b| account_readable(&b.name(), window));
-    let named = readable
-        .is_none_or(|r| account_named(meta.get(marks.nested), meta_floors(item, marks, window), r));
+    let named = readable.is_none_or(|r| account_named(line, others, r));
+    let account_w = readable.map_or(gpui::px(0.), |r| if named { r } else { gpui::px(6.) });
+    // The machine keeps six letters of its name after the account, else its icon alone (the stub rule): the hover card
+    // says where the thread runs.
+    let machine_named = account_named(line, others + account_w, readable_width(&machine, window));
+    // The project on line 1 the same way, beside the state or time: else its monogram alone.
+    let line1 = gpui::px(16. + 6. + 6.)
+        + right_w
+        + if pinned {
+            gpui::px(12. + 6.)
+        } else {
+            gpui::px(0.)
+        };
+    let project_named = account_named(line, line1, readable_width(&project, window));
     let account = account.map(|b| b.dot_only(!named));
     let muted = theme.muted_foreground;
     let selector = format!("row-{}", item.id);
@@ -268,6 +296,10 @@ fn thread_row(
         }
     });
     let a11y_label = thread_label(item, &project, marks, unread);
+    let provider = match &item.account {
+        Some(RowAccount::Bound(acc)) => Some(acc.provider),
+        _ => None,
+    };
     ui::row_surface(v_flex(), item.id.clone(), item.selected, theme)
         .aria_label(a11y_label)
         // macOS: AXShowMenu opens the row menu (skyelab_ax_sys::patch_nodes), as on Files rows (#157); offered only
@@ -283,41 +315,62 @@ fn thread_row(
         ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
-        // In px: rem steps follow the text size (docs/gpui/lists.md). With the border, a 64 px card.
-        .py(gpui::px(11.))
-        .gap(gpui::px(4.))
+        // In px: rem steps follow the text size (docs/gpui/lists.md). Three lines, with the border a 90 px card: rows
+        // sit about 100 px apart, as T3's.
+        .py(gpui::px(13.))
+        .gap(gpui::px(5.))
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list
         .font_weight(gpui::FontWeight::NORMAL)
         .on_click(move |_, window, cx| dispatch(action.boxed_clone(), window, cx))
         .when_some(track_hover, |row, f| row.on_hover(f))
+        // Line 1: the project (left out under a comparison group's row and when every row shares it), the pin and
+        // badges, then the time or the state.
         .child(
             h_flex()
-                .h(gpui::px(20.))
+                .h(gpui::px(16.))
+                .min_w_0()
                 .gap_1p5()
-                .child(
-                    div()
-                        .debug_selector({
-                            let id = item.id.clone();
-                            move || format!("row-title:{id}")
+                .text_size(ROW_META)
+                .text_color(muted)
+                .when(marks.shows_project(&project), |el| {
+                    el.child(ui::Monogram::new(&project))
+                        .when(project_named, |el| {
+                            el.child(
+                                crate::workspace::shown_text::label(
+                                    format!("row-project:{}", item.id),
+                                    project.clone(),
+                                )
+                                .min_w_0()
+                                .text_ellipsis(),
+                            )
                         })
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .when(item.selected || unread, |d| {
-                            d.font_weight(gpui::FontWeight::MEDIUM)
-                        })
-                        .child(item.label.clone()),
-                )
+                })
+                .when(pinned, |this| {
+                    this.child(Icon::new(SkyeIcon::Pin).size_3().flex_shrink_0())
+                })
                 .children(
                     marks
                         .group
                         .map(|(count, open, group)| group_badge(count, open, group, theme)),
                 )
-                .when(pinned, |this| {
-                    this.child(Icon::new(SkyeIcon::Pin).size_3().text_color(muted))
-                })
                 .when(marks.scheduled, |this| this.child(scheduled_badge()))
+                .child(div().flex_1())
                 .child(right),
+        )
+        // Line 2: the title, brighter and larger than the lines around it.
+        .child(
+            div()
+                .debug_selector({
+                    let id = item.id.clone();
+                    move || format!("row-title:{id}")
+                })
+                .h(gpui::px(20.))
+                .min_w_0()
+                .truncate()
+                .text_color(theme.sidebar_foreground)
+                .when(unread, |d| d.font_weight(gpui::FontWeight::MEDIUM))
+                .when(item.selected, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
+                .child(item.label.clone()),
         )
         .children(
             marks
@@ -326,6 +379,7 @@ fn thread_row(
                 .filter(|_| searching)
                 .map(|(p, words)| super::sidebar_preview::preview(p, words, muted, theme)),
         )
+        // Line 3: the machine and the account, then the pull request, the branch and the provider's logo.
         .child(
             h_flex()
                 .h(gpui::px(16.))
@@ -335,32 +389,33 @@ fn thread_row(
                 .children(meta.recorder(marks.nested, snooze.sidebar.clone()))
                 .text_size(ROW_META)
                 .text_color(muted)
-                // Empty under a one-project filter; left out under a comparison group's row and when every row shares it.
-                .when(marks.shows_project(&project), |el| {
-                    let w = row_meta_width(&project, window);
-                    el.child(ui::Monogram::new(&project)).child(
-                        crate::workspace::shown_text::label(
-                            format!("row-project:{}", item.id),
-                            project,
-                        )
-                        .map(|l| shares_line(l, gpui::px(0.), w, 1., gpui::px(120.)))
-                        .text_ellipsis(),
-                    )
-                })
-                .children(marks.machine.clone().map(|m| {
+                .child({
+                    let w = row_meta_width(&machine, window);
+                    let floor = readable_width(&machine, window);
                     h_flex()
                         .flex_shrink_0()
-                        .max_w(gpui::px(96.))
-                        .ml_1()
+                        .when(machine_named, |el| {
+                            shares_line(el, branch_icon_width(window) + gpui::px(2.), w, 2., floor)
+                        })
                         .gap_1()
                         .child(Icon::new(SkyeIcon::Monitor).size_3().flex_shrink_0())
-                        .child(div().min_w_0().truncate().child(m))
-                }))
+                        .when(machine_named, |el| {
+                            el.child(
+                                crate::workspace::shown_text::label(
+                                    format!("row-machine:{}", item.id),
+                                    machine,
+                                )
+                                .min_w_0()
+                                .text_ellipsis(),
+                            )
+                        })
+                })
                 .children(account.map(|badge| {
                     let floor = readable.filter(|_| named).unwrap_or(gpui::px(6.));
                     div()
                         .map(|d| super::sidebar_meta::gives_way(d, floor))
                         .max_w(gpui::px(112.))
+                        .ml_1()
                         .truncate()
                         .child(badge)
                 }))
@@ -402,6 +457,8 @@ fn thread_row(
                             .min_w_0()
                             .text_ellipsis_start(),
                         )
-                })),
+                }))
+                // The provider runs the account; the hover card and the accessible name name the account.
+                .children(provider.map(|p| ui::provider_logo(p, gpui::px(12.), cx))),
         )
 }

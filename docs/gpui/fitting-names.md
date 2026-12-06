@@ -115,3 +115,8 @@ Part of [fitting.md](fitting.md); the same rules apply.
   frame is right. Reading the width at paint and laying out again next frame drew one frame side by side (#213), and a
   test that drew a single frame then measured that wrong layout without knowing.
   A file's stem keeps its readable first letters (`readable_prefix`), never a fixed 16 px.
+- A row's names on lines that share its width (the sidebar's three-line thread rows) all decide from the one width the
+  row measured last frame (`MetaWidth`): each keeps `readable_prefix` letters or drops to its short form (the
+  project's monogram, the machine's icon), in priority order (the account first). Without that, a line whose floors
+  add up past the row overflows it: flex floors are never broken, so the line's last items (the provider's logo) ran
+  past the row's edge at a narrow sidebar.

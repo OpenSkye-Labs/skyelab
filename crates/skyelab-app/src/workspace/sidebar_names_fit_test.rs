@@ -127,3 +127,66 @@ fn a_short_branch_stays_whole_and_the_project_takes_the_rest(cx: &mut TestAppCon
         );
     }
 }
+
+/// T3's three-line rows at a narrow sidebar: the machine and the project keep six letters or show their short form
+/// (the machine's icon, the project's monogram), never a stub, and line 3 stays inside the row (its branch ran past
+/// the edge, hiding the provider's logo).
+#[gpui::test]
+fn a_narrow_row_shows_short_forms_not_stubs(cx: &mut TestAppContext) {
+    use crate::ui::dock::DockPlacement;
+    let (r, cx) = rig(cx);
+    let one = r.thread("one", cx);
+    let two = r.thread("two", cx);
+    names(
+        &r,
+        "a-rather-long-project-name-for-the-row",
+        [
+            (one, "feature/a-rather-long-branch-name-for-the-row"),
+            (two, "fix/two"),
+        ],
+        cx,
+    );
+    // A pull request crowds line 3 further.
+    r.f.store
+        .lock()
+        .expect("lock")
+        .set_thread_pr_url(one, Some("https://github.com/o/r/pull/2262"))
+        .expect("pr");
+    r.reload(cx);
+    r.ws.update_in(cx, |ws, window, cx| {
+        ws.dock
+            .update(cx, |dock, cx| dock.set_dock_size(DockPlacement::Left, gpui::px(200.), window, cx))
+    });
+    shown_text::clear();
+    for _ in 0..2 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.simulate_next_frame(cx);
+        });
+        cx.run_until_parked();
+    }
+    for id in [one, two] {
+        for key in [format!("row-machine:thread-{id}"), format!("row-project:thread-{id}")] {
+            if shown_text::shown(&key).is_empty() {
+                continue; // its short form
+            }
+            let shown = shown_fitting(cx, &key);
+            assert!(
+                shown.trim_end_matches('…').chars().count() >= 6 || !shown.ends_with('…'),
+                "STUB: {key} shows {shown:?}"
+            );
+        }
+        let row = cx
+            .debug_bounds(Box::leak(format!("row-thread-{id}").into_boxed_str()))
+            .expect("the row");
+        let branch = cx
+            .debug_bounds(Box::leak(format!("row-branch:thread-{id}").into_boxed_str()))
+            .expect("the branch");
+        assert!(
+            branch.right() <= row.right(),
+            "OVERFLOWS: row {id}'s branch ends at {:?}, the row at {:?}",
+            branch.right(),
+            row.right()
+        );
+    }
+}

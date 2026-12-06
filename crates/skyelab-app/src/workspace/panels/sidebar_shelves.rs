@@ -1,29 +1,42 @@
-//! The sidebar's folded shelves (Snoozed, Settled, paged), foldable sections (Working) and footer icon row.
+//! The sidebar's folded shelves (Snoozed, Settled, paged), foldable sections (Working), the groups pinned under the
+//! list (Working, Settled) and the footer.
 
 use super::*;
 use crate::ui::SkyeIcon;
 
+#[cfg(test)]
+#[path = "sidebar_groups_test.rs"]
+mod groups_test;
+
 /// The room an opened shelf needs below its head (about five rows); with less, opening scrolls it up.
 const SHELF_ROOM: gpui::Pixels = gpui::px(160.);
 
-/// How tall the opened Settled shelf's rows get before they scroll (three rows and the top of a fourth, saying it
-/// scrolls), so the list keeps the room.
-const PINNED_MAX_H: gpui::Pixels = gpui::px(224.);
+/// How tall a pinned group's rows (Working, opened Settled) get before they scroll (two rows and the top of a third,
+/// saying it scrolls), so the list keeps the room.
+const PINNED_MAX_H: gpui::Pixels = gpui::px(236.);
 
 impl Sidebar {
     pub(super) fn entries(&self) -> Vec<Entry> {
         let mut out = Vec::new();
+        // Working (a foldable section) and Settled (the paged shelf) go last: drawn pinned under the list
+        // (`pinned_at`), not in it.
+        let mut pinned = Vec::new();
         for (s, section) in self.sections.iter().enumerate() {
-            out.push(Entry::Header(s));
+            let to = if section.foldable {
+                &mut pinned
+            } else {
+                &mut out
+            };
+            if !(section.headless && !section.items.is_empty()) {
+                to.push(Entry::Header(s));
+            }
             if section.items.is_empty() {
-                out.push(Entry::Empty(s));
+                to.push(Entry::Empty(s));
             }
             if !(section.foldable && self.folded.contains(&section.title)) {
-                out.extend((0..section.items.len()).map(|i| Entry::Row(s, i)));
+                to.extend((0..section.items.len()).map(|i| Entry::Row(s, i)));
             }
         }
-        // The paged shelf (Settled) goes last: it is drawn pinned under the list (`pinned_at`), not in it.
-        let mut pinned = Vec::new();
         for (k, shelf) in self.shelves.iter().enumerate() {
             let to = if shelf.paged { &mut pinned } else { &mut out };
             to.push(Entry::ShelfHead(k));
@@ -44,12 +57,22 @@ impl Sidebar {
     pub(super) fn pinned_at(&self) -> usize {
         self.entries
             .iter()
-            .position(|e| matches!(*e, Entry::ShelfHead(k) if self.shelves[k].paged))
+            .position(|e| self.pinned_head(*e))
             .unwrap_or(self.entries.len())
     }
 
-    /// The Settled shelf pinned to the sidebar's bottom (T3 keeps it in view): its head, then, opened, its rows in an
-    /// area of their own that scrolls past [`PINNED_MAX_H`], so a long shelf never pushes the list away.
+    /// Whether `e` heads a group pinned under the list: Working or Settled.
+    fn pinned_head(&self, e: Entry) -> bool {
+        match e {
+            Entry::Header(s) => self.sections[s].foldable,
+            Entry::ShelfHead(k) => self.shelves[k].paged,
+            _ => false,
+        }
+    }
+
+    /// Working and Settled pinned to the sidebar's bottom (T3 keeps them in view), Working first: each group's head,
+    /// then its rows in an area of their own that scrolls past [`PINNED_MAX_H`], so a long group never pushes the
+    /// list away.
     pub(super) fn pinned(
         &self,
         window: &Window,
@@ -60,10 +83,40 @@ impl Sidebar {
             return None;
         }
         // shortcut: every opened row is drawn (not a `list`); paging keeps it to a page or a few, virtualize if not.
-        let rows: Vec<_> = (at + 1..self.entries.len())
-            .map(|ix| self.render_entry(ix, window, cx))
+        let mut groups: Vec<(usize, Vec<gpui::AnyElement>)> = Vec::new();
+        for ix in at..self.entries.len() {
+            if self.pinned_head(self.entries[ix]) {
+                groups.push((ix, Vec::new()));
+            } else if let Some((_, rows)) = groups.last_mut() {
+                rows.push(self.render_entry(ix, window, cx));
+            }
+        }
+        let groups: Vec<_> = groups
+            .into_iter()
+            .map(|(head, rows)| {
+                let name = match self.entries[head] {
+                    Entry::Header(s) => self.sections[s].title.clone(),
+                    Entry::ShelfHead(k) => self.shelves[k].title.clone(),
+                    _ => SharedString::default(),
+                };
+                let head = self.render_entry(head, window, cx);
+                v_flex().child(head).when(!rows.is_empty(), |el| {
+                    el.child(
+                        v_flex()
+                            .id(SharedString::from(format!(
+                                "sidebar-{}",
+                                name.to_lowercase()
+                            )))
+                            .role(gpui::accesskit::Role::List)
+                            .aria_label(format!("{name} threads"))
+                            .max_h(PINNED_MAX_H)
+                            .overflow_y_scroll()
+                            .a11y_scroll_area()
+                            .children(rows),
+                    )
+                })
+            })
             .collect();
-        let head = self.render_entry(at, window, cx);
         let theme = cx.theme();
         Some(
             v_flex()
@@ -73,19 +126,7 @@ impl Sidebar {
                 .pb_1()
                 .border_t_1()
                 .border_color(theme.sidebar_border.opacity(0.6))
-                .child(head)
-                .when(!rows.is_empty(), |el| {
-                    el.child(
-                        v_flex()
-                            .id("sidebar-settled")
-                            .role(gpui::accesskit::Role::List)
-                            .aria_label("Settled threads")
-                            .max_h(PINNED_MAX_H)
-                            .overflow_y_scroll()
-                            .a11y_scroll_area()
-                            .children(rows),
-                    )
-                })
+                .children(groups)
                 .into_any_element(),
         )
     }

@@ -1,5 +1,5 @@
 //! The sidebar: the SkyeLab mark, the search / project scope / new thread row, then every project's threads in
-//! one flat list (T3's default layout), and Settings at the bottom. Another machine's sidebar shows the same list, then
+//! one flat list (T3's default layout), Working and Settled pinned under it, and the footer. Another machine's sidebar shows the same list, then
 //! its projects.
 
 use super::sidebar_rows::{THREAD_INDENT, section_button, sidebar_row};
@@ -46,8 +46,11 @@ pub struct SidebarSection {
     pub empty_hint: SharedString,
     /// A small button next to the title, e.g. "Add".
     pub button: Option<(SharedString, Box<dyn Action>)>,
-    /// The header shows the row count and folds the section on click (T3's Working shelf).
+    /// The header shows the row count and folds the section on click; drawn pinned under the list, above Settled
+    /// (T3's Working group).
     pub foldable: bool,
+    /// No header while it has rows (T3's flat list).
+    pub headless: bool,
 }
 
 /// What a waiting agent asks the user for, as T3's row status names it.
