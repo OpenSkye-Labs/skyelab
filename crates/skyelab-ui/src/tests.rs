@@ -60,6 +60,8 @@ fn monogram_initials_read_as_t3s() {
     assert_eq!(initials("x"), "X", "one letter stays one");
     assert_eq!(initials("éclair"), "ÉR");
     assert_eq!(initials("--"), "·", "nothing to read");
+    assert_eq!(initials("ßeta"), "SA", "a letter that uppercases to two keeps one");
+    assert_eq!(initials("ﬁle-app").chars().count(), 2);
 }
 
 #[gpui::test]
@@ -67,10 +69,7 @@ fn project_color_is_stable_per_name_and_never_red(cx: &mut TestAppContext) {
     use crate::monogram::{project_color, project_palette};
     let t = theme(cx);
     // Pinned: FNV-1a picks the same slot for a name in every session and on every OS.
-    assert_eq!(
-        project_color(&t, "work"),
-        project_palette(&t)[(super::fnv1a("work") % 7) as usize]
-    );
+    assert_eq!(project_color(&t, "work"), project_palette(&t)[6]);
     assert_eq!(project_color(&t, "demo"), project_color(&t, "demo"));
     let names = ["demo", "other", "dice-app", "skyelab", "wayfinder", "notes", "api", "web"];
     let colors: Vec<_> = names.iter().map(|n| project_color(&t, n)).collect();

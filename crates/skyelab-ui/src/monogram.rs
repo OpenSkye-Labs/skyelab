@@ -4,7 +4,7 @@ use super::RADIUS_SM;
 use crate::{ActiveTheme as _, Theme};
 use gpui::{App, FontWeight, Hsla, IntoElement, SharedString, Window, div, prelude::*, px};
 
-/// A project's 16 px monogram tile, T3's fallback when a project has no favicon: two letters ([`initials`]) tinted
+/// A project's 16 px monogram tile, T3's fallback when a project has no favicon: up to two letters ([`initials`]) tinted
 /// with the project's own color ([`project_color`]), the same in every session.
 #[derive(IntoElement)]
 pub struct Monogram {
@@ -37,7 +37,11 @@ pub fn initials(name: &str) -> String {
         }
         [a, b, ..] => [a, b].iter().filter_map(|w| w.chars().next()).collect(),
     };
-    letters.into_iter().flat_map(char::to_uppercase).collect()
+    // An uppercase letter can be several ("ß": "SS"): keep each one's first.
+    letters
+        .into_iter()
+        .filter_map(|c| c.to_uppercase().next())
+        .collect()
 }
 
 /// The hues a project's monogram can take: the account hues and two between them. No red: a project never reads as

@@ -301,7 +301,7 @@ impl Sidebar {
         }
         self.entries = self.entries();
         let top = self.list.logical_scroll_top();
-        // The list ends where the pinned Settled shelf starts; the list's End line keeps it at least one long.
+        // The list ends where the pinned groups (Working, Settled) start; the list's End line keeps it at least one long.
         let listed = self.pinned_at();
         self.list.reset(listed);
         self.focus_rows(cx);

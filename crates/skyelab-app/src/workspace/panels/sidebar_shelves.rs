@@ -82,7 +82,8 @@ impl Sidebar {
         if at == self.entries.len() {
             return None;
         }
-        // shortcut: every opened row is drawn (not a `list`); paging keeps it to a page or a few, virtualize if not.
+        // shortcut: every row here is drawn (not a `list`): Settled pages, Working lists each running thread (a few);
+        // virtualize if many run at once.
         let mut groups: Vec<(usize, Vec<gpui::AnyElement>)> = Vec::new();
         for ix in at..self.entries.len() {
             if self.pinned_head(self.entries[ix]) {

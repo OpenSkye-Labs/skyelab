@@ -190,3 +190,40 @@ fn a_narrow_row_shows_short_forms_not_stubs(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// Line 1's project name at every sidebar width: a readable name or the monogram alone, never a stub.
+#[gpui::test]
+fn the_project_on_line_one_never_draws_a_stub(cx: &mut TestAppContext) {
+    use crate::ui::dock::DockPlacement;
+    let (r, cx) = rig(cx);
+    r.other_project_thread(cx); // two projects, so the name shows
+    let id = r.project;
+    r.ws.update(cx, |ws, _| {
+        ws.projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .expect("project")
+            .name = "a-rather-long-project-name".into();
+    });
+    let one = r.thread("one", cx);
+    r.reload(cx);
+    let key = format!("row-project:thread-{one}");
+    for w in (160..=340).step_by(2) {
+        r.ws.update_in(cx, |ws, window, cx| {
+            ws.dock.update(cx, |d, cx| {
+                d.set_dock_size(DockPlacement::Left, gpui::px(w as f32), window, cx)
+            })
+        });
+        shown_text::clear();
+        for _ in 0..2 {
+            cx.update(|window, cx| {
+                window.refresh();
+                window.simulate_next_frame(cx);
+            });
+            cx.run_until_parked();
+        }
+        if let Some((text, _)) = shown_text::shown(&key).into_iter().next() {
+            assert!(!shown_text::is_stub(&text), "STUB at sidebar {w}px: {text:?}");
+        }
+    }
+}

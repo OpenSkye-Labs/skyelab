@@ -129,10 +129,8 @@ fn has_menu(marks: &RowMarks) -> bool {
     !marks.menu.is_empty() || marks.shelf.is_some()
 }
 
-/// A flat list's thread row, after T3's three lines: the project's badge and name with the row's time or state, the
-/// title, then the machine it runs on, the account (SkyeLab's point), the pull request, the branch and the provider's
-/// logo. While searching, the matched line (or the last reply) sits under the title in two muted lines, saying why the
-/// row matched.
+/// A flat list's thread row, after T3's three lines: project and time; title; machine, account, PR, branch, logo.
+/// While searching, the matched line (or the last reply) sits under the title.
 fn thread_row(
     item: &SidebarItem,
     marks: Option<&RowMarks>,
@@ -220,13 +218,13 @@ fn thread_row(
         Some(RowAccount::Unbound) => Some(ui::AccountBadge::unbound().text_size(ROW_META)), // a warning: not muted
         Some(RowAccount::Hidden) | None => None,
     };
-    // The account keeps a readable name where the line holds it beside the other items at their floors, else its
-    // dot alone (#184); the row's hover card and accessible name keep the whole name.
     // The machine it runs on: a linked machine's, else this one (T3's environment line).
     let machine = marks
         .machine
         .clone()
         .unwrap_or_else(crate::workspace::env_picker::EnvPicker::this_machine);
+    // The account keeps a readable name where the line holds it beside the other items at their floors, else its
+    // dot alone (#184); the row's hover card and accessible name keep the whole name.
     let line = meta.get(marks.nested);
     let others = meta_floors(item, marks, window);
     let readable = account
@@ -234,17 +232,22 @@ fn thread_row(
         .map(|b| account_readable(&b.name(), window));
     let named = readable.is_none_or(|r| account_named(line, others, r));
     let account_w = readable.map_or(gpui::px(0.), |r| if named { r } else { gpui::px(6.) });
-    // The machine keeps six letters of its name after the account, else its icon alone (the stub rule): the hover card
-    // says where the thread runs.
+    // The machine keeps a readable name after the account, else its icon alone (the stub rule).
     let machine_named = account_named(line, others + account_w, readable_width(&machine, window));
-    // The project on line 1 the same way, beside the state or time: else its monogram alone.
-    let line1 = gpui::px(16. + 6. + 6.)
-        + right_w
-        + if pinned {
-            gpui::px(12. + 6.)
-        } else {
-            gpui::px(0.)
-        };
+    // The project on line 1 the same way, beside the time or state (or the hover buttons), else its monogram alone;
+    // each item there sits after a `gap_1p5`.
+    let hovered_row =
+        snooze.hovered.is_some() && snooze.hovered == marks.shelf.as_ref().map(|s| s.id);
+    let hover_w = if hovered_row {
+        gpui::px(56.)
+    } else {
+        gpui::px(0.)
+    };
+    let badges = [pinned, marks.scheduled, marks.group.is_some()]
+        .into_iter()
+        .filter(|on| *on)
+        .count() as f32;
+    let line1 = gpui::px(16. + 6. * 3.) + right_w.max(hover_w) + gpui::px(30. * badges);
     let project_named = account_named(line, line1, readable_width(&project, window));
     let account = account.map(|b| b.dot_only(!named));
     let muted = theme.muted_foreground;
@@ -315,16 +318,14 @@ fn thread_row(
         ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
-        // In px: rem steps follow the text size (docs/gpui/lists.md). Three lines, with the border a 90 px card: rows
-        // sit about 100 px apart, as T3's.
+        // In px: rem steps follow the text size (docs/gpui/lists.md). Rows sit about 100 px apart, as T3's.
         .py(gpui::px(13.))
         .gap(gpui::px(5.))
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list
         .font_weight(gpui::FontWeight::NORMAL)
         .on_click(move |_, window, cx| dispatch(action.boxed_clone(), window, cx))
         .when_some(track_hover, |row, f| row.on_hover(f))
-        // Line 1: the project (left out under a comparison group's row and when every row shares it), the pin and
-        // badges, then the time or the state.
+        // Line 1: the project (not under a group's row, nor when all rows share it), the pin and badges, then the time or the state.
         .child(
             h_flex()
                 .h(gpui::px(16.))

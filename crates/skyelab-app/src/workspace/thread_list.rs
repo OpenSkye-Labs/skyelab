@@ -345,10 +345,11 @@ impl Workspace {
         groups
     }
 
-    /// The order thread keys walk (previous/next, 1–9): the sidebar's, shelved and archived ones left out.
+    /// The order thread keys walk (previous/next, 1–9): the sidebar's as drawn (the list, then Working pinned under
+    /// it), shelved and archived ones left out.
     pub(super) fn thread_order(&self, cx: &gpui::App) -> Vec<i64> {
         let [pinned, working, rest, ..] = self.thread_groups(cx);
-        [pinned, working, rest]
+        [pinned, rest, working]
             .concat()
             .iter()
             .map(|t| t.id)
