@@ -25,3 +25,12 @@ Rules for popups and hover-only controls, each with the bug that taught it.
   from inside a next-frame callback, since those run before that tick's own draw. Not reproduced live: `SKYELAB_VERIFY_ACTIONS`'
   `hover:` leaves the real cursor outside the window, and a resize then hides the tooltip on both builds; it needs the
   real cursor resting on the element.
+- **A kit dialog over Settings** (Providers' Add provider account): the dialog layer is the top modal, so keys and the
+  focus go to it, and Esc closes only it. On close it gives the focus back to what was focused when it opened, and a
+  mouse press doesn't focus a kit `Button`: an opener the mouse can reach focuses a known control first (Providers
+  focuses its **+** when the focus isn't in Settings), or the focus is lost. Its `on_close` defers any update of the
+  view that opened it, since that view may be what closed it (a re-entrant update panics).
+  Settings closes when the focus leaves it while the window is active, and the dialog takes the focus, so its
+  focus-out lets its own dialog through (`add_step()` set); other dialogs (the palette) still close it. A test of
+  this activates the window and lets Settings hold the focus for a frame before opening the dialog: opened in the
+  same update, there is no focus-out, and the test passed while the live app closed Settings (2026-12-06).

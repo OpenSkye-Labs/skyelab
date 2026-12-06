@@ -56,16 +56,12 @@ fn settings_adds_cursor_account_login_and_chat_default(cx: &mut TestAppContext) 
     set(&label, "Cursor Work", cx);
     set(&dir, cursor_dir.to_str().expect("utf-8"), cx);
     cx.run_until_parked();
-    let toggle = cx
-        .debug_bounds("provider-pick-Cursor")
-        .expect("the Cursor provider card is drawn");
-    cx.simulate_click(toggle.center(), gpui::Modifiers::none());
     view.update_in(cx, |v, window, cx| {
-        assert_eq!(v.provider, Provider::Cursor);
+        v.provider = Provider::Cursor;
         v.save_account(&SaveAccount, window, cx);
     });
     cx.run_until_parked();
-    assert!(cx.debug_bounds("provider-cur").is_some());
+    assert!(cx.debug_bounds("providers-row-cur").is_some());
     assert!(cx.debug_bounds("cursor-login-cur").is_some());
     let saved = AccountsConfig::load(&path).expect("saved");
     assert_eq!(saved.accounts[0].provider, Provider::Cursor);

@@ -23,6 +23,15 @@ pub struct OpenSettingsSection {
     pub section: crate::settings::Section,
 }
 
+/// Settings → Providers with account `id` selected.
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = skyelab, no_json)]
+pub struct ShowProviderAccount {
+    pub id: String,
+}
+
+gpui::actions!(skyelab, [AddProviderAccount]);
+
 /// Settings → Source control on account `id`'s GitHub button: a folder's "Sign in to GitHub".
 #[derive(Clone, PartialEq, gpui::Action)]
 #[action(namespace = skyelab, no_json)]

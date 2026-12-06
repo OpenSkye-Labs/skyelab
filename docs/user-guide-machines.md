@@ -86,7 +86,7 @@ message, its chip is a plain label (**Runs on Studio Mac**) with no menu: a thre
   the branch and count, Commit, Push, Pull, Open PR and the checkout menu, without the `@` files, the Files marks and
   branch switching.
 - Terminals, worktree discards and GitHub pages are this machine's only for now. Usage (Usage dialog) and
-  Settings → Accounts also list every connected machine's accounts, read-only. A screenshot the
+  Settings → Providers also list every connected machine's accounts, read-only. A screenshot the
   other machine's store didn't keep reads **Image (205 KB) not kept**, on the desktop and in the mobile app.
 
 ### Forwarding a port from the other machine

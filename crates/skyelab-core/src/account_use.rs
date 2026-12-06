@@ -69,7 +69,7 @@ impl AccountsConfig {
             {
                 Some(a) => a,
                 None => bail!(
-                    "no account may run in {}; add one in Settings, Accounts",
+                    "no account may run in {}; add one in Settings → Providers",
                     dir.display()
                 ),
             },

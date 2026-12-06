@@ -1,6 +1,6 @@
 //! A failed turn's banner over the composer (T3's ThreadErrorBanner): what went wrong, Retry (the last prompt again)
 //! and View output (the agent's stderr row). A signed-out account says so by name and offers Log in (a terminal
-//! logging that same account in) and Settings → Accounts; it never offers another account.
+//! logging that same account in) and Settings → Providers; it never offers another account.
 
 use super::thread::ThreadView;
 use super::thread_model::Item;
@@ -198,13 +198,17 @@ impl ThreadView {
                         .outline()
                         .small()
                         .label("Open Settings")
-                        .on_click(|_, window, cx| {
-                            crate::workspace::dispatch(
-                                Box::new(OpenSettingsSection {
-                                    section: crate::settings::Section::Accounts,
-                                }),
-                                window, cx,
-                            );
+                        .on_click({
+                            let account = self.thread.as_ref().map(|t| t.account_id.clone());
+                            move |_, window, cx| {
+                                let action: Box<dyn gpui::Action> = match account.clone() {
+                                    Some(id) => Box::new(super::ShowProviderAccount { id }),
+                                    None => Box::new(OpenSettingsSection {
+                                        section: crate::settings::Section::Accounts,
+                                    }),
+                                };
+                                crate::workspace::dispatch(action, window, cx);
+                            }
                         }),
                 )
             })

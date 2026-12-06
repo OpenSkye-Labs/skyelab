@@ -56,7 +56,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
             None if all.is_empty() => ui::v_flex()
                 .child(div().text_color(muted).child(ui::body_text(
                     "outside-no-accounts",
-                    "Add an account in Settings → Accounts first.",
+                    "Add an account in Settings → Providers first.",
                 )))
                 .into_any_element(),
             None => {
@@ -67,7 +67,7 @@ pub(crate) fn open_connect(window: &mut Window, cx: &mut App) {
                         .child(ui::body_text(
                             "outside-no-account",
                             format!(
-                                "No account runs {}. Add one in Settings → Accounts.",
+                                "No account runs {}. Add one in Settings → Providers.",
                                 kind.label()
                             ),
                         ))

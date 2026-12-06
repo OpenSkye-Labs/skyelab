@@ -28,7 +28,8 @@ pub(crate) fn heading(title: &str, about: &str, cx: &App) -> gpui::Div {
                 .aria_label(title.to_string())
                 .text_size(ui::SECTION)
                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                .child(title.to_string()),
+                .child(title.to_string())
+                .test_support(),
         )
         .when(!about.is_empty(), |d| {
             d.child(about_text(title, about, theme.muted_foreground))

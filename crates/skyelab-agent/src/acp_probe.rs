@@ -83,7 +83,7 @@ pub(crate) fn list_models(
         let code = reply["error"]["code"].as_i64().unwrap_or(0);
         if is_auth_required_error(code, &msg) {
             bail!(
-                "Sign in to {} in Settings → Accounts first.",
+                "Sign in to {} in Settings → Providers first.",
                 cfg.provider_label
             );
         }

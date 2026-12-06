@@ -127,7 +127,7 @@ says what went wrong:
 
 When the agent says its account isn't signed in ("Not logged in", a 401), the banner says **Account Work isn't signed
 in**. **Log in** opens a terminal tab that signs that same account in (`claude auth login` or `codex login`, with the
-account's own config folder); when it finishes, press **Retry**. **Open Settings** goes to Settings → Accounts.
+account's own config folder); when it finishes, press **Retry**. **Open Settings** goes to Settings → Providers.
 SkyeLab never retries under another account: the folder's binding decides.
 Stopping a turn yourself (Stop, Interrupt) shows no banner.
 

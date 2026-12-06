@@ -309,15 +309,9 @@ impl UsagePage {
                             Button::new("usage-manage-accounts")
                                 .primary()
                                 .small()
-                                .label("Open Accounts settings")
+                                .label("Add account")
                                 .on_click(|_, window, cx| {
-                                    super::dispatch(
-                                        Box::new(super::OpenSettingsSection {
-                                            section: crate::settings::Section::Accounts,
-                                        }),
-                                        window,
-                                        cx,
-                                    )
+                                    super::dispatch(Box::new(super::AddProviderAccount), window, cx)
                                 }),
                         ),
                 )

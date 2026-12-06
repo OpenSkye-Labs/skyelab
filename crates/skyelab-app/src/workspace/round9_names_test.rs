@@ -1,5 +1,5 @@
 //! Acceptance (#175): the buttons that shared a name (the dock menus, the drawer's close, an account's edit) each
-//! have a name of their own on the thread page (terminal drawer and tools panel open) and on Settings → Accounts.
+//! have a name of their own on the thread page (terminal drawer and tools panel open) and on Settings → Providers.
 
 use super::worktree_thread_test::{fixture, open_thread, wait_until};
 use super::*;
@@ -59,7 +59,7 @@ fn an_account_card_has_one_edit_control(cx: &mut gpui::TestAppContext) {
     });
     cx.run_until_parked();
     let names = buttons(cx, &["Edit "]);
-    assert!(!names.is_empty(), "Settings → Accounts draws an Edit control");
+    assert!(!names.is_empty(), "Settings → Providers draws an Edit control");
     assert_unique(&names);
     assert!(
         names.iter().all(|n| n.starts_with("Edit account ")),

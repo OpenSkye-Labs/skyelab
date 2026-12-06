@@ -14,7 +14,7 @@ fn a_clipped_settings_nav_and_body_show_a_scroll_cue(cx: &mut TestAppContext) {
     let (ws, cx) = open_workspace(&f, cx);
     cx.simulate_resize(size(px(900.), px(675.)));
     cx.dispatch_action(OpenSettingsSection {
-        section: Section::Accounts,
+        section: Section::About,
     });
     cx.run_until_parked();
     let nav = cx.debug_bounds("settings-nav").expect("the nav is drawn");
@@ -47,7 +47,7 @@ fn a_clipped_settings_nav_and_body_show_a_scroll_cue(cx: &mut TestAppContext) {
     // The body fades only where content hides: not on a page that fits, at the foot of one that doesn't.
     assert!(
         cx.debug_bounds("settings-body-fade-bottom").is_none(),
-        "this fixture's Accounts page fits: no fade over nothing"
+        "this fixture's About page fits: no fade over nothing"
     );
     cx.dispatch_action(OpenSettingsSection {
         section: Section::Appearance,

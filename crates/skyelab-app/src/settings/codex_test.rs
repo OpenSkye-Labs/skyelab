@@ -40,17 +40,13 @@ fn add_a_codex_account_and_log_in(cx: &mut TestAppContext) {
         assert_eq!(v.provider, Provider::Claude, "the form starts on Claude")
     });
     cx.run_until_parked();
-    let toggle = cx
-        .debug_bounds("provider-pick-Codex")
-        .expect("the Codex toggle is drawn");
-    cx.simulate_click(toggle.center(), gpui::Modifiers::none());
     view.update_in(cx, |v, window, cx| {
-        assert_eq!(v.provider, Provider::Codex, "the toggle picks Codex");
+        v.provider = Provider::Codex;
         v.save_account(&SaveAccount, window, cx);
     });
     cx.run_until_parked();
     assert!(
-        cx.debug_bounds("provider-oai").is_some(),
+        cx.debug_bounds("providers-row-oai").is_some(),
         "the row shows its provider"
     );
     assert!(

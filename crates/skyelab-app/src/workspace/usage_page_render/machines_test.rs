@@ -1,4 +1,4 @@
-//! Acceptance (R3): a connected machine's accounts show in the Usage dialog and in Settings → Accounts, read-only under
+//! Acceptance (R3): a connected machine's accounts show in the Usage dialog and in Settings → Providers, read-only under
 //! its name, and leave once it disconnects.
 
 use crate::environment::Machines;
@@ -164,7 +164,7 @@ fn another_machines_accounts_show_in_usage_and_settings(cx: &mut TestAppContext)
         shown
             .iter()
             .any(|n| n == "Lab Work on lab: Claude, Not signed in"),
-        "and in Settings → Accounts: {shown:?}"
+        "and in Settings → Providers: {shown:?}"
     );
     assert!(
         shown.iter().any(|n| n == "Claude 2.1.0"),

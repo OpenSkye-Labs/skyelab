@@ -1,12 +1,11 @@
-//! Settings → Accounts: one card per account (the provider's logo with the account's color dot, its name, editable in place,
-//! and its config folder in small type), and "Add account" as a card that opens into a short form.
+//! Settings → Providers' account actions: saving the form (Edit in the detail pane, and the add dialog), removing,
+//! the folder picker, and the edit form itself. The page lives in `providers`.
 
-use super::widgets::heading;
 use super::*;
 use crate::ui;
 use crate::ui::SkyeIcon;
 use crate::ui::TextField;
-use crate::ui::{Icon, h_flex, v_flex};
+use crate::ui::{h_flex, v_flex};
 use gpui::{AnyElement, px};
 
 /// An id made from a name: lowercase letters, digits and dashes ("Acme Team" → `acme-team`).
@@ -112,23 +111,43 @@ impl Settings {
         }
     }
 
-    /// Esc: closes the add card or an edit; with neither open, it closes the modal.
+    /// Cmd-Enter saves only an open edit: the add dialog saves through its own buttons, and its inputs may still hold
+    /// a cancelled account's values.
+    pub(in crate::settings) fn save_shortcut(
+        &mut self,
+        _: &SaveAccount,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editing.is_some() {
+            self.save_account(&SaveAccount, window, cx);
+        }
+    }
+
+    /// Esc: closes an open edit; with none, it closes the modal. (The add dialog takes its own Esc.)
     pub(super) fn cancel_edit(
         &mut self,
         _: &CancelEdit,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.section != Section::Accounts || (self.editing.is_none() && !self.adding) {
+        if self.section != Section::Accounts || self.editing.is_none() {
             return cx.emit(SettingsEvent::Closed);
         }
         self.reset_form(window, cx);
     }
 
-    /// Closes the add card or edit and empties the form.
-    fn reset_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.editing = None;
-        self.adding = false;
+    /// Closes an edit and empties the form.
+    pub(in crate::settings) fn reset_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The form's field may hold the focus: leaving it on nothing would close Settings (its focus-out).
+        let row = self
+            .editing
+            .take()
+            .and_then(|id| self.providers.rows.get(&id).cloned())
+            .filter(|_| self.focus.contains_focused(window, cx));
+        if let Some(row) = row {
+            window.focus(&row, cx);
+        }
         self.provider = Provider::Claude;
         for input in [
             &self.id_input,
@@ -156,7 +175,7 @@ impl Settings {
         else {
             return;
         };
-        self.adding = false;
+        self.providers.selected = Some(account.id.clone());
         self.editing = Some(account.id.clone());
         self.provider = account.provider;
         let dir = account.config_dir.display().to_string();
@@ -183,11 +202,22 @@ impl Settings {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.apply(|c| c.remove_account(&a.id), window, cx);
+        let at = self.config.accounts.iter().position(|x| x.id == a.id);
+        let shown = self.selected_account_id().as_deref() == Some(a.id.as_str());
+        if self.apply(|c| c.remove_account(&a.id), window, cx)
+            && shown
+            && let Some(at) = at
+        {
+            self.select_after_remove(at);
+        }
     }
 
     /// Opens the folder picker for the form's config folder field.
-    fn pick_config_dir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::settings) fn pick_config_dir(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -207,82 +237,12 @@ impl Settings {
         }));
     }
 
-    pub(super) fn render_accounts(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let cards: Vec<_> = self
-            .config
-            .accounts
-            .iter()
-            .map(|a| {
-                if self.editing.as_deref() == Some(a.id.as_str()) {
-                    self.render_form(Some(a), cx)
-                } else {
-                    self.render_card(a, cx)
-                }
-            })
-            .collect();
-        let add = if self.adding || self.config.accounts.is_empty() {
-            self.render_form(None, cx)
-        } else {
-            self.render_add_card(cx)
-        };
-        v_flex()
-            .gap_3()
-            .child(heading(
-                "Accounts",
-                "One per Claude, Codex, Cursor or Antigravity login. Each keeps its own config folder, so logins \
-                 never mix, and every folder runs on the account it is bound to.",
-                cx,
-            ))
-            .child(v_flex().gap_2p5().children(cards).child(add))
-            .children(self.render_machines(cx))
-            .into_any_element()
-    }
-
-    fn render_add_card(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let theme = cx.theme();
-        let hover = theme.accent;
-        h_flex()
-            .id("add-account")
-            .role(gpui::accesskit::Role::Button)
-            .aria_label("Add account")
-            .gap_3()
-            .p_4()
-            .rounded(ui::RADIUS_LG)
-            .border_1()
-            .border_dashed()
-            .border_color(theme.input)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover))
-            .child(
-                div()
-                    .size_8()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(ui::RADIUS)
-                    .bg(theme.secondary)
-                    .child(
-                        Icon::new(SkyeIcon::Plus)
-                            .size_4()
-                            .text_color(theme.muted_foreground),
-                    ),
-            )
-            .child(super::widgets::label(
-                "Add account",
-                "Another Claude, Codex, Cursor or Antigravity login, with its own config folder.",
-                cx,
-            ))
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.reset_form(window, cx); // an open edit must not take what is typed for the new account
-                this.adding = true;
-                this.label_input.update(cx, |s, cx| s.focus(window, cx));
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-
-    /// The add form (`editing` None) or an account's edit in place: provider, name, config folder, GitHub folder.
-    fn render_form(&self, editing: Option<&Account>, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// An account's edit form in the detail pane: name, config folder, GitHub folder.
+    pub(in crate::settings) fn render_form(
+        &self,
+        editing: Option<&Account>,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         let muted = cx.theme().muted_foreground;
         let field = |title: &str, hint: &str, input: AnyElement| {
             v_flex()
@@ -304,16 +264,6 @@ impl Settings {
             Some(a) => format!("Edit {}", a.label),
             None => "Add account".into(),
         };
-        // Two cards a row: four in one row overflow the dialog.
-        let providers = editing.is_none().then(|| {
-            v_flex()
-                .gap_2()
-                .children(Provider::ALL.chunks(2).map(|pair| {
-                    h_flex()
-                        .gap_2()
-                        .children(pair.iter().map(|&p| self.provider_card(p, cx)))
-                }))
-        });
         let theme = cx.theme();
         v_flex()
             .id("account-form")
@@ -330,7 +280,6 @@ impl Settings {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child(title),
             )
-            .children(providers)
             .child(
                 h_flex()
                     .gap_3()
@@ -409,48 +358,6 @@ impl Settings {
                     ),
             )
             .into_any_element()
-    }
-
-    /// One of the add form's provider choices: a small card, outlined in the accent when picked.
-    fn provider_card(&self, p: Provider, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        let on = self.provider == p;
-        let selector = format!("provider-pick-{}", p.label());
-        let about = match p {
-            Provider::Claude => "Claude Code (CLAUDE_CONFIG_DIR)",
-            Provider::Codex => "Codex CLI (CODEX_HOME)",
-            Provider::Cursor => "Cursor CLI (CURSOR_CONFIG_DIR)",
-            Provider::Antigravity => "Antigravity CLI (GEMINI_HOME)",
-        };
-        h_flex()
-            .id(SharedString::from(selector.clone()))
-            .role(gpui::accesskit::Role::RadioButton)
-            .aria_label(format!("{} — {about}", p.label()))
-            .aria_toggled(on.into())
-            .debug_selector(move || selector)
-            .flex_1()
-            .min_w_0()
-            .gap_3()
-            .p_3()
-            .rounded(ui::RADIUS)
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .when(on, |d| d.bg(theme.primary.opacity(0.06)))
-            .cursor_pointer()
-            .child(provider_mark(
-                p,
-                if on {
-                    theme.primary
-                } else {
-                    theme.muted_foreground
-                },
-                cx,
-            ))
-            .child(super::widgets::label(p.label(), about, cx))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.provider = p;
-                cx.notify();
-            }))
     }
 }
 

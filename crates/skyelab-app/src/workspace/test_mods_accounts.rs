@@ -3,3 +3,5 @@
 mod accounts_resume_test;
 #[cfg(all(test, unix))] // the fake gh is a shell script
 mod accounts_thread_git_test;
+#[cfg(test)]
+mod providers_open_account_test;
