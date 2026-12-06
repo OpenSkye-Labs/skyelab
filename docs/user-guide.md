@@ -73,8 +73,8 @@ row): see [user-guide-managing-threads.md](user-guide-managing-threads.md#settle
 A slim rail on the far left of the window switches what the window shows: **Home** (your threads; it reopens the
 sidebar and the last thread you had open), **Bots** (coming soon), **Pull requests**, **Issues** and **Scheduled
 tasks** at the top, and **Usage** and **Settings** at the bottom. Scheduled tasks, Usage and Settings each open a separate dialog. Click outside the dialog to close it, or use ⌘K to switch dialogs. Usage shows a yellow dot when an account is at 75%
-of a usage window and a red one at 90% or when it is limited; its tooltip says which. The sidebar's bottom row keeps **Refresh threads**, which reloads
-the thread list.
+of a usage window and a red one at 90% or when it is limited; its tooltip says which. The sidebar ends in
+**Check for updates** ([updates](user-guide-updates.md)).
 
 The center shows one page at a time: a thread, a new thread, Settings, or nothing open yet. Clicking a thread in the
 sidebar (or picking it in the palette) switches the page; there are no center tabs. The window follows the thread's

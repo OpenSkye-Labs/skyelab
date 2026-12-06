@@ -25,7 +25,7 @@ fn a_cut_last_row_fades_above_the_footer(cx: &mut TestAppContext) {
     }
     draw(cx);
     let fade = cx.debug_bounds(FADE).expect("LAST_ROW_CUT_WITHOUT_FADE: rows sit below the list's edge");
-    let refresh = cx.debug_bounds("sidebar-refresh").expect("the footer is drawn");
+    let refresh = cx.debug_bounds("sidebar-update-check").expect("the footer is drawn");
     assert!(fade.bottom() <= refresh.top(), "the fade ends above the footer: {fade:?} vs {refresh:?}");
 
     let list = r.ws.read_with(cx, |ws, cx| ws.sidebar.read(cx).list.clone());

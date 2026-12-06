@@ -312,7 +312,7 @@ panel!(Sidebar, "Sidebar", closable: false, title_bar: false, |_this| "Sidebar")
 impl Render for Sidebar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render = crate::debug_renders::count("Sidebar");
-        let pill = super::super::update_notice::pill(cx.entity_id(), window, cx);
+        let update = super::super::update_check::control(cx.entity_id(), window, cx);
         let theme = cx.theme();
         let focus = self.focus.clone();
         self.settle_cursor(window);
@@ -395,8 +395,8 @@ impl Render for Sidebar {
                         window,
                     )),
             )
-            // T3's footer: the last thread action's Undo, else the update pill.
-            .child(footer(self.render_undo(cx).or(pill)))
+            // T3's footer: the last thread action's Undo, else the update control.
+            .child(footer(self.render_undo(cx).unwrap_or(update)))
             .children(self.snooze.render())
     }
 }

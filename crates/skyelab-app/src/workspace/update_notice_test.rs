@@ -161,3 +161,62 @@ fn the_pill_is_a_named_button_that_opens_its_details(cx: &mut gpui::TestAppConte
     assert!(labels.iter().any(|l| l == "Download"), "{labels:?}");
     assert!(!labels.iter().any(|l| l.contains("Retry")), "{labels:?}");
 }
+
+#[test]
+fn the_check_button_says_each_state_the_pill_leaves_out() {
+    use super::update_check::check_look;
+    let l = |s: UpdateStatus| check_look(&s).expect("the check button shows");
+    for s in [UpdateStatus::Idle, UpdateStatus::NoRelease] {
+        let idle = l(s);
+        assert_eq!((idle.name.as_str(), idle.icon), ("Check for updates", SkyeIcon::RefreshCw));
+        assert!(!idle.busy && !idle.failed);
+    }
+    let checking = l(UpdateStatus::Checking);
+    assert_eq!(checking.name, "Checking for updates…");
+    assert!(checking.busy);
+    let fresh = l(UpdateStatus::UpToDate);
+    assert_eq!((fresh.name.as_str(), fresh.icon), ("SkyeLab is up to date. Check again", SkyeIcon::CircleCheck));
+    let failed = l(UpdateStatus::Failed("offline".into()));
+    assert_eq!((failed.name.as_str(), failed.icon), ("Couldn't check for updates. Try again", SkyeIcon::CircleAlert));
+    assert!(failed.failed && !failed.busy);
+    assert_eq!(failed.tip, "Couldn't check for updates: offline. Click to try again.");
+    // An offer or an install in progress is the pill's.
+    let available = UpdateStatus::Available { tag: "v9.9.9".into(), url: String::new() };
+    assert_eq!(check_look(&available), None);
+    assert_eq!(check_look(&updating(Step::Ready)), None);
+}
+
+/// Hosts the sidebar footer's update control (the pill or the check button) alone.
+struct ControlHost;
+
+impl gpui::Render for ControlHost {
+    fn render(&mut self, window: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        use gpui::{ParentElement as _, Styled as _};
+        let view = cx.entity_id();
+        gpui::div().p_4().w(px(260.)).flex().child(super::update_check::control(view, window, cx))
+    }
+}
+
+#[gpui::test]
+fn the_check_button_checks_and_says_up_to_date(cx: &mut gpui::TestAppContext) {
+    use crate::ui::test_support::snapshots;
+    let fetch: crate::updates::Fetch = std::sync::Arc::new(|_| {
+        Ok(skyelab_client::release::Release {
+            tag: "v0.0.1".into(),
+            url: format!("{}tag/v0.0.1", skyelab_core::update::RELEASES_PAGE),
+            assets: vec![],
+        })
+    });
+    crate::ui::test_support::setup(cx);
+    cx.update(|cx| crate::updates::init(None, fetch, cx));
+    let (_, cx) = cx.add_window_view(|_, _| ControlHost);
+    cx.run_until_parked();
+    let find = |cx: &mut gpui::VisualTestContext, name: &str| {
+        cx.update(|window, _| snapshots(window)).into_iter().find(|s| s.label() == Some(name))
+    };
+    let idle = find(cx, "Check for updates").expect("the idle check button is named");
+    assert_eq!(idle.role(), Some(gpui::accesskit::Role::Button));
+    cx.simulate_click(idle.bounds().center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(find(cx, "SkyeLab is up to date. Check again").is_some(), "the click didn't check");
+}

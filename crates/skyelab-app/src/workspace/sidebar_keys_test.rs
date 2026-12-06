@@ -117,6 +117,6 @@ fn tab_enters_on_the_current_row_while_it_is_scrolled_out(cx: &mut TestAppContex
     });
     assert!(!drawn, "the current row is still drawn: the case needs it scrolled out");
     press_until(cx, "tab", |n| n == "Search threads");
-    let row = press_until(cx, "tab", |n| row_no(n).is_some() || n == "Refresh threads");
+    let row = press_until(cx, "tab", |n| row_no(n).is_some() || n == "Check for updates");
     assert_eq!(row_no(&row), Some(57), "Tab didn't enter on the current row: {row:?}");
 }
