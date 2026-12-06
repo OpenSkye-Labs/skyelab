@@ -85,7 +85,7 @@ impl Settings {
         cx.notify();
     }
 
-    fn add_next(&mut self, cx: &mut Context<Self>) {
+    fn add_next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let next = match self.providers.add_step {
             Some(AddStep::Provider) => AddStep::Account,
             Some(AddStep::Account) => match self.check_identity(cx) {
@@ -99,15 +99,28 @@ impl Settings {
         };
         self.providers.add_error = None;
         self.providers.add_step = Some(next);
+        self.focus_step(window, cx);
         cx.notify();
     }
 
-    fn add_back(&mut self, cx: &mut Context<Self>) {
+    /// The button pressed to change steps may not be drawn on the next one: the focus moves to that step's first
+    /// field. The Provider step keeps it on Back, which stays drawn there, disabled.
+    fn focus_step(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let field = match self.providers.add_step {
+            Some(AddStep::Account) => &self.label_input,
+            Some(AddStep::Folders) => &self.dir_input,
+            _ => return,
+        };
+        field.update(cx, |s, cx| s.focus(window, cx));
+    }
+
+    fn add_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.providers.add_step = match self.providers.add_step {
             Some(AddStep::Folders) => Some(AddStep::Account),
             _ => Some(AddStep::Provider),
         };
         self.providers.add_error = None;
+        self.focus_step(window, cx);
         cx.notify();
     }
 
@@ -146,6 +159,7 @@ fn act_button(
     id: &'static str,
     label: &'static str,
     primary: bool,
+    disabled: bool,
     settings: &WeakEntity<Settings>,
     act: Act,
 ) -> AnyElement {
@@ -156,6 +170,7 @@ fn act_button(
             Button::new(id)
                 .label(label)
                 .small()
+                .disabled(disabled)
                 .variant(if primary {
                     crate::ui::Variant::Primary
                 } else {
@@ -172,20 +187,20 @@ fn footer(step: AddStep, settings: WeakEntity<Settings>) -> AnyElement {
     let s = &settings;
     crate::ui::dialog_footer()
         .child(crate::ui::dialog_cancel("add-provider-cancel").small())
-        .when(step != AddStep::Provider, |d| {
-            d.child(act_button(
-                "add-provider-back",
-                "Back",
-                false,
-                s,
-                |s, _, cx| s.add_back(cx),
-            ))
-        })
+        .child(act_button(
+            "add-provider-back",
+            "Back",
+            false,
+            step == AddStep::Provider,
+            s,
+            |s, w, cx| s.add_back(w, cx),
+        ))
         .map(|d| match step {
             AddStep::Folders => d
                 .child(act_button(
                     "add-provider-add",
                     "Add account",
+                    false,
                     false,
                     s,
                     |s, w, cx| s.add_finish(false, w, cx),
@@ -194,6 +209,7 @@ fn footer(step: AddStep, settings: WeakEntity<Settings>) -> AnyElement {
                     "add-provider-add-login",
                     "Add and log in",
                     true,
+                    false,
                     s,
                     |s, w, cx| s.add_finish(true, w, cx),
                 )),
@@ -201,8 +217,9 @@ fn footer(step: AddStep, settings: WeakEntity<Settings>) -> AnyElement {
                 "add-provider-next",
                 "Next",
                 true,
+                false,
                 s,
-                |s, _, cx| s.add_next(cx),
+                |s, w, cx| s.add_next(w, cx),
             )),
         })
         .into_any_element()
@@ -338,7 +355,7 @@ fn account_step(s: &Settings, cx: &App) -> AnyElement {
         ))
         .child(field(
             "Id",
-            "optional: lowercase letters, digits and dashes; empty takes the name's",
+            "optional: lowercase letters, digits and single dashes; empty takes the name's",
             TextField::new(&s.id_input)
                 .accessibility_label("Account id")
                 .into_any_element(),

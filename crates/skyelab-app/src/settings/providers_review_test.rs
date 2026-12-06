@@ -163,3 +163,69 @@ fn an_old_page_error_is_not_shown_as_the_dialogs(cx: &mut TestAppContext) {
         "the dialog shows an old page error as if its save had failed"
     );
 }
+
+/// A real key press: GPUI's keyboard click fires on the key-up, and simulate_keystrokes sends only the down.
+fn press(cx: &mut VisualTestContext, key: &str) {
+    let keystroke = cx.update(|_, cx| {
+        gpui::Keystroke::parse_with_os(key, cx.platform_info().os).expect("a plain key parses")
+    });
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn next_and_back_by_keyboard_leave_the_focus_on_a_drawn_control(cx: &mut TestAppContext) {
+    let (rig, cx) = rig::open(&["work"], 1200., 900., cx);
+    active(cx);
+    rig::click(cx, "providers-add");
+    assert!(tab_to(cx, "Next"), "Tab never reached Next");
+    press(cx, "enter");
+    assert_eq!(
+        rig::focused_name(cx).as_deref(),
+        Some("Account name"),
+        "Next to Account"
+    );
+    let label = rig.view.read_with(cx, |v, _| v.label_input.clone());
+    label.update_in(cx, |s, window, cx| s.set_value("Team", window, cx));
+    assert!(tab_to(cx, "Next"), "Tab never reached Next on Account");
+    press(cx, "enter");
+    assert_eq!(
+        rig::focused_name(cx).as_deref(),
+        Some("Account config folder"),
+        "Next to Folders left the focus on the removed Next"
+    );
+    assert!(tab_to(cx, "Back"), "Tab never reached Back on Folders");
+    press(cx, "enter");
+    assert_eq!(
+        rig::focused_name(cx).as_deref(),
+        Some("Account name"),
+        "Back to Account"
+    );
+    assert!(tab_to(cx, "Back"), "Tab never reached Back on Account");
+    press(cx, "enter");
+    assert!(
+        rig::focused_name(cx).is_some(),
+        "Back to Provider left the focus on the removed Back"
+    );
+}
+
+#[gpui::test]
+fn the_add_account_row_takes_the_keyboard(cx: &mut TestAppContext) {
+    let (rig, cx) = rig::open(&["one"], 1200., 900., cx);
+    active(cx);
+    assert!(
+        tab_to(cx, "Add account"),
+        "Tab never reaches the list's Add account row"
+    );
+    press(cx, "space");
+    assert_eq!(
+        rig.view.read_with(cx, |v, _| v.add_step()),
+        Some(super::AddStep::Provider),
+        "Space on Add account didn't open the dialog"
+    );
+}

@@ -91,15 +91,19 @@ impl Settings {
             .map(|a| self.render_row(a, selected.as_deref() == Some(a.id.as_str()), window, cx))
             .collect();
         let theme = cx.theme();
-        v_flex()
-            .id("providers-list")
-            .debug_selector(|| "providers-list".into())
+        // The Add row sits outside the list's keys: Return on it opens the dialog, not the selected account's Log in.
+        let list = v_flex()
+            .id("providers-list-rows")
             .role(gpui::accesskit::Role::List)
             .aria_label("Provider accounts")
             .key_context(LIST_CONTEXT)
             .on_action(cx.listener(Self::next_account))
             .on_action(cx.listener(Self::prev_account))
             .on_action(cx.listener(Self::open_account))
+            .children(rows);
+        v_flex()
+            .id("providers-list")
+            .debug_selector(|| "providers-list".into())
             .flex_shrink_0()
             .border_color(theme.border)
             .map(|d| {
@@ -109,7 +113,7 @@ impl Settings {
                     d.w_full().border_b_1()
                 }
             })
-            .children(rows)
+            .child(list)
             .child(self.render_add_row(cx))
             .into_any_element()
     }
@@ -208,19 +212,25 @@ impl Settings {
     fn render_add_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        ui::row_surface(h_flex(), "providers-add-row", false, theme)
+        let (hover, ring) = (theme.sidebar_accent.opacity(0.7), theme.ring);
+        ui::Pressable::new("providers-add-row")
             .debug_selector(|| "providers-add-row".into())
-            .aria_label("Add account")
-            .rounded(px(0.))
-            .border_0()
+            .role(gpui::accesskit::Role::Button)
+            .accessibility_label("Add account")
+            .justify_start()
             .min_h(px(44.))
             .px_4()
             .gap_3()
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .text_size(ui::BODY)
             .text_color(muted)
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .keyboard_ring(move |s| s.border_color(ring))
             .child(ui::Icon::new(SkyeIcon::Plus).size_4())
             .child("Add account")
             .on_click(cx.listener(|this, _, window, cx| this.open_add_dialog(window, cx)))
-            .test_support()
             .into_any_element()
     }
 }

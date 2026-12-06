@@ -4,7 +4,7 @@
 
 Give an account its own GitHub login: in Settings → **Source control** press **Set up** on its row. That gives the
 account the GitHub folder `~/.config/gh-<id>` and opens the login below. To use another folder, edit the account in
-Settings → **Providers**, pick the account, click **Edit** and set its **GitHub folder** (an absolute path such as `/Users/me/.config/gh-work`), then
+Settings → **Providers**, pick the account, click **Edit**, set its **GitHub folder** (an absolute path such as `/Users/me/.config/gh-work`) and press **Save**, then
 press **Log in** in Source control. That
 opens a terminal running `gh auth login` with `GH_CONFIG_DIR` set to that dir. SkyeLab never sees the token. The
 **Source control** section then shows which GitHub user is logged in, and its button reads **Log in again** (to

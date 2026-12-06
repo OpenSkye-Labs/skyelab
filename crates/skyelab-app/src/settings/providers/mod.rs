@@ -212,7 +212,9 @@ pub(crate) fn validate_identity(
         return Err("Give the account a name.".into());
     }
     if !typed.is_empty() && super::accounts::slug(typed) != typed {
-        return Err("An id is lowercase letters, digits and dashes.".into());
+        return Err(
+            "An id is lowercase letters, digits and single dashes, not at either end.".into(),
+        );
     }
     let id = if typed.is_empty() {
         super::accounts::slug(name)
@@ -234,11 +236,13 @@ mod validate_tests {
 
     #[test]
     fn validate_identity_checks_name_slug_and_clash() {
+        // A real folder: a literal like "/h" isn't absolute on Windows, and core refuses it.
+        let home = tempfile::tempdir().expect("tempdir");
         let mut c = AccountsConfig::default();
         c.add_account(super::rig::account(
             "claude-pf",
             Provider::Claude,
-            Path::new("/h"),
+            home.path(),
         ))
         .expect("add");
         assert!(validate_identity("", "", &c).is_err());

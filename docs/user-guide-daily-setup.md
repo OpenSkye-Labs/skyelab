@@ -24,9 +24,10 @@ GitHub CLI (`gh`) if you use them.
 An account is one login, kept in its own folder. Add as many as you need.
 
 1. Open Settings (<kbd>⌘,</kbd>) → **Providers** → **+** (Add provider account).
-2. Pick **Claude**, **Codex**, **Cursor** or **Antigravity**, give it a name, and choose its config folder (such as
-   `~/.claude-work`). Two accounts can't share a folder.
-3. Press **Log in** on its card. A terminal opens with that account's folder set, so the login lands there only.
+2. Pick **Claude**, **Codex**, **Cursor** or **Antigravity** and press **Next**, give it a name and press **Next**,
+   then choose its config folder (such as `~/.claude-work`, or empty for the default) and press **Add account**. Two
+   accounts can't share a folder.
+3. Press **Log in** on the account (or use **Add and log in** in step 2). A terminal opens with that account's folder set, so the login lands there only.
 
 On first start, onboarding finds your existing `~/.claude*`, `~/.codex*`, `~/.cursor*` and `~/.antigravity*`
 folders and offers to add them. More: [accounts](user-guide-accounts.md).

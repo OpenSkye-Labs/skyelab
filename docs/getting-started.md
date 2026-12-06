@@ -39,7 +39,8 @@ On first start, onboarding walks you through five pages: **Welcome**, **Theme** 
 `~/.codex*` folders, each with **Add**), **Import projects** (folders your agents already worked in, each with the
 account it will run on) and **Done**. Return or Space goes on, Esc goes back, **Skip** leaves it. Run **Open
 Onboarding** from the palette to see it again. To add an account later, open Settings (<kbd>⌘,</kbd>) → **Providers**
-→ **Add account**.
+→ **+**: pick the provider, name the account, choose its folder (or leave it empty for the default), and press **Add
+account** (or **Add and log in**).
 
 Then press **Log in** on each account card. A terminal opens with that account's folder set, so the login lands
 there and nowhere else. SkyeLab never sees the token.

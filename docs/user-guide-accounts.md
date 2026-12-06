@@ -55,7 +55,7 @@ launch), they appear without moving.
 1. Open Settings (<kbd>⌘,</kbd>) → **Providers** and click **+** beside the heading (or **Add account** at the
    end of the list). The **Add provider account** dialog takes three steps: pick **Claude**, **Codex**, **Cursor** or
    **Antigravity**; give it a name (`Work`; the id is made from it unless you type one: lowercase letters, digits
-   and dashes, and not one another account has, or **Next** says why it can't go on); then its config folder
+   and single dashes, not starting or ending with a dash, and not one another account has, or **Next** says why it can't go on); then its config folder
    (`/Users/you/.claude-work`, or **Choose…**; left empty it is `~/.claude-<id>`, `~/.codex-<id>`,
    `~/.cursor-<id>` or `~/.antigravity-<id>`) and an optional GitHub folder. **Back** keeps what you typed.
    **Add account** saves it; **Add and log in** saves it and opens its login terminal. Esc closes the dialog and
@@ -65,7 +65,8 @@ launch), they appear without moving.
    Providers lists your accounts on the left (each with its provider mark in the account's color, its name and
    whether it is signed in) and shows the selected one on the right: its sign-in with **Log in**, its config folder
    (with a copy button), its GitHub folder, **Edit** (the form, in place; **Save** or Esc) and **Remove**. Up and
-   Down move through the list; Return goes to **Log in**. In a narrow window the list sits above the account.
+   Down move through the list; Return goes to **Log in**, or to the form's **Name** while that account is
+   being edited. In a narrow window the list sits above the account.
 2. Press **Log in** on its account. For Claude that opens a terminal tab running `claude auth login` with
    `CLAUDE_CONFIG_DIR` set to the account's folder (and its GitHub folder as `GH_CONFIG_DIR`, when it has one), so
    the login lands in that folder and nowhere else. SkyeLab creates the folder first, private to you, and never sees
