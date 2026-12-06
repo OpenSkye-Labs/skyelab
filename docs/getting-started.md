@@ -118,8 +118,9 @@ The log leaves out prompts, environment values and tokens. More: [debugging](deb
 
 ## What's different from T3
 
-- **Account binding.** Every folder is bound to one account, and SkyeLab enforces it. A thread can't start under the
-  wrong login, and an unbound folder never runs an agent.
+- **Accounts are checked on every run.** As in T3, each thread has its own account and a project has a default. A
+  project can also turn accounts off, and SkyeLab refuses to launch, resume or push under one that is off or whose
+  login changed.
 - **Repo settings don't load.** Agents ignore a repo's `.claude/settings.json`, its hooks and its `.mcp.json`, so a
   cloned repo can't add tools or run code. Your account's own settings and servers still load. See
   [security](security.md).
