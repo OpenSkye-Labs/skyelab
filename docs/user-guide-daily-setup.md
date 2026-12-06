@@ -63,7 +63,7 @@ More: [accounts](user-guide-accounts.md#accounts-and-bindings).
 2. Log in with `gh` in the terminal that opens. The login stays in that account's own GitHub folder.
 
 Push, Pull and Open PR then use that account's GitHub user. An account without a GitHub login can't push.
-More: [GitHub per account](user-guide-accounts.md#github-per-account).
+More: [GitHub per account](user-guide-github-accounts.md).
 
 ## 6. Bring over your T3 threads
 

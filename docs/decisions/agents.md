@@ -154,3 +154,9 @@ Each entry is dated; newest at the bottom.
   `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Claude reports a connector the account never connected as `needs-auth` with
   source `claudeai`; SkyeLab maps it to `not-connected` ("Not connected", muted, no Sign in: `claude mcp login` can't
   connect it; T3 skips those in its sign-in handling too). (2026-11-26)
+- **Accounts per thread (T3's model), replacing folder binding:** a thread runs under its own stored account; a
+  folder's binding is only its project's default, and a binding's `disabled` list turns accounts off for every folder
+  under it. Every launch, resume, send and git/gh action checks `AccountsConfig::check_use` (same login, folder
+  checkable, not turned off), failing closed. Credentials use the acting thread's account, never a fallback. The user
+  chose this after long use of T3 Code; plan `.agent/plans/2026-12-06-accounts-per-thread.md`, shipped in steps
+  (picker, mid-thread switch with handoff, project settings, outside apps on every account, remote). (2026-12-06)

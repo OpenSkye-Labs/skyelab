@@ -8,12 +8,14 @@ An agent can delegate work to other threads through SkyeLab's own MCP tools: `li
 emulators with `device_list`, `device_open`, `device_screenshot`, `device_tap`, `device_type`, `device_press` and
 `device_close`. It shows a visual reply in its own thread with `html_render`, after checking it with `html_preview`.
 
-- **Account rule.** A delegated thread runs under its target project's bound account, through the normal launch
-  path, pinned to the account the start was approved for. An agent under account A can only list and start in
-  projects bound to A. It can read, wait on and message only threads it delegated itself (its descendants), recorded
-  under A, and only while they run: a message never restarts a thread that ended or that the user stopped. An unbound
-  target is refused; there is never a default account. This keeps a work agent from spending the personal plan, and
-  the reverse, and keeps an agent out of the user's other threads.
+- **Account rule.** A delegated thread runs under its caller's own account, through the normal launch path, pinned
+  to the account the start was approved for. An agent under account A can list and start in any project where A
+  isn't turned off (`disabled` on a binding over the folder); a start where it is off, or where A may not run for
+  another reason (removed, login changed, stale binding), is refused. It can read, wait on and message only threads
+  it delegated itself (its descendants), recorded under A, and only while they run: a message never restarts a
+  thread that ended or that the user stopped. A child never switches to the project's default or any other account.
+  This keeps a work agent from spending the personal plan, and the reverse, and keeps an agent out of the user's
+  other threads.
 - **Limits.** Depth 2 at most (a user's thread is depth 0), and 4 children starting or running per thread (a child
   that finished its turn frees its slot). The children limit is claimed in the launch itself, under the store lock
   together with the status write (`child_slots::claim`): on every new child row, every resume of a stopped child,
@@ -48,9 +50,9 @@ emulators with `device_list`, `device_open`, `device_screenshot`, `device_tap`, 
   No `turn` while the child is busy or before its first prompt.
 - **Live parent.** Starts and sends run only while the calling thread's agent is live in this window: a parent the
   user stopped, or that was closed, is refused, even for a call it queued before.
-- **Current binding.** A launch re-reads accounts.toml right before it spawns the agent and checks the folder
-  against that, so a rebind saved while the launch was under way (a worktree being made) is seen. An unreadable file
-  binds nothing, and the launch is refused.
+- **Current accounts.** A launch re-reads accounts.toml right before it spawns the agent and checks the child's
+  account against that (`check_use`), so an account turned off or changed while the launch was under way (a worktree
+  being made) is seen. An unreadable file allows nothing, and the launch is refused.
 - **Background starts.** A delegated child (or a thread another device starts here) never takes the page: its
   sidebar row (and its project's row) gets an unread dot until the user opens it. While the window shows another
   machine, the sidebar gets a "This Mac · N new threads here" row that switches back. Its agent runs meanwhile, and

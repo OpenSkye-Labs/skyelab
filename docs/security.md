@@ -1,10 +1,13 @@
 # Security model
 
-- **Account invariant.** A folder resolves to its account or to nothing. There is never a default account. An
-  unknown account id in `accounts.toml` is a load error.
+- **Account rule.** A thread runs under its stored account, for good; a folder's binding is only its project's
+  default for new threads. `AccountsConfig::check_use` gates every launch, resume, send and git/gh action: the same
+  login as in `accounts.toml` (config/GitHub dirs, provider, ssh), not turned off by a binding over the folder
+  (`disabled`, lists add up), and a folder that resolves and isn't stale. Else it fails closed. git and gh use the
+  acting thread's account (no thread: the folder default) or refuse. An unknown account id is a load error.
 - **Clean environment, one allowlist.** Each agent starts with an empty environment. A short allowlist passes
   through (`PATH`, `HOME`, locale, proxy and CA settings, and the like), and then SkyeLab sets `CLAUDE_CONFIG_DIR`
-  or `CODEX_HOME` for the bound account. Nothing that could pick another account, provider or API base URL
+  or `CODEX_HOME` for the thread's account. Nothing that could pick another account, provider or API base URL
   (`ANTHROPIC_*`, `CLAUDE_CODE_*`, `OPENAI_*`, `CODEX_*`, `GH_TOKEN`, `AWS_*`, the parent's own homes) is inherited.
   Project terminals and every git/gh call SkyeLab runs use the same list (terminals add shell vars such as
   `EDITOR`, `PAGER` and `SSH_AUTH_SOCK`). A release build outside a terminal adds its login shell's PATH and a few
@@ -103,8 +106,8 @@
   ask.
 - **Project rules are SkyeLab's, not the repo's.** A repo can't allow itself anything: its `.claude/settings*.json`
   stays ignored. "Allow for this project" saves a rule in SkyeLab's own database, keyed by the project and the account
-  id the agent runs under, so it never applies under another account or in another project (rebinding the folder to
-  another account shows and uses that account's rules; an account later created with a removed account's id gets its
+  id the agent runs under, so it never applies under another account or in another project (a thread uses its own
+  account's rules, whatever the folder's default; an account later created with a removed account's id gets its
   old rules back). The rule is shown (and can be narrowed) before it is saved, and must cover the call waiting then.
   SkyeLab matches each later ask itself and answers it "allow once", so the agent's own rule grammar never sees it:
   - A command rule is the exact command, or a word prefix of one plain command. A command or prefix with `;`, `&`,
@@ -145,11 +148,11 @@
 - **The prompt stash is shared across accounts.** There is one stash for all threads, and a restore brings back its
   text, files and quote, terminal and diff-comment chips on whatever account the restoring thread runs, so one
   account's agent output can reach another account's agent when you restore it there. A thread, pull request, issue or
-  side-chat chip comes back only on the account it was picked under, while its folder is still bound to it.
+  side-chat chip comes back only on the account it was picked under, while that account may still run in its folder.
 - **Dictation asks before audio leaves the Mac.** When macOS can't recognize the language on the device, SkyeLab
   asks once per language (microphone off until Allow) and keeps the answer in `settings.toml`.
-- **Delegation stays on one account.** An agent can start threads only in projects bound to its own account, and can
-  read or message only the threads it started. Its tools reach SkyeLab over a private socket with a one-use token.
+- **Delegation stays on one account.** An agent's children run under its own account, only where that account isn't
+  turned off, and it can read or message only the threads it started. Its tools reach SkyeLab over a private socket with a one-use token.
   On another machine it needs a link approved there and the same Claude login on both ([remote-delegation.md](remote-delegation.md)).
 - **Updates.** Only the shown release's own assets download (redirects only to GitHub's download hosts, size
   capped), and an asset must match that release's `SHA256SUMS`. That proves integrity, not authorship: the list sits

@@ -7,9 +7,11 @@ a terminal, a browser preview, a device hub and agent orchestration, the way T3 
 ([pingdotgg/t3code](https://github.com/pingdotgg/t3code), MIT). It shares environments between your machines over Tailscale.
 
 **What sets it apart from T3 Code:** T3 Code supports several Claude accounts (one `CLAUDE_CONFIG_DIR` per provider
-instance), but you pick the account per thread, by hand. There's no project or folder binding
-(see t3code discussion #32072). Here, **the folder decides the account**, so a work repo can't run on the
-personal plan by mistake.
+instance), and you pick the account per thread, by hand, with no per-project rules (see t3code discussion #32072).
+SkyeLab keeps T3's model, **each thread runs under its own account**, and adds per-project rules: a folder's
+binding is its project's default account (what new threads take), and a project can turn accounts off, so a work
+repo can't run on the personal plan by mistake. Every launch, resume, send and git action checks the thread's
+account against them and fails closed.
 
 ## Shape (borrowed from T3, where it works)
 
@@ -90,7 +92,7 @@ Items 1-8 are built (v0.1.0); the [user guide](user-guide.md) describes what eac
 tracked in GitHub issues.
 
 1. **Accounts:** core resolver and config, the accounts/bindings settings UI, a binding indicator in every thread header. Built.
-2. **Threads:** run `claude` (or `codex`) in a folder with the resolved account, stream output into a thread view, persist to SQLite. Built.
+2. **Threads:** run `claude` (or `codex`) in a folder under the thread's own account, stream output into a thread view, persist to SQLite. Built.
 3. **Projects and worktrees:** project sidebar, a worktree per thread, diff view. Built.
 4. **Terminal:** `alacritty_terminal` + a GPUI renderer. Built.
 5. **Remote:** daemon split, RPC, Tailscale peers and whois, an environment switcher. Built.

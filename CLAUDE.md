@@ -1,8 +1,7 @@
 # SkyeLab
 
 A native agentic development environment (ADE) in Rust + GPUI, inspired by T3 Code. Its reason to exist:
-**every folder is bound to exactly one provider account, and that binding is enforced.** An agent can never start
-in a folder under the wrong Claude account.
+**you always know which provider account an agent runs under, and it runs under exactly that one.**
 
 Read before working: [docs/architecture.md](docs/architecture.md) (what we're building, crate layout, roadmap; it links [remote.md](docs/remote.md), [orchestration.md](docs/orchestration.md) and [decisions.md](docs/decisions.md))
 and [docs/gpui.md](docs/gpui.md) (how to write GPUI code here). Both are rules, not suggestions.
@@ -122,12 +121,13 @@ and a merge that succeeds makes `pr view` answer MERGED; the PR's head sha is th
 - Add a dependency to `[workspace.dependencies]` first, then `dep.workspace = true` in the crate.
 - Don't add a crate for a few lines, or a workspace crate before code needs the boundary.
 
-## Accounts invariant (never break)
+## Accounts rule (never break)
 
-- `AccountsConfig::resolve(dir)` returns `None` for unbound folders. Callers must ask the user. **Never fall back to
-  a default account.** Deepest binding wins, and path matching is component-wise.
-- Every agent process is launched with the env from `AccountsConfig::launch_env(dir)` (`CLAUDE_CONFIG_DIR`,
-  or `CODEX_HOME` for a Codex account). Never inherit the parent's `CLAUDE_CONFIG_DIR` / `CODEX_HOME`. Clear it, then set it.
+- A thread runs under its own account (`AccountsConfig::thread_account`); a new one takes `default_for(dir)`, else
+  the first allowed account.
+- **Nothing launches, resumes, sends or runs git/gh without `check_use(dir, account)`**; it fails closed.
+- git/gh credentials: the thread's account (`account_github_dir`), else the project default, else refuse.
+- An agent gets only its account's env (`Account::launch_env`). Never inherit `CLAUDE_CONFIG_DIR` / `CODEX_HOME`.
 - Any child process (agent, terminal, git, gh) starts from `env_clear()` plus `skyelab_core::env`'s allowlist
   (`inherited_agent_env`, or `terminal_allowed` for terminals), never from a hand-written `env_remove` list.
 - Config: `~/.config/skyelab/accounts.toml` (platform config dir; `skyelab-dev` in debug builds). An unknown account id is a load error, not a warning.
