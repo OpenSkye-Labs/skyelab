@@ -6,6 +6,39 @@ All notable changes to SkyeLab are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.9]
+
+### Added
+
+- **Your machines in one app.** Saved machines connect on their own and list their projects and threads in the one
+  sidebar. A thread on another machine has most of what a local one has: the composer with `@` files, Changes, Files, git,
+  branch switching, terminals and project scripts, usage and spend ([docs/user-guide-machines.md](docs/user-guide-machines.md)).
+- Per-device scopes, and adding a project on another machine.
+- **Usage** and **Scheduled tasks** open as their own dialogs.
+
+### Changed
+
+- The footer's extra chips move into a "…" menu, and its branch chip stays live.
+- Long lines in Edit cards wrap, and **Show all** shows the rest of a long edit (#289).
+- Waits of a day or more read in days and hours ("in 5d 4h"); "Worked for" reads in minutes and seconds (#288, #290).
+
+### Fixed
+
+- The updater refuses a copy macOS is running from a temporary location before it downloads, and says how to fix it.
+- The Done mark clears on the thread you're looking at, and generated titles don't stop mid-phrase (#288).
+- One Interrupt during an approval (the composer's Stop), and no empty Thought rows (#289).
+- Machines: phones no longer listed as machines, one set of groups, the machine locked on a started thread (#286).
+- The branch picker opens with an empty filter (#285, #287).
+- Usage, Scheduled tasks, Files, Changes and Project scripts polish: a Back button on a whole-tab file, Commit and
+  Add stay off until their fields are filled, a clickable Scheduler settings button (#290).
+- Navigation, right panel, settings and footer fixes from dogfood round 19 (#254, #260).
+
+### Known limits
+
+- The Windows installer is not code-signed yet.
+- Some local tools are not there yet on a thread on another machine, and a Windows machine can't serve terminals to
+  another machine yet.
+
 ## [0.1.8]
 
 ### Added
@@ -263,7 +296,8 @@ testing by hand.
 - **Debug mode** with an overlay, a redacted debug log, Perfetto traces and opt-in profilers.
 - Release packages: `.dmg` (macOS arm64), `-setup.exe` (Windows), `.deb` and `.AppImage` (Linux).
 
-[Unreleased]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/OpenSkye-Labs/skyelab/compare/v0.1.5...v0.1.6
