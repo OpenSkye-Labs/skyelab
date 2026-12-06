@@ -35,10 +35,10 @@ impl AddStep {
 
 fn about(p: Provider) -> &'static str {
     match p {
-        Provider::Claude => "Claude Code (CLAUDE_CONFIG_DIR)",
-        Provider::Codex => "Codex CLI (CODEX_HOME)",
-        Provider::Cursor => "Cursor CLI (CURSOR_CONFIG_DIR)",
-        Provider::Antigravity => "Antigravity CLI (GEMINI_HOME)",
+        Provider::Claude => "Claude Code",
+        Provider::Codex => "Codex CLI",
+        Provider::Cursor => "Cursor CLI",
+        Provider::Antigravity => "Antigravity CLI",
     }
 }
 
@@ -217,7 +217,11 @@ impl Render for AddDialog {
         let s = settings.read(cx);
         let step = s.add_step().unwrap_or(AddStep::Provider);
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let (muted, danger) = (theme.muted_foreground, ui::ink(theme, theme.danger));
+        // A failed save (a locked or unreadable accounts.toml) shows here: the page's banner is under the dialog.
+        let failed = (step == AddStep::Folders)
+            .then(|| s.error.clone())
+            .flatten();
         let body = match step {
             AddStep::Provider => self.providers_step(s.provider, cx),
             AddStep::Account => account_step(s, cx),
@@ -231,6 +235,16 @@ impl Render for AddDialog {
                 step.name()
             )))
             .child(body)
+            .children(failed.map(|why| {
+                div()
+                    .id("add-provider-save-error")
+                    .role(gpui::accesskit::Role::Label)
+                    .aria_label(why.clone())
+                    .text_size(ui::META)
+                    .text_color(danger)
+                    .child(why)
+                    .test_support()
+            }))
             .into_any_element()
     }
 }

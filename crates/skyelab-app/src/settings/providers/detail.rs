@@ -129,8 +129,13 @@ impl Settings {
             .py_3()
             .border_b_1()
             .border_color(cx.theme().border.opacity(0.5))
-            .child(super::super::widgets::label(title, about, cx))
-            .child(div().flex_shrink_0().max_w(px(320.)).min_w_0().child(value))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(200.))
+                    .child(super::super::widgets::label(title, about, cx)),
+            )
+            .child(div().min_w_0().max_w(px(320.)).child(value))
             .into_any_element()
     }
 

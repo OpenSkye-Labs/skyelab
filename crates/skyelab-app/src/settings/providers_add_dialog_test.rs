@@ -173,3 +173,21 @@ fn esc_closes_only_the_dialog_and_returns_focus(cx: &mut TestAppContext) {
         "the focus didn't go back to the + that opened the dialog"
     );
 }
+
+#[gpui::test]
+fn a_failed_save_shows_in_the_dialog_and_keeps_it_open(cx: &mut TestAppContext) {
+    let (rig, cx) = rig::open(&["work"], 1200., 900., cx);
+    rig.view.update(cx, |v, _| {
+        v.locked = Some("accounts.toml couldn't be read".into())
+    });
+    add(&rig, "Bee", "add-provider-add", cx);
+    assert!(
+        dialog_open(cx),
+        "a failed save closed the dialog, hiding why"
+    );
+    let why = rig::tree(cx)
+        .into_iter()
+        .find(|s| s.label() == Some("accounts.toml couldn't be read"));
+    assert!(why.is_some(), "the dialog doesn't say why the save failed");
+    assert!(!rig::saved(&rig).accounts.iter().any(|a| a.id == "bee"));
+}
