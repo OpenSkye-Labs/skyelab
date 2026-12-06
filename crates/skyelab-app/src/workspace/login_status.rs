@@ -1,4 +1,4 @@
-//! Whether each account is signed in to its agent CLI, shared by Settings → Accounts and the setup page. Checked off
+//! Whether each account is signed in to its agent CLI, shared by Settings → Providers and the setup page. Checked off
 //! the UI thread with the account's launch env only (`skyelab_agent::login_status`), cached, and checked again
 //! after a Log in terminal ends.
 

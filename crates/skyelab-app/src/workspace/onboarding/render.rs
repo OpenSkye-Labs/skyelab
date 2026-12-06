@@ -313,9 +313,7 @@ impl Onboarding {
                         .label("Add account…")
                         .on_click(|_, window, cx| {
                             crate::workspace::dispatch(
-                                Box::new(super::super::OpenSettingsSection {
-                                    section: crate::settings::Section::Accounts,
-                                }),
+                                Box::new(super::super::AddProviderAccount),
                                 window,
                                 cx,
                             )

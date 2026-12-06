@@ -340,15 +340,9 @@ pub(super) fn bind_page(
     entries.push(
         Entry::new(
             "Add account…",
-            Kind::Action("skyelab::OpenSettingsSection"),
+            Kind::Action("skyelab::AddProviderAccount"),
             Rc::new(|window, cx| {
-                crate::workspace::dispatch(
-                    Box::new(super::OpenSettingsSection {
-                        section: crate::settings::Section::Accounts,
-                    }),
-                    window,
-                    cx,
-                )
+                crate::workspace::dispatch(Box::new(super::AddProviderAccount), window, cx)
             }),
         )
         .icon(SkyeIcon::Plus)

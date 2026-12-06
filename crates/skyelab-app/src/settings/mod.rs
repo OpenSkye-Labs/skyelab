@@ -68,6 +68,7 @@ pub fn init(cx: &mut App) {
         })
         .collect();
     cx.bind_keys(bindings);
+    providers::bind_keys(cx);
 }
 
 /// An account in the binding picker: shown by its label, picked by its id.
@@ -87,8 +88,6 @@ pub struct Settings {
     pub(super) locked: Option<String>,
     /// Id of the account the form is editing; `None` means the form adds a new one.
     pub(super) editing: Option<String>,
-    /// The "Add account" card is open.
-    pub(super) adding: bool,
     /// The provider the form saves the account with.
     pub(crate) provider: Provider,
     pub(crate) id_input: Entity<TextInput>,
@@ -149,6 +148,7 @@ pub struct Settings {
     pub(super) _pick: Option<Task<()>>,
     /// Whether each account is signed in to its agent CLI (shared with the setup page).
     pub(super) login: Entity<crate::workspace::login_status::LoginStatus>,
+    pub(crate) providers: providers::ProvidersState,
     _subs: Vec<Subscription>,
 }
 
@@ -286,7 +286,6 @@ impl Settings {
             error: locked.clone(),
             locked,
             editing: None,
-            adding: false,
             error_open: false,
             search_input,
             editor_input,
@@ -325,10 +324,12 @@ impl Settings {
             nav_scroll: gpui::ScrollHandle::new(),
             _pick: None,
             login,
+            providers: providers::ProvidersState::new(cx),
             _subs: subs,
         };
         this.check_gh_logins(cx);
         this.refresh_keys(cx);
+        this.sync_rows(cx);
         this
     }
 
@@ -347,6 +348,7 @@ impl Settings {
         self.refresh_fs(cx);
         self.refresh_notes();
         self.check_gh_logins(cx);
+        self.sync_rows(cx);
         cx.notify();
     }
 
@@ -423,8 +425,8 @@ impl Focusable for Settings {
 
 mod about;
 mod accounts;
-mod accounts_card;
 mod accounts_machines;
+pub(crate) mod providers;
 pub(crate) use accounts::provider_mark;
 mod appearance;
 mod binding_undo;
@@ -504,8 +506,6 @@ mod login_button_test;
 mod restore_error_test;
 #[cfg(test)]
 mod search_test;
-#[cfg(test)]
-mod status_separator_test;
 #[cfg(test)]
 mod undo_toast_lifetime_test;
 #[cfg(test)]

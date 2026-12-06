@@ -6,6 +6,7 @@ use super::*;
 use crate::ui::A11yScrollArea as _;
 use crate::ui::Kbd;
 use crate::ui::SkyeIcon;
+use crate::ui::TestSupportExt as _;
 use crate::ui::{Icon, h_flex, v_flex};
 
 /// Every setting the search finds: its section, its row title, and other words it answers to.
@@ -104,10 +105,14 @@ const INDEX: &[(Section, &str, &str)] = &[
     ),
     (
         Section::Accounts,
-        "Accounts",
-        "claude codex antigravity login provider config folder",
+        "Providers",
+        "accounts claude codex cursor antigravity login provider config folder",
     ),
-    (Section::Accounts, "Add account", "new account"),
+    (
+        Section::Accounts,
+        "Add provider account",
+        "add account new account provider",
+    ),
     (
         Section::Projects,
         "Folder bindings",
@@ -196,6 +201,7 @@ impl Settings {
             .child(section.icon().size_4().text_color(theme.muted_foreground))
             .child(div().flex_1().min_w_0().truncate().child(section.label()))
             .on_click(cx.listener(move |this, _, window, cx| this.show(section, window, cx)))
+            .test_support()
         };
         let list = if query.trim().is_empty() {
             v_flex()

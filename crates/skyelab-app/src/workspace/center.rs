@@ -4,7 +4,10 @@
 //! keeps running.
 
 use super::thread::ThreadView;
-use super::{GoBack, GoForward, OpenBots, OpenHome, OpenSettingsSection, OpenThread, Workspace};
+use super::{
+    AddProviderAccount, GoBack, GoForward, OpenBots, OpenHome, OpenSettingsSection, OpenThread,
+    ShowProviderAccount, Workspace,
+};
 use crate::ui::dock::DockPlacement;
 use gpui::{
     AnyView, App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton,
@@ -382,6 +385,30 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.open_settings_at(a.section, window, cx);
+    }
+
+    pub(super) fn show_provider_account(
+        &mut self,
+        a: &ShowProviderAccount,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_at(crate::settings::Section::Accounts, window, cx);
+        if let Some(s) = self.settings.clone() {
+            s.update(cx, |s, cx| s.select_account(&a.id, window, cx));
+        }
+    }
+
+    pub(super) fn add_provider_account(
+        &mut self,
+        _: &AddProviderAccount,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_at(crate::settings::Section::Accounts, window, cx);
+        if let Some(s) = self.settings.clone() {
+            s.update(cx, |s, cx| s.open_add_dialog(window, cx));
+        }
     }
 
     pub(super) fn restore_page(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {

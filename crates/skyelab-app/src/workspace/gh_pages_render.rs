@@ -299,14 +299,17 @@ impl GhPage {
                             .outline()
                             .small()
                             .label("Sign in to GitHub")
-                            .on_click(|_, window, cx| {
-                                crate::workspace::dispatch(
-                                    Box::new(super::OpenSettingsSection {
-                                        section: crate::settings::Section::Accounts,
-                                    }),
-                                    window,
-                                    cx,
-                                )
+                            .on_click({
+                                let account = group.account.as_ref().map(|a| a.0.clone());
+                                move |_, window, cx| {
+                                    let action: Box<dyn gpui::Action> = match account.clone() {
+                                        Some(id) => Box::new(super::ShowProviderAccount { id }),
+                                        None => Box::new(super::OpenSettingsSection {
+                                            section: crate::settings::Section::Accounts,
+                                        }),
+                                    };
+                                    crate::workspace::dispatch(action, window, cx)
+                                }
                             }),
                     )
                     .into_any_element(),

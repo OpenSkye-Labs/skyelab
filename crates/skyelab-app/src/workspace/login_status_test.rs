@@ -77,7 +77,13 @@ fn account_cards_show_each_accounts_own_sign_in(cx: &mut TestAppContext) {
     );
     assert!(cx.debug_bounds("login-status-b").is_some());
 
-    // Log in on b: the fake writes b's login and exits; once the terminal ends, b is asked again.
+    // Log in on b (shown once its row is picked): the fake writes b's login and exits; once the terminal ends, b is
+    // asked again.
+    let row = cx
+        .debug_bounds("providers-row-b")
+        .expect("b's row is drawn");
+    cx.simulate_click(row.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
     let button = cx.debug_bounds("claude-login-b").expect("Log in is drawn");
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     wait_until(cx, "b signed in after its Log in", |cx| {

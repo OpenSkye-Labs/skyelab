@@ -313,7 +313,7 @@ impl Acp {
             if is_auth_required_error(code, &msg) {
                 return self.fail_open(
                     format!(
-                        "{} is not signed in. Log in from Settings → Accounts.",
+                        "{} is not signed in. Log in from Settings → Providers.",
                         self.cfg.provider_label
                     ),
                     false,

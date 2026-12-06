@@ -1,5 +1,5 @@
 //! A failed turn shows a banner over the composer with Retry and View output; a signed-out account is named and
-//! pointed at Settings → Accounts; an interrupt or a finished turn shows none.
+//! pointed at Settings → Providers; an interrupt or a finished turn shows none.
 
 use super::claude_folded_turns_test::{One, one_view, wait_until};
 use super::thread_failure::failure;

@@ -1,7 +1,7 @@
 //! #254: Accounts drew Log in as a filled button and Log in again as plain text. One action, one button family:
 //! primary while signed out (the row's next step), outline otherwise, never a text-like ghost.
 
-use super::accounts_card::login_variant;
+use super::providers::login_variant;
 use crate::ui::Variant;
 
 #[test]

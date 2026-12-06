@@ -74,6 +74,16 @@ fn every_surface_names_its_controls_apart(cx: &mut TestAppContext) {
     check(cx, "Settings", "Search settings", &mut found, &mut used);
 
     ws.update_in(cx, |ws, window, cx| {
+        ws.open_settings_at(crate::settings::Section::Accounts, window, cx)
+    });
+    check(cx, "Providers", "Add provider account", &mut found, &mut used);
+    cx.dispatch_action(AddProviderAccount);
+    cx.run_until_parked();
+    check(cx, "Add provider account dialog", "Add provider account", &mut found, &mut used);
+    cx.update(crate::ui::close_dialog);
+    cx.run_until_parked();
+
+    ws.update_in(cx, |ws, window, cx| {
         ws.open_settings_at(crate::settings::Section::ConnectedApps, window, cx)
     });
     cx.update(super::outside_ui::open_connect);

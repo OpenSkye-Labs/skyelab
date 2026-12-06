@@ -237,7 +237,7 @@ fn bind_and_continue(ask: &Ask, account: &str, window: &mut Window, cx: &mut gpu
 
 /// Asks the user to bind `folder` to one of the `to` accounts (it is bound to `bound`, or to nothing). Nothing is
 /// picked for them (#128): the primary button keeps the folder as it is, each account is a plain button naming the
-/// folder and the account, and Enter or Escape never rebinds. With no `to` account the dialog points at Settings → Accounts.
+/// folder and the account, and Enter or Escape never rebinds. With no `to` account the dialog points at Settings → Providers.
 fn ask_bind(
     ask: Ask,
     folder: String,
@@ -256,7 +256,7 @@ fn ask_bind(
     let body = if accounts.is_empty() {
         format!(
             "{now} A thread continues in {to} only under a {to} account bound to this folder, and there is none yet. \
-             Add one in Settings → Accounts, then choose Continue in {to} again."
+             Add one in Settings → Providers, then choose Continue in {to} again."
         )
     } else {
         let names: Vec<&str> = accounts.iter().map(|(_, n)| n.as_str()).collect();

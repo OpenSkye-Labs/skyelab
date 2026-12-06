@@ -1,4 +1,4 @@
-//! Settings → Accounts: each connected machine's agent CLIs and accounts (protocol 1.9), read-only under its name.
+//! Settings → Providers: each connected machine's agent CLIs and accounts (protocol 1.9), read-only under its name.
 //! They are that machine's own: edit them there.
 
 use super::widgets::heading;

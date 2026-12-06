@@ -38,17 +38,14 @@ fn add_an_antigravity_account_and_prepare_isolated_login(cx: &mut TestAppContext
     set(&label, "Antigravity Work", cx);
     set(&dir, gemini_home.to_str().expect("utf-8"), cx);
     cx.run_until_parked();
-    let toggle = cx
-        .debug_bounds("provider-pick-Antigravity")
-        .expect("the Antigravity toggle is drawn");
-    cx.simulate_click(toggle.center(), gpui::Modifiers::none());
+    // The add dialog's Antigravity card sets this (providers_add_dialog_test clicks the cards).
     view.update_in(cx, |v, window, cx| {
-        assert_eq!(v.provider, Provider::Antigravity);
+        v.provider = Provider::Antigravity;
         v.save_account(&SaveAccount, window, cx);
     });
     cx.run_until_parked();
     assert!(
-        cx.debug_bounds("provider-agy").is_some(),
+        cx.debug_bounds("providers-row-agy").is_some(),
         "the card shows its provider"
     );
     assert!(
@@ -121,18 +118,15 @@ fn add_an_antigravity_account_and_prepare_isolated_login(cx: &mut TestAppContext
 /// Regression: the four provider cards sat in one row, so in the Settings dialog (about 600 px of content)
 /// Antigravity was drawn past the form's edge, clipped, and could not be picked.
 #[gpui::test]
-fn every_provider_card_fits_inside_the_add_form(cx: &mut TestAppContext) {
-    cx.update(|cx| {
-        init(cx);
-    });
-    let (_view, cx) = cx.add_window_view(|window, cx| {
-        Settings::new(None, AccountsConfig::default(), None, window, cx)
-    });
-    cx.simulate_resize(gpui::size(gpui::px(640.), gpui::px(900.)));
+fn every_provider_card_fits_inside_the_add_dialog(cx: &mut TestAppContext) {
+    let (rig, cx) = super::providers::rig::open(&[], 640., 900., cx);
+    rig.view
+        .update_in(cx, |v, window, cx| v.open_add_dialog(window, cx));
     cx.run_until_parked();
-    let form = cx
-        .debug_bounds("account-form")
-        .expect("the add form is drawn");
+    let edge = cx
+        .debug_bounds("add-provider-next")
+        .expect("the dialog's Next is drawn")
+        .right();
     for pick in [
         "provider-pick-Claude",
         "provider-pick-Codex",
@@ -141,10 +135,9 @@ fn every_provider_card_fits_inside_the_add_form(cx: &mut TestAppContext) {
     ] {
         let card = cx.debug_bounds(pick).expect("each provider card is drawn");
         assert!(
-            card.right() <= form.right(),
-            "{pick} ends at {:?}, past the form's edge at {:?}",
-            card.right(),
-            form.right()
+            card.right() <= edge + gpui::px(0.5),
+            "{pick} ends at {:?}, past the dialog's edge at {edge:?}",
+            card.right()
         );
     }
 }

@@ -47,22 +47,20 @@ fn escape_and_backdrop_close_and_the_section_is_remembered(cx: &mut TestAppConte
     cx.run_until_parked();
     assert_eq!(open(&ws, cx), (false, false), "a backdrop click closes it");
 
-    // Esc while adding an account closes the form first, then the modal.
+    // Esc while adding an account closes the add dialog first, then the modal.
     cx.dispatch_action(OpenSettingsSection {
         section: Section::Accounts,
     });
     cx.run_until_parked();
     let settings = ws.read_with(cx, |ws, _| ws.settings.clone().expect("settings"));
-    settings.update(cx, |s, cx| {
-        s.adding = true;
-        cx.notify();
-    });
+    settings.update_in(cx, |s, window, cx| s.open_add_dialog(window, cx));
     cx.run_until_parked();
+    assert_eq!(open(&ws, cx), (true, true), "the add dialog closed Settings");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(
-        !settings.read_with(cx, |s, _| s.adding),
-        "Esc closed the add card"
+        settings.read_with(cx, |s, _| s.add_step()).is_none(),
+        "Esc closed the add dialog"
     );
     assert_eq!(open(&ws, cx), (true, true), "the modal stays");
     cx.simulate_keystrokes("escape");
