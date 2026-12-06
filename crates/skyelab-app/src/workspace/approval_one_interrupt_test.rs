@@ -10,19 +10,22 @@ use skyelab_agent::Mode;
 use skyelab_core::Provider;
 use std::path::Path;
 
-/// A view whose running turn waits on the ask `prompt` makes the fake raise. The fake replays a canned turn before it
-/// reads its first prompt, so a plain turn goes first and the ask comes in a turn of its own.
+/// A view whose running turn waits on the ask `prompt` makes the fake raise. The fake replays a canned turn, whose
+/// result (it names no prompt) answers the first prompt sent, so a warm-up goes first and the ask comes in a turn of
+/// its own. The warm-up is one the fake never answers itself: a reply of its own (`turn`) is a second result for the
+/// same prompt, and if it arrived after the ask's prompt was sent it ended the ask's turn instead (#304's flake).
 pub(super) fn waiting<'a>(
     prompt: &str,
     mode: Mode,
     cx: &'a mut TestAppContext,
 ) -> (One, &'a mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
-    let (one, cx) = one_view(cx, Provider::Claude, bin, None);
+    // Slow replies, as on a loaded CI runner: a `turn` warm-up then fails every run, not one in many.
+    let (one, cx) = one_view(cx, Provider::Claude, bin, Some(".fake-slow-replies"));
     one.view.update(cx, |v, _| v.mode = mode);
-    for p in ["turn", prompt] {
+    for p in ["warm up", prompt] {
         // Wait for the last prompt's own Done, not just "no turn running": right after a send the session may not
-        // be up yet, so that check passed early and the ask's prompt was folded into the first turn.
+        // be up yet, so that check passes early and the ask's prompt is folded into the first turn.
         wait_until(cx, "the last prompt answered", |cx| {
             one.view.read_with(cx, |v, _| {
                 let answered = v

@@ -134,6 +134,8 @@ done
 # first); `usage` is the turn's own.
 total=0.0421 in_total=0 out_total=0
 while IFS= read -r line; do
+  # A .fake-slow-replies file in the folder makes it answer each line a second late, as a loaded CI runner can.
+  [ -f .fake-slow-replies ] && sleep 1
   printf '%s\n' "$line"
   case "$line" in
     *'"subtype":"get_usage"'*)
@@ -150,14 +152,7 @@ while IFS= read -r line; do
       IFS= read -r reply
       printf '{"type":"fake_answer","reply":%s}\n' "$reply"
       printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
-    *'"content":"permit big multi'*)
-      # 26 diff rows (one line for one, then twelve for twelve): past the card's 20, so it offers View all.
-      old=$(awk 'BEGIN { for (i = 1; i <= 12; i++) printf "let old_%d = %d;\\n", i, i }')
-      new=$(awk 'BEGIN { for (i = 1; i <= 12; i++) printf "let new_%d = %d;\\n", i, i }')
-      printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"MultiEdit","input":{"file_path":"%s/src/lib.rs","edits":[{"old_string":"pub fn a() {}","new_string":"pub fn a() -> u8 { 1 }"},{"old_string":"%s","new_string":"%s"}]},"tool_use_id":"toolu_p"}}\n' "$PWD" "$old" "$new"
-      IFS= read -r reply
-      printf '{"type":"fake_answer","reply":%s}\n' "$reply"
-      printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' ;;
+    *'"content":"permit big multi'*) sh "$R" big-multi ;;
     *'"content":"permit multi'*)
       printf '{"type":"control_request","request_id":"perm-1","request":{"subtype":"can_use_tool","tool_name":"MultiEdit","input":{"file_path":"%s/src/lib.rs","edits":[{"old_string":"pub fn a() {}","new_string":"pub fn a() -> u8 {\\n    1\\n}"},{"old_string":"// old note","new_string":"// new note"}]},"tool_use_id":"toolu_p"}}\n' "$PWD"
       IFS= read -r reply
