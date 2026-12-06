@@ -21,8 +21,17 @@ pub(super) fn waiting<'a>(
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
     one.view.update(cx, |v, _| v.mode = mode);
     for p in ["turn", prompt] {
-        wait_until(cx, "no turn running", |cx| {
-            one.view.read_with(cx, |v, _| !v.turn_running())
+        // Wait for the last prompt's own Done, not just "no turn running": right after a send the session may not
+        // be up yet, so that check passed early and the ask's prompt was folded into the first turn.
+        wait_until(cx, "the last prompt answered", |cx| {
+            one.view.read_with(cx, |v, _| {
+                let answered = v
+                    .items
+                    .iter()
+                    .rposition(|i| matches!(i, Item::Prompt(_)))
+                    .is_none_or(|at| v.items[at..].iter().any(|i| matches!(i, Item::Done { .. })));
+                answered && !v.turn_running()
+            })
         });
         one.view
             .update_in(cx, |v, window, cx| v.submit_remote(p, window, cx))
