@@ -8,7 +8,7 @@ Packaging uses [cargo-packager](https://github.com/crabnebula-dev/cargo-packager
 - **Cut a release:** bump `version` in the root `Cargo.toml`, commit, then tag `v<version>` and push the tag (the workflow fails if the two differ).
   **Nightly:** run `nightly.yml` by hand on main; it publishes `v<next>-nightly.<date>` as a pre-release ([docs/ci.md](ci.md)).
   Both attach `SHA256SUMS`; the updater refuses a download it doesn't list, so keep that step and never edit a published release's assets.
-  Live-check the updater with `SKYELAB_UPDATE_FAKE=<tag>[,<tag>…]` (`none`: a repo with no release yet), `SKYELAB_UPDATE_FAKE_DIR` (assets plus their `SHA256SUMS`, served slowly) and `SKYELAB_UPDATE_FAKE_APP` (a stand-in `.app` or AppImage to replace), debug builds only.
+  Live-check the updater with `SKYELAB_UPDATE_FAKE=<tag>[,<tag>…]` (`none`: a repo with no release yet, `fail`: a check that fails), `SKYELAB_UPDATE_FAKE_DIR` (assets plus their `SHA256SUMS`, served slowly) and `SKYELAB_UPDATE_FAKE_APP` (a stand-in `.app` or AppImage to replace), debug builds only.
   `release.yml` packages (`package.yml`: `.dmg` arm64, NSIS `-setup.exe`, `.deb` + `.AppImage`) into a **draft** release. Check it, then publish it.
 - **Locally (macOS):** `cargo packager --release -p skyelab-app -f app,dmg` writes `target/release/SkyeLab.app` and the `.dmg`.
   Prefix `CI=true` when the terminal has no Automation permission for Finder; that skips only the dmg window layout.

@@ -119,26 +119,24 @@ fn sidebar_button_runs_after_a_menu_closed(cx: &mut TestAppContext) {
     sidebar_button(Focus::ClosedMenu, cx);
 }
 
-/// The sidebar's Refresh lists a thread the store gained behind the workspace's back.
+/// The sidebar's Check for updates button checks, wherever focus was.
 fn sidebar_button(how: Focus, cx: &mut TestAppContext) {
     let (r, cx) = start(cx);
-    r.f.store
-        .lock()
-        .expect("lock")
-        .create_thread(&skyelab_store::NewThread {
-            project_id: r.project,
-            title: "Behind its back",
-            cwd: &r.f.project_dir,
-            account_id: "acme",
-            status: "idle",
+    let fetch: crate::updates::Fetch = std::sync::Arc::new(|_| {
+        Ok(skyelab_client::release::Release {
+            tag: "v0.0.1".into(),
+            url: format!("{}tag/v0.0.1", skyelab_core::update::RELEASES_PAGE),
+            assets: vec![],
         })
-        .expect("thread");
+    });
+    cx.update(|_, cx| crate::updates::init(None, fetch, cx));
     let _focus = focus(how, &r, cx);
-    assert!(!r.listed(cx).iter().any(|t| t == "Behind its back"));
-    click("sidebar-refresh", cx);
-    assert!(
-        r.listed(cx).iter().any(|t| t == "Behind its back"),
-        "{how:?}: the sidebar's Refresh ran"
+    click("sidebar-update-check", cx);
+    let status = cx.update(|_, cx| cx.global::<crate::updates::Updates>().status.clone());
+    assert_eq!(
+        status,
+        crate::updates::UpdateStatus::UpToDate,
+        "{how:?}: the sidebar's Check for updates ran"
     );
 }
 

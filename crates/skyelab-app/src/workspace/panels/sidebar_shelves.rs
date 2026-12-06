@@ -187,29 +187,17 @@ impl Sidebar {
 }
 
 #[cfg(test)]
-pub(crate) const FOOTER_BUTTON_IDS: &[&str] = &["sidebar-refresh"];
+pub(crate) const FOOTER_BUTTON_IDS: &[&str] = &["sidebar-update-check"];
 
-/// The sidebar footer: keeps Refresh accessible while primary navigation lives in the left rail. The update pill
-/// (T3's `SidebarUpdateCapsule`), when there is one, takes the free space before Refresh.
-pub(super) fn footer(update: Option<gpui::AnyElement>) -> impl IntoElement {
-    use crate::workspace::thread_list::RefreshThreads;
+/// The sidebar footer, as T3's: the update control at the row's end (the check button, or the update pill taking the
+/// free space). Refresh threads lives in the command palette (and Settings → Keys) instead.
+pub(super) fn footer(update: gpui::AnyElement) -> impl IntoElement {
     h_flex()
         .flex_shrink_0()
         .px_2()
         .py_2()
         .gap_0p5()
-        .child(update.unwrap_or_else(|| div().flex_1().into_any_element()))
-        .child(
-            Button::new("sidebar-refresh")
-                .debug_selector(|| "sidebar-refresh".into())
-                .ghost()
-                .icon(Icon::new(SkyeIcon::RefreshCw))
-                .accessibility_label("Refresh threads")
-                .tooltip("Refresh threads")
-                .on_click(|_, window, cx| {
-                    crate::workspace::dispatch(Box::new(RefreshThreads), window, cx)
-                }),
-        )
+        .child(update)
 }
 
 /// The archived toggle and rows, then the bottom padding.

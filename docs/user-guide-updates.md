@@ -2,13 +2,16 @@
 
 Once a day at most, when SkyeLab starts (and every hour after that it checks whether a day has passed), it asks
 GitHub for the latest release of SkyeLab. When that release is newer than yours, a small pill appears in the
-sidebar's bottom row, beside Refresh: **Update available**, then **Downloading… 42%**, **Ready to
+sidebar's bottom row: **Update available**, then **Downloading… 42%**, **Ready to
 restart** or **Update failed**. A narrow sidebar shortens the label, and a very narrow one shows only
 its icon (hover it for the label). Click the pill (or reach it with Tab, VoiceOver or Accessibility tools: it is a
 button named by its label) for the details and the actions: **Download and install** and **Skip this version**,
 which hides it until a newer one comes out. **Settings → About** shows the same status and the same actions beside
 **Check now**.
-**Check for Updates** (the palette, or the SkyeLab menu on macOS) and **Check now** in **Settings → About** check
+Without an update, the bottom row ends in a **Check for updates** button: it turns while it checks, shows a check
+mark when SkyeLab is up to date, and an alert when the check failed (its tooltip says why; click to try again).
+To reload the thread list, run **Refresh threads** from the command palette (⌘K).
+That button, **Check for Updates** (the palette, or the SkyeLab menu on macOS) and **Check now** in **Settings → About** check
 right away, skipped version included. Before the first release is published, they say **No release published
 yet**. The requests carry nothing about you. **Settings → General → Check for
 updates** turns the daily check off.

@@ -269,16 +269,16 @@ fn bots_page_supports_history_restore_palette_and_quick_actions(cx: &mut TestApp
 fn usage_dot_reflects_account_limits_and_sidebar_footer_has_no_duplicates(cx: &mut TestAppContext) {
     assert_eq!(
         panels::FOOTER_BUTTON_IDS,
-        &["sidebar-refresh"],
-        "sidebar footer keeps only Refresh so Settings/PRs/Issues/Usage are not duplicated"
+        &["sidebar-update-check"],
+        "sidebar footer keeps only the update check so Settings/PRs/Issues/Usage are not duplicated"
     );
 
     let (r, cx) = rig(cx);
     cx.simulate_resize(size(px(1200.), px(800.)));
     cx.run_until_parked();
     assert!(
-        cx.debug_bounds("sidebar-refresh").is_some(),
-        "sidebar refresh button remains accessible"
+        cx.debug_bounds("sidebar-update-check").is_some(),
+        "sidebar update check button is drawn"
     );
 
     let now_ms = crate::ui::now_ms();

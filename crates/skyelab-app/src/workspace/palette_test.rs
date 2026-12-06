@@ -134,6 +134,12 @@ fn lists_only_named_skyelab_actions_with_their_bindings(cx: &mut TestAppContext)
         .expect("Open Settings listed");
     assert_eq!(settings.label.as_ref(), "Open settings");
     assert!(settings.binding.is_some(), "its keybinding is shown");
+    // The sidebar has no Refresh button: the palette is where it is.
+    let refresh = entries
+        .iter()
+        .find(|e| matches!(e.kind, Kind::Action("skyelab::RefreshThreads")))
+        .expect("Refresh threads listed");
+    assert_eq!(refresh.label.as_ref(), "Refresh threads");
 }
 
 #[gpui::test]

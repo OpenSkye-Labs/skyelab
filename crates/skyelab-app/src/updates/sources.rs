@@ -9,10 +9,13 @@ use std::time::Duration;
 
 /// The real fetch, or in debug builds `SKYELAB_UPDATE_FAKE=<tag>[,<tag>…]`'s releases (no network; the channel takes
 /// its newest), listing the files in `SKYELAB_UPDATE_FAKE_DIR` (`fake_dir`) as its assets. `SKYELAB_UPDATE_FAKE=none`
-/// answers like a repo with no release.
+/// answers like a repo with no release, and `fail` like a check that can't reach GitHub.
 pub fn fetcher(fake: Option<String>, fake_dir: Option<PathBuf>, debug: bool) -> Fetch {
     match fake.filter(|_| debug) {
         Some(tags) => Arc::new(move |channel| {
+            if tags == "fail" {
+                return Err(std::io::Error::other("api.github.com didn't answer"));
+            }
             let Some(tag) = update::newest(tags.split(','), channel) else {
                 return Err(no_release());
             };
