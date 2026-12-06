@@ -84,7 +84,7 @@ impl Rig {
     }
 
     pub fn bound_to(&self, dir: &Path) -> Option<String> {
-        self.saved().resolve(dir).map(|a| a.id.clone())
+        self.saved().default_for(dir).map(|a| a.id.clone())
     }
 
     pub fn projects(&self, cx: &mut VisualTestContext) -> Vec<PathBuf> {

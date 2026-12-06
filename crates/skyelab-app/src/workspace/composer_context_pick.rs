@@ -20,8 +20,8 @@ fn bound_folder<'a>(t: &'a Thread, project_path: &'a Path) -> &'a Path {
     }
 }
 
-/// Whether a chip in a prompt for `account` may carry `t`: it ran on `account`, and its folder is bound to `account`
-/// now.
+/// Whether a chip in a prompt for `account` may carry `t`: it ran on `account`, and `account` may still run in its
+/// folder.
 pub(crate) fn may_reference(
     t: &Thread,
     account: &str,
@@ -30,8 +30,8 @@ pub(crate) fn may_reference(
 ) -> bool {
     t.account_id == account
         && config
-            .resolve(bound_folder(t, project_path))
-            .is_some_and(|a| a.id == account)
+            .thread_account(bound_folder(t, project_path), Some(account))
+            .is_ok()
 }
 
 /// "PR #7" from a GitHub pull request link, else the link itself.

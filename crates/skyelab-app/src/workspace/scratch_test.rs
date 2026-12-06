@@ -31,7 +31,7 @@ fn scratch_thread_binds_its_folder_to_the_picked_account(cx: &mut TestAppContext
     let dir = root.join("acme");
     assert!(dir.is_dir(), "created on first use");
     let on_disk = AccountsConfig::load(&r.f.accounts_path).expect("load");
-    assert_eq!(on_disk.resolve(&dir).map(|a| a.id.as_str()), Some("acme"));
+    assert_eq!(on_disk.default_for(&dir).map(|a| a.id.as_str()), Some("acme"));
     let open = r.ws.read_with(cx, |ws, cx| {
         ws.open_threads.iter().any(|v| v.read(cx).cwd == dir)
     });

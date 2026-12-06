@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>A native desktop app for running coding agents, where every folder is locked to one account.</b>
+  <b>A native desktop app for running coding agents, where every thread runs under the account you picked, and only that one.</b>
 </p>
 
 <p align="center">
@@ -33,12 +33,14 @@ browser and your simulators next to them. It takes its overall shape from [T3 Co
 
 ## Why it exists
 
-If you have a work account and a personal account, sooner or later an agent runs in the wrong one. SkyeLab makes
-that impossible: **every folder is bound to exactly one account (Claude, Codex, or Cursor), and the binding is enforced.**
+If you have a work account and a personal account, sooner or later an agent runs in the wrong one. SkyeLab shows
+which account every thread runs under, and runs it under exactly that one (Claude, Codex, or Cursor).
 
-- The agent in your work repo always runs on the work account; the one in your side project on your personal one.
-- The deepest binding wins, so `~/work` can be one account and `~/work/oss-fork` another.
-- A folder with no binding never falls back to a default. SkyeLab asks you to bind it first.
+- Each thread keeps its own account: changing a project's default later never moves a running or saved thread.
+- A folder's binding is its project's default account. The deepest binding wins, so `~/work` can default to one
+  account and `~/work/oss-fork` to another.
+- A project can turn accounts off (`disabled` on its binding); an account turned off there never runs there, and
+  that holds for every folder inside it.
 - If a bound path later points somewhere else (a swapped symlink, a moved folder), the binding turns *stale* and no
   agent starts there until you confirm it again.
 - GitHub works the same way: each account can have its own `gh` login, used for commits, pushes and pull requests.

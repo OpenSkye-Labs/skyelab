@@ -10,7 +10,7 @@ impl ThreadView {
     pub fn set_config(&mut self, config: AccountsConfig, cx: &mut Context<Self>) {
         self.config = config;
         let old = self.composer_account().map(|a| a.id);
-        self.folder_account = self.config.resolve(&self.cwd).cloned();
+        self.folder_account = self.config.thread_account(&self.cwd, None).ok().cloned();
         if self.composer_account().map(|a| a.id) != old {
             // Another account now: its own default model and provider model lists.
             (
@@ -23,17 +23,34 @@ impl ThreadView {
         }
         self.resume_refused = None; // the next send checks the new bindings again
         self.drop_unbound_chips();
-        if self.needs_binding && self.config.resolve(&self.cwd).is_some() {
+        if self.needs_binding && self.folder_account.is_some() {
             self.needs_binding = false;
         }
         cx.notify();
     }
 
-    /// The account a launch for this thread runs under: the thread's own, or a draft's folder's when it was opened.
+    /// The account this thread runs under now, checked in its folder: its own, the one a delegated or outside start
+    /// asked for, or a new thread's default ([`skyelab_core::AccountsConfig::thread_account`]).
+    pub(in crate::workspace) fn run_account(&self) -> Result<skyelab_core::Account, String> {
+        let stored = (self.thread.as_ref().map(|t| t.account_id.as_str()))
+            .or(self.required_account.as_deref());
+        if let Some(why) = self
+            .thread
+            .as_ref()
+            .and_then(crate::workspace::thread::history_refusal)
+        {
+            return Err(why);
+        }
+        (self.config.thread_account(&self.cwd, stored).cloned())
+            .map_err(|e| super::resume::refusal_text(stored, &e))
+    }
+
+    /// The account a terminal or script for this thread runs under: the thread's own, or a draft's project default
+    /// (never the first account: an unbound draft's terminal gets no account's credentials).
     pub(in crate::workspace) fn launch_account(&self) -> Option<String> {
         match &self.thread {
             Some(t) => Some(t.account_id.clone()),
-            None => self.folder_account.as_ref().map(|a| a.id.clone()),
+            None => self.config.default_for(&self.cwd).map(|a| a.id.clone()),
         }
     }
 

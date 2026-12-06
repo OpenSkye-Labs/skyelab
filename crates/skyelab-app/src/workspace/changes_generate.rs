@@ -56,13 +56,7 @@ pub(super) fn generate(
     dir: &Path,
     paths: &[PathBuf],
 ) -> Result<Text> {
-    let account = match config.resolve(dir) {
-        Some(a) if a.id == account_id => a.clone(),
-        _ => bail!(
-            "{} isn't bound to {account_id} any more, so its agent can't write this",
-            dir.display()
-        ),
-    };
+    let account = config.thread_account(dir, Some(account_id))?.clone();
     let bin = bins.of(account.provider);
     let (title, last) = thread_context(store, id)?;
     match what {

@@ -91,7 +91,10 @@ fn restore_refuses_a_path_bound_again() {
         .expect("bound again");
     let err = f.config.restore_binding(at, b).expect_err("refused");
     assert!(format!("{err:#}").contains("already bound"), "{err:#}");
-    assert_eq!(f.config.resolve(&a).map(|x| x.id.as_str()), Some("other"));
+    assert_eq!(
+        f.config.default_for(&a).map(|x| x.id.as_str()),
+        Some("other")
+    );
 }
 
 #[cfg(unix)]

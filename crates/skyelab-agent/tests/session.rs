@@ -72,7 +72,7 @@ fn unbound_folder_errors() {
     let err = start_with_bin(&fake_bin(), &AccountsConfig::default(), &launch)
         .err()
         .expect("unbound folder must not start");
-    assert!(err.to_string().contains("not bound"), "{err:#}");
+    assert!(err.to_string().contains("not in accounts.toml"), "{err:#}");
 }
 
 const CHILD_MARKER: &str = "SKYELAB_AGENT_TEST_CHILD";

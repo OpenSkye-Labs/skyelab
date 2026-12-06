@@ -1,10 +1,11 @@
 //! Acceptance: "Fork from here" makes a new thread in the same project and account with the history up to that reply,
-//! marked as a fork; its first send starts a new session with the copied history as context, stored as typed. An
-//! unbound folder forks nothing.
+//! marked as a fork; its first send starts a new session with the copied history as context, stored as typed. A
+//! folder with the account turned off forks nothing.
 
 use crate::workspace::thread_extras::fork::ForkThread;
 use crate::workspace::thread_items::ItemsView as _;
 use crate::workspace::thread_model::{Item, Record};
+use crate::workspace::threads_test::resume::turn_off;
 use crate::workspace::threads_test::{
     fixture, open_workspace, project_thread, setup, stored_records, type_and_send, wait_done,
     wait_until,
@@ -145,10 +146,8 @@ fn fork_copies_history_and_starts_with_context(cx: &mut TestAppContext) {
             .any(|e| e.kind == "agent" && e.payload_json.contains("<conversation>"))
     });
 
-    // Unbound: refused, no new row.
-    let mut config = skyelab_core::AccountsConfig::load(&f.accounts_path).expect("load");
-    config.bindings.clear();
-    config.save(&f.accounts_path).expect("save");
+    // The account turned off for the folder: refused, no new row.
+    turn_off(&f, "acme");
     let file = f.accounts_path.clone();
     cx.update(|_, cx| cx.set_global(crate::workspace::AccountsFile(file)));
     let before = f
@@ -169,5 +168,5 @@ fn fork_copies_history_and_starts_with_context(cx: &mut TestAppContext) {
         .list_threads(fork_row.project_id)
         .expect("list")
         .len();
-    assert_eq!(before, after, "nothing forked under no binding");
+    assert_eq!(before, after, "nothing forked under a turned-off account");
 }

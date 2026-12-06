@@ -44,13 +44,13 @@ fn nonexistent_dir_through_symlink_resolves_to_owning_binding() {
 
     let via_link = root.join("l").join("newproj");
     assert_eq!(
-        c.resolve(&via_link).map(|a| a.id.as_str()),
+        c.default_for(&via_link).map(|a| a.id.as_str()),
         Some("inner"),
         "WRONG ACCOUNT via symlink for not-yet-existing folder"
     );
     let via_dotdot = root.join("x").join("..").join("a/b/c/deep/newproj");
     assert_eq!(
-        c.resolve(&via_dotdot).map(|a| a.id.as_str()),
+        c.default_for(&via_dotdot).map(|a| a.id.as_str()),
         Some("inner"),
         "WRONG ACCOUNT via .. for not-yet-existing folder"
     );

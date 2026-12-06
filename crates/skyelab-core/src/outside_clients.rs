@@ -276,7 +276,7 @@ pub fn check_target<'a>(
     account: &str,
     dir: &Path,
 ) -> Result<&'a Account, String> {
-    let Some(target) = config.resolve(dir) else {
+    let Some(target) = config.default_for(dir) else {
         return Err(
             "that project's folder isn't bound to an account; SkyeLab never picks one, so nothing was started".into(),
         );

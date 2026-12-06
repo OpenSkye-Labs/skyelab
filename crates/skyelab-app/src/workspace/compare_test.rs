@@ -1,6 +1,6 @@
 //! Acceptance: "Send to several models" starts one thread per model, each in the draft's folder under the folder's
 //! account, linked as a comparison group: one sidebar row with a "×N" toggle, a Compare page, and "Keep this one"
-//! archiving the others. A send whose account the folder no longer resolves to starts nothing, and "In worktrees"
+//! archiving the others. A send whose account may not run in the folder starts nothing, and "In worktrees"
 //! gives each model its own worktree.
 
 use super::changes_model_test::git;
@@ -148,6 +148,7 @@ fn siblings_share_folder_account_and_group_fold_in_the_sidebar_and_keep_archives
 fn a_send_for_another_account_starts_nothing(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
+    super::threads_test::resume::turn_off(&f, "acme");
     let (ws, cx) = open_workspace(&f, cx);
     let draft = project_thread(&f, &ws, cx);
     tick(&draft, &["opus", "sonnet"], false, cx);
@@ -155,31 +156,38 @@ fn a_send_for_another_account_starts_nothing(cx: &mut TestAppContext) {
         t.prompt
             .update(cx, |p, cx| p.set_value("hello", window, cx))
     });
-    let other = skyelab_core::Account {
-        id: "other".into(),
-        label: "Other".into(),
+    let acme = ws.read_with(cx, |ws, _| ws.config.accounts[0].clone());
+    assert_eq!(acme.id, "acme");
+    let gone = skyelab_core::Account {
+        id: "gone".into(),
+        label: "Gone".into(),
         config_dir: f.account_dir.clone(),
         provider: Default::default(),
         gh_config_dir: None,
         ssh_agent: false,
     };
-    ws.update_in(cx, |ws, window, cx| {
-        ws.compare_send(&draft, &other, window, cx)
-    });
-    cx.run_until_parked();
-    std::thread::sleep(std::time::Duration::from_millis(200));
-    cx.run_until_parked();
-    let threads = {
-        let s = f.store.lock().expect("lock");
-        let p = s.list_projects().expect("projects")[0].id;
-        s.list_threads(p).expect("threads")
-    };
-    assert!(threads.is_empty(), "nothing started: {threads:?}");
-    draft.read_with(cx, |t, cx| {
-        let notice = t.composer.notice.clone().expect("refused with a reason");
-        assert!(notice.contains("isn't bound to Other"), "{notice}");
-        assert_eq!(t.prompt.read(cx).value(), "hello", "the prompt stays");
-    });
+    for (account, says) in [
+        (&acme, "account 'acme' is turned off for"),
+        (&gone, "account 'gone' is not in accounts.toml"),
+    ] {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.compare_send(&draft, account, window, cx)
+        });
+        cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        cx.run_until_parked();
+        let threads = {
+            let s = f.store.lock().expect("lock");
+            let p = s.list_projects().expect("projects")[0].id;
+            s.list_threads(p).expect("threads")
+        };
+        assert!(threads.is_empty(), "nothing started: {threads:?}");
+        draft.read_with(cx, |t, cx| {
+            let notice = t.composer.notice.clone().expect("refused with a reason");
+            assert!(notice.contains(says), "{notice}");
+            assert_eq!(t.prompt.read(cx).value(), "hello", "the prompt stays");
+        });
+    }
 }
 
 #[gpui::test]

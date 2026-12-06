@@ -7,7 +7,9 @@ use skyelab_core::AccountsConfig;
 use skyelab_terminal::SpawnOptions;
 use std::path::PathBuf;
 
-pub(super) use skyelab_core::terminal_env::{terminal_env, unbound_root};
+#[cfg(test)]
+pub(super) use skyelab_core::terminal_env::terminal_env;
+pub(super) use skyelab_core::terminal_env::unbound_root;
 
 impl Workspace {
     /// What a new terminal runs with: the current folder, under its bound account or none. Blocking (it runs
@@ -17,13 +19,14 @@ impl Workspace {
         cx: &App,
     ) -> impl FnOnce() -> anyhow::Result<(SpawnOptions, Option<skyelab_core::Account>)> + Send + use<>
     {
-        self.terminal_job_in(self.folder.clone(), cx)
+        self.terminal_job_in(self.folder.clone(), None, cx)
     }
 
     /// [`Self::terminal_job`] for `folder`: its bound account or none, like any terminal.
     pub(super) fn terminal_job_in(
         &self,
         folder: PathBuf,
+        account_id: Option<String>,
         cx: &App,
     ) -> impl FnOnce() -> anyhow::Result<(SpawnOptions, Option<skyelab_core::Account>)> + Send + use<>
     {
@@ -31,9 +34,17 @@ impl Workspace {
         move || {
             let config = config();
             // The tab shows the account this env was built for, from the same read of accounts.toml.
-            let account = config.resolve(&folder).cloned();
+            let account = match account_id {
+                Some(id) => Some(config.thread_account(&folder, Some(&id))?.clone()),
+                None => config.default_for(&folder).cloned(),
+            };
             let options = SpawnOptions {
-                env: terminal_env(&config, &folder, &unbound_root()?)?,
+                env: skyelab_core::terminal_env::terminal_env_as(
+                    &config,
+                    &folder,
+                    account.as_ref(),
+                    &unbound_root()?,
+                )?,
                 cwd: folder,
                 command: None,
                 cols: 80,

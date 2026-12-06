@@ -32,7 +32,7 @@ fn a_terminal_follows_the_saved_file(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn commit_is_refused_once_the_file_rebinds_the_folder(cx: &mut TestAppContext) {
+fn commit_is_refused_once_the_file_turns_the_account_off(cx: &mut TestAppContext) {
     let f = fixture();
     let (_thread, changes, cx) = thread_and_changes(&f, cx);
     for (k, v) in [
@@ -55,9 +55,9 @@ fn commit_is_refused_once_the_file_rebinds_the_folder(cx: &mut TestAppContext) {
     let accounts = f.project.parent().expect("parent").join("accounts.toml");
     let mut rebound = f.config.clone();
     rebound.remove_binding(&f.project).expect("unbind");
-    rebound
-        .add_binding(Binding::new(f.project.clone(), "other".into()))
-        .expect("rebind");
+    let mut off = Binding::new(f.project.clone(), "other".into());
+    off.disabled = vec!["acme".into()];
+    rebound.add_binding(off).expect("rebind");
     rebound.save(&accounts).expect("save");
     cx.update(|_, cx| cx.set_global(AccountsFile(accounts)));
 
@@ -73,7 +73,7 @@ fn commit_is_refused_once_the_file_rebinds_the_folder(cx: &mut TestAppContext) {
         })
     });
     let e = error(&changes, cx).expect("refused");
-    assert!(e.contains("bound to other"), "{e}");
+    assert!(e.contains("account 'acme' is turned off"), "{e}");
     assert_eq!(
         String::from_utf8_lossy(
             &skyelab_core::process::output(

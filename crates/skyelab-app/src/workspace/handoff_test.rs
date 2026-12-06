@@ -1,6 +1,7 @@
 //! Acceptance: "Continue in Codex" / "Continue in Claude" starts a new thread in the same project under the folder's
-//! bound account of the other provider, linked to its source, whose first session gets the source's transcript ahead
-//! of the typed message. With no binding to that provider, nothing is created and a dialog asks to bind the folder.
+//! default account when it is of the other provider, else that provider's first account allowed there, linked to its
+//! source, whose first session gets the source's transcript ahead of the typed message. With no account of that
+//! provider allowed there, nothing is created and a dialog asks to bind the folder.
 
 use crate::workspace::thread::ThreadView;
 use crate::workspace::thread_extras::handoff::{ContinueInClaude, ContinueInCodex, HandOffThread};
@@ -18,6 +19,11 @@ pub(super) fn fake_codex() -> std::path::PathBuf {
 
 /// The fixture's config with a Codex account "oai" added and the project bound to `account` (`None`: unbound).
 pub(super) fn bind(f: &Fixture, account: Option<&str>) -> AccountsConfig {
+    bind_off(f, account, &[])
+}
+
+/// [`bind`], with the accounts in `off` turned off for the project.
+pub(super) fn bind_off(f: &Fixture, account: Option<&str>, off: &[&str]) -> AccountsConfig {
     let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
     if !config.accounts.iter().any(|a| a.id == "oai") {
         config
@@ -33,9 +39,9 @@ pub(super) fn bind(f: &Fixture, account: Option<&str>) -> AccountsConfig {
     }
     config.bindings.clear();
     if let Some(account) = account {
-        config
-            .add_binding(Binding::new(f.project_dir.clone(), account.into()))
-            .expect("bind");
+        let mut binding = Binding::new(f.project_dir.clone(), account.into());
+        binding.disabled = off.iter().map(|id| id.to_string()).collect();
+        config.add_binding(binding).expect("bind");
     }
     config.save(&f.accounts_path).expect("save");
     config
@@ -48,7 +54,18 @@ pub(super) fn rebind(
     account: Option<&str>,
     cx: &mut VisualTestContext,
 ) {
-    let config = bind(f, account);
+    rebind_off(f, ws, account, &[], cx);
+}
+
+/// [`rebind`], with the accounts in `off` turned off for the project.
+pub(super) fn rebind_off(
+    f: &Fixture,
+    ws: &Entity<Workspace>,
+    account: Option<&str>,
+    off: &[&str],
+    cx: &mut VisualTestContext,
+) {
+    let config = bind_off(f, account, off);
     let file = f.accounts_path.clone();
     cx.update(|_, cx| cx.set_global(AccountsFile(file)));
     ws.update(cx, |ws, cx| {
@@ -92,7 +109,10 @@ fn hand_off_and_send(
                 .cloned()
         })
         .expect("row");
-    assert_eq!(row.account_id, account, "under the folder's bound account");
+    assert_eq!(
+        row.account_id, account,
+        "under the folder's account of that provider"
+    );
     assert_eq!(
         row.permission_mode, "default",
         "the new-thread default (nothing set: Ask)"
@@ -166,40 +186,18 @@ fn claude_thread_continues_in_codex(cx: &mut TestAppContext) {
         "codex offered: {codex}, claude offered: {claude}"
     );
 
-    // Still bound to Claude: nothing is created, and a dialog asks to bind the folder.
+    // Bound to Claude with a Codex account allowed: the handoff goes straight on under it, with no dialog.
+    hand_off_and_send(&f, &ws, &src, Provider::Codex, "oai", cx);
+    assert!(!cx.update(crate::ui::has_active_dialog), "no bind dialog");
     let project_id = src.read_with(cx, |t, _| t.project_id);
     let src_id = src.read_with(cx, |t, _| t.thread.as_ref().expect("row").id);
-    let before = thread_count(&f, project_id);
-    cx.dispatch_action(HandOffThread {
-        id: src_id,
-        to: Provider::Codex,
-    });
-    wait_until(cx, "the bind dialog", |cx| {
-        cx.update(crate::ui::has_active_dialog)
-    });
-    assert_eq!(
-        thread_count(&f, project_id),
-        before,
-        "nothing under a Claude binding"
-    );
-    cx.update(crate::ui::close_dialog);
 
-    // Unbound: the same.
-    rebind(&f, &ws, None, cx);
-    cx.dispatch_action(HandOffThread {
-        id: src_id,
-        to: Provider::Codex,
-    });
-    wait_until(cx, "the bind dialog", |cx| {
-        cx.update(crate::ui::has_active_dialog)
-    });
-    assert_eq!(thread_count(&f, project_id), before, "nothing when unbound");
-    cx.update(crate::ui::close_dialog);
-
-    // Bound to Codex: the source can't resume there, and its banner offers the handoff.
-    rebind(&f, &ws, Some("oai"), cx);
+    // Claude turned off for the folder: the source can't resume there, and its banner offers the handoff.
+    rebind_off(&f, &ws, Some("oai"), &["acme"], cx);
+    cx.dispatch_action(crate::workspace::OpenThread { id: src_id }); // back from the handoff's tab
+    cx.run_until_parked();
     src.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
-    // A live process keeps its session; the next one is what the binding is checked for.
+    // A live process keeps its session; the next one is what the account is checked for.
     cx.dispatch_action(crate::workspace::thread::RestartAgentSession);
     wait_until(cx, "the agent ended", |cx| {
         src.read_with(cx, |t, _| t.session.is_none())
@@ -215,12 +213,15 @@ fn claude_thread_continues_in_codex(cx: &mut TestAppContext) {
     });
     src.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();
-    assert!(
-        cx.debug_bounds("handoff-cta").is_some(),
-        "the banner offers Continue in Codex"
-    );
-
-    hand_off_and_send(&f, &ws, &src, Provider::Codex, "oai", cx);
+    let cta = cx
+        .debug_bounds("handoff-cta")
+        .expect("the banner offers Continue in Codex");
+    cx.simulate_click(cta.center(), gpui::Modifiers::default());
+    wait_until(cx, "the second handoff", |_| {
+        handoffs(&f, project_id, src_id).len() == 2
+    });
+    let rows = handoffs(&f, project_id, src_id);
+    assert!(rows.iter().all(|t| t.account_id == "oai"), "{rows:?}");
 }
 
 #[gpui::test]
@@ -329,7 +330,8 @@ fn the_bind_dialog_binds_the_picked_account_and_continues(cx: &mut TestAppContex
     let f = fixture(true);
     bind(&f, Some("acme"));
     let (ws, cx) = open_workspace(&f, cx);
-    rebind(&f, &ws, Some("acme"), cx);
+    // The only Codex account is off here, so the handoff asks.
+    rebind_off(&f, &ws, Some("acme"), &["oai"], cx);
     let src = project_thread(&f, &ws, cx);
     type_and_send(&src, cx);
     wait_done(&src, cx);
@@ -367,7 +369,7 @@ fn the_bind_dialog_binds_the_picked_account_and_continues(cx: &mut TestAppContex
     assert_eq!(row.account_id, "oai");
     let saved = AccountsConfig::load(&f.accounts_path).expect("load");
     assert_eq!(
-        saved.resolve(&f.project_dir).map(|a| a.id.as_str()),
+        saved.default_for(&f.project_dir).map(|a| a.id.as_str()),
         Some("oai"),
         "the folder is bound to the picked account"
     );

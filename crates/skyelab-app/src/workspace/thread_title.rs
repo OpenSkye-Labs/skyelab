@@ -4,7 +4,7 @@
 use crate::workspace::thread::{ThreadView, ThreadViewEvent};
 use crate::workspace::thread_model::{Item, Record};
 use crate::workspace::{SharedStore, Workspace, lock};
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 use gpui::{App, AppContext as _, Context, Window};
 use skyelab_agent::{Block, Event};
 use skyelab_core::{AccountsConfig, Provider};
@@ -84,14 +84,10 @@ pub(in crate::workspace) fn generate(
     };
     let (prompt, reply) =
         first_exchange(&events).context("the thread has no message to name it by yet")?;
-    let account = match config.resolve(&thread.cwd) {
-        Some(a) if a.id == thread.account_id => a.clone(),
-        _ => bail!(
-            "{} isn't bound to {} any more, so its agent can't name this thread",
-            thread.cwd.display(),
-            thread.account_id
-        ),
-    };
+    let account = config
+        .thread_account(&thread.cwd, Some(&thread.account_id))
+        .context("its agent can't name this thread")?
+        .clone();
     let bin = bins.of(account.provider);
     let prompt = skyelab_agent::title_prompt(&prompt, &reply);
     let title = crate::analytics::timed(skyelab_core::analytics::Generation::Title, || {

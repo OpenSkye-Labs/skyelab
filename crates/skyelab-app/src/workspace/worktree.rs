@@ -216,42 +216,36 @@ pub(super) fn check(
     resolves_to(config, &real, account_id)
 }
 
-/// The one check behind every worktree launch: `dir` resolves to exactly the thread's account.
+/// The one check behind every worktree launch and every thread git action: the thread's account may still run in
+/// `dir` ([`AccountsConfig::thread_account`]).
 pub(super) fn resolves_to(config: &AccountsConfig, dir: &Path, account_id: &str) -> Result<()> {
-    match config.resolve(dir) {
-        Some(a) if a.id == account_id => Ok(()),
-        Some(a) => bail!(
-            "{} is bound to {}, not this thread's account ({account_id})",
-            dir.display(),
-            a.label
-        ),
-        None => bail!(
-            "{} isn't bound to this thread's account ({account_id})",
-            dir.display()
-        ),
-    }
+    config.thread_account(dir, Some(account_id)).map(|_| ())
 }
 
-/// What Push checks before it runs: the folder, and its repo's root (Push acts on the whole repo), still resolve to
-/// the thread's account.
+/// What Push checks before it runs: the thread's account may still run in the folder and its repo's root (Push acts on
+/// the whole repo).
 pub(super) fn push_account(config: &AccountsConfig, dir: &Path, account_id: &str) -> Result<()> {
     resolves_to(config, dir, account_id)?;
     let root = skyelab_git::repo_root(dir)?;
     resolves_to(config, &root, account_id)
 }
 
-/// A terminal in a thread's worktree, under the thread's account, or an error if the folder
-/// now resolves to any other account (rebound since the thread started).
+/// A terminal in a thread's worktree, under the thread's account, or an error if that account may no longer run there.
 pub(super) fn terminal_options(
     config: &AccountsConfig,
     cwd: &Path,
     account_id: &str,
 ) -> Result<SpawnOptions> {
-    resolves_to(config, cwd, account_id)?;
+    let account = config.thread_account(cwd, Some(account_id))?;
     Ok(SpawnOptions {
         cwd: cwd.to_owned(),
         command: None,
-        env: super::terminal_env(config, cwd, &super::unbound_root()?)?,
+        env: skyelab_core::terminal_env::terminal_env_as(
+            config,
+            cwd,
+            Some(account),
+            &super::unbound_root()?,
+        )?,
         cols: 80,
         lines: 24,
     })

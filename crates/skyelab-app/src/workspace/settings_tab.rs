@@ -352,7 +352,7 @@ impl Workspace {
             Ok(config) => {
                 (self.config, self.load_error) = (config, None);
                 self.account = account_label(&self.config, &self.folder);
-                self.account_id = self.config.resolve(&self.folder).map(|a| a.id.clone());
+                self.account_id = self.config.default_for(&self.folder).map(|a| a.id.clone());
             }
             Err(e) => {
                 self.load_error = Some(format!("{e:#}"));

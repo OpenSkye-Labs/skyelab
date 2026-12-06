@@ -75,16 +75,16 @@ mod tests {
         let dir = prepare(&mut c, root.path(), "lab").expect("prepare");
         assert!(dir.is_dir());
         assert_eq!(dir, root.path().join("lab"));
-        assert_eq!(c.resolve(&dir).map(|a| a.id.as_str()), Some("lab"));
+        assert_eq!(c.default_for(&dir).map(|a| a.id.as_str()), Some("lab"));
         // The other account's folder is not bound by this: it resolves to nothing, never a default.
         let other = folder(root.path(), "work");
         std::fs::create_dir_all(&other).expect("mkdir");
-        assert!(c.resolve(&other).is_none());
+        assert!(c.default_for(&other).is_none());
         // Again: the same folder, no second binding.
         assert_eq!(prepare(&mut c, root.path(), "lab").expect("again"), dir);
         assert_eq!(c.bindings.len(), 1);
         let work = prepare(&mut c, root.path(), "work").expect("work");
-        assert_eq!(c.resolve(&work).map(|a| a.id.as_str()), Some("work"));
+        assert_eq!(c.default_for(&work).map(|a| a.id.as_str()), Some("work"));
     }
 
     #[test]
@@ -99,7 +99,7 @@ mod tests {
         c.remove_binding(&home).expect("unbind home");
         c.add_binding(Binding::new(home.clone(), "lab".into()))
             .expect("rebind home");
-        assert_eq!(c.resolve(&dir).map(|a| a.id.as_str()), Some("work"));
+        assert_eq!(c.default_for(&dir).map(|a| a.id.as_str()), Some("work"));
     }
 
     #[test]
@@ -120,7 +120,7 @@ mod tests {
         c.bindings[0].account = "lab".into();
         let err = prepare(&mut c, root.path(), "work").expect_err("claimed");
         assert!(format!("{err:#}").contains("already bound"), "{err:#}");
-        assert_eq!(c.resolve(&dir).map(|a| a.id.as_str()), Some("lab"));
+        assert_eq!(c.default_for(&dir).map(|a| a.id.as_str()), Some("lab"));
     }
 
     #[test]

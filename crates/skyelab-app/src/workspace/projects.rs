@@ -84,7 +84,7 @@ impl Workspace {
         self.folder = project.path.clone();
         self.folder_label = project.path.display().to_string().into();
         self.account = account_label(&self.config, &self.folder);
-        self.account_id = self.config.resolve(&self.folder).map(|a| a.id.clone());
+        self.account_id = self.config.default_for(&self.folder).map(|a| a.id.clone());
         self.project = Some(project);
         self.refresh_sidebar(cx);
         self.scripts.clear();

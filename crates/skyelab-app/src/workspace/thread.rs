@@ -79,7 +79,7 @@ pub struct ThreadView {
     pub(super) project_name: SharedString,
     pub(super) cwd: PathBuf,
     pub(super) config: AccountsConfig,
-    /// The account `cwd` resolves to now, for display (resolving touches the disk, so never in render).
+    /// The account a new thread in `cwd` would start under now, for display (touches the disk, so never in render).
     pub(super) folder_account: Option<skyelab_core::Account>,
     pub(super) backend: Backend,
     pub(super) prompt: Entity<TextInput>,
@@ -338,7 +338,7 @@ impl ThreadView {
             window: window.window_handle(),
             branch_picker,
             scripts,
-            folder_account: config.resolve(&cwd).cloned(),
+            folder_account: config.thread_account(&cwd, None).ok().cloned(),
             _live: skyelab_core::debug::Live::new("thread views"),
             focus: cx.focus_handle(),
             ask_focus: cx.focus_handle(),

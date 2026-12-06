@@ -58,8 +58,9 @@ fn claude_title_runs_bound_without_tools_or_session() {
     }
     assert!(log.contains("fix the login bug") && log.contains("I fixed the session check."));
 
-    // The other account's folder never gets this account's call.
-    let err =
-        generate_title(&fake_claude(), &config, &b, &work, &prompt).expect_err("wrong account");
-    assert!(format!("{err:#}").contains("bound to 'work'"), "{err:#}");
+    // An account turned off for the folder never gets its call.
+    let mut off = config.clone();
+    off.bindings[0].disabled = vec!["personal".into()];
+    let err = generate_title(&fake_claude(), &off, &b, &work, &prompt).expect_err("turned off");
+    assert!(format!("{err:#}").contains("turned off"), "{err:#}");
 }

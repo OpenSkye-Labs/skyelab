@@ -59,7 +59,7 @@ them back. See
 ## Project scripts
 
 The thread details card's **Add project script** / **Run project script** row holds a project's scripts: a name and a command, such as `npm run dev` (**Add** turns on once both are filled). Click one to run
-it in a new terminal tab in the thread's folder (or its worktree), on the folder's account, with the terminal's
+it in a new terminal tab in the thread's folder (or its worktree), on the folder's default account (not the thread's, for now), with the terminal's
 usual environment plus `SKYELAB_PROJECT_ROOT` and, in a worktree, `SKYELAB_WORKTREE_PATH`. A folder with no
 account bound runs nothing. Tick **Run in every new worktree** for setup scripts such as `pnpm install`: they run as
 soon as a worktree thread you start begins (not for threads an agent delegates). The command palette lists every script as **Run script: <name>** (it runs in the
@@ -101,7 +101,7 @@ would see, untracked ones included and ignored ones not. Checkpoints live under 
 repo; your branches, index and stashes are never touched. Once a turn has ended, the Changes tab's header shows a scope
 picker on its left, where the folder name was: **Working tree** (the diff it always showed), **Since thread start**,
 and **Turn 1**, **Turn 2** and so on. The view toggles and **Refresh** stay on the right, on the same row. Once the
-thread's branch has a pull request, its title shows before the picker (read with the folder's account's GitHub login).
+thread's branch has a pull request, its title shows before the picker (read with the thread's own account's GitHub login, never the folder default's).
 
 On a turn, the rewind button beside the picker (named **Rewind to before turn N**) puts the files back as they were when that turn started. It lists every file
 it would restore and delete before it does anything, and changes nothing if the files moved since. It works whenever

@@ -23,7 +23,7 @@ fn reconfirm_refuses_a_folder_swapped_for_a_link_to_the_disk_root() {
     std::os::unix::fs::symlink("/", &acme).expect("symlink");
     let _ = c.reconfirm_binding(&acme, std::path::Path::new("/")); // the fix makes this Err and leaves the binding stale
     assert_eq!(
-        c.resolve(&root).map(|a| a.id.clone()),
+        c.default_for(&root).map(|a| a.id.clone()),
         None,
         "RECONFIRM_CLAIMED_DISK"
     );

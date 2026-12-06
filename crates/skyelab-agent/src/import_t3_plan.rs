@@ -129,7 +129,7 @@ pub fn plan(
                 .iter()
                 .filter(|a| a.is_some_and(|a| Some(&a.id) == suggested.as_ref()))
                 .count();
-            let bound = config.resolve(&p.root);
+            let bound = config.default_for(&p.root);
             let (account, locked) = match bound {
                 Some(a) => (Some(a.id.clone()), true),
                 None => (
@@ -175,7 +175,9 @@ pub fn plan(
                             "a session id SkyeLab can't use"
                         }
                         Some(_) if !t.cwd.is_dir() => "a folder that no longer exists",
-                        Some(_) if !after.resolve(&t.cwd).is_some_and(|a| a.id == target.id) => {
+                        Some(_)
+                            if !after.default_for(&t.cwd).is_some_and(|a| a.id == target.id) =>
+                        {
                             "a worktree outside this binding"
                         }
                         Some(id) if !session_exists(target, &t.cwd, id, &mut rollouts) => {

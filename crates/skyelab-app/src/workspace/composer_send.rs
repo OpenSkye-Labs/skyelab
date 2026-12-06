@@ -11,26 +11,10 @@ use skyelab_core::Account;
 /// How long Interrupt waits for the turn to end before it can be pressed again (and Force stop shows), as T3's.
 const INTERRUPT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 impl ThreadView {
-    /// The account a send to the running agent may go to now: the folder's, which must still be the thread's. `Err`
-    /// is the can't-continue notice's reason.
+    /// The account a send to the running agent may go to now: the thread's own, still allowed in its folder. `Err` is
+    /// the can't-continue notice's reason.
     pub(in crate::workspace) fn send_account(&self) -> Result<Account, SharedString> {
-        let now = self.config.resolve(&self.cwd).cloned();
-        if let (Some(want), Some(got)) = (&self.required_account, &now)
-            && got.id != *want
-        {
-            return Err(format!("This folder is now bound to {}, not {want}.", got.id).into());
-        }
-        let why = match &self.thread {
-            Some(t) => crate::workspace::thread::history_refusal(t)
-                .or_else(|| crate::workspace::thread::resume::refusal(&t.account_id, now.as_ref())),
-            None => now
-                .is_none()
-                .then(|| "This folder isn't bound to an account any more.".to_owned()),
-        };
-        match (why, now) {
-            (None, Some(account)) => Ok(account),
-            (why, _) => Err(why.unwrap_or_default().into()),
-        }
+        self.run_account().map_err(Into::into)
     }
 
     /// The composer's files for a send; an outside sender's message never takes them, only the files it brought.
@@ -274,20 +258,13 @@ impl ThreadView {
         {
             return self.end_refused(why, cx);
         }
-        // The folder decides the account. Unbound means ask the user, never pick one.
-        let resolved = self.config.resolve(&self.cwd).cloned();
-        if let (Some(want), Some(got)) = (&self.required_account, &resolved)
-            && got.id != *want
-        {
-            self.error =
-                Some(format!("This folder is now bound to {}, not {want}.", got.id).into());
-            cx.notify();
-            return;
-        }
+        // The thread's own account, a delegated or outside start's, or a new thread's default: checked in this folder.
+        let resolved = self.run_account();
         // Files the account's agent can't take stay in the composer, before anything is sent or cleared.
         if !external
             && let Some(why) = resolved
                 .as_ref()
+                .ok()
                 .and_then(|a| super::composer_state::unfit(a, &self.composer.attachments))
         {
             self.composer.notice = Some(why.into());
@@ -310,10 +287,13 @@ impl ThreadView {
             }
             return;
         }
-        let Some(account) = resolved else {
-            self.needs_binding = true;
-            cx.notify();
-            return;
+        let account = match resolved {
+            Ok(account) => account,
+            Err(why) => {
+                self.error = Some(why.into());
+                cx.notify();
+                return;
+            }
         };
         self.needs_binding = false;
         self.error = None;

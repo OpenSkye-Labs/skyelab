@@ -199,21 +199,14 @@ pub fn check_mode(mode: &str, bypass_confirmed: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// The account a run uses: `folder`'s account now, and only if it is the one the task was saved under. Never a
-/// default: an unbound or rebound folder refuses, and the caller pauses the task.
+/// The account a run uses: the one the task was saved under, while it may still run in `folder`
+/// ([`AccountsConfig::thread_account`]). Otherwise the caller pauses the task.
 pub fn run_account<'a>(
     config: &'a AccountsConfig,
     folder: &Path,
     saved: &str,
 ) -> Result<&'a Account, String> {
-    match config.resolve(folder) {
-        Some(a) if a.id == saved => Ok(a),
-        Some(a) => Err(format!(
-            "Its folder is now bound to {}, not {saved}. Edit and save it to switch.",
-            a.id
-        )),
-        None => Err(format!(
-            "Its folder isn't bound to an account (saved under {saved})."
-        )),
-    }
+    config
+        .thread_account(folder, Some(saved))
+        .map_err(|e| format!("{e:#}. Edit and save it to switch."))
 }

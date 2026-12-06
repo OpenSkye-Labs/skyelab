@@ -1,6 +1,6 @@
 //! Acceptance: `#` lists this project's threads and linked pull requests of the composer's own account; a picked
 //! thread becomes a chip of its title and last reply, sent as a fenced block; a thread that ran on another account,
-//! or sits in a folder bound to another account, is never offered and can't be added.
+//! or sits in a folder that turned this account off, is never offered and can't be added.
 
 use super::composer_context::ChipKind;
 use super::composer_context_pick::{context_items, may_reference};
@@ -31,12 +31,12 @@ fn seed(s: &mut Store, project: i64, title: &str, cwd: &Path, account: &str) -> 
 #[gpui::test]
 fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::TestAppContext) {
     let mut f = fixture();
-    // A subfolder bound to the other account.
+    // A subfolder that defaults to the other account and turned acme off.
     let sub = f.project.join("sub");
     std::fs::create_dir_all(&sub).expect("sub");
-    f.config
-        .add_binding(Binding::new(sub.clone(), "other".into()))
-        .expect("bind sub");
+    let mut b = Binding::new(sub.clone(), "other".into());
+    b.disabled = vec!["acme".into()];
+    f.config.add_binding(b).expect("bind sub");
     let (ws, thread, cx) = open_thread(&f, cx);
     let project = ws
         .read_with(cx, |ws, _| ws.project.as_ref().map(|p| p.id))
@@ -50,7 +50,7 @@ fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::Te
         let foreign = seed(&mut s, project, "foreign", &sub, "other");
         s.set_thread_pr_url(foreign.id, Some("https://github.com/o/r/pull/8"))
             .expect("pr");
-        // Stored under another account in acme's folder, and acme's thread in a folder now bound elsewhere.
+        // Stored under another account in acme's folder, and acme's thread in a folder that turned acme off.
         let stale = seed(&mut s, project, "stale", &f.project, "other");
         let rebound = seed(&mut s, project, "rebound", &sub, "acme");
         (sibling.id, foreign.id, stale.id, rebound.id)
@@ -82,13 +82,18 @@ fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::Te
         ]
     );
     assert_eq!(items[1].label, "PR #7 · sibling");
-    // The other account sees only its own thread there.
+    // The other account sees only its own threads (it may run in acme's folder too), never acme's.
     let theirs = context_items(&threads, None, "other", &f.config, &f.project, &none, 0);
+    let ours = [sibling, rebound];
+    assert!(!theirs.is_empty());
+    assert!(theirs.iter().all(|i| match i.context {
+        Some(ContextPick::Thread(id) | ContextPick::Pr(id)) => !ours.contains(&id),
+        _ => true,
+    }));
     assert!(
         theirs
             .iter()
-            .all(|i| i.context == Some(ContextPick::Thread(foreign))
-                || i.context == Some(ContextPick::Pr(foreign)))
+            .any(|i| i.context == Some(ContextPick::Thread(stale)))
     );
 
     // `#` in the composer opens the menu with the same rows.

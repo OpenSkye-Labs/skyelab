@@ -237,7 +237,7 @@ impl<A: Agents> Backend for StoreBackend<A> {
             .transpose()?;
         let mut added = self.agents.add_project(&dir, account.as_deref())?;
         // Named as the shell stream will name it: the folder's account as bound here now, published.
-        let bound = self.accounts().resolve(&dir).map(|a| a.id.clone());
+        let bound = self.accounts().default_for(&dir).map(|a| a.id.clone());
         added.account_id = bound.and_then(|id| skyelab_core::published_id::publish(&id, secret));
         Ok(added)
     }

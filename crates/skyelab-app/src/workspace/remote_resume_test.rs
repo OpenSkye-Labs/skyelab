@@ -1,15 +1,17 @@
-//! A remote or delegated message to a stopped thread whose folder was rebound says why it was refused.
+//! A remote or delegated message to a stopped thread whose account may no longer run in its folder says why it was
+//! refused.
 #![cfg(unix)] // the fake agent is a shell script
 
-use super::threads_test::resume::{rebind, reopen, stopped_thread};
-use super::threads_test::{fixture, setup};
+use super::threads_test::resume::{rebind, reopen, stopped_thread, turn_off};
+use super::threads_test::{Fixture, fixture, setup};
 use gpui::TestAppContext;
+use skyelab_core::AccountsConfig;
 
-fn refused_with(to: Option<&str>, says: &str, cx: &mut TestAppContext) {
+fn refused_with(change: fn(&Fixture), says: &str, cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (row, _ws, cx) = stopped_thread(&f, cx);
-    rebind(&f, to);
+    change(&f);
     let view = reopen(&f, &row, cx);
     let why = view
         .update_in(cx, |v, window, cx| v.submit_remote("again", window, cx))
@@ -24,10 +26,24 @@ fn refused_with(to: Option<&str>, says: &str, cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn remote_resume_into_a_rebound_folder_says_so(cx: &mut TestAppContext) {
-    refused_with(Some("other"), "now bound to Other Co", cx);
+    refused_with(
+        |f| turn_off(f, "acme"),
+        "account 'acme' is turned off for",
+        cx,
+    );
 }
 
 #[gpui::test]
-fn remote_resume_into_an_unbound_folder_says_so(cx: &mut TestAppContext) {
-    refused_with(None, "isn't bound to acme", cx);
+fn remote_resume_with_a_removed_account_says_so(cx: &mut TestAppContext) {
+    let remove = |f: &Fixture| {
+        rebind(f, None);
+        let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
+        config.remove_account("acme").expect("remove");
+        config.save(&f.accounts_path).expect("save");
+    };
+    refused_with(
+        remove,
+        "account 'acme' is not in accounts.toml any more",
+        cx,
+    );
 }

@@ -199,7 +199,10 @@ impl ThreadView {
             let config = super::super::accounts_now(accounts_file.as_deref(), &config);
             super::super::worktree::push_account(&config, &dir, &account)
                 .map_err(|e| format!("{e:#}"))?;
-            let Some(gh_dir) = config.resolve(&dir).and_then(|a| a.gh_config_dir.clone()) else {
+            let Some(gh_dir) = (config.accounts.iter())
+                .find(|a| a.id == account)
+                .and_then(|a| a.gh_config_dir.clone())
+            else {
                 return Ok(None);
             };
             skyelab_git::gh_login(&skyelab_git::GitHub {

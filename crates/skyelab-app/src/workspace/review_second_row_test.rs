@@ -133,9 +133,9 @@ fn a_rebound_folder_refuses_follow_ups_to_the_old_account(cx: &mut TestAppContex
     });
     let dir = config.bindings[0].path.clone();
     config.remove_binding(&dir).expect("unbind");
-    config
-        .add_binding(Binding::new(dir, "beta".into()))
-        .expect("rebind");
+    let mut off = Binding::new(dir, "beta".into());
+    off.disabled = vec!["acme".into()];
+    config.add_binding(off).expect("rebind");
     view.update(cx, |t, cx| t.set_config(config, cx));
     send(&view, "two", cx);
     cx.run_until_parked();
@@ -143,7 +143,7 @@ fn a_rebound_folder_refuses_follow_ups_to_the_old_account(cx: &mut TestAppContex
         assert!(
             t.resume_refused
                 .as_deref()
-                .is_some_and(|e| e.contains("now bound to Beta")),
+                .is_some_and(|e| e.contains("account 'acme' is turned off for")),
             "{:?}",
             t.resume_refused
         );

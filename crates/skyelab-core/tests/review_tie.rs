@@ -26,7 +26,7 @@ fn bindings_that_become_the_same_folder_do_not_silently_pick_one() {
     std::fs::create_dir(&d).expect("mkdir");
     std::os::unix::fs::symlink(&d, &l).expect("symlink");
     assert_eq!(
-        c.resolve(&d).map(|a| a.id.as_str()),
+        c.default_for(&d).map(|a| a.id.as_str()),
         None,
         "AMBIGUOUS_TIE_PICKED_AN_ACCOUNT"
     );

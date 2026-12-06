@@ -27,9 +27,9 @@ pub struct RunProjectScript {
     pub id: i64,
 }
 
-/// A script's terminal: the folder's terminal env under its bound account (`account_id`, when the thread names
-/// one, must be the account the folder resolves to), plus `SKYELAB_PROJECT_ROOT` and, in a worktree,
-/// `SKYELAB_WORKTREE_PATH`. An unbound folder is refused: a script never runs without an account.
+/// A script's terminal: the folder's terminal env under the thread's account (`account_id`, which must still be
+/// allowed in `cwd`), else the folder's default account, plus `SKYELAB_PROJECT_ROOT` and, in a worktree,
+/// `SKYELAB_WORKTREE_PATH`. With no thread account and no default, it is refused: a script never runs without one.
 pub(super) fn script_options(
     config: &AccountsConfig,
     cwd: &Path,
@@ -37,11 +37,8 @@ pub(super) fn script_options(
     account_id: Option<&str>,
 ) -> Result<(SpawnOptions, Option<Account>)> {
     let account = match account_id {
-        Some(id) => {
-            super::worktree::resolves_to(config, cwd, id)?;
-            config.accounts.iter().find(|a| a.id == id).cloned()
-        }
-        None => Some(config.resolve(cwd).cloned().with_context(|| {
+        Some(id) => Some(config.thread_account(cwd, Some(id))?.clone()),
+        None => Some(config.default_for(cwd).cloned().with_context(|| {
             format!(
                 "{} isn't bound to an account; bind it before running scripts",
                 cwd.display()
@@ -53,7 +50,12 @@ pub(super) fn script_options(
             .map(str::to_owned)
             .with_context(|| format!("{} is not valid UTF-8", p.display()))
     };
-    let mut env = super::terminal_env(config, cwd, &super::unbound_root()?)?;
+    let mut env = skyelab_core::terminal_env::terminal_env_as(
+        config,
+        cwd,
+        account.as_ref(),
+        &super::unbound_root()?,
+    )?;
     env.insert("SKYELAB_PROJECT_ROOT".into(), text(project)?);
     if cwd != project {
         env.insert("SKYELAB_WORKTREE_PATH".into(), text(cwd)?);

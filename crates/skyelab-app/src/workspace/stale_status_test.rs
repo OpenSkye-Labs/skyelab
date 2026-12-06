@@ -56,7 +56,7 @@ fn status_follows_an_unbind_made_in_settings(cx: &mut TestAppContext) {
 
     let on_disk = AccountsConfig::load(&accounts_path).expect("load");
     assert!(
-        on_disk.resolve(&folder).is_none(),
+        on_disk.default_for(&folder).is_none(),
         "precondition: unbind was saved"
     );
     ws.read_with(cx, |ws, _| {

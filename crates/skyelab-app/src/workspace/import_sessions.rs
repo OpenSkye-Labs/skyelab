@@ -9,7 +9,7 @@ use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::{Button, Checkbox};
 use crate::ui::{h_flex, v_flex};
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Result, bail};
 use gpui::{
     App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity, Window,
@@ -40,7 +40,7 @@ pub(super) fn scan(
     project: &Project,
     taken: &std::collections::HashSet<String>,
 ) -> Result<Scan> {
-    let Some(account) = config.resolve(&project.path).cloned() else {
+    let Some(account) = config.default_for(&project.path).cloned() else {
         bail!(
             "{} isn't bound to an account. Bind it in Settings, then import its sessions.",
             project.path.display()
@@ -53,8 +53,8 @@ pub(super) fn scan(
     );
     let rows = import::list(account.provider, &account.config_dir, &folder)
         .into_iter()
-        // A subfolder bound to another account runs there: its sessions aren't this account's to continue.
-        .filter(|t| config.resolve(&t.cwd).is_some_and(|a| a.id == account.id))
+        // A subfolder that turned this account off: its sessions can't continue under it.
+        .filter(|t| config.thread_account(&t.cwd, Some(&account.id)).is_ok())
         .map(|t| Row {
             imported: taken.contains(&t.id),
             checked: false,
@@ -86,21 +86,11 @@ pub(super) fn import_picks(
     account_id: &str,
     picks: &[Transcript],
 ) -> Result<Imported> {
-    let account = config
-        .resolve(&project.path)
-        .filter(|a| a.id == account_id)
-        .with_context(|| {
-            format!(
-                "{} isn't bound to {account_id} any more",
-                project.path.display()
-            )
-        })?;
+    let account = config.thread_account(&project.path, Some(account_id))?;
     let mut done = Imported::default();
     for pick in picks {
         let ours = pick.path.starts_with(&account.config_dir)
-            && config
-                .resolve(&pick.cwd)
-                .is_some_and(|a| a.id == account.id);
+            && config.thread_account(&pick.cwd, Some(&account.id)).is_ok();
         let read = ours
             .then(|| {
                 import::read(

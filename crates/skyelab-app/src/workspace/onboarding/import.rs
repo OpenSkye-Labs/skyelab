@@ -119,7 +119,7 @@ impl Onboarding {
                 this.import.rows = found
                     .into_iter()
                     .map(|(cand, blocked)| {
-                        let bound = this.config.resolve(&cand.path).map(|a| a.id.clone());
+                        let bound = this.config.default_for(&cand.path).map(|a| a.id.clone());
                         let guess = (!blocked).then(|| cand.account.clone());
                         Row {
                             checked: false,

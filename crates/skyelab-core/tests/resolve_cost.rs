@@ -28,11 +28,11 @@ fn resolve_costs_well_under_a_millisecond_with_twenty_bindings() {
     std::fs::create_dir_all(&deep).expect("mkdir");
     let missing = root.join("work/team-3/repo/not/yet/made");
     for (what, dir) in [("existing", &deep), ("missing", &missing)] {
-        assert!(c.resolve(dir).is_some());
+        assert!(c.default_for(dir).is_some());
         let n = 2_000;
         let at = Instant::now();
         for _ in 0..n {
-            std::hint::black_box(c.resolve(std::hint::black_box(dir)));
+            std::hint::black_box(c.default_for(std::hint::black_box(dir)));
         }
         let each = at.elapsed() / n;
         println!("resolve() cost, 20 bindings, {what} folder: {each:?} per call");

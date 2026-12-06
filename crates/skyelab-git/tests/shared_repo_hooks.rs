@@ -98,7 +98,8 @@ impl Fixture {
         }
     }
 
-    /// Accounts `a` and `b`, with `bindings` as (folder, account).
+    /// Accounts `a` and `b`, with `bindings` as (folder, account); each binding turns the other account off, so a
+    /// folder bound to `a` is `a`'s alone.
     fn config(&self, bindings: &[(&Path, &str)]) -> AccountsConfig {
         let account = |id: &str| Account {
             id: id.into(),
@@ -112,7 +113,11 @@ impl Fixture {
             accounts: vec![account("a"), account("b")],
             bindings: bindings
                 .iter()
-                .map(|(p, id)| Binding::new(p.to_path_buf(), (*id).into()))
+                .map(|(p, id)| {
+                    let mut b = Binding::new(p.to_path_buf(), (*id).into());
+                    b.disabled = vec![if *id == "a" { "b" } else { "a" }.into()];
+                    b
+                })
                 .collect(),
         }
     }

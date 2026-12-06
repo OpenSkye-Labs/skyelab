@@ -4,6 +4,9 @@ use anyhow::{Context as _, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+mod account_use;
+mod bound_path;
+use bound_path::{binding_root, canonical, check_bound_path};
 pub mod add_project;
 pub mod analytics;
 mod binding_edit;
@@ -159,6 +162,9 @@ pub struct Binding {
     /// one by hand; load and save carry it as is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     resolved: Option<PathBuf>,
+    /// Accounts turned off for every folder under `path`; they add up with outer bindings' lists.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled: Vec<String>,
 }
 
 impl Binding {
@@ -170,6 +176,7 @@ impl Binding {
             path,
             account,
             resolved,
+            disabled: Vec::new(),
         }
     }
 
@@ -234,6 +241,7 @@ impl AccountsConfig {
                     b.account
                 );
             }
+            self.check_off_list(b)?;
             // A path that can't be resolved now (a broken link) loads as stale, so the user can fix it.
             let Some(real) = canonical(&b.path) else {
                 continue;
@@ -328,6 +336,7 @@ impl AccountsConfig {
         if !self.accounts.iter().any(|a| a.id == binding.account) {
             bail!("unknown account '{}'", binding.account);
         }
+        self.check_off_list(&binding)?;
         let new = binding_root(&binding.path)?;
         self.check_unclaimed(&new, None)?;
         binding.resolved = Some(new);
@@ -393,14 +402,7 @@ impl AccountsConfig {
         Ok(())
     }
 
-    /// The account bound to `dir`: deepest binding wins. `None` means unbound, and the
-    /// caller must ask the user. Never fall back to a default account, that is the bug we exist to prevent.
-    pub fn resolve(&self, dir: &Path) -> Option<&Account> {
-        let b = self.binding_for(dir)?;
-        self.accounts.iter().find(|a| a.id == b.account)
-    }
-
-    /// The binding [`AccountsConfig::resolve`] goes by for `dir`: the folder that decides its account.
+    /// The deepest binding over `dir`: the one that sets its project default (which an outer binding may turn off).
     pub fn binding_for(&self, dir: &Path) -> Option<&Binding> {
         if !dir.is_absolute() {
             return None;
@@ -436,18 +438,18 @@ impl AccountsConfig {
         Some(b)
     }
 
-    /// Env to launch the bound account's agent with for `dir`. Errors when the folder is unbound.
+    /// Env to launch the project default's agent with for `dir`. Errors when the folder has no default.
     pub fn launch_env(&self, dir: &Path) -> Result<Vec<(&'static str, PathBuf)>> {
-        self.resolve(dir)
+        self.default_for(dir)
             .with_context(|| format!("{} is not bound to an account", dir.display()))?
             .launch_env()
     }
 
-    /// The `gh` config dir of the account bound to `dir`. Errors when the folder is unbound or its
+    /// The `gh` config dir of `dir`'s project default. Errors when the folder has no default or its
     /// account has no GitHub identity: a push or PR never falls back to the parent's `gh` login.
     pub fn github_config_dir(&self, dir: &Path) -> Result<PathBuf> {
         let account = self
-            .resolve(dir)
+            .default_for(dir)
             .with_context(|| format!("{} is not bound to an account", dir.display()))?;
         check_account(account)?;
         account
@@ -455,50 +457,6 @@ impl AccountsConfig {
             .clone()
             .with_context(|| format!("{GITHUB_SIGNED_OUT} Sign in under Settings, Source control."))
     }
-}
-
-/// Resolves symlinks in the part of `p` that exists and re-appends the rest, so a folder
-/// that doesn't exist yet compares like one that does. `None` when `..` follows a missing
-/// folder, or when an entry exists but can't be resolved (a broken symlink): that is not "missing".
-fn canonical(p: &Path) -> Option<PathBuf> {
-    let mut missing = Vec::new();
-    let mut cur = p;
-    let rejoin = |base: PathBuf, missing: &[&std::ffi::OsStr]| {
-        missing.iter().rev().fold(base, |acc, name| acc.join(name))
-    };
-    loop {
-        if let Ok(real) = std::fs::canonicalize(cur) {
-            return Some(rejoin(real, &missing));
-        }
-        // Some Windows volumes can't canonicalize a real folder, so only a link counts as broken.
-        if std::fs::symlink_metadata(cur).is_ok_and(|m| m.file_type().is_symlink()) {
-            return None;
-        }
-        let Some(name) = cur.file_name() else {
-            // A root that can't be canonicalized (an unplugged Windows drive) is kept as written.
-            let root = cur.is_absolute() && !cur.ends_with("..");
-            return root.then(|| rejoin(cur.to_path_buf(), &missing));
-        };
-        missing.push(name);
-        cur = cur.parent()?;
-    }
-}
-
-/// The canonical folder a binding covers. An empty path is a prefix of every folder, and a
-/// relative one resolves against the app's cwd, so both are refused.
-fn binding_root(p: &Path) -> Result<PathBuf> {
-    check_bound_path(p)?;
-    canonical(p).with_context(|| format!("can't resolve {}", p.display()))
-}
-
-fn check_bound_path(p: &Path) -> Result<()> {
-    if !p.is_absolute() || p.components().any(|c| c == std::path::Component::ParentDir) {
-        bail!(
-            "bound folder must be an absolute path without '..', got '{}'",
-            p.display()
-        );
-    }
-    Ok(())
 }
 
 /// An empty or relative `CLAUDE_CONFIG_DIR` / `CODEX_HOME` would run the agent under some other account.

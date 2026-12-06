@@ -112,11 +112,15 @@ pub(super) fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTes
     crate::test_wait::wait_until(cx, "the fake agent", done);
 }
 
+/// Makes `to` the folder's default and turns every other account off there.
 pub(super) fn rebind(config: &mut AccountsConfig, dir: &Path, to: &str) {
     config.bindings.retain(|b| b.path != dir);
-    config
-        .add_binding(Binding::new(dir.to_path_buf(), to.into()))
-        .expect("rebind");
+    let mut binding = Binding::new(dir.to_path_buf(), to.into());
+    binding.disabled = (config.accounts.iter())
+        .filter(|a| a.id != to)
+        .map(|a| a.id.clone())
+        .collect();
+    config.add_binding(binding).expect("rebind");
 }
 
 #[cfg(unix)]
@@ -153,7 +157,7 @@ fn a_queued_message_isnt_sent_after_the_folder_is_rebound(cx: &mut TestAppContex
         assert!(
             t.resume_refused
                 .as_deref()
-                .is_some_and(|e| e.contains("now bound to")),
+                .is_some_and(|e| e.contains("account 'acme' is turned off for")),
             "{:?}",
             t.resume_refused
         );
@@ -182,7 +186,7 @@ fn a_refused_follow_up_keeps_its_text_and_files(cx: &mut TestAppContext) {
         assert!(
             t.resume_refused
                 .as_deref()
-                .is_some_and(|e| e.contains("now bound to")),
+                .is_some_and(|e| e.contains("account 'acme' is turned off for")),
             "{:?}",
             t.resume_refused
         );

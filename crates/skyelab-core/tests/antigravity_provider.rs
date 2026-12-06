@@ -50,7 +50,7 @@ fn antigravity_provider_uses_gemini_home_and_enforces_bindings() {
     cfg.save(&saved_path).expect("save");
     let loaded = AccountsConfig::load(&saved_path).expect("load");
 
-    let resolved = loaded.resolve(&bound).expect("bound folder resolves");
+    let resolved = loaded.default_for(&bound).expect("bound folder resolves");
     assert_eq!(resolved.provider, Provider::Antigravity);
     assert_eq!(
         loaded.launch_env(&bound).expect("launch_env"),
@@ -58,7 +58,7 @@ fn antigravity_provider_uses_gemini_home_and_enforces_bindings() {
     );
 
     // Unbound folder never falls back to a default account.
-    assert!(loaded.resolve(&unbound).is_none());
+    assert!(loaded.default_for(&unbound).is_none());
     assert!(loaded.launch_env(&unbound).is_err());
 
     // Stale binding (unconfirmed TOML without `resolved`) is refused.
@@ -72,7 +72,7 @@ fn antigravity_provider_uses_gemini_home_and_enforces_bindings() {
     std::fs::write(&stale_path, stale_toml).expect("write stale");
     let stale = AccountsConfig::load(&stale_path).expect("load stale");
     assert!(
-        stale.resolve(&bound).is_none(),
+        stale.default_for(&bound).is_none(),
         "stale binding must be refused"
     );
 }

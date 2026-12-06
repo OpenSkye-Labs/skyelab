@@ -1,5 +1,5 @@
 //! Acceptance: "Regenerate title" names the thread again, replacing even the user's title, under the thread's own
-//! account; with the folder no longer bound to it, nothing runs and the user is told why.
+//! account; with that account turned off for the folder, nothing runs and the user is told why.
 
 use crate::workspace::manage::{ManageThread, ThreadOp};
 use crate::workspace::manage_harness::rig;
@@ -9,7 +9,7 @@ use gpui::TestAppContext;
 use skyelab_agent::{Block, Event};
 
 #[gpui::test]
-fn regenerate_replaces_any_title_and_refuses_an_unbound_folder(cx: &mut TestAppContext) {
+fn regenerate_replaces_any_title_and_refuses_a_turned_off_account(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
     let id = r.thread("my own name", cx);
     {
@@ -40,10 +40,8 @@ fn regenerate_replaces_any_title_and_refuses_an_unbound_folder(cx: &mut TestAppC
         "{log}"
     );
 
-    // Unbound now: refused, no second call, the title stays.
-    let mut config = skyelab_core::AccountsConfig::load(&r.f.accounts_path).expect("load");
-    config.bindings.clear();
-    config.save(&r.f.accounts_path).expect("save");
+    // The account turned off for the folder now: refused, no second call, the title stays.
+    crate::workspace::threads_test::resume::turn_off(&r.f, "acme");
     let file = r.f.accounts_path.clone();
     cx.update(|_, cx| cx.set_global(crate::workspace::AccountsFile(file)));
     cx.dispatch_action(ManageThread {
@@ -54,7 +52,7 @@ fn regenerate_replaces_any_title_and_refuses_an_unbound_folder(cx: &mut TestAppC
     assert!(
         r.notices(cx)
             .iter()
-            .any(|n| n.contains("isn't bound to acme")),
+            .any(|n| n.contains("account 'acme' is turned off for")),
         "{:?}",
         r.notices(cx)
     );

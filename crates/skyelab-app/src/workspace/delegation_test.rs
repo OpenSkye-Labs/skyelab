@@ -224,8 +224,11 @@ pub(super) fn thread_id(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -
 }
 
 #[gpui::test]
-fn delegation_runs_under_the_target_account_and_refuses_other_accounts(cx: &mut TestAppContext) {
-    let (rig, accounts, config) = rig();
+fn delegation_runs_under_the_callers_account_and_refuses_where_it_is_off(cx: &mut TestAppContext) {
+    let (rig, accounts, mut config) = rig();
+    let personal = config.bindings.iter_mut().find(|b| b.account == "me").expect("personal");
+    personal.disabled = vec!["work".into()];
+    config.save(&accounts).expect("save");
     let (ws, cx) = open(&rig, accounts, config, cx);
     let store = rig.store.clone();
 
@@ -279,7 +282,7 @@ fn delegation_runs_under_the_target_account_and_refuses_other_accounts(cx: &mut 
         "{text}"
     );
 
-    // Another account's project: refused, nothing created.
+    // A project that turned the caller's account off: refused, nothing created.
     send(
         &parent,
         &format!(
@@ -289,10 +292,10 @@ fn delegation_runs_under_the_target_account_and_refuses_other_accounts(cx: &mut 
         cx,
     );
     let (err, text) = wait_result(cx, &store, parent_id, 3);
-    assert!(err, "cross-account start allowed: {text}");
-    assert!(text.contains("work") && text.contains("me"), "{text}");
+    assert!(err, "{text}");
+    assert!(text.contains("account 'work' is turned off"), "{text}");
 
-    // An unbound project: refused, nothing created.
+    // An unbound project: the child runs there under the caller's account.
     send(
         &parent,
         &format!(
@@ -302,7 +305,7 @@ fn delegation_runs_under_the_target_account_and_refuses_other_accounts(cx: &mut 
         cx,
     );
     let (err, text) = wait_result(cx, &store, parent_id, 4);
-    assert!(err && text.contains("not bound"), "{text}");
+    assert!(!err, "{text}");
 
     // Another account's thread can't be read or driven.
     for (n, call) in [
@@ -321,18 +324,22 @@ fn delegation_runs_under_the_target_account_and_refuses_other_accounts(cx: &mut 
         assert!(err, "{call} allowed: {text}");
     }
 
-    // Projects listed are only the caller's account's.
+    // Projects listed are only those the caller's account may run in.
     send(&parent, "mcp:list_projects:{}", cx);
     let (err, text) = wait_result(cx, &store, parent_id, 8);
     assert!(!err, "{text}");
-    assert!(text.contains("work-a") && text.contains("work-b"), "{text}");
     assert!(
-        !text.contains("personal") && !text.contains("loose"),
+        text.contains("work-a") && text.contains("work-b") && text.contains("loose"),
         "{text}"
     );
+    assert!(!text.contains("personal"), "{text}");
 
     let guard = store.lock().expect("lock");
-    assert!(guard.list_threads(rig.unbound).expect("threads").is_empty());
+    let loose = guard.list_threads(rig.unbound).expect("threads");
+    assert_eq!(
+        loose.iter().map(|t| t.account_id.as_str()).collect::<Vec<_>>(),
+        ["work"]
+    );
     assert_eq!(
         guard.list_threads(rig.personal).expect("threads").len(),
         1,

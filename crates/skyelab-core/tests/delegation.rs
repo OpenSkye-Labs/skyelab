@@ -1,4 +1,4 @@
-//! The delegation rule: a delegated thread runs under its target's bound account, and only when that is the caller's.
+//! The delegation rule: a delegated thread runs under the caller's own account, in any folder where that may run.
 
 use skyelab_core::delegation::{MAX_CHILDREN, MAX_DEPTH, check_limits};
 use skyelab_core::{Account, AccountsConfig, Binding};
@@ -72,29 +72,37 @@ fn same_account_target_is_allowed_under_that_account() {
     );
 }
 
-#[test]
-fn cross_account_target_is_refused_naming_both_accounts() {
-    let f = fixture();
-    let err = f
-        .config
-        .delegation_account("work", &f.personal)
-        .expect_err("cross-account must be refused");
-    assert!(err.contains("work") && err.contains("me"), "{err}");
-    let err = f
-        .config
-        .delegation_account("me", &f.work_a)
-        .expect_err("and the reverse");
-    assert!(err.contains("work") && err.contains("me"), "{err}");
+/// The personal folder with "work" turned off for it.
+fn work_off_in_personal(f: &Fixture) -> AccountsConfig {
+    let mut c = f.config.clone();
+    let b = (c.bindings.iter_mut())
+        .find(|b| b.path == f.personal)
+        .expect("personal binding");
+    b.disabled = vec!["work".into()];
+    c
 }
 
 #[test]
-fn unbound_target_is_refused() {
+fn a_child_runs_under_the_callers_account_in_another_accounts_project() {
     let f = fixture();
-    let err = f
-        .config
-        .delegation_account("work", &f.unbound)
-        .expect_err("unbound must be refused, never a default account");
-    assert!(err.contains("not bound"), "{err}");
+    let a = (f.config.delegation_account("work", &f.personal))
+        .expect("allowed: me is only personal's default");
+    assert_eq!(
+        a.id, "work",
+        "the child runs under the caller's account, never the folder's default"
+    );
+    let err = work_off_in_personal(&f)
+        .delegation_account("work", &f.personal)
+        .expect_err("work is turned off there");
+    assert!(err.contains("work") && err.contains("turned off"), "{err}");
+}
+
+#[test]
+fn an_unbound_target_runs_under_the_callers_account() {
+    let f = fixture();
+    let a = (f.config.delegation_account("work", &f.unbound))
+        .expect("unbound folders allow every account");
+    assert_eq!(a.id, "work");
     assert!(
         f.config
             .delegation_account("work", Path::new("relative"))
@@ -125,7 +133,7 @@ fn depth_and_children_limits() {
 /// Driving (status, read, wait, send) needs the thread recorded under the caller's account AND its project still
 /// bound to that account.
 #[test]
-fn drive_needs_the_same_account_on_the_thread_and_its_project() {
+fn drive_needs_the_callers_account_on_the_thread_and_allowed_in_its_project() {
     let f = fixture();
     f.config
         .check_drive("work", "work", &f.work_b)
@@ -140,8 +148,11 @@ fn drive_needs_the_same_account_on_the_thread_and_its_project() {
         .expect_err("recorded under another account, even in a work project");
     f.config
         .check_drive("work", "work", &f.personal)
-        .expect_err("recorded under work but its project is now bound to me");
+        .expect("a work thread in a project whose default is me");
+    work_off_in_personal(&f)
+        .check_drive("work", "work", &f.personal)
+        .expect_err("work turned off for that project now");
     f.config
         .check_drive("work", "work", &f.unbound)
-        .expect_err("project unbound now");
+        .expect("an unbound project allows every account");
 }

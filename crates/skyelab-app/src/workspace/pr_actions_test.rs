@@ -223,11 +223,12 @@ fn only_the_repos_methods_are_offered_reviews_send_their_text_and_errors_stay_sh
 }
 
 #[gpui::test]
-fn a_folder_bound_to_another_account_is_refused_before_gh_runs(cx: &mut gpui::TestAppContext) {
+fn a_folder_that_turns_the_account_off_is_refused_before_gh_runs(cx: &mut gpui::TestAppContext) {
     let (r, cx) = rig(cx);
     let gh = github(&r, cx);
     let (_, dialog) = thread_dialog(&r, cx);
-    // After the dialog opened, the folder is rebound to another account (with its own GitHub login), then unbound.
+    // After the dialog opened, the folder turns the thread's account off (another default, with its own GitHub
+    // login), then the account leaves accounts.toml.
     let root = r.f.project_dir.parent().expect("root").to_path_buf();
     let beta_gh = root.join("gh-beta");
     std::fs::create_dir_all(&beta_gh).expect("mkdir");
@@ -245,12 +246,9 @@ fn a_folder_bound_to_another_account_is_refused_before_gh_runs(cx: &mut gpui::Te
         })
         .expect("account");
     config.remove_binding(&r.f.project_dir).expect("unbind");
-    config
-        .add_binding(skyelab_core::Binding::new(
-            r.f.project_dir.clone(),
-            "beta".into(),
-        ))
-        .expect("rebind");
+    let mut off = skyelab_core::Binding::new(r.f.project_dir.clone(), "beta".into());
+    off.disabled = vec!["acme".into()];
+    config.add_binding(off).expect("rebind");
     config.save(&r.f.accounts_path).expect("save");
     let refused = |cx: &mut VisualTestContext| {
         dialog.update(cx, |d, cx| {
@@ -264,10 +262,7 @@ fn a_folder_bound_to_another_account_is_refused_before_gh_runs(cx: &mut gpui::Te
         dialog.read_with(cx, |d, _| d.error.clone()).expect("error")
     };
     let error = refused(cx);
-    assert!(
-        error.contains("is bound to Beta, not this thread's account"),
-        "{error}"
-    );
+    assert!(error.contains("account 'acme' is turned off"), "{error}");
     assert!(
         lines(&beta_gh.join("fake-gh.actions")).is_empty(),
         "never the other account's gh"
@@ -275,9 +270,13 @@ fn a_folder_bound_to_another_account_is_refused_before_gh_runs(cx: &mut gpui::Te
 
     let mut config = AccountsConfig::load(&r.f.accounts_path).expect("load");
     config.remove_binding(&r.f.project_dir).expect("unbind");
+    config.accounts.retain(|a| a.id != "acme");
     config.save(&r.f.accounts_path).expect("save");
     let error = refused(cx);
-    assert!(error.contains("isn't bound"), "{error}");
+    assert!(
+        error.contains("account 'acme' is not in accounts.toml"),
+        "{error}"
+    );
     assert!(lines(&gh.join("fake-gh.actions")).is_empty());
     assert!(dialog_open(cx));
 }

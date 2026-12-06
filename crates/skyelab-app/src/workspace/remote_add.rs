@@ -58,7 +58,7 @@ impl Workspace {
             return;
         }
         // As the daemon lists it (1.10): the provider of the account the folder now runs on.
-        let provider = (self.config.resolve(&dir)).map(|a| a.provider.label().to_lowercase());
+        let provider = (self.config.default_for(&dir)).map(|a| a.provider.label().to_lowercase());
         self.add_project_quietly(
             dir,
             move |added| {

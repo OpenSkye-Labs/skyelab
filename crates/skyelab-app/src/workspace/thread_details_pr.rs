@@ -276,7 +276,7 @@ impl ThreadView {
             }
             let config = super::super::accounts_now(accounts_file.as_deref(), &config);
             super::super::worktree::push_account(&config, &dir, &account)?;
-            let config_dir = config.github_config_dir(&dir)?;
+            let config_dir = config.account_github_dir(&account)?;
             let github = skyelab_git::GitHub {
                 gh: &gh,
                 config_dir: &config_dir,

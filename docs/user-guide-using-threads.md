@@ -11,8 +11,7 @@
 
 **Scratch threads** are for quick questions outside any project. Run **New Scratch Thread** from the palette and pick
 an account (none is highlighted, so Enter waits for your pick). SkyeLab makes that account's scratch folder (`scratch/<account>` in its data folder) on first use, binds
-it to the account you picked and lists it as the project **Scratch · <account>**. Like any folder, it never falls back
-to a default account: no pick, no thread. Remove the project or its binding like any other.
+it to the account you picked and lists it as the project **Scratch · <account>**. No pick, no thread. Remove the project or its binding like any other.
 
 ### The composer
 
@@ -42,7 +41,7 @@ to a default account: no pick, no thread. Remove the project or its binding like
   account's `commands/` folder (in its config dir) and the project's `.claude/commands/`. SkyeLab starts Claude
   with only your user settings, so a project command may not run. Codex has no slash commands.
 - **`$`** lists your account's skills (`skills/<name>/SKILL.md` in its config dir). Picking one inserts `/name` for
-  Claude and `$name` for Codex. Commands and skills come only from the account the folder is bound to.
+  Claude and `$name` for Codex. Commands and skills come only from the thread's own account.
 - **Mentions show as chips** in the prompt once a space follows them, picked or typed: `@path` as the file's name
   in the accent color, `model:…` as the model's name with its provider's logo, `$name` and a leading `/name` with
   their own icon. A chip acts as one character: the arrow keys step over it, <kbd>⌫</kbd> or <kbd>⌦</kbd> removes it
@@ -51,8 +50,8 @@ to a default account: no pick, no thread. Remove the project or its binding like
   linked to them. Picking a thread adds a chip with
   its title and last reply (up to 2,000 characters); picking a pull request adds a chip with its link and the title
   of the thread it belongs to. Each chip is sent after your message as a code block, like a terminal excerpt; click
-  it to read the text, × to drop it. Hover a thread or pull request chip for the same card its sidebar row shows. Only threads that ran on this composer's account, in a folder still bound to
-  it, are listed, so another account's work never ends up in this account's prompt.
+  it to read the text, × to drop it. Hover a thread or pull request chip for the same card its sidebar row shows. Only threads that ran on this composer's account, in a folder where that
+  account may still run, are listed, so another account's work never ends up in this account's prompt.
 - **Quote** a reply: select text in one of the agent's replies (drag over it, or double-click a word) and a small
   **Quote** button shows where you let go. It adds the selection as a quote chip; the message sends it as a Markdown
   quote (`> …`) before what you typed, so you can ask about exactly that part. Scrolling hides the button.
@@ -64,7 +63,7 @@ to a default account: no pick, no thread. Remove the project or its binding like
   A restore brings everything back (text, files, quote, terminal and diff-comment chips), whatever account it was
   stashed under, so a quote of one account's agent can reach another account's agent this way. Only a thread,
   pull request, issue or side-chat chip is checked again: it comes back only on the account it was picked under,
-  while its folder is still bound to it, else a note says it was left out. A
+  while that account may still run in its folder, else a note says it was left out. A
   restore that would pass 8 chips or 10 files is refused and the entry stays in the stash.
 - **Dictate** (macOS): click the microphone left of Send, or press <kbd>⌘⇧M</kbd>. Words appear in the prompt at the
   cursor as you speak (replacing what you had selected), and the prompt is read-only meanwhile. <kbd>⌘⇧M</kbd> again
@@ -159,8 +158,9 @@ Browser tabs (yours and the ones agents open) are in [User guide: browser tabs](
 
 An agent can hand work to another thread with SkyeLab's MCP tools (`start_thread`, `send_message`,
 `wait_thread`, and others). The new thread appears in the sidebar marked unread; the page you're on stays. Its header's breadcrumb links back to the
-parent, and the parent's thread details card lists it under **Subagents**. An agent can only start threads in projects bound to its own
-account; a start into a project on another account is refused and no thread is created. A delegated thread can
+parent, and the parent's thread details card lists it under **Subagents**. A child thread always runs under its
+caller's own account, in any project where that account isn't turned off; a start into a project that turned it off
+is refused and no thread is created. A delegated thread can
 delegate once more (two levels), and a thread can have four children running at a time. That limit also holds
 when a stopped child is sent a new message, by its parent, from another device or by you: it stays stopped and its
 header says why. Once you stop a thread, it can't start or message other threads, even with a call

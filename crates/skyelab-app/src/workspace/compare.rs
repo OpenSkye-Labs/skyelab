@@ -139,18 +139,8 @@ impl Workspace {
         let Some(project) = self.projects.iter().find(|p| p.id == project_id).cloned() else {
             return refuse("This thread's project is gone.".into(), cx);
         };
-        match self.config.resolve(&project.path) {
-            Some(now) if now.id == account.id => {}
-            _ => {
-                return refuse(
-                    format!(
-                        "{} isn't bound to {} any more, so nothing was sent.",
-                        project.path.display(),
-                        account.label
-                    ),
-                    cx,
-                );
-            }
+        if let Err(e) = self.config.check_use(&project.path, account) {
+            return refuse(format!("Nothing was sent: {e:#}"), cx);
         }
         let running = self
             .open_threads

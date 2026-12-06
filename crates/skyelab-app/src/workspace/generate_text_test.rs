@@ -118,11 +118,13 @@ fn the_pr_sparkle_fills_the_template(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_folder_bound_elsewhere_is_refused(cx: &mut TestAppContext) {
+fn an_account_the_project_turned_off_is_refused(cx: &mut TestAppContext) {
     let f = fixture();
     std::fs::write(f.project.join("README.md"), "# changed\n").expect("write");
     let mut moved = f.config.clone();
-    moved.bindings = vec![Binding::new(f.project.clone(), "other".into())];
+    let mut b = Binding::new(f.project.clone(), "other".into());
+    b.disabled = vec!["acme".into()];
+    moved.bindings = vec![b];
     let bins = cx.update(|cx| Bins::new(PathBuf::from("/nonexistent/claude"), cx));
     let err = generate(
         Gen::Commit,
@@ -135,10 +137,24 @@ fn a_folder_bound_elsewhere_is_refused(cx: &mut TestAppContext) {
     )
     .expect_err("refused");
     assert!(
-        format!("{err:#}").contains("isn't bound to acme"),
+        format!("{err:#}").contains("account 'acme' is turned off"),
         "{err:#}"
     );
     assert!(!f.project.join(".fake-title-call").exists());
+
+    // Another default alone doesn't refuse the thread's own account: it gets past the check to the thread lookup.
+    moved.bindings[0].disabled.clear();
+    let err = generate(
+        Gen::Commit,
+        &f.store,
+        &moved,
+        &bins,
+        (1, "acme"),
+        &f.project,
+        &[],
+    )
+    .expect_err("no thread 1");
+    assert!(!format!("{err:#}").contains("turned off"), "{err:#}");
 }
 
 #[gpui::test]

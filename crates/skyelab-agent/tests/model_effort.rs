@@ -96,10 +96,8 @@ fn codex_lists_its_models_under_the_bound_account() {
         .expect("list");
     assert_eq!(models[0].id, "gpt-fake");
     assert_eq!(models[0].efforts, ["low", "medium", "high"]);
-    // An unbound folder lists nothing.
-    let other = f.dir.parent().expect("root").join("other");
-    std::fs::create_dir(&other).expect("mkdir");
-    assert!(
-        skyelab_agent::list_codex_models(&codex_fake(), &f.config, &f.account, &other).is_err()
-    );
+    // An account whose login changed since it was read lists nothing.
+    let mut moved = f.account.clone();
+    moved.config_dir = f.dir.join("elsewhere");
+    assert!(skyelab_agent::list_codex_models(&codex_fake(), &f.config, &moved, &f.dir).is_err());
 }

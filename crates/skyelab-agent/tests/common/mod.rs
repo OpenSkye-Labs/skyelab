@@ -10,7 +10,7 @@ pub fn start_in(
     prompt: &str,
 ) -> anyhow::Result<Session> {
     let account = cfg
-        .resolve(dir)
+        .default_for(dir)
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("test setup: {} is not bound", dir.display()))?;
     let launch = Launch {

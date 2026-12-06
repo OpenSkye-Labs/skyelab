@@ -40,7 +40,7 @@ fn cfg() -> AccountsConfig {
 }
 
 fn resolved(dir: &str) -> Option<String> {
-    cfg().resolve(&p(dir)).map(|a| a.id.clone())
+    cfg().default_for(&p(dir)).map(|a| a.id.clone())
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn relative_dir_and_dotdot_binding_never_resolve() {
     let mut c = cfg();
     c.bindings[0].path = p("/nonexistent/x/../work/acme");
     assert!(c.validate().is_err());
-    assert!(c.resolve(&p("/nonexistent/work/acme")).is_none());
+    assert!(c.default_for(&p("/nonexistent/work/acme")).is_none());
 }
 
 #[test]
@@ -95,18 +95,33 @@ fn bind(c: &mut AccountsConfig, path: &str, account: &str) {
         path: p(path),
         account: account.into(),
         resolved: canonical(&p(path)),
+        disabled: Vec::new(),
     });
 }
 
 #[test]
 fn single_account_repo_keeps_hooks() {
-    let c = cfg();
     let repo = "/nonexistent/work/acme/api";
+    assert!(
+        !hooks(&cfg(), repo, &[repo]),
+        "another account may still run there, so its agents could write the hooks"
+    );
+    let c = others_off(cfg());
     assert!(hooks(&c, repo, &[repo]));
     // A worktree under the same account, and a deeper binding to the same account, still keep them.
     let mut c = cfg();
     bind(&mut c, "/nonexistent/work/acme/api/web", "acme");
+    let c = others_off(c);
     assert!(hooks(&c, repo, &[repo, "/nonexistent/work/acme/api-wt"]));
+}
+
+/// Every binding turns every account but its own default off.
+fn others_off(mut c: AccountsConfig) -> AccountsConfig {
+    let ids: Vec<String> = c.accounts.iter().map(|a| a.id.clone()).collect();
+    for b in &mut c.bindings {
+        b.disabled = ids.iter().filter(|id| **id != b.account).cloned().collect();
+    }
+    c
 }
 
 #[test]
@@ -157,6 +172,7 @@ fn unbound_dir_or_stale_binding_inside_skips_hooks() {
         path: p("/nonexistent/other/place"),
         account: "acme".into(),
         resolved: canonical(&p("/nonexistent/work/acme/api/old")),
+        disabled: Vec::new(),
     });
     let repo = "/nonexistent/work/acme/api";
     assert!(!hooks(&c, repo, &[repo]));

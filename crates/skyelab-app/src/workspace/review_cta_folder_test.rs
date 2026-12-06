@@ -105,9 +105,9 @@ fn start_a_new_thread_opens_in_the_refused_threads_folder(cx: &mut TestAppContex
 
     let mut config = AccountsConfig::load(&accounts_path).expect("load");
     config.remove_binding(&first).expect("unbind");
-    config
-        .add_binding(Binding::new(first.clone(), "other".into()))
-        .expect("rebind");
+    let mut off = Binding::new(first.clone(), "other".into());
+    off.disabled = vec!["acme".into()];
+    config.add_binding(off).expect("rebind");
     config.save(&accounts_path).expect("save");
     ws.update(cx, |ws, cx| {
         ws.reload_accounts();

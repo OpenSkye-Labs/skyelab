@@ -197,7 +197,7 @@ fn reconfirm_stale_binding(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| {
         assert!(v.stale.is_empty());
         assert_eq!(
-            v.config.resolve(&other).map(|a| a.id.as_str()),
+            v.config.default_for(&other).map(|a| a.id.as_str()),
             Some("acme")
         );
     });

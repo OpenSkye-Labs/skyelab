@@ -5,13 +5,13 @@
 A new thread is named after the first line of your prompt. Once its first turn ends, the thread's own agent writes a
 short title (eight words at most) from your first prompt and its first reply (a delegated thread is named from its prompt alone, when it starts), and the sidebar shows it.
 
-- The call runs under **the account the thread is bound to**, like every agent process: the folder is resolved again,
-  the env is cleared and only that account's `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`) is set. Claude runs
+- The call runs under **the thread's own account**, like every agent process: SkyeLab checks again that the account
+  may run in the folder, the env is cleared and only that account's `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`) is set. Claude runs
   `claude -p` on Haiku with no tools, no MCP servers, none of the account's hooks (its plugins' included) and no saved
   session; Codex runs an ephemeral read-only `codex exec` at low effort. Nothing from other threads is sent.
 - A title you set yourself (**Rename**) is never replaced by a generated one.
-- **Right-click a thread → Regenerate title** names it again, replacing any title. If the folder is no longer bound to
-  the thread's account, nothing runs and a notice says why.
+- **Right-click a thread → Regenerate title** names it again, replacing any title. If the thread's account may no
+  longer run in the folder (turned off there, removed, or its login changed), nothing runs and a notice says why.
 - Turn it off in **Settings → Chat → Generate thread titles**.
 - Threads on another machine are named there, not here.
 
@@ -61,7 +61,7 @@ worktree". Each row offers **Inherit: …**, which follows All projects.
 sidebar menu opens Chat with that project already picked.
 
 A new thread's model comes from, in order: the project's own default, the last model picked in that project, then
-All projects. The project's account is not a setting here: it always comes
+All projects. The project's default account is not a setting here: it comes
 from the folder's binding (**Accounts**). Per-project values are saved in `settings.toml` under
 `[threads.projects."<project folder>"]`, so moving the folder loses them, as it loses the binding.
 
@@ -79,7 +79,7 @@ count again in the Usage page, and the fork's first turn counts its whole cost, 
 starts where the original runs: in its worktree, sharing that worktree and its branch (discarding the worktree from
 either thread removes it for both, and is refused while the other thread's agent runs there), or in the project's
 folder once that worktree is gone. It copies no checkpoints.
-If that folder is no longer bound to the thread's account, nothing is forked. A second click while a fork of the
+If the thread's account is turned off for that folder (or removed, or its login changed), nothing is forked. A second click while a fork of the
 same thread is being made (from any window) does nothing, so a double click makes one fork.
 
 ## Continue in the other provider
@@ -89,15 +89,14 @@ the thread details card (only for a provider you have an account for), in the co
 thread in the same project whose header says **Continued from** and links to the original; the details card's
 **Lineage** links to it too. The original is not changed.
 
-A folder is bound to one account, so the new thread runs under the account the folder is bound to, and only when that
-account is of the other provider. If the folder is still bound to the original's account (or to nothing), a dialog
-says so: it names the folder, the account it is bound to now and each of your Codex (or Claude) accounts. Its main
-button is **Keep <account>** (**Cancel** for an unbound folder), and Enter or Esc never changes the binding. Rebinding
-is a plain button per account, **Rebind <folder> to <account>** (**Bind …** for an unbound folder), that you click on
-purpose. New threads in the folder then run under that account; the threads already there keep theirs and can't send
-until it is bound back; their notice offers the handoff. The button saves the binding the same way Settings → Folder
-bindings does, then continues. SkyeLab never picks one for you (with no such account yet, it points you at
-Settings → Accounts).
+The new thread runs under the project's default account when that is of the other provider, else under the first
+account of that provider allowed in the folder. Only when no account of that provider may run there does a dialog
+say so: it names the folder, its default account and each of your Codex (or Claude) accounts. Its main button is
+**Keep <account>** (**Cancel** for a folder with no default), and Enter or Esc never changes the binding. Rebinding
+is a plain button per account, **Rebind <folder> to <account>** (**Bind …** for a folder with no default), that you
+click on purpose. It changes only the project's default: the threads already there keep their own accounts and keep
+running. The button saves the binding the same way Settings → Folder bindings does, then continues. With no such
+account yet, it points you at Settings → Accounts.
 
 A session can't move between providers, so the new thread's first message starts with a portable transcript of the
 original: your messages and the agent's answers kept whole, each command as the command, whether it failed and its
@@ -112,8 +111,8 @@ open there. Switch back to this machine to use it.
 
 ## Send to several models
 
-In a new thread, the model chip's menu has **Send to several models…**. Tick 2 to 4 models of the account the folder
-is bound to (Claude's Opus, Sonnet and Haiku, or the Codex account's models; never another account), and the chip
+In a new thread, the model chip's menu has **Send to several models…**. Tick 2 to 4 models of the new thread's account
+(the project's default, else the first allowed account; Claude's Opus, Sonnet and Haiku, or the Codex account's models; never another account), and the chip
 reads "3 models". **In worktrees** (on by default in a git repo) gives each model its own worktree, so their edits
 don't collide; **One model** goes back. Send starts one thread per model, the new thread running the first, and opens
 the **Compare** page: a column per model with its status, cost, time, changed files and latest reply. Once every model
@@ -148,6 +147,6 @@ tab, as in the main thread.
 **Bring back** puts the side chat's last answer in the thread's composer as a chip, sent with your next message.
 Side chats are not listed in the sidebar: the thread details card lists them under **Side chats**, and a click opens
 one again. Closing its tab keeps it (a running answer keeps going); closing, archiving or deleting the thread stops
-its side chats, and deleting the thread deletes them. A side chat is open in one window at a time. If the folder is
-no longer bound to the thread's account, no side chat starts and your question stays in the composer. A side chat
+its side chats, and deleting the thread deletes them. A side chat is open in one window at a time. If the thread's
+account may no longer run in the folder, no side chat starts and your question stays in the composer. A side chat
 can't open side chats of its own.

@@ -1,6 +1,6 @@
 //! The env and hook policy Commit, Push and Pull run the repo's git hooks with.
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use skyelab_core::AccountsConfig;
 use std::ffi::OsString;
 use std::path::Path;
@@ -16,14 +16,17 @@ pub(super) fn hooks_note(note: String, hooks: Option<bool>) -> String {
 
 pub(super) type HookEnv = Vec<(OsString, OsString)>;
 
-/// The env the repo's hooks run with on Commit, Push and Pull: the bound account's launch env plus the git credential
-/// binding its agents get (only its gh answers https, ssh only if the account allows it), and no prompts. The bool
-/// says whether hooks may run at all: not while another account (or no account) shares the repo's git dir, since its
-/// agents could have written them; `None` when the repo's folders couldn't be listed, so nobody knows.
-pub(super) fn hook_env(config: &AccountsConfig, dir: &Path) -> Result<(HookEnv, Option<bool>)> {
-    let account = config
-        .resolve(dir)
-        .with_context(|| format!("{} isn't bound to an account", dir.display()))?;
+/// The env the repo's hooks run with on Commit, Push and Pull: the acting thread's account's launch env plus the git
+/// credential binding its agents get (only its gh answers https, ssh only if the account allows it), and no prompts.
+/// The bool says whether hooks may run at all: only when that account is the project's default and every other account
+/// is off across the repo, since another account's agents could have written them; `None` when the repo's folders
+/// couldn't be listed, so nobody knows.
+pub(super) fn hook_env(
+    config: &AccountsConfig,
+    dir: &Path,
+    account_id: &str,
+) -> Result<(HookEnv, Option<bool>)> {
+    let account = config.thread_account(dir, Some(account_id))?;
     let mut env: Vec<(OsString, OsString)> = account
         .launch_env()?
         .into_iter()
@@ -42,6 +45,9 @@ pub(super) fn hook_env(config: &AccountsConfig, dir: &Path) -> Result<(HookEnv, 
     let hooks = skyelab_git::hook_folders(dir)
         .ok()
         .filter(|folders| !folders.is_empty())
-        .map(|folders| config.repo_hooks_allowed(dir, &folders));
+        .map(|folders| {
+            config.default_for(dir).is_some_and(|d| d.id == account.id)
+                && config.repo_hooks_allowed(dir, &folders)
+        });
     Ok((env, hooks))
 }

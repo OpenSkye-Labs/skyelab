@@ -1,4 +1,4 @@
-//! The repo's commit hooks run with the bound account's git credential binding, the one its agents get: every
+//! The repo's commit hooks run with the thread's account's git credential binding, the one its agents get: every
 //! configured helper (a keychain among them) is reset and only the account's gh answers, ssh is refused unless the
 //! account allows it, and git never prompts.
 
@@ -17,6 +17,8 @@ fn commit_hooks_get_the_accounts_git_credential_binding(cx: &mut TestAppContext)
     let gh_dir = root.join("gh-acme");
     std::fs::create_dir_all(&gh_dir).expect("mkdir");
     f.config.accounts[0].gh_config_dir = Some(gh_dir);
+    // The repo is acme's alone (hooks run only then): the other account is turned off for it.
+    f.config.bindings[0].disabled = vec!["other".into()];
     let (_thread, changes, cx) = thread_and_changes(&f, cx);
     for (k, v) in [
         ("user.name", "t"),

@@ -51,7 +51,7 @@ pub(super) fn wire_project(
     accounts: &AccountsConfig,
     secret: Option<&str>,
 ) -> Project {
-    let account = accounts.resolve(&p.path);
+    let account = accounts.default_for(&p.path);
     let provider = account.map(|a| a.provider.label().to_lowercase());
     Project {
         provider,

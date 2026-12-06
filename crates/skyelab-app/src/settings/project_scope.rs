@@ -46,7 +46,7 @@ impl Settings {
         let dir = self.scope.clone();
         let account = dir
             .as_deref()
-            .and_then(|d| self.config.resolve(d))
+            .and_then(|d| self.config.default_for(d))
             .map(|a| a.id.clone());
         rules.update(cx, |r, cx| r.show(dir.as_deref(), account, cx));
     }

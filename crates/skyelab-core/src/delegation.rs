@@ -1,5 +1,5 @@
-//! When one agent may start or drive another thread. A delegated thread runs under its target folder's bound
-//! account, and only when that is the caller's own account, so a work agent can't spend the personal plan.
+//! When one agent may start or drive another thread. A delegated thread runs under the caller's own account, so a
+//! work agent can't spend the personal plan, and only in a folder where that account may run.
 
 use crate::{Account, AccountsConfig};
 use std::path::Path;
@@ -10,25 +10,11 @@ pub const MAX_DEPTH: u32 = 2;
 pub const MAX_CHILDREN: usize = 4;
 
 impl AccountsConfig {
-    /// The account a thread that `caller_account` starts in `dir` runs under. Refused when `dir` is unbound
-    /// (never a default account) or bound to another account.
+    /// The account a thread that `caller_account` starts in `dir` runs under: the caller's own, refused when it may
+    /// not run in `dir` ([`AccountsConfig::thread_account`]).
     pub fn delegation_account(&self, caller_account: &str, dir: &Path) -> Result<&Account, String> {
-        let Some(target) = self.resolve(dir) else {
-            return Err(format!(
-                "{} is not bound to an account; SkyeLab never picks one, so nothing was started",
-                dir.display()
-            ));
-        };
-        if target.id != caller_account {
-            return Err(format!(
-                "{} is bound to account '{}', but this agent runs under '{}'; \
-                 an agent can only delegate within its own account",
-                dir.display(),
-                target.id,
-                caller_account
-            ));
-        }
-        Ok(target)
+        self.thread_account(dir, Some(caller_account))
+            .map_err(|e| format!("{e:#}"))
     }
 
     /// Whether `caller_account` may read or drive a thread recorded under `thread_account` whose project is

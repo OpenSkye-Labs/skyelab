@@ -57,7 +57,7 @@ fn config(dir: &std::path::Path, bound_to: Option<&str>) -> AccountsConfig {
 }
 
 #[test]
-fn a_run_uses_the_folders_account_only_when_it_is_the_saved_one() {
+fn a_run_uses_the_saved_account_while_it_may_run_in_the_folder() {
     let tmp = tempfile::tempdir().expect("tmp");
     let root = std::fs::canonicalize(tmp.path()).expect("canon");
     std::fs::create_dir_all(root.join("work")).expect("dir");
@@ -69,13 +69,22 @@ fn a_run_uses_the_folders_account_only_when_it_is_the_saved_one() {
         "acme"
     );
 
-    let rebound = config(&root, Some("home"));
-    let why = run_account(&rebound, &folder, "acme").expect_err("rebound");
-    assert!(why.contains("home") && why.contains("acme"), "{why}");
-
+    // A new project default doesn't move a saved task, nor does no default at all.
+    let moved = config(&root, Some("home"));
+    assert_eq!(
+        run_account(&moved, &folder, "acme").expect("runs").id,
+        "acme"
+    );
     let unbound = config(&root, None);
-    let why = run_account(&unbound, &folder, "acme").expect_err("unbound");
-    assert!(why.contains("isn't bound"), "{why}");
+    assert_eq!(
+        run_account(&unbound, &folder, "acme").expect("runs").id,
+        "acme"
+    );
+
+    let mut off = moved.clone();
+    off.bindings[0].disabled = vec!["acme".into()];
+    let why = run_account(&off, &folder, "acme").expect_err("turned off");
+    assert!(why.contains("account 'acme' is turned off"), "{why}");
 
     // An unreadable accounts.toml reaches here as an empty config: nothing runs.
     assert!(run_account(&AccountsConfig::default(), &folder, "acme").is_err());

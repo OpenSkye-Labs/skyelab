@@ -79,10 +79,12 @@ fn a_commit_message_comes_from_the_bound_account_without_tools() {
         assert!(log.contains(context), "missing {context:?} in {log}");
     }
 
-    // The folder is bound to "work": the other account's agent never gets this diff.
-    let err = generate_commit_message(&fake_claude(), &config, &b, &work, &prompt)
-        .expect_err("wrong account");
-    assert!(format!("{err:#}").contains("bound to 'work'"), "{err:#}");
+    // "personal" is turned off for the work folder: its agent never gets this diff.
+    let mut off = config.clone();
+    off.bindings[0].disabled = vec!["personal".into()];
+    let err =
+        generate_commit_message(&fake_claude(), &off, &b, &work, &prompt).expect_err("turned off");
+    assert!(format!("{err:#}").contains("turned off"), "{err:#}");
 }
 
 #[test]

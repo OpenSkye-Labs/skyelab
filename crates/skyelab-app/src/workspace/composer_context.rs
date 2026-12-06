@@ -127,14 +127,11 @@ impl ThreadView {
     }
 
     /// Whether a chip picked under `bound` (account, the referenced thread's folder) may go in this composer now: the
-    /// composer still runs on that account and the folder is still bound to it. Terminal chips have no binding.
+    /// composer still runs on that account and it may still run in that folder. Terminal chips have no binding.
     pub(crate) fn chip_allowed(&self, bound: Option<&(String, std::path::PathBuf)>) -> bool {
         bound.is_none_or(|(account, folder)| {
             self.composer_account().is_some_and(|a| a.id == *account)
-                && self
-                    .config
-                    .resolve(folder)
-                    .is_some_and(|a| a.id == *account)
+                && self.config.thread_account(folder, Some(account)).is_ok()
         })
     }
 

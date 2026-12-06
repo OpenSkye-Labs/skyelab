@@ -75,8 +75,8 @@ impl ThreadView {
                         )?,
                         None => config,
                     };
-                    let now = current.resolve(&cwd).cloned();
-                    if let Some(why) = super::resume::refusal(&account_id, now.as_ref()) {
+                    if let Some(why) = super::resume::refusal(&current, &cwd, &account_id) {
+                        let now = current.thread_account(&cwd, None).ok().cloned();
                         return Err(anyhow::Error::new(Refused { why, now }));
                     }
                     // An idle child that gets a new turn takes a slot again: claimed with its status write.

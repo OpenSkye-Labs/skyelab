@@ -9,20 +9,27 @@ use crate::ui::v_flex;
 use gpui::{AnyElement, Context, prelude::*};
 
 /// Why Push, Pull and Open PR are inert while signed out.
-pub(super) const WHY: &str = "Sign in to GitHub first: this folder's account has no GitHub login";
+pub(super) const WHY: &str = "Sign in to GitHub first: this thread's account has no GitHub login";
 
 impl ChangesView {
-    /// Reads whether the folder's account (in accounts.toml as saved now) has a GitHub login; never another account's.
+    /// Reads whether the thread's account (in accounts.toml as saved now) has a GitHub login; never another account's.
     pub(super) fn check_github(&mut self, cx: &mut Context<Self>) {
         let Some(view) = self.thread.as_ref().and_then(|t| t.upgrade()) else {
             return;
         };
-        let config = view.read(cx).config.clone();
+        let (config, id) = {
+            let v = view.read(cx);
+            let id = v.thread.as_ref().map(|t| t.account_id.clone());
+            (
+                v.config.clone(),
+                id.or_else(|| v.folder_account.as_ref().map(|a| a.id.clone())),
+            )
+        };
         let file = cx.try_global::<super::AccountsFile>().map(|f| f.0.clone());
         let dir = self.dir.clone();
         let task = cx.background_spawn(async move {
             let config = super::accounts_now(file.as_deref(), &config);
-            let account = config.resolve(&dir)?;
+            let account = config.thread_account(&dir, Some(id.as_deref()?)).ok()?;
             let signed_in = account
                 .gh_config_dir
                 .as_deref()

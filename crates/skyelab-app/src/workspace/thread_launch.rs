@@ -45,20 +45,11 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let mut thread = self.thread.clone().ok_or("the thread has no row")?;
-        match self.config.resolve(&self.cwd).cloned() {
-            Some(account) if account.id == thread.account_id => {
-                thread.agent_session_id = None;
-                // shortcut: the rerun sends the prompt's text only, not its attachments; keep them if that matters.
-                self.start_agent(text, Vec::new(), account, Some(thread), true, cx);
-                Ok(())
-            }
-            _ => Err(format!(
-                "The agent's earlier session couldn't be found, and {} isn't bound to {} any more, so it can't \
-                 start a new one. Bind the folder again, then send a message.",
-                self.cwd.display(),
-                thread.account_id
-            )),
-        }
+        let account = self.run_account()?;
+        thread.agent_session_id = None;
+        // shortcut: the rerun sends the prompt's text only, not its attachments; keep them if that matters.
+        self.start_agent(text, Vec::new(), account, Some(thread), true, cx);
+        Ok(())
     }
 
     /// Starts the agent; `again` reruns a prompt that is already shown and stored (no second prompt row).

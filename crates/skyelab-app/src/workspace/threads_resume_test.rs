@@ -74,6 +74,15 @@ pub(in crate::workspace) fn env_reports(
 
 /// Rebinds the fixture's folder: to `to`, or unbound when `None`.
 pub(in crate::workspace) fn rebind(f: &Fixture, to: Option<&str>) {
+    rebind_off(f, to, &[]);
+}
+
+/// Makes "other" the fixture folder's default and turns `id` off there.
+pub(in crate::workspace) fn turn_off(f: &Fixture, id: &str) {
+    rebind_off(f, Some("other"), &[id]);
+}
+
+fn rebind_off(f: &Fixture, to: Option<&str>, off: &[&str]) {
     let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
     config
         .add_account(Account {
@@ -87,9 +96,9 @@ pub(in crate::workspace) fn rebind(f: &Fixture, to: Option<&str>) {
         .expect("add account");
     config.remove_binding(&f.project_dir).expect("unbind");
     if let Some(to) = to {
-        config
-            .add_binding(Binding::new(f.project_dir.clone(), to.into()))
-            .expect("bind");
+        let mut binding = Binding::new(f.project_dir.clone(), to.into());
+        binding.disabled = off.iter().map(|id| id.to_string()).collect();
+        config.add_binding(binding).expect("bind");
     }
     config.save(&f.accounts_path).expect("save");
 }
@@ -169,17 +178,20 @@ fn resume_refuses_another_account(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (row, _ws, cx) = stopped_thread(&f, cx);
-    rebind(&f, Some("other"));
-    assert_refused(&f, &row, cx, "now bound to Other Co");
+    turn_off(&f, "acme");
+    assert_refused(&f, &row, cx, "account 'acme' is turned off for");
 }
 
 #[gpui::test]
-fn resume_refuses_unbound_folder(cx: &mut TestAppContext) {
+fn resume_refuses_a_removed_account(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(true);
     let (row, _ws, cx) = stopped_thread(&f, cx);
     rebind(&f, None);
-    assert_refused(&f, &row, cx, "isn't bound to acme");
+    let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
+    config.remove_account("acme").expect("remove");
+    config.save(&f.accounts_path).expect("save");
+    assert_refused(&f, &row, cx, "account 'acme' is not in accounts.toml any more");
 }
 
 #[gpui::test]

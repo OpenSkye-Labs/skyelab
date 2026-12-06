@@ -4,7 +4,7 @@ use super::thread::{Interrupt, Stop};
 #[cfg(unix)]
 use super::thread_model::{Item, Record};
 use super::*;
-use gpui::{Modifiers, TestAppContext, VisualTestContext};
+use gpui::{TestAppContext, VisualTestContext};
 use skyelab_core::{Account, Binding};
 use skyelab_store::Store;
 #[cfg(unix)]
@@ -228,16 +228,37 @@ fn store_lives_in_the_platform_data_dir() {
 }
 
 #[gpui::test]
-fn unbound_project_shows_cta_and_starts_nothing(cx: &mut TestAppContext) {
+fn a_folder_with_every_account_off_starts_nothing(cx: &mut TestAppContext) {
     setup(cx);
     let f = fixture(false);
+    let mut config = AccountsConfig::load(&f.accounts_path).expect("load");
+    config
+        .add_account(Account {
+            id: "other".into(),
+            label: "Other Co".into(),
+            config_dir: f.account_dir.with_file_name(".claude-other"),
+            gh_config_dir: None,
+            ssh_agent: false,
+            provider: Default::default(),
+        })
+        .expect("add account");
+    // Each binding turns the other's default off, so no account may run in the project.
+    let mut outer = Binding::new(f.project_dir.parent().expect("parent").into(), "acme".into());
+    outer.disabled = vec!["other".into()];
+    let mut inner = Binding::new(f.project_dir.clone(), "other".into());
+    inner.disabled = vec!["acme".into()];
+    config.add_binding(outer).expect("bind outer");
+    config.add_binding(inner).expect("bind inner");
+    config.save(&f.accounts_path).expect("save");
     let (ws, cx) = open_workspace(&f, cx);
     let thread = project_thread(&f, &ws, cx);
     type_and_send(&thread, cx);
     thread.read_with(cx, |t, _| {
-        assert!(t.needs_binding, "the bind CTA shows");
+        let why = t.error.clone().expect("refused");
+        assert!(why.contains("no account may run in"), "{why}");
         assert!(t.session.is_none(), "no session started");
         assert!(t.thread.is_none(), "no thread row");
+        assert_eq!(t.launches, 0, "nothing was launched");
     });
     let project = ws.read_with(cx, |ws, _| ws.projects[0].id);
     let rows = f
@@ -246,14 +267,7 @@ fn unbound_project_shows_cta_and_starts_nothing(cx: &mut TestAppContext) {
         .expect("lock")
         .list_threads(project)
         .expect("list");
-    assert!(rows.is_empty(), "nothing stored for an unbound folder");
-
-    let cta = cx.debug_bounds("bind-cta").expect("CTA button rendered");
-    cx.simulate_click(cta.center(), Modifiers::none());
-    cx.run_until_parked();
-    ws.read_with(cx, |ws, _| {
-        assert!(ws.settings.clone().is_some(), "the CTA opens Settings")
-    });
+    assert!(rows.is_empty(), "nothing stored for a folder no account may run in");
 }
 
 #[cfg(unix)] // the fake agent is a shell script

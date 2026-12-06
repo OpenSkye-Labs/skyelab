@@ -286,7 +286,7 @@ impl Workspace {
                 // The account the thread will run on; the folder's binding is still checked when it starts.
                 let account = self
                     .config
-                    .resolve(&p.path)
+                    .default_for(&p.path)
                     .map_or("No account", |a| a.label.as_str());
                 dispatch(format!("New thread in: {}", p.name), Kind::Project, action)
                     .title(p.name.clone())

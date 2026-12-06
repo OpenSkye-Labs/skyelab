@@ -171,7 +171,7 @@ fn commit_then_open_pr_stores_the_link_on_the_thread(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_rebound_folder_never_pushes_the_thread_as_another_account(cx: &mut TestAppContext) {
+fn a_folder_that_turns_the_account_off_never_pushes_the_thread(cx: &mut TestAppContext) {
     let mut f = fixture();
     let gh_dir = f.project.parent().expect("parent").join("gh");
     std::fs::create_dir_all(&gh_dir).expect("mkdir");
@@ -179,22 +179,31 @@ fn a_rebound_folder_never_pushes_the_thread_as_another_account(cx: &mut TestAppC
         a.gh_config_dir = Some(gh_dir.clone());
     }
     let (thread, changes, cx) = thread_and_changes(&f, cx);
-    // The thread ran as "acme"; now the folder belongs to "other".
+    // The thread ran as "acme"; now the folder defaults to "other" with "acme" turned off.
     let mut rebound = f.config.clone();
     rebound.remove_binding(&f.project).expect("unbind");
-    rebound
-        .add_binding(Binding::new(f.project.clone(), "other".into()))
-        .expect("rebind");
-    thread.update(cx, |t, cx| t.set_config(rebound, cx));
+    let mut off = Binding::new(f.project.clone(), "other".into());
+    off.disabled = vec!["acme".into()];
+    rebound.add_binding(off).expect("rebind");
+    thread.update(cx, |t, cx| t.set_config(rebound.clone(), cx));
 
     changes.update_in(cx, |c, window, cx| c.push(window, cx));
     wait_until(cx, "push refused", |cx| error(&changes, cx).is_some());
     let e = error(&changes, cx).expect("error");
-    assert!(e.contains("not this thread's account"), "{e}");
+    assert!(e.contains("account 'acme' is turned off"), "{e}");
     set_input(&changes.read_with(cx, |c, _| c.pr_title.clone()), "x", cx);
     changes.update_in(cx, |c, window, cx| c.open_pr(window, cx));
     cx.run_until_parked();
     assert!(!gh_dir.join("fake-gh.args").exists(), "gh ran");
+
+    // Another default alone no longer stops the thread's own account: the push gets past the check.
+    rebound.bindings[0].disabled.clear();
+    thread.update(cx, |t, cx| t.set_config(rebound, cx));
+    changes.update(cx, |c, _| c.publish_error = None);
+    changes.update_in(cx, |c, window, cx| c.push(window, cx));
+    wait_until(cx, "push answered", |cx| error(&changes, cx).is_some());
+    let e = error(&changes, cx).expect("error");
+    assert!(e.contains("No such remote"), "past the account check: {e}");
 }
 
 #[gpui::test]
