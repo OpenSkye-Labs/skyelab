@@ -33,7 +33,7 @@ row, **Manage machines…**, opens Settings → Machines, as does picking one of
 many are connected; hover it for each one's state, click it for Settings → Machines. Once a thread has its first
 message, its chip is a plain label (**Runs on Studio Mac**) with no menu: a thread stays on its machine.
 
-- **One list.** A machine's threads join the sidebar under **Pinned**, **Working** and the days, mixed in by when
+- **One list.** A machine's threads join the sidebar's list (pinned first) and its **Working** group, mixed in by when
   they last changed, each row with its project, the agent's last reply, its status and its account. Each row's bottom
   line names the machine after a screen icon (`desktop` for `desktop.example.ts.net`), and its hover card says
   **Runs on** the full name. A thread started, renamed, settled or finished there shows here at once (a machine on an

@@ -397,39 +397,6 @@ impl RenderOnce for KeyHint {
     }
 }
 
-/// A project's 16 px monogram tile, T3's fallback when a project has no favicon.
-#[derive(IntoElement)]
-pub struct Monogram(SharedString);
-
-impl Monogram {
-    pub fn new(name: &str) -> Self {
-        let letter = name
-            .chars()
-            .find(|c| c.is_alphanumeric())
-            .map_or_else(|| "·".into(), |c| c.to_uppercase().collect::<String>());
-        Self(letter.into())
-    }
-}
-
-impl RenderOnce for Monogram {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
-        div()
-            .flex_shrink_0()
-            .size(px(16.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(RADIUS_SM)
-            .bg(theme.muted_foreground.opacity(0.14))
-            .text_color(theme.muted_foreground)
-            .font_family(theme.mono_font_family.clone())
-            .text_size(px(9.))
-            .font_weight(FontWeight::BOLD)
-            .child(self.0)
-    }
-}
-
 /// T3's sidebar menu row: 32 px (28 when compact), radius 6, hover and selected fills, medium when selected, content
 /// truncates.
 pub fn row(id: impl Into<ElementId>, selected: bool, theme: &Theme) -> Stateful<Div> {

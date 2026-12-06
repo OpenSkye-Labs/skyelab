@@ -1,5 +1,5 @@
-//! The flat thread list's text, shared by the desktop's sidebar and the phone: the date sections under Pinned and
-//! Working, and a reply cut to one plain preview line.
+//! The flat thread list's text: the phone's date sections under Pinned and Working (the desktop lists one list, as
+//! T3 does), and a reply cut to one plain preview line shared by both.
 
 /// The date sections under Pinned and Working, T3's and Synara's: indexes [`day_bucket`] returns.
 pub const DAYS: [&str; 4] = ["Today", "Yesterday", "Previous 7 days", "Older"];
@@ -29,3 +29,24 @@ pub fn day_starts() -> [i64; 3] {
 
 /// A reply as one plain line for the sidebar (moved to core, where the thread search uses it too).
 pub use skyelab_core::markdown::plain_line as preview_text;
+
+#[cfg(test)]
+mod tests {
+    use super::day_bucket;
+
+    #[test]
+    fn day_buckets_split_at_each_start() {
+        let starts = [1_000, 900, 300]; // today, yesterday, six days back
+        assert_eq!(day_bucket(starts, 1_500), 0, "today");
+        assert_eq!(day_bucket(starts, 1_000), 0, "midnight is today");
+        assert_eq!(
+            day_bucket(starts, 999),
+            1,
+            "just before midnight is yesterday"
+        );
+        assert_eq!(day_bucket(starts, 900), 1);
+        assert_eq!(day_bucket(starts, 899), 2, "the day before yesterday");
+        assert_eq!(day_bucket(starts, 300), 2);
+        assert_eq!(day_bucket(starts, 299), 3, "older");
+    }
+}

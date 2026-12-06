@@ -123,7 +123,7 @@ fn opening_a_thread_follows_its_project(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn rows_show_the_last_reply_branch_and_pull_request_under_date_sections(cx: &mut TestAppContext) {
+fn rows_show_the_last_reply_branch_and_pull_request_in_one_list(cx: &mut TestAppContext) {
     let (r, cx) = rig(cx);
     let t = thread_in(&r, r.project, "answered", cx);
     {
@@ -150,29 +150,9 @@ fn rows_show_the_last_reply_branch_and_pull_request_under_date_sections(cx: &mut
         assert_eq!(marks.branch.as_deref(), Some("skyelab/fix-parser"));
         assert_eq!(marks.pr.as_ref().map(|p| p.label.as_ref()), Some("#24"));
         let titles: Vec<&str> = s.sections.iter().map(|s| s.title.as_ref()).collect();
-        assert_eq!(
-            titles,
-            ["Today"],
-            "a thread changed just now is under Today"
-        );
+        assert_eq!(titles, ["Threads"], "one list, no day sections (T3's)");
+        assert!(s.sections[0].headless);
     });
-}
-
-#[test]
-fn day_buckets_split_at_each_start() {
-    use thread_list::day_bucket;
-    let starts = [1_000, 900, 300]; // today, yesterday, six days back
-    assert_eq!(day_bucket(starts, 1_500), 0, "today");
-    assert_eq!(day_bucket(starts, 1_000), 0, "midnight is today");
-    assert_eq!(
-        day_bucket(starts, 999),
-        1,
-        "just before midnight is yesterday"
-    );
-    assert_eq!(day_bucket(starts, 900), 1);
-    assert_eq!(day_bucket(starts, 899), 2, "the day before yesterday");
-    assert_eq!(day_bucket(starts, 300), 2);
-    assert_eq!(day_bucket(starts, 299), 3, "older");
 }
 
 #[test]

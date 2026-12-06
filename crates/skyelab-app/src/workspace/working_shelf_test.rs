@@ -76,10 +76,7 @@ fn a_thread_waiting_on_the_user_is_not_working(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let title = view.read_with(cx, |v, _| v.title().to_string());
     assert!(section(&r, "Working", cx).is_empty(), "the user's turn, not the agent's");
-    let listed: Vec<String> = skyelab_agent::thread_list::DAYS
-        .iter()
-        .flat_map(|t| section(&r, t, cx))
-        .collect();
+    let listed = section(&r, "Threads", cx);
     assert!(listed.contains(&title), "listed by time: {listed:?}");
 }
 
