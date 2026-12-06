@@ -95,6 +95,7 @@ fn bind(c: &mut AccountsConfig, path: &str, account: &str) {
         path: p(path),
         account: account.into(),
         resolved: canonical(&p(path)),
+        disabled: Vec::new(),
     });
 }
 
@@ -157,6 +158,7 @@ fn unbound_dir_or_stale_binding_inside_skips_hooks() {
         path: p("/nonexistent/other/place"),
         account: "acme".into(),
         resolved: canonical(&p("/nonexistent/work/acme/api/old")),
+        disabled: Vec::new(),
     });
     let repo = "/nonexistent/work/acme/api";
     assert!(!hooks(&c, repo, &[repo]));
