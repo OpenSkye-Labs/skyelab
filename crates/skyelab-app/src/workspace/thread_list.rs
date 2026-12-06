@@ -225,8 +225,11 @@ impl Workspace {
             .iter()
             .any(|rows| !rows.is_empty())
         {
-            // Another machine's rows list its own projects: the name tells them apart again.
-            marks.values_mut().for_each(|m| m.same_project = false);
+            // Another machine's rows list its own projects and accounts: the names tell them apart again.
+            marks.values_mut().for_each(|m| {
+                m.same_project = false;
+                m.same_account = false;
+            });
         }
         pinned.extend(lp);
         working.extend(lw);

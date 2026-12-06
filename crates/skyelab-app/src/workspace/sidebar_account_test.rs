@@ -130,3 +130,42 @@ fn a_rebound_folders_old_thread_keeps_its_own_account(cx: &mut TestAppContext) {
     assert_eq!(row_account(&ws, cx).as_deref(), Some("acme"));
     assert!(!account_quiet(&ws, cx), "not the folder's account now: shown");
 }
+
+/// A comparison group's row shows its first thread's account: left out as its members leave it out.
+#[gpui::test]
+fn a_compare_group_row_leaves_out_the_shared_account(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let dir = f.project_dir.clone();
+    ws.update(cx, |ws, cx| ws.add_project(dir, cx));
+    cx.run_until_parked();
+    let project = ws.read_with(cx, |ws, _| ws.projects[0].id);
+    let group = {
+        let store = f.store.lock().expect("lock");
+        let mk = |title| {
+            store
+                .create_thread(&skyelab_store::NewThread {
+                    project_id: project,
+                    title,
+                    cwd: &f.project_dir,
+                    account_id: "acme",
+                    status: "idle",
+                })
+                .expect("thread")
+                .id
+        };
+        let (a, b) = (mk("a"), mk("b"));
+        store.set_thread_compare_group(a, a).expect("group");
+        store.set_thread_compare_group(b, a).expect("group");
+        a
+    };
+    ws.update(cx, |ws, cx| ws.load_threads(cx));
+    cx.run_until_parked();
+    let quiet = ws.read_with(cx, |ws, cx| {
+        let sidebar = ws.sidebar.read(cx);
+        let marks = sidebar.marks.get(&SharedString::from(format!("compare-{group}")));
+        marks.expect("group marks").same_account
+    });
+    assert!(quiet, "the group's row repeats the account every row leaves out");
+}

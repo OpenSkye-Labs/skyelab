@@ -9,6 +9,9 @@ mod manage_sidebar_test;
 #[path = "sidebar_account_test.rs"]
 mod sidebar_account_test;
 
+#[path = "env_mixed_account_test.rs"]
+mod env_mixed_account_test;
+
 #[path = "sidebar_flat_test.rs"]
 mod sidebar_flat_test;
 

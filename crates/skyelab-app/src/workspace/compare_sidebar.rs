@@ -159,6 +159,9 @@ pub(super) fn mark_groups(marks: &mut HashMap<SharedString, RowMarks>, rows: Vec
             branch: head.and_then(|m| m.branch.clone()),
             card: head.and_then(|m| m.card.clone()),
             group: Some((r.members.len(), r.open, r.group)),
+            // It shows its first thread's project and account: left out as its members leave them out.
+            same_project: r.members.iter().filter_map(member).all(|m| m.same_project),
+            same_account: r.members.iter().filter_map(member).all(|m| m.same_account),
             ..Default::default()
         };
         for id in &r.members {

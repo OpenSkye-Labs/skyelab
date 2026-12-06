@@ -4,13 +4,11 @@ use super::*;
 
 /// Room above a section header.
 const SECTION_GAP: f32 = 24.;
-/// Room between a header and its first row.
 const UNDER_HEAD: f32 = 8.;
-/// Room between two rows: their cards read apart.
 const ROW_GAP: f32 = 6.;
 
 impl Sidebar {
-    /// List line `ix`: 24 px above a section header (the groups read apart), 8 under it, 6 between rows.
+    /// List line `ix`, with room above it: the most above a section header, so the groups read apart.
     pub(super) fn render_entry(
         &self,
         ix: usize,

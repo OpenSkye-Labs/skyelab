@@ -201,7 +201,6 @@ fn thread_row(
             .into_any_element(),
     };
     let account = match &item.account {
-        // Every row would repeat it (`RowMarks::same_account`).
         _ if marks.same_account => None,
         // Without the provider: the meta line is narrow, and the label names the login.
         Some(RowAccount::Bound(acc)) => Some(
@@ -284,8 +283,7 @@ fn thread_row(
         ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
-        // 11 px above and below the two lines and 4 between them: a 64 px card (#302's was 56). In px: rem steps
-        // follow the text size.
+        // In px: rem steps follow the text size (docs/gpui/lists.md). With the border, a 64 px card.
         .py(gpui::px(11.))
         .gap(gpui::px(4.))
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list

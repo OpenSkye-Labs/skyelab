@@ -11,7 +11,6 @@ pub(in crate::workspace) fn meta_width(text: &str, window: &gpui::Window) -> gpu
     text_width(text, ui::META, window)
 }
 
-/// `text`'s width on a thread row's meta line ([`ROW_META`]).
 pub(super) fn row_meta_width(text: &str, window: &gpui::Window) -> gpui::Pixels {
     text_width(text, ROW_META, window)
 }
