@@ -40,7 +40,6 @@ fn add_a_codex_account_and_log_in(cx: &mut TestAppContext) {
         assert_eq!(v.provider, Provider::Claude, "the form starts on Claude")
     });
     cx.run_until_parked();
-    // The add dialog's Codex card sets this (providers_add_dialog_test clicks it).
     view.update_in(cx, |v, window, cx| {
         v.provider = Provider::Codex;
         v.save_account(&SaveAccount, window, cx);

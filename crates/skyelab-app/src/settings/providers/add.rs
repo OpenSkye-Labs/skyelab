@@ -51,10 +51,9 @@ impl Settings {
     /// Opens "Add provider account" at its first step. An open edit closes unsaved, so the dialog only ever adds.
     pub(crate) fn open_add_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.reset_form(window, cx);
-        // A mouse press doesn't move the focus: put it on + so closing the dialog brings it back somewhere.
-        if !self.focus.contains_focused(window, cx) {
-            window.focus(&self.providers.add_focus, cx);
-        }
+        // The dialog gives the focus back to what held it, and a mouse press on an opener doesn't take it.
+        window.focus(&self.providers.add_focus, cx);
+        self.error = self.locked.clone();
         self.providers.add_step = Some(AddStep::Provider);
         self.providers.add_error = None;
         let weak = cx.weak_entity();
@@ -130,7 +129,7 @@ impl Settings {
         };
         self.save_account(&SaveAccount, window, cx);
         if !self.config.accounts.iter().any(|a| a.id == id) {
-            return; // the save failed: its error shows on the page
+            return; // the save failed: the dialog shows why
         }
         self.providers.selected = Some(id.clone());
         crate::ui::close_dialog(window, cx);
@@ -267,20 +266,22 @@ impl AddDialog {
         let theme = cx.theme();
         let selector = format!("provider-pick-{}", p.label());
         let settings = self.settings.clone();
-        h_flex()
-            .id(SharedString::from(selector.clone()))
-            .role(gpui::accesskit::Role::RadioButton)
-            .aria_label(format!("{} — {}", p.label(), about(p)))
-            .aria_toggled(on.into())
+        let ring = theme.ring;
+        ui::Pressable::new(SharedString::from(selector.clone()))
             .debug_selector(move || selector)
+            .role(gpui::accesskit::Role::RadioButton)
+            .aria_toggled(on.into())
+            .accessibility_label(format!("{} — {}", p.label(), about(p)))
             .flex_1()
             .min_w_0()
+            .justify_start()
             .gap_3()
             .p_3()
             .rounded(ui::RADIUS)
             .border_1()
             .border_color(if on { theme.primary } else { theme.border })
             .when(on, |d| d.bg(theme.primary.opacity(0.06)))
+            .keyboard_ring(move |s| s.border_color(ring))
             .cursor_pointer()
             .child(provider_mark(
                 p,

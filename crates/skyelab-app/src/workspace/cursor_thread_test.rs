@@ -56,7 +56,6 @@ fn settings_adds_cursor_account_login_and_chat_default(cx: &mut TestAppContext) 
     set(&label, "Cursor Work", cx);
     set(&dir, cursor_dir.to_str().expect("utf-8"), cx);
     cx.run_until_parked();
-    // The add dialog's Cursor card sets this (providers_add_dialog_test clicks the cards).
     view.update_in(cx, |v, window, cx| {
         v.provider = Provider::Cursor;
         v.save_account(&SaveAccount, window, cx);

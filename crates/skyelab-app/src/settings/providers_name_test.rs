@@ -45,7 +45,14 @@ fn search_finds_providers_by_either_word() {
 
 /// "Settings" then separators (`,` `→` `>` and spaces) then "Accounts", or "Accounts settings".
 fn names_old_page(line: &str) -> bool {
-    if line.contains(concat!("Accounts", " settings")) {
+    // Markdown bold and a "(⌘,)" key between "Settings" and the arrow don't change the path it names.
+    let line = &line
+        .replace("**", "")
+        .replace(" (<kbd>⌘,</kbd>)", "")
+        .replace(" (⌘,)", "");
+    if line.contains(concat!("Accounts", " settings"))
+        || line.contains(concat!(" in ", "Accounts\""))
+    {
         return true;
     }
     line.match_indices("Settings").any(|(at, word)| {
@@ -94,6 +101,13 @@ fn the_matcher_reads_every_old_spelling() {
     assert!(names_old_page("Settings > Accounts"));
     assert!(names_old_page(concat!("Open Accounts", " settings")));
     assert!(!names_old_page("Settings → Providers"));
+    assert!(names_old_page(
+        "open Settings (<kbd>⌘,</kbd>) → **Accounts**"
+    ));
+    assert!(names_old_page(concat!(
+        "set its GitHub folder in ",
+        "Accounts\","
+    )));
     assert!(!names_old_page("Settings Accounts")); // no separator: not a path
 }
 

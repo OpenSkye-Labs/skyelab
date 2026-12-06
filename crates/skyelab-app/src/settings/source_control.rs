@@ -75,7 +75,7 @@ impl Settings {
             };
             let Some(gh) = skyelab_core::onboarding::default_gh_dir(&home, &account.id) else {
                 self.error = Some(format!(
-                    "'{}' can't name a folder: set its GitHub folder in Accounts",
+                    "'{}' can't name a folder: set its GitHub folder in Providers",
                     account.id
                 ));
                 return cx.notify();

@@ -40,8 +40,8 @@ fn add_account_bind_and_test_folder(cx: &mut TestAppContext) {
     set(&id, "acme", cx);
     set(&label, "Acme Team", cx);
     set(&dir_in, config_dir, cx);
-    view.update_in(cx, |v, window, cx| v.focus.focus(window, cx));
-    cx.simulate_keystrokes("secondary-enter"); // the SaveAccount binding: cmd on macOS, ctrl elsewhere
+    // The add dialog's Add (Cmd-Enter saves only an open edit, so a cancelled add is never saved).
+    view.update_in(cx, |v, window, cx| v.save_account(&SaveAccount, window, cx));
     cx.run_until_parked();
     assert_eq!(
         AccountsConfig::load(&path).expect("saved").accounts[0].id,

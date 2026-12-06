@@ -62,7 +62,7 @@ sidebar menu opens Chat with that project already picked.
 
 A new thread's model comes from, in order: the project's own default, the last model picked in that project, then
 All projects. The project's default account is not a setting here: it comes
-from the folder's binding (**Accounts**). Per-project values are saved in `settings.toml` under
+from the folder's binding (**Folder bindings**). Per-project values are saved in `settings.toml` under
 `[threads.projects."<project folder>"]`, so moving the folder loses them, as it loses the binding.
 
 ## Fork a thread

@@ -282,5 +282,8 @@ mod narrow_test;
 #[path = "../providers_panes_test.rs"]
 mod panes_test;
 #[cfg(test)]
+#[path = "../providers_review_test.rs"]
+mod review_test;
+#[cfg(test)]
 #[path = "../providers_row_test.rs"]
 mod row_test;

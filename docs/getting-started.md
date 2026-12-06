@@ -38,7 +38,7 @@ On first start, onboarding walks you through five pages: **Welcome**, **Theme** 
 **Agents & accounts** (the Claude Code, Codex and GitHub CLIs it found, and your existing `~/.claude*` and
 `~/.codex*` folders, each with **Add**), **Import projects** (folders your agents already worked in, each with the
 account it will run on) and **Done**. Return or Space goes on, Esc goes back, **Skip** leaves it. Run **Open
-Onboarding** from the palette to see it again. To add an account later, open Settings (<kbd>⌘,</kbd>) → **Accounts**
+Onboarding** from the palette to see it again. To add an account later, open Settings (<kbd>⌘,</kbd>) → **Providers**
 → **Add account**.
 
 Then press **Log in** on each account card. A terminal opens with that account's folder set, so the login lands

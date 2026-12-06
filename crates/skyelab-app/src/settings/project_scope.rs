@@ -250,7 +250,7 @@ impl Settings {
                 .when(self.scope.is_some(), |d| {
                     d.child(gpui::div().text_size(DESC).text_color(muted).child(
                         "This project's new threads use these; Inherit follows All projects. Its \
-                                 account always comes from the folder's binding in Accounts.",
+                                 account always comes from the folder's binding (Folder bindings).",
                     ))
                 })
                 .into_any_element(),

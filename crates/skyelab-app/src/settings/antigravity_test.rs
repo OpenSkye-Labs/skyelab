@@ -38,7 +38,6 @@ fn add_an_antigravity_account_and_prepare_isolated_login(cx: &mut TestAppContext
     set(&label, "Antigravity Work", cx);
     set(&dir, gemini_home.to_str().expect("utf-8"), cx);
     cx.run_until_parked();
-    // The add dialog's Antigravity card sets this (providers_add_dialog_test clicks the cards).
     view.update_in(cx, |v, window, cx| {
         v.provider = Provider::Antigravity;
         v.save_account(&SaveAccount, window, cx);

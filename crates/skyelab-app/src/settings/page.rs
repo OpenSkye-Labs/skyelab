@@ -316,7 +316,7 @@ impl Render for Settings {
             .key_context(CONTEXT)
             // The form's keys act only where the form shows.
             .when(self.section == Section::Accounts, |d| {
-                d.on_action(cx.listener(Self::save_account))
+                d.on_action(cx.listener(Self::save_shortcut))
             })
             .when(
                 matches!(self.section, Section::Accounts | Section::Projects),

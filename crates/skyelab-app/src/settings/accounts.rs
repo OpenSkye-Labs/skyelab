@@ -111,6 +111,19 @@ impl Settings {
         }
     }
 
+    /// Cmd-Enter saves only an open edit: the add dialog saves through its own buttons, and its inputs may still hold
+    /// a cancelled account's values.
+    pub(in crate::settings) fn save_shortcut(
+        &mut self,
+        _: &SaveAccount,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editing.is_some() {
+            self.save_account(&SaveAccount, window, cx);
+        }
+    }
+
     /// Esc: closes an open edit; with none, it closes the modal. (The add dialog takes its own Esc.)
     pub(super) fn cancel_edit(
         &mut self,
@@ -126,7 +139,15 @@ impl Settings {
 
     /// Closes an edit and empties the form.
     pub(in crate::settings) fn reset_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.editing = None;
+        // The form's field may hold the focus: leaving it on nothing would close Settings (its focus-out).
+        let row = self
+            .editing
+            .take()
+            .and_then(|id| self.providers.rows.get(&id).cloned())
+            .filter(|_| self.focus.contains_focused(window, cx));
+        if let Some(row) = row {
+            window.focus(&row, cx);
+        }
         self.provider = Provider::Claude;
         for input in [
             &self.id_input,

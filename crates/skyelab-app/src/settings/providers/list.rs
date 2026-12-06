@@ -69,7 +69,12 @@ impl Settings {
     }
 
     fn open_account(&mut self, _: &OpenAccount, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.providers.login_focus, cx);
+        // While the account is being edited its pane is the form, which has no Log in.
+        if self.editing.is_some() && self.editing == self.selected_account_id() {
+            self.label_input.update(cx, |s, cx| s.focus(window, cx));
+        } else {
+            window.focus(&self.providers.login_focus, cx);
+        }
     }
 
     pub(super) fn render_list(
