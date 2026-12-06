@@ -54,7 +54,7 @@ fn account_color_is_stable_and_never_danger(cx: &mut TestAppContext) {
 #[test]
 fn monogram_initials_read_as_t3s() {
     use crate::monogram::initials;
-    assert_eq!(initials("dice-app"), "DA", "two words: their first letters");
+    assert_eq!(initials("data-api"), "DA", "two words: their first letters");
     assert_eq!(initials("old mta tools"), "OM", "only the first two words");
     assert_eq!(initials("skyelab"), "SB", "one word: its first and last letters");
     assert_eq!(initials("x"), "X", "one letter stays one");
@@ -71,7 +71,7 @@ fn project_color_is_stable_per_name_and_never_red(cx: &mut TestAppContext) {
     // Pinned: FNV-1a picks the same slot for a name in every session and on every OS.
     assert_eq!(project_color(&t, "work"), project_palette(&t)[6]);
     assert_eq!(project_color(&t, "demo"), project_color(&t, "demo"));
-    let names = ["demo", "other", "dice-app", "skyelab", "wayfinder", "notes", "api", "web"];
+    let names = ["demo", "other", "data-api", "skyelab", "website", "notes", "api", "web"];
     let colors: Vec<_> = names.iter().map(|n| project_color(&t, n)).collect();
     for c in &colors {
         assert_ne!(*c, t.red, "a project never reads as an error");

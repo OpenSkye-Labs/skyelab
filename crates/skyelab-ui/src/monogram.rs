@@ -21,7 +21,7 @@ impl Monogram {
     }
 }
 
-/// A project name's two letters, as T3's monograms read: the first letters of its first two words ("dice-app": DA),
+/// A project name's two letters, as T3's monograms read: the first letters of its first two words ("data-api": DA),
 /// else a one-word name's first and last ("skyelab": SB); "·" when it has no letter or digit.
 pub fn initials(name: &str) -> String {
     let words: Vec<&str> = name
