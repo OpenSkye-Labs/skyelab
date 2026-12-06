@@ -6,6 +6,9 @@ use crate::ui::SkyeIcon;
 /// The room an opened shelf needs below its head (about five rows); with less, opening scrolls it up.
 const SHELF_ROOM: gpui::Pixels = gpui::px(160.);
 
+/// How tall the opened Settled shelf's rows get before they scroll (three rows), so the list keeps the room.
+const PINNED_MAX_H: gpui::Pixels = gpui::px(184.);
+
 impl Sidebar {
     pub(super) fn entries(&self) -> Vec<Entry> {
         let mut out = Vec::new();
@@ -18,18 +21,72 @@ impl Sidebar {
                 out.extend((0..section.items.len()).map(|i| Entry::Row(s, i)));
             }
         }
+        // The paged shelf (Settled) goes last: it is drawn pinned under the list (`pinned_at`), not in it.
+        let mut pinned = Vec::new();
         for (k, shelf) in self.shelves.iter().enumerate() {
-            out.push(Entry::ShelfHead(k));
+            let to = if shelf.paged { &mut pinned } else { &mut out };
+            to.push(Entry::ShelfHead(k));
             if self.opened.contains(&shelf.title) {
                 let shown = self.shelf_shown(shelf);
-                out.extend((0..shown).map(|i| Entry::ShelfRow(k, i)));
+                to.extend((0..shown).map(|i| Entry::ShelfRow(k, i)));
                 if shown < shelf.items.len() {
-                    out.push(Entry::ShelfMore(k));
+                    to.push(Entry::ShelfMore(k));
                 }
             }
         }
         out.extend(entries(self.archived.as_ref()));
+        out.extend(pinned);
         out
+    }
+
+    /// Where the pinned entries start: the list holds the entries before, the block under it the rest.
+    pub(super) fn pinned_at(&self) -> usize {
+        self.entries
+            .iter()
+            .position(|e| matches!(*e, Entry::ShelfHead(k) if self.shelves[k].paged))
+            .unwrap_or(self.entries.len())
+    }
+
+    /// The Settled shelf pinned to the sidebar's bottom (T3 keeps it in view): its head, then, opened, its rows in an
+    /// area of their own that scrolls past [`PINNED_MAX_H`], so a long shelf never pushes the list away.
+    pub(super) fn pinned(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        let at = self.pinned_at();
+        if at == self.entries.len() {
+            return None;
+        }
+        // shortcut: every opened row is drawn (not a `list`); paging keeps it to a page or a few, virtualize if not.
+        let rows: Vec<_> = (at + 1..self.entries.len())
+            .map(|ix| self.render_entry(ix, window, cx))
+            .collect();
+        let head = self.render_entry(at, window, cx);
+        let theme = cx.theme();
+        Some(
+            v_flex()
+                .id("sidebar-pinned")
+                .key_context(keys::LIST_CONTEXT)
+                .flex_shrink_0()
+                .pb_1()
+                .border_t_1()
+                .border_color(theme.sidebar_border.opacity(0.6))
+                .child(head)
+                .when(!rows.is_empty(), |el| {
+                    el.child(
+                        v_flex()
+                            .id("sidebar-settled")
+                            .role(gpui::accesskit::Role::List)
+                            .aria_label("Settled threads")
+                            .max_h(PINNED_MAX_H)
+                            .overflow_y_scroll()
+                            .a11y_scroll_area()
+                            .children(rows),
+                    )
+                })
+                .into_any_element(),
+        )
     }
 
     pub(super) fn shelf_shown(&self, shelf: &Shelf) -> usize {

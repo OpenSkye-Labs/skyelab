@@ -75,20 +75,26 @@ impl Settings {
                                         let key = format!("provider-label-{}", a.id);
                                         div().debug_selector(move || key).child(a.provider.label())
                                     })
-                                    .child("·")
-                                    .child(ui::mono(a.id.clone(), theme).text_size(ui::META))
-                                    .child("·")
+                                    // Each "·" sits in one item with what follows it, so a wrap never
+                                    // leaves a separator ending a line (#300).
                                     .child(
-                                        div()
-                                            .id(SharedString::from(status_id.clone()))
-                                            .debug_selector(move || status_id)
-                                            .min_w_0()
-                                            .truncate()
-                                            .text_color(status_color)
-                                            .child(status)
-                                            .when_some(why, |d, why| {
-                                                d.tooltip(ui::Tooltip::text(why))
-                                            }),
+                                        h_flex().gap_x_1p5().child("·").child(
+                                            ui::mono(a.id.clone(), theme).text_size(ui::META),
+                                        ),
+                                    )
+                                    .child(
+                                        h_flex().min_w_0().gap_x_1p5().child("·").child(
+                                            div()
+                                                .id(SharedString::from(status_id.clone()))
+                                                .debug_selector(move || status_id)
+                                                .min_w_0()
+                                                .truncate()
+                                                .text_color(status_color)
+                                                .child(status)
+                                                .when_some(why, |d, why| {
+                                                    d.tooltip(ui::Tooltip::text(why))
+                                                }),
+                                        ),
                                     ),
                             ),
                     )

@@ -52,6 +52,8 @@ impl Sidebar {
         let keys: Vec<Option<SharedString>> = (0..self.entries.len())
             .map(|ix| self.entry_key(ix).filter(|k| seen.insert(k.clone())))
             .collect();
+        // The pinned entries aren't the list's: their rows track their own handles.
+        let listed = self.pinned_at();
         let f = &mut self.rows_focus;
         f.handles.retain(|k, _| seen.contains(k));
         let handles: Vec<Option<FocusHandle>> = keys
@@ -65,7 +67,8 @@ impl Sidebar {
                 })
             })
             .collect();
-        self.list.splice_focusable(0..keys.len(), handles);
+        self.list
+            .splice_focusable(0..listed, handles.into_iter().take(listed));
         f.keys = keys;
     }
 
@@ -138,9 +141,12 @@ impl Sidebar {
     pub(super) fn entry_stop(&self) -> bool {
         let view = self.list.viewport_bounds();
         self.cursor_ix().is_some_and(|ix| {
-            self.list
-                .bounds_for_item(ix)
-                .is_none_or(|b| !b.intersects(&view))
+            // A pinned entry is always drawn.
+            ix < self.pinned_at()
+                && self
+                    .list
+                    .bounds_for_item(ix)
+                    .is_none_or(|b| !b.intersects(&view))
         })
     }
 
@@ -155,7 +161,9 @@ impl Sidebar {
             return;
         };
         self.rows_focus.cursor = self.rows_focus.keys[ix].clone();
-        self.list.scroll_to_reveal_item(ix);
+        if ix < self.pinned_at() {
+            self.list.scroll_to_reveal_item(ix);
+        }
         window.focus(&h, cx);
         cx.notify();
     }
@@ -233,10 +241,15 @@ impl Sidebar {
             .collect();
         let shelf = marks.shelf.clone();
         let delete = marks.delete.as_ref().map(|a| a.boxed_clone());
-        let at = self.list.bounds_for_item(ix).map_or_else(
-            || self.list.viewport_bounds().origin,
-            |b| gpui::point(b.left() + gpui::px(16.), b.bottom()),
-        );
+        // A pinned row (under the list) isn't one of the list's: its menu opens at the list's bottom edge, just above it.
+        let view = self.list.viewport_bounds();
+        let at = if ix < self.pinned_at() {
+            self.list.bounds_for_item(ix).map_or(view.origin, |b| {
+                gpui::point(b.left() + gpui::px(16.), b.bottom())
+            })
+        } else {
+            view.bottom_left() + gpui::point(gpui::px(16.), gpui::px(0.))
+        };
         self.open_row_menu(entries, shelf, delete, at, window, cx);
     }
 }

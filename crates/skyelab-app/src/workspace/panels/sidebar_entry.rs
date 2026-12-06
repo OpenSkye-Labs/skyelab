@@ -2,8 +2,11 @@
 
 use super::*;
 
+/// Room above a section header.
+const SECTION_GAP: f32 = 20.;
+
 impl Sidebar {
-    /// List line `ix`, spaced as the sections were: 16 px between blocks, 4 under a header, 2 between rows.
+    /// List line `ix`: 20 px above a section header (the groups read apart), 4 under it, 2 between rows.
     pub(super) fn render_entry(
         &self,
         ix: usize,
@@ -20,13 +23,15 @@ impl Sidebar {
                 let open = !self.folded.contains(&s.title);
                 let head = self.fold_head(&s.title, s.items.len(), open, cx);
                 let head = focusable(head, self.row_focus(ix), window, ring);
-                (if ix == 0 { 0. } else { 16. }, head)
+                (if ix == 0 { 0. } else { SECTION_GAP }, head)
             }
             Entry::ShelfHead(k) => {
                 let shelf = &self.shelves[k];
                 let open = self.opened.contains(&shelf.title);
                 let head = self.fold_head(&shelf.title, shelf.items.len(), open, cx);
-                (16., focusable(head, self.row_focus(ix), window, ring))
+                // The pinned Settled head sits right under its divider.
+                let top = if shelf.paged { 4. } else { 16. };
+                (top, focusable(head, self.row_focus(ix), window, ring))
             }
             Entry::ShelfRow(k, i) => (
                 2.,
@@ -55,7 +60,10 @@ impl Sidebar {
                 let s = &self.sections[s];
                 let header = ui::SectionHeader::new(s.title.clone())
                     .when_some(section_button(s), |h, b| h.trailing(b));
-                (if ix == 0 { 0. } else { 16. }, header.into_any_element())
+                (
+                    if ix == 0 { 0. } else { SECTION_GAP },
+                    header.into_any_element(),
+                )
             }
             Entry::Empty(s) => {
                 let s = &self.sections[s];

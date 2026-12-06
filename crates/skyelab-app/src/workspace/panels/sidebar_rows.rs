@@ -280,7 +280,8 @@ fn thread_row(
         ))
         .group(group.clone())
         .debug_selector(move || selector.clone())
-        .py_1p5()
+        // T3's card inset (8 px above and below the two lines), so neighbouring rows don't touch.
+        .py_2()
         .gap_0p5()
         .when(marks.nested, |this| this.pl(gpui::px(26.))) // under its group's row, inside the list
         .font_weight(gpui::FontWeight::NORMAL)

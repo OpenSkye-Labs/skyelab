@@ -505,6 +505,8 @@ mod restore_error_test;
 #[cfg(test)]
 mod search_test;
 #[cfg(test)]
+mod status_separator_test;
+#[cfg(test)]
 mod undo_toast_lifetime_test;
 #[cfg(test)]
 mod undo_toast_rebound_elsewhere_test;
