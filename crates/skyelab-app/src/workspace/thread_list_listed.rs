@@ -55,6 +55,15 @@ impl Workspace {
         in_scope && matches
     }
 
+    /// Every listed thread (archived ones while shown) runs on one account, so rows on their folder's account leave it
+    /// out.
+    pub(in crate::workspace) fn lists_one_account(&self) -> bool {
+        let (listed, archived) = self.listed_threads();
+        let shown = archived.into_iter().filter(|_| self.show_archived);
+        let mut ids = listed.into_iter().chain(shown).map(|t| &t.account_id);
+        ids.next().is_some_and(|first| ids.all(|id| id == first))
+    }
+
     /// Every listed thread (archived ones while shown) is in one project, so rows leave its name out; their
     /// accessible names keep it (#262).
     pub(in crate::workspace) fn lists_one_project(&self) -> bool {

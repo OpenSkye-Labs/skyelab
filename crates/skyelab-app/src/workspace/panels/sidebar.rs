@@ -114,6 +114,9 @@ pub struct RowMarks {
     /// Every listed thread is in this row's project: the meta line leaves the name out (every row would repeat it),
     /// while the row's accessible name keeps it (#262).
     pub same_project: bool,
+    /// The row runs on its folder's bound account and every listed thread runs on one account: the meta line leaves the
+    /// account out, while the hover card and accessible name keep it.
+    pub same_account: bool,
 }
 
 impl RowMarks {
