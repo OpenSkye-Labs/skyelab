@@ -120,3 +120,35 @@ fn tab_enters_on_the_current_row_while_it_is_scrolled_out(cx: &mut TestAppContex
     let row = press_until(cx, "tab", |n| row_no(n).is_some() || n == "Refresh threads");
     assert_eq!(row_no(&row), Some(57), "Tab didn't enter on the current row: {row:?}");
 }
+
+#[gpui::test]
+fn settled_sits_below_the_list_and_the_arrows_reach_it(cx: &mut TestAppContext) {
+    let (r, cx) = rig_with_threads(30, cx);
+    let ids: Vec<i64> = r.ws.read_with(cx, |ws, cx| {
+        let items = ws.sidebar.read(cx).sections.iter().flat_map(|s| &s.items);
+        items.take(3).map(|i| i.id.trim_start_matches("thread-").parse().expect("thread id")).collect()
+    });
+    {
+        let s = r.f.store.lock().expect("lock");
+        ids.iter().for_each(|&id| s.set_thread_settled(id, true).expect("settle"));
+    }
+    r.reload(cx);
+    let side = r.ws.read_with(cx, |ws, _| ws.sidebar.clone());
+    side.update(cx, |s, cx| s.toggle(&"Settled".into(), cx));
+    cx.run_until_parked();
+    // However long the list, Settled isn't one of its lines: it sits pinned under it.
+    side.read_with(cx, |s, _| {
+        assert_eq!(s.drawn("Settled"), (3, false));
+        let listed = (0..s.list.item_count()).filter_map(|ix| s.label_at(ix)).count();
+        assert_eq!(listed, 27, "settled rows are drawn outside the scrolling list");
+    });
+    press_until(cx, "tab", |n| n == "Search threads");
+    cx.simulate_keystrokes("down");
+    press_until(cx, "down", |n| n == "Settled (3)");
+    cx.simulate_keystrokes("down");
+    let row = row_no(&named(cx));
+    assert!(row.is_some_and(|n| n >= 27), "Down from the Settled head reaches a settled row: {row:?}");
+    press_until(cx, "up", |n| n == "Settled (3)");
+    cx.simulate_keystrokes("up");
+    assert_eq!(row_no(&named(cx)), Some(0), "Up from the Settled head goes back to the list's last row");
+}
