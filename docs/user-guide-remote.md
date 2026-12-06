@@ -91,7 +91,7 @@ While a machine is connected, **Usage** lists its accounts under your own as **O
 you picked (Today, 7 or 30 days; or their tokens). The total and the daily chart above add every connected machine's
 spend (muted on each day's bar) and how many machines spent in range; their tokens show as **Other
 machines**. Pick one account to see only
-its own. **Settings → Accounts**
+its own. **Settings → Providers**
 shows the same machines read-only, with the agent CLIs installed there; change them in SkyeLab on that machine. The
 other machine must run a SkyeLab that speaks protocol 1.9 or newer; an older one is simply not listed.
 

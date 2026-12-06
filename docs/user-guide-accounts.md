@@ -37,7 +37,7 @@ launch), they appear without moving.
   ones you want, edit a label if you like, and click **Add account**. Nothing is saved before that click. Folders
   already added are not offered again.
   Each added account shows whether it is signed in, with **Log in** (a terminal in that account's folder) while it
-  isn't. **Add account…** opens Settings → Accounts.
+  isn't. **Add account…** opens Settings → Providers.
 
 4. **Import projects** lists the folders the added accounts' agents worked in, read from each account's own history
    (`projects/` for Claude, `sessions/` for Codex; a folder another account's history names is never read through a
@@ -52,27 +52,33 @@ launch), they appear without moving.
 
 ### Add an account
 
-1. Open Settings (<kbd>⌘,</kbd>) → **Accounts** and click the **Add account** card. Pick **Claude**, **Codex**,
-   **Cursor** or **Antigravity**, give it a name (`Work`; the id is made from it unless you type one), choose its
-   config folder (`/Users/you/.claude-work`, or **Choose…**; left empty it is `~/.claude-<id>`, `~/.codex-<id>`,
-   `~/.cursor-<id>` or `~/.antigravity-<id>`), then click **Add account**. Two accounts never share a config folder:
-   adding or editing one onto a folder another
-   account already uses is refused, since it would be one login under two names. Each account shows as a card: its provider
-   mark in the account's color, its name (click it, or the pencil, to edit in place) and its config folder, with a
-   copy button.
-2. Press **Log in** on its card. For Claude that opens a terminal tab running `claude auth login` with
+1. Open Settings (<kbd>⌘,</kbd>) → **Providers** and click **+** beside the heading (or **Add account** at the
+   end of the list). The **Add provider account** dialog takes three steps: pick **Claude**, **Codex**, **Cursor** or
+   **Antigravity**; give it a name (`Work`; the id is made from it unless you type one: lowercase letters, digits
+   and dashes, and not one another account has, or **Next** says why it can't go on); then its config folder
+   (`/Users/you/.claude-work`, or **Choose…**; left empty it is `~/.claude-<id>`, `~/.codex-<id>`,
+   `~/.cursor-<id>` or `~/.antigravity-<id>`) and an optional GitHub folder. **Back** keeps what you typed.
+   **Add account** saves it; **Add and log in** saves it and opens its login terminal. Esc closes the dialog and
+   saves nothing. Two accounts never share a config folder: adding or editing one onto a folder another account
+   already uses is refused, since it would be one login under two names.
+
+   Providers lists your accounts on the left (each with its provider mark in the account's color, its name and
+   whether it is signed in) and shows the selected one on the right: its sign-in with **Log in**, its config folder
+   (with a copy button), its GitHub folder, **Edit** (the form, in place; **Save** or Esc) and **Remove**. Up and
+   Down move through the list; Return goes to **Log in**. In a narrow window the list sits above the account.
+2. Press **Log in** on its account. For Claude that opens a terminal tab running `claude auth login` with
    `CLAUDE_CONFIG_DIR` set to the account's folder (and its GitHub folder as `GH_CONFIG_DIR`, when it has one), so
    the login lands in that folder and nowhere else. SkyeLab creates the folder first, private to you, and never sees
    the token. Signing in from a shell works too: `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login`.
 
-Each account card says whether that account is signed in: **Signed in as you@example.com**, **Not signed in** (and
+Each account says whether it is signed in: **Signed in as you@example.com**, **Not signed in** (and
 **Log in** turns blue), **claude not found** (or codex, cursor-agent) when the CLI isn't on the PATH SkyeLab searched
-(hover it for that PATH), or **Couldn't check sign-in** when the CLI couldn't answer (hover it for why). On a signed-in card the button reads **Log in again**: it signs
+(hover it for that PATH), or **Couldn't check sign-in** when the CLI couldn't answer (hover it for why). On a signed-in account the button reads **Log in again**: it signs
 the account in afresh, for example as another user. Opened from the Dock,
 Finder or a desktop launcher, SkyeLab reads PATH and a few setup variables from your login shell at startup (as a
 terminal would), so CLIs in `~/.local/bin`, Homebrew or npm folders are found. SkyeLab asks the
 account's own CLI with only that account's folder (`claude auth status`, `codex login status`, `cursor-agent status`, or an Antigravity ACP `session/new` probe), never reads a token,
-and asks again once a Log in terminal ends, or when Settings opens a minute or more later. A card with a GitHub folder
+and asks again once a Log in terminal ends, or when Settings opens a minute or more later. An account with a GitHub folder
 also shows its GitHub login, as **Source control** does. The setup page shows the same on its account cards, with
 **Log in** on one that is signed out.
 
@@ -146,7 +152,7 @@ Each composer (a thread, a side chat, a new thread's draft, a delegated child) s
 footer, or **No account** in the warning color; a thread always shows its own account, even when the folder's
 default is another. The header and the status bar no longer show the account, and this chip never shrinks to a dot or a few
 letters. The status bar shows the folder. The Changes panel's ✨ buttons name the
-account in their tooltip. To manage accounts, open Settings → Accounts (<kbd>⌘,</kbd>). A new thread takes the
+account in their tooltip. To manage accounts, open Settings → Providers (<kbd>⌘,</kbd>). A new thread takes the
 project's default account; in a folder with no default it takes the first account allowed there.
 
 A thread keeps its account for good. Rebinding (or unbinding) its folder changes only the default for new threads:

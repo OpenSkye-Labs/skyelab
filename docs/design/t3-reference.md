@@ -109,6 +109,13 @@ Tinted surfaces (`--warning-surface`, `--error-surface`) are the color at 8% (li
   a breadcrumb header with Restore defaults and ×; a centered column of bold section titles over one rounded card of
   rows (label, muted description, control on the right). SkyeLab: `settings/page.rs`, `nav.rs`, `widgets.rs`, drawn
   by `workspace/settings_tab.rs` as a deferred layer in the workspace (the `overlay` backdrop), one per window.
+- Providers (`settings/ProviderSettingsPanel.tsx`, `ProviderInstanceCard.tsx`, `AddProviderInstanceDialog.tsx`): one
+  card split into a `17rem` list (rows with dividers: icon, `text-sm font-medium` name, an `text-xs` muted status
+  line with a dot only for warning or error; the whole row selects; "+ Add provider" last) and the selected
+  instance's detail (header, then titled rows); stacked below 48rem. Add is a dialog in steps. SkyeLab's
+  Providers (`settings/providers/`) keeps that shape for accounts: no enable switch (accounts.toml has no off
+  state), no version, models or usage sections yet, Edit opens the form in the pane (Save, not per-field), and
+  Remove is the pane's last row so Return from the list lands on Log in.
 - Breadcrumb: project (14 px favicon + name, muted) `/` thread title (`text-sm font-medium`, foreground), gap 12, the
   separator in `icon-muted` (`chat/ChatHeader.tsx:254-414`, `W/components/WorkspaceBreadcrumb.tsx:14,27-58`).
 - Right: ghost 28 px icon toggles for panels (`chat/PanelLayoutControls.tsx:63-174`). Branch and environment live in the

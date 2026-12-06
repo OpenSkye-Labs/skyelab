@@ -38,3 +38,6 @@ the basics are in [accessibility.md](accessibility.md).
   border; on an element with no border width it draws nothing, and no test reads paint. The Changes file rows and diff
   gutters passed every walk with no ring until a live check looked (#231): give such a row `.border_1()` with a
   transparent color, and check a new roving stop's ring in a screenshot.
+- **`.test_support()` before `.track_focus(..)`.** The observed wrapper records an element's focus handle only when
+  `track_focus` is called on it; `el.track_focus(&h).test_support()` draws and focuses fine but its snapshot never
+  says `focused`, so `focused_node` finds nothing (Providers' rows, 2026-12-06). Write `el.test_support().track_focus(&h)`.

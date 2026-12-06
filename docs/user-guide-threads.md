@@ -96,7 +96,7 @@ say so: it names the folder, its default account and each of your Codex (or Clau
 is a plain button per account, **Rebind <folder> to <account>** (**Bind …** for a folder with no default), that you
 click on purpose. It changes only the project's default: the threads already there keep their own accounts and keep
 running. The button saves the binding the same way Settings → Folder bindings does, then continues. With no such
-account yet, it points you at Settings → Accounts.
+account yet, it points you at Settings → Providers.
 
 A session can't move between providers, so the new thread's first message starts with a portable transcript of the
 original: your messages and the agent's answers kept whole, each command as the command, whether it failed and its
