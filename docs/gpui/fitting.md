@@ -175,3 +175,7 @@ A floor measured from a stand-in (the composer footer's branch: icon plus the na
 drawn chip's chrome. When the branch became a `Button` with a caret after a send (#287), a floor measured from the
 plain label left the name a few letters short of six. Build the floor from the same helper that draws the chip
 (`ThreadView::branch_button`), with only the label swapped, and a layout change keeps them equal.
+
+A `flex_wrap` row of items joined by "·" (an account card's `provider · id · status`) puts each separator in one
+`h_flex` with the item after it, never as its own child. As separate children, a status too long for the line wraps
+alone and leaves the line above ending on a bare "·" (#300, `settings/status_separator_test.rs`).
