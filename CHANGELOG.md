@@ -11,7 +11,7 @@ All notable changes to SkyeLab are listed here. The format follows
 ### Added
 
 - **Your machines in one app.** Saved machines connect on their own and list their projects and threads in the one
-  sidebar. A thread on another machine works like a local one: the composer with `@` files, Changes, Files, git,
+  sidebar. A thread on another machine has most of what a local one has: the composer with `@` files, Changes, Files, git,
   branch switching, terminals and project scripts, usage and spend ([docs/user-guide-machines.md](docs/user-guide-machines.md)).
 - Per-device scopes, and adding a project on another machine.
 - **Usage** and **Scheduled tasks** open as their own dialogs.
@@ -36,6 +36,8 @@ All notable changes to SkyeLab are listed here. The format follows
 ### Known limits
 
 - The Windows installer is not code-signed yet.
+- Some local tools are not there yet on a thread on another machine, and a Windows machine can't serve terminals to
+  another machine yet.
 
 ## [0.1.8]
 
