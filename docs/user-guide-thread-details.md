@@ -14,14 +14,14 @@ bound account.
     background fetch (Settings → Diffs & pull requests → **Fetch remote**). If that fetch failed, a line under the row says why.
   - **Pull N commits** shows while the upstream is ahead. It runs **Pull** (below).
   - **Commit & push** opens a menu that says which GitHub login pushes (the thread's account's own `gh` login, read
-    against `accounts.toml` as saved now; if the folder has been bound to another account since, it shows the refusal
+    against `accounts.toml` as saved now; if the project turned that account off since, it shows the refusal
     Push would give instead), then
     **Commit**, **Commit & push**, **Push**, **Pull** and **Open PR** (**View PR** once the thread has one). Pull fetches,
     then fast-forwards the branch to its upstream; it refuses when the folder has uncommitted changes to tracked files,
     when the branch has no upstream yet, and when the branch has commits the upstream doesn't (merge or rebase by hand). Each runs in the
-    Changes tab with the same checks as its buttons there: the folder must still be bound to the thread's account,
-    and Push and Open PR need that account's GitHub login. Without one, the menu says **This folder's account isn't
-    signed in to GitHub.**, **Commit & push**, **Push**, **Pull** and **Open PR** are dimmed and say why, and
+    Changes tab with the same checks as its buttons there: the thread's account must still be allowed in its folder,
+    and Push and Open PR need that account's GitHub login. Without one, the menu says **This account isn't signed
+    in to GitHub.**, **Commit & push**, **Push**, **Pull** and **Open PR** are dimmed and say why, and
     **Sign in to GitHub** opens Settings → Source control on that account's own **Set up** or **Log in** button (never
     another account's). The Changes tab says the same, with its own **Sign in to GitHub** button, and keeps **Push** and
     **Pull request…** off until then. Commit and Open PR use the message and title typed in
@@ -50,8 +50,8 @@ bound account.
   list over. See [Accounts](user-guide-accounts.md) for which servers load.
   A server that **Needs sign-in** has a **Sign in** button. It opens a terminal tab, **Sign in: <server>**, that runs
   the agent's own login for that one server (`claude mcp login <server>`, or `codex mcp login <server>` on a Codex
-  account) in the thread's folder, under the account that folder is bound to. SkyeLab refuses when the folder is no
-  longer bound to the thread's account. When the login finishes, a notice offers **Restart**: the running agent loaded
+  account) in the thread's folder, under the thread's own account. SkyeLab refuses when the project turned that
+  account off. When the login finishes, a notice offers **Restart**: the running agent loaded
   its servers when it started, so the new sign-in reaches it only in a new process (your next message resumes the
   session there). Codex reports a missing sign-in as a failed start whose error says to run `codex mcp login`;
   SkyeLab shows those as **Needs sign-in** too.
@@ -79,7 +79,7 @@ bound account.
   Once read, the row shows the PR's state (**Open**, **Draft**, **Merged**, **Closed**, colored like its sidebar badge),
   then its checks (passing, running, or **N checks failing** with each failing check listed; click one to open its
   page) and its review (**Approved**, **Changes requested**, **Awaiting review**). SkyeLab reads it with the thread's
-  account's own `gh`, only while the thread's folder is still bound to that account, one PR at a time: an open PR
+  account's own `gh`, only while that account may still run in the thread's folder, one PR at a time: an open PR
   every 5 minutes, and the shown thread's again on window focus or when you open it if its last read is a minute old. A merged PR is never read again, across restarts too. A closed one is read again only when you open its thread or focus its window, at most once an hour, so a reopened PR turns Open
   (linking another PR starts over). An account with no GitHub login shows **Sign in to GitHub** (it opens
   Settings → Source control) and `gh` is never run for it. The sidebar badge takes the state's icon and color, with a small

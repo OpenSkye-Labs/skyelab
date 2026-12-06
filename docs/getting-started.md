@@ -52,11 +52,11 @@ More: [accounts](user-guide-accounts.md).
 ## 3. Bind your folders
 
 In Settings → **Folder bindings**, pick an account and choose a folder. Everything
-under that folder now runs on that account. The deepest binding wins, so `~/work` can be your work account and
-`~/work/oss-fork` your personal one.
+under that folder now starts on that account by default. The deepest binding wins, so `~/work` can default to your
+work account and `~/work/oss-fork` to your personal one. A project can also turn accounts off.
 
-A folder with no binding never runs an agent. SkyeLab asks you to bind it first. It never falls back to a default
-account.
+A folder with no binding has no default: its new threads start under your first account. Each thread keeps its own
+account after that, even if you change the project's default.
 
 ## 4. MCP servers, per account
 
@@ -124,8 +124,9 @@ The log leaves out prompts, environment values and tokens. More: [debugging](deb
 - **Repo settings don't load.** Agents ignore a repo's `.claude/settings.json`, its hooks and its `.mcp.json`, so a
   cloned repo can't add tools or run code. Your account's own settings and servers still load. See
   [security](security.md).
-- **Repo hooks are skipped in shared repos.** Commit, Push and Pull skip the repo's git hooks when another account
-  can reach that repo (a worktree or folder bound to another account). The note says **Hooks skipped**.
+- **Repo hooks are skipped in shared repos.** Commit, Push and Pull run the repo's git hooks only when the thread's
+  account is the project's default and the project turned every other account off, across all its worktrees.
+  Otherwise another account's agent could have written them, and the note says **Hooks skipped**.
 - **Private agent tabs.** An agent's browser tab has its own throwaway profile. It never sees your own tabs or
   logins, and its pages can't open your system browser.
 - **GitHub over https only.** Push and Pull use the account's `gh` login over https. ssh remotes are refused, because

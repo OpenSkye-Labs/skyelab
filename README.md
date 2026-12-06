@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>A native desktop app for running coding agents, where every folder is locked to one account.</b>
+  <b>A native desktop app for running coding agents, where every thread runs under the account you picked, and only that one.</b>
 </p>
 
 <p align="center">

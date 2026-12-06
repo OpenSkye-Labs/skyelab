@@ -38,7 +38,7 @@ folders and offers to add them. More: [accounts](user-guide-accounts.md).
 3. The deepest binding wins: bind `~/work` to your work account and `~/work/oss-fork` to your personal one.
 4. Use **Test a folder** to check which account a path gets.
 
-There is no default account. A folder with no binding never runs an agent; the thread asks you to bind it first.
+A folder with no binding has no default: a new thread there starts under your first account allowed there.
 
 ## 4. MCP servers, per account
 
@@ -78,7 +78,8 @@ More: [managing threads](user-guide-managing-threads.md).
 
 ## What differs from T3
 
-- **One account per folder, enforced.** A thread can't start under the wrong login.
+- **Accounts are checked on every run.** A thread runs only under its own account, and never under one the project
+  turned off or whose login changed.
 - **Quitting stops agents.** While an agent works or waits for you, Quit asks first and lists what will stop.
   More: [windows and quitting](user-guide-windows.md#quitting).
 - **A repo's `.claude/settings.json` is ignored**, with its hooks and `.mcp.json`, so a cloned repo can't add tools
