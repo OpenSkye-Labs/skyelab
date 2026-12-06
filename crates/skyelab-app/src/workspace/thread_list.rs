@@ -149,6 +149,7 @@ impl Workspace {
                     machine: None,
                     same_project,
                     same_account: one_account
+                        && own.is_some()
                         && matches!(account, Some(Some(a)) if a.id == t.account_id),
                 },
             );
