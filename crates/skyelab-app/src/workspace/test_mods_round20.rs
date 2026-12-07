@@ -7,3 +7,5 @@ mod markdown_code_header_test;
 // #335: chat body parity (the plan card's title and actions, subagent panel, viewed images).
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod plan_card_335_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod viewed_images_335_test;

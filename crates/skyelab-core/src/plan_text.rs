@@ -68,7 +68,9 @@ pub fn without_title(plan: &str) -> &str {
     let Some(t) = title(plan) else {
         return plan;
     };
-    let start = plan.trim_start_matches('\u{feff}').trim_start_matches(['\n', '\r', ' ', '\t']);
+    let start = plan
+        .trim_start_matches('\u{feff}')
+        .trim_start_matches(['\n', '\r', ' ', '\t']);
     let (first, rest) = start.split_once('\n').unwrap_or((start, ""));
     match title(first) {
         Some(f) if f == t => rest.trim_start_matches(['\n', '\r']),

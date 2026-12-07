@@ -208,7 +208,16 @@ pub(super) fn render_item<V: ItemsView>(
     ROWS_BUILT.with(|n| n.set(n.get() + 1));
     let _render = crate::debug_renders::count("timeline row");
     let row = timeline_fold::fold_row(this, ix, |this, cx| render_row(this, ix, window, cx), cx);
-    super::find_marks::mark_row(this, ix, row, cx)
+    let row = super::find_marks::mark_row(this, ix, row, cx);
+    // T3's viewed images: under the run of work that read them, folded or not.
+    match super::viewed_images::strip(this, ix, cx) {
+        Some(images) => v_flex()
+            .w_full()
+            .child(row)
+            .child(images)
+            .into_any_element(),
+        None => row,
+    }
 }
 
 fn render_row<V: ItemsView>(

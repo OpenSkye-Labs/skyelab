@@ -82,6 +82,7 @@ mod terminals;
 pub(crate) mod usage_page;
 pub(crate) mod usage_page_render;
 pub(crate) mod usage_poll;
+mod viewed_images;
 #[cfg(test)]
 use terminal_launch::terminal_env;
 use terminal_launch::unbound_root;
