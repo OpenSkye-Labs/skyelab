@@ -403,6 +403,9 @@ impl Workspace {
                 // Files its replies and cards name open in the Preview tab: a side chat changes none to review.
                 let events = cx.subscribe_in(&view, window, |ws, view, e, window, cx| {
                     let (path, line) = match e {
+                        ThreadViewEvent::OpenSubagent(id) => {
+                            return ws.open_subagent(view, id, window, cx);
+                        }
                         ThreadViewEvent::Preview(path, line) => (path, *line),
                         ThreadViewEvent::OpenPath(path) => (path, None),
                         _ => return,

@@ -261,6 +261,7 @@ impl Workspace {
         };
         self.sync_terminals(window, cx);
         self.sync_side_chats(window, cx);
+        self.sync_subagent_panel(window, cx);
         self.load_scripts(cx); // the palette's scripts are the shown thread's project's
         self.fit_docks_to_page(window, cx);
         self.refresh_details(cx);
