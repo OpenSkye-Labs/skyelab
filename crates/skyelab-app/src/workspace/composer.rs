@@ -424,7 +424,7 @@ impl ThreadView {
                 .icon(SkyeIcon::ArrowUp)
                 .rounded(round)
                 .tooltip({
-                    let key = composer_keys::send_key(cx);
+                    let key = self.send_key(cx);
                     if running {
                         // When the send key already needs ⌘, the other action adds ⇧ (T3's rule).
                         let alt = ui::keys(if key == "↩" { "⌘↩" } else { "⇧⌘↩" });
@@ -439,7 +439,7 @@ impl ThreadView {
                     }
                 })
                 .when(self.is_side_chat(), |b| {
-                    let key = composer_keys::send_key(cx);
+                    let key = self.send_key(cx);
                     b.accessibility_label(if running {
                         format!("Send side chat follow-up ({key})")
                     } else {

@@ -83,14 +83,18 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     super::composer_picker_keys::bind_keys(cx);
 }
 
-/// The send key the Send shortcut setting gives an empty prompt, spelled for this platform.
-pub(in crate::workspace) fn send_key(cx: &App) -> String {
-    if crate::workspace::thread_extras::prefs::get(cx)
-        .send_shortcut
-        .enter_sends("")
-    {
-        "↩".to_owned()
-    } else {
-        crate::ui::keys("⌘↩")
+impl super::thread::ThreadView {
+    /// The key that sends the prompt as it stands under the Send shortcut setting (a multi-line draft may need ⌘),
+    /// spelled for this platform.
+    pub(in crate::workspace) fn send_key(&self, cx: &App) -> String {
+        let prefs = crate::workspace::thread_extras::prefs::get(cx);
+        if prefs
+            .send_shortcut
+            .enter_sends(&self.prompt.read(cx).value())
+        {
+            "↩".to_owned()
+        } else {
+            crate::ui::keys("⌘↩")
+        }
     }
 }
