@@ -172,12 +172,34 @@ impl ThreadView {
                 };
                 (measure(floor, whole, &family, window, cx) + px(1.)).max(BRANCH_FLOOR)
             });
-        let end = self.render_footer_end(true, true, true, branch_floor, cx);
+        // Full access always says so (#310): its name is in the end's widths. Another mode's name gets room last.
+        let bypass = self.mode == skyelab_agent::Mode::Bypass && !side;
+        let end = self.render_footer_end(true, true, true, bypass, branch_floor, cx);
         let end_min = measure(end, whole, &family, window, cx);
-        let end = self.render_footer_end(true, true, false, branch_floor, cx);
+        let end = self.render_footer_end(true, true, false, bypass, branch_floor, cx);
         let end_short = measure(end, whole, &family, window, cx).min(end_min);
-        let end = self.render_footer_end(true, false, true, branch_floor, cx);
+        let end = self.render_footer_end(true, false, true, bypass, branch_floor, cx);
         let end_max = measure(end, whole, &family, window, cx).max(end_min);
+        let perms_label = match bypass {
+            true => px(0.),
+            false => {
+                let named = measure(
+                    self.render_mode_picker(false, cx),
+                    whole,
+                    &family,
+                    window,
+                    cx,
+                );
+                let icon = measure(
+                    self.render_mode_picker(true, cx),
+                    whole,
+                    &family,
+                    window,
+                    cx,
+                );
+                named - icon
+            }
+        };
         // The label rule (#175, #252): a chip shows its whole label or moves into the "…", in the order room goes
         // out. A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to
         // the account).
@@ -199,6 +221,7 @@ impl ThreadView {
             checkout_menu: checkout_w.filter(|_| picks),
             checkout_word: checkout_w.filter(|_| !picks),
             more: more_w,
+            perms_label,
         });
         // The checkout's word after a send is always drawn (#261); a draft's menu only with its label.
         let checkout_shown = checkout_w.filter(|_| !picks || labels.checkout);
@@ -213,6 +236,13 @@ impl ThreadView {
             true => (end_min, end_max),
             false => (end_short, end_max - (end_min - end_short)),
         };
+        let perms = bypass || labels.perms;
+        let named = if perms && !bypass {
+            perms_label
+        } else {
+            px(0.)
+        };
+        let (end_floor, end_ceil) = (end_floor + named, end_ceil + named);
         let owned = self.owned_by(window);
         let view_id = cx.entity_id();
         // The row's width, read by the next frame's choice. Only the owner window measures, or two windows of
@@ -348,7 +378,7 @@ impl ThreadView {
             )
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
-                self.render_footer_end(false, false, labels.meter, branch_floor, cx)
+                self.render_footer_end(false, false, labels.meter, perms, branch_floor, cx)
                     .debug_selector(move || format!("footer-item-3-{view}"))
                     .ml_auto()
                     .flex_basis(end_floor)

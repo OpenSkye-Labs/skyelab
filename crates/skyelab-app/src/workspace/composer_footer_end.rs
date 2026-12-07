@@ -15,12 +15,13 @@ pub(super) const BRANCH_FLOOR: Pixels = px(60.);
 impl ThreadView {
     /// The footer's git state; `measuring` for a copy laid out alone to size its slot, `floor` for the narrowest
     /// it gets (the branch at its floor, the rest whole), and `word` for the meter's "context" and the Changes
-    /// button's "changed" (#236: they go before the account is cut).
+    /// button's "changed" (#236: they go before the account is cut), and `perms` for the permissions chip's name.
     pub(super) fn render_footer_end(
         &self,
         measuring: bool,
         floor: bool,
         word: bool,
+        perms: bool,
         branch_floor: Pixels,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
@@ -176,8 +177,8 @@ impl ThreadView {
                             .into_any_element()
                     }),
             )
-            // Last, as T3's: the permissions chip, its name dropped with the meter's word when room is short.
-            .child(self.render_mode_picker(!word, cx))
+            // Last, as T3's: the permissions chip.
+            .child(self.render_mode_picker(!perms, cx))
     }
 
     /// Whether the footer's branch chip opens the picker: this machine's folder (a draft, or a sent thread not in a
