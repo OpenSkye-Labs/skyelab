@@ -2,6 +2,13 @@
 
 [Back to threads](user-guide-using-threads.md)
 
+- **Markdown as you type.** Headings, bold, italic, code, strikethrough, links, lists, tasks, quotes, rules and code
+  blocks are styled in the prompt; a construct's raw markers (`**`, `#`, a fence) show brighter while the caret is in
+  it. The agent gets exactly the Markdown you typed. <kbd>⇧↩</kbd> continues a list, task or quote item (the next
+  number, an unchecked box) and ends the list on an empty one; <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> indent or outdent it.
+  ```` ``` ```` then <kbd>↩</kbd> starts a code block: <kbd>↩</kbd> there adds a line at the same indent (it doesn't send),
+  <kbd>Tab</kbd> indents, and a closing ```` ``` ```` or two blank lines end it. Inline chips are never styled.
+  **Settings → Chat → Rich text composer** turns it all off.
 - **Attach** (the paperclip), drag files onto the composer, or paste an image or copied files. Images (PNG, JPEG,
   GIF, WebP), PDFs and text files work: up to 100 files and 80 MB per message, images up to 10 MB each and other
   files up to 5 MB. Images sit in a row of thumbnails above the prompt, each with an × to remove it; a click opens

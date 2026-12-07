@@ -29,6 +29,7 @@ pub(super) struct Spec {
     pub small: bool,
     pub rows: (usize, usize),
     pub submit: bool,
+    pub markdown: bool,
     pub disabled: bool,
     pub text: String,
     pub placeholder: &'static str,
@@ -44,6 +45,7 @@ impl Spec {
             small: true,
             rows: (2, 6),
             submit: false,
+            markdown: false,
             disabled: false,
             text: text.to_owned(),
             placeholder: "",
@@ -108,6 +110,7 @@ impl Area {
                     TextInput::new(window, cx)
                         .auto_grow(min, max)
                         .submit_on_enter(spec.submit)
+                        .markdown(spec.markdown)
                         .placeholder(spec.placeholder)
                 });
                 input.update(cx, |i, cx| i.set_value(&spec.text, window, cx));

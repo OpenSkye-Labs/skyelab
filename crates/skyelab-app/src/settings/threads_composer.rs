@@ -1,4 +1,4 @@
-//! Settings → Chat's composer menus: when Enter sends, and what a message sent mid-turn does.
+//! Settings → Chat's composer menus: when Enter sends, what a message sent mid-turn does, and live Markdown.
 
 use super::Settings;
 use gpui::{AnyElement, Context};
@@ -58,5 +58,24 @@ impl Settings {
         });
         let shown = ("Follow-up behavior", label.to_owned());
         self.dropdown("chat-follow-up", shown, key(now), options, pick, cx)
+    }
+
+    /// Settings → Chat's rich text switch (T3's "Rich text composer").
+    pub(super) fn rich_text_setting(&self, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        super::widgets::setting(
+            true,
+            "Rich text composer",
+            "Styles Markdown as you type and shows its raw markers where the caret is; the agent gets exactly the \
+             Markdown typed. Shift+Enter continues a list, Tab and Shift+Tab indent it, and Enter in a code block \
+             keeps its indent.",
+            crate::ui::Switch::new("chat-rich-text")
+                .checked(on)
+                .accessibility_label("Rich text composer")
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    let on = *on;
+                    this.set_threads(move |t| t.rich_text_composer = on, cx)
+                })),
+            cx,
+        )
     }
 }

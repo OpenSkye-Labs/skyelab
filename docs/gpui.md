@@ -119,7 +119,7 @@ See [gpui/accessibility.md](gpui/accessibility.md) and, for the checks that span
 ## SkyeLab's own UI kit
 
 How kit components, windows and dialogs are built: [gpui/kit.md](gpui/kit.md).
-Text fields and text areas (ours, the composer's too: inline tokens, read-only, paste hook; the code editor too, the file preview's since 6d-2c): [gpui/text-input.md](gpui/text-input.md).
+Text fields and text areas (ours, the composer's too: inline tokens, read-only, paste hook; the code editor too, the file preview's since 6d-2c): [gpui/text-input.md](gpui/text-input.md); Markdown: [gpui/text-input-markdown.md](gpui/text-input-markdown.md).
 Virtualized lists (selection, row heights): [gpui/lists.md](gpui/lists.md).
 Window text selection (`ui::selection`, the two engines, Cmd-C): [gpui/selection.md](gpui/selection.md).
 

@@ -49,3 +49,20 @@ fn diffs_wrap_long_lines_by_default_as_t3s_do() {
     let off: super::DiffSettings = toml::from_str("wrap = false").expect("parse");
     assert!(!off.wrap, "a saved choice still wins");
 }
+
+#[test]
+fn rich_text_composer_is_on_by_default_and_turns_off() {
+    assert!(AppSettings::default().threads.rich_text_composer);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("settings.toml");
+    AppSettings::update(&path, |s| s.threads.rich_text_composer = false).expect("save");
+    assert!(
+        !AppSettings::load(&path)
+            .expect("load")
+            .threads
+            .rich_text_composer
+    );
+    std::fs::write(&path, "[threads]\n").expect("write");
+    let old = AppSettings::load(&path).expect("a file from before the setting loads");
+    assert!(old.threads.rich_text_composer);
+}
