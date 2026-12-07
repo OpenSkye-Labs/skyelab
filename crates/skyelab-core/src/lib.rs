@@ -31,6 +31,7 @@ pub mod keymap;
 pub mod onboarding;
 pub mod outside_clients;
 pub mod page_hosts;
+pub mod plan_text;
 mod write_atomic;
 use write_atomic::write_atomic;
 pub mod limit_reset;
