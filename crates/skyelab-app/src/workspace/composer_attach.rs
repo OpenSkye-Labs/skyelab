@@ -62,6 +62,7 @@ impl ThreadView {
         let held = &self.composer.attachments;
         let mut room = max_files.saturating_sub(held.len());
         let mut budget = max_bytes.saturating_sub(held.iter().map(|a| a.data.len()).sum());
+        let account = self.composer_account();
         let task = cx.background_spawn(async move {
             let mut out = Vec::new();
             let mut full = None;
@@ -71,8 +72,20 @@ impl ThreadView {
                 } else if full.is_none() && room == 0 {
                     full = Some(format!("a message can carry up to {max_files} files"));
                 } else if full.is_none() {
-                    room -= 1;
                     let read = read_attachment(&path);
+                    // A file the account refuses never reaches the composer, so it takes no room and no bytes.
+                    let unfit = read
+                        .as_ref()
+                        .ok()
+                        .zip(account.as_ref())
+                        .and_then(|(a, acct)| {
+                            super::composer_state::unfit(acct, std::slice::from_ref(a))
+                        });
+                    if let Some(why) = unfit {
+                        out.push(Dropped::File(Err(why)));
+                        continue;
+                    }
+                    room -= 1;
                     let len = read.as_ref().map_or(0, |a| a.data.len());
                     if len > budget {
                         full = Some(format!(
@@ -227,7 +240,7 @@ impl ThreadView {
     }
 
     /// The most files and bytes one message may carry: T3's limits here, the wire's on a thread on another machine.
-    fn attachment_caps(&self) -> (usize, usize) {
+    pub(super) fn attachment_caps(&self) -> (usize, usize) {
         match self.remote {
             Some(_) => (
                 skyelab_protocol::MAX_WIRE_ATTACHMENTS,
@@ -288,7 +301,11 @@ impl ThreadView {
         }
         match item.text() {
             Some(text) => {
-                match skyelab_core::prompt::over_limit(&text) {
+                // The prompt as it would be after the paste: what it holds around the selection, plus the text.
+                let prompt = self.prompt.read(cx);
+                let (held, range) = (prompt.value(), prompt.selected_range());
+                let after = format!("{}{text}{}", &held[..range.start], &held[range.end..]);
+                match skyelab_core::prompt::over_limit(&after) {
                     Some(why) => self.composer.notice = Some(why.into()),
                     None => self.prompt.update(cx, |p, cx| p.replace(text, window, cx)),
                 }

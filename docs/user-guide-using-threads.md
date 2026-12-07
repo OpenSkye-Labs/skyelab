@@ -21,7 +21,7 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   one large, so you can check it before sending. Other files show as chips under them. Claude gets them as image and
   document blocks. A PNG or JPEG over 5 MB is scaled down to fit Claude's 5 MB image limit for every account, so
   the image still works if you switch the thread to Claude; a GIF or WebP over 5 MB is refused on a Claude account.
-  Codex gets images and text files, not PDFs. A thread on another machine keeps that machine's limits.
+  Codex gets images and text files, not PDFs. A thread on another machine takes up to 10 files and 4 MB in all per message.
 - **Drop a folder** on the composer to add its path to the prompt (`@src/assets`, or its full path when it is outside
   the project). Nothing in it is read or sent; the agent reads the folder itself. Only on threads on this machine.
 - **Long pastes become files.** Pasting 32 KB of text or more attaches it as `pasted-text.txt`

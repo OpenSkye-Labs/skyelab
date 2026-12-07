@@ -3,6 +3,7 @@
 
 use super::thread::ThreadView;
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -35,7 +36,13 @@ impl ThreadView {
         }
         let row = || h_flex().flex_wrap().items_center().gap_2();
         Some(
+            // Two rows of tiles, then it scrolls: many images never push the prompt and Send out of the window.
             v_flex()
+                .id("composer-attachments")
+                .debug_selector(|| "composer-attachments".into())
+                .max_h(px(160.))
+                .overflow_y_scroll()
+                .a11y_scroll_area()
                 .gap_2()
                 .px_3()
                 .pt_3()

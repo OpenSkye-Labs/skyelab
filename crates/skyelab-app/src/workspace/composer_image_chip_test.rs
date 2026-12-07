@@ -43,3 +43,18 @@ fn an_image_chip_shows_the_image_and_opens_the_viewer(cx: &mut TestAppContext) {
         "NO_VIEWER: clicking the thumbnail opened nothing"
     );
 }
+
+#[gpui::test]
+fn many_images_scroll_in_a_tray_two_rows_tall(cx: &mut TestAppContext) {
+    let png = crate::ui::image_bombs::real(image::ImageFormat::Png, 8);
+    let files = (0..40)
+        .map(|i| skyelab_agent::Attachment::new(format!("{i}.png"), png.clone()).expect("a PNG"))
+        .collect();
+    let (_one, cx) = composer_with(files, cx);
+    let tray = cx.debug_bounds("composer-attachments").expect("the tray");
+    assert!(
+        tray.size.height <= gpui::px(160.),
+        "TRAY_UNBOUNDED: 40 images grow the tray to {:?}, pushing the prompt away",
+        tray.size.height
+    );
+}
