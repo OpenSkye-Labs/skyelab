@@ -6,7 +6,7 @@ use super::find_marks::word_ranges;
 use super::thread::{CONTEXT, ThreadView};
 use super::thread_items::ItemsView;
 use super::thread_model::Item;
-use super::timeline_fold::{fold_key, folded_by};
+use super::timeline_fold::{fold_key_of, fold_of};
 use super::turn_files::minimap::markdown_plain;
 use crate::ui;
 use crate::ui::ActiveTheme as _;
@@ -250,12 +250,17 @@ pub(super) trait FindHost: ItemsView {
         let Some(&ix) = self.find().matches.get(self.find().active) else {
             return cx.notify();
         };
-        if let Some(done) = folded_by(self.items(), ix) {
-            let key = fold_key(self.items(), done);
+        // A folded row shows in its fold's box, under the fold's header: open it and scroll to the header.
+        let fold = fold_of(self.items(), ix, self.live_turn());
+        if let Some(fold) = fold {
+            let key = fold_key_of(self.items(), fold);
             if !self.is_expanded(&key) {
                 self.toggle_tool(&key, cx);
             }
         }
+        let shown = fold
+            .and_then(|f| super::timeline_fold::head(self.items(), f))
+            .unwrap_or(ix);
         let collapsed = match &self.items()[ix] {
             Item::Tool(_) | Item::Subagent(_) | Item::Thinking { .. } | Item::Output { .. } => {
                 self.items()[ix].expand_id().map(str::to_owned)
@@ -267,7 +272,7 @@ pub(super) trait FindHost: ItemsView {
         }
         // A reveal alone keeps tail-follow, which puts the list back at its end on the next frame.
         self.list_state().pause_following_tail();
-        self.list_state().scroll_to_reveal_item(ix);
+        self.list_state().scroll_to_reveal_item(shown);
         cx.notify();
     }
 

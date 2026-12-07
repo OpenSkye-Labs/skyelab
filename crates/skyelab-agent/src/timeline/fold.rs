@@ -134,8 +134,8 @@ pub fn turn_start(items: &[Item], done: usize) -> usize {
 /// The rows a fold can hide.
 fn work(item: &Item) -> bool {
     match item {
-        // A visual reply stays out, above the reply, as T3 shows it.
-        Item::Tool(t) => !crate::mcp::is_rendered_page(t),
+        // A visual reply stays out, above the reply, as T3 shows it; a plan call is drawn by its plan card, which stays.
+        Item::Tool(t) => !crate::mcp::is_rendered_page(t) && t.name != crate::PLAN_TOOL,
         Item::Subagent(_)
         | Item::Thinking { .. }
         | Item::Output { .. }

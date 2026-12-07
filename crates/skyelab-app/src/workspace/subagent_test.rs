@@ -229,6 +229,8 @@ fn fake_subagent_prompt_streams_a_card(cx: &mut TestAppContext) {
             .cloned()
             .collect();
         v.lists.reset(v.items.len(), cx);
+        // Not under a running turn's live row: the card draws in the list.
+        v.session = None;
         v.toggle_tool("toolu_sa", cx);
     });
     cx.run_until_parked();

@@ -384,6 +384,10 @@ impl ItemsView for ThreadView {
                 .take_while(|i| !matches!(i, crate::workspace::thread_model::Item::Prompt(_)))
                 .any(|i| matches!(i, crate::workspace::thread_model::Item::Tool(t) if t.id == id))
     }
+    fn live_turn(&self) -> bool {
+        // A live session too: the turn count drops before its result row lands, and the fold must not open between.
+        self.turn_running() || self.session.is_some()
+    }
     fn agent_alive(&self) -> bool {
         self.session.is_some() || self.remote_thread_id().is_some()
     }
