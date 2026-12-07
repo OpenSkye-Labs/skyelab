@@ -1,14 +1,14 @@
 # @generated frozen test record; DO NOT EDIT (SKYELAB_FREEZE=write rewrites it, see ui::test_support::frozen)
 agent-review.md (dark, 271 px): rendered text	#fnv1a64:a10e079a44a0b8e1 len:830
-agent-review.md (dark, 271 px): frame	487520 bytes, fnv1a 95143fe79c284105
+agent-review.md (dark, 271 px): frame	487679 bytes, fnv1a fdd54629873d2e0d
 edge-blocks.md (dark, 271 px): rendered text	#fnv1a64:14debc010d8598e1 len:589
-edge-blocks.md (dark, 271 px): frame	331519 bytes, fnv1a d95485fa72e5009d
+edge-blocks.md (dark, 271 px): frame	331601 bytes, fnv1a 00f89c1008ad0b97
 edge-html-in-marks.md (dark, 271 px): rendered text	\"cell\\nPress Ctrl now\\n\\nx  y and see x\\n\"
 edge-html-in-marks.md (dark, 271 px): frame	28798 bytes, fnv1a 4ff60e91b8b8dfd5
 fake-table.md (dark, 271 px): rendered text	\"Here are the accounts:\\nAccount Provider Threads\\nwork Claude 12\\npersonal Codex 3\\n\\nThat is all.\\n\"
 fake-table.md (dark, 271 px): frame	60398 bytes, fnv1a 33a804c55e4d731d
 kitchen-sink.md (dark, 271 px): rendered text	#fnv1a64:6975a943e862e99c len:403
-kitchen-sink.md (dark, 271 px): frame	231899 bytes, fnv1a bd14d3791f5141c1
+kitchen-sink.md (dark, 271 px): frame	231938 bytes, fnv1a 9f91c4122b5bc78e
 tables.md (dark, 271 px): rendered text	#fnv1a64:c039f52188bf9fc5 len:1260
 tables.md (dark, 271 px): frame	594954 bytes, fnv1a bb5cd72e718d9b38
 html-inline.md (dark, 271 px): rendered text	#fnv1a64:836407efe8e7446d len:220
@@ -16,17 +16,17 @@ html-inline.md (dark, 271 px): frame	113911 bytes, fnv1a 20510855aad8c905
 html-malformed.md (dark, 271 px): rendered text	#fnv1a64:3266406fd6b59ec4 len:245
 html-malformed.md (dark, 271 px): frame	48837 bytes, fnv1a f988d175309eea4c
 html-nested.md (dark, 271 px): rendered text	#fnv1a64:c9980f5de5bca828 len:485
-html-nested.md (dark, 271 px): frame	81329 bytes, fnv1a 94d3cfe3a68598ed
+html-nested.md (dark, 271 px): frame	81366 bytes, fnv1a 1044beaa5a663c6b
 agent-review.md (dark, 455 px): rendered text	#fnv1a64:a10e079a44a0b8e1 len:830
-agent-review.md (dark, 455 px): frame	482719 bytes, fnv1a a24f78b103eca81c
+agent-review.md (dark, 455 px): frame	482829 bytes, fnv1a 87d77d6131f61269
 edge-blocks.md (dark, 455 px): rendered text	#fnv1a64:14debc010d8598e1 len:589
-edge-blocks.md (dark, 455 px): frame	331535 bytes, fnv1a 81866c5c73ed0fff
+edge-blocks.md (dark, 455 px): frame	331574 bytes, fnv1a 5b557b07bba1482c
 edge-html-in-marks.md (dark, 455 px): rendered text	\"cell\\nPress Ctrl now\\n\\nx  y and see x\\n\"
 edge-html-in-marks.md (dark, 455 px): frame	28787 bytes, fnv1a ce8f2e52e8b301a1
 fake-table.md (dark, 455 px): rendered text	\"Here are the accounts:\\nAccount Provider Threads\\nwork Claude 12\\npersonal Codex 3\\n\\nThat is all.\\n\"
 fake-table.md (dark, 455 px): frame	60381 bytes, fnv1a 8c11c5901f356b6f
 kitchen-sink.md (dark, 455 px): rendered text	#fnv1a64:6975a943e862e99c len:403
-kitchen-sink.md (dark, 455 px): frame	231909 bytes, fnv1a 7b2f52369c44d744
+kitchen-sink.md (dark, 455 px): frame	231901 bytes, fnv1a e26af83e84124e92
 tables.md (dark, 455 px): rendered text	#fnv1a64:c039f52188bf9fc5 len:1260
 tables.md (dark, 455 px): frame	615746 bytes, fnv1a 5d1ec90f9869b313
 html-inline.md (dark, 455 px): rendered text	#fnv1a64:836407efe8e7446d len:220
@@ -34,4 +34,4 @@ html-inline.md (dark, 455 px): frame	113861 bytes, fnv1a e196fd02bb93fcdd
 html-malformed.md (dark, 455 px): rendered text	#fnv1a64:3266406fd6b59ec4 len:245
 html-malformed.md (dark, 455 px): frame	48641 bytes, fnv1a 16e57ddc0364d061
 html-nested.md (dark, 455 px): rendered text	#fnv1a64:c9980f5de5bca828 len:485
-html-nested.md (dark, 455 px): frame	81380 bytes, fnv1a 016a9f79f7e5caab
+html-nested.md (dark, 455 px): frame	81376 bytes, fnv1a d44a56ca59fbd02d

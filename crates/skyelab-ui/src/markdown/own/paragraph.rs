@@ -1,17 +1,17 @@
-//! Paragraphs (inline marks, links, `<mark>`, find marks, the fade; inline code and images go to the flow) and code
-//! blocks (our highlighter, the actions hook).
+//! Paragraphs (inline marks, links, `<mark>`, find marks, the fade; inline code and images go to the flow) and the
+//! highlight cache code blocks (`code_block.rs`) color with.
 
-use super::blocks::{Draw, Key, Opts, gapped};
+use super::blocks::{Draw, Key};
 use super::flow::{Flow, ImageItem, Item, TextItem};
 use super::text::{Run, Text};
 use super::wrap::slice;
 use crate::{HighlightTheme, syntax::highlight_code};
 use gpui::{
     AnyElement, App, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveElement as _,
-    IntoElement, ParentElement as _, SharedString, StrikethroughStyle, Styled as _, UnderlineStyle,
-    Window, div, px, relative,
+    IntoElement, ParentElement as _, SharedString, StrikethroughStyle, UnderlineStyle, Window, div,
+    px,
 };
-use skyelab_core::markdown::{Code, Image, Inline, Link, Mark, Paragraph};
+use skyelab_core::markdown::{Image, Inline, Link, Mark, Paragraph};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash as _, Hasher as _};
 use std::ops::Range;
@@ -32,7 +32,7 @@ pub struct HighlightCache {
 }
 
 impl HighlightCache {
-    fn get(&mut self, lang: &str, code: &str, colors: &Arc<HighlightTheme>) -> Styles {
+    pub(super) fn get(&mut self, lang: &str, code: &str, colors: &Arc<HighlightTheme>) -> Styles {
         if !self.colors.as_ref().is_some_and(|c| Arc::ptr_eq(c, colors)) {
             self.colors = Some(colors.clone());
             self.blocks.clear();
@@ -104,7 +104,7 @@ fn layer(mut under: Run, over: &Run) -> Run {
 
 /// Fades `runs` by `fades`: the glyphs lose that share of their color, and so do a run's background and decorations,
 /// so an underline doesn't show before its text.
-fn faded(
+pub(super) fn faded(
     runs: Vec<(Range<usize>, Run)>,
     fades: &[(Range<usize>, f32)],
 ) -> Vec<(Range<usize>, Run)> {
@@ -196,7 +196,11 @@ impl Draw<'_> {
     }
 
     /// The find marks over the leaf `key` (`len` bytes), in its own offsets.
-    fn leaf_marks(&self, key: Option<Key>, len: usize) -> Vec<(Range<usize>, gpui::Hsla)> {
+    pub(super) fn leaf_marks(
+        &self,
+        key: Option<Key>,
+        len: usize,
+    ) -> Vec<(Range<usize>, gpui::Hsla)> {
         let Some(start) = key.and_then(|k| self.leaves.get(&k)).copied() else {
             return Vec::new();
         };
@@ -209,7 +213,7 @@ impl Draw<'_> {
             .collect()
     }
 
-    fn leaf_fades(&self, key: Option<Key>) -> &[(Range<usize>, f32)] {
+    pub(super) fn leaf_fades(&self, key: Option<Key>) -> &[(Range<usize>, f32)] {
         key.and_then(|k| self.fades.get(&k))
             .map_or(&[], Vec::as_slice)
     }
@@ -393,71 +397,5 @@ impl Draw<'_> {
         }
         flush(&mut text, &mut runs, &mut links, &mut items);
         items
-    }
-
-    pub fn code_block(
-        &self,
-        code: &Code,
-        opts: &Opts,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
-        let key = super::blocks::block_key(&code.span);
-        let styles = match &code.lang {
-            Some(lang) => self
-                .highlights
-                .borrow_mut()
-                .get(lang, &code.code, &self.style.colors),
-            None => Arc::default(),
-        };
-        let runs = styles
-            .iter()
-            .map(|(r, style)| {
-                (
-                    r.clone(),
-                    Run {
-                        style: *style,
-                        family: None,
-                        code: false,
-                    },
-                )
-            })
-            .collect();
-        let text = Text::new(code.code.clone().into(), faded(runs, self.leaf_fades(key)))
-            .backgrounds(self.leaf_marks(key, code.code.len()))
-            .pick(self.pick(super::select::leaf_key(key, code), 0));
-        // shortcut: the language label the engine shows when there are no actions; the app always has them.
-        let block = div()
-            .w_full()
-            .min_w_0()
-            .px_4()
-            .pt(px(14.))
-            .pb(px(14.))
-            .bg(self.style.code_background)
-            .border_1()
-            .border_color(self.style.border)
-            .font_family(self.style.mono.clone())
-            .text_size(self.style.mono_size)
-            .line_height(relative(1.6))
-            .relative()
-            .rounded(self.style.radius)
-            .child(text);
-        let block = match &self.hooks.code_actions {
-            Some(actions) => block
-                .id(("codeblock", key.map_or(opts.ix, |k| k.0)))
-                .child(
-                    div()
-                        .id("actions")
-                        .absolute()
-                        .top_2()
-                        .right_2()
-                        .bg(self.style.code_background)
-                        .rounded(self.style.radius)
-                        .child(actions(&super::CodeBlock(code), window, cx)),
-                )
-                .into_any_element(),
-            None => block.into_any_element(),
-        };
-        gapped(block, self.gap(opts))
     }
 }

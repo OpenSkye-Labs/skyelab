@@ -229,6 +229,7 @@ while IFS= read -r line; do
     *'"content":"stream'*|*'Question:\nstream'*) # `/side stream`: a side chat's first prompt ends `Question:\n`
       sh "$(dirname "$0")/fake-stream.sh" ;;
     *'"content":"mermaid'*) sh "$R" mermaid ;;
+    *'"content":"codeheader'*) sh "$R" codeheader ;;
     *'"content":"read'*) sh "$R" read ;;
     *'"content":"deeplink'*) sh "$R" deeplink ;;
     *'"content":"links'*) sh "$R" links ;;

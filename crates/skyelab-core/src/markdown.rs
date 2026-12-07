@@ -3,6 +3,9 @@
 //! module turns its tree into what the timeline draws, and appends streamed text by reparsing only the last block.
 
 mod blocks;
+mod fence;
+#[cfg(test)]
+mod fence_test;
 mod html;
 mod html_bounds;
 mod html_space;
