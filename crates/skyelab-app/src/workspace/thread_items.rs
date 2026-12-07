@@ -134,6 +134,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn child_ask(&self, _id: i64) -> Option<super::panels::Ask> {
         None
     }
+    /// Opens subagent card `id`'s timeline in a right-panel tab; false where there is none (it opens in place).
+    fn open_subagent(&mut self, _id: &str, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
+        false
+    }
     /// Whether an agent process runs: a subagent can outlive its turn (Claude's background tasks), not its agent.
     fn agent_alive(&self) -> bool {
         true

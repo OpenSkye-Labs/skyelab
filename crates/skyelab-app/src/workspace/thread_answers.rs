@@ -353,6 +353,10 @@ impl ItemsView for ThreadView {
     fn preview_path(&mut self, path: &str, line: Option<u32>, cx: &mut Context<Self>) {
         cx.emit(ThreadViewEvent::Preview(path.into(), line));
     }
+    fn open_subagent(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        cx.emit(ThreadViewEvent::OpenSubagent(id.into()));
+        true
+    }
     fn turn_files(&self, done: usize) -> Option<(u32, &[super::super::turn_files::FileStat])> {
         let f = &self.timeline.files;
         let turn =

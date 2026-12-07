@@ -9,3 +9,5 @@ mod markdown_code_header_test;
 mod plan_card_335_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod viewed_images_335_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod subagent_panel_335_test;
