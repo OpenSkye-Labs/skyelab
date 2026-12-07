@@ -279,6 +279,9 @@ pub struct ThreadSettings {
     /// The Changes tab offers a generated commit message and PR title and body (written by the thread's own account's
     /// agent, only when asked).
     pub generate_git_text: bool,
+    /// Labs: after a Claude turn, the empty composer shows Claude's predicted next prompt (`--prompt-suggestions`, one
+    /// cached request a turn against the thread's own account). Off by default.
+    pub suggest_next_prompt: bool,
     /// The permission mode (the agent layer's value: `default`, `plan`, `acceptEdits`); unset is Ask.
     pub permission_mode: Option<String>,
     pub claude_model: Option<String>,
@@ -319,6 +322,7 @@ impl Default for ThreadSettings {
         Self {
             generate_titles: true,
             generate_git_text: true,
+            suggest_next_prompt: false,
             permission_mode: None,
             claude_model: None,
             claude_effort: None,

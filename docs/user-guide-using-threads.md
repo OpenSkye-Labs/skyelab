@@ -75,7 +75,8 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   quote (`> …`) before what you typed, so you can ask about exactly that part. Scrolling hides the button.
 - **Stash** a prompt for later: <kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd> off macOS) sets aside what the composer holds (text,
   files and chips) and empties it. A **Stash** tab with the count sits on the composer's top-right edge; click it (or
-  press <kbd>⌘S</kbd> in an empty composer) to list the stashed prompts, newest first. Click one, or pick it with
+  press <kbd>⌘S</kbd> in an empty composer) to list the stashed prompts, newest first. With only one stashed,
+  <kbd>⌘S</kbd> in an empty composer restores it straight away. Click one, or pick it with
   <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd>, to take it out of the stash and add it after what you have typed;
   × deletes one. There is one stash for all projects and threads; it keeps the last 20 and survives restarts.
   A restore brings everything back (text, files, quote, terminal and diff-comment chips), whatever account it was
@@ -83,8 +84,8 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   pull request, issue or side-chat chip is checked again: it comes back only on the account it was picked under,
   while that account may still run in its folder, else a note says it was left out. A
   restore that would pass 8 chips or 100 files is refused and the entry stays in the stash.
-- **Dictate** (macOS): click the microphone left of Send, or press <kbd>⌘⇧M</kbd>. Words appear in the prompt at the
-  cursor as you speak (replacing what you had selected), and the prompt is read-only meanwhile. <kbd>⌘⇧M</kbd> again
+- **Dictate** (macOS): click the microphone left of Send, or press <kbd>⌘⇧D</kbd>. Words appear in the prompt at the
+  cursor as you speak (replacing what you had selected), and the prompt is read-only meanwhile. <kbd>⌘⇧D</kbd> again
   or the check mark finishes; <kbd>Esc</kbd> or × puts your draft back as it was; Send finishes and sends what is in the
   prompt. Switching to another tab, or anything else that takes the focus out of the thread, ends dictation and keeps
   the words heard so far (switching to another app doesn't). macOS's Speech framework does the recognition on your Mac whenever it supports your language there, so

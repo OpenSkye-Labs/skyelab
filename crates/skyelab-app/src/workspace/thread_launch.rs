@@ -75,6 +75,7 @@ impl ThreadView {
         self.details.mcp.clear();
         self.stop_requested = false;
         self.launches += 1;
+        super::composer::composer_suggest::arm_launch(cx);
         self.tick_while_working(cx); // a rerun pushes no prompt, so nothing else restarts it
         // Its prompt row is pushed by now; a rerun's kept its chips when it was first sent.
         let kept = match again {

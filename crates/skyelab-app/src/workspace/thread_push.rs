@@ -26,8 +26,13 @@ impl ThreadView {
         }
         // A prompt with no turn running starts one (a steer or queued send joins it).
         if matches!(record, Record::Prompt(_) | Record::Steer(_)) {
+            self.composer.extras.suggestion = None; // it guessed this message; the next turn brings its own
+            self.composer.extras.suggestion_open = false;
             self.release.disarm();
             self.sent_before_resume(cx);
+        }
+        if matches!(record, Record::Agent(skyelab_agent::Event::Result { .. })) {
+            self.composer.extras.suggestion_open = true;
         }
         if matches!(record, Record::Prompt(_)) && !self.turn_running() {
             self.turn_started_ms = Some(crate::ui::now_ms());

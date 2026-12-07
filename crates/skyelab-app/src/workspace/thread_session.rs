@@ -1,11 +1,11 @@
 //! A thread's agent session once started: the event pump that stores and shows each event,
-//! and stopping, interrupting and reaping the agent.
+//! and what happens when it ends (interrupt, Stop and kill: `thread_stop.rs`).
 
 use super::saves::save;
-use super::{Interrupt, Record, SharedStore, Stop, ThreadView, ThreadViewEvent, lock};
-use anyhow::{Context as _, Result};
+use super::{Record, SharedStore, ThreadView, ThreadViewEvent, lock};
+use anyhow::Result;
 use futures::future::Either;
-use gpui::{AppContext as _, Context, Window};
+use gpui::{AppContext as _, Context};
 use skyelab_agent::{Event, Session};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -97,11 +97,13 @@ impl ThreadView {
                 // Streaming text is shown, never stored: the complete block that follows is.
                 // After Stop, what streamed is already kept as a partial message (`finish`), so a killed agent's
                 // last deltas aren't shown as a second one.
-                if let Event::Hook { id, name, running } = event {
-                    let shown = this.update(cx, |this, cx| {
-                        if launch == this.launches {
-                            this.on_hook(id, name, running, cx)
-                        }
+                // A running hook and Claude's next-prompt guess are shown, never stored.
+                if matches!(event, Event::Hook { .. } | Event::Suggestion { .. }) {
+                    let shown = this.update(cx, |this, cx| match event {
+                        _ if launch != this.launches => {}
+                        Event::Hook { id, name, running } => this.on_hook(id, name, running, cx),
+                        Event::Suggestion { text } => this.on_suggestion(text, cx),
+                        _ => {}
                     });
                     if shown.is_err() {
                         return;
@@ -323,72 +325,6 @@ impl ThreadView {
             self.resume_refused = Some(why.into());
         }
         cx.notify();
-    }
-
-    pub(in crate::workspace) fn interrupt(
-        &mut self,
-        _: &Interrupt,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.remote.is_some() {
-            return self.remote_interrupt(cx);
-        }
-        if let Some(session) = self.session.clone() {
-            self.in_background(cx, move || lock(&session)?.interrupt());
-            if self.turn_running() {
-                self.interrupt_pending(cx);
-            }
-        }
-    }
-
-    pub(in crate::workspace) fn stop(&mut self, _: &Stop, _: &mut Window, cx: &mut Context<Self>) {
-        // Remote: the other machine interrupts.
-        if self.remote.is_some() {
-            return self.remote_interrupt(cx);
-        }
-        self.stop_requested = true;
-        // While starting, the start task sees the flag and kills the new session.
-        if !self.starting {
-            self.kill(cx);
-        }
-        cx.notify();
-    }
-
-    /// Kills the agent. The pump keeps storing what it already printed, then `ended` runs.
-    pub(super) fn kill(&mut self, cx: &mut Context<Self>) {
-        let (Some(session), Some(thread)) = (self.session.clone(), &self.thread) else {
-            return;
-        };
-        let (store, id) = (self.backend.store.clone(), thread.id);
-        let cut = self.turn_running();
-        let status = super::teardown::ended_status(cut || self.marked_interrupted());
-        // Now, so the stream's `ended` (it may run first) keeps it.
-        if let Some(t) = &mut self.thread {
-            t.status = status.into();
-        }
-        self._task = Some(cx.spawn(async move |this, cx| {
-            let stopped = cx
-                .background_spawn(async move {
-                    lock(&session)?.kill().context("stopping the agent")?;
-                    lock(&store)?.set_thread_status(id, status)
-                })
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                if let Err(e) = stopped {
-                    return this.show_error(e, cx);
-                }
-                this.session = None; // killed and reaped, so dropping it doesn't wait
-                // Stopped mid-turn: its end checkpoint is queued now, before a resume can start the next turn.
-                if this.turns.swap(0, Ordering::SeqCst) > 0 {
-                    this.checkpoint_turn_end(cx);
-                }
-                this.finish(cx); // stores cut-off text first
-                if cut {
-                    this.save_now(super::teardown::cut_off(this.turn_started_ms), cx);
-                }
-            });
-        }));
     }
 
     /// Runs blocking work on the background executor and shows its error, if any, inline.

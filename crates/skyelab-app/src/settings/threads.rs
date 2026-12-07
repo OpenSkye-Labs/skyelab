@@ -254,6 +254,21 @@ impl Settings {
                 })),
             cx,
         )];
+        let labs = [setting(
+            true,
+            "Suggest next prompt",
+            "After a Claude turn, the empty composer shows Claude's guess at your next message: Tab takes it, Esc \
+             dismisses it. Each costs one cached request on the thread's own account. A running Claude session picks \
+             it up when it next starts.",
+            Switch::new("chat-suggest-next")
+                .checked(t.suggest_next_prompt)
+                .accessibility_label("Suggest next prompt")
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    let on = *on;
+                    this.set_threads(move |t| t.suggest_next_prompt = on, cx)
+                })),
+            cx,
+        )];
         let composer = [setting(
             true,
             "Send shortcut",
@@ -294,6 +309,12 @@ impl Settings {
                     cx,
                 ))
                 .child(self.render_visual_replies(cx))
+                .child(section(
+                    "Labs",
+                    "Experiments, off until you turn them on.",
+                    labs,
+                    cx,
+                ))
             })
             .into_any_element()
     }

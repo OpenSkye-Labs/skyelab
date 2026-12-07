@@ -67,7 +67,7 @@ pub enum Event {
     RateLimit {
         limited: bool,
         resets_at: Option<i64>,
-        /// Which window this reading is (Claude's `rateLimitType`: `five_hour`, `seven_day`, …), when it says.
+        /// Which window this reading is (Claude's `rateLimitType`, e.g. `five_hour`), when it says.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         window: Option<String>,
         /// How much of that window is used, 0 to 1, when it says.
@@ -124,6 +124,10 @@ pub enum Event {
         id: String,
         name: String,
         running: bool,
+    },
+    /// Claude's next-prompt guess (`--prompt-suggestions`): the empty composer's ghost text. Never stored.
+    Suggestion {
+        text: String,
     },
     /// A lifecycle divider: see [`crate::Divider`].
     Divider(crate::Divider),
@@ -337,6 +341,12 @@ impl Event {
                     running: kind == "hook_started",
                 })
             }
+            (Some("prompt_suggestion"), _) => match v["suggestion"].as_str().map(str::trim) {
+                Some(text) if !text.is_empty() => Some(Event::Suggestion {
+                    text: text.to_owned(),
+                }),
+                _ => return None,
+            },
             // Prompt queue states: nothing shows them.
             (Some("command_lifecycle"), _) => return None,
             (
