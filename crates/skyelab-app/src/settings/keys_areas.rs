@@ -86,6 +86,7 @@ const TABLE: &[(Area, &[&str])] = &[
             "CloseFind",
             "FocusQuestion",
             "ForkThread",
+            "EditFromHere",
             "HandOffThread",
             "ContinueInCodex",
             "ContinueInClaude",

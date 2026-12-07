@@ -28,6 +28,8 @@ fn every_listed_action_has_an_area(cx: &mut TestAppContext) {
     assert!(missing.is_empty(), "no area for {missing:?}");
     assert_eq!(area("skyelab::SendPrompt"), Some(Area::Composer));
     assert_eq!(area("skyelab::FindInThread"), Some(Area::Timeline));
+    // #329: a message's action, listed beside Fork (no default key: it needs the message it acts on).
+    assert_eq!(area("skyelab::EditFromHere"), Some(Area::Timeline));
     assert_eq!(area("skyelab::ToggleSidebar"), Some(Area::Sidebar));
     assert_eq!(area("skyelab::ToggleRightPanel"), Some(Area::Panels));
     assert_eq!(area("skyelab::NewTerminal"), Some(Area::Terminal));
