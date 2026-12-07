@@ -49,8 +49,11 @@ fn excerpt_chips_keep_their_ids_when_an_earlier_one_goes(cx: &mut TestAppContext
             .map(|c| (c.id, c.label.to_string()))
             .collect()
     });
-    // The ninth pushed the first out; the rest keep the ids their elements and buttons use.
-    let expected: Vec<(u64, String)> = (1..9).map(|n| (n, format!("Terminal {n}"))).collect();
+    // The ninth pushed the first out; the rest keep the ids their markers use.
+    let first = chips[0].0;
+    let expected: Vec<(u64, String)> = (1..9)
+        .map(|n| (first + n - 1, format!("Terminal {n}")))
+        .collect();
     assert_eq!(chips, expected, "CHIP_IDS_SHIFTED");
 }
 

@@ -176,8 +176,10 @@ impl ThreadView {
                     .filter_map(|(name, data)| Attachment::new(name, data).ok())
                     .collect();
                 this.composer.extras.saved_files = this.file_marks();
-                this.composer.extras.saved_text = draft.text.clone();
-                this.set_prompt(draft.text, window, cx);
+                // Context chips aren't saved with a draft: theirs come back as their labels.
+                let text = super::composer_inline::unmarked(&draft.text, true);
+                this.composer.extras.saved_text = text.clone();
+                this.set_prompt(text, window, cx);
                 cx.notify();
             });
         })
@@ -283,7 +285,7 @@ impl ThreadView {
             Some((_, typed, chips)) => (typed.clone(), chips.clone()),
             None => (sent, Vec::new()),
         };
-        // Checked again (`push_context`): a thread or PR chip comes back only on the account it was picked under.
+        // Checked again (`add_context`): a thread or PR chip comes back only on the account it was picked under.
         // Never past the cap, where a push would drop one of the user's own chips.
         let room =
             super::composer_context::MAX_CONTEXTS.saturating_sub(self.composer.contexts.len());
@@ -294,16 +296,27 @@ impl ThreadView {
                     .into(),
             );
         }
+        // Each chip gets a new id and the typed text's markers follow it (as a stash restore does); a refused chip's
+        // marker, and a file's (recall brings no files back), reads as its name.
+        let mut ids = Vec::new();
         for c in chips.into_iter().take(room) {
-            let thread = c.thread;
-            if self.push_context(c.kind, c.label, c.text, c.bound, cx) {
-                let id = self.composer.next_context - 1;
-                self.composer.extras.recalled.push(id);
-                if let Some(chip) = self.composer.contexts.last_mut() {
-                    chip.thread = thread; // its hover card
-                }
+            let (old, thread) = (c.id, c.thread);
+            let Some(id) = self.add_context(c.kind, c.label, c.text, c.bound, cx) else {
+                continue;
+            };
+            self.composer.extras.recalled.push(id);
+            if let Some(chip) = self.composer.contexts.iter_mut().find(|x| x.id == id) {
+                chip.thread = thread; // its hover card
+                ids.push((
+                    old.to_string(),
+                    super::composer_inline::context_marker(chip),
+                ));
             }
         }
+        let text = super::composer_inline::remap(&text, |m| {
+            let found = ids.iter().find(|(old, _)| !m.file && old == m.id);
+            found.map(|(_, new)| new.clone())
+        });
         self.composer.extras.history = entry.map(|(i, _)| (i, text.clone()));
         self.set_prompt(text, window, cx);
         cx.notify();

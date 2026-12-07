@@ -75,8 +75,9 @@ fn a_stash_restored_under_another_account_refuses_its_bound_chips(cx: &mut TestA
             cx
         ));
         t.push_context(ChipKind::Quote, "quote".into(), "A_QUOTE".into(), None, cx);
-        t.stash_prompt(&StashPrompt, window, cx);
     });
+    cx.run_until_parked(); // the chips' markers go in at the caret
+    acme.update_in(cx, |t, window, cx| t.stash_prompt(&StashPrompt, window, cx));
     let stored = || {
         (store.lock().expect("lock"))
             .drafts_with_prefix("stash:")
@@ -93,17 +94,19 @@ fn a_stash_restored_under_another_account_refuses_its_bound_chips(cx: &mut TestA
     beta.update_in(cx, |t, window, cx| t.restore_stash(owner, window, cx));
     wait_until(cx, "restored", |_| stored().is_empty());
     cx.run_until_parked();
-    assert_eq!(
-        prompt(&beta, cx),
-        (
-            "see @README.md now".into(),
-            vec![(4..14, "@README.md".into())]
-        ),
-        "the text comes back with its mention as a chip"
+    let (text, chips) = prompt(&beta, cx);
+    assert!(
+        text.starts_with("[quote](skyelab-context:") && text.ends_with(" see @README.md now"),
+        "the text comes back with the quote's chip, the refused thread chip's gone: {text:?}"
     );
-    let (sent, notice) = beta.read_with(cx, |t, _| {
-        (t.with_contexts("go", false), t.composer.notice.clone())
-    });
+    let mention = text.find('@').expect("mention");
+    assert_eq!(
+        chips.len(),
+        2,
+        "the quote and the mention are chips: {chips:?}"
+    );
+    assert_eq!(chips[1], (mention..mention + 10, "@README.md".into()));
+    let (sent, notice) = beta.read_with(cx, |t, cx| (t.sent_now(cx), t.composer.notice.clone()));
     assert!(
         sent.contains("A_QUOTE"),
         "the unbound quote comes back: {sent:?}"
@@ -190,8 +193,8 @@ fn a_long_paste_is_never_cut(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         prompt(&thread, cx).0,
-        "",
-        "a long paste is attached, not typed"
+        "[pasted-text.txt](skyelab-file:pasted-text.txt) ",
+        "a long paste is attached, not typed: its chip is"
     );
     thread.update_in(cx, |t, window, cx| t.paste_as_text(window, cx));
     cx.run_until_parked();

@@ -45,6 +45,9 @@ struct Stashed {
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Chip {
+    /// Its id in the stashed text's marker; an entry from before inline chips has none.
+    #[serde(default)]
+    id: Option<u64>,
     kind: ChipKind,
     label: String,
     text: String,
@@ -96,7 +99,8 @@ impl PromptStash {
 }
 
 fn snippet(s: &Stashed, files: usize) -> SharedString {
-    let flat = s.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let text = super::composer_inline::unmarked(&s.text, false);
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if !flat.is_empty() {
         return match flat.char_indices().nth(SNIPPET_CHARS) {
             Some((at, _)) => format!("{}…", &flat[..at]).into(),
@@ -167,9 +171,10 @@ impl ThreadView {
     ) {
         let text = self.prompt.read(cx).value().to_string();
         let account = self.composer_account().map(|a| a.id);
+        // Only the chips in the text: a deleted one stays out.
+        let live: Vec<u64> = self.chips_in(&text).iter().map(|c| c.id).collect();
         let composer = &mut self.composer;
-        if text.trim().is_empty() && composer.attachments.is_empty() && composer.contexts.is_empty()
-        {
+        if text.trim().is_empty() && composer.attachments.is_empty() {
             // One held: restored directly (T3's); more open the list.
             if let ([row], None) = (PromptStash::rows(cx), composer.stash_open) {
                 return self.restore_stash(row.owner.clone(), window, cx);
@@ -186,7 +191,9 @@ impl ThreadView {
         let stashed = Stashed {
             text,
             chips: (composer.contexts.drain(..))
+                .filter(|c| live.contains(&c.id))
                 .map(|c| Chip {
+                    id: Some(c.id),
                     kind: c.kind,
                     label: c.label.to_string(),
                     text: c.text,
@@ -310,19 +317,47 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = appended(&self.prompt.read(cx).value(), &stashed.text);
-        self.set_prompt(text, window, cx);
-        // Read back through the same checks as an attached file.
-        let files = files.into_iter();
-        (self.composer.attachments).extend(files.filter_map(|(n, d)| Attachment::new(n, d).ok()));
-        // A chip picked under a binding (thread, PR, issue, side chat) passes `chip_allowed` again, now.
-        let mut left_out = 0;
+        use super::composer_inline::{context_marker, file_href, file_marker, remap};
+        // Read back through the same checks as an attached file; a name the composer has already gets a new one, and
+        // its chips follow it.
+        let mut renamed = Vec::new(); // (the old marker's file part, the new marker)
+        for (name, data) in files {
+            let Ok(mut a) = Attachment::new(name, data) else {
+                continue;
+            };
+            if super::composer_inline::inline_file(&a) {
+                let unique = self.unique_file_name(a.name.clone());
+                renamed.push((file_href(&a.name), file_marker(&unique)));
+                a.name = unique;
+            }
+            self.composer.attachments.push(a);
+        }
+        // A chip picked under a binding (thread, PR, issue, side chat) passes `chip_allowed` again, now. Each gets a
+        // new id, its markers with it; a refused one's markers go.
+        let (mut left_out, mut ids, mut old_entry) = (0, Vec::new(), Vec::new());
         for c in stashed.chips {
             let bound = c.bound.is_some();
-            left_out += usize::from(
-                !self.push_context(c.kind, c.label.into(), c.text, c.bound, cx) && bound,
-            );
+            let added = self.add_context(c.kind, c.label.clone().into(), c.text, c.bound, cx);
+            let new = added.and_then(|id| self.composer.contexts.iter().find(|c| c.id == id));
+            let new = new.map(context_marker).unwrap_or_default();
+            match c.id {
+                Some(id) => ids.push((id.to_string(), new)),
+                // An entry from before inline chips: its chips go after its text.
+                None if !new.is_empty() => old_entry.push(new),
+                None => {}
+            }
+            left_out += usize::from(added.is_none() && bound);
         }
+        let text = remap(&stashed.text, |m| {
+            let map = if m.file { &renamed } else { &ids };
+            map.iter()
+                .find(|(old, _)| old == m.id)
+                .map(|(_, new)| new.clone())
+        });
+        let text = [text.trim().to_owned()].into_iter().chain(old_entry);
+        let text = text.filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+        let text = appended(&self.prompt.read(cx).value(), &text);
+        self.set_prompt(text, window, cx);
         if left_out > 0 {
             self.composer.notice = Some(
                 format!("{left_out} chip(s) left out: they were picked under another account.")

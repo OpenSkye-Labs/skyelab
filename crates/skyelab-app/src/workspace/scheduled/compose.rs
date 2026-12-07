@@ -26,7 +26,8 @@ impl ThreadView {
             return;
         }
         let action = ScheduleText {
-            prompt: self.prompt.read(cx).value().to_string(),
+            // A chip's text stays out: the task may run under another account. Its name stays.
+            prompt: self.plain_prompt(cx),
             project: self.project_id,
         };
         crate::workspace::dispatch(Box::new(action), window, cx);

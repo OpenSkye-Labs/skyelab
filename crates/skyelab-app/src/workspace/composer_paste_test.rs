@@ -29,7 +29,12 @@ fn long_paste_becomes_a_chip_and_can_go_back_to_text(cx: &mut gpui::TestAppConte
             .collect::<Vec<_>>()
     });
     assert_eq!(names, ["pasted-text.txt"]);
-    assert_eq!(prompt(&view, cx), "", "none of it lands in the prompt");
+    let chip = "[pasted-text.txt](skyelab-file:pasted-text.txt)";
+    assert_eq!(
+        prompt(&view, cx),
+        format!("{chip} "),
+        "only its chip lands in the prompt"
+    );
     // A second long paste gets its own name.
     view.update_in(cx, |t, window, cx| {
         t.attach_clipboard(&ClipboardItem::new_string(long.clone()), window, cx)
@@ -45,7 +50,11 @@ fn long_paste_becomes_a_chip_and_can_go_back_to_text(cx: &mut gpui::TestAppConte
             .collect::<Vec<_>>()
     });
     assert_eq!(names, ["pasted-text.txt"], "only the last paste goes back");
-    assert_eq!(prompt(&view, cx), long);
+    assert_eq!(
+        prompt(&view, cx),
+        format!("{chip} {long}"),
+        "in its chip's place"
+    );
     assert!(view.read_with(cx, |t, _| t.composer.pasted.is_none()));
 }
 
@@ -110,7 +119,13 @@ fn chips_count_toward_the_limit(cx: &mut gpui::TestAppContext) {
     };
     view.update_in(cx, |t, window, cx| {
         t.composer.contexts = vec![chip(1), chip(2)];
-        t.prompt.update(cx, |p, cx| p.set_value("hi", window, cx));
+        let markers = t
+            .composer
+            .contexts
+            .iter()
+            .map(super::composer_inline::context_marker);
+        let text = format!("hi {}", markers.collect::<Vec<_>>().join(" "));
+        t.prompt.update(cx, |p, cx| p.set_value(text, window, cx));
         t.send_prompt(&SendPrompt, window, cx);
     });
     cx.run_until_parked();
@@ -129,5 +144,5 @@ fn chips_count_toward_the_limit(cx: &mut gpui::TestAppContext) {
         "{notice:?}"
     );
     assert_eq!(chips, 2, "the chips stay with the text");
-    assert_eq!(prompt(&view, cx), "hi");
+    assert!(prompt(&view, cx).starts_with("hi [Terminal](skyelab-context:1) "));
 }
