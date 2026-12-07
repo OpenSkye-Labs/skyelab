@@ -30,6 +30,7 @@ struct Choice {
     size: Size,
     on_click: Option<OnPick>,
     wrap: bool,
+    stretch: bool,
     focus: Option<Vec<FocusHandle>>,
 }
 
@@ -47,6 +48,7 @@ macro_rules! choice_builders {
                     size: Size::Xs,
                     on_click: None,
                     wrap: false,
+                    stretch: false,
                     focus: None,
                 })
             }
@@ -117,6 +119,12 @@ macro_rules! choice_builders {
                 self.0.wrap = true;
                 self
             }
+            /// Fills its container's width, the items sharing it equally (T3's permissions row).
+            /// `SegmentedControl` only.
+            pub fn stretch(mut self) -> Self {
+                self.0.stretch = true;
+                self
+            }
             /// One focus handle per item, in order: the caller can focus an item (the picked one when a popover
             /// opens), and Left and Right move the focus between items as a radio group's arrows do.
             /// `SegmentedControl` only.
@@ -166,6 +174,8 @@ impl RenderOnce for SegmentedControl {
             .map(|d| {
                 if c.wrap {
                     d.flex_wrap().max_w_full()
+                } else if c.stretch {
+                    d.w_full()
                 } else {
                     d.flex_shrink_0()
                 }
@@ -192,6 +202,7 @@ impl RenderOnce for SegmentedControl {
                     .when_some(a11y_label, |d, l| d.accessibility_label(l))
                     .aria_toggled(on.into())
                     .h(h)
+                    .when(c.stretch, |d| d.flex_1())
                     .gap_1()
                     .px(c.size.pad_x() - px(2.))
                     .justify_center()

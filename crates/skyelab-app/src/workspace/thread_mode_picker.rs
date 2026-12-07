@@ -112,6 +112,7 @@ impl ThreadView {
         let picks = modes.clone();
         let mut segments = ui::SegmentedControl::new("permission-modes")
             .accessibility_label("Permissions")
+            .stretch()
             .selected(modes.iter().position(|m| *m == self.mode))
             .focus_handles(handles)
             .on_click(move |ix, window, cx| {

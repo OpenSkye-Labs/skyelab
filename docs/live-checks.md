@@ -28,7 +28,8 @@ and #122, #124, #125 and #127 once each.
   -f app` for a release build) and start it with `open -n --env HOME=<throwaway> [--env SKYELAB_…=…] <the .app>`, or
   open the nightly's .app the same way. A binary started from a shell opens its window inactive, and a window that
   becomes key later than a user's does hides bugs in what happens at launch (#197). For a debug build with the fakes,
-  package it without `--release` and pass the `SKYELAB_*` variables with `--env`.
+  package it without `--release` and pass the `SKYELAB_*` variables with `--env`. Run `cargo build -p skyelab-app` first:
+  the debug package copies `target/debug/skyelab` as it is, so a stale binary ships otherwise.
 - **Match the reporter's conditions**: window size (`SKYELAB_VERIFY_*` and the throwaway HOME's settings.toml),
   name lengths and counts, a quit and relaunch, hover, and the app frontmost when the check reads focus. Use the
   release build (`cargo run --release -p skyelab-app`) when the report came from a nightly or a release.
