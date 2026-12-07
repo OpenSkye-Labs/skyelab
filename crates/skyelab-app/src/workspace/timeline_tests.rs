@@ -16,6 +16,10 @@ mod timeline_fold_test;
 #[path = "timeline_fold_stopped_test.rs"]
 mod timeline_fold_stopped_test;
 
+#[cfg(unix)] // builds its thread on the fake agent, a shell script
+#[path = "timeline_live_row_test.rs"]
+mod timeline_live_row_test;
+
 #[path = "image_placeholder_test.rs"]
 mod image_placeholder_test;
 

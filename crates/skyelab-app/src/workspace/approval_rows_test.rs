@@ -250,13 +250,13 @@ fn a_rule_allow_keeps_its_row_while_the_call_is_folded() {
     let mut by_rule = ask(deploy(), Some(Decision::AllowOnce));
     by_rule.rule = Some("make *".into());
     let items = finished(&by_rule);
-    assert!(!hidden_ask(&items, &by_rule, |_| false, false), "folded: its own row");
-    assert!(hidden_ask(&items, &by_rule, |_| true, false), "opened: the call row says it");
+    assert!(!hidden_ask(&items, &by_rule, |_| false, false, false), "folded: its own row");
+    assert!(hidden_ask(&items, &by_rule, |_| true, false, false), "opened: the call row says it");
     let clicked = ask(deploy(), Some(Decision::AllowOnce));
     let items = finished(&clicked);
-    assert!(hidden_ask(&items, &clicked, |_| false, false), "a click folds with its call");
+    assert!(hidden_ask(&items, &clicked, |_| false, false, false), "a click folds with its call");
     let pending = ask(deploy(), None);
     let items: Items = vec![Item::Prompt("p".into()), Item::Tool(call(deploy())), Item::Approval(pending.clone())].into();
-    assert!(!hidden_ask(&items, &pending, |_| true, false), "answered here: the card stays");
-    assert!(hidden_ask(&items, &pending, |_| true, true), "answered in the dock");
+    assert!(!hidden_ask(&items, &pending, |_| true, false, false), "answered here: the card stays");
+    assert!(hidden_ask(&items, &pending, |_| true, true, false), "answered in the dock");
 }
