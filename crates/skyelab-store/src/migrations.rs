@@ -388,8 +388,9 @@ ALTER TABLE threads ADD COLUMN limit_resume_at INTEGER;
     crate::thread_row::MIGRATION_V30,
     crate::import_t3::MIGRATION_V31,
     crate::sent_images::MIGRATION_V32,
+    crate::sent_images::MIGRATION_V33,
 ];
 
-// After the macros: the migration builds its trigger with `turn_cost!` and `fork_copy!`.
+// After the macros: its trigger uses `turn_cost!` and `fork_copy!`.
 #[path = "migration_turn_price.rs"]
 mod turn_price;
