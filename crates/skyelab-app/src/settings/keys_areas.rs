@@ -55,6 +55,8 @@ const TABLE: &[(Area, &[&str])] = &[
             "StashPrompt",
             "HistoryUp",
             "HistoryDown",
+            "AcceptSuggestion",
+            "DismissSuggestion",
             "MenuUp",
             "MenuDown",
             "MenuAccept",

@@ -3,9 +3,17 @@
 # `read` (Read calls by absolute path), `mermaid`, `table`, `testtable` (#199's 3-column test table), `filetable` (#187's file:line table, then 30 lines),
 # `edit-run` (an allowed `permit edit` running), `heredoc` (a multi-line Bash ask), `long-heredoc` (a heredoc past its card's 20 lines), `shell-lines` (a Bash call whose command spans three lines, run), `json` (an MCP tool ask whose 60-field
 # input is drawn as JSON), `queue` (an Edit and a Bash
-# call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) `plan-tool` (a plan asked with its call streamed first, as #103 saw), `turn-long` (a turn Claude timed at 193.8 s, #288) and `big-multi` (`permit big multi`). Runs in the thread's
+# call in one step, the Edit asking first), `two` (two Bash calls in one message, asking one at a time as Claude Code does: the second ask only after the first is answered and run), `two-upfront` (both asks at once, an order Claude Code doesn't send), `write` (Write and Bash calls that really edit) `plan-tool` (a plan asked with its call streamed first, as #103 saw), `suggest` (a turn, then a next-prompt guess), `turn-long` (a turn Claude timed at 193.8 s, #288) and `big-multi` (`permit big multi`). Runs in the thread's
 # folder.
 case "$1" in
+  suggest)
+    # A turn, then (only when launched with --prompt-suggestions, as Claude Code does; $2 is the fake's args) its
+    # next-prompt guess.
+    printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Suggested."}]},"session_id":"fake-sess-1"}\n'
+    printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"Suggested.","session_id":"fake-sess-1"}\n'
+    case " $2 " in
+      *" --prompt-suggestions true "*) printf '{"type":"prompt_suggestion","suggestion":"run the tests next","session_id":"fake-sess-1"}\n' ;;
+    esac ;;
   big-multi)
       # 26 diff rows (one line for one, then twelve for twelve): past the card's 20, so it offers View all.
       old=$(awk 'BEGIN { for (i = 1; i <= 12; i++) printf "let old_%d = %d;\\n", i, i }')

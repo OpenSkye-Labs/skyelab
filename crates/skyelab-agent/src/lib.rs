@@ -36,7 +36,7 @@ pub use git_text::{
     MAX_SUBJECT, clean_commit_message, clean_pr, commit_prompt, generate_commit_message,
     generate_pr, pr_prompt,
 };
-pub use launch::resolve_bin;
+pub use launch::{PROMPT_SUGGESTIONS, resolve_bin};
 pub use login_identity::login_identity;
 pub use login_status::{Login, login_status};
 use pipes::{read_events, read_stderr, write_lines};

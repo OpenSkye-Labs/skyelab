@@ -52,6 +52,8 @@ pub(super) mod remote_link;
 mod saves;
 #[path = "thread_session.rs"]
 mod session;
+#[path = "thread_stop.rs"]
+mod stop;
 #[path = "thread_teardown.rs"]
 mod teardown;
 #[path = "thread_window.rs"]

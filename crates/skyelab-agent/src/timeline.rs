@@ -392,6 +392,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
             | Event::SessionGone
             | Event::Mcp { .. }
             | Event::Hook { .. }
+            | Event::Suggestion { .. }
             | Event::Context { .. },
         ) => {}
     }

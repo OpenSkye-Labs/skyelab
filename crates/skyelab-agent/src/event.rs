@@ -125,6 +125,11 @@ pub enum Event {
         name: String,
         running: bool,
     },
+    /// Claude's predicted next prompt after a turn (`--prompt-suggestions`), shown as the empty composer's ghost text.
+    /// Never stored, like [`Event::Hook`].
+    Suggestion {
+        text: String,
+    },
     /// The session `--resume` named doesn't exist any more (another config dir, or its history was deleted).
     SessionGone,
     /// Any line we don't model, or that doesn't parse: the raw JSON, or the raw text as a JSON string.
@@ -328,6 +333,12 @@ impl Event {
                     running: kind == "hook_started",
                 })
             }
+            (Some("prompt_suggestion"), _) => match v["suggestion"].as_str().map(str::trim) {
+                Some(text) if !text.is_empty() => Some(Event::Suggestion {
+                    text: text.to_owned(),
+                }),
+                _ => return None,
+            },
             // Prompt queue states: nothing shows them.
             (Some("command_lifecycle"), _) => return None,
             (

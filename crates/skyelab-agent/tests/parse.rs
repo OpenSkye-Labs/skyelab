@@ -136,3 +136,21 @@ fn failed_results_carry_their_reason() {
         "a success keeps its text"
     );
 }
+
+/// #329: Claude's `prompt_suggestion` line is a suggestion; a blank one is none.
+#[test]
+fn prompt_suggestions_parse_and_blank_ones_drop() {
+    let line =
+        json!({"type":"prompt_suggestion","suggestion":"  run the tests  ","session_id":"s"});
+    assert_eq!(
+        Event::parse(&line.to_string()),
+        Event::Suggestion {
+            text: "run the tests".into()
+        }
+    );
+    let blank = json!({"type":"prompt_suggestion","suggestion":"  "});
+    assert!(!matches!(
+        Event::parse(&blank.to_string()),
+        Event::Suggestion { .. }
+    ));
+}

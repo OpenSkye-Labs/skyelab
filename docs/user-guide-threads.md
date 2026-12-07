@@ -31,7 +31,17 @@ Sending (or emptying the composer) removes the draft. Threads on another machine
 In an empty composer, <kbd>↑</kbd> shows this thread's last prompt; <kbd>↑</kbd> again goes further back. <kbd>↓</kbd>
 walks forward and ends at an empty composer. In a prompt with several lines, the arrows move the caret first, so you
 can still edit it. Text you typed yourself is never replaced; the keys move the caret as usual. Files attached to an
-earlier prompt aren't brought back.
+earlier prompt aren't brought back. Its context chips (terminal output, threads, quotes and the rest) come back as
+chips, checked against the composer's account again, for prompts sent since SkyeLab started; an older prompt comes
+back as the text it sent.
+
+## Suggested next prompt (Labs)
+
+Turn on **Settings → Chat → Labs → Suggest next prompt** and, after a Claude turn, the empty composer shows Claude's
+guess at your next message in grey. <kbd>Tab</kbd> takes it into the composer to edit or send; <kbd>Esc</kbd> drops
+it. Claude Code makes the guess in the thread's own session (its `--prompt-suggestions` option), so it runs under the
+thread's account and costs one cached request on that account's plan per turn. It is off by default, and a running
+session picks the setting up when it next starts. Codex, Cursor and Antigravity threads don't suggest.
 
 ## Defaults for new threads
 
