@@ -191,11 +191,19 @@ fn pending_approval_question_plan_and_no_session_are_not_resumed(cx: &mut TestAp
     let question_id = make("waiting question", Some("fake-sess-1"), Some(QUESTION_TOOL));
     let plan_id = make("waiting plan", Some("fake-sess-1"), Some(PLAN_TOOL));
     let no_sess_id = make("no session yet", None, None);
+    // `/clear` ended the session, and the next prompt's start died before the new agent reported in.
+    let cleared_id = make("cleared", Some("fake-sess-1"), None);
+    for r in [
+        Record::Agent(Event::Divider(skyelab_agent::Divider::NewSession)),
+        Record::Prompt("after clear".into()),
+    ] {
+        append_record(&f, cleared_id, &r);
+    }
 
     reopen_store(&mut f, &db);
     let (_ws, vcx) = open_workspace(&f, cx);
     vcx.run_until_parked();
-    for id in [perm_id, question_id, plan_id, no_sess_id] {
+    for id in [perm_id, question_id, plan_id, no_sess_id, cleared_id] {
         assert_eq!(restart_prompts(&f, id), 0, "thread {id} must not auto-resume");
         assert!(env_reports(&f.store, id).is_empty(), "no agent for {id}");
     }

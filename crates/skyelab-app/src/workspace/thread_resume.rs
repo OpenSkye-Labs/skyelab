@@ -26,7 +26,11 @@ impl ThreadView {
             self.resume_refused = Some(why.into());
             return cx.notify();
         }
-        if let Some(session) = thread.agent_session_id.as_deref()
+        // After `/clear` the launch starts a new session (`start_agent`): the old one's other users don't matter.
+        if let Some(session) = thread
+            .agent_session_id
+            .as_deref()
+            .filter(|_| !self.new_session)
             && lock(&self.backend.store)
                 .and_then(|s| s.session_busy_elsewhere(thread.id, session))
                 .unwrap_or(false)

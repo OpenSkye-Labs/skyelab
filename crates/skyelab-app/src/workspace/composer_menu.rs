@@ -188,6 +188,10 @@ const CLAUDE_BUILTINS: &[(&str, &str)] = &[
     ("compact", "Summarize the conversation to free up context"),
     ("context", "Show what fills the context window"),
     ("cost", "Show this session's cost and duration"),
+    (
+        "goal",
+        "Keep working across turns until a condition holds; /goal clear ends it",
+    ),
     ("init", "Write a CLAUDE.md for this project"),
     ("review", "Review a pull request"),
     (
@@ -201,7 +205,7 @@ const CLAUDE_BUILTINS: &[(&str, &str)] = &[
 ];
 
 /// SkyeLab's own commands, which any thread but a side chat takes: `/side` (`side_chat::side_question`; `/btw` works
-/// too but isn't listed, so an alias never leads the menu) and T3's `/model`, `/plan` and `/default`
+/// too but isn't listed, so an alias never leads the menu) and T3's `/model`, `/plan`, `/default` and `/clear`
 /// (`composer_send::local_command`).
 const SKYELAB_COMMANDS: &[(&str, &str)] = &[
     (
@@ -216,6 +220,10 @@ const SKYELAB_COMMANDS: &[(&str, &str)] = &[
     (
         "default",
         "Switch to Ask: the agent asks before anything its rules don't allow",
+    ),
+    (
+        "clear",
+        "Start a new session in this thread; what came before stays above it",
     ),
 ];
 

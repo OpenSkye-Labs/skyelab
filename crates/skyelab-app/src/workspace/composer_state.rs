@@ -25,7 +25,9 @@ actions!(
         MenuDown,
         MenuAccept,
         MenuClose,
-        SteerPrompt,
+        SendAlternate,
+        SendQueuedNow,
+        EditQueued,
         AttachFiles,
         PasteInline
     ]
@@ -59,9 +61,11 @@ pub(crate) struct Footer {
 /// How a send was asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Submit {
-    /// Send (⌘⏎): queues while a turn runs.
+    /// While a turn runs: Settings → Chat's follow-up behavior.
     Send,
-    /// ⌘⇧⏎: into the running turn.
+    /// Its opposite (Cmd/Ctrl-Enter while a turn runs).
+    Alternate,
+    /// Into the running turn.
     Steer,
     /// From another device or an agent: the text alone, sent now.
     External,
@@ -87,7 +91,7 @@ pub(crate) struct Composer {
     pub queue: Queue,
     /// The prompt stash's list is open, with this row highlighted (`composer_stash.rs`).
     pub stash_open: Option<usize>,
-    /// Text selected in the timeline and where the mouse came up: the floating Quote button (`composer_quote.rs`).
+    /// Timeline text selected and where the mouse came up: the Quote button (`composer_quote.rs`).
     pub quote: Option<(gpui::Point<gpui::Pixels>, String)>,
     pub menu: Option<Menu>,
     /// The model picker, while open (`composer_picker_keys.rs`).
@@ -111,8 +115,7 @@ pub(crate) struct Composer {
     pub reported_pick: Option<Option<String>>,
     /// The account's own default model, from its config dir.
     pub account_model: Option<String>,
-    /// The model this account's agent last reported on its default (no pick) in this session, from any thread: a
-    /// new thread's chip names it before its own first run.
+    /// The model this account's agent last reported on its default this session: a new thread's chip shows it.
     pub last_default: Option<String>,
     pub footer: Footer,
     /// The footer read in flight: a newer one drops it, so an older read never lands last.
@@ -121,9 +124,9 @@ pub(crate) struct Composer {
     pub notice: Option<SharedString>,
     /// Why the last attach was refused, and the timer that clears it (`composer_attach.rs`).
     pub attach_error: Option<(SharedString, gpui::Task<()>)>,
-    /// Pasted images still converting, counted into the next paste's `pasted-N` name so two never share one.
+    /// Pasted images still converting, counted into the next `pasted-N` name so none repeat.
     pub converting: usize,
-    /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set (the dock's or the idle one).
+    /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set.
     pub dock_collapsed: Option<String>,
     pub dock_placeholder: Option<SharedString>,
     /// The docked question whose answers were sent (a second Submit waits).
@@ -137,7 +140,7 @@ pub(crate) struct Composer {
     pub dock_focused: Option<String>,
     /// The last long paste made into a chip (its name and text), for "Paste as text".
     pub pasted: Option<(String, String)>,
-    /// An interrupt was sent and the turn hasn't ended yet ("Stopping…"); its number, so a late timer can't clear a newer one.
+    /// An interrupt was sent, the turn not ended ("Stopping…"); numbered, so a late timer leaves a newer one alone.
     pub interrupting: Option<u64>,
     /// The last interrupt went unanswered for [`INTERRUPT_WAIT`]: Force stop shows.
     pub stalled: bool,

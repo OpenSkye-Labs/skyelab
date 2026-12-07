@@ -47,8 +47,8 @@ pub mod scratch;
 pub mod snooze;
 pub use app_settings::{
     AppSettings, AppearanceSettings, ApprovedDevice, ColorMode, DeviceScope, DiffSettings,
-    MotionMode, ScheduledSettings, SendShortcut, SidebarView, TerminalSettings, ThreadSettings,
-    WindowLayout, same_locale,
+    FollowUp, MotionMode, ScheduledSettings, SendShortcut, SidebarView, TerminalSettings,
+    ThreadSettings, WindowLayout, same_locale,
 };
 pub mod visual_replies;
 pub use visual_replies::{HtmlWidth, MAX_HTML_WIDTH, MIN_HTML_WIDTH, VisualReplySettings};
@@ -96,6 +96,12 @@ impl Provider {
             Provider::Cursor => "CURSOR_CONFIG_DIR",
             Provider::Antigravity => "GEMINI_HOME",
         }
+    }
+
+    /// Whether a message can go into a running turn: Claude folds it in and Codex has `turn/steer`. Cursor runs one
+    /// turn per process and ACP (Antigravity) only queues it behind the turn, out of the composer's queue and its Resume.
+    pub fn steers(self) -> bool {
+        matches!(self, Provider::Claude | Provider::Codex)
     }
 
     fn is_claude(&self) -> bool {
