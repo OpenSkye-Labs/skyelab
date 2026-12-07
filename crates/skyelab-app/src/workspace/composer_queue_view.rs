@@ -34,14 +34,19 @@ impl ThreadView {
                 self.composer.notice = Some("Send or clear your draft first.".into());
                 return cx.notify();
             }
+            let rows = self.items.len();
             if let Some(q) = self.composer.queue.take(id) {
                 self.set_prompt(q.text, window, cx);
                 self.composer.attachments = q.attachments;
                 self.submit(Submit::Send, window, cx);
             }
+            // A message handed to the agent counts its turn off this thread, so `turn_running` can't say so yet:
+            // draining now would send the next one into that turn.
+            let handed = (self.items.iter().skip(rows))
+                .any(|i| matches!(i, crate::workspace::thread_model::Item::Prompt(_)));
             // A command run here (`/model`, `/clear`) starts no turn: what waits behind it goes on, or after `/clear`
             // waits for Resume in the new session.
-            if !self.turn_running() && !self.starting {
+            if !handed && !self.turn_running() && !self.starting {
                 match text.trim() {
                     "/clear" => self.composer.queue.paused = true,
                     _ => self.after_turn(cx),

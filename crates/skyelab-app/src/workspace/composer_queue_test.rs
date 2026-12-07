@@ -249,6 +249,8 @@ done
         assert_eq!(queued(&thread, cx), ["two", "three"]);
         thread.read_with(cx, |t, _| assert!(t.composer.queue.paused));
         thread.update_in(cx, |t, window, cx| t.resume_queue(window, cx));
+        // "two" went as the next turn; "three" waits for that turn to end, not folded into it.
+        assert_eq!(queued(&thread, cx), ["three"]);
         wait_until(cx, "the queue to drain", |_| sent(&f).len() >= 3);
         assert_eq!(sent(&f), ["hold one", "two", "three"]);
     }
