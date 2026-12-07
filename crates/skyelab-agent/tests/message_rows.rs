@@ -110,3 +110,16 @@ fn a_turn_with_text_tools_or_an_error_is_not_empty() {
     assert!(empty_reply(&second, 4));
     assert!(!empty_reply(&second, 0), "only a divider row can be one");
 }
+
+/// Review on #346: a prompt sent while the turn ran (not Claude's: no steer) comes after the turn's answer, and the
+/// turn still answered.
+#[test]
+fn a_prompt_sent_mid_turn_leaves_the_answer_counted() {
+    let items = build(&[
+        Record::Prompt("a".into()),
+        text("answer"),
+        Record::Prompt("b".into()),
+        result(false),
+    ]);
+    assert!(!empty_reply(&items, 3), "MID_TURN_PROMPT_EMPTIED_THE_TURN");
+}

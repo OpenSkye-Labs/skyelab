@@ -122,16 +122,25 @@ pub fn empty_reply(items: &[super::Item], done: usize) -> bool {
     ) {
         return false;
     }
-    items[..done]
-        .iter()
-        .rev()
-        .take_while(|i| !matches!(i, Item::Done { .. } | Item::Prompt(_)))
-        .all(|i| {
-            matches!(
-                i,
-                Item::Steer(_) | Item::Thinking { .. } | Item::Notice { .. } | Item::Output { .. }
-            )
-        })
+    // The turn runs from its first prompt after the last divider: a prompt sent while it ran (a provider other than
+    // Claude records it as a prompt, not a steer) doesn't start it again.
+    let since = (items[..done].iter())
+        .rposition(|i| matches!(i, Item::Done { .. }))
+        .map_or(0, |p| p + 1);
+    let turn = &items[since..done];
+    let start = (turn.iter())
+        .position(|i| matches!(i, Item::Prompt(_)))
+        .map_or(0, |p| p + 1);
+    turn[start..].iter().all(|i| {
+        matches!(
+            i,
+            Item::Prompt(_)
+                | Item::Steer(_)
+                | Item::Thinking { .. }
+                | Item::Notice { .. }
+                | Item::Output { .. }
+        )
+    })
 }
 
 /// The turn divider's text: "Worked for 3m 14s · 12.3k in · 175 out · $0.0421".
