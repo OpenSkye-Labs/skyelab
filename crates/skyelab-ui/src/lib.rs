@@ -73,6 +73,7 @@ mod scrollbar_motion;
 pub mod selection;
 mod surface;
 pub mod syntax;
+mod system_divider;
 mod tab_list;
 mod text_area;
 mod text_area_element;
@@ -159,6 +160,7 @@ use scrollbar_motion::{ScrollbarMode, set_scrollbar_mode};
 /// An element whose accessibility id starts with this opens its right-click menu on macOS's AXShowMenu.
 pub use skyelab_ax_sys::MENU_ID_PREFIX;
 pub use surface::{Card, Divider};
+pub use system_divider::SystemDivider;
 pub use tab_list::TabList;
 pub use text_field::TextField;
 pub use text_input::{TextInput, TextInputEvent};

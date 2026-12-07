@@ -113,6 +113,10 @@ impl ThreadView {
                             "Folders can be added only to threads on this machine",
                             cx,
                         ),
+                        // The prompt takes no writes while dictating; the folder can be dropped again after.
+                        Dropped::Folder(_) if this.composer.dictation.active() => {
+                            this.attach_failed("Folders can't be added while dictating", cx)
+                        }
                         Dropped::Folder(path) => {
                             let text = folder_mention(&this.cwd, &path);
                             this.insert_mention(&text, window, cx);
@@ -322,6 +326,8 @@ impl ThreadView {
                 // The prompt as it would be after the paste: what it holds around the selection, plus the text.
                 let prompt = self.prompt.read(cx);
                 let (held, range) = (prompt.value(), prompt.selected_range());
+                // Counted as the prompt will hold it: line breaks as `\n`, the way the field stores them.
+                let text = text.replace("\r\n", "\n").replace('\r', "\n");
                 let after = format!("{}{text}{}", &held[..range.start], &held[range.end..]);
                 match skyelab_core::prompt::over_limit(&after) {
                     Some(why) => self.composer.notice = Some(why.into()),

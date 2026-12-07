@@ -80,12 +80,19 @@ fn fork_copies_history_and_starts_with_context(cx: &mut TestAppContext) {
     assert_eq!(fork_row.project_id, src.read_with(cx, |t, _| t.project_id));
     let copied = stored_records(&f.store, fork_row.id);
     assert!(matches!(copied.first(), Some(Record::Prompt(p)) if p == "hi\nthere"));
+    // Up to the reply's turn, then the "Forked from conversation" divider under it (#334).
+    let [.., result, forked] = copied.as_slice() else {
+        panic!("too few records: {copied:?}");
+    };
     assert!(
-        matches!(
-            copied.last(),
-            Some(Record::Agent(skyelab_agent::Event::Result { .. }))
-        ),
+        matches!(result, Record::Agent(skyelab_agent::Event::Result { .. })),
         "up to the reply's turn"
+    );
+    assert_eq!(
+        forked,
+        &Record::Agent(skyelab_agent::Event::Divider(
+            skyelab_agent::Divider::Forked
+        ))
     );
 
     let view = ws
@@ -97,6 +104,18 @@ fn fork_copies_history_and_starts_with_context(cx: &mut TestAppContext) {
         })
     });
     view.read_with(cx, |t, _| assert!(!t.read_only, "a fork can be sent to"));
+    view.read_with(cx, |t, _| {
+        let at = t.items.iter().rposition(|i| matches!(i, Item::Done { .. }));
+        let forked = t
+            .items
+            .iter()
+            .position(|i| matches!(i, Item::Divider(skyelab_agent::Divider::Forked)));
+        assert!(
+            forked > at,
+            "the fork's divider is under its copied turns: {:?}",
+            t.items
+        );
+    });
 
     view.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
     cx.simulate_input("next step");

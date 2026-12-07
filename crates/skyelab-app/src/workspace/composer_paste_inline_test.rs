@@ -52,3 +52,17 @@ fn the_inline_key_refuses_a_paste_that_would_take_the_prompt_over_its_limit(cx: 
     assert_eq!(prompt, held, "OVER_PASTED: nothing goes in when the prompt would pass the limit");
     assert!(notice.is_some(), "the composer says why");
 }
+
+#[gpui::test]
+fn the_inline_key_counts_crlf_as_the_one_break_the_prompt_keeps(cx: &mut TestAppContext) {
+    let (one, cx) = super::composer_image_chip_test::composer_with(vec![], cx);
+    let view = one.view.clone();
+    let crlf = "a\r\n".repeat(40_001); // 120,003 characters as copied, 80,002 once the prompt holds it
+    cx.write_to_clipboard(ClipboardItem::new_string(crlf));
+    view.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes(KEY);
+    cx.run_until_parked();
+    let (len, notice) = view.read_with(cx, |t, cx| (t.prompt.read(cx).value().len(), t.composer.notice.clone()));
+    assert_eq!(len, 80_002, "CRLF_REFUSED: a paste that fits once its breaks are \\n was refused: {notice:?}");
+}

@@ -213,7 +213,13 @@ pub(super) fn completed(item: &Value, raw: &Value) -> Option<Event> {
             });
         }
         // Already shown (the prompt), or nothing to show.
-        "userMessage" | "contextCompaction" => return None,
+        "userMessage" => return None,
+        "contextCompaction" => {
+            return Some(Event::Divider(crate::Divider::Compacted {
+                before: None,
+                after: None,
+            }));
+        }
         "commandExecution" => (
             item["aggregatedOutput"].clone(),
             status != "completed" || item["exitCode"].as_i64().is_some_and(|c| c != 0),

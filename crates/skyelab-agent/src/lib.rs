@@ -12,6 +12,7 @@ mod claude;
 mod codex;
 pub mod codex_hook;
 mod cursor;
+mod divider;
 mod event;
 mod event_todo;
 mod git_text;
@@ -53,6 +54,7 @@ pub use attach::{
     MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_TOTAL_BYTES, check_limits,
 };
 pub use claude::{PLAN_TOOL, QUESTION_TOOL};
+pub use divider::{Divider, ModelPick};
 pub use event::{
     Block, DeltaKind, Event, McpServer, TODO_TOOL, Todo, TodoStatus, Usage, interrupted,
     session_gone, todos, turn_cost,

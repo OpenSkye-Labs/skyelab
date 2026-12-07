@@ -201,6 +201,11 @@ impl ThreadView {
         }
     }
 
+    /// Queues `record` to be stored ahead of the next one this view saves.
+    pub(in crate::workspace) fn hold_unsaved(&self, record: Record) {
+        self.unsaved.hold(record);
+    }
+
     /// Shows `record` and stores it behind every held event, off the UI thread.
     pub(super) fn save_now(&mut self, record: Record, cx: &mut Context<Self>) {
         self.push(&record, cx);

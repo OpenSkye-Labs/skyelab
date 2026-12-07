@@ -157,7 +157,12 @@ impl super::ThreadView {
             self.mode,
             self.composer.attachments.len(),
         );
+        let switched_from = self.switched_from.clone();
         if let Some(pick) = &checked.pick {
+            // As a pick here does: the next prompt stores the switch from what the last turn ran on.
+            if self.thread.is_some() && self.switched_from.is_none() {
+                self.switched_from = Some(self.composer.pick.clone());
+            }
             self.composer.pick = pick.clone();
             self.composer.picked = true;
         }
@@ -195,7 +200,8 @@ impl super::ThreadView {
             }
             Err(_) => {
                 (self.composer.pick, self.composer.picked, self.mode) =
-                    (before.0, before.1, before.2)
+                    (before.0, before.1, before.2);
+                self.switched_from = switched_from;
             }
         }
         sent
