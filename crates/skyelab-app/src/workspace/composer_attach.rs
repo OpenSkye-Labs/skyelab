@@ -250,6 +250,18 @@ impl ThreadView {
         }
     }
 
+    /// Why the composer's files can't go in one message, when they are past [`Self::attachment_caps`].
+    pub(super) fn over_caps(&self) -> Option<String> {
+        let (max_files, max_bytes) = self.attachment_caps();
+        let held = &self.composer.attachments;
+        (held.len() > max_files || held.iter().map(|a| a.data.len()).sum::<usize>() > max_bytes).then(|| {
+            format!(
+                "Remove some files first: a message carries up to {max_files} files of {} MB in all.",
+                max_bytes >> 20
+            )
+        })
+    }
+
     /// Shows why an attach was refused until the next attach, edit or send, [`ATTACH_ERROR_FOR`], or its X (#237).
     fn attach_failed(&mut self, why: impl Into<SharedString>, cx: &mut Context<Self>) {
         let timer = cx.background_executor().timer(ATTACH_ERROR_FOR);

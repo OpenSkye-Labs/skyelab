@@ -100,3 +100,23 @@ fn files_the_account_refuses_take_none_of_the_byte_budget(cx: &mut TestAppContex
         view.read_with(cx, |t, _| t.composer.attachments.iter().map(|a| a.name.clone()).collect());
     assert_eq!(names, ["note.txt"], "BUDGET_CHARGED: refused GIFs used up the 80 MB and the note was skipped");
 }
+
+#[gpui::test]
+fn a_send_past_the_caps_is_refused_and_keeps_the_composer(cx: &mut TestAppContext) {
+    // As a late read or restore could leave it: 85 MiB held, past the 80 MiB a message carries.
+    let files = (0..17)
+        .map(|i| skyelab_agent::Attachment::new(format!("{i}.txt"), vec![b'a'; 5 << 20]).expect("file"))
+        .collect();
+    let (one, cx) = super::composer_image_chip_test::composer_with(files, cx);
+    let view = one.view.clone();
+    view.update_in(cx, |t, window, cx| {
+        t.prompt.update(cx, |p, cx| p.set_value("send these", window, cx));
+        t.submit(super::thread::composer::Submit::Send, window, cx);
+    });
+    cx.run_until_parked();
+    let (files, prompt, notice) = view.read_with(cx, |t, cx| {
+        (t.composer.attachments.len(), t.prompt.read(cx).value().to_string(), t.composer.notice.clone())
+    });
+    assert_eq!((files, prompt.as_str()), (17, "send these"), "SENT_PAST_CAPS: the composer was emptied");
+    assert!(notice.is_some_and(|n| n.contains("80 MB")));
+}

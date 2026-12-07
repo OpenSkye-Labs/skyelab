@@ -57,4 +57,15 @@ fn many_images_scroll_in_a_tray_two_rows_tall(cx: &mut TestAppContext) {
         "TRAY_UNBOUNDED: 40 images grow the tray to {:?}, pushing the prompt away",
         tray.size.height
     );
+    // At the smallest window the app opens, Send stays on screen below the tray.
+    cx.simulate_resize(gpui::size(gpui::px(800.), gpui::px(560.)));
+    cx.run_until_parked();
+    let send = cx.update(|window, _| {
+        crate::ui::test_support::snapshots(window)
+            .into_iter()
+            .find(|s| s.label().is_some_and(|l| l.starts_with("Send")) && s.visible())
+            .map(|s| (s.bounds(), window.viewport_size()))
+    });
+    let (send, viewport) = send.expect("SEND_HIDDEN: no visible Send under 40 images");
+    assert!(send.bottom() <= viewport.height, "SEND_OFFSCREEN: {send:?} past {viewport:?}");
 }
