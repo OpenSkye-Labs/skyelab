@@ -139,7 +139,7 @@ fn a_long_quote_keeps_its_comment_in_the_bubble() {
         }),
         ..Default::default()
     };
-    let text = chips_of(&sent)[0].text.clone().expect("text");
+    let text = chips_of(&sent)[0].preview.clone().expect("preview");
     assert!(text.ends_with("Comment: why"), "COMMENT_LOST: …{}", &text[text.len() - 20..]);
     assert!(text.chars().count() < 4100, "the quote is clipped: {}", text.chars().count());
 }

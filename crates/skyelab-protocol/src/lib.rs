@@ -419,4 +419,8 @@ pub struct ThreadEvent {
     /// it kept any (1.15). Filled by `thread_events_since` only: a pushed row goes out before they are stored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent: Option<String>,
+    /// Set by the client, never sent: the server pushed this event as it was stored, so it can't carry `sent` yet.
+    /// A fetched one (a replay, a fill) carries whatever was kept by then.
+    #[serde(skip)]
+    pub pushed: bool,
 }

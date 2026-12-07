@@ -82,7 +82,8 @@ impl ThreadView {
             return self.clear_session(cx);
         }
         if let Some(next) = self.composer.queue.pop()
-            && !self.follow_up(
+            && !self.follow_up_queued(
+                next.id,
                 next.text.clone(),
                 next.attachments.clone(),
                 false,
@@ -151,7 +152,8 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) {
         let attachments = std::mem::take(&mut self.composer.attachments);
-        self.composer.queue.push(text, attachments);
+        let id = self.composer.queue.push(text.clone(), attachments);
+        self.sent.hold(&text, id);
         self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
         self.restore_draft(window, cx); // set_value emits no Change
         // The queue takes room under the messages: keep the end of the thread in view above it.

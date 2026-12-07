@@ -19,7 +19,7 @@ mod composer_paste_test;
 mod composer_press_test;
 #[cfg(test)]
 #[path = "composer_queue_test.rs"]
-mod composer_queue_test;
+pub(in crate::workspace) mod composer_queue_test;
 #[cfg(all(test, unix))] // the fake agents are shell scripts
 #[path = "composer_restore_test.rs"]
 mod composer_restore_test;

@@ -17,6 +17,10 @@ use std::collections::HashMap;
 /// The most sends whose chips wait for their prompt row (a send refused before it is pushed leaves one behind).
 const MAX_PENDING: usize = 16;
 
+/// A pushed prompt row on another machine whose chips weren't fetched (the connection dropped): its seq, text and
+/// send number there.
+pub(crate) type Owed = (i64, String, usize);
+
 /// One context chip as it was sent.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SentContext {
@@ -67,6 +71,10 @@ pub(crate) struct SentMessages {
     by: HashMap<String, HashMap<Option<usize>, SentMessage>>,
     /// Chips a send took (`take_contexts`), by the text the agent got, until its prompt row is pushed.
     pending: Vec<(String, SentMeta)>,
+    /// Queued sends' chips, by queue id (`hold`), so two queued sends of one text keep their own.
+    held: Vec<(u64, String, SentMeta)>,
+    /// Another machine's pushed rows whose chips a dropped connection kept from us (`thread_remote_sent.rs`).
+    pub(crate) owed: Vec<Owed>,
 }
 
 fn same(i: &Item, text: &str) -> bool {
@@ -100,6 +108,33 @@ impl SentMessages {
             files: Vec::new(),
         };
         self.pending.push((sent.to_owned(), meta));
+    }
+
+    /// The send of `sent` just noted waits in the queue as `id`: its chips wait with it, not by its text.
+    pub(crate) fn hold(&mut self, sent: &str, id: u64) {
+        let Some(at) = self.pending.iter().position(|(t, _)| t == sent) else {
+            return;
+        };
+        if self.held.len() == MAX_PENDING {
+            self.held.remove(0);
+        }
+        let (text, meta) = self.pending.remove(at);
+        self.held.push((id, text, meta));
+    }
+
+    /// Queued send `id` goes out now: its chips wait for its prompt row again.
+    pub(crate) fn release(&mut self, id: u64) {
+        let Some(at) = self.held.iter().position(|(i, ..)| *i == id) else {
+            return;
+        };
+        let (_, text, meta) = self.held.remove(at);
+        self.pending.retain(|(t, _)| *t != text);
+        self.pending.push((text, meta));
+    }
+
+    /// Queued send `id` left the queue unsent (removed, or back in the composer): its chips go with it.
+    pub(crate) fn drop_held(&mut self, id: u64) {
+        self.held.retain(|(i, ..)| *i != id);
     }
 
     /// Keeps the send whose prompt row (`shown`) was just pushed onto `items`: its chips and files for its bubble, and
@@ -262,11 +297,13 @@ pub(super) fn body(sent: Option<&SentMessage>, text: &str) -> String {
 pub(super) struct Chip {
     kind: Option<ChipKind>,
     pub(super) label: String,
+    /// The whole text as sent, which Copy gives.
     pub(super) text: Option<String>,
+    /// What the bubble shows: the text clipped, a quote and its comment each on its own so the comment stays.
+    pub(super) preview: Option<String>,
     thread: Option<i64>,
 }
 
-/// Each chip's preview is clipped here, as drawn.
 pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let Some(meta) = &sent.meta else {
         return Vec::new();
@@ -274,9 +311,12 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let contexts = meta.contexts.iter().map(|c| Chip {
         kind: Some(c.kind),
         label: c.label.clone(),
-        // A quote's comment shows under the quoted text, as the agent got it; each is clipped on its own, so a long
-        // quote never hides the comment.
+        // A quote's comment shows under the quoted text, as the agent got it.
         text: Some(match c.comment.as_str() {
+            "" => c.text.clone(),
+            note => format!("{}\n\nComment: {note}", c.text),
+        }),
+        preview: Some(match c.comment.as_str() {
             "" => clip(&c.text),
             note => format!("{}\n\nComment: {}", clip(&c.text), clip(note)),
         }),
@@ -298,6 +338,9 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
             text: sent
                 .texts
                 .iter()
+                .find(|(t, _)| t == n)
+                .map(|(_, t)| t.clone()),
+            preview: (sent.texts.iter())
                 .find(|(t, _)| t == n)
                 .map(|(_, t)| clip(t)),
             thread: None,
@@ -371,11 +414,26 @@ pub(super) fn chips<V: ItemsView>(
     }
     let theme = cx.theme();
     let shown = open.and_then(|i| chips.get(i)).map(|c| {
-        let text = match &c.text {
+        let text = match &c.preview {
             Some(t) => t.clone(),
             None => format!("{}: no preview kept.", c.label),
         };
-        div()
+        // The preview is cut; Copy gives the whole text as it was sent.
+        let full = c.text.as_ref().map(|t| {
+            let cut = t.chars().nth(super::thread_items::TOOL_PREVIEW).is_some();
+            h_flex()
+                .gap_1()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .when(cut, |r| r.child("Preview cut; Copy has the full text."))
+                .child(
+                    crate::ui::CopyButton::new(SharedString::from(format!("sent-chip-copy-{key}")))
+                        .value(t.clone())
+                        .tooltip("Copy full text")
+                        .accessibility_label(format!("Copy full text: {}", c.label)),
+                )
+        });
+        let preview = div()
             .id(SharedString::from(format!("sent-chip-text-{key}")))
             .debug_selector(|| "sent-chip-text".into())
             .max_h(px(160.))
@@ -390,7 +448,8 @@ pub(super) fn chips<V: ItemsView>(
             .text_xs()
             .whitespace_normal()
             .child(ui::shown_text::label("sent-chip-text", text))
-            .test_support()
+            .test_support();
+        v_flex().gap_1().children(full).child(preview)
     });
     Some(
         v_flex()

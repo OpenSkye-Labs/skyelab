@@ -41,14 +41,14 @@ pub(in crate::workspace) struct RemoteLink {
     /// The last seq shown: watching again (a reconnect) replays from the start.
     last_seq: i64,
     pub title: SharedString,
-    /// The folder's provider there (`Project::provider`), else the thread's account's (from that machine's resources).
+    /// The folder's provider there (`Project::provider`), else the thread's account's (its resources).
     pub provider: Option<Provider>,
-    /// The thread's account there as "Label · id" (ids are opaque: the serving machine maps them).
+    /// The thread's account there as "Label · id" (opaque ids: that machine maps them).
     pub account: Option<String>,
     /// That machine's models and modes for `provider` (its 1.9 resources); empty until known.
     pub models: Vec<ModelInfo>,
     pub modes: Vec<Mode>,
-    /// A turn runs there: a prompt arrived and its result hasn't (or its row says it ended without one).
+    /// A turn runs there: a prompt arrived and its result hasn't (or its row says it ended).
     pub running: bool,
     /// The thread's row said it was working when last read: its end, with no result (a crash, a Stop there),
     /// ends `running` too.
@@ -57,7 +57,7 @@ pub(in crate::workspace) struct RemoteLink {
     opened_ms: i64,
     /// A start or send waits for that machine's answer.
     pub sending: bool,
-    /// The mode the thread runs in there, as last known: a send carries the mode only when it differs.
+    /// The mode the thread runs in there, as last known: a send carries it only when it differs.
     known_mode: Mode,
     skipped: usize,
     footer: git::FooterFollow,
@@ -133,6 +133,7 @@ impl ThreadView {
             // Its state, rows and resources follow the machine.
             cx.observe(&env, |this, _, cx| {
                 this.refresh_remote(cx);
+                this.remote_sent_retry(cx);
                 this.footer_follows_connection(cx);
                 this.remote_scripts_follow(cx);
             }),

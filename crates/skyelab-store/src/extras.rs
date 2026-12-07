@@ -186,7 +186,7 @@ impl Store {
     }
 
     /// Creates a fork of thread `from`: a new `stopped` row with `events` (the part of `from`'s history it keeps) copied
-    /// in order, renumbered from 1, their times kept. Usage readings are not copied: they would replace the account's
+    /// in order, renumbered from 1, their times kept, with their sends' chips and files (#348). Usage readings are not copied: they would replace the account's
     /// newer ones. Made in `from`'s worktree (`new.cwd` is it), it shares that worktree's columns. One transaction, so a
     /// failure leaves no half-copied thread.
     pub fn create_fork(
@@ -232,6 +232,7 @@ impl Store {
                 params![id, seq, e.kind, e.payload_json, e.created_at],
             )?;
         }
+        crate::sent_images::copy_sent(&tx, from, id, events)?;
         let sql = format!("SELECT {THREAD_COLS} FROM threads WHERE id = ?1");
         let thread = tx.query_row(&sql, [id], thread_from_row)?;
         tx.commit()?;

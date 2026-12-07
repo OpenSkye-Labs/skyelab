@@ -18,7 +18,7 @@ use gpui::{AnyElement, App, Context, IntoElement, SharedString, Window, div, pre
 use skyelab_agent::{Decision, DeltaKind};
 
 /// Longest tool input or result shown when a row is expanded; the store keeps the whole text.
-const TOOL_PREVIEW: usize = 4000;
+pub(super) const TOOL_PREVIEW: usize = 4000;
 
 /// `s` cut to [`TOOL_PREVIEW`] characters, with hidden bidi and zero-width characters drawn as tokens (#129).
 pub(super) fn clip(s: &str) -> String {

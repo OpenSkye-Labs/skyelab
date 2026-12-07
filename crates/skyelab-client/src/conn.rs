@@ -388,7 +388,8 @@ impl Live {
             return Ok(());
         }
         let (id, result) = match msg {
-            ServerMessage::Event(ev) => {
+            ServerMessage::Event(mut ev) => {
+                ev.pushed = true;
                 let thread_id = ev.thread_id;
                 let Some(w) = cx.watched.get_mut(&thread_id) else {
                     return Ok(());

@@ -281,6 +281,7 @@ impl ThreadView {
             match self.send_account() {
                 Ok(account) => {
                     if let Some(next) = self.composer.queue.pop() {
+                        self.sent.release(next.id);
                         self.push(&Record::Prompt(next.text.clone()), cx);
                         let resume = self.thread.clone();
                         self.start_agent(next.text, next.attachments, account, resume, false, cx);
