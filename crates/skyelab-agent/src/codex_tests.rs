@@ -460,3 +460,17 @@ fn a_file_change_approval_shows_the_patch_its_item_started_with() {
         "the card's one line names the file"
     );
 }
+
+#[test]
+fn a_context_compaction_is_a_divider() {
+    let mut c = open();
+    let item = json!({ "type": "contextCompaction", "id": "cc1" });
+    let (events, _) = c.on_line(json!({ "method": "item/completed", "params": { "item": item } }));
+    assert_eq!(
+        events,
+        vec![Event::Divider(crate::Divider::Compacted {
+            before: None,
+            after: None
+        })]
+    );
+}

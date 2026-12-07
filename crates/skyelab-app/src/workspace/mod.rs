@@ -129,6 +129,7 @@ mod pr_stack;
 mod project_rules;
 mod project_rules_page;
 pub use project_rules_page::ProjectRulesPage;
+mod lifecycle_rows;
 mod pr_watch;
 mod shell_card;
 mod skyelab_tools;

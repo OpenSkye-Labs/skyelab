@@ -23,12 +23,15 @@ impl ThreadView {
         for_project: bool,
         cx: &mut Context<Self>,
     ) {
-        self.composer.pick = pick.clone();
+        let before = std::mem::replace(&mut self.composer.pick, pick.clone());
         self.composer.picked = true;
         self.close_picker(cx);
         // Another machine's thread: the pick goes with each send; this machine's store has no row for it.
         if self.remote.is_some() {
             return cx.notify();
+        }
+        if self.thread.is_some() && self.switched_from.is_none() {
+            self.switched_from = Some(before);
         }
         let (store, thread, project) = (
             self.backend.store.clone(),
@@ -155,6 +158,31 @@ impl ThreadView {
                 .0
                 .insert(account.id, model);
         }
+    }
+
+    /// A prompt is about to be shown and stored: if the pick changed since the last turn, the switch goes first (held,
+    /// so the store writes it ahead of the prompt).
+    pub(in crate::workspace) fn note_switch(&mut self, cx: &mut gpui::Context<Self>) {
+        let Some(from) = self.switched_from.take() else {
+            return;
+        };
+        let named = |c: &ModelChoice| skyelab_agent::ModelPick {
+            model: c
+                .model
+                .as_deref()
+                .map_or_else(|| self.default_model_name(), |id| self.pick_name(id)),
+            effort: c.effort.as_deref().map(effort_label),
+        };
+        let (from, to) = (named(&from), named(&self.composer.pick));
+        // Picks that name the same model and effort (an alias and the default it resolves to) changed nothing shown.
+        if from == to {
+            return;
+        }
+        let divider = skyelab_agent::Divider::ModelSwitch { from, to };
+        let record =
+            crate::workspace::thread_model::Record::Agent(skyelab_agent::Event::Divider(divider));
+        self.hold_unsaved(record.clone());
+        self.push(&record, cx);
     }
 
     /// A picked model's name. An alias pick (`opus`) names the version a run on that same pick reported.

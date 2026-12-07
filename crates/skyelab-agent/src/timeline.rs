@@ -97,6 +97,8 @@ pub enum Item {
         explains_failure: bool,
     },
     Approval(ApprovalItem),
+    /// A centered lifecycle pill: see [`crate::Divider`].
+    Divider(crate::Divider),
     /// The note under a message its turn cut off (Stop, a crash): the text above is what had streamed.
     Interrupted,
     /// What the agent wrote to stderr; `id` keys its expanded state.
@@ -381,6 +383,7 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
             text: text.clone(),
             explains_failure: false,
         }),
+        Record::Agent(Event::Divider(d)) => first_changed = crate::divider::push(items, d),
         Record::Agent(Event::Stderr { text }) => items.push(Item::Output {
             id: format!("output-{}", before - split_extra(items)),
             text: text.clone(),

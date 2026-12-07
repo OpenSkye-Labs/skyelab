@@ -77,6 +77,10 @@ mod steer_fold_test;
 mod partial_text_test;
 
 #[cfg(unix)] // the fake agent is a shell script
+#[path = "lifecycle_divider_test.rs"]
+mod lifecycle_divider_test;
+
+#[cfg(unix)] // the fake agent is a shell script
 #[path = "remote_midturn_fold_test.rs"]
 mod remote_midturn_fold_test;
 
