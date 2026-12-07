@@ -13,7 +13,7 @@
 - **Context chips.** Terminal output (**Add to prompt**), a thread or pull request from **`#`**, diff comments, an
   issue, a side chat's answer and a **Quote** go into the prompt at the caret as chips, like files. The caret steps
   over a chip, <kbd>Backspace</kbd> deletes it whole and undo brings it back; copy and paste in the composer and the
-  prompt stash keep chips. Click a chip to open its source: a thread or pull request chip opens its thread, a diff
+  prompt stash keep chips. Click a chip to open its source: a thread or a thread's pull request chip opens its thread, a diff
   comment chip the Changes tab, and any other shows its text above the prompt (click again to hide it). The agent
   reads each chip's name where it sits, and gets its text after your message (a quote before it). A saved draft
   (a new thread's page you leave, or one after you quit) keeps context chips as their names, in plain text.
@@ -26,7 +26,7 @@
   your text.
 - **Your sent message keeps its chips**: under its text, a chip for each context and file it carried, and its images
   as thumbnails, also after you quit and reopen SkyeLab. Click a chip to see its text (a file's, or the context the
-  agent got) under the chips; a thread or pull request chip opens its thread. The context's text isn't repeated in
+  agent got) under the chips; a thread or a thread's pull request chip opens its thread. The context's text isn't repeated in
   the message itself. Images and text files are kept with the thread in SkyeLab's own data folder (readable by your
   user only) and deleted with it. SkyeLab keeps up to 256 MB of sent files over all threads; past that the oldest go,
   and their chips say no preview was kept. On another machine's thread a message shows its chips too, but no
@@ -58,9 +58,12 @@
   whole, and copying it copies its text. What is sent, saved as a draft, stashed or queued is the same plain text.
 - **`#`** (titled **Threads and their pull requests**) lists this project's other threads and the pull requests
   linked to them, then the repo's open pull requests, read with the thread's account's own GitHub login (none
-  without one). Picking a thread adds a chip with
+  without one). That list holds the 50 most recent; type after `#` and GitHub is searched for the rest (its title and
+  text), with the same login. Picking a thread adds a chip with
   its title and last reply (up to 2,000 characters); picking a thread's pull request adds a chip with its link and
-  that thread's title, and picking one of the repo's other pull requests a chip with its number and link only. Dragging a thread from the sidebar onto the composer adds it the same way. Each chip is sent after your message as a code block, like a terminal excerpt; click
+  that thread's title (it reads `PR #7`, and a click opens its thread), and picking one of the repo's other pull
+  requests a chip with its number and link only. That one reads `owner/repo#7`: it has no thread, so a click shows
+  its link instead. Dragging a thread from the sidebar onto the composer adds it the same way. Each chip is sent after your message as a code block, like a terminal excerpt; click
   it to read the text, × to drop it. Hover a thread or pull request chip for the same card its sidebar row shows. Only threads that ran on this composer's account, in a folder where that
   account may still run, are listed, so another account's work never ends up in this account's prompt.
 - **Cite** a reply: select text in one of the agent's replies (drag over it, or double-click a word) and a small
@@ -68,7 +71,8 @@
   the whole reply). It adds the selection as a quote chip; the message sends it as a Markdown quote (`> …`) before
   what you typed, so you can ask about exactly that part. Scrolling hides the button. Click the chip to add a
   comment (sent right after the quote) or **Go to source**, which finds the quoted words in the thread
-  (again each time you click it). The sent message's quote chip shows your comment under the quote.
+  (again each time you click it); a whole reply with no text to find (an image alone) scrolls to that reply. The
+  sent message's quote chip shows your comment under the quote, after the first 4,000 characters of a longer one.
 - **Stash** a prompt for later: <kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd> off macOS) sets aside what the composer holds (text,
   files and chips) and empties it. A **Stash** tab with the count sits on the composer's top-right edge; click it (or
   press <kbd>⌘S</kbd> in an empty composer) to list the stashed prompts, newest first. With only one stashed,
