@@ -139,6 +139,26 @@ pub(super) fn shown(
     })
 }
 
+/// gh's search returns a PR the first list already showed, matched by its body: the row shows for the query.
+#[gpui::test]
+fn a_search_hit_the_list_already_holds_shows(cx: &mut TestAppContext) {
+    let pr = r#"[{"number":7,"title":"Release notes","url":"https://github.com/acme/demo/pull/7"}]"#;
+    let (_f, thread, gh, cx) = searched(pr, cx);
+    std::fs::write(gh.join("fake-prs.json"), pr).expect("list");
+    cx.simulate_keystrokes("# o l d");
+    wait_until(cx, "LISTED_HIT_DROPPED", |cx| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        thread.read_with(cx, |t, _| {
+            let Some(m) = t.composer.menu.as_ref().filter(|m| m.kind == MenuKind::Context) else {
+                return false;
+            };
+            let items = m.items.as_deref().cloned().unwrap_or_default();
+            (m.rows.iter().filter_map(|&i| items.get(i)))
+                .any(|i| matches!(i.context, Some(ContextPick::RepoPr { .. })))
+        })
+    });
+}
+
 /// A stash whose save fails puts the quote back with the row Go to source scrolls to.
 #[gpui::test]
 fn a_failed_stash_keeps_the_quotes_row(cx: &mut TestAppContext) {

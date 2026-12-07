@@ -355,12 +355,14 @@ impl ThreadView {
                     Some(ContextPick::RepoPr { url, .. }) => Some(url.clone()),
                     _ => None,
                 };
-                let held: Vec<String> = all.iter().filter_map(url).collect();
-                all.extend(
-                    items
-                        .into_iter()
-                        .filter(|i| !url(i).is_some_and(|u| held.contains(&u))),
-                );
+                // One row per PR: a search hit already listed keeps its row, now matching this query too.
+                for item in items {
+                    match (all.iter_mut()).find(|h| url(h).is_some_and(|u| url(&item) == Some(u))) {
+                        Some(held) if item.found_for.is_some() => held.found_for = item.found_for,
+                        Some(_) => {}
+                        None => all.push(item),
+                    }
+                }
                 this.set_menu_items(MenuKind::Context, std::sync::Arc::new(all), cx);
             });
         }))
