@@ -325,7 +325,7 @@ impl ThreadView {
     }
 
     /// What a send of the prompt as it stands would give the agent.
-    #[cfg(test)]
+    #[cfg(all(test, unix))] // its tests run the fake agent, a shell script
     pub(in crate::workspace) fn sent_now(&self, cx: &App) -> String {
         self.with_contexts(self.prompt.read(cx).value().trim(), false)
     }
