@@ -193,6 +193,15 @@ done
         type_text(&thread, "b", &format!("{MOD}-enter"), cx);
         type_text(&thread, "c", &format!("{MOD}-enter"), cx);
         assert_eq!(queued(&thread, cx), ["a", "b", "c"]);
+        // Each row's buttons say which message they act on.
+        cx.run_until_parked();
+        let labels: Vec<String> = crate::ui::test_support::tree(cx)
+            .iter()
+            .filter_map(|s| s.label().map(str::to_owned))
+            .collect();
+        for name in ["Send now: b", "Edit queued: c", "Remove queued: a"] {
+            assert!(labels.iter().any(|l| l == name), "{name}: {labels:?}");
+        }
         type_text(&thread, "", &format!("{MOD}-shift-enter"), cx);
         assert_eq!(
             queued(&thread, cx),

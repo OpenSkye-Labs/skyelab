@@ -206,7 +206,7 @@ impl ThreadView {
                         .on_click(cx.listener(|this, _, window, cx| this.resume_queue(window, cx))),
                 )
         });
-        let newest = self.composer.queue.last();
+        let (oldest, newest) = (self.composer.queue.first(), self.composer.queue.last());
         let rows = self.composer.queue.iter().map(|q| {
             let id = q.id;
             let shown = super::composer_state::shown_prompt(&q.text, &q.attachments);
@@ -215,10 +215,17 @@ impl ThreadView {
                 (false, true) => "Sends when the agent finishes",
                 (false, false) => "Waiting to send",
             };
-            let send_tip = match running {
-                true => format!("Send into the current turn now ({})", ui::keys("⌘⇧↩")),
-                false => format!("Send it now ({})", ui::keys("⌘⇧↩")),
+            // The key sends the oldest only, so only its row names it.
+            let key = match Some(id) == oldest {
+                true => format!(" ({})", ui::keys("⌘⇧↩")),
+                false => String::new(),
             };
+            let send_tip = match running {
+                true => format!("Send into the current turn now{key}"),
+                false => format!("Send it now{key}"),
+            };
+            // Every row has the same buttons: the message's first words tell them apart.
+            let first = crate::workspace::timeline_text::first_words(&q.text);
             let edit_tip = match Some(id) == newest {
                 true => format!("Edit in the composer ({})", ui::keys("⌥↑")),
                 false => "Edit in the composer".to_owned(),
@@ -249,6 +256,7 @@ impl ThreadView {
                                 .ghost()
                                 .xsmall()
                                 .label("Send now")
+                                .accessibility_label(format!("Send now: {first}"))
                                 .tooltip(send_tip)
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.send_queued_now(id, window, cx)
@@ -259,6 +267,7 @@ impl ThreadView {
                                 .ghost()
                                 .xsmall()
                                 .label("Edit")
+                                .accessibility_label(format!("Edit queued: {first}"))
                                 .tooltip(edit_tip)
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.edit_queued(id, window, cx)
@@ -269,7 +278,7 @@ impl ThreadView {
                                 .ghost()
                                 .xsmall()
                                 .icon(Icon::new(SkyeIcon::X))
-                                .accessibility_label("Remove queued message")
+                                .accessibility_label(format!("Remove queued: {first}"))
                                 .tooltip("Remove from the queue")
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.remove_queued(id, cx)),
