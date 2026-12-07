@@ -1,6 +1,6 @@
 //! Double and triple clicks: the unit they select, and a drag or Shift-click that extends by it.
 
-use super::{Endpoint, Run, State, band};
+use super::{Endpoint, Pin, Run, State, band};
 use gpui::{Pixels, Point};
 
 /// The word or paragraph a multi-click selected: a drag or Shift-click from it extends by that unit.
@@ -30,7 +30,8 @@ impl State {
                         && p.x >= bounds.left() - gpui::px(1.)
                 }
             };
-            near(at).then(|| (ix, run.layout.index_for_position(at)))
+            // Glyphs scrolled out of the run's clip are out of sight: a click there selects nothing (#339).
+            (near(at) && run.clip.contains(&at)).then(|| (ix, run.layout.index_for_position(at)))
         });
         let Some((ix, found)) = hit else { return };
         let run = &item.runs[ix];
@@ -69,13 +70,15 @@ impl State {
             item.runs[last].layout.line_height(),
         );
         let half = |r: &Run| gpui::point(Pixels::ZERO, r.layout.line_height() / 2.);
-        let caret = |r: &Run, i| {
+        let caret = |ix: usize, i| {
+            let r = &item.runs[ix];
             r.layout.position_for_index(i).map(|p| {
                 self.keyed(Endpoint {
                     key: item.key.clone(),
                     from_origin: p + half(r) - item.bounds.origin,
                     last_seen_at: p + half(r),
                     content: None,
+                    pin: Pin::at(item, Some(ix), p + half(r)),
                 })
             })
         };
@@ -91,7 +94,8 @@ impl State {
         let blank = item.copy.is_some() && text.trim().is_empty();
         let stored = (clicks == 2 || item.copy.is_none() || (on_glyph && !run.flow))
             .then(|| if blank { String::new() } else { text });
-        let top = |r: &Run, i| {
+        let top = |ix: usize, i| {
+            let r = &item.runs[ix];
             r.layout.position_for_index(i).map(|p| {
                 // A keyed item's key is read at the row's middle; the end itself sits at its top.
                 let middle = self.keyed(Endpoint {
@@ -99,6 +103,7 @@ impl State {
                     from_origin: p - item.bounds.origin,
                     last_seen_at: p + half(r),
                     content: None,
+                    pin: Pin::at(item, Some(ix), p),
                 });
                 Endpoint {
                     last_seen_at: p,
@@ -106,18 +111,15 @@ impl State {
                 }
             })
         };
-        let held = top(&item.runs[first], start)
-            .zip(top(&item.runs[last], end))
+        let held = top(first, start)
+            .zip(top(last, end))
             .map(|(start, end)| Held {
                 start,
                 end,
                 rows,
                 clicks,
             });
-        if let (Some(a), Some(c)) = (
-            caret(&item.runs[first], start),
-            caret(&item.runs[last], end),
-        ) {
+        if let (Some(a), Some(c)) = (caret(first, start), caret(last, end)) {
             self.anchor = Some(a);
             self.cursor = Some(c);
             self.held = held;
@@ -133,11 +135,16 @@ impl State {
         let (start, end) = (self.resolve(&held.start), self.resolve(&held.end));
         let before = at.y < start.y || (at.y < start.y + held.rows.0 && at.x < start.x);
         let after = at.y >= end.y + held.rows.1 || (at.y >= end.y && at.x > end.x);
+        let down = |h: Pixels| gpui::point(Pixels::ZERO, h / 2.);
         let mid = |e: &Endpoint, h: Pixels| Endpoint {
-            from_origin: e.from_origin + gpui::point(Pixels::ZERO, h / 2.),
-            last_seen_at: e.last_seen_at + gpui::point(Pixels::ZERO, h / 2.),
+            from_origin: e.from_origin + down(h),
+            last_seen_at: e.last_seen_at + down(h),
             key: e.key.clone(),
             content: e.content,
+            pin: e.pin.map(|p| Pin {
+                from_run: p.from_run + down(h),
+                ..p
+            }),
         };
         self.hit_text = true;
         if !before && !after {
@@ -168,13 +175,13 @@ impl State {
             return None;
         }
         let offset = run.layout.index_for_position(at).unwrap_or_else(|c| c);
-        let (run, range) = if clicks == 2 {
+        let (ix, range) = if clicks == 2 {
             (
-                run,
+                ix,
                 band::word_at(&run.text, offset).unwrap_or(offset..offset),
             )
         } else if item.copy.is_none() {
-            (run, band::line_at(&run.text, offset))
+            (ix, band::line_at(&run.text, offset))
         } else {
             let of = |i: &usize| item.runs[*i].group == run.group;
             let edge = if before {
@@ -182,9 +189,9 @@ impl State {
             } else {
                 (ix..item.runs.len()).take_while(of).last().unwrap_or(ix)
             };
-            let r = &item.runs[edge];
-            (r, 0..r.text.len())
+            (edge, 0..item.runs[edge].text.len())
         };
+        let run = &item.runs[ix];
         let i = if before { range.start } else { range.end };
         let p = run.layout.position_for_index(i)?
             + gpui::point(Pixels::ZERO, run.layout.line_height() / 2.);
@@ -193,6 +200,7 @@ impl State {
             from_origin: p - item.bounds.origin,
             last_seen_at: p,
             content: None,
+            pin: Pin::at(item, Some(ix), p),
         }))
     }
 }

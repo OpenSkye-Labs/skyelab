@@ -6,6 +6,9 @@ mod message_row_actions_test;
 // #333: the code block header (file name or language, Wrap lines, Copy).
 #[cfg(test)]
 mod markdown_code_header_test;
+// #339: selecting in a code block that scrolls sideways.
+#[cfg(all(test, unix))] // the timeline's fake agent is a shell script
+mod markdown_code_select_test;
 // #324: composer attachments (T3 parity).
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod composer_tray_test;

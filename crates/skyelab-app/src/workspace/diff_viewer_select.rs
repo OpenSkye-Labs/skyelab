@@ -264,6 +264,7 @@ impl Element for Layer {
                 cell: None,
                 group: run.line,
                 flow: false,
+                clip: window.content_mask().bounds,
             })
             .collect();
         self.geometry.borrow_mut().item = Some(id.clone());
