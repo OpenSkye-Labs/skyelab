@@ -122,7 +122,7 @@ fn thread_blocker(v: &super::thread::ThreadView, drafting: bool, prompt: &str) -
         Some(Blocker::Waiting(ask))
     } else if state.running() {
         Some(Blocker::Working)
-    } else if drafting || !v.composer.review.items.is_empty() || !v.chips_in(&prompt).is_empty() {
+    } else if drafting || !v.composer.review.items.is_empty() || !v.chips_in(prompt).is_empty() {
         Some(Blocker::Unsent)
     } else {
         None
