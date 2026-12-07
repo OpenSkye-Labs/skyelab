@@ -119,7 +119,8 @@ impl ThreadView {
         )
     }
 
-    /// The strip under the card: where it runs (machine, account, checkout) on the left, the git state on the right.
+    /// The strip under the card, T3's: where it runs (machine, checkout) and the account on the left; the git state and
+    /// the permissions on the right.
     pub(in crate::workspace) fn render_footer(
         &self,
         window: &mut Window,
@@ -231,6 +232,7 @@ impl ThreadView {
             .absolute()
             .size_full()
             .child(measure_row);
+        let checkout = checkout_shown.map(|w| (w, self.render_checkout(picks, cx)));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
@@ -306,6 +308,15 @@ impl ThreadView {
                     }),
             )
             .children(machine_w.filter(|_| labels.machine).map(|_| divider(0)))
+            // T3's order: where it runs (machine, checkout), then SkyeLab's account chip.
+            .children(checkout.map(|(w, el)| {
+                tag(2, el)
+                    .flex_shrink_0()
+                    // Whole, never cut: the fit moves a draft's menu into the "…" before it would be.
+                    .min_w(w)
+                    .max_w(w)
+            }))
+            .children(checkout_shown.map(|_| divider(1)))
             // The account gives way last, its name capped here, as an inline badge doesn't cap it (fitting.md).
             // It is the window's only account chip (#69): never a dot alone or a stub ("● …"), whatever the width.
             .child(
@@ -335,15 +346,6 @@ impl ThreadView {
                         .max_w(account_w)
                 }),
             )
-            .children(checkout_shown.map(|_| divider(1)))
-            // Only the room left over: it never makes the branch give way.
-            .children(checkout_shown.map(|w| {
-                tag(2, self.render_checkout(picks, cx))
-                    .flex_basis(px(0.))
-                    .flex_grow(1.)
-                    // Whole, never cut: the fit moves a draft's menu into the "…" before it would be.
-                    .min_w(w)
-            }))
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
                 self.render_footer_end(false, false, labels.meter, branch_floor, cx)

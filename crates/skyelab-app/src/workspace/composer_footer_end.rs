@@ -1,4 +1,4 @@
-//! The right end of the composer footer: the context meter, the changes button and the branch.
+//! The right end of the composer footer: the context meter, the changes button, the branch and the permissions.
 
 use super::thread::ThreadView;
 use crate::ui::ActiveTheme as _;
@@ -176,6 +176,8 @@ impl ThreadView {
                             .into_any_element()
                     }),
             )
+            // Last, as T3's: the permissions chip, its name dropped with the meter's word when room is short.
+            .child(self.render_mode_picker(!word, cx))
     }
 
     /// Whether the footer's branch chip opens the picker: this machine's folder (a draft, or a sent thread not in a

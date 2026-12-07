@@ -24,10 +24,21 @@ impl Global for ThreadPrefs {}
 
 /// Loads Settings → Threads from `path` (the app's `settings.toml`; a missing or unreadable file gives the defaults).
 pub(crate) fn install(path: Option<PathBuf>, cx: &mut App) {
-    let loaded = path
+    // No settings.toml yet: a fresh install, whose new threads start on Full access (#310). An existing file without
+    // a pick keeps Ask, as before.
+    let fresh = path.as_deref().is_some_and(|p| !p.exists());
+    let mut loaded = path
         .as_deref()
         .and_then(|p| AppSettings::load(p).ok())
         .unwrap_or_default();
+    if let Some(p) = path.as_deref().filter(|_| fresh) {
+        let mode = Some(FRESH_INSTALL_MODE.as_str().to_owned());
+        loaded.threads.permission_mode = mode.clone();
+        // Written now, once, on the UI thread: a later save (the window frame) must find it, not race it.
+        if let Err(e) = AppSettings::update(p, |s| s.threads.permission_mode = mode) {
+            eprintln!("saving the fresh install's permission mode: {e:#}");
+        }
+    }
     cx.set_global(super::super::saved_views::SidebarViews(
         loaded.sidebar_views,
     ));
@@ -57,8 +68,12 @@ pub(crate) fn get(cx: &App) -> ThreadSettings {
     )
 }
 
-/// The permission mode a new thread in project folder `dir` starts in: the project's or the app's pick, else Ask.
-/// Full access only ever starts from a pick (T3 defaults to it; we don't, #126). An unknown value reads as Ask.
+/// Where a fresh install's new threads start, as T3's do (#310, reversing #126): saved as the app's pick on first
+/// launch, so Settings → Chat shows it and an existing install's choice (or its Ask) is kept.
+pub(crate) const FRESH_INSTALL_MODE: skyelab_agent::Mode = skyelab_agent::Mode::Bypass;
+
+/// The permission mode a new thread in project folder `dir` starts in: the project's or the app's pick, else Ask (an
+/// install from before #310 with no pick). An unknown value reads as Ask.
 pub(crate) fn new_thread_mode(
     settings: &ThreadSettings,
     dir: &std::path::Path,
