@@ -89,7 +89,7 @@ pub(crate) struct ComposerExtras {
 }
 
 /// A shown prompt as the composer can hold it again: without its "Attached: …" line (`None` for files alone).
-fn recallable(shown: &str) -> Option<&str> {
+pub(in crate::workspace) fn recallable(shown: &str) -> Option<&str> {
     if shown.starts_with("Attached: ") {
         return None;
     }

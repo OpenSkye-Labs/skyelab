@@ -97,6 +97,23 @@ folder once that worktree is gone. It copies no checkpoints.
 If the thread's account is turned off for that folder (or removed, or its login changed), nothing is forked. A second click while a fork of the
 same thread is being made (from any window) does nothing, so a double click makes one fork.
 
+### Edit from here
+
+Under one of your sent messages, the pen button (**Edit from here**) takes the conversation back to just before that
+message so you can change it. It asks first. SkyeLab can't rewind an agent's session in place (Claude Code could resume
+at an earlier message, but SkyeLab doesn't keep the ids it needs; Codex, Cursor and Antigravity can't), so for every
+provider it makes a fork as above, with the conversation up to before the message, under the same account, and puts
+the message in the fork's composer. The original thread is not changed. You pick what happens to the files:
+
+- **Keep files**: the folder stays as it is.
+- **Revert files too**: puts the files back as they were before the message, your own edits since included, with the
+  Changes tab's checkpoint rewind; the confirm lists every file it restores or deletes. It isn't offered when there is
+  no checkpoint from before the message, when the thread's turns and checkpoints don't line up (turns from before
+  checkpoints began), or when another thread worked in the folder since.
+
+It is refused while the thread runs a turn, and when the thread's account may no longer run in the folder (nothing is
+forked and no file changes).
+
 ## Continue in the other provider
 
 A thread can move from Claude to Codex, or from Codex to Claude: **Continue in Codex** (or **Continue in Claude**) is in

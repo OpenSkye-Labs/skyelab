@@ -17,6 +17,7 @@ pub(crate) mod composer_context;
 mod composer_context_pick;
 #[path = "composer_draft.rs"]
 mod composer_draft;
+pub(in crate::workspace) use composer_draft::recallable;
 #[path = "composer_footer.rs"]
 mod composer_footer;
 #[path = "composer_footer_end.rs"]

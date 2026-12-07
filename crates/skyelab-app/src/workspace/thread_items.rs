@@ -109,6 +109,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn fork(&self, _ix: usize) -> Option<super::thread_extras::fork::ForkThread> {
         None
     }
+    /// "Edit from here" on prompt row `ix` (local threads with a row only).
+    fn edit_from(&self, _ix: usize) -> Option<super::thread_extras::edit_from::EditFromHere> {
+        None
+    }
     /// Whether AskUserQuestion answers can be sent from here.
     fn can_answer_questions(&self, _cx: &App) -> bool {
         false

@@ -249,6 +249,11 @@ pub(super) fn prompt_row<V: ItemsView>(
             text,
             cx,
         ))
+        .children(this.edit_from(ix).map(|a| {
+            div()
+                .opacity(0.6)
+                .child(super::thread_extras::edit_from::button(a))
+        }))
         .when(
             this.resend().is_some()
                 && skyelab_agent::timeline::cards::undelivered(this.items(), ix),

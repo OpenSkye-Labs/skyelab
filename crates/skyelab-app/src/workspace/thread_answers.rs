@@ -276,13 +276,13 @@ impl ItemsView for ThreadView {
         self.sent_images.get(text)
     }
     fn fork(&self, ix: usize) -> Option<crate::workspace::thread_extras::fork::ForkThread> {
-        let id = self.thread.as_ref()?.id; // a remote view has no row here: no fork
-        let done = crate::workspace::timeline_fold::reply_of(&self.items, ix)?;
-        let turns = self.items[..=done]
-            .iter()
-            .filter(|i| matches!(i, super::Item::Done { .. }))
-            .count();
-        Some(crate::workspace::thread_extras::fork::ForkThread { id, turns })
+        crate::workspace::thread_extras::fork::of(self, ix)
+    }
+    fn edit_from(
+        &self,
+        ix: usize,
+    ) -> Option<crate::workspace::thread_extras::edit_from::EditFromHere> {
+        crate::workspace::thread_extras::edit_from::of(self, ix)
     }
     fn is_expanded(&self, tool_id: &str) -> bool {
         ThreadView::is_expanded(self, tool_id)
