@@ -50,7 +50,7 @@ which account every thread runs under, and runs it under exactly that one (Claud
 - **Threads** for Claude Code, Codex, and Cursor, with a rich timeline: streamed replies and thinking, tool cards, inline
   diffs, shell output, todo lists, subagents, questions, plans and tool approvals you answer in place.
 - **Composer** with file, thread and pull request mentions as inline chips, images and files, `/` commands, a model
-  and effort picker, a permission mode per thread, a queue while the agent works, and dictation on macOS.
+  and effort picker, a permission mode per thread, a follow-up queue or steer while the agent works, and dictation on macOS.
 - **Review and ship**: a Changes panel with line comments, per-turn checkpoints and rewind, worktrees per thread,
   branches, commit, push and pull requests with each account's own GitHub login.
 - **Command palette** (<kbd>⌘K</kbd>) to run any action, switch project or open a thread (also found by its

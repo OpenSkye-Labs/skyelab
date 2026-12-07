@@ -171,3 +171,9 @@ gpui-component / gpui-base 0.11, which the frozen records of the old parity test
   `set_cursor_line` reveals the caret the nearest way, so a line below the view landed on the bottom edge, half cut.
   `jump_to_line` puts it a third of the way down (`Code::jump`, applied at prepaint after the caret's own reveal) and
   highlights it for `LINE_FLASH`, cleared by a task on the executor clock so tests end it with `advance_clock`.
+
+**A field's Enter variants reach an ancestor's binding after the field's own handling.** `SkyeTextInput`'s Enter and
+Cmd/Ctrl-Enter actions call `cx.propagate()` once they have dealt with IME composition and the platform's trailing
+newline (`swallow_newline`), so the same keystroke bound to an app action in an ancestor's context (the composer's
+`SendAlternate` on `ComposerPrompt`) runs next. Do that instead of acting on `TextInputEvent::PressEnter`, which
+Settings → Keybindings can't list, and don't also act on the event, or the key sends twice (#328).

@@ -416,7 +416,8 @@ impl ThreadView {
                 .tooltip({
                     let key = composer_keys::send_key(cx);
                     if running {
-                        let alt = ui::keys("⌘↩");
+                        // When the send key already needs ⌘, the other action adds ⇧ (T3's rule).
+                        let alt = ui::keys(if key == "↩" { "⌘↩" } else { "⇧⌘↩" });
                         match crate::workspace::thread_extras::prefs::get(cx).follow_up {
                             FollowUp::Queue => {
                                 format!("Queue for after this turn ({key}); {alt} steers")
@@ -430,7 +431,7 @@ impl ThreadView {
                 .when(self.is_side_chat(), |b| {
                     let key = composer_keys::send_key(cx);
                     b.accessibility_label(if running {
-                        format!("Queue side chat message ({key})")
+                        format!("Send side chat follow-up ({key})")
                     } else {
                         format!("Send side chat ({key})")
                     })
