@@ -44,6 +44,8 @@ fn message_actions_are_reachable_without_hovering(cx: &mut TestAppContext) {
     // Nothing hovered: both rows' copy buttons are still nodes a screen reader or agent-desktop can press.
     let reply = label_starting(cx, "Copy reply: ");
     let prompt = label_starting(cx, "Copy message: ");
+    // #329: Edit from here sits in the same row, beside Copy.
+    label_starting(cx, "Edit from here: ");
     assert!(cx.debug_bounds("prompt-actions").is_some(), "the prompt's actions row is drawn");
     let sent = thread.read_with(cx, |t, _| {
         let ix = t.items.iter().position(|i| matches!(i, super::thread_model::Item::Prompt(_)));
