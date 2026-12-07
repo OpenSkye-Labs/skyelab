@@ -61,3 +61,11 @@ The composer's `$`, `/` and `#` menus on a remote thread (they would list this m
 threads). Its `@` menu lists that machine's files and models (1.14), and Cursor's and Antigravity's models come from
 that machine's last listing ([remote-resources.md](remote-resources.md)). The worktree choice of a remote new thread,
 its branch, Changes and Files came with 1.12: [remote-changes.md](remote-changes.md).
+
+## Sent chips (1.15)
+
+A prompt or steer event can carry `sent`: the chips and file names the sending app kept with it (#326, its
+`sent_messages` JSON, passed through), so a message of files alone still names them. `thread_events_since` fills it
+from the store; a pushed row goes out as it is stored, before them, so the view fetches that one event again a second
+later (`thread_remote_sent.rs`), once, never polling. File bytes stay on their machine: no previews or thumbnails. An
+older machine sends none and ignores the field.

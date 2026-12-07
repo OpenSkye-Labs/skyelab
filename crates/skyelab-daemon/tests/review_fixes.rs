@@ -57,6 +57,7 @@ fn lagging_client_is_disconnected_not_silently_skipped() {
             kind: "k".into(),
             payload_json: "{}".into(),
             created_at: 0,
+            sent: None,
         });
     }
     let mut got = 0;

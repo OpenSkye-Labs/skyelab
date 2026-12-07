@@ -113,11 +113,7 @@ impl SentMessages {
             None => return Kept::default(),
         };
         meta.files = attachments.iter().map(|a| a.name.clone()).collect();
-        let nth = items
-            .iter()
-            .filter(|i| same(i, shown))
-            .count()
-            .saturating_sub(1);
+        let nth = Self::last_nth(items, shown);
         let kept =
             |a: &&Attachment| matches!(a.kind, AttachmentKind::Image(_) | AttachmentKind::Text);
         let files = (attachments.iter().filter(kept))
@@ -144,6 +140,16 @@ impl SentMessages {
         let sends = self.by.entry(shown.to_owned()).or_default();
         sends.insert(Some(nth), sent);
         Kept { files, message }
+    }
+
+    /// Which send of `shown` the last such row of `items` is.
+    pub(crate) fn last_nth(items: &[Item], shown: &str) -> usize {
+        (items.iter().filter(|i| same(i, shown)).count()).saturating_sub(1)
+    }
+
+    /// Keeps another machine's send `nth` of `shown`: its chips and file names, with no file bytes.
+    pub(crate) fn put(&mut self, shown: &str, nth: usize, meta: SentMeta) {
+        self.entry(shown, Some(nth)).meta = Some(meta);
     }
 
     /// The store's rows for a thread: each file checked again as an attachment (its size cap and kind by content) and

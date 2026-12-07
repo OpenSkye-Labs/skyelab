@@ -44,8 +44,11 @@ pub use turn::{
 /// Minor bumps only add optional fields, methods or error codes. A major bump breaks the wire format.
 pub const VERSION: Version = Version {
     major: 1,
-    minor: 14,
+    minor: 15,
 };
+
+/// The minor version that added [`ThreadEvent::sent`]: a sent message's chips and file names.
+pub const SENT_SINCE_MINOR: u32 = 15;
 
 /// The minor version that added port forwarding (`forward_port`, `stop_forward`, `open_tunnel`).
 pub const FORWARDS_SINCE_MINOR: u32 = 5;
@@ -412,4 +415,8 @@ pub struct ThreadEvent {
     /// The agent layer's JSON, passed through as text.
     pub payload_json: String,
     pub created_at: i64,
+    /// A prompt or steer row's chips and file names, as the sending app keeps them (its JSON, passed through), when
+    /// it kept any (1.15). Filled by `thread_events_since` only: a pushed row goes out before they are stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent: Option<String>,
 }

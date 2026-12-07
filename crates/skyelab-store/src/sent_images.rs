@@ -140,6 +140,27 @@ impl Store {
         tx.commit().context("saving a sent message's chips")
     }
 
+    /// The chips kept with event `seq` of thread `thread_id`, a prompt or steer row whose text is `shown`: found by
+    /// which send of that text it was, counted from the stored rows before it, as [`Self::sent_nth`] counted it.
+    pub fn sent_message_at(&self, thread_id: i64, seq: i64, shown: &str) -> Result<Option<String>> {
+        use rusqlite::OptionalExtension as _;
+        let payload = serde_json::Value::String(shown.to_owned()).to_string();
+        let nth: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM events
+             WHERE thread_id = ?1 AND seq < ?2 AND kind IN ('prompt', 'steer') AND payload_json = ?3",
+            params![thread_id, seq, payload],
+            |r| r.get(0),
+        )?;
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT meta FROM sent_messages WHERE thread_id = ?1 AND shown = ?2 AND nth = ?3 ORDER BY id DESC",
+                params![thread_id, shown, nth],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
     /// Thread `thread_id`'s kept sends' chips, oldest first.
     pub fn sent_messages(&self, thread_id: i64) -> Result<Vec<SentMessage>> {
         let mut stmt = self.conn.prepare(
