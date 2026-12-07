@@ -96,10 +96,10 @@
   keep answering until the agent stops, even if the folder was rebound meanwhile (the next send or answer you make
   ends it). Whether the real Codex reruns an approved command outside its sandbox without asking again is untested.
 - **New threads start in Full access.** As in T3 Code, a new install saves it as its default (an old one with no
-  default keeps Ask): a new thread runs with nothing asking:
-  Claude with `bypassPermissions`, Codex with approval `never` and the `danger-full-access` sandbox (it can write
-  outside the folder and use the network). None of the approval guards above apply in it. To make Ask the default,
-  pick it in **Settings → Chat → Default permissions**; a thread keeps its saved mode. Switching an existing thread to Full access still asks first. Threads no person
+  default keeps Ask): Claude with `bypassPermissions`, Codex with approval `never` and the `danger-full-access`
+  sandbox (it can write outside the folder and use the network). None of the approval guards above apply in it. To
+  make Ask the default, pick it in **Settings → Chat → Default permissions**; a thread keeps its saved mode.
+  Switching a thread to Full access still asks first. Threads no person
   picked a mode for stay stricter: a thread an agent starts with `start_thread` runs in Ask (Plan when its project's
   default is Plan), a scheduled task runs Full access only with its own confirm, and a side chat is always Plan. A
   thread started from a paired phone or machine gets your new-thread default; such a device can already answer every
