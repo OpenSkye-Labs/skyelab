@@ -65,8 +65,8 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   pull request, issue or side-chat chip is checked again: it comes back only on the account it was picked under,
   while that account may still run in its folder, else a note says it was left out. A
   restore that would pass 8 chips or 10 files is refused and the entry stays in the stash.
-- **Dictate** (macOS): click the microphone left of Send, or press <kbd>⌘⇧M</kbd>. Words appear in the prompt at the
-  cursor as you speak (replacing what you had selected), and the prompt is read-only meanwhile. <kbd>⌘⇧M</kbd> again
+- **Dictate** (macOS): click the microphone left of Send, or press <kbd>⌘⇧D</kbd>. Words appear in the prompt at the
+  cursor as you speak (replacing what you had selected), and the prompt is read-only meanwhile. <kbd>⌘⇧D</kbd> again
   or the check mark finishes; <kbd>Esc</kbd> or × puts your draft back as it was; Send finishes and sends what is in the
   prompt. Switching to another tab, or anything else that takes the focus out of the thread, ends dictation and keeps
   the words heard so far (switching to another app doesn't). macOS's Speech framework does the recognition on your Mac whenever it supports your language there, so

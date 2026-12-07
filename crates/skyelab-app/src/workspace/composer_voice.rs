@@ -1,5 +1,5 @@
 //! Dictation in the composer (macOS), T3's microphone and recording pill (T3's docs/user/voice-input.md): the mic button
-//! or ⌘⇧M starts it, partial results stream into the prompt at the cursor, ⌘⇧M or the check mark finishes, Esc or the
+//! or ⌘⇧D starts it, partial results stream into the prompt at the cursor, ⌘⇧D or the check mark finishes, Esc or the
 //! cross puts the draft back, and Send ends it and sends what is there. The words come from Apple's Speech framework
 //! (`skyelab-speech-sys`); where they go is `skyelab_core::dictation`.
 
@@ -28,8 +28,8 @@ actions!(skyelab, [ToggleDictation, CancelDictation]);
 
 /// Set on the prompt's wrapper while dictating, so Esc reaches [`CancelDictation`] before the text field.
 pub(in crate::workspace) const VOICE_CONTEXT: &str = "ComposerDictation";
-/// T3 uses mod+shift+d; here ⌘⇧D opens Devices.
-const MIC_KEY: &str = "cmd-shift-m";
+/// T3's mod+shift+d (Devices moved to ⌘⌥⇧D for it). Bound on macOS only: dictation is macOS-only.
+pub(in crate::workspace) const MIC_KEY: &str = "cmd-shift-d";
 
 pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     if skyelab_speech_sys::SUPPORTED {
