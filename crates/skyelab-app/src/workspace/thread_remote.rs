@@ -1,10 +1,10 @@
 //! A thread on another machine in the same `ThreadView` as a local one (docs/remote.md, "One thread view"): its
-//! records come from that machine's event stream into the same `push`, and sending, Interrupt and every answer go to
+//! records come from that machine's events into the same `push`, and sending, Interrupt and every answer go to
 //! that machine's daemon. The composer lists that machine's models and modes (its 1.9 resources), and a send carries
-//! the picks and files (1.10); that machine checks each and runs the thread under its own folder binding.
+//! the picks and files (1.10); that machine checks each and runs it under its own folder binding.
 //!
 //! Nothing here touches this machine's store, folders, git or agents: `thread` (the local store row) stays `None`, so
-//! no store write can use a remote id, and the view lives in the machine's own tab list, never `open_threads`.
+//! no store write can use a remote id, and the view lives in its machine's tab list, never `open_threads`.
 
 use super::ThreadView;
 use crate::environment::{ConnState, EnvEvent, Machines, RemoteEnv};
@@ -20,6 +20,8 @@ use std::rc::Rc;
 mod answers;
 #[path = "thread_remote_git.rs"]
 mod git;
+#[path = "thread_remote_sent.rs"]
+mod sent;
 #[cfg(test)]
 pub(in crate::workspace) use git::REMOTE_FOOTER_POLL;
 
@@ -325,6 +327,7 @@ impl ThreadView {
             return cx.notify();
         };
         self.push_dated(&record, event.created_at, cx);
+        self.remote_sent(event, &record, cx);
         let link = self.remote.as_mut().expect("set above");
         match &record {
             // A prompt older than this view with no result yet: its turn ended there without one, unless the row

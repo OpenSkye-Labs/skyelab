@@ -17,6 +17,7 @@ fn event(seq: i64, record: Record) -> skyelab_client::ThreadEvent {
         kind: kind.into(),
         payload_json,
         created_at: 0,
+        sent: None,
     }
 }
 

@@ -26,6 +26,7 @@ fn disconnect_closes_a_stalled_writer() {
             kind: "k".into(),
             payload_json: payload.clone(),
             created_at: 0,
+            sent: None,
         });
     }
     std::thread::sleep(Duration::from_millis(500)); // the serve loop is now blocked in a send

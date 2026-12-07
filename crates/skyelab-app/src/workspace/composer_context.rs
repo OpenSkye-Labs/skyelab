@@ -208,6 +208,19 @@ impl ThreadView {
     /// outside sender's message (`external`) never takes them.
     pub(in crate::workspace) fn take_contexts(&mut self, text: String, external: bool) -> String {
         let full = self.with_contexts(&text, external);
+        // Its bubble draws these chips again (`sent_message.rs`); another machine's thread keeps its own.
+        if !external && self.remote.is_none() {
+            let contexts = (self.chips_in(&text).into_iter())
+                .filter(|c| self.chip_allowed(c.bound.as_ref()))
+                .map(|c| crate::workspace::sent_message::SentContext {
+                    kind: c.kind,
+                    label: super::composer_inline::label_of(&c.chip_label()),
+                    text: c.text.clone(),
+                    thread: c.thread,
+                })
+                .collect();
+            self.sent.note(&full, text.trim(), contexts);
+        }
         if !external {
             let chips = std::mem::take(&mut self.composer.contexts);
             self.composer.extras.recalled.clear();

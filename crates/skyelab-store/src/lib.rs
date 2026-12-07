@@ -24,7 +24,7 @@ mod manage;
 mod search;
 mod sent_images;
 pub use search::{SearchHit, title_matches};
-pub use sent_images::{MAX_SENT_IMAGE_BYTES, SentImage};
+pub use sent_images::{MAX_SENT_IMAGE_BYTES, SentImage, SentMessage};
 mod model;
 pub mod project_rules;
 pub mod scheduled;

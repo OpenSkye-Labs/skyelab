@@ -274,13 +274,20 @@ impl<A: Agents> Backend for StoreBackend<A> {
     }
 
     fn thread_events_since(&self, thread_id: i64, seq: i64) -> Result<Vec<ThreadEvent>, RpcError> {
-        let events = self.with_store(|s| s.events_since(thread_id, seq))?;
+        let events = self.with_store(|s| {
+            let events = s.events_since(thread_id, seq)?;
+            Ok((events.into_iter().take(MAX_EVENTS_PER_REPLY))
+                .map(|e| {
+                    let sent = sent_of(s, &e);
+                    (e, sent)
+                })
+                .collect::<Vec<_>>())
+        })?;
         let mut bytes = 0;
         // At least one event per page, so paging always makes progress; `event` keeps each one under the cap.
         Ok(events
             .into_iter()
-            .take(MAX_EVENTS_PER_REPLY)
-            .map(event)
+            .map(|(e, sent)| sent_event(e, sent))
             .take_while(|e| {
                 bytes += encoded_len(e);
                 bytes <= MAX_REPLY_BYTES
@@ -413,12 +420,27 @@ impl<A: Agents> Backend for StoreBackend<A> {
 /// Store event → wire event, for [`crate::Daemon::push_event`]. One too big for [`MAX_REPLY_BYTES`] keeps its
 /// seq and kind but carries a short notice instead, so a client never gets a frame over its limit.
 pub fn event(e: skyelab_store::Event) -> ThreadEvent {
+    sent_event(e, None)
+}
+
+/// A prompt or steer row's kept chips (1.15). Unreadable ones are left out: the row still shows its text.
+fn sent_of(s: &skyelab_store::Store, e: &skyelab_store::Event) -> Option<String> {
+    if !matches!(e.kind.as_str(), "prompt" | "steer") {
+        return None;
+    }
+    let shown: String = serde_json::from_str(&e.payload_json).ok()?;
+    s.sent_message_at(e.thread_id, e.seq, &shown).ok().flatten()
+}
+
+/// [`event`] with its kept chips; an event too big for the wire carries neither.
+fn sent_event(e: skyelab_store::Event, sent: Option<String>) -> ThreadEvent {
     let mut ev = ThreadEvent {
         thread_id: e.thread_id,
         seq: e.seq,
         kind: e.kind,
         payload_json: e.payload_json,
         created_at: e.created_at,
+        sent,
     };
     let len = encoded_len(&ev);
     if len > MAX_REPLY_BYTES {
@@ -426,6 +448,7 @@ pub fn event(e: skyelab_store::Event) -> ThreadEvent {
             "[This event is too large to show remotely ({} MiB). Open the thread on its own machine.]",
             len >> 20
         );
+        ev.sent = None;
         // Same shape as the original: a prompt row is a JSON string, an agent row an `Event` (shown as text).
         ev.payload_json = if ev.payload_json.starts_with('"') {
             serde_json::Value::String(notice).to_string()

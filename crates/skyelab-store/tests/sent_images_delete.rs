@@ -37,6 +37,7 @@ fn deleting_a_thread_overwrites_its_image_bytes() {
             id,
             &[SentImage {
                 shown: "look".into(),
+                nth: None,
                 name: "shot.png".into(),
                 data: marker.clone(),
                 saved_at: 0,

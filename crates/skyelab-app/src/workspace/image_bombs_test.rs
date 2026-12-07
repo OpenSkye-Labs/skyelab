@@ -36,7 +36,7 @@ fn a_refused_thumbnail_says_so(cx: &mut TestAppContext) {
     let mut items = Items::default();
     apply(&mut items, &Record::Prompt("go".into()));
     one.view.update(cx, |v, cx| {
-        v.keep_images("go", &files);
+        v.sent.keep(&items, "go", &files);
         v.items = items;
         v.lists.reset(v.items.len(), cx);
         cx.notify();

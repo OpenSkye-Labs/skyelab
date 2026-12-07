@@ -33,6 +33,7 @@ fn a_device_without_operate_threads_gets_no_pushed_thread_events() {
         kind: "assistant".into(),
         payload_json: r#"{"text":"secret reply"}"#.into(),
         created_at: 1,
+        sent: None,
     });
     std::thread::sleep(Duration::from_millis(200));
     send(&mut ws, 2, Call::ListProjects);

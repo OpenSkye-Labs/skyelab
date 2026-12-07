@@ -1,5 +1,5 @@
 //! #248 review: find counts a prompt by the text its bubble draws, so an image's name it no longer draws (the image
-//! shows instead) isn't a match with no mark.
+//! shows instead) isn't a match with no mark. A message sent before #326, as its row and images were stored then.
 
 use super::thread_model::{Items, Record, apply};
 use gpui::TestAppContext;
@@ -13,11 +13,12 @@ fn find_skips_the_image_names_the_bubble_dropped(cx: &mut TestAppContext) {
         skyelab_agent::Attachment::new("shot.png", png).expect("a PNG"),
         skyelab_agent::Attachment::new("notes.png.txt", b"hi".to_vec()).expect("text"),
     ];
-    let shown = super::thread::composer::shown_prompt("look", &files);
+    let shown = "look\n\nAttached: shot.png, notes.png.txt".to_owned();
     let mut items = Items::default();
     apply(&mut items, &Record::Prompt(shown.clone()));
     one.view.update_in(cx, |v, window, cx| {
-        v.keep_images(&shown, &files);
+        let rows = super::sent_message::SentMessages::old_rows(&shown, &files);
+        v.sent.load(rows, Vec::new());
         v.items = items;
         v.lists.reset(v.items.len(), cx);
         v.focus_prompt(window, cx);

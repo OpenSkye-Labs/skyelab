@@ -20,3 +20,10 @@ mod plan_card_335_test;
 mod viewed_images_335_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 mod subagent_panel_335_test;
+// #326: sent messages draw their chips.
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod sent_chips_326_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod sent_chips_review_test;
+#[cfg(all(test, unix))] // waits on the test clock with `wait_ticking`, unix only
+mod remote_sent_chips_test;
