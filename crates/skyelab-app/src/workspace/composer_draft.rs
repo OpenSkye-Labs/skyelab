@@ -84,6 +84,8 @@ pub(crate) struct ComposerExtras {
     pub sent_chips: Vec<(String, String, Vec<super::composer_context::ContextChip>)>,
     /// The chips the shown history entry brought back, which leave with it.
     pub recalled: Vec<u64>,
+    /// The open quote chip's comment field: the chip's id, the field, and its edits feeding the chip.
+    pub quote_note: Option<(u64, gpui::Entity<crate::ui::TextInput>, gpui::Subscription)>,
     /// The thread this one was forked or handed off from: its id, and the link's label ("Forked from …" or
     /// "Continued from …").
     pub forked_from: Option<(i64, SharedString)>,

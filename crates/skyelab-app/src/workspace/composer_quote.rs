@@ -1,5 +1,7 @@
-//! "Quote" (T3's `AssistantSelectionToolbar`): text selected in an agent reply offers a small floating button; it adds
-//! the selection to the composer as a Quote chip, sent as a markdown quote (`composer_context.rs`).
+//! "Cite in composer" (T3's `AssistantSelectionToolbar`): text selected in an agent reply offers a small floating
+//! button; it adds the selection to the composer as a Quote chip, sent as a markdown quote (`composer_context.rs`).
+//! A message's right-click menu keeps "Quote into composer" for the whole reply. An open quote chip takes a comment,
+//! sent after the quote, and "Go to source" finds the quoted words in the thread (T3's jump back to the source).
 //!
 //! The selection is the window's (`ui::selection`), which tells no one when a pointer selection changes: it
 //! is read once the mouse comes up in the timeline (docs/gpui/elements.md).
@@ -10,11 +12,18 @@ use crate::ui;
 use crate::ui::ActiveTheme as _;
 use crate::ui::SkyeIcon;
 use crate::ui::selection::{self, KeepSelection as _};
-use crate::ui::{Icon, h_flex};
+use crate::ui::{Button, Icon, TextInput, TextInputEvent, h_flex};
+use crate::workspace::thread_find::{FindHost as _, FindInThread};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, MouseButton, Pixels, Point, Window, anchored,
     deferred, div, point, prelude::*, px,
 };
+
+/// What "Go to source" finds: the quote's first non-blank line, at most 80 characters (find matches within a row).
+fn source_needle(text: &str) -> String {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty());
+    line.unwrap_or_default().chars().take(80).collect()
+}
 
 /// The chip's label: the quote's first words.
 fn label(text: &str) -> String {
@@ -58,10 +67,12 @@ impl ThreadView {
         }
     }
 
-    /// Adds `text` as a Quote chip to the composer and focuses the prompt. Blank text adds nothing.
+    /// Adds `text` as a Quote chip to the composer and focuses the prompt. Blank text adds nothing. `source` is the
+    /// text as the timeline draws it, when that differs (a whole markdown reply), for "Go to source".
     pub(in crate::workspace) fn quote_text(
         &mut self,
         text: &str,
+        source: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -69,7 +80,11 @@ impl ThreadView {
             return;
         }
         let text = skyelab_core::terminal_context::clip(text);
-        self.push_context(ChipKind::Quote, label(&text).into(), text, None, cx);
+        if self.push_context(ChipKind::Quote, label(&text).into(), text, None, cx)
+            && let Some(chip) = self.composer.contexts.last_mut()
+        {
+            chip.source = source;
+        }
         self.focus_prompt(window, cx);
     }
 
@@ -83,7 +98,86 @@ impl ThreadView {
             return cx.notify();
         }
         selection::clear(window, cx);
-        self.quote_text(&text, window, cx);
+        self.quote_text(&text, None, window, cx);
+    }
+
+    /// A quote chip was opened: its comment field, focused, its edits kept on the chip.
+    pub(in crate::workspace) fn edit_quote_note(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chip) = self.composer.contexts.iter().find(|c| c.id == id) else {
+            return;
+        };
+        let comment = chip.comment.clone();
+        let input = cx.new(|cx| {
+            let mut i = TextInput::new(window, cx).placeholder("Comment on the quote");
+            i.set_value(&comment, window, cx);
+            i
+        });
+        let sub = cx.subscribe_in(&input, window, move |this, input, e, window, cx| match e {
+            TextInputEvent::Change => {
+                let text = input.read(cx).value().to_string();
+                if let Some(c) = this.composer.contexts.iter_mut().find(|c| c.id == id) {
+                    c.comment = text;
+                }
+            }
+            TextInputEvent::PressEnter { .. } => this.focus_prompt(window, cx),
+            _ => {}
+        });
+        input.update(cx, |i, cx| i.focus(window, cx));
+        self.composer.extras.quote_note = Some((id, input, sub));
+    }
+
+    /// Opens Find in thread on the quote's first line, which scrolls to where it was quoted from.
+    pub(in crate::workspace) fn go_to_quote_source(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(c) = self.composer.contexts.iter().find(|c| c.id == id) else {
+            return;
+        };
+        let needle = source_needle(c.source.as_deref().unwrap_or(&c.text));
+        self.find_in_thread(&FindInThread, window, cx);
+        if let Some(input) = self.timeline.find.input.clone() {
+            // Counted as a new query each time, so a repeat scrolls back to the quote's first match.
+            self.timeline.find.query.clear();
+            input.update(cx, |i, cx| i.set_value(&needle, window, cx));
+            self.find_query_changed(cx);
+        }
+    }
+
+    /// Quote chip `id`'s comment field and "Go to source", under its open text, when its field is the one open.
+    pub(in crate::workspace) fn render_quote_note(
+        &self,
+        id: u64,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let (_, input, _) = (self.composer.extras.quote_note.as_ref()).filter(|n| n.0 == id)?;
+        Some(
+            h_flex()
+                .gap_1p5()
+                .child(
+                    div().flex_1().child(
+                        ui::TextField::new(input).accessibility_label("Comment on the quote"),
+                    ),
+                )
+                .child(
+                    Button::new(("quote-source", id))
+                        .ghost()
+                        .xsmall()
+                        .label("Go to source")
+                        .tooltip("Find the quoted text in this thread")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.go_to_quote_source(id, window, cx)
+                        })),
+                )
+                .into_any_element(),
+        )
     }
 
     /// The floating button, just above where the selection ended.
@@ -96,7 +190,7 @@ impl ThreadView {
         let button = h_flex()
             .id("quote-selection")
             .role(gpui::accesskit::Role::Button)
-            .aria_label("Quote selection")
+            .aria_label("Cite in composer")
             .debug_selector(|| "quote-selection".into())
             .keep_selection("quote-selection-keep")
             .h(px(26.))
@@ -117,7 +211,7 @@ impl ThreadView {
                     .size_3()
                     .text_color(theme.muted_foreground),
             )
-            .child("Quote")
+            .child("Cite in composer")
             .on_click(cx.listener(|this, _, window, cx| this.quote_selection(window, cx)));
         Some(
             deferred(
@@ -140,5 +234,15 @@ mod tests {
         let long = "word ".repeat(20);
         let l = super::label(&long);
         assert!(l.ends_with('…') && l.chars().count() == 49, "{l}");
+    }
+
+    #[test]
+    fn source_needle_is_the_first_line_capped() {
+        assert_eq!(
+            super::source_needle("\n  first line \nsecond"),
+            "first line"
+        );
+        assert_eq!(super::source_needle(&"x".repeat(100)).len(), 80);
+        assert_eq!(super::source_needle("  \n"), "");
     }
 }

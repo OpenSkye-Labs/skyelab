@@ -74,3 +74,74 @@ fn quoted_prefixes_every_line() {
         "> a\n>\n> b"
     );
 }
+
+/// #327: an open quote chip takes a comment, sent right after the quote; "Go to source" finds the quoted words in
+/// the thread; the prompt stash keeps the comment.
+#[gpui::test]
+fn cite_comment_go_to_source_and_stash(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    type_and_send(&thread, cx);
+    wait_done(&thread, cx);
+    thread.update_in(cx, |t, window, cx| {
+        t.prompt.update(cx, |p, cx| p.set_value("", window, cx));
+        t.quote_text("The workspace has four crates", None, window, cx);
+    });
+    let chip = thread.read_with(cx, |t, _| t.composer.contexts[0].clone());
+    let marker = super::composer_inline::context_marker(&chip);
+    thread.update_in(cx, |t, window, cx| t.open_chip(&marker, window, cx));
+    cx.run_until_parked();
+    let named = |label: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            crate::ui::test_support::snapshots(window)
+                .iter()
+                .any(|s| s.label() == Some(label))
+        })
+    };
+    assert!(named("Comment on the quote", cx), "NO_COMMENT_FIELD");
+    assert!(named("Go to source", cx), "NO_GO_TO_SOURCE");
+    // The field has focus: typing lands in the comment, Enter goes back to the prompt.
+    cx.simulate_keystrokes("w h y enter");
+    let comment = thread.read_with(cx, |t, _| t.composer.contexts[0].comment.clone());
+    assert_eq!(comment, "why");
+    let sent = thread.read_with(cx, |t, cx| {
+        t.with_contexts(&t.prompt.read(cx).value(), false)
+    });
+    assert!(
+        sent.starts_with("> The workspace has four crates\n\nwhy"),
+        "COMMENT_NOT_AFTER_QUOTE: {sent:?}"
+    );
+
+    thread.update_in(cx, |t, window, cx| {
+        t.go_to_quote_source(chip.id, window, cx)
+    });
+    let (query, found) = thread.read_with(cx, |t, cx| {
+        let find = &t.timeline.find;
+        let query = find.input.as_ref().map(|i| i.read(cx).value().to_string());
+        (query, find.matches.len())
+    });
+    assert_eq!(query.as_deref(), Some("The workspace has four crates"));
+    assert!(found >= 1, "the quoted words are found in the reply");
+
+    // Stash and restore: the comment comes back with its chip.
+    thread.update_in(cx, |t, window, cx| {
+        t.stash_prompt(&super::composer_stash::StashPrompt, window, cx)
+    });
+    let owner = || {
+        let s = f.store.lock().expect("store");
+        s.drafts_with_prefix("stash:")
+            .expect("list")
+            .first()
+            .map(|d| d.owner.clone())
+    };
+    super::threads_test::wait_until(cx, "stashed", |_| owner().is_some());
+    let owner = owner().expect("stashed");
+    thread.update_in(cx, |t, window, cx| t.restore_stash(owner, window, cx));
+    super::threads_test::wait_until(cx, "restored", |cx| {
+        thread.read_with(cx, |t, _| t.composer.contexts.len() == 1)
+    });
+    let back = thread.read_with(cx, |t, _| t.composer.contexts[0].comment.clone());
+    assert_eq!(back, "why", "STASH_LOST_COMMENT");
+}

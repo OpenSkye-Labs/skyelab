@@ -73,7 +73,7 @@ fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::Te
     }
     let none = Default::default();
     let items = context_items(&threads, None, "acme", &f.config, &f.project, &none, 0);
-    let picks: Vec<_> = items.iter().map(|i| i.context).collect();
+    let picks: Vec<_> = items.iter().map(|i| i.context.clone()).collect();
     assert_eq!(
         picks,
         [
@@ -86,8 +86,8 @@ fn picking_a_thread_sends_its_gist_and_other_accounts_stay_out(cx: &mut gpui::Te
     let theirs = context_items(&threads, None, "other", &f.config, &f.project, &none, 0);
     let ours = [sibling, rebound];
     assert!(!theirs.is_empty());
-    assert!(theirs.iter().all(|i| match i.context {
-        Some(ContextPick::Thread(id) | ContextPick::Pr(id)) => !ours.contains(&id),
+    assert!(theirs.iter().all(|i| match &i.context {
+        Some(ContextPick::Thread(id) | ContextPick::Pr(id)) => !ours.contains(id),
         _ => true,
     }));
     assert!(

@@ -58,7 +58,7 @@ mod split;
 pub(in crate::workspace) use filter::filter_ran_on_main;
 #[cfg(test)]
 pub(in crate::workspace) use menu::revealed_in_file_manager;
-pub(in crate::workspace) use menu::{DraggedFile, MentionFile, mention_text};
+pub(in crate::workspace) use menu::{DragChip, DraggedFile, MentionFile, mention_text};
 
 pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     let c = Some(CONTEXT);
