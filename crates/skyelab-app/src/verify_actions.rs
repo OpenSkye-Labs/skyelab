@@ -11,7 +11,7 @@ const VERIFY_ACTION_GAP: std::time::Duration = std::time::Duration::from_secs(2)
 /// `/loop-verify-ui` can't send input to a topmost window. `keys:` types keystrokes into the focus,
 /// `click:x;y` clicks at a window point (entries are comma-separated, hence the `;`), `hover:x;y` only moves the mouse
 /// there (hover cards), `drag:x;y;x2;y2` drags with the left button, and `scroll:x;y;lines` scrolls the wheel there
-/// (positive: up), `drop:x;y;path|path` drops those files or folders there as a Finder drag does, `resize:w;h` resizes the window's content to that size with no mouse input, `wait` sends nothing
+/// (positive: up; `scroll:x;y;lines;sideways` also scrolls sideways, positive: left), `drop:x;y;path|path` drops those files or folders there as a Finder drag does, `resize:w;h` resizes the window's content to that size with no mouse input, `wait` sends nothing
 /// (one more gap). `window:N` sends the entries after it to the Nth workspace window (0 is the first, in open order).
 pub(crate) fn dispatch_verify_actions(cx: &mut App) {
     if !cfg!(debug_assertions) {
@@ -109,11 +109,12 @@ pub(crate) fn dispatch_verify_actions(cx: &mut App) {
                         .filter_map(|v| v.trim().parse().ok())
                         .collect();
                     match n[..] {
-                        [x, y, lines] => {
+                        [x, y, lines] | [x, y, lines, _] => {
+                            let sideways = n.get(3).copied().unwrap_or(0.);
                             _ = window.dispatch_event(
                                 gpui::PlatformInput::Scroll(gpui::ScrollEvent {
                                     position: gpui::point(gpui::px(x), gpui::px(y)),
-                                    delta: gpui::ScrollDelta::Lines(gpui::point(0., lines)),
+                                    delta: gpui::ScrollDelta::Lines(gpui::point(sideways, lines)),
                                     modifiers: Default::default(),
                                     touch_phase: Default::default(),
                                     source: Default::default(),

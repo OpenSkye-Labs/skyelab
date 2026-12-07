@@ -30,6 +30,8 @@ and #122, #124, #125 and #127 once each.
   becomes key later than a user's does hides bugs in what happens at launch (#197). For a debug build with the fakes,
   package it without `--release` and pass the `SKYELAB_*` variables with `--env`. Run `cargo build -p skyelab-app` first:
   the debug package copies `target/debug/skyelab` as it is, so a stale binary ships otherwise.
+- **Sideways scrolls**: `SKYELAB_VERIFY_ACTIONS` takes `scroll:x;y;lines;sideways` (a fourth field, positive
+  scrolls left), e.g. an unwrapped code block or a wide table (#339).
 - **File and folder drops**: `SKYELAB_VERIFY_ACTIONS` (or its file) takes `drop:x;y;path|path`, a Finder-style drop
   of those paths at that window point (debug builds; the open panel can't be driven from agent-desktop).
 - **Match the reporter's conditions**: window size (`SKYELAB_VERIFY_*` and the throwaway HOME's settings.toml),
