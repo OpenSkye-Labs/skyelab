@@ -28,8 +28,7 @@ pub(super) fn opens_in_browser(url: &str) -> bool {
 }
 
 impl ThreadView {
-    /// The line above the composer about the agent's process: ended with no session running. Starting is named in
-    /// the working row (`startup_line`).
+    /// The note above the composer when no agent runs (starting shows in its working row).
     pub(in crate::workspace) fn agent_note(&self, refused: bool) -> Option<&'static str> {
         if self.starting || self.thread.is_none() || self.session.is_some() || refused {
             None
@@ -37,6 +36,8 @@ impl ThreadView {
             Some("This thread has ended and has no agent session to continue. Start a new thread.")
         } else if self.items.is_empty() {
             None // nothing ran yet (a new side chat): there is no agent to have ended
+        } else if self.new_session {
+            Some("Your next message starts a new session.")
         } else {
             Some("The agent has ended. Send a message to continue its session.")
         }
@@ -102,8 +103,7 @@ impl ThreadView {
                                     .child("/"),
                             )
                     }))
-                    // T3's breadcrumb: the title shrinks far faster than the folder, so it truncates first, down to 40 px;
-                    // then a fork's source link gives way, then the folder.
+                    // T3's breadcrumb: the title truncates first (to 40 px), then a fork's source link, then the folder.
                     .child(
                         div()
                             .debug_selector(|| "thread-header-title".into())
@@ -393,7 +393,7 @@ impl Render for ThreadView {
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::tab_prev_into_timeline))
             .on_action(cx.listener(Self::send_prompt))
-            .on_action(cx.listener(Self::steer_prompt))
+            .on_action(cx.listener(Self::send_queued_key))
             .on_action(cx.listener(Self::attach_files))
             .on_action(cx.listener(Self::paste_inline))
             .on_action(cx.listener(Self::stash_prompt))

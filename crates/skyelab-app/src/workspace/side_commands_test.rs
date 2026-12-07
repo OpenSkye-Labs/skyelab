@@ -15,9 +15,10 @@ fn labels(provider: Provider, side: bool) -> Vec<String> {
 
 #[test]
 fn side_commands_are_listed() {
-    let ours = ["/side", "/model", "/plan", "/default"];
+    let ours = ["/side", "/model", "/plan", "/default", "/clear"];
     let claude = labels(Provider::Claude, true);
-    assert_eq!(claude[..4], ours, "{claude:?}");
+    assert_eq!(claude[..5], ours, "{claude:?}");
+    assert!(claude.contains(&"/goal".to_owned()), "{claude:?}");
     assert!(claude.contains(&"/compact".to_owned()));
     assert!(!claude.contains(&"/btw".to_owned()), "{claude:?}");
     assert_eq!(labels(Provider::Codex, true), ours);

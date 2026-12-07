@@ -95,6 +95,8 @@ pub struct ThreadView {
     pub(super) items: super::thread_model::Items,
     /// `Some(resets_at)` while the account's usage limit holds the agent back.
     pub(super) limited: Option<Option<i64>>,
+    /// `/clear` ran and no agent has reported a session since: the next start is a new session (`composer_clear.rs`).
+    pub(super) new_session: bool,
     pub(super) context: context_meter::Reading,
     /// Redraws the limit banner (`limit_banner.rs`).
     pub(super) limit_tick: Option<Task<()>>,
@@ -289,6 +291,7 @@ impl ThreadView {
                     for (r, at) in &records {
                         replay(&mut this.items, r, *at, fork_made);
                         this.limited = limit_after(this.limited, r);
+                        this.new_session = composer::new_session_after(this.new_session, r);
                         this.note_model(r, false);
                         // A fork's copied rows are its source's processes, not its own.
                         if fork_made.is_none_or(|made| *at > made) {
@@ -364,6 +367,7 @@ impl ThreadView {
             needs_binding: false,
             items: Default::default(),
             limited: None,
+            new_session: false,
             context: Default::default(),
             limit_tick: None,
             lists,
@@ -436,15 +440,6 @@ impl ThreadView {
         cx: &mut Context<Self>,
     ) {
         self.submit(composer::Submit::Send, window, cx);
-    }
-
-    pub(super) fn steer_prompt(
-        &mut self,
-        _: &composer::SteerPrompt,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.submit(composer::Submit::Steer, window, cx);
     }
 }
 

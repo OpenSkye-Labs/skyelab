@@ -1,5 +1,6 @@
-//! Messages sent while the agent works (T3's follow-up behavior): Send queues them for after the turn, Steer
-//! sends one into the running turn now. A slash command always waits, since steering it would replace the task.
+//! Messages sent while the agent works (T3's follow-up behavior): Settings → Chat picks whether Send queues them for
+//! after the turn or steers them into it, and Cmd/Ctrl-Enter does the other. A slash command always waits, since
+//! steering it would replace the task. Stopping a turn pauses the queue until Resume or the next send.
 
 use skyelab_agent::Attachment;
 use std::collections::VecDeque;
@@ -15,7 +16,7 @@ pub(crate) enum SendMode {
     Steer,
 }
 
-/// `steer` is the user's ask (⌘⇧⏎ or the Steer button); `running` is whether a turn runs now.
+/// `steer` is what the send asked for (the follow-up setting, or its opposite); `running` is whether a turn runs now.
 pub(crate) fn mode(running: bool, steer: bool, text: &str) -> SendMode {
     match (running, steer) {
         (false, _) => SendMode::Now,
@@ -36,6 +37,8 @@ pub(crate) struct Queued {
 pub(crate) struct Queue {
     items: VecDeque<Queued>,
     next_id: u64,
+    /// The user stopped the turn: nothing drains until Resume or a new send.
+    pub paused: bool,
 }
 
 impl Queue {
@@ -63,6 +66,23 @@ impl Queue {
     /// Puts back a message whose send was refused, first in line again.
     pub(crate) fn put_back(&mut self, q: Queued) {
         self.items.push_front(q);
+    }
+
+    /// Moves message `id` to the front (Send now on a command, which can't go into the turn).
+    pub(crate) fn move_front(&mut self, id: u64) {
+        if let Some(q) = self.take(id) {
+            self.put_back(q);
+        }
+    }
+
+    /// The oldest message's id (Send queued now).
+    pub(crate) fn first(&self) -> Option<u64> {
+        self.items.front().map(|q| q.id)
+    }
+
+    /// The newest message's id (Edit queued).
+    pub(crate) fn last(&self) -> Option<u64> {
+        self.items.back().map(|q| q.id)
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &Queued> {

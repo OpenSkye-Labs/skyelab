@@ -28,7 +28,7 @@ gpui-component / gpui-base 0.11, which the frozen records of the old parity test
   before the next frame, and `None` puts its window at the screen's corner.
 - Keys are actions in the `SkyeTextInput` context (`text_input_keys::bindings(mac)`; the platform is a parameter so
   both sets are tested on any host). A binding that should reach a field names that context. A test that presses editing keys calls `ui::bind_keys`.
-- Enter emits `PressEnter` and propagates; Escape only ends a composition and propagates; Backspace and Left at the
+- Enter emits `PressEnter`; it propagates except a text area's plain or Shift-Enter that adds a line; Escape only ends a composition and propagates; Backspace and Left at the
   start, Right at the end and Copy with nothing selected propagate (the window's text selection copies then).
 - A surface that closes on `on_mouse_down_out` and can hold a field skips presses for which `ui::on_field_menu`
   is true: the field's right-click menu hangs outside it (`popover.rs`, `details_panel.rs`, `composer_picker.rs`).
@@ -178,3 +178,10 @@ gpui-component / gpui-base 0.11, which the frozen records of the old parity test
   `set_cursor_line` reveals the caret the nearest way, so a line below the view landed on the bottom edge, half cut.
   `jump_to_line` puts it a third of the way down (`Code::jump`, applied at prepaint after the caret's own reveal) and
   highlights it for `LINE_FLASH`, cleared by a task on the executor clock so tests end it with `advance_clock`.
+
+**An Enter that propagates reaches an ancestor's binding after the field's own handling.** Cmd/Ctrl-Enter, a one-line
+field's Enter and a text area's plain Enter with `submit_on_enter` call `cx.propagate()` once they have dealt with IME
+composition and the platform's trailing newline (`swallow_newline`), so the same keystroke bound to an app action in an
+ancestor's context (the composer's `SendAlternate` on `ComposerPrompt`) runs next. Bind those there instead of acting
+on `TextInputEvent::PressEnter`, which Settings → Keybindings can't list, and don't also act on the event, or the key
+sends twice (#328). A text area's plain or Shift-Enter that adds a line doesn't propagate: act on `PressEnter` for it.

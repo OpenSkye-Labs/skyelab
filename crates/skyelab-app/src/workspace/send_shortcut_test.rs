@@ -69,6 +69,17 @@ fn enter_sends_by_default(cx: &mut TestAppContext) {
 #[gpui::test]
 fn mod_enter_for_multiline_sends_one_line_on_enter_only(cx: &mut TestAppContext) {
     with_shortcut(SendShortcut::ModEnterMultiline, cx, |thread, cx| {
+        // Send's tooltip names the key that sends the draft as it stands.
+        let key = |thread: &Entity<ThreadView>, cx: &mut VisualTestContext| {
+            thread.read_with(cx, |t, cx| t.send_key(cx))
+        };
+        press(thread, "a", "a", 0, cx);
+        assert_eq!(key(thread, cx), "↩");
+        press(thread, "shift-enter b", "a\nb", 0, cx);
+        assert_eq!(key(thread, cx), crate::ui::keys("⌘↩"));
+        thread.update_in(cx, |t, window, cx| {
+            t.prompt.update(cx, |p, cx| p.set_value("", window, cx))
+        });
         press(thread, "h i enter", "", 1, cx);
         press(thread, "a shift-enter b enter", "a\nb\n", 1, cx);
         press(thread, MOD_ENTER, "", 2, cx);
