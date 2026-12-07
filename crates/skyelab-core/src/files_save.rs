@@ -58,9 +58,28 @@ pub fn save_text(root: &Path, path: &Path, text: &str, base: Option<&str>) -> Re
     imp::save(&root, rel, text.as_bytes(), base.map(str::as_bytes))
 }
 
+/// What [`create_text`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Created {
+    Written,
+    /// Something is already there: nothing was written (ask, then [`save_text`] over it).
+    Exists,
+}
+
+/// Writes `text` to a new file `path` of `root` (relative, or absolute under it); its folder must already be inside
+/// `root` ([`inside`]). A file (or link) already at `path` is left alone and [`Created::Exists`] comes back.
+pub fn create_text(root: &Path, path: &Path, text: &str) -> Result<Created> {
+    let name = path.file_name().context(NOT_INSIDE)?;
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+    let dir = inside(root, parent.unwrap_or(Path::new("."))).context(NOT_INSIDE)?;
+    let root = root.canonicalize().context(NOT_INSIDE)?;
+    let rel = dir.strip_prefix(&root).context(NOT_INSIDE)?.join(name);
+    imp::create(&root, &rel, text.as_bytes())
+}
+
 #[cfg(unix)]
 mod imp {
-    use super::{NOT_INSIDE, Saved, holds};
+    use super::{Created, NOT_INSIDE, Saved, holds};
     use anyhow::{Context as _, Result, bail};
     use rustix::fd::OwnedFd;
     use rustix::fs::{AtFlags, Mode, OFlags};
@@ -82,6 +101,24 @@ mod imp {
                 .context(NOT_INSIDE)?;
         }
         Ok(dir)
+    }
+
+    pub(super) fn create(root: &Path, rel: &Path, bytes: &[u8]) -> Result<Created> {
+        let name = rel.file_name().context(NOT_INSIDE)?;
+        let dir = open_parent(root, rel)?;
+        // EXCL with NOFOLLOW: a link planted at the name is "there", never followed.
+        let flags =
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let fd = match rustix::fs::openat(&dir, name, flags, Mode::from_raw_mode(0o644)) {
+            Ok(fd) => fd,
+            Err(rustix::io::Errno::EXIST) => return Ok(Created::Exists),
+            Err(e) => return Err(e).context("Can't save this file."),
+        };
+        let mut out = std::fs::File::from(fd);
+        out.write_all(bytes)
+            .and_then(|()| out.sync_all())
+            .context("Can't save this file.")?;
+        Ok(Created::Written)
     }
 
     pub(super) fn save(
@@ -153,9 +190,25 @@ mod imp {
 
 #[cfg(not(unix))]
 mod imp {
-    use super::{NOT_INSIDE, Saved};
+    use super::{Created, NOT_INSIDE, Saved};
     use anyhow::{Context as _, Result, bail};
     use std::path::Path;
+
+    // shortcut: by path, like `save` below (a folder swapped for a junction after the check could redirect it).
+    pub(super) fn create(root: &Path, rel: &Path, bytes: &[u8]) -> Result<Created> {
+        let full = root.join(rel);
+        let mut out = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&full)
+        {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(Created::Exists),
+            Err(e) => return Err(e).context("Can't save this file."),
+        };
+        std::io::Write::write_all(&mut out, bytes).context("Can't save this file.")?;
+        Ok(Created::Written)
+    }
 
     // shortcut: Windows saves by path (a random, exclusive temp file, then a rename), so a folder swapped for a
     // junction between the check and the rename could redirect it; handle-relative writes need NtCreateFile.

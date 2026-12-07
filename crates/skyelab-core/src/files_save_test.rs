@@ -118,3 +118,49 @@ fn save_refuses_a_missing_file_and_a_folder() {
     assert!(save_text(dir.path(), "sub".as_ref(), "x", None).is_err());
     assert!(!dir.path().join("gone.txt").exists());
 }
+
+/// Save to workspace (#335): a new file only, inside the folder; an existing one is reported, not replaced.
+#[test]
+fn create_writes_a_new_file_and_never_overwrites() {
+    use super::files::{Created, create_text};
+    let dir = tempfile::tempdir().unwrap();
+    let r = create_text(dir.path(), "plan.md".as_ref(), "# Plan\n").unwrap();
+    assert_eq!(r, Created::Written);
+    assert_eq!(
+        fs::read_to_string(dir.path().join("plan.md")).unwrap(),
+        "# Plan\n"
+    );
+    let again = create_text(dir.path(), "plan.md".as_ref(), "other").unwrap();
+    assert_eq!(again, Created::Exists, "asks before replacing");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("plan.md")).unwrap(),
+        "# Plan\n"
+    );
+}
+
+#[test]
+fn create_refuses_paths_out_of_the_folder() {
+    use super::files::create_text;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("proj");
+    fs::create_dir_all(&root).unwrap();
+    let outside = tmp.path().join("out.md");
+    for p in ["../out.md", outside.to_str().unwrap()] {
+        assert!(create_text(&root, p.as_ref(), "x").is_err(), "{p}");
+    }
+    assert!(!outside.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn create_refuses_a_link_planted_at_the_name() {
+    use super::files::create_text;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("proj");
+    fs::create_dir_all(&root).unwrap();
+    let victim = tmp.path().join("victim.md");
+    std::os::unix::fs::symlink(&victim, root.join("plan.md")).unwrap();
+    let r = create_text(&root, "plan.md".as_ref(), "x");
+    assert!(!matches!(r, Ok(super::files::Created::Written)), "{r:?}");
+    assert!(!victim.exists(), "nothing written through the link");
+}
