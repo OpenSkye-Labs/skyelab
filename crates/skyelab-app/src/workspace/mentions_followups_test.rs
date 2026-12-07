@@ -82,6 +82,8 @@ fn hash_searches_past_the_first_list_and_the_chip_names_the_repo(cx: &mut TestAp
     assert_eq!(chip.kind, ChipKind::PullRequest);
     assert_eq!(chip.label.as_ref(), "acme/demo#7", "REPO_CHIP_READS_LIKE_A_THREAD_CHIP");
     assert_eq!(chip.thread, None);
+    let prompt = thread.read_with(cx, |t, cx| t.prompt.read(cx).value().to_string());
+    assert!(!prompt.contains("#old"), "TYPED_TOKEN_LEFT: {prompt:?}");
 }
 
 /// A whole-reply quote stashed and restored keeps the text Go to source searches for.
