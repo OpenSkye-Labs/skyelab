@@ -58,6 +58,18 @@ fn message_actions_are_reachable_without_hovering(cx: &mut TestAppContext) {
     assert_eq!(focused(cx).as_deref(), Some(reply.as_str()));
 }
 
+fn result() -> Record {
+    Record::Agent(Event::Result {
+        is_error: false,
+        duration_ms: 1000,
+        total_cost_usd: 0.0,
+        result: None,
+        prompts: 1,
+        usage: None,
+        turn_cost_usd: None,
+    })
+}
+
 #[gpui::test]
 fn a_long_prompt_folds_and_an_unanswered_turn_says_so(cx: &mut TestAppContext) {
     setup(cx);
@@ -67,18 +79,7 @@ fn a_long_prompt_folds_and_an_unanswered_turn_says_so(cx: &mut TestAppContext) {
     let long = (1..=20).map(|n| format!("line {n}")).collect::<Vec<_>>().join("\n");
     thread.update(cx, |t, cx| {
         t.push(&Record::Prompt("short".into()), cx);
-        t.push(
-            &Record::Agent(Event::Result {
-                is_error: false,
-                duration_ms: 1000,
-                total_cost_usd: 0.0,
-                result: None,
-                prompts: 1,
-                usage: None,
-                turn_cost_usd: None,
-            }),
-            cx,
-        );
+        t.push(&result(), cx);
         t.push(&Record::Prompt(long), cx);
     });
     draw(cx);
@@ -92,4 +93,27 @@ fn a_long_prompt_folds_and_an_unanswered_turn_says_so(cx: &mut TestAppContext) {
     assert!(labels(cx).iter().any(|l| l == "Show less"), "opened");
     let open = cx.debug_bounds("prompt-clip").map(|b| b.size.height);
     assert!(open > folded, "the opened prompt is taller: {folded:?} -> {open:?}");
+}
+
+#[gpui::test]
+fn a_turn_that_only_thought_still_says_it_answered_nothing(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    thread.update(cx, |t, cx| {
+        t.push(&Record::Prompt("think".into()), cx);
+        t.push(
+            &Record::Agent(Event::Assistant {
+                content: vec![skyelab_agent::Block::Thinking {
+                    thinking: "hmm".into(),
+                }],
+            }),
+            cx,
+        );
+        t.push(&result(), cx);
+    });
+    draw(cx);
+    // Its thinking folds under the header, so the divider row draws in its folded form.
+    assert!(cx.debug_bounds("empty-response").is_some());
 }

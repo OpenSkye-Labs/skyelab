@@ -355,11 +355,22 @@ fn render_row<V: ItemsView>(
                 .into_any_element(),
         ),
         Item::Output { id, text } => tight(tool_cards::render_output(this, id, text, cx)),
-        // The turn's fold header says it already.
-        Item::Done { .. } if divider_folded => match files {
-            Some(files) => column(files),
-            None => div().into_any_element(),
-        },
+        // The turn's fold header says it already; a turn that only thought still says it answered nothing.
+        Item::Done { .. } if divider_folded => {
+            match (
+                skyelab_agent::timeline::cards::empty_reply(this.items(), ix),
+                files,
+            ) {
+                (true, files) => column(
+                    v_flex()
+                        .child(empty_response(theme))
+                        .children(files)
+                        .into_any_element(),
+                ),
+                (false, Some(files)) => column(files),
+                (false, None) => div().into_any_element(),
+            }
+        }
         Item::Done {
             is_error,
             duration_ms,
@@ -380,17 +391,7 @@ fn render_row<V: ItemsView>(
             let empty = skyelab_agent::timeline::cards::empty_reply(this.items(), ix);
             column(
                 v_flex()
-                    .when(empty, |d| {
-                        d.child(
-                            div()
-                                .debug_selector(|| "empty-response".into())
-                                .px_1()
-                                .pb_2()
-                                .text_size(ui::BODY)
-                                .text_color(theme.muted_foreground)
-                                .child("(empty response)"),
-                        )
-                    })
+                    .when(empty, |d| d.child(empty_response(theme)))
                     .child(
                         h_flex()
                             .gap_3()
@@ -406,4 +407,15 @@ fn render_row<V: ItemsView>(
             )
         }
     }
+}
+
+/// T3's "(empty response)", where a finished turn answered nothing.
+fn empty_response(theme: &crate::ui::Theme) -> impl IntoElement {
+    div()
+        .debug_selector(|| "empty-response".into())
+        .px_1()
+        .pb_2()
+        .text_size(ui::BODY)
+        .text_color(theme.muted_foreground)
+        .child("(empty response)")
 }

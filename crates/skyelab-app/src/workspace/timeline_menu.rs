@@ -210,9 +210,9 @@ pub(super) fn prompt_row<V: ItemsView>(
     // Its images draw inside the bubble, so the "Attached:" line drops their names (T3's user message).
     let body = super::thread_find::prompt_body(this, text);
     let named = if body.is_empty() { text } else { &body };
-    // T3 folds a long message to 11rem behind a fade; find opens it so its marks show.
+    // T3 folds a long message to 11rem behind a fade; find's reveal opens it (`thread_find::reveal_match`).
     let fold_key = format!("prompt:{key}");
-    let long = long_prompt(&body) && this.find_words(ix).is_none();
+    let long = long_prompt(&body);
     let folded = long && !this.is_expanded(&fold_key);
     let toggle = long.then(|| fold_toggle(key, folded, fold_key, cx));
     let shown_text = shown(false, text);

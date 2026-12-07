@@ -260,6 +260,12 @@ pub(super) trait FindHost: ItemsView {
             Item::Tool(_) | Item::Subagent(_) | Item::Thinking { .. } | Item::Output { .. } => {
                 self.items()[ix].expand_id().map(str::to_owned)
             }
+            // A long prompt folded to its first lines opens, so the match below the fold shows.
+            Item::Prompt(t) | Item::Steer(t)
+                if super::timeline_menu::long_prompt(&prompt_body(self, t)) =>
+            {
+                Some(format!("prompt:{}", self.items().key(ix)))
+            }
             _ => None,
         };
         if let Some(id) = collapsed.filter(|id| !self.is_expanded(id)) {
