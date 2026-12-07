@@ -51,6 +51,13 @@ gpui-component / gpui-base 0.11, which the frozen records of the old parity test
   `TextField::token(..)` draws each one inside the box gpui-base drew (one line high, the row's width at most); it is
   measured in `request_layout`, wraps as one unit, and the text selection stops at its edges. A press on one selects
   it. A field without tokens calls no renderer.
+- A token's element is a real element: give it an id, a role, a name and `.on_click` and it gets its own
+  accessibility node (a child of the field's) and its click, after the field's press has selected it (the composer's
+  context chips, #325). Wrap it in `.test_support()` too, or the test tree (`ui::test_support::tree`) never lists it.
+  The renderer runs during the field's layout, outside the owning view's update, so it may read that view.
+- Inserting into a field from code with no `Window` (a task's `update`, another view's event): `cx.defer` the edit and
+  run it through the view's `AnyWindowHandle` then. Inside an update that holds the window, `handle.update` fails, so
+  never call it directly there (`composer_inline.rs`'s `later`).
 - `TextField::read_only(true)` refuses the user's, the platform's and accessibility edits (no `SetValue`), keeps the
   caret, selection and copy, and still emits `PressEnter` for Enter and Cmd/Ctrl-Enter. It is read from the builder
   every frame; `set_value`, `set_content`, `replace` and `insert` (the program's edits) still apply, uncapped.

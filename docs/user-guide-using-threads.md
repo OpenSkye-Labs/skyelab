@@ -18,10 +18,18 @@ it to the account you picked and lists it as the project **Scratch · <account>*
 - **Attach** (the paperclip), drag files onto the composer, or paste an image or copied files. Images (PNG, JPEG,
   GIF, WebP), PDFs and text files work: up to 100 files and 80 MB per message, images up to 10 MB each and other
   files up to 5 MB. Images sit in a row of thumbnails above the prompt, each with an × to remove it; a click opens
-  one large, so you can check it before sending. Other files show as chips under them. Claude gets them as image and
+  one large, so you can check it before sending. Other files go into the prompt at the caret as chips (see **Context
+  chips** below); deleting a file's last chip removes the file. Claude gets them as image and
   document blocks. A PNG or JPEG over 5 MB is scaled down to fit Claude's 5 MB image limit for every account, so
   the image still works if you switch the thread to Claude; a GIF or WebP over 5 MB is refused on a Claude account.
   Codex gets images and text files, not PDFs. A thread on another machine keeps that machine's limits.
+- **Context chips.** Terminal output (**Add to prompt**), a thread or pull request from **`#`**, diff comments, an
+  issue, a side chat's answer and a **Quote** go into the prompt at the caret as chips, like files. The caret steps
+  over a chip, <kbd>Backspace</kbd> deletes it whole and undo brings it back; copy and paste in the composer and the
+  prompt stash keep chips. Click a chip to open its source: a thread or pull request chip opens its thread, a diff
+  comment chip the Changes tab, and any other shows its text above the prompt (click again to hide it). The agent
+  reads each chip's name where it sits, and gets its text after your message (a quote before it). Context chips
+  aren't kept in a draft after you quit; their names stay as text.
 - **Drop a folder** on the composer to add its path to the prompt (`@src/assets`, or its full path when it is outside
   the project). Nothing in it is read or sent; the agent reads the folder itself. Only on threads on this machine.
 - **Long pastes become files.** Pasting 32 KB of text or more attaches it as `pasted-text.txt`
