@@ -48,6 +48,8 @@ pub struct Find {
     pub active: usize,
     /// The query `matches` were counted for.
     pub query: String,
+    /// The row key of the current match while it waits to be scrolled into view inside its fold's box.
+    pub box_reveal: Option<u64>,
     pub _sub: Option<Subscription>,
 }
 
@@ -261,6 +263,8 @@ pub(super) trait FindHost: ItemsView {
         let shown = fold
             .and_then(|f| super::timeline_fold::head(self.items(), f))
             .unwrap_or(ix);
+        // Its box scrolls to it when it next draws (`timeline_fold::fold_box`).
+        self.find_mut().box_reveal = fold.map(|_| self.items().key(ix));
         let collapsed = match &self.items()[ix] {
             Item::Tool(_) | Item::Subagent(_) | Item::Thinking { .. } | Item::Output { .. } => {
                 self.items()[ix].expand_id().map(str::to_owned)

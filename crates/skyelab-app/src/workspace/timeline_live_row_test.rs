@@ -119,7 +119,7 @@ fn a_stopped_turn_folds_its_work(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_opened_live_box_stays_open_when_its_turn_ends(cx: &mut TestAppContext) {
     let (_f, view, cx) = running_thread(cx);
-    turn(&view, 6, cx);
+    turn(&view, 14, cx);
     view.update(cx, |v, cx| {
         let key = fold_key_of(&v.items, Fold::Live);
         v.toggle_tool(&key, cx);
@@ -131,5 +131,40 @@ fn an_opened_live_box_stays_open_when_its_turn_ends(cx: &mut TestAppContext) {
     assert!(
         after.is_some(),
         "LIVE_BOX_CLOSED_AT_TURN_END: the box the reader opened ({before:?}) vanished when the turn finished"
+    );
+    assert!(cx.debug_bounds("fold-box-fade-top").is_some(), "the rows overflow the box");
+    assert!(
+        cx.debug_bounds("fold-box-fade-bottom").is_none(),
+        "the box the reader followed at its end jumped away from it"
+    );
+}
+
+#[gpui::test]
+fn find_scrolls_a_match_deep_in_a_fold_box_into_view(cx: &mut TestAppContext) {
+    let (_f, view, cx) = running_thread(cx);
+    view.update(cx, |v, _| v.session = None);
+    turn(&view, 40, cx);
+    let needle = Record::Agent(Event::Assistant {
+        content: vec![Block::ToolUse {
+            id: "toolu_needle".into(),
+            name: "Bash".into(),
+            input: serde_json::json!({"command": "grep haystackneedle"}),
+        }],
+    });
+    push_all(&view, [needle, Record::Agent(Event::Assistant {
+        content: vec![Block::Text { text: "Done.".into() }],
+    }), result(false)], cx);
+    view.update_in(cx, |v, window, cx| v.focus_prompt(window, cx));
+    let m = if cfg!(target_os = "macos") { "cmd" } else { "ctrl" };
+    cx.simulate_keystrokes(&format!("{m}-f"));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("h a y s t a c k n e e d l e");
+    cx.run_until_parked();
+    settle(cx);
+    let boxed = cx.debug_bounds("fold-box").expect("find opened the fold");
+    let hit = cx.debug_bounds("find-active").expect("the match is drawn");
+    assert!(
+        hit.top() >= boxed.top() && hit.bottom() <= boxed.bottom() + gpui::px(1.),
+        "the match is outside its box's view: {hit:?} in {boxed:?}"
     );
 }

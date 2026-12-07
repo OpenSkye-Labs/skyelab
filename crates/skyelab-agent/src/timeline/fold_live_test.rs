@@ -126,3 +126,21 @@ fn a_text_folding_mid_turn_is_remeasured() {
     // Row 7 ("between") folds now that a newer text came: the list must measure it again.
     assert!(changed.is_some_and(|c| c <= 7), "changed from {changed:?}");
 }
+
+#[test]
+fn output_after_a_finished_turn_is_no_live_row() {
+    let items: Items = [
+        Item::Prompt("go".into()),
+        Item::Text("done".into()),
+        done(false),
+        Item::Output {
+            id: "output-3".into(),
+            text: "mcp warning".into(),
+        },
+    ]
+    .into_iter()
+    .collect();
+    // An idle agent's stderr: the view passes running for any live session.
+    assert_eq!(fold_of(&items, 3, true), None);
+    assert_eq!(head(&items, Fold::Live), None);
+}

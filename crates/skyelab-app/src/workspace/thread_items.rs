@@ -134,6 +134,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn child_ask(&self, _id: i64) -> Option<super::panels::Ask> {
         None
     }
+    /// The row key find wants scrolled into view inside its fold's box, until a box takes it.
+    fn take_box_reveal(&mut self, _rows: &[u64]) -> Option<u64> {
+        None
+    }
     /// Whether this thread's last turn is still running: its work folds into one live row (`timeline_fold`).
     fn live_turn(&self) -> bool {
         false
@@ -211,8 +215,7 @@ pub(super) fn render_item<V: ItemsView>(
     #[cfg(test)]
     ROWS_BUILT.with(|n| n.set(n.get() + 1));
     let _render = crate::debug_renders::count("timeline row");
-    let row = timeline_fold::fold_row(this, ix, window, cx);
-    super::find_marks::mark_row(this, ix, row, cx)
+    timeline_fold::fold_row(this, ix, window, cx)
 }
 
 pub(super) fn render_row<V: ItemsView>(

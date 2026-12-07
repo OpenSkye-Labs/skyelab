@@ -17,28 +17,31 @@ pub enum Fold {
 
 /// The fold that hides row `ix`, if any; `running` says the trailing turn is still running.
 pub fn fold_of(items: &[Item], ix: usize, running: bool) -> Option<Fold> {
-    folded_by(items, ix)
-        .map(Fold::Done)
-        .or_else(|| (running && live_folded(items, ix)).then_some(Fold::Live))
+    folded_by(items, ix).map(Fold::Done).or_else(|| {
+        let live = live_turn(items).filter(|_| running)?;
+        live.folds(items, ix).then_some(Fold::Live)
+    })
 }
 
 /// The row a fold's header (or live row) is drawn above.
 pub fn head(items: &[Item], fold: Fold) -> Option<usize> {
     match fold {
         Fold::Done(done) => fold_head(items, done),
-        Fold::Live => (live_start(items)..items.len()).find(|&j| live_folded(items, j)),
+        Fold::Live => live_turn(items)?.rows(items).next(),
     }
 }
 
 /// The rows a fold hides, in order: what its opened box shows.
 pub fn folded_rows(items: &[Item], fold: Fold) -> Vec<usize> {
     match fold {
-        Fold::Done(done) => (turn_start(items, done)..done)
-            .filter(|&j| folded_by(items, j) == Some(done))
-            .collect(),
-        Fold::Live => (live_start(items)..items.len())
-            .filter(|&j| live_folded(items, j))
-            .collect(),
+        Fold::Done(done) => {
+            let start = turn_start(items, done);
+            let reply = reply(items, start, done);
+            (start..done)
+                .filter(|&j| work(&items[j]) && Some(j) != reply)
+                .collect()
+        }
+        Fold::Live => live_turn(items).map_or_else(Vec::new, |l| l.rows(items).collect()),
     }
 }
 
@@ -47,7 +50,8 @@ pub fn fold_key_of(items: &Items, fold: Fold) -> String {
     match fold {
         Fold::Done(done) => fold_key(items, done),
         Fold::Live => {
-            let prompt = live_start(items).checked_sub(1).map_or(0, |p| items.key(p));
+            let start = turn_start(items, items.len());
+            let prompt = start.checked_sub(1).map_or(0, |p| items.key(p));
             format!("live:{prompt}")
         }
     }
@@ -55,37 +59,53 @@ pub fn fold_key_of(items: &Items, fold: Fold) -> String {
 
 /// The newest row the running turn's live row hides: the row it names.
 pub fn live_latest(items: &[Item]) -> Option<usize> {
-    (live_start(items)..items.len())
-        .rev()
-        .find(|&j| live_folded(items, j))
+    live_turn(items)?.rows(items).next_back()
 }
 
-/// Where the trailing turn starts: after the last prompt or divider. Empty when the last row is a divider.
-fn live_start(items: &[Item]) -> usize {
-    turn_start(items, items.len())
+/// The trailing turn a live row can fold: the rows after the last prompt, worked out once per call.
+struct LiveTurn {
+    start: usize,
+    /// Its newest text, which may be the reply: it stays out.
+    reply: Option<usize>,
 }
 
-/// Whether row `ix` folds into the trailing turn's live row (the caller knows the turn runs): its work, streaming
-/// thinking too, but not its newest text, which may be the reply.
-fn live_folded(items: &[Item], ix: usize) -> bool {
-    let start = live_start(items);
-    let Some(item) = items.get(ix).filter(|_| ix >= start) else {
-        return false;
-    };
-    let thinking = matches!(
-        item,
-        Item::Live {
-            kind: DeltaKind::Thinking,
-            ..
-        }
+/// The trailing turn, when a prompt opened it. Rows after a divider (an idle agent's stderr) are no running turn.
+fn live_turn(items: &[Item]) -> Option<LiveTurn> {
+    let start = turn_start(items, items.len());
+    let prompted = matches!(
+        start.checked_sub(1).map(|p| &items[p]),
+        Some(Item::Prompt(_))
     );
-    (thinking || work(item)) && reply(items, start, items.len()) != Some(ix)
+    prompted.then(|| LiveTurn {
+        start,
+        reply: reply(items, start, items.len()),
+    })
+}
+
+impl LiveTurn {
+    /// Whether row `ix` folds into the live row: its work, streaming thinking too, but not its newest text.
+    fn folds(&self, items: &[Item], ix: usize) -> bool {
+        let Some(item) = items.get(ix).filter(|_| ix >= self.start) else {
+            return false;
+        };
+        let thinking = matches!(
+            item,
+            Item::Live {
+                kind: DeltaKind::Thinking,
+                ..
+            }
+        );
+        (thinking || work(item)) && self.reply != Some(ix)
+    }
+
+    fn rows<'a>(&'a self, items: &'a [Item]) -> impl DoubleEndedIterator<Item = usize> + 'a {
+        (self.start..items.len()).filter(move |&j| self.folds(items, j))
+    }
 }
 
 /// The running turn's live head and its newest text: when either moves, rows between change height.
 pub fn live_bounds(items: &[Item]) -> (Option<usize>, Option<usize>) {
-    let start = live_start(items);
-    (head(items, Fold::Live), reply(items, start, items.len()))
+    live_turn(items).map_or((None, None), |l| (l.rows(items).next(), l.reply))
 }
 
 /// The expanded-set key of the turn whose divider is row `done`, by the divider's row key so it stays with the turn

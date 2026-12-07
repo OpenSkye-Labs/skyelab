@@ -36,13 +36,12 @@ pub(super) fn fold_row<V: ItemsView>(
         let plain = reply_of(items, ix)
             .filter(|&done| fold_head(items, done).is_none())
             .map(|done| header(&items[done], None, cx));
+        // Find's marks go on rows drawn here; a folded row is marked where its box draws it.
+        let row = render_row(this, ix, window, cx);
+        let row = super::find_marks::mark_row(this, ix, row, cx);
         return match plain {
-            Some(head) => v_flex()
-                .w_full()
-                .child(head)
-                .child(render_row(this, ix, window, cx))
-                .into_any_element(),
-            None => render_row(this, ix, window, cx),
+            Some(head) => v_flex().w_full().child(head).child(row).into_any_element(),
+            None => row,
         };
     };
     if head(items, fold) != Some(ix) {
@@ -54,7 +53,7 @@ pub(super) fn fold_row<V: ItemsView>(
         Fold::Done(done) => header(&items[done], Some((open, key.clone())), cx),
         Fold::Live => live_row(this, open, key.clone(), cx),
     };
-    let body = open.then(|| fold_box(this, fold, &key, window, cx));
+    let body = open.then(|| fold_box(this, fold, window, cx));
     v_flex()
         .w_full()
         .child(header)
@@ -68,20 +67,25 @@ pub(super) fn fold_row<V: ItemsView>(
 fn fold_box<V: ItemsView>(
     this: &mut V,
     fold: Fold,
-    key: &str,
     window: &mut Window,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    let id = SharedString::from(format!("fold-box-{key}"));
+    // By the fold's first row, which the live row and the finished line share: a box the reader followed keeps its
+    // place when the turn ends.
+    let rows = folded_rows(this.items(), fold);
+    let keys: Vec<u64> = rows.iter().map(|&j| this.items().key(j)).collect();
+    let id = SharedString::from(format!("fold-box-{}", keys.first().copied().unwrap_or(0)));
     let scroll = window
         .use_keyed_state(id.clone(), cx, |_, _| ScrollHandle::new())
         .read(cx)
         .clone();
+    // Find's match in this box comes into view; else a running turn's box follows its newest row from its end.
     let at_end = scroll.offset().y <= -scroll.max_offset().y + px(1.);
-    if fold == Fold::Live && at_end {
-        scroll.scroll_to_bottom();
+    match this.take_box_reveal(&keys) {
+        Some(k) => scroll.scroll_to_top_of_item(keys.iter().position(|&x| x == k).unwrap_or(0)),
+        None if fold == Fold::Live && at_end => scroll.scroll_to_bottom(),
+        None => {}
     }
-    let rows = folded_rows(this.items(), fold);
     let rows: Vec<AnyElement> = rows
         .into_iter()
         .map(|j| {
