@@ -181,7 +181,7 @@ impl SentMessages {
     }
 
     /// The images of a message sent before #326, as the store held them then (tests).
-    #[cfg(test)]
+    #[cfg(all(test, unix))] // its tests run the fake agent, a shell script
     pub(crate) fn old_rows(shown: &str, files: &[Attachment]) -> Vec<skyelab_store::SentImage> {
         (files
             .iter()
