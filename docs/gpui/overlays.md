@@ -45,3 +45,10 @@ Rules for popups and hover-only controls, each with the bug that taught it.
   (`timeline_menu::actions`, #332). A test of the reveal reads `<selector>-focused` after `window.refresh()`: an
   element holds one `debug_selector` (a caller's call replaces the helper's), and a cached view reused by a plain
   `window.draw` records no selectors.
+
+## A late read belongs to the menu that asked
+
+A read that fills an open menu (the composer's `#` pull requests) is stored on that menu (`Menu::_prs`), not
+detached and matched later by kind and offset: a menu closed and reopened at the same offset matches too, and the
+old read's rows land in it. Stored, the read drops with its menu. The gh process may still finish (a dropped task
+stops at its next await, and in tests the background work can already have run), but its result goes nowhere.

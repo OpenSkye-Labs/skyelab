@@ -65,8 +65,8 @@ mod tree_view_test;
 mod tree_ws_test;
 
 pub(super) use links::{lexically_inside, link_line, linkify, plain_file};
-pub(super) use tree::DraggedFile;
 pub(super) use tree::mention_text;
+pub(super) use tree::{DragChip, DraggedFile};
 
 pub(super) fn bind_keys(cx: &mut gpui::App) {
     picker::bind_keys(cx);

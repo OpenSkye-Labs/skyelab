@@ -56,8 +56,7 @@ pub(super) fn section_button(s: &SidebarSection) -> Option<Button> {
     })
 }
 
-/// How the list draws its rows now: whether rows show their hover card, and whether a search is on (rows then show
-/// their matched line).
+/// How the list draws rows now: with hover cards or not, and whether a search is on (rows show the matched line).
 #[derive(Clone)]
 pub(super) struct RowLook {
     pub cards: bool,
@@ -95,10 +94,11 @@ pub(super) fn sidebar_row(
     } else {
         plain_row(item, marks, indent, now, theme)
     };
-    let card = marks.and_then(|m| m.card.clone()).filter(|_| cards);
+    let row = crate::workspace::thread::composer::draggable_thread(row, &item.id, &item.label);
+    let card = marks.and_then(|m| m.card.clone());
     let Some(menu) = marks.filter(|m| has_menu(m)) else {
         let row = super::sidebar::focusable(row, focus, window, theme.ring);
-        return super::sidebar_card::with_card(&item.id, row, card);
+        return super::sidebar_card::with_card(&item.id, row, card, cards);
     };
     let entries: Vec<(SharedString, Box<dyn Action>)> = menu
         .menu
@@ -121,7 +121,7 @@ pub(super) fn sidebar_row(
         });
     });
     let row = super::sidebar::focusable(row, focus, window, theme.ring);
-    super::sidebar_card::with_card(&item.id, row, card)
+    super::sidebar_card::with_card(&item.id, row, card, cards)
 }
 
 /// Whether a right press on the row opens a menu.
@@ -223,8 +223,8 @@ fn thread_row(
         .machine
         .clone()
         .unwrap_or_else(crate::workspace::env_picker::EnvPicker::this_machine);
-    // The account keeps a readable name where the line holds it beside the other items at their floors, else its
-    // dot alone (#184); the row's hover card and accessible name keep the whole name.
+    // The account keeps a readable name where it fits beside the others at their floors, else its dot alone (#184);
+    // the hover card and accessible name keep the whole name.
     let line = meta.get(marks.nested);
     let others = meta_floors(item, marks, window);
     let readable = account
@@ -234,8 +234,7 @@ fn thread_row(
     let account_w = readable.map_or(gpui::px(0.), |r| if named { r } else { gpui::px(6.) });
     // The machine keeps a readable name after the account, else its icon alone (the stub rule).
     let machine_named = account_named(line, others + account_w, readable_width(&machine, window));
-    // The project on line 1 the same way, beside the time or state (or the hover buttons), else its monogram alone;
-    // each item there sits after a `gap_1p5`.
+    // Line 1's project the same way (beside the time, state or hover buttons), else its monogram; each after a gap_1p5.
     // The hover buttons take room whenever they are drawn: on hover, or while their menu stays open.
     let shelf_id = marks.shelf.as_ref().map(|s| s.id);
     let hovered = shelf_id.is_some() && snooze.hovered == shelf_id;

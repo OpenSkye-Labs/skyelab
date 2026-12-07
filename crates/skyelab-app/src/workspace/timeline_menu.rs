@@ -467,11 +467,13 @@ impl ThreadView {
         self.composer.quote = None;
         let weak = cx.weak_entity();
         let quote_text = shown(is_markdown, &text);
+        // Find searches a reply as drawn, without its markdown marks.
+        let source = is_markdown.then(|| markdown_plain(&quote_text));
         let on_quote: Option<QuoteFn> =
             (!self.read_only && !quote_text.trim().is_empty()).then(|| {
                 Box::new(move |window: &mut Window, cx: &mut App| {
                     let _ = weak.update(cx, |this, cx| {
-                        this.quote_text(&quote_text, window, cx);
+                        this.quote_text(&quote_text, source.clone(), window, cx);
                     });
                 }) as QuoteFn
             });

@@ -116,6 +116,8 @@ fn chips_count_toward_the_limit(cx: &mut gpui::TestAppContext) {
         open: false,
         bound: None,
         thread: None,
+        comment: String::new(),
+        source: None,
     };
     view.update_in(cx, |t, window, cx| {
         t.composer.contexts = vec![chip(1), chip(2)];
