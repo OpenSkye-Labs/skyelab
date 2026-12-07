@@ -30,6 +30,9 @@ Part of [docs/gpui.md](../gpui.md); the same rules apply. Learned building onboa
   (gpui `Scene::advance_animations`; a cached view's replay keeps it moving). It draws its start pose under
   `reduce_motion`. `ui::Spinner` (and `ui::Icon::timed`) wrap it; a test sees it as the `spinner` debug selector, and
   proves the cost by counting the drawing view's renders over simulated frames: 0 (`sidebar_spinner_test.rs`).
+- **A breathing icon is the same scene animation**: `ui::Icon::pulse()` puts a `TimedTransformation` from
+  `Transformation::alpha(1.)` to `alpha(0.35)`, `.alternate()`, on the glyph (a running turn's live row). GPUI can't
+  mask text with a moving gradient, so T3's text shimmer is this pulse on the row's icon, at no render cost.
 - A width "morph" (the current progress dot) is the animator setting `.w(px(from + (to - from) * t))`, keyed by the
   step shown: the dot that grows and the one that shrinks each get one run per change.
 - A crossfade (Rex's step change, `onboarding/pages.rs::frame`) draws the old page a second time, `absolute().inset_0()`

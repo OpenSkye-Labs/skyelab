@@ -158,7 +158,6 @@ fn live_row<V: ItemsView>(this: &V, open: bool, key: String, cx: &mut Context<V>
         .aria_expanded(open)
         .debug_selector(|| "live-work".into())
         .on_any_mouse_down(|_, window, _| window.prevent_default())
-        .flex_1()
         .min_w_0()
         .gap_1()
         .px_1()
@@ -171,7 +170,7 @@ fn live_row<V: ItemsView>(this: &V, open: bool, key: String, cx: &mut Context<V>
         .cursor_pointer()
         .hover(move |s| s.text_color(fg))
         .child(Icon::new(SkyeIcon::Sparkles).size_3p5().pulse())
-        .child(div().flex_1().min_w_0().truncate().child(label))
+        .child(div().min_w_0().truncate().child(label))
         .child(
             Icon::new(if open {
                 SkyeIcon::ChevronDown

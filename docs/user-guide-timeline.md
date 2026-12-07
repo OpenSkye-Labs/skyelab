@@ -67,9 +67,11 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
 - A finished turn folds its work (tool calls, thinking, the text in between) under one line above the reply:
   **Worked for 3m 14s ›** (whole seconds under a minute: **Worked for 42s**) followed, fainter, by that turn's own tokens and cost (**12.3k in · 175 out · $0.0421**;
   no token counts when the agent reported none, as Claude does for a turn you stopped). Click
-  it to open or fold the work. A turn with nothing to fold shows the same line above its reply, without the chevron. A running turn shows
-  everything; one that failed, or was stopped before it finished, isn't folded and keeps its line after the turn: a
-  stopped turn reads **Stopped after 12.4s** in grey, a failed one **Failed after 12.4s** in red. A turn you stopped
+  it to open the work in a box under the line (it scrolls once it is taller than about 18 lines), or to fold it again. A
+  turn with nothing to fold shows the same line above its reply, without the chevron. While a turn runs, its work folds
+  as it goes into one live row naming the latest call (**Bash cargo test**), its sparkle breathing; click it to watch the
+  calls in the same box. A turn that failed or that you stopped folds too, its line reading **Stopped after 12.4s** in
+  grey or **Failed after 12.4s** in red. A turn whose agent quit with no result isn't folded. A turn you stopped
   never shows the failure banner, even when the agent reports the stop as an error; an error that isn't a stop does.
   In a Claude thread, a message whose turn you stopped before the agent answered anything reads **Not delivered** in
   red under it: Claude drops such a message, so its session never had it. **Send again** sends the same text, as
