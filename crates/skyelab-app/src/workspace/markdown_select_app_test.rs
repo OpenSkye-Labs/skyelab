@@ -217,6 +217,17 @@ fn a_press_on_the_code_copy_button_starts_no_selection(cx: &mut TestAppContext) 
     assert_eq!(super::markdown_select_parity_test::selected_text(cx), "", "the button press selected nothing");
 }
 
+/// #333: the Wrap lines toggle in the header is a button too: pressing it selects nothing.
+#[gpui::test]
+fn a_press_on_the_code_wrap_toggle_starts_no_selection(cx: &mut TestAppContext) {
+    let (one, cx) = view(cx);
+    show(&one, cx, &["Run:\n\n```rust\nfn main() {}\n```\n\nand then more words.".into()]);
+    let button = cx.debug_bounds("code-wrap").expect("a wrap toggle on the block");
+    let r = reply(cx);
+    drag(cx, button.center(), r.origin + point(px(4.), px(4.)));
+    assert_eq!(super::markdown_select_parity_test::selected_text(cx), "", "the toggle press selected nothing");
+}
+
 /// Ours alone since 8g-2: the app's Quote reads our selection only, so the engine's half tested the bridge.
 #[gpui::test]
 fn the_quote_button_quotes_what_cmd_c_copies(cx: &mut TestAppContext) {

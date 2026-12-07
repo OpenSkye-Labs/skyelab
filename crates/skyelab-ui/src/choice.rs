@@ -6,8 +6,8 @@ use super::{META, Size, SkyeIcon};
 use crate::ActiveTheme as _;
 use crate::{Icon, h_flex};
 use gpui::{
-    App, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString,
-    Styled as _, Window, accesskit, div, prelude::*, px,
+    App, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement as _, RenderOnce,
+    SharedString, Styled as _, Window, accesskit, div, prelude::*, px,
 };
 use std::rc::Rc;
 
@@ -16,6 +16,8 @@ type OnPick = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 struct Item {
     label: Option<SharedString>,
     icon: Option<SkyeIcon>,
+    /// Whether the label is drawn; an icon-only item keeps it as its accessible name and tooltip.
+    shown: bool,
 }
 
 struct Choice {
@@ -28,6 +30,8 @@ struct Choice {
     size: Size,
     on_click: Option<OnPick>,
     wrap: bool,
+    stretch: bool,
+    focus: Option<Vec<FocusHandle>>,
 }
 
 macro_rules! choice_builders {
@@ -44,6 +48,8 @@ macro_rules! choice_builders {
                     size: Size::Xs,
                     on_click: None,
                     wrap: false,
+                    stretch: false,
+                    focus: None,
                 })
             }
             pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
@@ -63,6 +69,7 @@ macro_rules! choice_builders {
                 self.0.items.push(Item {
                     label: Some(label.into()),
                     icon: None,
+                    shown: true,
                 });
                 self
             }
@@ -72,6 +79,20 @@ macro_rules! choice_builders {
                 self.0.items.push(Item {
                     label: (!label.is_empty()).then_some(label),
                     icon: Some(icon),
+                    shown: true,
+                });
+                self
+            }
+            /// An item drawn as its icon alone; `label` is its accessible name and its tooltip.
+            pub fn icon_only_item(
+                mut self,
+                icon: SkyeIcon,
+                label: impl Into<SharedString>,
+            ) -> Self {
+                self.0.items.push(Item {
+                    label: Some(label.into()),
+                    icon: Some(icon),
+                    shown: false,
                 });
                 self
             }
@@ -96,6 +117,19 @@ macro_rules! choice_builders {
             /// control running past its container. `SegmentedControl` only.
             pub fn wrap(mut self) -> Self {
                 self.0.wrap = true;
+                self
+            }
+            /// Fills its container's width, the items sharing it equally (T3's permissions row).
+            /// `SegmentedControl` only.
+            pub fn stretch(mut self) -> Self {
+                self.0.stretch = true;
+                self
+            }
+            /// One focus handle per item, in order: the caller can focus an item (the picked one when a popover
+            /// opens), and Left and Right move the focus between items as a radio group's arrows do.
+            /// `SegmentedControl` only.
+            pub fn focus_handles(mut self, handles: Vec<FocusHandle>) -> Self {
+                self.0.focus = Some(handles);
                 self
             }
             /// Gets the clicked item's index (also when it is already the selected one).
@@ -140,6 +174,8 @@ impl RenderOnce for SegmentedControl {
             .map(|d| {
                 if c.wrap {
                     d.flex_wrap().max_w_full()
+                } else if c.stretch {
+                    d.w_full()
                 } else {
                     d.flex_shrink_0()
                 }
@@ -166,6 +202,7 @@ impl RenderOnce for SegmentedControl {
                     .when_some(a11y_label, |d, l| d.accessibility_label(l))
                     .aria_toggled(on.into())
                     .h(h)
+                    .when(c.stretch, |d| d.flex_1())
                     .gap_1()
                     .px(c.size.pad_x() - px(2.))
                     .justify_center()
@@ -188,9 +225,27 @@ impl RenderOnce for SegmentedControl {
                         }
                     })
                     .when_some(item.icon, |d, i| d.child(Icon::new(i).size(c.size.icon())))
-                    .when_some(item.label, |d, l| d.child(l))
+                    .when_some(item.label.clone().filter(|_| item.shown), |d, l| d.child(l))
+                    .when_some(item.label.filter(|_| !item.shown), |d, l| {
+                        d.tooltip(crate::Tooltip::text(l))
+                    })
                     .when_some(f, |d, f| d.on_click(move |_, w, cx| f(&ix, w, cx)));
+                let handles = c.focus.clone();
+                let button = button.when_some(handles.clone(), |d, handles| {
+                    d.on_key_down(move |e, window, cx| {
+                        let next = match e.keystroke.key.as_str() {
+                            "left" => ix.checked_sub(1),
+                            "right" => Some(ix + 1),
+                            _ => None,
+                        };
+                        if let Some(h) = next.and_then(|n| handles.get(n)) {
+                            cx.stop_propagation();
+                            h.focus(window, cx);
+                        }
+                    })
+                });
                 crate::focus_scroll::track_button(ix, button)
+                    .focus(handles.and_then(|h| h.get(ix).cloned()))
             }))
     }
 }

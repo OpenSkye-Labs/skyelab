@@ -2,10 +2,14 @@
 
 ## Permissions
 
-In the composer, the chip next to the paperclip (**Ask ⌄** on a new thread) picks what the thread's agent may
-do without asking. Its menu lists the four modes with what each allows; **Full access** shows in the warning color:
+The last chip in the strip under the composer (**Full access** on a new thread) shows what the thread's agent may do
+without asking. Press it for the **Permissions** popover: the four modes as a row of icons, the picked one filled,
+with its name and one line saying what it does under them. Press an icon to switch (each icon names itself on hover;
+from the keyboard, the popover opens on the picked mode, <kbd>←</kbd> <kbd>→</kbd> move and <kbd>Enter</kbd> picks).
+**Full access** shows in the warning color and always says its name; with little room the other modes show only
+their icon. Another machine's thread offers only that machine's modes (never Full access).
 
-- **Ask** (the default for a new thread): it asks before anything its own rules don't already allow.
+- **Ask**: it asks before anything its own rules don't already allow.
 - **Plan**: it reads and plans only, with no edits or commands (for Codex, its Plan mode in a read-only sandbox).
 - **Accept edits**: file edits in the folder go ahead; anything else asks. (For Codex this is the same as Ask: its
   sandbox already lets it edit in the folder without asking.)
@@ -13,10 +17,11 @@ do without asking. Its menu lists the four modes with what each allows; **Full a
   so it can write outside the folder and use the network. Switching a thread to it from another mode asks you to
   confirm first.
 
-**To start new threads in Full access** (or Plan, or Accept edits), open **Settings → Chat → Default permissions** and
-pick it (for all projects, or for one in **Applying settings for**). With nothing picked there a new thread starts in
-Ask; it never starts in Full access unless you picked it. A default you picked, and the mode each existing thread
-saved, never change.
+**New threads start in Full access** on a new install, as in T3 Code: the first launch saves Full access as
+**Settings → Chat → Default permissions**. To change it (Ask, Plan or Accept edits), pick another mode there (for all
+projects, or for one in **Applying settings for**). An install from before this change keeps what it had: its pick,
+or Ask when it had none. **Restore defaults** on the Chat page sets Full access again. The mode each existing thread
+saved never changes.
 Some threads keep their own rule: a side chat is always Plan; a scheduled task uses the mode saved on it (Full access
 needs the task's own confirm); a thread an agent starts with `start_thread` starts in Ask (Plan when that project's
 default is Plan), never Full access. A fork, a hand-off and a thread started from your phone or another machine start

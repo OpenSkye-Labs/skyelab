@@ -73,23 +73,24 @@ fn a_finished_turn_folds_its_work_but_not_its_reply() {
 }
 
 #[test]
-fn failed_and_text_only_turns_keep_their_divider() {
+fn failed_turns_fold_and_text_only_turns_head_their_reply() {
+    // A failed or stopped turn folds like a finished one (#331); its line says how it ended.
     let failed = vec![Item::Prompt("go".into()), tool("a"), done(true)];
-    assert_eq!(folded_by(&failed, 1), None);
-    assert_eq!(fold_head(&failed, 2), None);
+    assert_eq!(folded_by(&failed, 1), Some(2));
+    assert_eq!(fold_head(&failed, 2), Some(1));
     let plain = vec![
         Item::Prompt("hi".into()),
         Item::Text("hello".into()),
         done(false),
     ];
     assert_eq!(fold_head(&plain, 2), None, "nothing to fold");
-    // Its "Worked for" line goes above the reply, as a folded turn's does; a failed turn keeps its divider after.
+    // Its "Worked for" line goes above the reply, as a folded turn's does.
     let headed = |items: Vec<Item>, done: usize| {
         let items: crate::workspace::thread_model::Items = items.into();
         super::timeline_fold::headed(&items, done)
     };
     assert!(headed(plain, 2), "a reply turn: the line sits above the reply");
-    assert!(!headed(failed, 2), "a failed turn: the divider stays");
+    assert!(headed(failed, 2), "a failed turn: its line heads its folded work");
     assert!(
         !headed(vec![Item::Prompt("hi".into()), done(false)], 1),
         "nothing above to head: the divider stays"

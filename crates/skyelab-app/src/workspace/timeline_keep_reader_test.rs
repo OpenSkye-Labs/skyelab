@@ -103,6 +103,8 @@ fn the_turn_end_fold_keeps_the_reply_with_the_reader_mid_row(cx: &mut TestAppCon
 
 fn fold_keeps_the_reply(offset: f32, cx: &mut TestAppContext) {
     let (_f, view, cx) = running_thread(cx);
+    // A turn this view didn't see run (no live row folded it as it went): its rows fold only at its end.
+    view.update(cx, |v, _| v.session = None);
     let reply_ix = reading_under_work_at(&view, offset, cx);
     let before = top_of(&view, reply_ix, cx).expect("drawn");
     view.update(cx, |v, cx| v.push(&done(), cx));
@@ -244,6 +246,12 @@ fn a_fold_above_the_view_leaves_the_rows_in_view_still(cx: &mut TestAppContext) 
 fn tool_row_at_the_bottom(view: &Entity<ThreadView>, cx: &mut VisualTestContext) -> (usize, f32) {
     let ix = view.read_with(cx, |v, _| v.own_list().item_count());
     push_all(view, tool("toolu_open", 40), cx);
+    view.update(cx, |v, cx| {
+        // The running turn folds its calls into its live row: open it, so the call shows in its box.
+        let key = super::timeline_fold::fold_key_of(&v.items, super::timeline_fold::Fold::Live);
+        v.toggle_tool(&key, cx);
+    });
+    push_all(view, [], cx);
     view.update(cx, |v, cx| {
         v.own_list().scroll_by(px(-30.));
         cx.notify();

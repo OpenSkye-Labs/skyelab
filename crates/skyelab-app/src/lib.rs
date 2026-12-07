@@ -316,14 +316,16 @@ pub fn run() {
         }
         let orchestrate = orchestration(cx, backend.store.clone(), config.clone());
         // The last frame when it still shows on a connected display, else most of the primary display.
-        workspace::thread_extras::prefs::install(AppSettings::default_path(), cx);
-        workspace::quit_guard::install(AppSettings::default_path(), cx);
-        workspace::resume_after_restart::install(AppSettings::default_path(), cx);
-        workspace::onboarding::first_run::install(AppSettings::default_path(), cx);
-        analytics::install(AppSettings::default_path(), cx);
+        let settings = AppSettings::default_path;
+        workspace::thread_extras::prefs::install(settings(), cx);
+        workspace::thread_extras::prefs::fresh_install_mode(&backend.store, cx);
+        workspace::quit_guard::install(settings(), cx);
+        workspace::resume_after_restart::install(settings(), cx);
+        workspace::onboarding::first_run::install(settings(), cx);
+        analytics::install(settings(), cx);
         ui::motion::follow_reduce_motion(cx);
-        ui::themes::load(AppSettings::default_path(), cx);
-        workspace::scheduled::install(AppSettings::default_path(), cx);
+        ui::themes::load(settings(), cx);
+        workspace::scheduled::install(settings(), cx);
         let saved = AppSettings::default_path()
             .and_then(|p| AppSettings::load(&p).ok())
             .map(|s| s.saved_windows())

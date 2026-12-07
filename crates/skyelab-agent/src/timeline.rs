@@ -122,6 +122,7 @@ impl Item {
 /// updated), or `None` when nothing visible changed.
 pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
     let before = items.len();
+    let bounds = fold::live_bounds(items);
     let mut first_changed = None;
     match record {
         Record::Prompt(text) => items.push(Item::Prompt(text.clone())),
@@ -396,6 +397,15 @@ pub fn apply(items: &mut Items, record: &Record) -> Option<usize> {
     }
     if items.len() > before {
         first_changed = Some(first_changed.map_or(before, |f| f.min(before)));
+    }
+    // The running turn's live row moved or an older text folded into it (`fold`): rows from there change height.
+    let now = fold::live_bounds(items);
+    if now != bounds {
+        let moved = [bounds.0, bounds.1, now.0, now.1]
+            .into_iter()
+            .flatten()
+            .min();
+        first_changed = first_changed.into_iter().chain(moved).min();
     }
     first_changed
 }

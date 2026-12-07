@@ -1,14 +1,14 @@
 # @generated frozen test record; DO NOT EDIT (SKYELAB_FREEZE=write rewrites it, see ui::test_support::frozen)
 agent-error.md (dark, 233 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (dark, 233 px): frame	416362 bytes, fnv1a 2ef43cc69a7259a1
+agent-error.md (dark, 233 px): frame	416350 bytes, fnv1a 4b58bf5f3696dcd2
 agent-plan.md (dark, 233 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (dark, 233 px): frame	405153 bytes, fnv1a 7d76de7d2ac1a31c
 edge-image.md (dark, 233 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (dark, 233 px): frame	54221 bytes, fnv1a 1df39af346d4087a
 edge-inline.md (dark, 233 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (dark, 233 px): frame	381101 bytes, fnv1a de389827db18c12e
+edge-inline.md (dark, 233 px): frame	381118 bytes, fnv1a 2b379ef0806595bc
 fake-timeline.md (dark, 233 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (dark, 233 px): frame	103997 bytes, fnv1a 8c7feb028d280edd
+fake-timeline.md (dark, 233 px): frame	103984 bytes, fnv1a 4bd95672f7f95309
 inline-breaks.md (dark, 233 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (dark, 233 px): frame	378582 bytes, fnv1a c7502bde7e4cdf94
 inline-flow.md (dark, 233 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -16,15 +16,15 @@ inline-flow.md (dark, 233 px): frame	1584048 bytes, fnv1a 9a36f3b7557e774d
 inline-img.md (dark, 233 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (dark, 233 px): frame	68360 bytes, fnv1a 9e50563136687d40
 agent-error.md (dark, 379 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (dark, 379 px): frame	409904 bytes, fnv1a d89f167bac046e0d
+agent-error.md (dark, 379 px): frame	409922 bytes, fnv1a 597793a8ee3f3b11
 agent-plan.md (dark, 379 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (dark, 379 px): frame	404925 bytes, fnv1a 3194da4f5e2300de
 edge-image.md (dark, 379 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (dark, 379 px): frame	54231 bytes, fnv1a 5bbe440e7e23a3bb
 edge-inline.md (dark, 379 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (dark, 379 px): frame	381009 bytes, fnv1a 1dd3f0751ea1920d
+edge-inline.md (dark, 379 px): frame	380996 bytes, fnv1a 687d138b7b7f2fae
 fake-timeline.md (dark, 379 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (dark, 379 px): frame	103973 bytes, fnv1a fe31bd3be5fefe0b
+fake-timeline.md (dark, 379 px): frame	103956 bytes, fnv1a ae2b7244953613ec
 inline-breaks.md (dark, 379 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (dark, 379 px): frame	378494 bytes, fnv1a fd79c1c88f2b62d4
 inline-flow.md (dark, 379 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -32,15 +32,15 @@ inline-flow.md (dark, 379 px): frame	1574417 bytes, fnv1a 15bbe6d36a8e9e0e
 inline-img.md (dark, 379 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (dark, 379 px): frame	68336 bytes, fnv1a da139cee4d767100
 agent-error.md (dark, 489 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (dark, 489 px): frame	406989 bytes, fnv1a e4df0baaad01087e
+agent-error.md (dark, 489 px): frame	406963 bytes, fnv1a 6b9ac7c02ad13fdc
 agent-plan.md (dark, 489 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (dark, 489 px): frame	404835 bytes, fnv1a a8aa8ea1e5ce12fb
 edge-image.md (dark, 489 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (dark, 489 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (dark, 489 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (dark, 489 px): frame	380993 bytes, fnv1a 43b9885a04b95272
+edge-inline.md (dark, 489 px): frame	380993 bytes, fnv1a e1cfc8270e88df72
 fake-timeline.md (dark, 489 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (dark, 489 px): frame	103970 bytes, fnv1a 1ab1b4c184fbfbfa
+fake-timeline.md (dark, 489 px): frame	103956 bytes, fnv1a 20895c11cfff9a4c
 inline-breaks.md (dark, 489 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (dark, 489 px): frame	378564 bytes, fnv1a 7cffe642f4a71d0a
 inline-flow.md (dark, 489 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d
@@ -48,15 +48,15 @@ inline-flow.md (dark, 489 px): frame	1571361 bytes, fnv1a 3122a3ac295388d1
 inline-img.md (dark, 489 px): rendered text	\"Before  after the image.\\nA  width only, then  height only, and code.\\nPercent  and style  sized, then  in ems.\\nBelow them.\\n\"
 inline-img.md (dark, 489 px): frame	68361 bytes, fnv1a d09f3e5c93d67d53
 agent-error.md (dark, 553 px): rendered text	#fnv1a64:2f434ed64d9a2e90 len:711
-agent-error.md (dark, 553 px): frame	407020 bytes, fnv1a 1ed8a347c01de5ce
+agent-error.md (dark, 553 px): frame	407168 bytes, fnv1a f0f5aaf4864170d2
 agent-plan.md (dark, 553 px): rendered text	#fnv1a64:34415ab9424808b1 len:740
 agent-plan.md (dark, 553 px): frame	405202 bytes, fnv1a 59343287988b8995
 edge-image.md (dark, 553 px): rendered text	\"Text with an inline  image and bold after it.\\nA paragraph after the images, so their size moves it.\\n\"
 edge-image.md (dark, 553 px): frame	54242 bytes, fnv1a 50361735d0303102
 edge-inline.md (dark, 553 px): rendered text	#fnv1a64:e72f5b3137d50e6f len:768
-edge-inline.md (dark, 553 px): frame	380809 bytes, fnv1a b075612c8d9a4cf2
+edge-inline.md (dark, 553 px): frame	380812 bytes, fnv1a bb78ce1878ad7d17
 fake-timeline.md (dark, 553 px): rendered text	#fnv1a64:b1767a3031cdb335 len:190
-fake-timeline.md (dark, 553 px): frame	104064 bytes, fnv1a 2b9b90c0a1c136f1
+fake-timeline.md (dark, 553 px): frame	104064 bytes, fnv1a ef7df3ec4e65fca1
 inline-breaks.md (dark, 553 px): rendered text	#fnv1a64:05d88105032a8d00 len:557
 inline-breaks.md (dark, 553 px): frame	378562 bytes, fnv1a f0ef4958e41d3d8d
 inline-flow.md (dark, 553 px): rendered text	3008 bytes, fnv1a 7bbe0c9e04a7f51d

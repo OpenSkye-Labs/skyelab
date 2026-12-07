@@ -344,14 +344,17 @@ fn custom_clickables_and_ui_rows_declare_role_and_label() {
         // the tabs.
         // A markdown table too wide for its lane scrolls sideways too (#187): it holds no controls, only link nodes,
         // whose press runs the link wherever it is drawn, and its scroll stays on x (`restrict_scroll_to_axis`).
+        // A code block with Wrap lines off likewise (#333): only its text scrolls; its header's buttons stay outside.
         let sideways_ok = matches!(
             rel,
-            "skyelab-ui/src/dock/tabs.rs" | "skyelab-ui/src/markdown/own/table.rs"
+            "skyelab-ui/src/dock/tabs.rs"
+                | "skyelab-ui/src/markdown/own/table.rs"
+                | "skyelab-ui/src/markdown/own/code_block.rs"
         );
         let dock_strip = |call: &str| sideways_ok && call == ".overflow_x_scroll()";
         if sideways_ok && masked.matches(".overflow_x_scroll()").count() > 1 {
             violations.push(format!(
-                "{rel}: only the tab strip or the table frame may scroll sideways"
+                "{rel}: only the tab strip, the table frame or the code text may scroll sideways"
             ));
         }
         for call in [".overflow_x_scroll()", ".overflow_scroll()"] {
