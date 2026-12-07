@@ -53,3 +53,38 @@ fn two_queued_identical_chip_prompts_each_keep_their_chips(cx: &mut TestAppConte
     });
     assert_eq!(chips, [1, 1], "LOST: each queued send draws its own chip");
 }
+
+/// A long terminal context: its chip's preview is cut, and Copy gives the whole text.
+#[gpui::test]
+fn a_long_context_chip_copies_its_full_text(cx: &mut TestAppContext) {
+    use super::thread::composer::Submit;
+    let bin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let (one, cx) = super::claude_folded_turns_test::one_view(cx, skyelab_core::Provider::Claude, bin, None);
+    let view = one.view.clone();
+    let long: String = (0..2000).map(|i| format!("line {i:05}\n")).collect();
+    view.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.simulate_input("look at");
+    view.update(cx, |t, cx| t.add_terminal_context("Terminal 2".into(), &long, cx));
+    cx.run_until_parked();
+    let kept = view.read_with(cx, |t, _| t.composer.contexts[0].text.clone());
+    assert!(kept.chars().count() > 4000, "a context longer than the preview: {}", kept.len());
+    view.update_in(cx, |t, window, cx| t.submit(Submit::Send, window, cx));
+    wait_until(cx, "the prompt row", |cx| {
+        view.read_with(cx, |t, _| t.items.iter().any(|i| matches!(i, Item::Prompt(_))))
+    });
+    cx.run_until_parked();
+    let find = |want: &str, cx: &mut VisualTestContext| {
+        let tree = crate::ui::test_support::tree(cx);
+        (tree.iter().find(|s| s.label().is_some_and(|l| l.starts_with(want))))
+            .unwrap_or_else(|| panic!("no {want}"))
+            .bounds()
+            .center()
+    };
+    let chip = find("Terminal chip: Terminal 2", cx);
+    cx.simulate_click(chip, gpui::Modifiers::none());
+    cx.run_until_parked();
+    let copy = find("Copy full text: Terminal 2", cx);
+    cx.simulate_click(copy, gpui::Modifiers::none());
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+    assert_eq!(copied.as_deref(), Some(kept.as_str()), "CUT: Copy gives the whole context");
+}

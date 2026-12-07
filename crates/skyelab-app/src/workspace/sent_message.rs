@@ -390,7 +390,25 @@ pub(super) fn chips<V: ItemsView>(
             Some(t) => super::thread_items::clip(t),
             None => format!("{}: no preview kept.", c.label),
         };
-        div()
+        // The preview is cut; Copy gives the whole text as it was sent.
+        let full = c.text.as_ref().map(|t| {
+            let cut = t.chars().nth(super::thread_items::TOOL_PREVIEW).is_some();
+            h_flex()
+                .gap_1()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .when(cut, |r| {
+                    let n = t.chars().count();
+                    r.child(format!("Showing the start of {n} characters."))
+                })
+                .child(
+                    crate::ui::CopyButton::new(SharedString::from(format!("sent-chip-copy-{key}")))
+                        .value(t.clone())
+                        .tooltip("Copy full text")
+                        .accessibility_label(format!("Copy full text: {}", c.label)),
+                )
+        });
+        let preview = div()
             .id(SharedString::from(format!("sent-chip-text-{key}")))
             .debug_selector(|| "sent-chip-text".into())
             .max_h(px(160.))
@@ -405,7 +423,8 @@ pub(super) fn chips<V: ItemsView>(
             .text_xs()
             .whitespace_normal()
             .child(ui::shown_text::label("sent-chip-text", text))
-            .test_support()
+            .test_support();
+        v_flex().gap_1().children(full).child(preview)
     });
     Some(
         v_flex()
