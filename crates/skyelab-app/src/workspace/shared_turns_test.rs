@@ -220,3 +220,21 @@ fn a_turn_start_waits_for_a_rewind_holding_its_repo() {
     ended("t");
     drop(hold_root(root("rewound")).expect("free again"));
 }
+
+#[test]
+fn settle_waits_for_a_stopped_turns_own_end_and_gives_up_on_a_running_one() {
+    start_in(&mut running(), "settle-a", root("settle"));
+    // Still running past the limit: it says so instead of hanging.
+    assert!(!settle("settle-a", std::time::Duration::from_millis(50)));
+    // Its end is counted a moment later, as `after_turn` does off the UI thread.
+    let ender = std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        ended_in(&mut running(), "settle-a");
+    });
+    assert!(
+        settle("settle-a", std::time::Duration::from_secs(5)),
+        "SETTLE_GAVE_UP"
+    );
+    ender.join().expect("ender");
+    assert!(settle("not-running", std::time::Duration::ZERO));
+}

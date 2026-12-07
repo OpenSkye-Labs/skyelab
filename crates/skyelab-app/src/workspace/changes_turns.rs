@@ -125,6 +125,10 @@ impl ChangesView {
         let for_key = key.clone();
         // The turn's start is read by the thread's own key, never from what the tab last showed.
         let task = cx.background_spawn(async move {
+            super::thread_checkpoints::shared_turns::settle(
+                &key,
+                std::time::Duration::from_secs(10),
+            );
             let _held = super::thread_checkpoints::shared_turns::hold_for_rewind(&dir)?;
             if shared_claims::rewind_blocked(&dir, &key, turn, &store) {
                 anyhow::bail!(shared_claims::rewind_refusal(turn));
@@ -179,6 +183,10 @@ impl ChangesView {
         let turn = pending.turn;
         // Asked again right before writing: another thread may have started since the confirm was shown.
         let task = cx.background_spawn(async move {
+            super::thread_checkpoints::shared_turns::settle(
+                &key,
+                std::time::Duration::from_secs(10),
+            );
             let _held = super::thread_checkpoints::shared_turns::hold_for_rewind(&dir)?;
             if shared_claims::rewind_blocked(&dir, &key, turn, &store) {
                 anyhow::bail!(shared_claims::rewind_refusal(turn));

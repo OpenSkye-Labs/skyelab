@@ -74,6 +74,22 @@ impl Drop for RewindHold {
 }
 
 /// Holds `dir`'s repo for a rewind: refused while a turn runs there or another rewind holds it. Blocking (git).
+/// Waits up to `limit` for thread `key`'s own turn to leave the running list. A stopped turn shows as ended before
+/// its end checkpoint is taken and counted (`after_turn`, off the UI thread); a rewind asked at that moment waits for
+/// it rather than refusing. `false`: still running.
+pub(crate) fn settle(key: &str, limit: std::time::Duration) -> bool {
+    let until = std::time::Instant::now() + limit;
+    loop {
+        if !running().iter().any(|r| r.key == key) {
+            return true;
+        }
+        if std::time::Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 pub(crate) fn hold_for_rewind(dir: &Path) -> anyhow::Result<RewindHold> {
     let root = repo_root(dir).ok_or_else(|| anyhow::anyhow!("the folder isn't a git repo"))?;
     hold_root(root)
