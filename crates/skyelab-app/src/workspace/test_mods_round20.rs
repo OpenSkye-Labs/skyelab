@@ -27,3 +27,6 @@ mod sent_chips_326_test;
 mod sent_chips_review_test;
 #[cfg(all(test, unix))] // waits on the test clock with `wait_ticking`, unix only
 mod remote_sent_chips_test;
+// #348: sent chips follow-ups.
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod sent_chips_348_test;

@@ -26,7 +26,7 @@ fn queue_drains_in_order_and_steer_takes_one_out() {
 }
 
 #[cfg(unix)]
-mod live {
+pub(in crate::workspace) mod live {
     use super::super::thread::ThreadView;
     use super::super::threads_test::{Fixture, fixture, project_thread, setup, wait_until};
     use super::super::{Backend, Workspace};
@@ -36,7 +36,7 @@ mod live {
 
     /// A `claude` that logs each stdin line to `stdin.txt` and answers each prompt with a result, two seconds
     /// late for a prompt saying "hold".
-    fn slow_fake(dir: &Path) -> PathBuf {
+    pub(in crate::workspace) fn slow_fake(dir: &Path) -> PathBuf {
         use std::os::unix::fs::PermissionsExt as _;
         let bin = dir.join("slow-claude.sh");
         std::fs::write(
@@ -57,7 +57,7 @@ done
         bin
     }
 
-    fn open<'a>(
+    pub(in crate::workspace) fn open<'a>(
         f: &Fixture,
         bin: PathBuf,
         cx: &'a mut TestAppContext,
@@ -88,7 +88,7 @@ done
     }
 
     /// The prompts the fake got, in order.
-    fn sent(f: &Fixture) -> Vec<String> {
+    pub(in crate::workspace) fn sent(f: &Fixture) -> Vec<String> {
         std::fs::read_to_string(f.project_dir.join("stdin.txt"))
             .unwrap_or_default()
             .lines()

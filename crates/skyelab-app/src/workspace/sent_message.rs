@@ -64,6 +64,8 @@ pub(crate) struct SentMessages {
     by: HashMap<String, HashMap<Option<usize>, SentMessage>>,
     /// Chips a send took (`take_contexts`), by the text the agent got, until its prompt row is pushed.
     pending: Vec<(String, SentMeta)>,
+    /// Queued sends' chips, by queue id (`hold`), so two queued sends of one text keep their own.
+    held: Vec<(u64, String, SentMeta)>,
 }
 
 fn same(i: &Item, text: &str) -> bool {
@@ -97,6 +99,28 @@ impl SentMessages {
             files: Vec::new(),
         };
         self.pending.push((sent.to_owned(), meta));
+    }
+
+    /// The send of `sent` just noted waits in the queue as `id`: its chips wait with it, not by its text.
+    pub(crate) fn hold(&mut self, sent: &str, id: u64) {
+        let Some(at) = self.pending.iter().position(|(t, _)| t == sent) else {
+            return;
+        };
+        if self.held.len() == MAX_PENDING {
+            self.held.remove(0);
+        }
+        let (text, meta) = self.pending.remove(at);
+        self.held.push((id, text, meta));
+    }
+
+    /// Queued send `id` goes out now: its chips wait for its prompt row again.
+    pub(crate) fn release(&mut self, id: u64) {
+        let Some(at) = self.held.iter().position(|(i, ..)| *i == id) else {
+            return;
+        };
+        let (_, text, meta) = self.held.remove(at);
+        self.pending.retain(|(t, _)| *t != text);
+        self.pending.push((text, meta));
     }
 
     /// Keeps the send whose prompt row (`shown`) was just pushed onto `items`: its chips and files for its bubble, and
