@@ -301,6 +301,8 @@ pub(super) struct Chip {
     pub(super) text: Option<String>,
     /// What the bubble shows: the text clipped, a quote and its comment each on its own so the comment stays.
     pub(super) preview: Option<String>,
+    /// The preview left some of the text out (each part clipped on its own), so the bubble says Copy has it all.
+    pub(super) cut: bool,
     thread: Option<i64>,
 }
 
@@ -308,6 +310,7 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let Some(meta) = &sent.meta else {
         return Vec::new();
     };
+    let cut = |t: &str| t.chars().nth(super::thread_items::TOOL_PREVIEW).is_some();
     let contexts = meta.contexts.iter().map(|c| Chip {
         kind: Some(c.kind),
         label: c.label.clone(),
@@ -320,6 +323,7 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
             "" => clip(&c.text),
             note => format!("{}\n\nComment: {}", clip(&c.text), clip(note)),
         }),
+        cut: cut(&c.text) || cut(&c.comment),
         thread: c.thread,
     });
     // Each image draws as its thumbnail: one name per image is left out, so a file sharing its name keeps its chip.
@@ -343,6 +347,7 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
             preview: (sent.texts.iter())
                 .find(|(t, _)| t == n)
                 .map(|(_, t)| clip(t)),
+            cut: (sent.texts.iter().find(|(t, _)| t == n)).is_some_and(|(_, t)| cut(t)),
             thread: None,
         });
     contexts.chain(files).collect()
@@ -420,12 +425,11 @@ pub(super) fn chips<V: ItemsView>(
         };
         // The preview is cut; Copy gives the whole text as it was sent.
         let full = c.text.as_ref().map(|t| {
-            let cut = t.chars().nth(super::thread_items::TOOL_PREVIEW).is_some();
             h_flex()
                 .gap_1()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .when(cut, |r| r.child("Preview cut; Copy has the full text."))
+                .when(c.cut, |r| r.child("Preview cut; Copy has the full text."))
                 .child(
                     crate::ui::CopyButton::new(SharedString::from(format!("sent-chip-copy-{key}")))
                         .value(t.clone())

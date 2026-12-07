@@ -144,6 +144,32 @@ fn a_long_quote_keeps_its_comment_in_the_bubble() {
     assert!(text.chars().count() < 4100, "the quote is clipped: {}", text.chars().count());
 }
 
+/// A quote and its comment each short enough to show whole say nothing is cut, though together they pass the
+/// preview's length; a long quote says it is.
+#[test]
+fn the_cut_note_shows_only_when_a_part_is_cut() {
+    let cut = |quote: usize, comment: usize| {
+        let sent = SentMessage {
+            meta: Some(SentMeta {
+                body: String::new(),
+                contexts: vec![SentContext {
+                    kind: ChipKind::Quote,
+                    label: "x".into(),
+                    text: "x".repeat(quote),
+                    thread: None,
+                    comment: "y".repeat(comment),
+                }],
+                files: Vec::new(),
+            }),
+            ..Default::default()
+        };
+        chips_of(&sent)[0].cut
+    };
+    assert!(!cut(3000, 2000), "CUT_NOTE_WHEN_WHOLE");
+    assert!(cut(5000, 10));
+    assert!(cut(10, 5000));
+}
+
 /// Go to source on a quote of a reply with no searchable text (an image alone) scrolls to that reply's row.
 #[gpui::test]
 fn go_to_source_on_an_image_only_reply_lands_on_its_row(cx: &mut TestAppContext) {
