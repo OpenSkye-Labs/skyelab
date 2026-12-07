@@ -156,6 +156,13 @@ case "$1" in
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Read both files."}]},"parent_tool_use_id":null}\n'
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n' 
     ;;
+  look)
+  # Reads the folder's shot.png as Claude Code does (#335's viewed images strip), then answers.
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_look","name":"Read","input":{"file_path":"%s/shot.png"}}]},"parent_tool_use_id":null}\n' "$PWD"
+  printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_look","content":"[image]","is_error":false}]},"parent_tool_use_id":null}\n'
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"It is a red square."}]},"parent_tool_use_id":null}\n'
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
   mermaid)
   # A reply with a mermaid diagram, a broken one and a plain code block (the card next to a normal one).
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here is the flow:\\n\\n```mermaid\\nflowchart LR\\n    A[User prompt] --> B{Bound account?}\\n    B -- yes --> C[Start agent]\\n    B -- no --> D[Ask the user]\\n    C --> E[(Thread store)]\\n```\\n\\nAnd one that does not parse:\\n\\n```mermaid\\nnot a diagram ->->\\n```\\n\\nA plain block:\\n\\n```rust\\nfn main() {}\\n```"}]},"parent_tool_use_id":null}\n'

@@ -4,3 +4,10 @@ mod polish_290_test;
 // #333: the code block header (file name or language, Wrap lines, Copy).
 #[cfg(test)]
 mod markdown_code_header_test;
+// #335: chat body parity (the plan card's title and actions, subagent panel, viewed images).
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod plan_card_335_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod viewed_images_335_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod subagent_panel_335_test;

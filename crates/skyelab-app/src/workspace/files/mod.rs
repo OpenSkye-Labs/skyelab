@@ -78,7 +78,6 @@ use super::Workspace;
 use gpui::{AppContext as _, Context, Focusable as _, Subscription, WeakEntity, Window, actions};
 use preview::OpenInEditor;
 pub(super) use preview::PreviewPanel;
-#[cfg(test)]
 pub(super) use preview::image as preview_image;
 use search::{PreviewAt, SearchPanel};
 use std::path::PathBuf;

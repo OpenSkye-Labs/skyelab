@@ -97,8 +97,15 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   another config dir), the thread says so and runs your message in a new session. A Codex thread shows the failure.
 - A subagent (Claude's **Agent** or **Task** tool) is one card: **Subagent · general-purpose**, what it was asked,
   and **Running · 4s**, **Done · 1m 02s** or **Failed**. While it runs, the line under it says what it is doing now.
-  Click the card for the tool calls the subagent made (a subagent's own subagents roll up into the same card) and
-  its final report. Its calls never show as the thread's own rows.
+  Click the card to open the subagent's own timeline in a right-panel tab (**Subagent · Explore**): what it was asked,
+  the tool calls it made (a subagent's own subagents roll up into the same card), what it is doing now and its final
+  report, updating while it runs. It is read-only, and one tab is reused for the card you clicked last; it closes when
+  you switch threads. The card's chevron (**Calls in place**) still opens the calls and report inside the card. A
+  thread on another machine opens them in the card. Its calls never show as the thread's own rows.
+- Images the agent read with a tool (Claude's or Cursor's **Read** of a PNG, JPEG, GIF, WebP or BMP file) show as
+  thumbnails under that stretch of work, each once, whether the work is folded or not; a click opens one large. Only
+  files in the thread's own folder are shown, under the same size limits as other previews; a thread on another
+  machine shows none.
 
 ## Files each turn changed
 
