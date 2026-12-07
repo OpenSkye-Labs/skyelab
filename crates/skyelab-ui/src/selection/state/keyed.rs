@@ -67,6 +67,7 @@ impl State {
             from_origin: Point::default(),
             last_seen_at: origin,
             content: Some(content),
+            pin: None,
         };
         self.anchor = Some(end(from));
         self.cursor = Some(end(to));

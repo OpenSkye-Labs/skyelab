@@ -65,6 +65,7 @@ impl Element for SelectableText {
                     cell: None,
                     group: 0,
                     flow: false,
+                    clip: window.content_mask().bounds,
                 };
                 let hitbox = hitbox.clone();
                 state.update(cx, |s, _| {

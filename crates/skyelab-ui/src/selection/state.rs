@@ -24,6 +24,8 @@ pub struct Run {
     /// One piece of an inline flow: a triple click there copies through the item's copy function, as the old kit's
     /// flow does; on plain text it copies the text itself.
     pub flow: bool,
+    /// Where the run shows (its content mask): glyphs outside it are scrolled out of sight, and can't be hit (#339).
+    pub clip: Bounds<Pixels>,
 }
 
 /// What an item's copy function is given: each run's selected range, and the selection's two ends in the window as
@@ -56,6 +58,37 @@ struct Endpoint {
     last_seen_at: Point<Pixels>,
     /// A keyed item's content key for this end, fixed when the end was set.
     content: Option<u64>,
+    pin: Option<Pin>,
+}
+
+/// The run an end sits on, by index and length, and the end's place from that run's origin: the end follows its
+/// characters when the run moves inside the item (a code block or table scrolled sideways, #339).
+#[derive(Clone, Copy)]
+struct Pin {
+    run: usize,
+    len: usize,
+    from_run: Point<Pixels>,
+}
+
+impl Pin {
+    /// `at` pinned to `item`'s run `run`, else to the run whose layout holds it. A keyed item's rows are virtualized
+    /// (their indices change as it scrolls), so its ends stay on the item.
+    fn at(item: &Item, run: Option<usize>, at: Point<Pixels>) -> Option<Self> {
+        if item.keyed.is_some() {
+            return None;
+        }
+        let run = run.or_else(|| {
+            item.runs
+                .iter()
+                .position(|r| r.layout.bounds().contains(&at))
+        })?;
+        let text = item.runs.get(run)?;
+        Some(Self {
+            run,
+            len: text.text.len(),
+            from_run: at - text.layout.bounds().origin,
+        })
+    }
 }
 
 pub struct State {
@@ -253,13 +286,21 @@ impl State {
             from_origin: at - item.bounds.origin,
             last_seen_at: at,
             content: None,
+            pin: Pin::at(item, None, at),
         }))
     }
 
+    /// Where `end` is this frame: on its pinned run while that run still holds the same text, else from its item.
     fn resolve(&self, end: &Endpoint) -> Point<Pixels> {
-        self.all()
-            .find(|i| i.key == end.key)
-            .map_or(end.last_seen_at, |i| i.bounds.origin + end.from_origin)
+        let Some(item) = self.all().find(|i| i.key == end.key) else {
+            return end.last_seen_at;
+        };
+        end.pin
+            .and_then(|p| {
+                let run = item.runs.get(p.run).filter(|r| r.text.len() == p.len)?;
+                Some(run.layout.bounds().origin + p.from_run)
+            })
+            .unwrap_or(item.bounds.origin + end.from_origin)
     }
 
     pub(super) fn begin(&mut self, at: Point<Pixels>, extend: bool) {

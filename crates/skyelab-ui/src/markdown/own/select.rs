@@ -42,7 +42,7 @@ pub struct Pick {
 
 impl Pick {
     /// Joins this frame's runs; the index it gets is the one [`Pick::range`] asks for.
-    pub fn push(&self, text: gpui::SharedString, layout: TextLayout) -> usize {
+    pub fn push(&self, text: gpui::SharedString, layout: TextLayout, window: &Window) -> usize {
         let mut frame = self.frame.borrow_mut();
         frame.runs.push((
             self.leaf,
@@ -53,6 +53,7 @@ impl Pick {
                 cell: None,
                 group: 0,
                 flow: self.flow,
+                clip: window.content_mask().bounds,
             },
         ));
         frame.runs.len() - 1
@@ -204,6 +205,7 @@ impl Element for Register {
                     cell: cells.get(leaf).copied(),
                     group: *groups.entry(*leaf).or_insert(ix),
                     flow: run.flow,
+                    clip: run.clip,
                 }
             })
             .collect();

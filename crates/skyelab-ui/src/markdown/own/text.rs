@@ -221,7 +221,7 @@ impl Element for Text {
         self.run = self
             .pick
             .as_ref()
-            .map(|p| p.push(self.text.clone(), self.styled.layout().clone()));
+            .map(|p| p.push(self.text.clone(), self.styled.layout().clone(), window));
         Prepainted {
             hitbox: window.insert_hitbox(bounds, HitboxBehavior::Normal),
             scale: window.scale_factor(),
