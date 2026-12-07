@@ -4,6 +4,7 @@
 //! leaves the block. The text stays the Markdown typed, so the triggers (`- `, `1. `, `> `, `# `, `---`) need
 //! nothing but the styling. Everything else falls through to the text area's own keys.
 
+use super::md_live::{is_fence, task_box};
 use super::text_edit::Intent;
 use super::text_input::{TextInput, TextInputEvent};
 use gpui::{Context, Div, InteractiveElement as _, KeyBinding, Stateful, Window, actions};
@@ -44,16 +45,24 @@ pub(super) enum Continue {
     Exit,
 }
 
+/// Where an item line's text starts (after its indent, marker and task box), and whether it has a task box.
+pub(super) fn item_body(line: &str) -> Option<(usize, bool)> {
+    let trimmed = line.trim_start();
+    let n = item_marker(trimmed)?;
+    let task = !trimmed.starts_with('>') && task_box(&trimmed[n..]).is_some();
+    Some((
+        line.len() - trimmed.len() + n + if task { 4 } else { 0 },
+        task,
+    ))
+}
+
 pub(super) fn continue_item(line: &str) -> Option<Continue> {
     let trimmed = line.trim_start();
     let lead = &line[..line.len() - trimmed.len()];
     let n = item_marker(trimmed)?;
     let marker = &trimmed[..n];
-    let task = !marker.starts_with('>')
-        && ["[ ] ", "[x] ", "[X] "]
-            .iter()
-            .any(|b| trimmed[n..].starts_with(b));
-    let body = &trimmed[n + if task { 4 } else { 0 }..];
+    let (at, task) = item_body(line)?;
+    let body = &line[at..];
     if body.trim().is_empty() {
         return Some(Continue::Exit);
     }
@@ -65,10 +74,6 @@ pub(super) fn continue_item(line: &str) -> Option<Continue> {
         "{lead}{next}{}",
         if task { "[ ] " } else { "" }
     )))
-}
-
-fn is_fence(line: &str) -> bool {
-    line.trim_start().starts_with("```")
 }
 
 impl TextInput {
@@ -114,8 +119,10 @@ impl TextInput {
                 (range, format!("\n{keep}"))
             }
         } else if shift {
+            // A caret in the indent or the marker splits no item: a plain line break.
+            let in_body = item_body(line).is_some_and(|(at, _)| range.start >= start + at);
             match continue_item(line) {
-                Some(Continue::Item(prefix)) => (range, format!("\n{prefix}")),
+                Some(Continue::Item(prefix)) if in_body => (range, format!("\n{prefix}")),
                 Some(Continue::Exit) if range.end <= end => (start..end, String::new()),
                 _ => return false,
             }

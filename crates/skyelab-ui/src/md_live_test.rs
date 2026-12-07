@@ -98,3 +98,25 @@ fn runs_are_sorted_apart_and_inside_the_text() {
         assert!(r.end <= t.len() && t.is_char_boundary(r.start) && t.is_char_boundary(r.end));
     }
 }
+
+#[test]
+fn a_closing_underscore_inside_a_word_closes_nothing() {
+    assert!(!of("see _private_field here", "private").italic);
+    assert!(of("an _em_ word", "em").italic);
+}
+
+#[test]
+fn inline_triple_backticks_open_no_block() {
+    let t = "```ls``` fails\nnext";
+    assert!(!of(t, "next").mono);
+}
+
+#[test]
+fn a_full_paste_of_dense_markdown_styles_every_construct() {
+    // The sweep is one pass: 6,000 lines of nested spans (a quadratic one took seconds here).
+    let text = "**a _b_** `c` [d](e)\n".repeat(6000);
+    let runs = styles(&text, 0, &[]);
+    assert!(runs.len() > 6000 * 4, "{}", runs.len());
+    let long = "[".repeat(60_000);
+    assert!(styles(&long, 0, &[]).is_empty(), "a line of brackets links nothing");
+}

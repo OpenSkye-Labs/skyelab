@@ -97,6 +97,9 @@ pub(super) struct Area {
     pub swallow_newline: bool,
     /// Live Markdown: styled runs and the Markdown keys (`md_live`, `md_keys`).
     pub markdown: bool,
+    /// The last styles parsed, for the text version, caret and tokens they were parsed at: layout measures and
+    /// prepaint draws in the same frame, and a blink redraws, without parsing again.
+    pub md_cache: std::cell::RefCell<Option<super::text_area_md::Parsed>>,
 }
 
 impl Area {
@@ -112,6 +115,7 @@ impl Area {
             line_end: false,
             swallow_newline: false,
             markdown: false,
+            md_cache: Default::default(),
         }
     }
 }

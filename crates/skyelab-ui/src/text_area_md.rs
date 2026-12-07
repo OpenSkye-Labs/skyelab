@@ -10,8 +10,11 @@ use gpui::{
     px,
 };
 use std::ops::Range;
+use std::rc::Rc;
 
-pub(super) type Styles = Vec<(Range<usize>, Style)>;
+pub(super) type Styles = Rc<Vec<(Range<usize>, Style)>>;
+/// Styles and what they were parsed at: (version, caret, token ranges).
+pub(super) type Parsed = ((u64, usize, Vec<Range<usize>>), Styles);
 
 /// The fonts and colors a text area's runs take.
 #[derive(Clone)]
@@ -139,10 +142,22 @@ impl TextInput {
     /// This frame's Markdown styles: none without `markdown`, while empty (the placeholder) or disabled.
     pub(super) fn md_styles(&self) -> Styles {
         let text = self.buffer.text();
+        let Some(area) = self.area.as_ref() else {
+            return Styles::default();
+        };
         if !self.is_markdown() || text.is_empty() || self.is_disabled() {
-            return Vec::new();
+            return Styles::default();
         }
         let tokens: Vec<Range<usize>> = self.buffer.spans().iter().map(|t| t.range()).collect();
-        super::md_live::styles(text, self.buffer.head(), &tokens)
+        let key = (self.buffer.version(), self.buffer.head(), tokens);
+        let mut cache = area.md_cache.borrow_mut();
+        if let Some((at, styles)) = cache.as_ref()
+            && *at == key
+        {
+            return styles.clone();
+        }
+        let styles = Rc::new(super::md_live::styles(text, key.1, &key.2));
+        *cache = Some((key, styles.clone()));
+        styles
     }
 }

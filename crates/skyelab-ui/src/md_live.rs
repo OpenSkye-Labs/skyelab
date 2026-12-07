@@ -63,7 +63,7 @@ pub(super) fn styles(
         let whole = start..end;
         let trimmed = line.trim_start();
         let lead = line.len() - trimmed.len();
-        if trimmed.starts_with("```") {
+        if is_fence(line) {
             fence = !fence;
             spans.push(span(start + lead..end, Look::Marker, &whole));
             spans.push(span(whole.clone(), Look::Mono, &whole));
@@ -79,7 +79,7 @@ pub(super) fn styles(
             .iter()
             .any(|t| t.start < s.whole.end && s.whole.start < t.end)
     });
-    sweep(&spans, caret)
+    sweep(spans, caret)
 }
 
 fn span(range: Range<usize>, look: Look, whole: &Range<usize>) -> Span {
@@ -132,8 +132,14 @@ fn heading(t: &str) -> Option<usize> {
     ((1..=6).contains(&n) && t[n..].starts_with(' ')).then_some(n + 1)
 }
 
+/// A fence line: three backticks after the indent and no other backtick (```` ```ls``` ```` is inline code).
+pub(super) fn is_fence(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("```") && !t.trim_start_matches('`').contains('`')
+}
+
 /// `[ ] ` or `[x] ` after a list marker: whether it is checked.
-fn task_box(t: &str) -> Option<bool> {
+pub(super) fn task_box(t: &str) -> Option<bool> {
     match t.get(..4)? {
         "[ ] " => Some(false),
         "[x] " | "[X] " => Some(true),
@@ -186,12 +192,16 @@ fn delimited(s: &str, i: usize, at: usize, out: &mut Vec<Span>) -> Option<usize>
     let w = if double { 2 } else { 1 };
     let mark = &s[i..i + w];
     let from = i + w;
-    let inner = s[from..].find(mark).filter(|&n| n > 0)?;
+    let inner = near(&s[from..], mark).filter(|&n| n > 0)?;
     let body = &s[from..from + inner];
     if body.starts_with(' ') || body.ends_with(' ') {
         return None;
     }
     let end = from + inner + w;
+    // A closing `_` inside a word (`_private_field`) closes nothing.
+    if c == b'_' && s[end..].chars().next().is_some_and(char::is_alphanumeric) {
+        return None;
+    }
     let whole = at + i..at + end;
     let look = match (c, double) {
         (b'~', _) => Look::Strike,
@@ -206,10 +216,23 @@ fn delimited(s: &str, i: usize, at: usize, out: &mut Vec<Span>) -> Option<usize>
     Some(end)
 }
 
+/// Where `what` is in `s`, looking no further than `REACH` bytes.
+// shortcut: a construct longer than REACH stays plain; it keeps a long line of `[` or `*` from scanning to its end
+// at every one (quadratic). Raise it if real prompts link or bold longer runs.
+fn near(s: &str, what: &str) -> Option<usize> {
+    const REACH: usize = 2048;
+    let mut cut = REACH.min(s.len());
+    while !s.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    let found = s[..cut].find(what)?;
+    Some(found)
+}
+
 /// `[text](url)` at `i`: the text a link, the brackets and the url markers.
 fn link(s: &str, i: usize, at: usize, out: &mut Vec<Span>) -> Option<usize> {
-    let close = i + s[i..].find("](")?;
-    let end = close + 2 + s[close + 2..].find(')')? + 1;
+    let close = i + near(&s[i..], "](")?;
+    let end = close + 2 + near(&s[close + 2..], ")")? + 1;
     if close == i + 1 {
         return None;
     }
@@ -221,8 +244,10 @@ fn link(s: &str, i: usize, at: usize, out: &mut Vec<Span>) -> Option<usize> {
     Some(end)
 }
 
-/// Folds overlapping spans into sorted runs, each with every look that covers it.
-fn sweep(spans: &[Span], caret: usize) -> Vec<(Range<usize>, Style)> {
+/// Folds overlapping spans into sorted runs, each with every look that covers it. One pass: the spans sorted by
+/// start, the ones open at each cut kept aside (a few: nesting is shallow).
+fn sweep(mut spans: Vec<Span>, caret: usize) -> Vec<(Range<usize>, Style)> {
+    spans.sort_by_key(|s| s.range.start);
     let mut cuts: Vec<usize> = spans
         .iter()
         .flat_map(|s| [s.range.start, s.range.end])
@@ -230,15 +255,22 @@ fn sweep(spans: &[Span], caret: usize) -> Vec<(Range<usize>, Style)> {
     cuts.sort_unstable();
     cuts.dedup();
     let mut out: Vec<(Range<usize>, Style)> = Vec::new();
+    let mut open: Vec<&Span> = Vec::new();
+    let mut next = 0;
     for w in cuts.windows(2) {
         let (a, b) = (w[0], w[1]);
+        open.retain(|s| s.range.end > a);
+        while next < spans.len() && spans[next].range.start <= a {
+            if spans[next].range.end > a {
+                open.push(&spans[next]);
+            }
+            next += 1;
+        }
+        if open.is_empty() {
+            continue;
+        }
         let mut style = Style::default();
-        let mut any = false;
-        for s in spans
-            .iter()
-            .filter(|s| s.range.start <= a && b <= s.range.end)
-        {
-            any = true;
+        for s in &open {
             match s.look {
                 Look::Bold => style.bold = true,
                 Look::Italic => style.italic = true,
@@ -253,9 +285,6 @@ fn sweep(spans: &[Span], caret: usize) -> Vec<(Range<usize>, Style)> {
                 }
                 Look::Muted | Look::Link => {}
             }
-        }
-        if !any {
-            continue;
         }
         match out.last_mut() {
             Some((r, s)) if r.end == a && *s == style => r.end = b,

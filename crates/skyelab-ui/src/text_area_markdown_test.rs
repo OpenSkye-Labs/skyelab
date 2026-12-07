@@ -172,3 +172,28 @@ fn two_blank_lines_mid_block_are_kept(cx: &mut TestAppContext) {
     assert_eq!(value(&view, vcx), "```\na\n\n\n\nb\n```");
     assert_eq!(passed(&view, vcx), 0);
 }
+
+#[gpui::test]
+fn inline_triple_backticks_are_no_fence(cx: &mut TestAppContext) {
+    let (view, vcx) = md(cx, "```ls``` fails");
+    vcx.simulate_keystrokes("enter");
+    assert_eq!(value(&view, vcx), "```ls``` fails", "Enter sends");
+    assert_eq!(passed(&view, vcx), 1);
+}
+
+#[gpui::test]
+fn two_blank_lines_before_a_closing_fence_are_kept(cx: &mut TestAppContext) {
+    let (view, vcx) = md(cx, "```\na\n\n\n```");
+    vcx.simulate_keystrokes("up enter");
+    assert_eq!(value(&view, vcx), "```\na\n\n\n\n```");
+    assert_eq!(passed(&view, vcx), 0);
+}
+
+#[gpui::test]
+fn shift_enter_before_the_marker_adds_no_second_marker(cx: &mut TestAppContext) {
+    let (view, vcx) = md(cx, "- milk");
+    vcx.simulate_keystrokes("left left left left left left shift-enter");
+    assert_eq!(value(&view, vcx), "\n- milk");
+    vcx.simulate_keystrokes("right shift-enter");
+    assert_eq!(value(&view, vcx), "\n-\n milk", "in the marker: a plain break");
+}
