@@ -160,3 +160,8 @@ Each entry is dated; newest at the bottom.
   checkable, not turned off), failing closed. Credentials use the acting thread's account, never a fallback. The user
   chose this after long use of T3 Code; plan `.agent/plans/2026-12-06-accounts-per-thread.md`, shipped in steps
   (picker, mid-thread switch with handoff, project settings, outside apps on every account, remote). (2026-12-06)
+- **New threads start on Full access on a fresh install (#310, reversing #126):** as T3 Code does. The first launch
+  (no settings.toml) saves `permission_mode = "bypass"` as the app's default, so Settings → Chat shows it and an
+  install from before keeps its pick, or Ask with none. Full access stays visible: the composer chip says its name in
+  the warning color at every width, switching a thread to it still asks first, and threads no person picked a mode for
+  (`start_thread`, scheduled tasks, side chats, another machine's threads) keep their stricter rules. (2026-12-07)

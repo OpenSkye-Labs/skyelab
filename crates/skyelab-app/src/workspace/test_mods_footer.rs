@@ -23,3 +23,12 @@ mod composer_footer_more_keys_test;
 // #287: the sent thread's branch chip opens the picker, and the "…" sits at the footer's start.
 #[cfg(all(test, unix))]
 mod footer_branch_sent_test;
+// #323 and #310: the composer's card and strip in T3's places, the permissions popover and the new-thread hero.
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod composer_layout_test;
+#[cfg(all(test, unix))]
+mod composer_layout_strip_test;
+#[cfg(all(test, unix))]
+mod permissions_popover_test;
+#[cfg(all(test, unix))]
+mod new_thread_hero_test;
