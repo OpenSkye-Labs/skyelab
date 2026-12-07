@@ -44,9 +44,11 @@ impl Draw<'_> {
         let text = Text::new(code.code.clone().into(), faded(runs, self.leaf_fades(key)))
             .backgrounds(self.leaf_marks(key, code.code.len()))
             .pick(self.pick(super::select::leaf_key(key, code), 0));
-        let id = key.map_or(opts.ix, |k| k.0);
+        // Span starts are even and sibling places odd, so a fence at offset 0 and a span-less `<pre>` at
+        // place 0 never share a toggle.
+        let id = key.map_or(opts.ix * 2 + 1, |k| k.0 * 2);
         // shortcut: the wrap state is keyed like the table's scroll (by span start, else place among siblings): two
-        // span-less HTML `<pre>`s share it, and a live reply split into rows past 2 KB re-keys a block, so a toggle made
+        // span-less HTML `<pre>`s at the same place under different parents may share it, and a live reply split into rows past 2 KB re-keys a block, so a toggle made
         // while it streams resets when the turn settles; key by reply and span if users hit it.
         // T3's header: the file name or language, then Wrap lines and the app's actions (Copy).
         let wrapped = window.use_keyed_state(("code-wrap", id), cx, |_, _| true);

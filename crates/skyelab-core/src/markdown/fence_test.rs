@@ -57,3 +57,12 @@ fn a_block_with_no_language_reads_text() {
     assert_eq!(first_code("```\nx\n```\n").label(), "text");
     assert_eq!(first_code("para\n\n    indented\n").label(), "text");
 }
+
+#[test]
+fn words_inside_another_quoted_value_are_not_attributes() {
+    let code = first_code("```rust caption=\"see title=wrong.rs\"\nx\n```\n");
+    assert_eq!(code.title(), None);
+    assert_eq!(code.label(), "rust");
+    let code = first_code("```rust caption='a b.rs' title=\"my file.rs\"\nx\n```\n");
+    assert_eq!(code.title(), Some("my file.rs"));
+}

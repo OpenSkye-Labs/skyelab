@@ -70,3 +70,26 @@ fn wrap_lines_off_keeps_a_long_line_on_one_row_and_scrolls(cx: &mut TestAppConte
     frame(cx);
     assert_eq!(body(cx).size.height, wrapped.size.height, "on again, it wraps as before");
 }
+
+#[gpui::test]
+fn a_fence_and_an_html_pre_keep_their_own_wrap_toggle(cx: &mut TestAppContext) {
+    // The fence is keyed by its span start (0); the span-less `<pre>` by its place among siblings (also 0 once nested).
+    let src = format!("{LONG}\n<pre>a second block, wide enough to wrap in the narrow reply it sits in as well</pre>\n");
+    let (_view, cx) = window(cx, &src, false, 320.);
+    let toggles = |cx: &mut VisualTestContext| {
+        frame(cx);
+        cx.update(|window, _| {
+            crate::ui::test_support::snapshots(window)
+                .into_iter()
+                .filter(|s| s.label() == Some("Wrap lines") && s.visible())
+                .map(|s| (s.bounds(), s.checked()))
+                .collect::<Vec<_>>()
+        })
+    };
+    let before = toggles(cx);
+    assert_eq!(before.len(), 2, "both blocks draw a toggle: {before:?}");
+    cx.simulate_click(before[0].0.center(), Modifiers::none());
+    let after = toggles(cx);
+    assert_eq!(after[0].1, Some(false), "the clicked block turns off");
+    assert_eq!(after[1].1, Some(true), "SHARED_TOGGLE: the other block turned off too");
+}

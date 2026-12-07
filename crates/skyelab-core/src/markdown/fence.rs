@@ -7,7 +7,7 @@ impl Code {
     /// the first meta word that looks like a file name (` ```rust src/main.rs `).
     pub fn title(&self) -> Option<&str> {
         let meta = self.meta.as_deref()?;
-        attribute(meta).or_else(|| meta.split_whitespace().find(|w| file_name(w).is_some()))
+        attribute(meta).or_else(|| words(meta).find(|w| file_name(w).is_some()))
     }
 
     /// The header's label: the title, else the language, else "text".
@@ -19,31 +19,51 @@ impl Code {
 }
 
 fn attribute(meta: &str) -> Option<&str> {
-    meta.split_whitespace().find_map(|word| {
-        let (key, _) = word.split_once('=')?;
+    words(meta).find_map(|word| {
+        let (key, value) = word.split_once('=')?;
         if !["title", "file", "filename"]
             .iter()
             .any(|k| k.eq_ignore_ascii_case(key))
         {
             return None;
         }
-        // The value starts in the word but a quoted one may run past it, so read it from the meta.
-        let start = word.as_ptr() as usize - meta.as_ptr() as usize + key.len() + 1;
-        let value = &meta[start..];
-        let quoted = value
-            .chars()
-            .next()
-            .filter(|q| matches!(q, '"' | '\''))
-            .and_then(|q| value[1..].split_once(q))
-            .map(|(v, _)| v);
-        match quoted {
-            Some(v) => (!v.is_empty()).then_some(v),
-            // A bare value runs to the next space; `title=` followed by a space names nothing.
-            None => value
-                .split(char::is_whitespace)
-                .next()
-                .filter(|v| !v.is_empty()),
+        let value = match value.chars().next() {
+            Some(q @ ('"' | '\'')) => value[1..].strip_suffix(q).unwrap_or(&value[1..]),
+            _ => value,
+        };
+        (!value.is_empty()).then_some(value)
+    })
+}
+
+/// The meta's words, a quoted run (`caption="see title=x.rs"`) staying inside its word so its contents are never read
+/// as attributes of their own.
+fn words(meta: &str) -> impl Iterator<Item = &str> {
+    let mut rest = meta;
+    std::iter::from_fn(move || {
+        rest = rest.trim_start();
+        if rest.is_empty() {
+            return None;
         }
+        let mut quote = None;
+        let end = rest
+            .char_indices()
+            .find(|&(_, c)| match quote {
+                Some(q) => {
+                    if c == q {
+                        quote = None;
+                    }
+                    false
+                }
+                None if c == '"' || c == '\'' => {
+                    quote = Some(c);
+                    false
+                }
+                None => c.is_whitespace(),
+            })
+            .map_or(rest.len(), |(i, _)| i);
+        let (word, tail) = rest.split_at(end);
+        rest = tail;
+        Some(word)
     })
 }
 
