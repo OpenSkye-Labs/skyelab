@@ -94,3 +94,6 @@ For a custom hover treatment on a kit Button, put the group on its wrapper and u
   capture (`screencapture -l`) of it keeps the last frame shown, so a reply that streamed meanwhile looks like it
   popped in as one block when the window shows again (#289: frozen at "Working for 0s", then the whole reply at
   "Working for 10s" after a restore). Judge motion only on a window that stays visible: `SKYELAB_VERIFY_TOPMOST=1`.
+- A synthetic file drop (`PlatformInput::FileDrop`) needs a painted frame between `Entered` and `Submit`: `Submit`
+  becomes a mouse-up that only reaches an `on_drop` whose hitbox was painted under the drag. Sent in one update, the
+  drop lands nowhere (#324, the `drop:` verify action waits 300 ms before `Pending` and again before `Submit`).
