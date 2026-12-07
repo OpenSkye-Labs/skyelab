@@ -15,6 +15,11 @@ short title (eight words at most) from your first prompt and its first reply (a 
 - Turn it off in **Settings → Chat → Generate thread titles**.
 - Threads on another machine are named there, not here.
 
+## A new thread
+
+A new thread's empty page asks **What should we build in _project_?** Type below to start there, or press **or start
+without a project** for a scratch thread: pick its account, and it runs in that account's scratch folder.
+
 ## Drafts
 
 What you type in a composer and the files you attach stay with that thread until you send them: switch to another
@@ -39,8 +44,8 @@ A thread's own choice always wins. They live in three Settings sections:
   ([visual replies](user-guide-timeline.md)).
 - **Diffs & pull requests → Generate commit messages and PRs**: on by default. Shows the Changes tab's sparkle buttons
   ([how they work](user-guide-accounts.md)).
-- **Chat → Default permissions**: Ask (the default), Full access, Plan or Accept edits. Pick Full access to have new
-  threads run any command or edit without asking.
+- **Chat → Default permissions**: Full access (a new install's default), Ask, Plan or Accept edits. Pick Ask to have
+  new threads ask before commands and edits.
 - **Worktrees → New threads start in a worktree**: turns on **New worktree** under a new thread's composer.
 - **Diffs & pull requests → Fetch remote**: Off, or every 1, 5 (the default), 15 or 30 minutes. While a thread is shown, its folder fetches
   its branch's upstream in the background under the thread's account's own GitHub login (the same rules as Push:
