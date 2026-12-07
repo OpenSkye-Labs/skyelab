@@ -53,6 +53,7 @@ pub(super) fn bind_keys(cx: &mut App) {
     let mac = cfg!(target_os = "macos");
     cx.bind_keys(bindings(mac));
     cx.bind_keys(super::text_area_keys::bindings(mac));
+    cx.bind_keys(super::md_keys::bindings());
     cx.bind_keys(super::code_keys::bindings(mac));
     cx.bind_keys(super::code_cursors::bindings());
 }
@@ -194,11 +195,17 @@ impl TextInput {
             cx.propagate();
             return cx.emit(TextInputEvent::PressEnter { secondary, shift });
         }
-        if let Some(area) = self.area.as_mut() {
+        if self.area.is_some() {
             if self.buffer.marked().is_some() {
                 // The input method's Enter confirms the composition; it sends nothing.
                 return self.end_composition(window, cx);
             }
+            if !secondary && self.md_enter(shift, window, cx) {
+                return;
+            }
+            let Some(area) = self.area.as_mut() else {
+                return;
+            };
             if !secondary && (shift || !area.submit_on_enter) {
                 self.edit(self.buffer.range(), "\n", Intent::Typing, window, cx);
                 // A line break closes the typing run it ends, as the old kit's text areas did.

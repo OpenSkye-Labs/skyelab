@@ -417,6 +417,8 @@ impl TextInput {
             .when(self.menu.is_none(), |d| {
                 d.key_context(if self.is_code() {
                     super::code_keys::KEY_CONTEXT
+                } else if self.is_markdown() {
+                    super::md_keys::KEY_CONTEXT
                 } else if multi {
                     text_input_keys::AREA_KEY_CONTEXT
                 } else {
@@ -496,6 +498,7 @@ impl TextInput {
                 d.child(super::Scrollbar::vertical(&area.scroll))
             }),
             Some(area) => super::text_area_keys::on_actions(el, cx)
+                .when(self.is_markdown(), |el| super::md_keys::on_actions(el, cx))
                 .child(TextAreaElement::new(cx.entity()))
                 .when(area.scroll.overflows(), |d| {
                     d.child(super::Scrollbar::vertical(&area.scroll))

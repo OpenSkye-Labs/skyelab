@@ -95,6 +95,8 @@ pub(super) struct Area {
     pub line_end: bool,
     /// A submitting Enter propagated: the platform's text for that keystroke is not a new line.
     pub swallow_newline: bool,
+    /// Live Markdown: styled runs and the Markdown keys (`md_live`, `md_keys`).
+    pub markdown: bool,
 }
 
 impl Area {
@@ -109,6 +111,7 @@ impl Area {
             goal_column: None,
             line_end: false,
             swallow_newline: false,
+            markdown: false,
         }
     }
 }
