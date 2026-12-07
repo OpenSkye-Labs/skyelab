@@ -10,7 +10,7 @@
 use crate::ui;
 use crate::ui::{Button, Icon};
 use crate::workspace::changes_model;
-use crate::workspace::thread_checkpoints::{self, shared_claims};
+use crate::workspace::thread_checkpoints::{self, shared_claims, shared_turns};
 use crate::workspace::thread_model::Item;
 use crate::workspace::{OpenThread, Workspace, lock};
 use anyhow::Context as _;
@@ -22,10 +22,13 @@ use skyelab_git::RewindPlan;
 #[action(namespace = skyelab, no_json)]
 pub struct EditFromHere {
     pub id: i64,
-    /// Finished turns before the message: where the fork's history is cut, and its checkpoint turn is `turns + 1`.
+    /// Finished turns before the message, copied ones included: where the fork's history is cut.
     pub turns: usize,
-    /// The thread's finished turns: the checkpoint turn is trusted only while the checkpoints count as many.
-    pub all_turns: usize,
+    /// The checkpoint turn the message started, from the thread's own turns: `None` when the timeline doesn't pair
+    /// each finished turn with one checkpoint (see [`checkpoint_turn`]), so no revert is offered.
+    pub turn: Option<u32>,
+    /// The thread's own finished turns: the checkpoint turn is trusted only while the checkpoints count as many.
+    pub own_turns: u32,
     /// The message as the composer can hold it again (without its "Attached: …" line).
     pub text: String,
 }
@@ -64,12 +67,48 @@ pub(in crate::workspace) fn of(
             .count()
     };
     let text = crate::workspace::thread::composer::recallable(shown).unwrap_or_default();
+    let (turn, own_turns) = checkpoint_turn(&view.items, ix);
     Some(EditFromHere {
         id,
         turns: count(&view.items[..ix]),
-        all_turns: count(&view.items),
+        turn,
+        own_turns,
         text: text.to_owned(),
     })
+}
+
+/// The checkpoint turn prompt row `ix` started, and the thread's own finished turns. Checkpoints are numbered by the
+/// thread's own turns: a fork's copied ones have none, so they are skipped. The turn is `None` (no revert) unless
+/// every own turn ended in one divider and one checkpoint: a missing session's failed try or a crash checkpoints a
+/// turn with no divider, and that could cancel out a divider with no checkpoint in the totals.
+pub(in crate::workspace) fn checkpoint_turn(items: &[Item], ix: usize) -> (Option<u32>, u32) {
+    let own = (items.iter())
+        .rposition(|i| matches!(i, Item::Done { copied: true, .. }))
+        .map_or(0, |p| p + 1);
+    let own_items = &items[own.min(items.len())..];
+    let dones = |items: &[Item]| {
+        (items.iter())
+            .filter(|i| matches!(i, Item::Done { .. }))
+            .count() as u32
+    };
+    let total = dones(own_items);
+    let gone = own_items.iter().any(
+        |i| matches!(i, Item::Notice { text, .. } if text == crate::workspace::thread_model::SESSION_GONE_NOTE),
+    );
+    // Between dividers at most one prompt, and none after the last: each prompt's turn ended in its own divider.
+    let mut prompts = 0;
+    let mut paired = true;
+    for i in own_items {
+        match i {
+            Item::Prompt(_) => prompts += 1,
+            Item::Done { .. } => prompts = 0,
+            _ => {}
+        }
+        paired &= prompts <= 1;
+    }
+    paired &= prompts == 0;
+    let turn = (ix >= own && !gone && paired).then(|| dones(&items[own..ix]) + 1);
+    (turn, total)
 }
 
 /// The message row's button.
@@ -92,7 +131,10 @@ pub(in crate::workspace) fn plan(
     a: &EditFromHere,
     store: &crate::workspace::SharedStore,
 ) -> Files {
-    let turn = a.turns as u32 + 1;
+    const UNKNOWN: &str = "SkyeLab can't tell which checkpoint comes before this message.";
+    let Some(turn) = a.turn else {
+        return Files::No(UNKNOWN.into());
+    };
     let read = (skyelab_git::checkpoints(dir, key))
         .and_then(|c| Ok((c, skyelab_git::turn_bases(dir, key)?)));
     // Turns from before checkpoints began, or one still being taken: which checkpoint is "before" is unknown.
@@ -100,8 +142,8 @@ pub(in crate::workspace) fn plan(
         .as_ref()
         .ok()
         .and_then(|(c, _)| c.iter().map(|c| c.turn).max());
-    if last != Some(a.all_turns as u32) {
-        return Files::No("SkyeLab can't tell which checkpoint comes before this message.".into());
+    if last != Some(a.own_turns) {
+        return Files::No(UNKNOWN.into());
     }
     if shared_claims::rewind_blocked(dir, key, turn, store) {
         return Files::No(shared_claims::rewind_refusal(turn));
@@ -179,7 +221,8 @@ impl Workspace {
             let config = config();
             // A refused revert forks nothing either: the user asked for both.
             if checks {
-                revert_allowed(&config, &store, b.id, b.turns as u32 + 1)?;
+                let turn = b.turn.context("no checkpoint before this message")?;
+                revert_allowed(&config, &store, b.id, turn)?;
             }
             super::fork::make_fork(&store, &config, b.id, b.turns, &prefs, Some(&b.text))
         });
@@ -215,9 +258,13 @@ impl Workspace {
             self.backend.store.clone(),
             self.accounts_job(cx),
             a.id,
-            a.turns as u32 + 1,
+            a.turn,
         );
         let task = cx.background_spawn(async move {
+            let turn = turn.context("no checkpoint before this message")?;
+            let cwd = lock(&store)?.thread(id)?.context("the thread is gone")?.cwd;
+            // From the claim check through the last write, no turn starts in the repo (the fork's included).
+            let _held = shared_turns::hold_for_rewind(&cwd)?;
             let src = revert_allowed(&config(), &store, id, turn)?;
             anyhow::Ok(skyelab_git::rewind(&src.cwd, &plan, false)?)
         });

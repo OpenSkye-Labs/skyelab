@@ -197,3 +197,26 @@ fn rel_never_follows_a_link_the_agent_names() {
     // Read as text: a link inside the repo stays a path inside it, never resolved to where it points.
     assert_eq!(rel(&root, &root, "link/x.rs").as_deref(), Some("link/x.rs"));
 }
+
+/// Review on #346: a turn start waits while a rewind holds its repo (the claim check through the last write), and a
+/// rewind is refused while a turn runs there.
+#[test]
+fn a_turn_start_waits_for_a_rewind_holding_its_repo() {
+    let held = hold_root(root("rewound")).expect("free");
+    assert!(hold_root(root("rewound")).is_err(), "TWO_REWINDS_AT_ONCE");
+    let start = std::thread::spawn(|| start_when_free("t", root("rewound")));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(
+        !running().iter().any(|r| r.key == "t"),
+        "TURN_STARTED_DURING_REWIND"
+    );
+    drop(held);
+    start.join().expect("started");
+    assert!(running().iter().any(|r| r.key == "t"), "started once free");
+    assert!(
+        hold_root(root("rewound")).is_err(),
+        "REWIND_WHILE_A_TURN_RUNS"
+    );
+    ended("t");
+    drop(hold_root(root("rewound")).expect("free again"));
+}

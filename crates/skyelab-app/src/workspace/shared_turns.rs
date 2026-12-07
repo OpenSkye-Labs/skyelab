@@ -36,10 +36,60 @@ pub(crate) fn repo_root(dir: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(skyelab_git::repo_root(dir).ok()?).ok()
 }
 
-/// Thread `key`'s turn started in `dir`. Blocking (git): called with its starting checkpoint.
+/// Thread `key`'s turn started in `dir`. Blocking (git): called with its starting checkpoint, before the agent gets
+/// the prompt. While a rewind holds the repo ([`hold_for_rewind`]) it waits, so no turn writes beside the rewind.
 pub(crate) fn started(dir: &Path, key: &str) {
     let Some(root) = repo_root(dir) else { return };
-    start_in(&mut running(), key, root);
+    start_when_free(key, root);
+}
+
+fn start_when_free(key: &str, root: PathBuf) {
+    loop {
+        let mut list = running();
+        if !rewinding().contains(&root) {
+            return start_in(&mut list, key, root);
+        }
+        drop(list);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Repo roots a rewind is checking and writing now. Locked after `RUNNING` when both are.
+static REWINDING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn rewinding() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    REWINDING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Held from a rewind's claim check through its last write: turn starts in the repo wait until it drops.
+pub(crate) struct RewindHold(PathBuf);
+
+impl Drop for RewindHold {
+    fn drop(&mut self) {
+        let mut held = rewinding();
+        if let Some(at) = held.iter().position(|r| *r == self.0) {
+            held.remove(at);
+        }
+    }
+}
+
+/// Holds `dir`'s repo for a rewind: refused while a turn runs there or another rewind holds it. Blocking (git).
+pub(crate) fn hold_for_rewind(dir: &Path) -> anyhow::Result<RewindHold> {
+    let root = repo_root(dir).ok_or_else(|| anyhow::anyhow!("the folder isn't a git repo"))?;
+    hold_root(root)
+}
+
+fn hold_root(root: PathBuf) -> anyhow::Result<RewindHold> {
+    let list = running();
+    if list.iter().any(|r| r.root == root) {
+        anyhow::bail!("a turn is running in this folder; rewind once it ends");
+    }
+    let mut held = rewinding();
+    if held.contains(&root) {
+        anyhow::bail!("another rewind is writing this folder's files");
+    }
+    held.push(root.clone());
+    Ok(RewindHold(root))
 }
 
 fn start_in(list: &mut Vec<Running>, key: &str, root: PathBuf) {
@@ -74,6 +124,18 @@ fn edited_in(list: &mut [Running], key: &str, paths: Vec<PathBuf>) {
 /// Thread `key`'s turn ended: the others' paths if it was shared, else `None`.
 pub(crate) fn ended(key: &str) -> Option<Vec<PathBuf>> {
     ended_in(&mut running(), key)
+}
+
+/// [`ended`], and a queued turn already running on at once: one lock, so a rewind never finds the repo free between.
+/// Blocking (git).
+pub(crate) fn ended_and_next(dir: &Path, key: &str) -> Option<Vec<PathBuf>> {
+    let root = repo_root(dir);
+    let mut list = running();
+    let others = ended_in(&mut list, key);
+    if let Some(root) = root {
+        start_in(&mut list, key, root);
+    }
+    others
 }
 
 fn ended_in(list: &mut Vec<Running>, key: &str) -> Option<Vec<PathBuf>> {
