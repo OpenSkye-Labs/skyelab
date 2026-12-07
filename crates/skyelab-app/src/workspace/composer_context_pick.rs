@@ -241,6 +241,10 @@ impl ThreadView {
         let Some(account) = self.composer_account().map(|a| a.id) else {
             return;
         };
+        // The menu this read is for: one opened elsewhere since loads its own.
+        let Some(start) = self.composer.menu.as_ref().map(|m| m.start) else {
+            return;
+        };
         let (store, project) = (self.backend.store.clone(), self.project_id);
         let accounts_file = cx
             .try_global::<crate::workspace::AccountsFile>()
@@ -273,12 +277,19 @@ impl ThreadView {
         cx.spawn(async move |this, cx| {
             let Ok(items) = task.await else { return };
             let _ = this.update(cx, |this, cx| {
-                let Some(menu) =
-                    (this.composer.menu.as_ref()).filter(|m| m.kind == MenuKind::Context)
+                let Some(menu) = (this.composer.menu.as_ref())
+                    .filter(|m| m.kind == MenuKind::Context && m.start == start)
                 else {
                     return;
                 };
                 let mut all = menu.items.as_deref().cloned().unwrap_or_default();
+                // A menu reopened in the same place may already hold another read's rows.
+                if all
+                    .iter()
+                    .any(|i| matches!(i.context, Some(ContextPick::RepoPr { .. })))
+                {
+                    return;
+                }
                 all.extend(items);
                 this.set_menu_items(MenuKind::Context, std::sync::Arc::new(all), cx);
             });
