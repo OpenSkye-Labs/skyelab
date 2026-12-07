@@ -107,7 +107,7 @@ it to the account you picked and lists it as the project **Scratch · <account>*
 - **While the agent works**, Send does what **Settings → Chat → Follow-up behavior** says: **Steer** (the default,
   as in T3 Code) sends the message into the running turn now (it stays part of that turn, inside its fold), and
   **Queue** holds it for when the turn ends. <kbd>⌘↩</kbd> (<kbd>Ctrl+↩</kbd>) does the other one; when your send
-  shortcut already needs <kbd>⌘↩</kbd>, add <kbd>⇧</kbd>. Cursor can't steer, so it always queues, and a `/command`
+  shortcut already needs <kbd>⌘↩</kbd>, add <kbd>⇧</kbd>. Cursor and Antigravity can't steer, so they always queue, and a `/command`
   always waits for the turn to end. A queued message shows above the composer with **Sends when the agent
   finishes**, and goes as soon as the turn ends, in order. On it, **Send now** sends it into the running turn (a
   queued `/command` moves to the front instead), **Edit** puts it back in the composer (a draft there goes to the

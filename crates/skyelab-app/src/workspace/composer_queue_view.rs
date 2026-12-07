@@ -57,9 +57,12 @@ impl ThreadView {
             Ok(account) => account,
             Err(why) => return self.end_refused(why, cx),
         };
-        if account.provider == skyelab_core::Provider::Cursor {
-            self.composer.notice =
-                Some("Cursor can't steer a running turn; it will send when this turn ends.".into());
+        if !account.provider.steers() {
+            let name = account.provider.label();
+            self.composer.notice = Some(
+                format!("{name} can't steer a running turn; it will send when this turn ends.")
+                    .into(),
+            );
             return cx.notify();
         }
         if let Some(q) = self.composer.queue.take(id)

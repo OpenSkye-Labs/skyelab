@@ -102,11 +102,13 @@ impl ThreadView {
         self.session.is_some() && self.turns.load(std::sync::atomic::Ordering::SeqCst) > 0
     }
 
-    /// What a send of `text` does now: Settings → Chat's follow-up behavior, or its opposite for `Alternate`.
+    /// What a send of `text` does now: Settings → Chat's follow-up behavior, or its opposite for `Alternate`. A
+    /// provider that can't steer queues it here instead, where Resume and the queue's controls reach it.
     pub(in crate::workspace) fn send_mode(
         &self,
         how: Submit,
         text: &str,
+        provider: skyelab_core::Provider,
         cx: &gpui::App,
     ) -> SendMode {
         let steers = crate::workspace::thread_extras::prefs::get(cx).follow_up
@@ -117,7 +119,7 @@ impl ThreadView {
             Submit::Send => steers,
             Submit::Alternate => !steers,
         };
-        composer_queue::mode(self.turn_running(), steer, text)
+        composer_queue::mode(self.turn_running(), steer && provider.steers(), text)
     }
 
     /// Puts a message the agent refused back into the composer, once it is empty (the user may be typing anew).
@@ -229,7 +231,7 @@ impl ThreadView {
         // A running agent keeps the account it started with: a send re-checks the folder, and a binding that moved
         // ends the agent, as a resume would be refused. The text stays in the composer.
         // `/clear` is still ending the old agent: a send now would go to it, not to a new session.
-        if self.session.is_some() && super::composer_clear::new_session_pending(&self.items) {
+        if self.session.is_some() && self.new_session {
             self.composer.notice = Some("Starting a new session; send again in a moment.".into());
             return cx.notify();
         }
@@ -317,7 +319,7 @@ impl ThreadView {
                 }
                 return self.queue_prompt(text, window, cx);
             }
-            let mode = self.send_mode(how, &text, cx);
+            let mode = self.send_mode(how, &text, account.provider, cx);
             let contexts = self.composer.contexts.clone();
             let text = self.take_contexts(text, external);
             if mode == SendMode::Queue {

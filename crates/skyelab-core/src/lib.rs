@@ -98,6 +98,12 @@ impl Provider {
         }
     }
 
+    /// Whether a message can go into a running turn: Claude folds it in and Codex has `turn/steer`. Cursor runs one
+    /// turn per process and ACP (Antigravity) only queues it behind the turn, out of the composer's queue and its Resume.
+    pub fn steers(self) -> bool {
+        matches!(self, Provider::Claude | Provider::Codex)
+    }
+
     fn is_claude(&self) -> bool {
         *self == Provider::Claude
     }
