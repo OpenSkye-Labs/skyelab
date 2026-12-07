@@ -45,6 +45,51 @@ fn off_by_default_nothing_is_suggested(cx: &mut gpui::TestAppContext) {
     turn_done(&thread, cx);
     assert!(!placeholder(&thread, cx).contains(GUESS), "SUGGESTED_WHILE_OFF");
     assert!(thread.read_with(cx, |t, _| t.composer.extras.suggestion.is_none()));
+    // The launch itself asked for none (the shown guess is dropped separately).
+    let id = thread.read_with(cx, |t, _| t.thread.as_ref().expect("row").id);
+    let events = (f.store.lock().expect("lock")).events_since(id, 0).expect("events");
+    let env = (events.iter())
+        .find(|e| e.payload_json.contains("fake_env"))
+        .expect("the fake's env report");
+    assert!(
+        env.payload_json.contains("argv") && !env.payload_json.contains("--prompt-suggestions"),
+        "SUGGESTIONS_ASKED_WHILE_OFF: {}",
+        env.payload_json
+    );
+}
+
+/// Review on #346: a guess that arrives after a newer message (a queued send went out as the turn ended) is the old
+/// turn's, so it is dropped rather than shown once the new turn ends.
+#[gpui::test]
+fn a_guess_after_a_newer_message_is_dropped(cx: &mut gpui::TestAppContext) {
+    use super::thread_model::Record;
+    use skyelab_agent::Event;
+    let f = fixture();
+    let (_ws, thread, cx) = open_thread(&f, cx);
+    cx.update(|_, cx| prefs::edit(|t| t.suggest_next_prompt = true, cx))
+        .detach();
+    wait_until(cx, "the switch on", |cx| {
+        cx.update(|_, cx| prefs::get(cx).suggest_next_prompt)
+    });
+    let result = Record::Agent(Event::Result {
+        is_error: false,
+        duration_ms: 1,
+        total_cost_usd: 0.0,
+        result: None,
+        prompts: 0,
+        usage: None,
+        turn_cost_usd: None,
+    });
+    let held = thread.update(cx, |t, cx| {
+        t.push(&result, cx);
+        t.push(&Record::Prompt("queued".into()), cx);
+        t.on_suggestion("STALE".into(), cx);
+        let stale = t.composer.extras.suggestion.clone();
+        t.push(&result, cx);
+        t.on_suggestion(GUESS.into(), cx);
+        (stale, t.composer.extras.suggestion.clone())
+    });
+    assert_eq!(held, (None, Some(GUESS.into())), "STALE_GUESS_KEPT");
 }
 
 #[gpui::test]

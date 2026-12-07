@@ -89,6 +89,9 @@ pub(crate) struct ComposerExtras {
     pub forked_from: Option<(i64, SharedString)>,
     /// Claude's suggested next prompt (Labs, `composer_suggest.rs`), shown as the empty prompt's placeholder.
     pub suggestion: Option<SharedString>,
+    /// A turn ended and no message followed yet: only then may its guess arrive (one landing after a queued send
+    /// would show the old turn's guess once the new one ends).
+    pub suggestion_open: bool,
     /// A draft started from the Pull requests page: the PR its row links once the first message saves it.
     pub pending_pr: Option<String>,
 }

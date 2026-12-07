@@ -57,9 +57,10 @@ impl ThreadView {
         (on && idle && keys_free && empty && !self.read_only).then_some(s)
     }
 
-    /// A turn ended with Claude's guess at the next prompt; a newer one replaces it.
+    /// A turn ended with Claude's guess at the next prompt; a newer one replaces it. Dropped once a message followed.
     pub(in crate::workspace) fn on_suggestion(&mut self, text: String, cx: &mut Context<Self>) {
-        if crate::workspace::thread_extras::prefs::get(cx).suggest_next_prompt {
+        let open = std::mem::take(&mut self.composer.extras.suggestion_open);
+        if open && crate::workspace::thread_extras::prefs::get(cx).suggest_next_prompt {
             // Agent text: hidden characters show as tokens, and a runaway guess is cut.
             let text: String = skyelab_core::hidden_text::reveal(&text)
                 .chars()
