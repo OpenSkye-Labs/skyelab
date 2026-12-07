@@ -54,6 +54,7 @@ impl ThreadView {
         };
         self.push(&record, cx);
         let kept = self.sent.keep(&self.items, &text, &attachments);
+        crate::workspace::thread_find::FindHost::find_rows_changed(self); // counted as its bubble now draws it
         // Given back to the composer if the agent refuses it (lesson: a send must never lose what was typed).
         let draft = (text.clone(), attachments.clone());
         // Chained, so quick follow-ups reach the store and claude in the order they were sent.

@@ -215,3 +215,12 @@ fn find_keys_open_step_and_close(cx: &mut TestAppContext) {
         "no tint once closed"
     );
 }
+
+/// #326: a steered message is counted as its bubble draws it too, so text only its chips hold isn't a match.
+#[test]
+fn a_steer_is_counted_as_its_bubble_draws_it() {
+    let items = [Item::Steer("look at Terminal 2\n\nTerminal 2 output:\nhidden".into())];
+    let drawn = |_: usize, _: &str| "look at Terminal 2".to_owned();
+    assert!(matches(&items, "hidden", &drawn).is_empty());
+    assert_eq!(matches(&items, "look", &drawn), [0]);
+}

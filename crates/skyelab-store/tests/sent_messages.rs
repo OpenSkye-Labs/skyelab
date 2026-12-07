@@ -85,3 +85,54 @@ fn images_kept_before_v33_still_read_first_with_no_send_number() {
         [("old.png".into(), None), ("new.png".into(), Some(0))]
     );
 }
+
+#[test]
+fn a_send_number_counts_stored_prompts_and_steers_of_that_text_only() {
+    let mut s = Store::open_in_memory().expect("store");
+    let id = thread(&s);
+    let prompt = |t: &str| serde_json::Value::String(t.into()).to_string();
+    assert_eq!(s.sent_nth(id, "go").expect("count"), 0, "none stored yet");
+    s.append_event(id, "prompt", &prompt("go")).expect("append");
+    assert_eq!(s.sent_nth(id, "go").expect("count"), 0);
+    s.append_event(id, "prompt", &prompt("other"))
+        .expect("append");
+    s.append_event(id, "steer", &prompt("go")).expect("append");
+    assert_eq!(
+        s.sent_nth(id, "go").expect("count"),
+        1,
+        "the steer is the second send of it"
+    );
+}
+
+#[test]
+fn the_bound_holds_over_both_file_tables_oldest_table_first() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("store.db");
+    let id = thread(&Store::open(&path).expect("store"));
+    let raw = rusqlite::Connection::open(&path).expect("raw");
+    raw.execute(
+        "INSERT INTO sent_images (thread_id, shown, name, data, created_at) VALUES (?1, 'x', 'old.png', zeroblob(100), 1)",
+        [id],
+    )
+    .expect("an old row");
+    drop(raw);
+    let s = Store::open(&path).expect("store");
+    let file = |name: &str| SentImage {
+        shown: "y".into(),
+        nth: Some(0),
+        name: name.into(),
+        data: vec![1; 100],
+        saved_at: 0,
+    };
+    s.save_sent_images(id, &[file("a.png"), file("b.png")])
+        .expect("save");
+    s.trim_sent_images(200).expect("trim");
+    let names: Vec<String> = (s.sent_images(id).expect("read").into_iter())
+        .map(|i| i.name)
+        .collect();
+    assert_eq!(
+        names,
+        ["a.png", "b.png"],
+        "the older table's row went first"
+    );
+}

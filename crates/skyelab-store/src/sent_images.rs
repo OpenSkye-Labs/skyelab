@@ -114,6 +114,18 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Which send of the text `shown` the latest stored prompt or steer with that text in thread `thread_id` is (0 for
+    /// the first). Counted from stored rows, so a send that failed before it was stored never shifts a later one.
+    pub fn sent_nth(&self, thread_id: i64, shown: &str) -> Result<i64> {
+        let payload = serde_json::Value::String(shown.to_owned()).to_string();
+        let n: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM events WHERE thread_id = ?1 AND kind IN ('prompt', 'steer') AND payload_json = ?2",
+            params![thread_id, payload],
+            |r| r.get(0),
+        )?;
+        Ok((n - 1).max(0))
+    }
+
     /// Keeps one send's chips in thread `thread_id`, replacing an earlier row for the same send (`shown`, `nth`).
     pub fn save_sent_message(&self, thread_id: i64, message: &SentMessage) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
@@ -150,15 +162,18 @@ impl Store {
     }
 }
 
-/// Deletes the oldest files of each table until the rest fit in `max_bytes` (the older table only shrinks).
+/// Deletes the oldest files of both tables (the older table's first) until the rest fit in `max_bytes`.
 fn trim(conn: &rusqlite::Connection, max_bytes: i64) -> Result<()> {
-    for table in ["sent_files", "sent_images"] {
+    for (table, src) in [("sent_files", 1), ("sent_images", 0)] {
         conn.execute(
             &format!(
                 "DELETE FROM {table} WHERE id IN (
                      SELECT id FROM (
-                         SELECT id, SUM(length(data)) OVER (ORDER BY id DESC) AS newer FROM {table}
-                     ) WHERE newer > ?1
+                         SELECT src, id, SUM(n) OVER (ORDER BY src DESC, id DESC) AS newer FROM (
+                             SELECT 1 AS src, id, length(data) AS n FROM sent_files
+                             UNION ALL SELECT 0, id, length(data) FROM sent_images
+                         )
+                     ) WHERE newer > ?1 AND src = {src}
                  )"
             ),
             [max_bytes],

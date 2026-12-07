@@ -197,12 +197,28 @@ impl SentMessages {
     }
 }
 
-/// Keeps `kept` with thread `thread`. Best effort: a store that refuses it leaves the message's text.
+/// Keeps `kept` with thread `thread`, once its prompt row is stored. Best effort: a store that refuses it leaves the
+/// message's text. Its send number is counted again from the stored rows: one counted in memory includes a send that
+/// failed before it was stored, which a reopened thread doesn't have.
 pub(super) fn save(store: &super::SharedStore, thread: i64, kept: &Kept) {
+    let Some(shown) =
+        (kept.files.first().map(|f| &f.shown)).or(kept.message.as_ref().map(|m| &m.shown))
+    else {
+        return;
+    };
     let saved = super::lock(store).and_then(|s| {
-        s.save_sent_images(thread, &kept.files)?;
+        let nth = s.sent_nth(thread, shown)?;
+        let files: Vec<_> = (kept.files.iter().cloned())
+            .map(|f| skyelab_store::SentImage {
+                nth: Some(nth),
+                ..f
+            })
+            .collect();
+        s.save_sent_images(thread, &files)?;
         match &kept.message {
-            Some(m) => s.save_sent_message(thread, m),
+            Some(m) => {
+                s.save_sent_message(thread, &skyelab_store::SentMessage { nth, ..m.clone() })
+            }
             None => Ok(()),
         }
     });

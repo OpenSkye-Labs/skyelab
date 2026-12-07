@@ -81,6 +81,7 @@ impl ThreadView {
             true => Default::default(),
             false => self.sent.keep(&self.items, &text, &attachments),
         };
+        crate::workspace::thread_find::FindHost::find_rows_changed(self); // counted as its bubble now draws it
         let record = Record::Prompt(text.clone());
         let pick = self.composer.pick.clone();
 

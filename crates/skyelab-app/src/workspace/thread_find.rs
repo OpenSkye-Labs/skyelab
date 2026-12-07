@@ -140,7 +140,9 @@ pub fn matches(items: &[Item], query: &str, prompt: &dyn Fn(usize, &str) -> Stri
         })
         .flat_map(|(ix, i)| {
             let text = match i {
-                Item::Prompt(t) => skyelab_core::hidden_text::reveal(&prompt(ix, t)).into_owned(),
+                Item::Prompt(t) | Item::Steer(t) => {
+                    skyelab_core::hidden_text::reveal(&prompt(ix, t)).into_owned()
+                }
                 _ => text_of(i),
             };
             std::iter::repeat_n(ix, word_ranges(&text, query).len())
