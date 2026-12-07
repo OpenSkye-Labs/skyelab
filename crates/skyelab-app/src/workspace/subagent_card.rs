@@ -179,10 +179,7 @@ pub fn render<V: ItemsView>(this: &V, s: &SubagentItem, cx: &mut Context<V>) -> 
         .accessibility_label("Calls in place")
         .accessibility_expanded(open)
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_tool(&chevron_id, cx)));
-    let header = h_flex()
-        .gap_1()
-        .child(header.test_support())
-        .child(chevron);
+    let header = h_flex().gap_1().child(header.test_support()).child(chevron);
     // While it runs, what it is doing now; folded, how many calls it made.
     let activity = match (s.status, open) {
         (SubagentStatus::Running, false) => s.activity.as_deref().map(|a| reveal(a).into_owned()),

@@ -34,7 +34,10 @@ fn the_last_call_of_a_run_lists_its_images_once() {
     let items: super::thread_model::Items = vec![
         Item::Prompt("look".into()),
         read("1", "/p/a.png", Some("ok"), false),
-        Item::Thinking { id: "t".into(), text: "hm".into() },
+        Item::Thinking {
+            id: "t".into(),
+            text: "hm".into(),
+        },
         read("2", "/p/a.png", Some("ok"), false),
         read("3", "/p/b.JPG", Some("ok"), false),
         read("4", "/p/notes.md", Some("ok"), false),
@@ -44,10 +47,18 @@ fn the_last_call_of_a_run_lists_its_images_once() {
         read("7", "/p/c.png", Some("ok"), false),
     ]
     .into();
-    assert_eq!(paths(&items, 7), vec!["/p/a.png", "/p/b.JPG"], "the run's last call");
+    assert_eq!(
+        paths(&items, 7),
+        vec!["/p/a.png", "/p/b.JPG"],
+        "the run's last call"
+    );
     assert!(paths(&items, 1).is_empty(), "not the run's last call");
     assert!(paths(&items, 2).is_empty(), "not a call");
-    assert_eq!(paths(&items, 9), vec!["/p/c.png"], "a new run after the reply");
+    assert_eq!(
+        paths(&items, 9),
+        vec!["/p/c.png"],
+        "a new run after the reply"
+    );
 }
 
 fn click(cx: &mut VisualTestContext, at: Point<Pixels>) {
@@ -64,7 +75,10 @@ fn node(cx: &mut VisualTestContext, label: &str) -> Option<gpui::Bounds<Pixels>>
         .map(|s| s.bounds())
 }
 
-fn show<'a>(cx: &'a mut TestAppContext, items: impl FnOnce(&Path) -> Vec<Item>) -> (One, &'a mut VisualTestContext) {
+fn show(
+    cx: &mut TestAppContext,
+    items: impl FnOnce(&Path) -> Vec<Item>,
+) -> (One, &mut VisualTestContext) {
     let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
     let (one, cx) = one_view(cx, Provider::Claude, bin, None);
     let list = items(&one.dir);
@@ -82,12 +96,21 @@ fn a_read_image_shows_under_the_work_and_opens_in_the_viewer(cx: &mut TestAppCon
     let (_one, cx) = show(cx, |dir| {
         std::fs::write(dir.join("shot.png"), png()).expect("write");
         let p = dir.join("shot.png").to_string_lossy().into_owned();
-        vec![Item::Prompt("look".into()), read("r1", &p, Some("ok"), false), Item::Text("A red square.".into())]
+        vec![
+            Item::Prompt("look".into()),
+            read("r1", &p, Some("ok"), false),
+            Item::Text("A red square.".into()),
+        ]
     });
-    wait_until(cx, "the thumbnail draws", |cx| node(cx, "Open image shot.png").is_some());
+    wait_until(cx, "the thumbnail draws", |cx| {
+        node(cx, "Open image shot.png").is_some()
+    });
     let thumb = node(cx, "Open image shot.png").expect("THUMB");
     click(cx, thumb.center());
-    assert!(node(cx, "Image: shot.png").is_some(), "VIEWER: the thumbnail opens the image viewer");
+    assert!(
+        node(cx, "Image: shot.png").is_some(),
+        "VIEWER: the thumbnail opens the image viewer"
+    );
 }
 
 #[gpui::test]
@@ -97,11 +120,18 @@ fn an_image_outside_the_thread_folder_is_not_read(cx: &mut TestAppContext) {
     std::fs::write(&file, png()).expect("write");
     let p = file.to_string_lossy().into_owned();
     let (_one, cx) = show(cx, |_| {
-        vec![Item::Prompt("look".into()), read("r1", &p, Some("ok"), false), Item::Text("ok".into())]
+        vec![
+            Item::Prompt("look".into()),
+            read("r1", &p, Some("ok"), false),
+            Item::Text("ok".into()),
+        ]
     });
     for _ in 0..20 {
         cx.run_until_parked();
     }
-    assert!(node(cx, "Open image secret.png").is_none(), "ESCAPE: a file outside the folder shows");
+    assert!(
+        node(cx, "Open image secret.png").is_none(),
+        "ESCAPE: a file outside the folder shows"
+    );
     assert!(cx.debug_bounds("viewed-images").is_none());
 }

@@ -51,7 +51,10 @@ fn the_card_opens_the_subagent_in_a_right_panel_tab(cx: &mut gpui::TestAppContex
         cx.notify();
     });
     cx.run_until_parked();
-    assert!(cx.debug_bounds("subagent-panel").is_none(), "no tab before the click");
+    assert!(
+        cx.debug_bounds("subagent-panel").is_none(),
+        "no tab before the click"
+    );
     let card = node(cx, "Subagent Explore, Find the parser").expect("CARD: the subagent card");
     click(cx, card.center());
     let panel = ws
@@ -64,13 +67,22 @@ fn the_card_opens_the_subagent_in_a_right_panel_tab(cx: &mut gpui::TestAppContex
             d.is_dock_open(DockPlacement::Right),
         )
     });
-    assert!(docked && open, "TAB: in the open right dock ({docked}, {open})");
-    let tab = panel.read_with(cx, |p, cx| crate::ui::dock::Panel::tab_name(p, cx));
+    assert!(
+        docked && open,
+        "TAB: in the open right dock ({docked}, {open})"
+    );
+    let tab = panel.read_with(cx, crate::ui::dock::Panel::tab_name);
     assert_eq!(tab.as_deref(), Some("Subagent · Explore"));
     assert!(cx.debug_bounds("subagent-panel").is_some(), "the tab draws");
-    assert!(cx.debug_bounds("subagent-calls").is_none(), "the card stays folded");
+    assert!(
+        cx.debug_bounds("subagent-calls").is_none(),
+        "the card stays folded"
+    );
 
     let calls = node(cx, "Calls in place").expect("CHEVRON: the card keeps its in-place toggle");
     click(cx, calls.center());
-    assert!(cx.debug_bounds("subagent-calls").is_some(), "INLINE: the chevron opens the calls in place");
+    assert!(
+        cx.debug_bounds("subagent-calls").is_some(),
+        "INLINE: the chevron opens the calls in place"
+    );
 }
