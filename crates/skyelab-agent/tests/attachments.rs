@@ -87,7 +87,7 @@ fn caps_and_kinds_are_checked() {
 
     let f = bound(Provider::Claude);
     let bin = recorder(&f);
-    let many: Vec<Attachment> = (0..11)
+    let many: Vec<Attachment> = (0..=skyelab_agent::MAX_ATTACHMENTS)
         .map(|i| Attachment::new(format!("{i}.txt"), b"x".to_vec()).expect("text"))
         .collect();
     assert!(start_with_bin(&bin, &f.config, &launch(&f, None, None, &many)).is_err());

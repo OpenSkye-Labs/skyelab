@@ -13,7 +13,7 @@ impl Session {
 
     /// [`send_user_message`](Self::send_user_message) with files attached.
     pub fn send_message(&mut self, text: &str, attachments: &[Attachment]) -> Result<()> {
-        attach::check_count(attachments)?;
+        attach::check_limits(attachments)?;
         if self.cursor.is_some() {
             bail!("Cursor runs one turn per process; start a resumed turn for the next message");
         }
@@ -32,7 +32,7 @@ impl Session {
     /// Sends a message into the running turn instead of after it. Claude folds a message sent mid-turn into that
     /// turn already; Codex gets `turn/steer` (or a new turn when none runs).
     pub fn steer(&mut self, text: &str, attachments: &[Attachment]) -> Result<()> {
-        attach::check_count(attachments)?;
+        attach::check_limits(attachments)?;
         if self.cursor.is_some() {
             bail!("Cursor can't steer a running turn; wait for it to finish or stop it");
         }
