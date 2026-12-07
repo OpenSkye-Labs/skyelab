@@ -115,3 +115,21 @@ fn a_stopped_turn_folds_its_work(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("turn-fold").is_some(), "the stopped turn folds");
     assert_eq!(height(&view, first + 1, cx).unwrap_or(0.), 0.);
 }
+
+#[gpui::test]
+fn an_opened_live_box_stays_open_when_its_turn_ends(cx: &mut TestAppContext) {
+    let (_f, view, cx) = running_thread(cx);
+    turn(&view, 6, cx);
+    view.update(cx, |v, cx| {
+        let key = fold_key_of(&v.items, Fold::Live);
+        v.toggle_tool(&key, cx);
+    });
+    push_all(&view, [], cx);
+    let before = cx.debug_bounds("fold-box").expect("the opened live row shows its box");
+    push_all(&view, [result(false)], cx);
+    let after = cx.debug_bounds("fold-box");
+    assert!(
+        after.is_some(),
+        "LIVE_BOX_CLOSED_AT_TURN_END: the box the reader opened ({before:?}) vanished when the turn finished"
+    );
+}
