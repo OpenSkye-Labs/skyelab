@@ -285,11 +285,11 @@ impl ThreadView {
             && let Some(thread) = self.thread.clone()
         {
             let attachments = self.take_attachments(external);
-            let contexts = self.composer.contexts.clone();
+            let held = self.held_chips();
             let text = self.take_contexts(text, external);
             self.resume(text, attachments, thread, resolved, window, cx);
             if self.resume_refused.is_some() && !external {
-                self.composer.contexts = contexts; // kept with the unsent text
+                self.put_back_chips(held); // kept with the unsent text
             }
             return;
         }
@@ -340,7 +340,7 @@ impl ThreadView {
                 return self.queue_prompt(text, window, cx);
             }
             let mode = self.send_mode(how, &text);
-            let contexts = self.composer.contexts.clone();
+            let held = self.held_chips();
             let text = self.take_contexts(text, external);
             if mode == SendMode::Queue {
                 return self.queue_prompt(text, window, cx);
@@ -350,7 +350,7 @@ impl ThreadView {
                 self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
                 self.restore_draft(window, cx); // set_value emits no Change
             } else if !external {
-                self.composer.contexts = contexts; // refused: the prompt stays, so do they
+                self.put_back_chips(held); // refused: the prompt stays, so do they
             }
             return;
         }

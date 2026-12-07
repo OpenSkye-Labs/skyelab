@@ -282,13 +282,23 @@ impl ThreadView {
         };
         // Checked again (`push_context`): a thread or PR chip comes back only on the account it was picked under.
         // Never past the cap, where a push would drop one of the user's own chips.
-        for c in chips {
-            if self.composer.contexts.len() >= super::composer_context::MAX_CONTEXTS {
-                break;
-            }
+        let room =
+            super::composer_context::MAX_CONTEXTS.saturating_sub(self.composer.contexts.len());
+        if chips.len() > room {
+            self.composer.notice = Some(
+                "Some of that message's context didn't come back: the composer already holds as many chips as it \
+                 can."
+                    .into(),
+            );
+        }
+        for c in chips.into_iter().take(room) {
+            let thread = c.thread;
             if self.push_context(c.kind, c.label, c.text, c.bound, cx) {
                 let id = self.composer.next_context - 1;
                 self.composer.extras.recalled.push(id);
+                if let Some(chip) = self.composer.contexts.last_mut() {
+                    chip.thread = thread; // its hover card
+                }
             }
         }
         self.composer.extras.history = entry.map(|(i, _)| (i, text.clone()));

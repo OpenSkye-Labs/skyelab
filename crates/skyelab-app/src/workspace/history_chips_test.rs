@@ -42,3 +42,57 @@ fn recall_brings_back_the_prompts_chips(cx: &mut gpui::TestAppContext) {
     cx.simulate_keystrokes("down");
     assert_eq!(state(cx), ("turn two".into(), vec![]), "RECALLED_CHIP_STAYED");
 }
+
+/// Review on #346: a typed `\n\nAttached: ` doesn't lose the chips (history and the chip store key alike), a thread
+/// chip keeps its hover card's thread, a refused send keeps them marked as recalled (moving on still takes them), and
+/// chips that no longer fit say so.
+#[gpui::test]
+fn recall_keeps_its_chips_through_odd_text_refusal_and_a_full_composer(cx: &mut gpui::TestAppContext) {
+    use super::thread_model::Record;
+    let (r, cx) = super::manage_harness::rig(cx);
+    let id = r.thread("chips", cx);
+    // Resumable, with no agent running: a send resumes it, and that is where it is refused.
+    (r.f.store.lock().expect("lock"))
+        .set_agent_session_id(id, Some("s1"))
+        .expect("session");
+    let view = r.open(id, cx);
+    cx.run_until_parked();
+    let typed = "see\n\nAttached: x";
+    view.update(cx, |t, cx| {
+        assert!(t.push_context(ChipKind::Thread, "T".into(), "THREAD_CTX".into(), None, cx));
+        t.composer.contexts.last_mut().expect("chip").thread = Some(7);
+        let full = t.take_contexts(typed.into(), false);
+        t.push(&Record::Prompt(full), cx);
+    });
+    let state = |cx: &mut gpui::VisualTestContext| {
+        view.read_with(cx, |t, cx| {
+            let chips: Vec<(String, Option<i64>)> =
+                (t.composer.contexts.iter()).map(|c| (c.text.clone(), c.thread)).collect();
+            (t.prompt.read(cx).value().to_string(), chips)
+        })
+    };
+    view.update_in(cx, |t, window, cx| t.focus_prompt(window, cx));
+    cx.simulate_keystrokes("up");
+    let recalled = (typed.to_owned(), vec![("THREAD_CTX".to_owned(), Some(7))]);
+    assert_eq!(state(cx), recalled, "CHIPS_OR_THREAD_LOST");
+
+    // No account may run here now: the send is refused and everything stays.
+    view.update(cx, |t, _| t.config = Default::default());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(state(cx), recalled, "refused: the prompt and its chips stay");
+    cx.simulate_keystrokes("down down down");
+    assert_eq!(state(cx), (String::new(), vec![]), "REFUSED_SEND_KEPT_RECALLED_CHIPS");
+
+    view.update(cx, |t, cx| {
+        for i in 0..super::thread::composer::composer_context::MAX_CONTEXTS {
+            t.push_context(ChipKind::Quote, "q".into(), format!("Q{i}"), None, cx);
+        }
+    });
+    cx.simulate_keystrokes("up");
+    let notice = view.read_with(cx, |t, _| t.composer.notice.clone());
+    assert!(
+        notice.is_some_and(|n| n.contains("didn't come back")),
+        "FULL_COMPOSER_DROPPED_CHIPS_SILENTLY"
+    );
+}

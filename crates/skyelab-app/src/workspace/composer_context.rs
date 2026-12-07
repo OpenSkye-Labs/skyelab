@@ -154,7 +154,9 @@ impl ThreadView {
             // Keyed as history reads a sent prompt back (`recallable`).
             if !chips.is_empty() {
                 let held = &mut self.composer.extras.sent_chips;
-                held.push((full.trim().to_owned(), text, chips));
+                let key =
+                    crate::workspace::thread::composer::recallable(full.trim()).unwrap_or_default();
+                held.push((key.to_owned(), text, chips));
                 // The newest ones only: chip text can be long terminal output.
                 if held.len() > SENT_CHIPS_KEPT {
                     held.remove(0);
@@ -162,6 +164,21 @@ impl ThreadView {
             }
         }
         full
+    }
+
+    /// The chips a send takes, and which of them a history recall brought (it drops those when it moves on).
+    pub(in crate::workspace) fn held_chips(&self) -> (Vec<ContextChip>, Vec<u64>) {
+        let c = &self.composer;
+        (c.contexts.clone(), c.extras.recalled.clone())
+    }
+
+    /// A refused send's chips, back with its unsent text.
+    pub(in crate::workspace) fn put_back_chips(
+        &mut self,
+        (chips, recalled): (Vec<ContextChip>, Vec<u64>),
+    ) {
+        self.composer.contexts = chips;
+        self.composer.extras.recalled = recalled;
     }
 
     /// [`Self::take_contexts`] without taking them: what would be sent, for the length check.
