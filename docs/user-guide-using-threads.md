@@ -28,8 +28,8 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   over a chip, <kbd>Backspace</kbd> deletes it whole and undo brings it back; copy and paste in the composer and the
   prompt stash keep chips. Click a chip to open its source: a thread or pull request chip opens its thread, a diff
   comment chip the Changes tab, and any other shows its text above the prompt (click again to hide it). The agent
-  reads each chip's name where it sits, and gets its text after your message (a quote before it). Context chips
-  aren't kept in a draft after you quit; their names stay as text.
+  reads each chip's name where it sits, and gets its text after your message (a quote before it). A saved draft
+  (a new thread's page you leave, or one after you quit) keeps context chips as their names, in plain text.
 - **Drop a folder** on the composer to add its path to the prompt (`@src/assets`, or its full path when it is outside
   the project). Nothing in it is read or sent; the agent reads the folder itself. Only on threads on this machine.
 - **Long pastes become files.** Pasting 32 KB of text or more attaches it as `pasted-text.txt`
