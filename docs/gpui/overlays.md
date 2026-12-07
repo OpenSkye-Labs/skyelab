@@ -34,3 +34,10 @@ Rules for popups and hover-only controls, each with the bug that taught it.
   focus-out lets its own dialog through (`add_step()` set); other dialogs (the palette) still close it. A test of
   this activates the window and lets Settings hold the focus for a frame before opening the dialog: opened in the
   same update, there is no focus-out, and the test passed while the live app closed Settings (2026-12-06).
+- Actions that show only on hover or keyboard focus (a message's copy / time / fork row, T3's `group-hover` plus
+  `focus-within`): `.group(name)` on the message, and on the actions wrapper `.opacity(0.)`,
+  `.group_hover(name, |s| s.opacity(1.))`, then `.track_focus(&handle)` with `.in_focus(|s| s.opacity(1.))`.
+  `in_focus` is GPUI's focus-within: it applies while the tracked handle *contains* the focused one, so a Tab onto a
+  button inside shows the row. Keep the handle per row (`window.use_keyed_state((.., key), ..)`), and fade with
+  opacity, never `invisible()`: a hidden div skips paint, so its buttons drop out of the accessibility tree and
+  agent-desktop can't press them without hovering (`timeline_menu::actions`, #332).

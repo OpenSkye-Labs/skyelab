@@ -289,9 +289,9 @@ pub(super) fn render_row<V: ItemsView>(
         return div().into_any_element();
     };
     match item {
-        Item::Prompt(text) | Item::Steer(text) => {
-            column(super::timeline_menu::prompt_row(this, ix, key, text, cx))
-        }
+        Item::Prompt(text) | Item::Steer(text) => column(super::timeline_menu::prompt_row(
+            this, ix, key, text, window, cx,
+        )),
         Item::Text(text) => column(super::timeline_menu::reply_row(
             this,
             ix,
@@ -372,11 +372,22 @@ pub(super) fn render_row<V: ItemsView>(
         Item::Interrupted => column(super::lifecycle_rows::interrupted(this, ix, key, cx)),
         Item::Divider(d) => column(super::lifecycle_rows::divider(d, key)),
         Item::Output { id, text } => tight(tool_cards::render_output(this, id, text, cx)),
-        // The turn's fold header says it already.
-        Item::Done { .. } if divider_folded => match files {
-            Some(files) => column(files),
-            None => div().into_any_element(),
-        },
+        // The turn's fold header says it already; a turn that only thought still says it answered nothing.
+        Item::Done { .. } if divider_folded => {
+            match (
+                skyelab_agent::timeline::cards::empty_reply(this.items(), ix),
+                files,
+            ) {
+                (true, files) => column(
+                    v_flex()
+                        .child(empty_response(theme))
+                        .children(files)
+                        .into_any_element(),
+                ),
+                (false, Some(files)) => column(files),
+                (false, None) => div().into_any_element(),
+            }
+        }
         Item::Done {
             is_error,
             duration_ms,
@@ -393,8 +404,11 @@ pub(super) fn render_row<V: ItemsView>(
                 theme.muted_foreground
             };
             let rule = || div().flex_1().h_px().bg(theme.border);
+            // T3's "(empty response)": a turn that answered nothing still says so.
+            let empty = skyelab_agent::timeline::cards::empty_reply(this.items(), ix);
             column(
                 v_flex()
+                    .when(empty, |d| d.child(empty_response(theme)))
                     .child(
                         h_flex()
                             .gap_3()
@@ -410,4 +424,15 @@ pub(super) fn render_row<V: ItemsView>(
             )
         }
     }
+}
+
+/// T3's "(empty response)", where a finished turn answered nothing.
+fn empty_response(theme: &crate::ui::Theme) -> impl IntoElement {
+    div()
+        .debug_selector(|| "empty-response".into())
+        .px_1()
+        .pb_2()
+        .text_size(ui::BODY)
+        .text_color(theme.muted_foreground)
+        .child("(empty response)")
 }
