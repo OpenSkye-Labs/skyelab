@@ -21,6 +21,7 @@ fn an_issue_body_is_quoted_data() {
         thread: None,
         comment: String::new(),
         source: None,
+        row: None,
     };
     let heading = chip.heading();
     assert!(

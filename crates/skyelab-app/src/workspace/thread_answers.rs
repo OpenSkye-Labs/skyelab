@@ -461,9 +461,10 @@ impl ItemsView for ThreadView {
         is_markdown: bool,
         text: String,
         at: gpui::Point<gpui::Pixels>,
+        key: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_message_menu(is_markdown, text, at, window, cx);
+        self.open_message_menu(is_markdown, text, at, key, window, cx);
     }
 }

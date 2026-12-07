@@ -253,6 +253,11 @@ pub(super) trait FindHost: ItemsView {
         let Some(&ix) = self.find().matches.get(self.find().active) else {
             return cx.notify();
         };
+        self.reveal_row(ix, cx);
+    }
+
+    /// Scrolls to row `ix`, opening the fold and the row it is in.
+    fn reveal_row(&mut self, ix: usize, cx: &mut Context<Self>) {
         // A folded row shows in its fold's box, under the fold's header: open it and scroll to the header.
         let fold = fold_of(self.items(), ix, self.live_turn());
         if let Some(fold) = fold {

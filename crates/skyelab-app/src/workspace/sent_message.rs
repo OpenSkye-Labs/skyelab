@@ -6,7 +6,7 @@
 use super::image_viewer::{Sent as Images, image_of};
 use super::thread::composer::composer_context::ChipKind;
 use super::thread::composer::composer_inline::{find_markers, unmarked};
-use super::thread_items::ItemsView;
+use super::thread_items::{ItemsView, clip};
 use super::thread_model::Item;
 use crate::ui::{self, ActiveTheme as _, Button, Icon, SkyeIcon, h_flex, v_flex};
 use crate::ui::{A11yScrollArea as _, TestSupportExt as _};
@@ -266,6 +266,7 @@ pub(super) struct Chip {
     thread: Option<i64>,
 }
 
+/// Each chip's preview is clipped here, as drawn.
 pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let Some(meta) = &sent.meta else {
         return Vec::new();
@@ -273,10 +274,10 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let contexts = meta.contexts.iter().map(|c| Chip {
         kind: Some(c.kind),
         label: c.label.clone(),
-        // A quote's comment shows under the quoted text, as the agent got it.
+        // A quote's comment shows under the quoted text, as the agent got it: the quote is clipped, not the comment.
         text: Some(match c.comment.as_str() {
-            "" => c.text.clone(),
-            note => format!("{}\n\nComment: {note}", c.text),
+            "" => clip(&c.text),
+            note => format!("{}\n\nComment: {}", clip(&c.text), clip(note)),
         }),
         thread: c.thread,
     });
@@ -297,7 +298,7 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
                 .texts
                 .iter()
                 .find(|(t, _)| t == n)
-                .map(|(_, t)| t.clone()),
+                .map(|(_, t)| clip(t)),
             thread: None,
         });
     contexts.chain(files).collect()
@@ -370,7 +371,7 @@ pub(super) fn chips<V: ItemsView>(
     let theme = cx.theme();
     let shown = open.and_then(|i| chips.get(i)).map(|c| {
         let text = match &c.text {
-            Some(t) => super::thread_items::clip(t),
+            Some(t) => t.clone(),
             None => format!("{}: no preview kept.", c.label),
         };
         div()

@@ -175,11 +175,12 @@ impl TimelineMenu {
     }
 }
 
-/// Attaches a right-click handler to a timeline message element that opens the view's `TimelineMenu`.
+/// Attaches a right-click handler to timeline message `key`'s element that opens the view's `TimelineMenu`.
 pub(super) fn on_message<V: ItemsView, E: InteractiveElement>(
     el: E,
     is_markdown: bool,
     text: &str,
+    key: u64,
     cx: &mut Context<V>,
 ) -> E {
     let text = text.to_owned();
@@ -187,7 +188,7 @@ pub(super) fn on_message<V: ItemsView, E: InteractiveElement>(
         MouseButton::Right,
         cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
             cx.stop_propagation();
-            this.message_menu(is_markdown, text.clone(), e.position, window, cx);
+            this.message_menu(is_markdown, text.clone(), e.position, key, window, cx);
         }),
     )
 }
@@ -277,6 +278,7 @@ pub(super) fn prompt_row<V: ItemsView>(
                 .test_support(),
             false,
             copied,
+            key,
             cx,
         ))
         .child(
@@ -450,6 +452,7 @@ pub(super) fn reply_row<V: ItemsView>(
             ),
         true,
         text,
+        key,
         cx,
     )
     .into_any_element()
@@ -461,6 +464,7 @@ impl ThreadView {
         is_markdown: bool,
         text: String,
         at: Point<Pixels>,
+        key: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -473,7 +477,7 @@ impl ThreadView {
             (!self.read_only && !quote_text.trim().is_empty()).then(|| {
                 Box::new(move |window: &mut Window, cx: &mut App| {
                     let _ = weak.update(cx, |this, cx| {
-                        this.quote_text(&quote_text, source.clone(), window, cx);
+                        this.quote_reply(&quote_text, source.clone(), Some(key), window, cx);
                     });
                 }) as QuoteFn
             });

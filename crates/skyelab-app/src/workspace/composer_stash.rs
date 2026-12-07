@@ -56,6 +56,9 @@ struct Chip {
     /// A quote's comment.
     #[serde(default)]
     comment: String,
+    /// A whole-reply quote's text as drawn, for "Go to source".
+    #[serde(default)]
+    source: Option<String>,
 }
 
 impl Stashed {
@@ -202,6 +205,7 @@ impl ThreadView {
                     text: c.text,
                     bound: c.bound,
                     comment: c.comment,
+                    source: c.source,
                 })
                 .collect(),
             account,
@@ -345,6 +349,7 @@ impl ThreadView {
             let new = added.and_then(|id| self.composer.contexts.iter_mut().find(|c| c.id == id));
             let new = new.map(|n| {
                 n.comment = c.comment;
+                n.source = c.source;
                 &*n
             });
             let new = new.map(context_marker).unwrap_or_default();
