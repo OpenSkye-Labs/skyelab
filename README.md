@@ -49,7 +49,7 @@ which account every thread runs under, and runs it under exactly that one (Claud
 
 - **Threads** for Claude Code, Codex, and Cursor, with a rich timeline: streamed replies and thinking, tool cards, inline
   diffs, shell output, todo lists, subagents, questions, plans and tool approvals you answer in place.
-- **Composer** with file, thread and pull request mentions and context (terminal output, diff comments, quotes) as
+- **Composer** with file, thread, project and pull request mentions and context (terminal output, diff comments, cited quotes) as
   inline chips at the caret, images and files, `/` commands, a model
   and effort picker, a permission mode per thread, a queue while the agent works, and dictation on macOS.
 - **Review and ship**: a Changes panel with line comments, per-turn checkpoints and rewind, worktrees per thread,

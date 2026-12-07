@@ -51,6 +51,8 @@ pub(crate) struct ContextChip {
     pub bound: Option<(String, std::path::PathBuf)>,
     /// A thread or PR chip's thread, whose sidebar card shows on hover.
     pub thread: Option<i64>,
+    /// A quote chip's comment (T3's cite comment), sent right after the quote.
+    pub comment: String,
 }
 
 impl ChipKind {
@@ -178,6 +180,7 @@ impl ThreadView {
             open: false,
             bound,
             thread: None,
+            comment: String::new(),
         });
         cx.notify();
         Some(id)
@@ -268,7 +271,10 @@ impl ThreadView {
         // T3 sends a quote where it sits in the prompt; ours sit before the question about them.
         let mut parts: Vec<String> = quotes
             .iter()
-            .map(|q| terminal_context::quoted(&q.text))
+            .map(|q| match q.comment.trim() {
+                "" => terminal_context::quoted(&q.text),
+                note => format!("{}\n\n{note}", terminal_context::quoted(&q.text)),
+            })
             .collect();
         parts.push(body);
         parts.retain(|p| !p.is_empty());
@@ -280,6 +286,7 @@ impl ThreadView {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let note = self.render_quote_note(cx);
         let theme = cx.theme();
         let file = (self.composer.open_file.as_ref())
             .and_then(|n| self.composer.attachments.iter().find(|a| a.name == *n))
@@ -330,6 +337,7 @@ impl ThreadView {
                 .px_3()
                 .pt_3()
                 .children(open)
+                .children(note)
                 .into_any_element(),
         )
     }

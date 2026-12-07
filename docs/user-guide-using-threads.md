@@ -49,7 +49,9 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   then <kbd>↩</kbd> or <kbd>Tab</kbd> inserts `@path`; <kbd>Esc</kbd> closes it. Two or more letters that start a
   model's name (`@son`, `@gpt-cod`) also list up to eight of the thread's provider's models above the files: picking
   one inserts a reference such as `model:claude/sonnet` into the prompt, for the agent to read (to name a model for
-  a thread it delegates, say). It doesn't change the thread's own model; the model chip does that.
+  a thread it delegates, say). It doesn't change the thread's own model; the model chip does that. `@` also lists
+  this project's threads (picking one adds a thread chip, as `#` does) and your other projects this account may run
+  in (picking one inserts the project's folder as `@path`).
 - **`/`** at the start lists commands: SkyeLab's own (`/side`, below; `/model` opens the model picker; `/plan` and
   `/default` switch the thread to Plan or Ask; these three run in the composer and send nothing), the CLI's own (`/compact`, `/context`, `/cost`, `/init`, `/review`, …), your
   account's `commands/` folder (in its config dir) and the project's `.claude/commands/`. SkyeLab starts Claude
@@ -61,14 +63,17 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   their own icon. A chip acts as one character: the arrow keys step over it, <kbd>⌫</kbd> or <kbd>⌦</kbd> removes it
   whole, and copying it copies its text. What is sent, saved as a draft, stashed or queued is the same plain text.
 - **`#`** (titled **Threads and their pull requests**) lists this project's other threads and the pull requests
-  linked to them. Picking a thread adds a chip with
-  its title and last reply (up to 2,000 characters); picking a pull request adds a chip with its link and the title
-  of the thread it belongs to. Each chip is sent after your message as a code block, like a terminal excerpt; click
+  linked to them, then the repo's open pull requests, read with the thread's account's own GitHub login (none
+  without one). Picking a thread adds a chip with
+  its title and last reply (up to 2,000 characters); picking a pull request adds a chip with its link (and the title
+  of the thread it belongs to). Dragging a thread from the sidebar onto the composer adds it the same way. Each chip is sent after your message as a code block, like a terminal excerpt; click
   it to read the text, × to drop it. Hover a thread or pull request chip for the same card its sidebar row shows. Only threads that ran on this composer's account, in a folder where that
   account may still run, are listed, so another account's work never ends up in this account's prompt.
-- **Quote** a reply: select text in one of the agent's replies (drag over it, or double-click a word) and a small
-  **Quote** button shows where you let go. It adds the selection as a quote chip; the message sends it as a Markdown
-  quote (`> …`) before what you typed, so you can ask about exactly that part. Scrolling hides the button.
+- **Cite** a reply: select text in one of the agent's replies (drag over it, or double-click a word) and a small
+  **Cite in composer** button shows where you let go (a reply's right-click menu has **Quote into composer** for
+  the whole reply). It adds the selection as a quote chip; the message sends it as a Markdown quote (`> …`) before
+  what you typed, so you can ask about exactly that part. Scrolling hides the button. Click the chip to add a
+  comment (sent right after the quote) or **Go to source**, which finds the quoted words in the thread.
 - **Stash** a prompt for later: <kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd> off macOS) sets aside what the composer holds (text,
   files and chips) and empties it. A **Stash** tab with the count sits on the composer's top-right edge; click it (or
   press <kbd>⌘S</kbd> in an empty composer) to list the stashed prompts, newest first. With only one stashed,
