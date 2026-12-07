@@ -47,6 +47,9 @@ mod quote_selection_test;
 #[cfg(all(test, unix))] // the fake agent is a shell script
 #[path = "send_shortcut_test.rs"]
 mod send_shortcut_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+#[path = "composer_rich_text_test.rs"]
+mod composer_rich_text_test;
 #[cfg(test)]
 #[path = "side_commands_test.rs"]
 mod side_commands_test;
