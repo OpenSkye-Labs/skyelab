@@ -20,3 +20,9 @@ The composer's prompt (#330) styles its Markdown as you type. It is opt-in per f
   quote or code-block line; on any other line they `cx.propagate()`, so the composer's own Tab (a suggestion, a
   menu) and focus moves keep working. A Markdown line break (a code block's Enter, a list's Shift-Enter) emits
   `PressEnter { shift: true }`: the composer reads that as a new line, never a send, whatever the send shortcut.
+- **Parse once per frame, and never quadratically.** The measure closure can run several times a layout, then
+  prepaint draws, then a blink redraws: `md_styles` caches by (text version, caret, token ranges). The sweep keeps
+  only the open spans, and closer searches look a bounded way ahead (`near`), so a 64 KiB paste of `[` or `*`
+  stays linear.
+- **A fence is three backticks with no other backtick on the line** (```` ```ls``` ```` is inline code). The keys
+  and the styling share `md_live::is_fence`, or a line styled as text would act as a block opener.
