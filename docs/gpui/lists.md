@@ -94,3 +94,9 @@ Part of [docs/gpui.md](../gpui.md).
 - **Spacing steps are rems, and our rem is the text size** (`WindowRoot` sets it to the theme's 14 px), so `py_2p5`
   is 8.75 px, not 10. A row sized to a pixel target (the sidebar's 64 px thread card) takes `px(..)` for its padding
   and gaps; the first pass with rem steps came out 3 px short of its plan.
+- **A group of rows opened inside a `list` goes in one row's capped scroll box**, not back into the list (the turn
+  fold, #331): the head row draws the group's rows in a `max_h` + `overflow_y_scroll` div with a `ScrollHandle` kept by
+  `window.use_keyed_state` (no view field), and every other row of the group draws empty. The list then sees one row
+  change height, so the tail follow and keep-reader logic work as for any row. A running group sticks to its bottom
+  by `scroll_to_bottom()` on each draw while its handle is within 1 px of its end. A row that stands in for another
+  (the live row, then the finished line in its place) gets the same box height, or the swap moves what's under it.

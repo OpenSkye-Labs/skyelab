@@ -11,3 +11,10 @@ mod composer_tray_test;
 mod composer_folder_drop_test;
 #[cfg(all(test, unix))]
 mod composer_paste_inline_test;
+// #335: chat body parity (the plan card's title and actions, subagent panel, viewed images).
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod plan_card_335_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod viewed_images_335_test;
+#[cfg(all(test, unix))] // the fake agent is a shell script
+mod subagent_panel_335_test;

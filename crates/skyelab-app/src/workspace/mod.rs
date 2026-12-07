@@ -67,10 +67,12 @@ mod mcp_sign_in;
 mod mermaid;
 mod mermaid_block;
 pub(crate) mod onboarding;
+mod plan_menu;
 mod settings_tab;
 mod setup_flow;
 mod shown_text;
 mod side_chat;
+mod subagent_panel;
 mod terminal_close;
 mod terminal_launch;
 mod terminal_panel;
@@ -81,6 +83,7 @@ mod terminals;
 pub(crate) mod usage_page;
 pub(crate) mod usage_page_render;
 pub(crate) mod usage_poll;
+mod viewed_images;
 #[cfg(test)]
 use terminal_launch::terminal_env;
 use terminal_launch::unbound_root;
@@ -306,6 +309,8 @@ pub struct Workspace {
     pr_diffs: Vec<WeakEntity<changes::ChangesView>>,
     /// Side chat panes, kept when closed (their agents keep running).
     side_chats: Vec<Entity<side_chat::SideChatPanel>>,
+    /// The subagent tab (`subagent_panel.rs`), reused for the card clicked last.
+    subagent_panel: Option<Entity<subagent_panel::SubagentPanel>>,
     /// Each open thread view's subscriptions and the row state the sidebar last drew; dropped in `close_thread`.
     thread_subs: std::collections::HashMap<gpui::EntityId, thread_rows::ThreadSubs>,
     /// Each thread's latest branch read (`record_branch`); a newer one replaces (cancels) the older.
@@ -480,6 +485,7 @@ impl Workspace {
             changes_views: Vec::new(),
             pr_diffs: Vec::new(),
             side_chats: Vec::new(),
+            subagent_panel: None,
             thread_subs: Default::default(),
             branch_reads: Default::default(),
             waiters: Default::default(),
