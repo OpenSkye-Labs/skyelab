@@ -26,6 +26,8 @@ pub enum ThreadViewEvent {
     OpenPath(PathBuf),
     /// A reply links to a file (relative to the thread's folder, or absolute): show it in the Preview tab at the line.
     Preview(PathBuf, Option<u32>),
+    /// A subagent card was clicked: its timeline opens in a right-panel tab.
+    OpenSubagent(String),
     /// A file a turn changed: the Changes tab scoped to that checkpoint turn, at the file.
     OpenTurnPath(u32, PathBuf),
     /// The folder's files or checkpoints changed (a turn's checkpoint, a branch switch): Changes tabs reload.

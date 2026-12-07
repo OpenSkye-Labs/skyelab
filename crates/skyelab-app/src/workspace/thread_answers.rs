@@ -352,6 +352,10 @@ impl ItemsView for ThreadView {
     fn preview_path(&mut self, path: &str, line: Option<u32>, cx: &mut Context<Self>) {
         cx.emit(ThreadViewEvent::Preview(path.into(), line));
     }
+    fn open_subagent(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        cx.emit(ThreadViewEvent::OpenSubagent(id.into()));
+        true
+    }
     fn turn_files(&self, done: usize) -> Option<(u32, &[super::super::turn_files::FileStat])> {
         let f = &self.timeline.files;
         let turn =
@@ -461,20 +465,5 @@ impl ItemsView for ThreadView {
         cx: &mut Context<Self>,
     ) {
         self.open_message_menu(is_markdown, text, at, window, cx);
-    }
-}
-
-impl ThreadView {
-    /// "Label · id" of the account the thread was started with, from its store row.
-    #[cfg(all(test, unix))] // only the unix-only thread tests read it
-    pub fn badge(&self) -> Option<gpui::SharedString> {
-        let id = &self.thread.as_ref()?.account_id;
-        let label = self
-            .config
-            .accounts
-            .iter()
-            .find(|a| &a.id == id)
-            .map_or("Unknown account", |a| a.label.as_str());
-        Some(format!("{label} · {id}").into())
     }
 }

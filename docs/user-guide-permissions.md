@@ -137,7 +137,10 @@ the button ignores clicks, so a click aimed at Next doesn't submit the next ques
 agent gets their paths with your answer and reads them with its own tools. A file alone answers a question. Attaching
 is offered only on the machine that runs the thread. In Plan mode, when the agent is ready it shows a
 **Proposed plan** card, marked **Waiting for approval** (the "Working for" line stops while it waits, and the wait
-isn't counted). A long plan shows its start with **Expand plan** (and **Collapse plan** once open). **Approve** lets it start (the thread switches to Ask, so edits still ask first) and **Keep
+isn't counted). The card is titled by the plan's first heading (**Proposed plan** when it has none), and its **…**
+menu offers **Copy to clipboard**, **Download as markdown** (a save dialog, named from the title) and, on the machine
+that runs the thread, **Save to workspace**: the plan as a new `.md` file in the thread's folder, named from the title.
+A file of that name already there is replaced only after you confirm. A long plan shows its start with **Expand plan** (and **Collapse plan** once open). **Approve** lets it start (the thread switches to Ask, so edits still ask first) and **Keep
 planning** tells it to keep refining. Antigravity writes its plan to a `plan.md` of its own and ends its turn, and
 Codex (asked for its own Plan mode) ends its turn on a proposed plan: the same card shows that plan (for Antigravity,
 taken from what it wrote, never read from its folder; its `plan.md` link scrolls to the card), and **Approve**
