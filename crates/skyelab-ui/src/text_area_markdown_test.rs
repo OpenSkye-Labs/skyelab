@@ -142,3 +142,24 @@ fn markdown_is_off_until_turned_on(cx: &mut TestAppContext) {
     input.update(vcx, |i, cx| i.set_markdown(false, cx));
     assert!(input.read_with(vcx, |i, _| i.md_styles().is_empty()));
 }
+
+#[gpui::test]
+fn the_input_method_composes_inside_styled_text_and_enter_commits(cx: &mut TestAppContext) {
+    use gpui::EntityInputHandler as _;
+    let (view, vcx) = md(cx, "- **粗体** ");
+    let input = ours(&view, vcx);
+    let end = "- **粗体** ".encode_utf16().count();
+    vcx.update(|window, cx| {
+        input.update(cx, |i, cx| {
+            i.replace_and_mark_text_in_range(None, "ni", None, window, cx);
+            i.replace_and_mark_text_in_range(Some(end..end + 2), "你", None, window, cx);
+            assert_eq!(i.marked_text_range(window, cx), Some(end..end + 1));
+        })
+    });
+    vcx.run_until_parked();
+    vcx.simulate_keystrokes("enter");
+    assert_eq!(value(&view, vcx), "- **粗体** 你", "Enter commits, no new item");
+    assert_eq!(passed(&view, vcx), 0, "and sends nothing");
+    vcx.simulate_keystrokes("shift-enter");
+    assert_eq!(value(&view, vcx), "- **粗体** 你\n- ");
+}
