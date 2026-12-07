@@ -67,5 +67,7 @@ its branch, Changes and Files came with 1.12: [remote-changes.md](remote-changes
 A prompt or steer event can carry `sent`: the chips and file names the sending app kept with it (#326, its
 `sent_messages` JSON, passed through), so a message of files alone still names them. `thread_events_since` fills it
 from the store; a pushed row goes out as it is stored, before them, so the view fetches that one event again a second
-later (`thread_remote_sent.rs`), once, never polling. File bytes stay on their machine: no previews or thumbnails. An
+later (`thread_remote_sent.rs`), once, never polling. The client marks the events it got as pushes
+(`ThreadEvent::pushed`, never on the wire), so a replayed row is never fetched again, whatever either clock says. A
+fetch the connection dropped is made again when the machine is connected again. File bytes stay on their machine: no previews or thumbnails. An
 older machine sends none and ignores the field.

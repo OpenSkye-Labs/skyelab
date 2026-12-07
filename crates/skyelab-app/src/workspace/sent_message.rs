@@ -17,6 +17,10 @@ use std::collections::HashMap;
 /// The most sends whose chips wait for their prompt row (a send refused before it is pushed leaves one behind).
 const MAX_PENDING: usize = 16;
 
+/// A pushed prompt row on another machine whose chips weren't fetched (the connection dropped): its seq, text and
+/// send number there.
+pub(crate) type Owed = (i64, String, usize);
+
 /// One context chip as it was sent.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SentContext {
@@ -66,6 +70,8 @@ pub(crate) struct SentMessages {
     pending: Vec<(String, SentMeta)>,
     /// Queued sends' chips, by queue id (`hold`), so two queued sends of one text keep their own.
     held: Vec<(u64, String, SentMeta)>,
+    /// Another machine's pushed rows whose chips a dropped connection kept from us (`thread_remote_sent.rs`).
+    pub(crate) owed: Vec<Owed>,
 }
 
 fn same(i: &Item, text: &str) -> bool {

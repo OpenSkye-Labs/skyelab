@@ -25,6 +25,7 @@ fn rows(records: &[Record]) -> Vec<ThreadEvent> {
                 payload_json,
                 created_at: 0,
                 sent: None,
+                pushed: false,
             }
         })
         .collect()

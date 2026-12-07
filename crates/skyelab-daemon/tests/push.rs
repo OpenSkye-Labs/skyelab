@@ -16,6 +16,7 @@ fn event(seq: i64) -> ThreadEvent {
         payload_json: "{}".into(),
         created_at: 1,
         sent: None,
+        pushed: false,
     }
 }
 
