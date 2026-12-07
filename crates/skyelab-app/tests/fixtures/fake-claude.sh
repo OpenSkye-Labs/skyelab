@@ -232,6 +232,7 @@ while IFS= read -r line; do
     *'"content":"mermaid'*) sh "$R" mermaid ;;
     *'"content":"codeheader'*) sh "$R" codeheader ;;
     *'"content":"read'*) sh "$R" read ;;
+    *'"content":"look'*) sh "$R" look ;;
     *'"content":"deeplink'*) sh "$R" deeplink ;;
     *'"content":"links'*) sh "$R" links ;;
     *'"content":"filetable'*|*'Question:\nfiletable'*)
