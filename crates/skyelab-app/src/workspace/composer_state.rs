@@ -47,6 +47,8 @@ pub(crate) struct Menu {
     pub ranked: Option<String>,
     /// Ranks `items` for `query` off the UI thread; a newer query (or closing the menu) drops it.
     pub _rank: Option<gpui::Task<()>>,
+    /// The `#` menu's repo pull request read (`load_repo_prs`); dropped with the menu.
+    pub _prs: Option<gpui::Task<()>>,
 }
 
 /// The footer strip's facts, read off the UI thread.
@@ -293,6 +295,7 @@ impl ThreadView {
             items: None,
             ranked: None,
             _rank: None,
+            _prs: None,
         });
         // Read each time a menu opens: the agent adds and removes files between turns.
         self.load_menu_items(t.kind, cx);

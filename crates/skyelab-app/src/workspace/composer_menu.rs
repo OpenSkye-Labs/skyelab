@@ -79,7 +79,12 @@ pub(crate) struct MenuItem {
 pub(crate) enum ContextPick {
     Thread(i64),
     Pr(i64),
-    RepoPr { number: u64, url: String },
+    /// `account` is the one whose gh listed it: a pick under any other account is refused.
+    RepoPr {
+        number: u64,
+        url: String,
+        account: String,
+    },
 }
 
 /// The rows matching `query`, best first, at most [`MAX_ROWS`]. A match is the query's characters in order

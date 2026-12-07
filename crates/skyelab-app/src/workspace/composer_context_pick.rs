@@ -135,9 +135,28 @@ pub(crate) fn at_rows(
     threads.chain(projects).collect()
 }
 
-/// The `#` rows for the repo's open pull requests, but those a thread already links (`linked`). The label is gh's
-/// number and title; only the number and link go in the chip, since the title is the PR author's text.
-pub(crate) fn repo_pr_items(rows: &[skyelab_git::PrRow], linked: &[String]) -> Vec<MenuItem> {
+/// The pull requests `account`'s own `#` rows already offer (`context_items`): those linked to a thread it may
+/// reference. A PR linked only to another account's thread stays a repo row.
+pub(crate) fn linked_prs(
+    threads: &[Thread],
+    account: &str,
+    config: &AccountsConfig,
+    project_path: &Path,
+) -> Vec<String> {
+    (threads.iter())
+        .filter(|t| may_reference(t, account, config, project_path))
+        .filter_map(|t| t.pr_url.clone())
+        .collect()
+}
+
+/// The `#` rows for the repo's open pull requests as `account`'s gh listed them, but those a thread already links
+/// (`linked`). The label is gh's number and title; only the number and link go in the chip, since the title is the
+/// PR author's text.
+pub(crate) fn repo_pr_items(
+    rows: &[skyelab_git::PrRow],
+    linked: &[String],
+    account: &str,
+) -> Vec<MenuItem> {
     rows.iter()
         // gh's JSON is untrusted: a github.com link only, as the Pull requests page opens.
         .filter(|r| {
@@ -149,10 +168,30 @@ pub(crate) fn repo_pr_items(rows: &[skyelab_git::PrRow], linked: &[String]) -> V
             context: Some(ContextPick::RepoPr {
                 number: r.number,
                 url: r.url.clone(),
+                account: account.to_owned(),
             }),
             ..Default::default()
         })
         .collect()
+}
+
+/// The `#` rows for the repo's open pull requests, listed with `account`'s own gh. The account check (`check_use`
+/// and its GitHub login) comes before any git or gh runs in `path`.
+pub(crate) fn read_repo_prs(
+    config: &AccountsConfig,
+    path: &Path,
+    account: &str,
+    gh: &Path,
+    linked: &[String],
+) -> anyhow::Result<Vec<MenuItem>> {
+    let gh_dir = crate::workspace::gh_account::account_gh_dir(config, path, account)?;
+    let repo = skyelab_git::repo_slug(path)?;
+    let github = skyelab_git::GitHub {
+        gh,
+        config_dir: &gh_dir,
+    };
+    let rows = skyelab_git::list_prs(&github, &repo, skyelab_git::PrFilter::All)?;
+    Ok(repo_pr_items(&rows, linked, account))
 }
 
 /// A sidebar thread row being dragged: a composer takes it as a thread chip (`add_context_pick` checks it).
@@ -241,10 +280,10 @@ impl ThreadView {
         let Some(account) = self.composer_account().map(|a| a.id) else {
             return;
         };
-        // The menu this read is for: one opened elsewhere since loads its own.
-        let Some(start) = self.composer.menu.as_ref().map(|m| m.start) else {
+        if self.composer.menu.is_none() {
             return;
-        };
+        }
+        let listed_by = account.clone();
         let (store, project) = (self.backend.store.clone(), self.project_id);
         let accounts_file = cx
             .try_global::<crate::workspace::AccountsFile>()
@@ -257,44 +296,32 @@ impl ThreadView {
                 let p = s
                     .project(project)?
                     .ok_or_else(|| anyhow::anyhow!("no project"))?;
-                let linked: Vec<String> = s
-                    .list_threads(project)?
-                    .into_iter()
-                    .filter_map(|t| t.pr_url)
-                    .collect();
+                let linked = linked_prs(&s.list_threads(project)?, &account, &config, &p.path);
                 (p.path, linked)
             };
-            let repo = skyelab_git::repo_slug(&path)?;
-            // `check_use` for this account in the project's folder, and its own GitHub login.
-            let gh_dir = crate::workspace::gh_account::account_gh_dir(&config, &path, &account)?;
-            let github = skyelab_git::GitHub {
-                gh: &gh,
-                config_dir: &gh_dir,
-            };
-            let rows = skyelab_git::list_prs(&github, &repo, skyelab_git::PrFilter::All)?;
-            anyhow::Ok(repo_pr_items(&rows, &linked))
+            read_repo_prs(&config, &path, &account, &gh, &linked)
         });
-        cx.spawn(async move |this, cx| {
+        let read = cx.spawn(async move |this, cx| {
             let Ok(items) = task.await else { return };
             let _ = this.update(cx, |this, cx| {
-                let Some(menu) = (this.composer.menu.as_ref())
-                    .filter(|m| m.kind == MenuKind::Context && m.start == start)
+                // The composer's account changed since: these rows were listed under another one.
+                if this.composer_account().map(|a| a.id).as_deref() != Some(listed_by.as_str()) {
+                    return;
+                }
+                let Some(menu) =
+                    (this.composer.menu.as_ref()).filter(|m| m.kind == MenuKind::Context)
                 else {
                     return;
                 };
                 let mut all = menu.items.as_deref().cloned().unwrap_or_default();
-                // A menu reopened in the same place may already hold another read's rows.
-                if all
-                    .iter()
-                    .any(|i| matches!(i.context, Some(ContextPick::RepoPr { .. })))
-                {
-                    return;
-                }
                 all.extend(items);
                 this.set_menu_items(MenuKind::Context, std::sync::Arc::new(all), cx);
             });
-        })
-        .detach();
+        });
+        // Held by the menu that asked: closing or reopening it drops the read, so a late one fills no other menu.
+        if let Some(menu) = self.composer.menu.as_mut() {
+            menu._prs = Some(read);
+        }
     }
 
     /// Reads the picked thread (checked again: it may have moved since the menu opened) and adds its chip.
@@ -313,7 +340,16 @@ impl ThreadView {
         };
         let read = cx.background_spawn(async move {
             let s = super::lock(&store)?;
-            if let ContextPick::RepoPr { number, url } = pick {
+            if let ContextPick::RepoPr {
+                number,
+                url,
+                account: listed_by,
+            } = pick
+            {
+                // Listed by another account's gh: never attached under this one.
+                if listed_by != account {
+                    return Ok(None);
+                }
                 // Bound to the project's folder: `push_context` checks this account may still run there.
                 let Some(p) = s.project(project)? else {
                     return Ok(None);

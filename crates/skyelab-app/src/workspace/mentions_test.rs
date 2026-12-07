@@ -188,14 +188,15 @@ fn repo_pr_rows_skip_linked_and_foreign_links() {
         pr(2, "https://github.com/a/b/pull/2"),
         pr(3, "https://evil.example/pull/3"),
     ];
-    let items = repo_pr_items(&rows, &["https://github.com/a/b/pull/1".into()]);
+    let items = repo_pr_items(&rows, &["https://github.com/a/b/pull/1".into()], "acme");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].label, "PR #2 · title 2");
     assert_eq!(
         items[0].context,
         Some(ContextPick::RepoPr {
             number: 2,
-            url: "https://github.com/a/b/pull/2".into()
+            url: "https://github.com/a/b/pull/2".into(),
+            account: "acme".into(),
         })
     );
 }
