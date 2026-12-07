@@ -49,6 +49,8 @@ pub(crate) struct Menu {
     pub _rank: Option<gpui::Task<()>>,
     /// The `#` menu's repo pull request read (`load_repo_prs`); dropped with the menu.
     pub _prs: Option<gpui::Task<()>>,
+    /// The `#` menu's search for its query past that list (`search_repo_prs`); a newer query drops it.
+    pub _search: Option<gpui::Task<()>>,
 }
 
 /// The footer strip's facts, read off the UI thread.
@@ -277,6 +279,7 @@ impl ThreadView {
             .filter(|m| m.kind == t.kind && m.start == t.start)
         {
             menu.query = t.query;
+            self.search_repo_prs(cx);
             return self.rank_menu(cx);
         }
         // Another machine's thread: only its own files and models (1.14), never a menu of this machine's.
@@ -296,6 +299,7 @@ impl ThreadView {
             ranked: None,
             _rank: None,
             _prs: None,
+            _search: None,
         });
         // Read each time a menu opens: the agent adds and removes files between turns.
         self.load_menu_items(t.kind, cx);

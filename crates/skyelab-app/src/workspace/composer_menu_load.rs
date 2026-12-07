@@ -5,8 +5,27 @@ use super::super::composer_menu::{self, MenuKind};
 use super::super::thread::ThreadView;
 use gpui::{AppContext as _, Context};
 use std::sync::Arc;
+use std::time::Duration;
+
+/// How long the `#` query must rest before gh searches for it.
+const SEARCH_DELAY: Duration = Duration::from_millis(300);
 
 impl ThreadView {
+    /// The `#` menu's query changed: search the repo's open pull requests for it (the first list holds at most 50),
+    /// with the same account's gh. Another machine's thread or an empty query: none.
+    pub(in crate::workspace) fn search_repo_prs(&mut self, cx: &mut Context<Self>) {
+        let query = match self.composer.menu.as_ref() {
+            Some(m) if m.kind == MenuKind::Context && self.remote.is_none() => m.query.trim(),
+            _ => return,
+        };
+        let read = (!query.is_empty())
+            .then(|| self.repo_pr_read(query.to_owned(), Some(SEARCH_DELAY), cx))
+            .flatten();
+        if let Some(menu) = self.composer.menu.as_mut() {
+            menu._search = read;
+        }
+    }
+
     pub(in crate::workspace) fn load_menu_items(&mut self, kind: MenuKind, cx: &mut Context<Self>) {
         // Its files, threads and commands are on the other machine: nothing of this machine's is offered.
         if self.remote.is_some() {
@@ -47,6 +66,7 @@ impl ThreadView {
                 this.set_menu_items(kind, items, cx);
                 if kind == MenuKind::Context {
                     this.load_repo_prs(cx); // after the threads, so they show at once
+                    this.search_repo_prs(cx); // a query typed (or pasted) before they landed
                 }
             });
         })
