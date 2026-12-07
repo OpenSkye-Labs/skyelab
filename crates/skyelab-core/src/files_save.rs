@@ -62,12 +62,13 @@ pub fn save_text(root: &Path, path: &Path, text: &str, base: Option<&str>) -> Re
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Created {
     Written,
-    /// Something is already there: nothing was written (ask, then [`save_text`] over it).
+    /// A file is already there: nothing was written (ask, then [`replace_text`] over it).
     Exists,
 }
 
 /// Writes `text` to a new file `path` of `root` (relative, or absolute under it); its folder must already be inside
-/// `root` ([`inside`]). A file (or link) already at `path` is left alone and [`Created::Exists`] comes back.
+/// `root` ([`inside`]). A file already at `path` is left alone and [`Created::Exists`] comes back; a link or anything
+/// else there is an error, so it is never offered for [`replace_text`].
 pub fn create_text(root: &Path, path: &Path, text: &str) -> Result<Created> {
     let name = path.file_name().context(NOT_INSIDE)?;
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
@@ -75,6 +76,20 @@ pub fn create_text(root: &Path, path: &Path, text: &str) -> Result<Created> {
     let root = root.canonicalize().context(NOT_INSIDE)?;
     let rel = dir.strip_prefix(&root).context(NOT_INSIDE)?.join(name);
     imp::create(&root, &rel, text.as_bytes())
+}
+
+/// Writes `text` over the regular file `path` of `root`, a path below it with no `..`. Unlike [`save_text`] it never
+/// resolves links: a link at `path` (or in a folder of it) is refused, so a planted `plan.md -> .git/config` can't
+/// redirect what the user agreed to replace.
+pub fn replace_text(root: &Path, path: &Path, text: &str) -> Result<()> {
+    if !path
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
+        anyhow::bail!(NOT_INSIDE);
+    }
+    let root = root.canonicalize().context(NOT_INSIDE)?;
+    imp::save(&root, path, text.as_bytes(), None).map(|_| ())
 }
 
 #[cfg(unix)]
@@ -111,13 +126,22 @@ mod imp {
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         let fd = match rustix::fs::openat(&dir, name, flags, Mode::from_raw_mode(0o644)) {
             Ok(fd) => fd,
-            Err(rustix::io::Errno::EXIST) => return Ok(Created::Exists),
+            Err(rustix::io::Errno::EXIST) => {
+                let st = rustix::fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW)
+                    .context("Can't save this file.")?;
+                if !rustix::fs::FileType::from_raw_mode(st.st_mode).is_file() {
+                    bail!("Something other than a file is already there.");
+                }
+                return Ok(Created::Exists);
+            }
             Err(e) => return Err(e).context("Can't save this file."),
         };
         let mut out = std::fs::File::from(fd);
-        out.write_all(bytes)
-            .and_then(|()| out.sync_all())
-            .context("Can't save this file.")?;
+        if let Err(e) = out.write_all(bytes).and_then(|()| out.sync_all()) {
+            // A half-written file would read as "already there" next time.
+            let _ = rustix::fs::unlinkat(&dir, name, AtFlags::empty());
+            return Err(e).context("Can't save this file.");
+        }
         Ok(Created::Written)
     }
 
@@ -203,10 +227,19 @@ mod imp {
             .open(&full)
         {
             Ok(f) => f,
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(Created::Exists),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if !std::fs::symlink_metadata(&full).is_ok_and(|m| m.is_file()) {
+                    bail!("Something other than a file is already there.");
+                }
+                return Ok(Created::Exists);
+            }
             Err(e) => return Err(e).context("Can't save this file."),
         };
-        std::io::Write::write_all(&mut out, bytes).context("Can't save this file.")?;
+        if let Err(e) = std::io::Write::write_all(&mut out, bytes) {
+            drop(out);
+            let _ = std::fs::remove_file(&full); // a half-written file would read as "already there"
+            return Err(e).context("Can't save this file.");
+        }
         Ok(Created::Written)
     }
 

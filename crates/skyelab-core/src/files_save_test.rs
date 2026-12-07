@@ -151,16 +151,65 @@ fn create_refuses_paths_out_of_the_folder() {
     assert!(!outside.exists());
 }
 
+/// A link at the plan's name (`plan.md -> .git/config`, from the agent or a cloned repo) is never offered for
+/// Replace, and Replace itself refuses one swapped in while its dialog was open.
 #[cfg(unix)]
 #[test]
-fn create_refuses_a_link_planted_at_the_name() {
-    use super::files::create_text;
+fn a_link_at_the_name_is_never_created_through_or_replaced() {
+    use super::files::{create_text, replace_text};
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("proj");
+    fs::create_dir_all(root.join(".git")).unwrap();
+    fs::write(root.join(".git/config"), "[core]\n").unwrap();
+    std::os::unix::fs::symlink(".git/config", root.join("plan.md")).unwrap();
+    let victim = tmp.path().join("victim.md");
+    std::os::unix::fs::symlink(&victim, root.join("out.md")).unwrap();
+    for name in ["plan.md", "out.md"] {
+        let made = create_text(&root, name.as_ref(), "x");
+        assert!(made.is_err(), "{name}: {made:?}");
+        assert!(replace_text(&root, name.as_ref(), "x").is_err(), "{name}");
+    }
+    assert_eq!(
+        fs::read_to_string(root.join(".git/config")).unwrap(),
+        "[core]\n"
+    );
+    assert!(!victim.exists(), "nothing written through the link");
+}
+
+#[test]
+fn replace_writes_over_a_file_in_the_folder_only() {
+    use super::files::replace_text;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("proj");
     fs::create_dir_all(&root).unwrap();
-    let victim = tmp.path().join("victim.md");
-    std::os::unix::fs::symlink(&victim, root.join("plan.md")).unwrap();
-    let r = create_text(&root, "plan.md".as_ref(), "x");
-    assert!(!matches!(r, Ok(super::files::Created::Written)), "{r:?}");
-    assert!(!victim.exists(), "nothing written through the link");
+    fs::write(root.join("plan.md"), "old").unwrap();
+    replace_text(&root, "plan.md".as_ref(), "new").unwrap();
+    assert_eq!(fs::read_to_string(root.join("plan.md")).unwrap(), "new");
+    fs::write(tmp.path().join("out.md"), "keep").unwrap();
+    assert!(replace_text(&root, "../out.md".as_ref(), "x").is_err());
+    assert_eq!(
+        fs::read_to_string(tmp.path().join("out.md")).unwrap(),
+        "keep"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn open_file_neither_waits_on_a_fifo_nor_follows_a_link() {
+    use super::files::open_file;
+    let tmp = tempfile::tempdir().unwrap();
+    let fifo = tmp.path().join("shot.png");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    assert!(
+        open_file(&fifo).is_err(),
+        "a FIFO is refused at once, not waited on"
+    );
+    fs::write(tmp.path().join("real.png"), "x").unwrap();
+    std::os::unix::fs::symlink(tmp.path().join("real.png"), tmp.path().join("link.png")).unwrap();
+    assert!(open_file(&tmp.path().join("link.png")).is_err());
+    assert!(open_file(&tmp.path().join("real.png")).is_ok());
 }

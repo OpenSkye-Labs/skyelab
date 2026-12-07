@@ -70,7 +70,7 @@ pub fn without_title(plan: &str) -> &str {
     };
     let start = plan
         .trim_start_matches('\u{feff}')
-        .trim_start_matches(['\n', '\r', ' ', '\t']);
+        .trim_start_matches(['\n', '\r']);
     let (first, rest) = start.split_once('\n').unwrap_or((start, ""));
     match title(first) {
         Some(f) if f == t => rest.trim_start_matches(['\n', '\r']),
@@ -116,6 +116,11 @@ mod tests {
         assert_eq!(without_title("Intro\n# Plan A"), "Intro\n# Plan A");
         assert_eq!(without_title("No heading"), "No heading");
         assert_eq!(without_title("# Only"), "");
+        assert_eq!(
+            without_title("    # code\n# code"),
+            "    # code\n# code",
+            "indented code stays"
+        );
     }
 
     #[test]

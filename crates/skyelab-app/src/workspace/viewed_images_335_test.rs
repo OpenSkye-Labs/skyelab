@@ -47,16 +47,18 @@ fn the_last_call_of_a_run_lists_its_images_once() {
         read("7", "/p/c.png", Some("ok"), false),
     ]
     .into();
+    let shown = |ix| -> Vec<(String, String)> { paths(&items, ix) };
+    let pair = |id: &str, p: &str| (id.to_owned(), p.to_owned());
     assert_eq!(
-        paths(&items, 7),
-        vec!["/p/a.png", "/p/b.JPG"],
-        "the run's last call"
+        shown(7),
+        vec![pair("2", "/p/a.png"), pair("3", "/p/b.JPG")],
+        "the run's last call: a.png once, at its place, as its newest read"
     );
-    assert!(paths(&items, 1).is_empty(), "not the run's last call");
-    assert!(paths(&items, 2).is_empty(), "not a call");
+    assert!(shown(1).is_empty(), "not the run's last call");
+    assert!(shown(2).is_empty(), "not a call");
     assert_eq!(
-        paths(&items, 9),
-        vec!["/p/c.png"],
+        shown(9),
+        vec![pair("7", "/p/c.png")],
         "a new run after the reply"
     );
 }

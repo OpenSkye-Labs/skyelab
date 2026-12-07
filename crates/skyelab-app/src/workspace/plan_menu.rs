@@ -7,14 +7,13 @@ use gpui::{
     AnyElement, AnyWindowHandle, App, ClipboardItem, IntoElement, SharedString, Window, prelude::*,
     px,
 };
-use skyelab_core::files::{Created, create_text, save_text};
+use skyelab_core::files::{Created, create_text, replace_text};
 use skyelab_core::plan_text;
 use std::path::{Path, PathBuf};
 
 /// The "…" button whose menu holds the plan's actions. `root`: the thread's local folder, `None` on a remote thread.
 pub(super) fn plan_menu(id: &str, plan: &str, root: Option<&Path>) -> AnyElement {
-    let (plan, root) = (plan_text::for_file(plan), root.map(Path::to_path_buf));
-    let name = plan_text::file_name(&plan);
+    let (plan, root) = (plan.to_owned(), root.map(Path::to_path_buf));
     Button::new(SharedString::from(format!("plan-menu-{id}")))
         .debug_selector(|| "plan-menu".into())
         .ghost()
@@ -22,8 +21,10 @@ pub(super) fn plan_menu(id: &str, plan: &str, root: Option<&Path>) -> AnyElement
         .icon(crate::ui::SkyeIcon::Ellipsis)
         .tooltip("Plan actions")
         .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |menu, _, _| {
-            let (copy, down, save) = (plan.clone(), plan.clone(), plan.clone());
-            let (down_name, save_name, root) = (name.clone(), name.clone(), root.clone());
+            // Made when the menu opens, not on every draw of the card.
+            let (copy, name) = (plan_text::for_file(&plan), plan_text::file_name(&plan));
+            let (down, save) = (copy.clone(), copy.clone());
+            let (down_name, save_name, root) = (name.clone(), name, root.clone());
             let menu = menu
                 .item(
                     PopupMenuItem::new("Copy to clipboard").on_click(move |_, _, cx| {
@@ -114,7 +115,7 @@ fn saved(name: &str) -> Toast {
     Toast::success(format!("Saved {name} in the thread's folder"))
 }
 
-/// "Replace plan.md?": only Replace writes over it, still inside the folder (`save_text` checks again).
+/// "Replace plan.md?": only Replace writes over it, and never through a link (`replace_text` checks again).
 fn ask_replace(root: PathBuf, name: String, plan: String, window: &mut Window, cx: &mut App) {
     crate::ui::open_dialog(window, cx, move |dialog, _, _| {
         let (root, name, plan) = (root.clone(), name.clone(), plan.clone());
@@ -140,7 +141,7 @@ fn ask_replace(root: PathBuf, name: String, plan: String, window: &mut Window, c
                                     let n2 = n.clone();
                                     let wrote = cx
                                         .background_spawn(async move {
-                                            save_text(&r, Path::new(&n2), &p, None)
+                                            replace_text(&r, Path::new(&n2), &p)
                                         })
                                         .await;
                                     say(

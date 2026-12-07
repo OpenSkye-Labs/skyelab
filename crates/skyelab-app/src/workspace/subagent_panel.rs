@@ -3,6 +3,7 @@
 //! for the card clicked last; it leaves the dock when another thread shows.
 
 use super::Workspace;
+use super::center::Page;
 use super::subagent::{SubagentItem, SubagentStatus, card};
 use super::thread::ThreadView;
 use super::thread_model::Item;
@@ -31,19 +32,31 @@ pub struct SubagentPanel {
 impl SubagentPanel {
     fn show(&mut self, parent: &Entity<ThreadView>, id: String, cx: &mut Context<Self>) {
         self.parent = parent.downgrade();
-        self.parent_id = parent.read(cx).thread.as_ref().map(|t| t.id);
+        // A side chat's tab goes with the thread it is the side chat of.
+        let row = parent.read(cx).thread.as_ref();
+        self.parent_id = row.map(|t| t.side_of.unwrap_or(t.id));
         self.id = id;
         self._observe = Some(cx.observe(parent, |_, _, cx| cx.notify()));
         cx.notify();
     }
 
-    fn item(&self, cx: &App) -> Option<SubagentItem> {
-        let parent = self.parent.upgrade()?;
-        let v = parent.read(cx);
+    fn find<'a>(&self, v: &'a ThreadView) -> Option<&'a SubagentItem> {
         v.items.iter().rev().find_map(|i| match i {
-            Item::Subagent(s) if s.id == self.id => Some(s.clone()),
+            Item::Subagent(s) if s.id == self.id => Some(s),
             _ => None,
         })
+    }
+
+    /// The card as the timeline shows it: a running one whose agent is gone reads Stopped, as on the card.
+    fn item(&self, cx: &App) -> Option<SubagentItem> {
+        use super::thread_items::ItemsView as _;
+        let parent = self.parent.upgrade()?;
+        let v = parent.read(cx);
+        let mut s = self.find(v)?.clone();
+        if s.status == SubagentStatus::Running && !v.agent_alive() {
+            s.status = SubagentStatus::Stopped;
+        }
+        Some(s)
     }
 }
 
@@ -61,7 +74,11 @@ impl crate::ui::dock::BasePanel for SubagentPanel {
 
 impl Panel for SubagentPanel {
     fn tab_name(&self, cx: &App) -> Option<SharedString> {
-        let kind = self.item(cx).map(|s| reveal(&s.kind).into_owned());
+        let parent = self.parent.upgrade();
+        let kind = parent
+            .as_ref()
+            .and_then(|p| self.find(p.read(cx)))
+            .map(|s| reveal(&s.kind).into_owned());
         Some(format!("Subagent · {}", kind.unwrap_or_default()).into())
     }
     fn title(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -199,9 +216,14 @@ impl Workspace {
         let Some(panel) = self.subagent_panel.clone() else {
             return;
         };
-        let shown = self
-            .current_thread()
-            .and_then(|v| v.read(cx).thread.as_ref().map(|t| t.id));
+        // As side chats do: pages with no thread (Welcome, Pull requests) leave the tab as it is.
+        let shown = match &self.page {
+            Page::Thread(_) => self
+                .current_thread()
+                .and_then(|v| v.read(cx).thread.as_ref().map(|t| t.id)),
+            Page::RemoteThread(_) | Page::Compare(_) => None,
+            _ => return,
+        };
         let pid: PanelId = panel.entity_id().into();
         if panel.read(cx).parent_id != shown && self.dock.read(cx).panel(pid).is_some() {
             self.dock

@@ -216,6 +216,23 @@ pub fn search(root: &Path, query: &str, cap: usize, cancel: &AtomicBool) -> Resu
     Ok(found)
 }
 
+/// Opens the regular file `full` for reading, never waiting on a FIFO or following a link swapped in at its name since
+/// it was checked (the agent owns the folder, and a viewed image is read without the user asking).
+pub fn open_file(full: &Path) -> Result<std::fs::File> {
+    let mut open = std::fs::OpenOptions::new();
+    open.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(
+        &mut open,
+        (rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::NOFOLLOW).bits() as i32,
+    );
+    let file = open.open(full)?;
+    if !file.metadata()?.is_file() {
+        bail!("Not a file.");
+    }
+    Ok(file)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Preview {
     Text(String),
@@ -258,7 +275,7 @@ mod tree_test;
 
 #[path = "files_save.rs"]
 mod save;
-pub use save::{Created, Saved, changed_on_disk, create_text, save_text};
+pub use save::{Created, Saved, changed_on_disk, create_text, replace_text, save_text};
 
 /// `C:\x` for Windows' canonical `\\?\C:\x`: agents record the plain form. Other paths (a UNC share, any Unix
 /// path) come back as they are. Git needs it too: `worktree add \\?\C:\…` fails to create the folder.

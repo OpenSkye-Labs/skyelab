@@ -16,11 +16,14 @@ const IMAGES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 /// What a read image draws as: the image, or why it won't.
 type Shown = Result<Arc<Image>, Refused>;
 
-/// Read images by (thread folder, path), kept for the app's life: the image as it was when first drawn.
-/// `None` while one loads; `Some(None)` for a file that isn't shown (outside the folder, gone, not an image).
-// shortcut: never evicted and never re-read; bound it (or key by mtime) if threads that read many images show up.
+/// Read images by (thread folder, the Read call's id): each call shows the file as it was when first drawn, so an
+/// image the agent takes again shows anew. `None` while one loads; `Some(None)` for a file that isn't shown (outside
+/// the folder, gone, not an image).
 #[derive(Default)]
-struct Loaded(HashMap<(PathBuf, PathBuf), Option<Option<Shown>>>);
+struct Loaded(HashMap<(PathBuf, String), Option<Option<Shown>>>);
+
+/// The most images kept; past it all go (and GPUI drops their pixels), and the strips on screen read theirs again.
+const KEEP: usize = 64;
 impl Global for Loaded {}
 
 /// Whether row `ix` belongs to a run of work (tool calls and the thinking between them).
@@ -30,7 +33,7 @@ fn work(item: &Item) -> bool {
 
 /// The image files a run of work read, in order, once each, when row `ix` is that run's last tool call: finished
 /// `Read` calls (Claude's, Cursor's) of an image path. Empty for any other row.
-pub(super) fn paths(items: &Items, ix: usize) -> Vec<String> {
+pub(super) fn paths(items: &Items, ix: usize) -> Vec<(String, String)> {
     let last = (ix + 1..items.len())
         .take_while(|&j| work(&items[j]))
         .all(|j| !matches!(items[j], Item::Tool(_)));
@@ -42,7 +45,7 @@ pub(super) fn paths(items: &Items, ix: usize) -> Vec<String> {
         .take_while(|&j| work(&items[j]))
         .last()
         .unwrap_or(ix);
-    let mut seen = Vec::new();
+    let mut seen: Vec<(String, String)> = Vec::new();
     for item in (start..=ix).map(|j| &items[j]) {
         let Item::Tool(t) = item else { continue };
         let Some(path) =
@@ -53,8 +56,12 @@ pub(super) fn paths(items: &Items, ix: usize) -> Vec<String> {
         let ext = Path::new(&path)
             .extension()
             .map(|e| e.to_string_lossy().to_ascii_lowercase());
-        if ext.is_some_and(|e| IMAGES.contains(&e.as_str())) && !seen.contains(&path) {
-            seen.push(path);
+        // Read again in the same run: its place stays, the newest read shows.
+        if ext.is_some_and(|e| IMAGES.contains(&e.as_str())) {
+            match seen.iter_mut().find(|(_, p)| *p == path) {
+                Some(at) => at.0 = t.id.clone(),
+                None => seen.push((t.id.clone(), path)),
+            }
         }
     }
     seen
@@ -69,13 +76,10 @@ pub(super) fn strip<V: ItemsView>(this: &V, ix: usize, cx: &mut Context<V>) -> O
         return None;
     }
     let mut shown: Sent = Vec::new();
-    for path in paths {
+    for (id, path) in paths {
         let full = PathBuf::from(&path);
-        match cx
-            .default_global::<Loaded>()
-            .0
-            .get(&(root.clone(), full.clone()))
-        {
+        let key = (root.clone(), id);
+        match cx.default_global::<Loaded>().0.get(&key) {
             Some(Some(Some(image))) => {
                 let name = full
                     .file_name()
@@ -83,7 +87,7 @@ pub(super) fn strip<V: ItemsView>(this: &V, ix: usize, cx: &mut Context<V>) -> O
                 shown.push((SharedString::from(name), image.clone()));
             }
             Some(_) => {}
-            None => load(root.clone(), full, cx),
+            None => load(key, full, cx),
         }
     }
     if shown.is_empty() {
@@ -109,8 +113,14 @@ pub(super) fn strip<V: ItemsView>(this: &V, ix: usize, cx: &mut Context<V>) -> O
 }
 
 /// Reads `full` (only when inside `root`, the thread's folder) off the draw, then draws the row again.
-fn load<V: ItemsView>(root: PathBuf, full: PathBuf, cx: &mut Context<V>) {
-    let key = (root.clone(), full.clone());
+fn load<V: ItemsView>(key: (PathBuf, String), full: PathBuf, cx: &mut Context<V>) {
+    if cx.default_global::<Loaded>().0.len() >= KEEP {
+        let gone = std::mem::take(&mut cx.default_global::<Loaded>().0);
+        for image in gone.into_values().flatten().flatten().flatten() {
+            image.remove_asset(cx);
+        }
+    }
+    let root = key.0.clone();
     cx.default_global::<Loaded>().0.insert(key.clone(), None);
     cx.spawn(async move |this, cx| {
         let path = full;
