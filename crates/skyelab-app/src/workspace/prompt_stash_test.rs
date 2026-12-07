@@ -140,3 +140,46 @@ fn restore_past_the_chip_cap_is_refused_and_keeps_the_entry(cx: &mut TestAppCont
     assert_eq!(chips, 8);
     assert!(notice.is_some_and(|n| n.contains("up to 8 chips")));
 }
+
+/// #329: mod+s in an empty composer restores the one stashed entry directly; with two or more it opens the list.
+#[gpui::test]
+fn empty_composer_restores_a_lone_stash_directly(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    fill(&thread, "only one", cx);
+    cx.simulate_keystrokes(STASH_KEY);
+    wait_until(cx, "the badge's rows", |cx| shown_rows(cx) == 1);
+    cx.simulate_keystrokes(STASH_KEY);
+    wait_until(cx, "restored", |cx| composer(&thread, cx).1 == 1);
+    assert_eq!(
+        composer(&thread, cx),
+        ("only one".into(), 1, 1),
+        "NOT_RESTORED"
+    );
+    assert!(stored(&f).is_empty(), "RESTORE_LEFT_ROW");
+    let open = thread.read_with(cx, |t, _| t.composer.stash_open);
+    assert_eq!(open, None, "LIST_OPENED_FOR_ONE");
+
+    // Two held: the list opens and nothing is restored.
+    for text in ["first", "second"] {
+        thread.update_in(cx, |t, window, cx| {
+            t.prompt.update(cx, |p, cx| p.set_value(text, window, cx))
+        });
+        cx.simulate_keystrokes(STASH_KEY);
+        wait_until(cx, "stashed", |_| {
+            stored(&f).iter().any(|r| r.text.contains(text))
+        });
+    }
+    thread.update_in(cx, |t, window, cx| {
+        t.composer.attachments.clear();
+        t.composer.contexts.clear();
+        t.focus_prompt(window, cx);
+    });
+    wait_until(cx, "two rows", |cx| shown_rows(cx) == 2);
+    cx.simulate_keystrokes(STASH_KEY);
+    let open = thread.read_with(cx, |t, _| t.composer.stash_open);
+    assert_eq!(open, Some(0), "LIST_NOT_OPENED");
+    assert_eq!(stored(&f).len(), 2);
+}
