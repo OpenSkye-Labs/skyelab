@@ -1,13 +1,14 @@
 //! A thread's lifecycle dividers (T3's centered pill rows): a new session, a model or effort change, a compaction and
-//! a fork. Stored as [`crate::Event::Divider`] in the agent rows, so no store schema changes and a build that doesn't
-//! know them skips the row. An interrupted turn is its own row ([`crate::timeline::Item::Interrupted`]).
+//! a fork. Stored as [`crate::Event::Divider`] in the agent rows, so the store schema is unchanged; a build that
+//! doesn't know them can't read those rows (local loads skip them). An interrupted turn is its own row
+//! ([`crate::timeline::Item::Interrupted`]).
 
 use crate::timeline::{Item, Items};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Divider {
-    /// `/clear` (or an automation) started a new agent session in this thread.
+    /// A new agent session started in this thread (`/clear`, #328, will store it; nothing does yet).
     NewSession,
     /// The next turn runs on another model or effort than the last one.
     ModelSwitch { from: ModelPick, to: ModelPick },
@@ -55,7 +56,6 @@ impl Divider {
     }
 }
 
-/// A token count the way a reader skims it: 950, 1.2k, 27k.
 fn tokens(n: u64) -> String {
     match n {
         0..1_000 => n.to_string(),
@@ -67,6 +67,11 @@ fn tokens(n: u64) -> String {
 /// Adds the divider row. Switches in a row (picks changed back and forth between turns) merge into one, and one that
 /// ends where it started leaves no row. Returns the first changed index.
 pub(crate) fn push(items: &mut Items, divider: &Divider) -> Option<usize> {
+    if let Divider::ModelSwitch { from, to } = divider
+        && from == to
+    {
+        return None; // two picks with the same words: nothing a reader could see changed
+    }
     if let (
         Divider::ModelSwitch { to, .. },
         Some(Item::Divider(Divider::ModelSwitch { from, to: last })),

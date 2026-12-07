@@ -166,9 +166,6 @@ impl ThreadView {
         let Some(from) = self.switched_from.take() else {
             return;
         };
-        if from == self.composer.pick {
-            return;
-        }
         let named = |c: &ModelChoice| skyelab_agent::ModelPick {
             model: c
                 .model
@@ -176,10 +173,12 @@ impl ThreadView {
                 .map_or_else(|| self.default_model_name(), |id| self.pick_name(id)),
             effort: c.effort.as_deref().map(effort_label),
         };
-        let divider = skyelab_agent::Divider::ModelSwitch {
-            from: named(&from),
-            to: named(&self.composer.pick),
-        };
+        let (from, to) = (named(&from), named(&self.composer.pick));
+        // Picks that name the same model and effort (an alias and the default it resolves to) changed nothing shown.
+        if from == to {
+            return;
+        }
+        let divider = skyelab_agent::Divider::ModelSwitch { from, to };
         let record =
             crate::workspace::thread_model::Record::Agent(skyelab_agent::Event::Divider(divider));
         self.hold_unsaved(record.clone());

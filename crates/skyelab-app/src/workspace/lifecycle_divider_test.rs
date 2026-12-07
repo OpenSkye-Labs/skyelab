@@ -192,3 +192,43 @@ fn retry_on_an_interrupted_turn_sends_its_prompt_again(cx: &mut TestAppContext) 
         })
     });
 }
+
+#[gpui::test]
+fn a_clients_pick_change_on_a_follow_up_stores_the_switch(cx: &mut TestAppContext) {
+    let (one, cx) = one_view(cx, Provider::Claude, bin(), None);
+    one.view.update(cx, |v, cx| {
+        v.pick_model(
+            ModelChoice {
+                model: Some("opus".into()),
+                effort: Some("high".into()),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    one.view
+        .update_in(cx, |v, window, cx| v.submit_remote("turn", window, cx))
+        .expect("sent");
+    wait_until(cx, "the first turn", |cx| turns_done(&one, cx) == 2);
+    // Another machine's follow-up carries its own model and effort.
+    let o = skyelab_protocol::TurnOptions {
+        model: Some("sonnet".into()),
+        effort: Some("low".into()),
+        ..Default::default()
+    };
+    one.view
+        .update_in(cx, |v, window, cx| v.submit_remote_with("turn", &o, window, cx))
+        .expect("the client's send is taken");
+    wait_until(cx, "the second turn", |cx| turns_done(&one, cx) == 3);
+    let id = one
+        .view
+        .read_with(cx, |v, _| v.thread.as_ref().map(|t| t.id))
+        .expect("row");
+    let stored = records(&one.store, id);
+    assert!(
+        stored
+            .iter()
+            .any(|r| matches!(r, Record::Agent(Event::Divider(Divider::ModelSwitch { .. })))),
+        "REMOTE_SWITCH_MISSING: {stored:?}"
+    );
+}

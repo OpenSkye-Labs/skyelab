@@ -23,8 +23,8 @@ What a thread shows while its agent works, and the tools for reading it back. Ba
   thread still shows it. On the thread's last turn, **Retry** on that line sends its message again.
 - A thin centered line marks a change in the thread's life: **Context compacted 27k → 1.2k tokens** when the agent
   compacted its context (Codex says only **Context compacted**), **Opus 5.5 → Sonnet 5.5** (or **High → Low**) before
-  the first turn on another model or effort, naming only what changed, **Forked from conversation** under the history a
-  fork copied, and **New session** where a thread started over in a new agent session.
+  the first turn on another model or effort, naming only what changed, and **Forked from conversation** under the history a
+  fork copied.
 - The agent's todo list (Claude's `TodoWrite`, Codex's plan) is one checklist per turn that updates in place.
 - Edits (`Edit`, `Write`, `MultiEdit`) show their diff inline, colored by the file's language: added and removed
   lines are tinted, and unchanged lines away from a change fold into **N unchanged lines** (click to show them). A long
