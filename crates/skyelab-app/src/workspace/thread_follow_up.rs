@@ -124,8 +124,12 @@ impl ThreadView {
                         return Err(e);
                     }
                     // Behind any held replies, and held itself if the store refuses it.
-                    let held = unsaved.push_and_save(&store, id, Some(record), None).0;
-                    crate::workspace::sent_message::save(&store, id, &kept);
+                    let (held, stored) = unsaved.push_and_save(&store, id, Some(record), None);
+                    // Only once its own row is stored: counted while it is held, its send number would be an earlier
+                    // send's, and its files and chips would land on that bubble. A held send keeps none.
+                    if stored.is_ok() {
+                        crate::workspace::sent_message::save(&store, id, &kept);
+                    }
                     Ok((held, idle))
                 })
                 .await;
