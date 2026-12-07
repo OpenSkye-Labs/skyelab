@@ -49,8 +49,8 @@ mod models;
 mod permission;
 
 pub use attach::{
-    Attachment, CLAUDE_MAX_IMAGE_BYTES, Kind as AttachmentKind, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_IMAGE_BYTES,
-    MAX_TOTAL_BYTES, check_limits,
+    Attachment, CLAUDE_MAX_IMAGE_BYTES, Kind as AttachmentKind, MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_TOTAL_BYTES, check_limits,
 };
 pub use claude::{PLAN_TOOL, QUESTION_TOOL};
 pub use event::{
