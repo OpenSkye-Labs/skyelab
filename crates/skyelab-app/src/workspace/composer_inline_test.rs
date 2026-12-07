@@ -221,3 +221,27 @@ fn a_chips_hidden_characters_are_named_where_shown_and_sent(cx: &mut gpui::TestA
         "the agent reads it named: {sent:?}"
     );
 }
+
+#[gpui::test]
+fn a_dropped_file_joins_a_prompt_that_holds_a_context_chip(cx: &mut gpui::TestAppContext) {
+    let (_home, dir, _config, view, cx) = view_with(cx, None);
+    type_text(&view, "compare", cx);
+    view.update(cx, |t, cx| {
+        t.add_terminal_context("Terminal 1".into(), "ok", cx)
+    });
+    cx.run_until_parked();
+    type_text(&view, "with ", cx);
+    let file = dir.join("todo.md");
+    std::fs::write(&file, "other notes").expect("file");
+    view.update_in(cx, |t, window, cx| {
+        t.attach_paths(vec![file.clone()], window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(files(&view, cx), ["todo.md"]);
+    let (text, tokens) = prompt(&view, cx);
+    assert!(
+        text.ends_with("with [todo.md](skyelab-file:todo.md) "),
+        "{text:?}"
+    );
+    assert_eq!(tokens.len(), 2);
+}
