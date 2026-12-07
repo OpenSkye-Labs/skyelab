@@ -39,6 +39,7 @@ fn meta_without_a_file_name_falls_back_to_the_language() {
     for meta in [
         "",
         " {1-3}",
+        " title= notes",
         " ignore",
         " showLineNumbers",
         " .rs",

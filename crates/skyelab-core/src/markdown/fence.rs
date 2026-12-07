@@ -38,7 +38,11 @@ fn attribute(meta: &str) -> Option<&str> {
             .map(|(v, _)| v);
         match quoted {
             Some(v) => (!v.is_empty()).then_some(v),
-            None => value.split_whitespace().next(),
+            // A bare value runs to the next space; `title=` followed by a space names nothing.
+            None => value
+                .split(char::is_whitespace)
+                .next()
+                .filter(|v| !v.is_empty()),
         }
     })
 }

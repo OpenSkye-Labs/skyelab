@@ -45,6 +45,9 @@ impl Draw<'_> {
             .backgrounds(self.leaf_marks(key, code.code.len()))
             .pick(self.pick(super::select::leaf_key(key, code), 0));
         let id = key.map_or(opts.ix, |k| k.0);
+        // shortcut: the wrap state is keyed like the table's scroll (by span start, else place among siblings): two
+        // span-less HTML `<pre>`s share it, and a live reply split into rows past 2 KB re-keys a block, so a toggle made
+        // while it streams resets when the turn settles; key by reply and span if users hit it.
         // T3's header: the file name or language, then Wrap lines and the app's actions (Copy).
         let wrapped = window.use_keyed_state(("code-wrap", id), cx, |_, _| true);
         let is_wrapped = *wrapped.read(cx);
