@@ -284,6 +284,7 @@ impl Settings {
                 self.follow_up_choice(t.follow_up, cx),
                 cx,
             ),
+            self.rich_text_setting(t.rich_text_composer, cx),
         ];
         v_flex()
             .gap_8()
@@ -307,7 +308,7 @@ impl Settings {
             .when(self.scope.is_none(), |d| {
                 d.child(section(
                     "Composer",
-                    "How the prompt box sends.",
+                    "How the prompt box sends and edits.",
                     composer,
                     cx,
                 ))

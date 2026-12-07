@@ -21,22 +21,24 @@ pub(in crate::workspace) const PLACEHOLDER: &str =
 /// The composer's text field, made in `window`: its focus and caret-blink hooks live in that window.
 pub(super) fn new_prompt(window: &mut Window, cx: &mut Context<ThreadView>) -> Entity<TextInput> {
     cx.new(|cx| {
-        let enter_sends = prefs::get(cx).send_shortcut.enter_sends("");
+        let prefs = prefs::get(cx);
         TextInput::new(window, cx)
             .auto_grow(2, 10)
             .placeholder(PLACEHOLDER)
-            .submit_on_enter(enter_sends)
+            .submit_on_enter(prefs.send_shortcut.enter_sends(""))
+            .markdown(prefs.rich_text_composer)
     })
 }
 
 /// Settings → Chat's send shortcut on `prompt` for its text now: with submit-on-enter the field leaves a plain Enter
-/// to us (no new line); Shift-Enter still adds one. Called on every change and focus, so a setting changed elsewhere
-/// applies by the next keystroke.
-fn follow_send_shortcut(prompt: &Entity<TextInput>, cx: &mut App) {
-    let shortcut = prefs::get(cx).send_shortcut;
+/// to us (no new line); Shift-Enter still adds one. And its rich text switch. Called on every change and focus, so a
+/// setting changed elsewhere applies by the next keystroke.
+pub(super) fn follow_send_shortcut(prompt: &Entity<TextInput>, cx: &mut App) {
+    let prefs = prefs::get(cx);
     prompt.update(cx, |p, cx| {
-        let sends = shortcut.enter_sends(&p.value());
+        let sends = prefs.send_shortcut.enter_sends(&p.value());
         p.set_submit_on_enter(sends, cx);
+        p.set_markdown(prefs.rich_text_composer, cx);
     });
 }
 

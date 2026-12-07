@@ -51,6 +51,12 @@ A thread's own choice always wins. They live in three Settings sections:
   **⌘ + Enter always**. <kbd>⇧↩</kbd> always adds a line and <kbd>⌘↩</kbd> always sends.
 - **Chat → Follow-up behavior**: what a message sent while the agent works does. **Steer** (the default) sends it
   into the running turn, **Queue** holds it for after the turn; <kbd>⌘↩</kbd> does the other.
+- **Chat → Rich text composer**: on by default. The composer styles Markdown as you type (headings, bold, italic,
+  code, links, lists, tasks, quotes, rules, code blocks) and shows a construct's raw markers brighter while the caret
+  is in it; the agent gets exactly the Markdown you typed. <kbd>⇧↩</kbd> continues a list, task or quote item (on an
+  empty one it ends the list), <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> indent or outdent it. After ```` ``` ```` <kbd>↩</kbd>
+  starts a code block: <kbd>↩</kbd> there adds a line at the same indent, and a closing ```` ``` ```` or two blank lines
+  end it. Turn it off for a plain text box.
 - **Chat → Generate thread titles**: on by default.
 - **Chat → Visual replies**: the https hosts an agent's page may load scripts, styles and fonts from
   ([visual replies](user-guide-timeline.md)).

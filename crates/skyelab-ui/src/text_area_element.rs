@@ -6,13 +6,14 @@
 use super::ActiveTheme as _;
 use super::control_colors::{FieldColors, field_colors};
 use super::text_area::{Lines, Piece, RIGHT_MARGIN, Row};
+use super::text_area_md::{Paint, Styles, runs};
 use super::text_area_tokens::{Chips, measure_chips, place_chips};
 use super::text_input::TextInput;
 use super::text_wrap::wrap;
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Element, ElementId, ElementInputHandler, Entity, Font,
     GlobalElementId, Hsla, InspectorElementId, LayoutId, PathBuilder, Pixels, SharedString, Style,
-    TextAlign, TextRun, UnderlineStyle, Window, fill, point, px, relative, size,
+    TextAlign, TextRun, Window, fill, point, px, relative, size,
 };
 use std::ops::Range;
 
@@ -57,7 +58,7 @@ pub(super) fn plain(len: usize, font: &Font) -> TextRun {
 fn rows_of(
     text: &str,
     width: Pixels,
-    font: &Font,
+    (paint, styles): (&Paint, &Styles),
     font_size: Pixels,
     chips: &Chips,
     window: &mut Window,
@@ -78,25 +79,15 @@ fn rows_of(
                 .filter(|(c, _)| c.start >= r.start && c.end <= r.end)
             {
                 if at < c.start {
-                    total += shape(
-                        &para[at..c.start],
-                        font_size,
-                        &[plain(c.start - at, font)],
-                        window,
-                    )
-                    .width;
+                    let runs = runs(start + at..start + c.start, styles, &(0..0), paint);
+                    total += shape(&para[at..c.start], font_size, &runs, window).width;
                 }
                 total += *w;
                 at = c.end;
             }
             if at < r.end {
-                total += shape(
-                    &para[at..r.end],
-                    font_size,
-                    &[plain(r.end - at, font)],
-                    window,
-                )
-                .width;
+                let runs = runs(start + at..start + r.end, styles, &(0..0), paint);
+                total += shape(&para[at..r.end], font_size, &runs, window).width;
             }
             total
         };
@@ -152,6 +143,8 @@ impl Element for TextAreaElement {
         let line_height = window.line_height();
         let scale = window.scale_factor();
         let chips = measure_chips(&self.input, line_height, window, cx);
+        // Measuring needs no colors: the widths come from the fonts.
+        let paint = Paint::new(font, style.color, cx.theme());
         let input = self.input.clone();
         let measured = chips.clone();
         let mut layout = Style::default();
@@ -163,18 +156,19 @@ impl Element for TextAreaElement {
             });
             // Sized to its content, it asks for no width and wraps nowhere: each paragraph on one row.
             let wrap = width.unwrap_or(px(f32::MAX / 2.));
-            let (text, area_rows) = {
+            let (text, area_rows, styles) = {
                 let i = input.read(cx);
                 let a = i
                     .area
                     .as_ref()
                     .expect("a text area element draws a multi-line input");
-                (i.buffer.text().to_owned(), (a.min_rows, a.max_rows))
+                let text = i.buffer.text().to_owned();
+                (text, (a.min_rows, a.max_rows), i.md_styles())
             };
             let rows = rows_of(
                 &text,
                 wrap - RIGHT_MARGIN,
-                &font,
+                (&paint, &styles),
                 font_size,
                 &measured,
                 window,
@@ -203,11 +197,14 @@ impl Element for TextAreaElement {
         let (font, font_size) = (style.font(), style.font_size.to_pixels(window.rem_size()));
         let line_height = window.line_height();
         let row_width = bounds.size.width - RIGHT_MARGIN;
+        let mut paint = Paint::new(font.clone(), style.color, cx.theme());
         self.input.update(cx, |input, _| {
             let shows_caret = input.focus.is_focused(window) && !input.is_disabled();
             let text = input.buffer.text().to_owned();
             let empty = text.is_empty();
             let color = text_color(input, style.color, muted, &off);
+            paint.color = color;
+            let styles = input.md_styles();
             let shown: String = if empty {
                 input.placeholder.to_string()
             } else {
@@ -224,34 +221,18 @@ impl Element for TextAreaElement {
                     })
                     .collect()
             } else {
-                rows_of(&shown, row_width, &font, font_size, chips, window)
+                rows_of(
+                    &shown,
+                    row_width,
+                    (&paint, &styles),
+                    font_size,
+                    chips,
+                    window,
+                )
             };
             let marked = input.buffer.marked().unwrap_or(0..0);
             let text_piece = |range: Range<usize>, x: Pixels, window: &mut Window| {
-                let piece = |from: usize, to: usize, underline: bool| TextRun {
-                    len: to.saturating_sub(from),
-                    font: font.clone(),
-                    color,
-                    background_color: None,
-                    underline: underline.then_some(UnderlineStyle {
-                        thickness: px(1.),
-                        color: Some(color),
-                        wavy: false,
-                    }),
-                    strikethrough: None,
-                };
-                let (m0, m1) = (
-                    marked.start.clamp(range.start, range.end),
-                    marked.end.clamp(range.start, range.end),
-                );
-                let runs: Vec<_> = [
-                    piece(range.start, m0, false),
-                    piece(m0, m1, true),
-                    piece(m1, range.end, false),
-                ]
-                .into_iter()
-                .filter(|r| r.len > 0)
-                .collect();
+                let runs = runs(range.clone(), &styles, &marked, &paint);
                 let line = shape(&shown[range.clone()], font_size, &runs, window);
                 let range = if empty { 0..0 } else { range };
                 Piece {

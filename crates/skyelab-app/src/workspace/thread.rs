@@ -328,6 +328,10 @@ impl ThreadView {
         let prompt = window_owner::new_prompt(window, cx);
         let subs = vec![
             window_owner::prompt_subscription(&prompt, window, cx),
+            // A send shortcut or rich text switch changed in Settings reaches the prompt now, focused or not.
+            cx.observe_global::<super::thread_extras::prefs::ThreadPrefs>(|this, cx| {
+                window_owner::follow_send_shortcut(&this.prompt, cx)
+            }),
             cx.on_app_quit(|this, _| this.quitting()),
         ];
         let lists = window_owner::Lists::new(window.window_handle(), cx);

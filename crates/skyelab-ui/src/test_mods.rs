@@ -118,6 +118,10 @@ mod text_area_tokens_passed_keys_test;
 #[cfg(test)]
 mod text_area_tokens_test;
 #[cfg(test)]
+mod text_area_markdown_test;
+#[cfg(test)]
+mod md_live_test;
+#[cfg(test)]
 mod text_tokens_api_test;
 #[cfg(test)]
 mod text_edit_tests;

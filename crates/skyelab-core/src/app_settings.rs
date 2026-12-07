@@ -299,6 +299,8 @@ pub struct ThreadSettings {
     pub send_shortcut: SendShortcut,
     /// Settings → Chat: what a send does while a turn runs (T3's follow-up behavior). App-wide only.
     pub follow_up: FollowUp,
+    /// Settings → Chat: the composer styles its Markdown live and has T3's list and code-block keys. App-wide only.
+    pub rich_text_composer: bool,
     /// Project folder → its own new-thread defaults over these (Settings' "Applying settings for <project>").
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<PathBuf, crate::thread_defaults::ThreadDefaults>,
@@ -337,6 +339,7 @@ impl Default for ThreadSettings {
             fetch_minutes: 5,
             send_shortcut: SendShortcut::Enter,
             follow_up: FollowUp::Steer,
+            rich_text_composer: true,
             projects: BTreeMap::new(),
         }
     }
