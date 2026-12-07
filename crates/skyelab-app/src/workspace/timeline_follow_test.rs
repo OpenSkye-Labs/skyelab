@@ -74,7 +74,7 @@ fn find_reveals_an_early_match_in_a_followed_thread(cx: &mut TestAppContext) {
         .update(|_, cx| ws.read(cx).open_view(id, cx))
         .expect("open");
     let ix = view.update(cx, |v, cx| {
-        let found = matches(v.items(), "needle", &str::to_owned);
+        let found = matches(v.items(), "needle", &|_, t| t.to_owned());
         let ix = found[0];
         let find = v.find_mut();
         find.matches = found;

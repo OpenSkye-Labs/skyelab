@@ -176,6 +176,7 @@ impl FakeSource {
             kind: kind.into(),
             payload_json,
             created_at: 0,
+            sent: None,
         });
     }
 

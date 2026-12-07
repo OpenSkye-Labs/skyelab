@@ -271,8 +271,8 @@ impl ItemsView for ThreadView {
         };
         (provider == Some(skyelab_core::Provider::Claude)).then_some(Self::send_again)
     }
-    fn sent_images(&self, text: &str) -> Option<&crate::workspace::image_viewer::Sent> {
-        self.sent_images.get(text)
+    fn sent(&self, ix: usize) -> Option<&crate::workspace::sent_message::SentMessage> {
+        self.sent.get(&self.items, ix)
     }
     fn fork(&self, ix: usize) -> Option<crate::workspace::thread_extras::fork::ForkThread> {
         crate::workspace::thread_extras::fork::of(self, ix)

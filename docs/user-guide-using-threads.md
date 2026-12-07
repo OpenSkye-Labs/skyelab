@@ -37,10 +37,14 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   last one back into the prompt, and <kbd>⌘⇧V</kbd> (<kbd>Ctrl+Shift+V</kbd>) pastes what's on the clipboard now
   straight into the prompt, however long. A prompt over 120,000 characters isn't sent: the composer says by how much and keeps
   your text.
-- **Images you sent** show as thumbnails inside your message, in place of their names, also after you quit and
-  reopen SkyeLab: they are kept with the thread in SkyeLab's own data folder (readable by your user only) and deleted
-  with it. SkyeLab keeps up to 256 MB of sent images over all threads; past that the oldest go, and their messages
-  show the file name only. Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
+- **Your sent message keeps its chips**: under its text, a chip for each context and file it carried, and its images
+  as thumbnails, also after you quit and reopen SkyeLab. Click a chip to see its text (a file's, or the context the
+  agent got) under the chips; a thread or pull request chip opens its thread. The context's text isn't repeated in
+  the message itself. Images and text files are kept with the thread in SkyeLab's own data folder (readable by your
+  user only) and deleted with it. SkyeLab keeps up to 256 MB of sent files over all threads; past that the oldest go,
+  and their chips say no preview was kept. On another machine's thread a message shows its chips too, but no
+  previews or thumbnails (its files stay on that machine; both need this version). Messages from older versions still
+  show an "Attached:" line. Click one to view it large: **+** and **−** zoom, **Fit** fits it to the window again, and
   <kbd>Esc</kbd> or a click outside closes it. An image over 16,384 pixels a side, or one that would take more than
   256 MB to show (a long animation or a 16-bit image counts what it really decodes to), reads **Too large to
   preview** instead, and one SkyeLab can't read says **Can't be previewed**; images in replies, the Preview tab and
