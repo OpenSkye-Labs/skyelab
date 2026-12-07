@@ -16,7 +16,8 @@ Part of [kit.md](kit.md).
   (no caller), `clear_with` (the viewer never used it); touch handles and the edit menu.
 - Text inside a scroller moves without its item (#339: a code block with Wrap lines off scrolls sideways). An end
   stores a `Pin` (its run's index and length, and its place from the run's layout origin), so it follows its
-  characters; an end not on a run, or on a run whose length changed, reads from the item's origin as before. Keyed
+  characters (an end off every run, as a press in the block's padding, pins to the nearest run on its row that shows
+  there); an end on a run whose length changed reads from the item's origin as before. Keyed
   items never pin (their rows are virtualized). Each `Run` keeps `window.content_mask()` from its prepaint as `clip`:
   a double or triple click outside it selects nothing, since GPUI lays out (and `index_for_position` finds) the
   glyphs a scroller hides. A drag still counts hidden text as touched: a drag held past the timeline's top relies on it.

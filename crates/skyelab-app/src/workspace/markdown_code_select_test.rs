@@ -112,3 +112,19 @@ fn a_double_click_on_glyphs_the_block_hides_selects_nothing(cx: &mut gpui::TestA
     assert_eq!(selected(cx), "", "HIDDEN: a double-click outside the block's clip selected a word");
     assert!(highlight(cx).is_empty(), "HIDDEN: a selection paints");
 }
+
+#[gpui::test]
+fn a_selection_started_in_the_blocks_padding_keeps_its_text_after_a_scroll(cx: &mut gpui::TestAppContext) {
+    let (one, cx) = view(cx);
+    show(&one, cx, &[format!("Run:\n\n```rust\n{}\n```\n\nand then more words.", line())]);
+    unwrap(cx);
+    let b = body(cx);
+    let y = b.top() + px(12.);
+    // Left of the line, in the block's padding: on no glyph.
+    drag(cx, point(b.left() + px(4.), y), point(b.left() + px(160.), y));
+    let text = selected(cx);
+    assert!(text.starts_with("let value"), "the drag selected from the line start: {text:?}");
+    scroll_right(cx, 100.);
+    assert!(body(cx).left() < b.left() - px(50.), "the block scrolled");
+    assert_eq!(selected(cx), text, "SHIFTED: a selection started in the padding lost its start");
+}

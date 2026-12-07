@@ -71,17 +71,31 @@ struct Pin {
 }
 
 impl Pin {
-    /// `at` pinned to `item`'s run `run`, else to the run whose layout holds it. A keyed item's rows are virtualized
+    /// `at` pinned to `item`'s run `run`, else to the run whose layout holds it, else to the nearest run on its row
+    /// that shows there (a press in a code block's padding or past a line's end). A keyed item's rows are virtualized
     /// (their indices change as it scrolls), so its ends stay on the item.
     fn at(item: &Item, run: Option<usize>, at: Point<Pixels>) -> Option<Self> {
         if item.keyed.is_some() {
             return None;
         }
-        let run = run.or_else(|| {
-            item.runs
-                .iter()
-                .position(|r| r.layout.bounds().contains(&at))
-        })?;
+        let gap = |b: Bounds<Pixels>| {
+            f32::from((b.left() - at.x).max(at.x - b.right()).max(Pixels::ZERO))
+        };
+        let on_row = || {
+            let rows = item.runs.iter().enumerate().filter(|(_, r)| {
+                let b = r.layout.bounds();
+                r.clip.contains(&at) && at.y >= b.top() && at.y < b.bottom()
+            });
+            rows.min_by(|a, b| gap(a.1.layout.bounds()).total_cmp(&gap(b.1.layout.bounds())))
+                .map(|(ix, _)| ix)
+        };
+        let run = run
+            .or_else(|| {
+                item.runs
+                    .iter()
+                    .position(|r| r.layout.bounds().contains(&at))
+            })
+            .or_else(on_row)?;
         let text = item.runs.get(run)?;
         Some(Self {
             run,
