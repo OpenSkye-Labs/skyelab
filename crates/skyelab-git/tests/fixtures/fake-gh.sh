@@ -9,7 +9,8 @@
 # Logged in when "$GH_CONFIG_DIR/fake-login" exists (its content is the login). `pr view` prints
 # "$GH_CONFIG_DIR/fake-pr.json" when it exists, else an open PR whose one check passed. `pr list` / `issue list`
 # print "$GH_CONFIG_DIR/fake-prs.json" / "fake-issues.json" when they exist, else a short default list; a
-# "$GH_CONFIG_DIR/fake-hold" file makes them hang for 30 s.
+# "$GH_CONFIG_DIR/fake-hold" file makes them hang for 30 s. A `pr list --search=…` prints "fake-prs-search.json" there
+# instead, when it exists (the `#` menu's search past the first list).
 #   fake-gh.actions  one line per `pr merge` / `pr review` call (its args)     fake-gh.review-body  stdin of `pr review`
 #   fake-gh.repoview  one line per `repo view` call (its args)
 # A "$GH_CONFIG_DIR/fake-action-fail" file makes `pr merge` and `pr review` fail (exit 1) with its text on stderr. A
@@ -80,6 +81,7 @@ case "$1 $2" in
   # A hung gh, for timeout tests.
   [ -f "$dir/fake-hold" ] && sleep 30
   if [ "$1" = pr ]; then fixture="$dir/fake-prs.json"; else fixture="$dir/fake-issues.json"; fi
+  case "$*" in *--search=*) [ "$1" = pr ] && [ -f "$dir/fake-prs-search.json" ] && fixture="$dir/fake-prs-search.json" ;; esac
   if [ -f "$fixture" ]; then
     cat "$fixture"
   elif [ "$1" = pr ]; then
