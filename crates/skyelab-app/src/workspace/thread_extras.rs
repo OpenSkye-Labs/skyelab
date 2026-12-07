@@ -40,6 +40,9 @@ mod fork_test;
 #[cfg(all(test, unix))]
 #[path = "fork_worktree_test.rs"]
 mod fork_worktree_test;
+#[cfg(test)]
+#[path = "fresh_install_mode_test.rs"]
+mod fresh_install_mode_test;
 #[cfg(all(test, unix))]
 #[path = "handoff_chain_test.rs"]
 mod handoff_chain_test;

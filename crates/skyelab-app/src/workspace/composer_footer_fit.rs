@@ -4,7 +4,8 @@
 //! account is the only place a window shows it (#69), so it always keeps at least `MIN_SHOWN` letters of its name,
 //! whatever the width. Room goes out in the footer's order (#178): the account (whole, against the context meter's short
 //! form, #236), then the meter's word and the git state, then a draft's checkout menu, then the machine (#287: the
-//! Local/New worktree choice stays beside the branch while it can still be made, as T3's does). The chips' widths are
+//! Local/New worktree choice stays beside the branch while it can still be made, as T3's does), then the permissions
+//! chip's name (#310; Full access always shows its name). The chips' widths are
 //! measured in render; the row's comes from the last frame, so the view redraws only when the choice changes
 //! (docs/gpui/fitting.md).
 
@@ -25,6 +26,9 @@ pub(in crate::workspace) struct Labels {
     pub meter: bool,
     /// The "…" menu is drawn: some chip moved into it.
     pub more: bool,
+    /// The permissions chip draws its mode's name, else its icon alone (Full access always says so: its name is in
+    /// the end's widths, and `perms_label` is zero).
+    pub perms: bool,
 }
 
 /// Each part's width laid out alone.
@@ -46,6 +50,9 @@ pub(in crate::workspace) struct Widths {
     pub checkout_word: Option<Pixels>,
     /// The "…" button.
     pub more: Pixels,
+    /// What the permissions chip's name adds to the end's widths (measured with its icon alone): the last label
+    /// to get room (#310).
+    pub perms_label: Pixels,
 }
 
 #[derive(Default)]
@@ -67,6 +74,7 @@ fn choose(row: Pixels, w: Widths) -> Labels {
             checkout: true,
             meter: true,
             more: false,
+            perms: true,
         };
     }
     // The account and the end, one gap apart; the checkout's word after a send is always there.
@@ -98,11 +106,16 @@ fn choose(row: Pixels, w: Widths) -> Labels {
     let machine = meter
         && (checkout || w.checkout_menu.is_none())
         && w.machine.is_some_and(|m| room >= chip(m));
+    let more = (w.machine.is_some() && !machine) || (w.checkout_menu.is_some() && !checkout);
+    // What is left after everything above, for the permissions chip's name.
+    room -= w.machine.filter(|_| machine).map_or(Pixels::ZERO, chip);
+    room -= if more { w.more + GAP } else { Pixels::ZERO };
     Labels {
         machine,
         checkout,
         meter,
-        more: (w.machine.is_some() && !machine) || (w.checkout_menu.is_some() && !checkout),
+        more,
+        perms: room >= w.perms_label,
     }
 }
 
@@ -149,6 +162,7 @@ mod tests {
             checkout_menu: Some(px(110.)),
             checkout_word: None,
             more: px(24.),
+            perms_label: px(0.),
         }
     }
 
@@ -163,6 +177,7 @@ mod tests {
                 checkout: false,
                 meter: true,
                 more: true,
+                perms: true,
             },
             "the chips went into the \"…\" first"
         );
@@ -181,6 +196,7 @@ mod tests {
                 checkout: true,
                 meter: true,
                 more: false,
+                perms: true,
             }
         );
         // #287: room for the checkout menu and the "…" but not the machine: the menu stays beside the branch.
@@ -192,6 +208,7 @@ mod tests {
                 checkout: true,
                 meter: true,
                 more: true,
+                perms: true,
             }
         );
         let narrow = choose(px(304. + 127. + 31.), widths());
@@ -202,6 +219,7 @@ mod tests {
                 checkout: false,
                 meter: true,
                 more: true,
+                perms: true,
             },
             "no room for the checkout and the \"…\": both went into it (#211: one order)"
         );
@@ -238,6 +256,7 @@ mod tests {
             checkout_menu: None,
             checkout_word: None,
             more: px(24.),
+            perms_label: px(0.),
         };
         // Chrome 16 + 1 gap (8) = 24. The whole account and the short meter fit; the whole meter not.
         let row = px(24. + 90. + 30. + 20.);

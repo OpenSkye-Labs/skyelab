@@ -17,6 +17,7 @@ fn widths() -> Widths {
         checkout_menu: Some(px(110.)),
         checkout_word: None,
         more: px(24.),
+        perms_label: px(0.),
     }
 }
 
@@ -52,4 +53,19 @@ fn labels_only_grow_with_the_row_and_never_swap() {
         hit_band,
         "the sweep reached the width band where the labels swapped"
     );
+}
+
+/// #310: the permissions chip's name is the last label to get room, after the machine's.
+#[test]
+fn the_permissions_name_gives_way_before_the_machine() {
+    let w = Widths {
+        checkout_menu: None,
+        perms_label: px(40.),
+        ..widths()
+    };
+    // Chrome 24, account 100, end 180, machine 190 + its divider and gaps (17): the machine just fits.
+    let tight = choose(px(24. + 100. + 180. + 207.), w);
+    assert!(tight.machine && !tight.perms, "{tight:?}");
+    let roomy = choose(px(24. + 100. + 180. + 207. + 40.), w);
+    assert!(roomy.machine && roomy.perms, "{roomy:?}");
 }

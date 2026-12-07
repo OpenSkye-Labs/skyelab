@@ -16,6 +16,7 @@ fn widening_the_row_never_hides_the_machine_for_the_meters_word() {
         checkout_menu: None,
         checkout_word: None,
         more: px(24.),
+        perms_label: px(0.),
     };
     let mut prev = choose(px(200.), w);
     for r in 201..=600 {

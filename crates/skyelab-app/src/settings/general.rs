@@ -283,7 +283,7 @@ impl Settings {
                 self.report(save, "the visual reply width", cx);
                 self.set_threads(
                     move |t| {
-                        t.permission_mode = fresh.permission_mode.clone();
+                        t.permission_mode = Some(prefs::FRESH_INSTALL_MODE.as_str().to_owned());
                         t.claude_model = fresh.claude_model.clone();
                         t.claude_effort = fresh.claude_effort.clone();
                         t.codex_model = fresh.codex_model.clone();

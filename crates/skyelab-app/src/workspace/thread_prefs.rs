@@ -57,8 +57,36 @@ pub(crate) fn get(cx: &App) -> ThreadSettings {
     )
 }
 
-/// The permission mode a new thread in project folder `dir` starts in: the project's or the app's pick, else Ask.
-/// Full access only ever starts from a pick (T3 defaults to it; we don't, #126). An unknown value reads as Ask.
+/// A fresh install (no settings.toml and no projects in `store`) starts new threads on Full access (#310): it saves
+/// that as the app's default, now and on the UI thread, so a later save (the window frame) finds it. Anything unsure
+/// (a settings file that can't be read for presence, a store with projects) keeps Ask, as an install from before did.
+pub(crate) fn fresh_install_mode(store: &super::super::SharedStore, cx: &mut App) {
+    let no_projects = store
+        .lock()
+        .is_ok_and(|s| s.list_projects().is_ok_and(|p| p.is_empty()));
+    start_fresh_install(no_projects, cx);
+}
+
+/// [`fresh_install_mode`] with the store's answer.
+pub(crate) fn start_fresh_install(no_projects: bool, cx: &mut App) {
+    let Some(p) = path(cx) else { return };
+    if !no_projects || !matches!(p.try_exists(), Ok(false)) {
+        return;
+    }
+    let mode = Some(FRESH_INSTALL_MODE.as_str().to_owned());
+    if let Err(e) = AppSettings::update(&p, |s| s.threads.permission_mode = mode.clone()) {
+        eprintln!("saving the fresh install's permission mode: {e:#}");
+    }
+    // `path` came from the installed global, so it is there.
+    cx.global_mut::<ThreadPrefs>().settings.permission_mode = mode;
+}
+
+/// Where a fresh install's new threads start, as T3's do (#310, reversing #126): saved as the app's pick on first
+/// launch, so Settings → Chat shows it and an existing install's choice (or its Ask) is kept.
+pub(crate) const FRESH_INSTALL_MODE: skyelab_agent::Mode = skyelab_agent::Mode::Bypass;
+
+/// The permission mode a new thread in project folder `dir` starts in: the project's or the app's pick, else Ask (an
+/// install from before #310 with no pick). An unknown value reads as Ask.
 pub(crate) fn new_thread_mode(
     settings: &ThreadSettings,
     dir: &std::path::Path,

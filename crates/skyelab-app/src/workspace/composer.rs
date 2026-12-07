@@ -1,6 +1,6 @@
 //! How the composer looks, after T3's (docs/design/t3-reference-chat.md §4): the queue above a rounded card holding the
-//! attachments, the prompt and a control row (attach and the permission chip; the model chip and Send), and a footer
-//! strip under it (machine, account, checkout, changes, branch). Behavior lives in `composer_state.rs`.
+//! attachments, the prompt and a control row (attach; the model chip, the mic and Send), and a footer strip under it
+//! (machine, checkout, account on the left; changes, branch, permissions on the right). Behavior lives in `composer_state.rs`.
 
 // The composer's parts. Their `super::` paths name the workspace's modules through the imports below.
 #[path = "composer_attach.rs"]
@@ -321,8 +321,8 @@ impl ThreadView {
         context
     }
 
-    /// The row inside the card under the prompt, T3's: attach and the permission chip on the left; the model chip
-    /// and Send on the right. A narrow card (a right panel open) keeps only the chips' icons, and the model chip gives
+    /// The row inside the card under the prompt, T3's: attach on the left; the model chip, the mic and Send on the
+    /// right (the permissions chip is the footer's, `composer_footer_end.rs`). A narrow card (a right panel open) keeps only the chips' icons, and the model chip gives
     /// way by itself (`composer_model_chip.rs`).
     fn render_controls(&self, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         let width = self.composer.width.get();
@@ -343,10 +343,6 @@ impl ThreadView {
                         this.attach_files(&AttachFiles, window, cx)
                     })),
             )
-            .child(self.render_mode_picker(
-                crate::workspace::thread_render::mode_picker::icon_only(width),
-                cx,
-            ))
             .child(self.render_model_chip(chip, account_default, window, cx))
             .children(self.render_voice(cx))
             .child(

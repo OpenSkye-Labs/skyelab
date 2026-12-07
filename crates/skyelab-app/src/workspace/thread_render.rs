@@ -5,7 +5,6 @@ use super::thread_find::FindHost as _;
 use super::{NewThread, OpenSettings, OpenThread, SelectProject};
 use crate::ui;
 use crate::ui::ActiveTheme as _;
-use crate::ui::PopupMenuItem;
 use crate::ui::SkyeIcon;
 use crate::ui::TestSupportExt as _;
 use crate::ui::{Button, Tooltip};
@@ -16,6 +15,8 @@ use gpui::{
 
 #[path = "thread_mode_picker.rs"]
 pub(super) mod mode_picker;
+#[path = "new_thread_hero.rs"]
+mod new_thread_hero;
 #[path = "subagent_strip.rs"]
 pub(super) mod subagent_strip;
 
@@ -303,9 +304,15 @@ impl Render for ThreadView {
                 ))
                 .pl(super::chat_lane::PAD + lane.start)
                 .pr(super::chat_lane::PAD + lane.end)
-                .child({
-                    let (title, hint) = self.empty_copy(project);
-                    ui::EmptyState::new(title).hint(hint).page()
+                .child(match self.thread.is_none() && !self.is_side_chat() {
+                    true => self.render_new_thread_hero(cx),
+                    false => {
+                        let (title, hint) = self.empty_copy(project);
+                        ui::EmptyState::new(title)
+                            .hint(hint)
+                            .page()
+                            .into_any_element()
+                    }
                 })
                 .into_any_element()
         } else {
