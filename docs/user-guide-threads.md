@@ -99,7 +99,8 @@ same thread is being made (from any window) does nothing, so a double click make
 
 ### Edit from here
 
-Under one of your sent messages, the pen button (**Edit from here**) takes the conversation back to just before that
+Under one of your sent messages, the pen button (**Edit from here**, beside Copy in the row that shows on hover or
+keyboard focus) takes the conversation back to just before that
 message so you can change it. It asks first. SkyeLab can't rewind an agent's session in place (Claude Code could resume
 at an earlier message, but SkyeLab doesn't keep the ids it needs; Codex, Cursor and Antigravity can't), so for every
 provider it makes a fork as above, with the conversation up to before the message, under the same account, and puts
