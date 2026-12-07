@@ -136,3 +136,38 @@ fn the_bound_holds_over_both_file_tables_oldest_table_first() {
         "the older table's row went first"
     );
 }
+
+/// The older table is trimmed first: a pass over the newer table first could free enough to keep an old row while a
+/// newer one went.
+#[test]
+fn an_old_row_goes_before_a_newer_tables_row() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("store.db");
+    let id = thread(&Store::open(&path).expect("store"));
+    let raw = rusqlite::Connection::open(&path).expect("raw");
+    raw.execute(
+        "INSERT INTO sent_images (thread_id, shown, name, data, created_at) VALUES (?1, 'x', 'old.png', zeroblob(40), 1)",
+        [id],
+    )
+    .expect("an old row");
+    drop(raw);
+    let s = Store::open(&path).expect("store");
+    let file = |name: &str, n: usize| SentImage {
+        shown: "y".into(),
+        nth: Some(0),
+        name: name.into(),
+        data: vec![1; n],
+        saved_at: 0,
+    };
+    s.save_sent_images(id, &[file("a.png", 100), file("b.png", 200)])
+        .expect("save");
+    s.trim_sent_images(250).expect("trim");
+    let names: Vec<String> = (s.sent_images(id).expect("read").into_iter())
+        .map(|i| i.name)
+        .collect();
+    assert_eq!(
+        names,
+        ["b.png"],
+        "the old row went first, then the oldest new one"
+    );
+}

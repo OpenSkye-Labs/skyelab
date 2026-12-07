@@ -164,7 +164,7 @@ impl Store {
 
 /// Deletes the oldest files of both tables (the older table's first) until the rest fit in `max_bytes`.
 fn trim(conn: &rusqlite::Connection, max_bytes: i64) -> Result<()> {
-    for (table, src) in [("sent_files", 1), ("sent_images", 0)] {
+    for (table, src) in [("sent_images", 0), ("sent_files", 1)] {
         conn.execute(
             &format!(
                 "DELETE FROM {table} WHERE id IN (
