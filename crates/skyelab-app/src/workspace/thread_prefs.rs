@@ -24,21 +24,10 @@ impl Global for ThreadPrefs {}
 
 /// Loads Settings → Threads from `path` (the app's `settings.toml`; a missing or unreadable file gives the defaults).
 pub(crate) fn install(path: Option<PathBuf>, cx: &mut App) {
-    // No settings.toml yet: a fresh install, whose new threads start on Full access (#310). An existing file without
-    // a pick keeps Ask, as before.
-    let fresh = path.as_deref().is_some_and(|p| !p.exists());
-    let mut loaded = path
+    let loaded = path
         .as_deref()
         .and_then(|p| AppSettings::load(p).ok())
         .unwrap_or_default();
-    if let Some(p) = path.as_deref().filter(|_| fresh) {
-        let mode = Some(FRESH_INSTALL_MODE.as_str().to_owned());
-        loaded.threads.permission_mode = mode.clone();
-        // Written now, once, on the UI thread: a later save (the window frame) must find it, not race it.
-        if let Err(e) = AppSettings::update(p, |s| s.threads.permission_mode = mode) {
-            eprintln!("saving the fresh install's permission mode: {e:#}");
-        }
-    }
     cx.set_global(super::super::saved_views::SidebarViews(
         loaded.sidebar_views,
     ));
@@ -66,6 +55,30 @@ pub(crate) fn get(cx: &App) -> ThreadSettings {
         },
         |p| p.settings.clone(),
     )
+}
+
+/// A fresh install (no settings.toml and no projects in `store`) starts new threads on Full access (#310): it saves
+/// that as the app's default, now and on the UI thread, so a later save (the window frame) finds it. Anything unsure
+/// (a settings file that can't be read for presence, a store with projects) keeps Ask, as an install from before did.
+pub(crate) fn fresh_install_mode(store: &super::super::SharedStore, cx: &mut App) {
+    let no_projects = store
+        .lock()
+        .is_ok_and(|s| s.list_projects().is_ok_and(|p| p.is_empty()));
+    start_fresh_install(no_projects, cx);
+}
+
+/// [`fresh_install_mode`] with the store's answer.
+pub(crate) fn start_fresh_install(no_projects: bool, cx: &mut App) {
+    let Some(p) = path(cx) else { return };
+    if !no_projects || !matches!(p.try_exists(), Ok(false)) {
+        return;
+    }
+    let mode = Some(FRESH_INSTALL_MODE.as_str().to_owned());
+    if let Err(e) = AppSettings::update(&p, |s| s.threads.permission_mode = mode.clone()) {
+        eprintln!("saving the fresh install's permission mode: {e:#}");
+    }
+    // `path` came from the installed global, so it is there.
+    cx.global_mut::<ThreadPrefs>().settings.permission_mode = mode;
 }
 
 /// Where a fresh install's new threads start, as T3's do (#310, reversing #126): saved as the app's pick on first

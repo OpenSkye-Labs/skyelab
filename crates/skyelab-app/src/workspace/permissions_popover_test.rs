@@ -89,4 +89,10 @@ fn the_keyboard_lands_on_the_mode_moves_and_picks(cx: &mut TestAppContext) {
     press("enter", cx);
     assert_eq!(thread.read_with(cx, |t, _| t.mode), Mode::AcceptEdits);
     assert!(cx.debug_bounds("permission-popover").is_none(), "Enter closes it");
+    // Space picks too, from the mode the popover reopens on.
+    let chip = button(cx, "Permissions: Accept edits");
+    click_on(cx, chip.bounds().center());
+    press("left", cx);
+    press("space", cx);
+    assert_eq!(thread.read_with(cx, |t, _| t.mode), Mode::Plan);
 }

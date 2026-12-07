@@ -33,6 +33,31 @@ pub(in crate::workspace) fn mode_label(mode: skyelab_agent::Mode) -> (&'static s
     }
 }
 
+/// The segment the popover opens on: `mode` when offered, else the first offered, else none.
+fn landing(
+    mode: skyelab_agent::Mode,
+    offered: &[skyelab_agent::Mode],
+) -> Option<skyelab_agent::Mode> {
+    offered
+        .iter()
+        .find(|m| **m == mode)
+        .or(offered.first())
+        .copied()
+}
+
+#[cfg(test)]
+#[test]
+fn the_popover_lands_on_an_offered_mode() {
+    use skyelab_agent::Mode;
+    assert_eq!(landing(Mode::Plan, &Mode::ALL), Some(Mode::Plan));
+    // Another machine's thread in Full access, which that machine never offers here.
+    assert_eq!(
+        landing(Mode::Bypass, &[Mode::Default, Mode::Plan]),
+        Some(Mode::Default)
+    );
+    assert_eq!(landing(Mode::Plan, &[]), None, "its list hasn't arrived");
+}
+
 impl ThreadView {
     /// The modes this thread's picker offers: another machine's thread only that machine's (never Full access,
     /// which is turned on there).
@@ -69,8 +94,13 @@ impl ThreadView {
                 .tooltip(ui::Tooltip::text(super::super::side_chat::PLAN_ONLY))
                 .into_any_element();
         }
-        let (view, focus) = (cx.entity().downgrade(), self.mode_focus.clone());
-        let current = self.mode;
+        let view = cx.entity().downgrade();
+        // The segment the keyboard lands on: the picked mode, else the first offered (another machine's thread may
+        // be in a mode that machine doesn't offer here); none while that machine's list hasn't arrived.
+        let offered = self.offered_modes();
+        let land = landing(self.mode, &offered)
+            .and_then(|m| skyelab_agent::Mode::ALL.iter().position(|a| *a == m))
+            .and_then(|ix| self.mode_focus.get(ix).cloned());
         Button::new("permission-mode")
             .ghost()
             .xsmall()
@@ -90,8 +120,7 @@ impl ThreadView {
             })
             .on_open_change(move |open, window, cx| {
                 // Keyboard users land on the picked mode, as in a radio group.
-                let ix = skyelab_agent::Mode::ALL.iter().position(|m| *m == current);
-                if let Some(h) = ix.and_then(|ix| focus.get(ix)).filter(|_| *open) {
+                if let Some(h) = land.as_ref().filter(|_| *open) {
                     h.focus(window, cx);
                 }
             })
