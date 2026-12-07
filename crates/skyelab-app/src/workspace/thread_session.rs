@@ -281,9 +281,7 @@ impl ThreadView {
             match self.send_account() {
                 Ok(account) => {
                     if let Some(next) = self.composer.queue.pop() {
-                        let shown = super::composer::shown_prompt(&next.text, &next.attachments);
-                        self.keep_images(&shown, &next.attachments);
-                        self.push(&Record::Prompt(shown), cx);
+                        self.push(&Record::Prompt(next.text.clone()), cx);
                         let resume = self.thread.clone();
                         self.start_agent(next.text, next.attachments, account, resume, false, cx);
                         self.in_background(cx, move || {

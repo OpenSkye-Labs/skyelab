@@ -76,7 +76,7 @@ fn a_v28_database_upgrades_and_keeps_its_rows() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .expect("version");
-    assert_eq!(version, 32);
+    assert_eq!(version, 33);
 }
 
 #[test]
@@ -92,5 +92,5 @@ fn a_fresh_database_reaches_v29_with_its_own_store_id() {
         .expect("raw")
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .expect("version");
-    assert_eq!(version, 32);
+    assert_eq!(version, 33);
 }

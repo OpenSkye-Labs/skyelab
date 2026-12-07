@@ -21,7 +21,6 @@ fn a_sent_image_shows_again_in_the_reopened_thread(cx: &mut TestAppContext) {
         Attachment::new("bomb.png", image_bombs::png(100_000, 100_000)).expect("a PNG"),
         Attachment::new("notes.txt", b"hi".to_vec()).expect("text"),
     ];
-    let shown = super::thread::composer::shown_prompt("turn", &files);
     one.view.update_in(cx, |v, window, cx| {
         let account = v.config.accounts[0].clone();
         v.launch("turn".into(), files.clone(), account, None, window, cx)
@@ -31,7 +30,6 @@ fn a_sent_image_shows_again_in_the_reopened_thread(cx: &mut TestAppContext) {
     });
     // A follow-up to the running agent keeps its image too.
     let more = vec![Attachment::new("second.png", image_bombs::png(4, 4)).expect("a PNG")];
-    let second = super::thread::composer::shown_prompt("turn", &more);
     let sent = one.view.update(cx, |v, cx| {
         let account = v.config.accounts[0].clone();
         v.follow_up("turn".into(), more.clone(), false, &account, cx)
@@ -40,7 +38,7 @@ fn a_sent_image_shows_again_in_the_reopened_thread(cx: &mut TestAppContext) {
     wait_until(cx, "the follow-up's image is stored", |cx| {
         let id = one.view.read_with(cx, |v, _| v.thread.as_ref().map(|t| t.id)).expect("row");
         let kept = one.store.lock().expect("store lock").sent_images(id).expect("read");
-        kept.iter().any(|i| i.shown == second)
+        kept.iter().any(|i| i.nth == Some(1))
     });
     let (thread, config) = one
         .view
@@ -55,21 +53,36 @@ fn a_sent_image_shows_again_in_the_reopened_thread(cx: &mut TestAppContext) {
             ThreadView::open(thread.clone(), config, backend, window, cx)
         })
     });
+    // Both prompts read "turn": each keeps its own send's files (#326), never the later one's.
+    let prompts = |v: &ThreadView| -> Vec<usize> {
+        (v.items.iter().enumerate())
+            .filter(|(_, i)| matches!(i, super::thread_model::Item::Prompt(t) | super::thread_model::Item::Steer(t) if t == "turn"))
+            .map(|(ix, _)| ix)
+            .collect()
+    };
     wait_until(cx, "the reopened thread's images", |cx| {
         reopened.read_with(cx, |v: &ThreadView, _| {
-            v.sent_images.contains_key(&shown) && v.sent_images.contains_key(&second)
+            let p = prompts(v);
+            p.len() == 2 && p.iter().all(|ix| v.sent.get(&v.items, *ix).is_some())
         })
     });
     reopened.read_with(cx, |v, _| {
-        let sent = &v.sent_images[&shown];
-        let names: Vec<&str> = sent.iter().map(|(n, _)| n.as_ref()).collect();
-        assert_eq!(names, ["pasted-1.png", "bomb.png"], "the images only, in order");
-        assert!(sent[0].1.is_ok(), "the real image draws again");
-        assert!(sent[1].1.is_err(), "the bomb stays refused by the image limits");
+        let p = prompts(v);
+        let first = v.sent.get(&v.items, p[0]).expect("the first send");
+        let names: Vec<&str> = first.images.iter().map(|(n, _)| n.as_ref()).collect();
+        assert_eq!(names, ["pasted-1.png", "bomb.png"], "the images, in order");
+        assert!(first.images[0].1.is_ok(), "the real image draws again");
+        assert!(first.images[1].1.is_err(), "the bomb stays refused by the image limits");
+        assert_eq!(first.texts, [("notes.txt".to_owned(), "hi".to_owned())], "a text file for its chip");
+        let meta = first.meta.as_ref().expect("its chips");
+        assert_eq!(meta.files, ["pasted-1.png", "bomb.png", "notes.txt"]);
+        let second = v.sent.get(&v.items, p[1]).expect("the second send");
+        let names: Vec<&str> = second.images.iter().map(|(n, _)| n.as_ref()).collect();
+        assert_eq!(names, ["second.png"], "its own image only");
     });
-    // Deleting the thread deletes its images.
+    // Deleting the thread deletes its files.
     let s = one.store.lock().expect("store lock");
-    assert_eq!(s.sent_images(thread.id).expect("read").len(), 3);
+    assert_eq!(s.sent_images(thread.id).expect("read").len(), 4);
     s.set_thread_deleted(thread.id, true).expect("trash");
     s.purge_thread(thread.id).expect("purge");
     assert!(s.sent_images(thread.id).expect("read").is_empty(), "gone with the thread");
@@ -92,6 +105,7 @@ fn the_store_keeps_the_newest_images_within_its_bound() {
         .expect("thread");
     let image = |n: u8| SentImage {
         shown: format!("m{n}"),
+        nth: Some(0),
         name: format!("{n}.png"),
         data: vec![n; 100],
         saved_at: 0,
@@ -112,17 +126,24 @@ fn the_store_keeps_the_newest_images_within_its_bound() {
     assert!(store.sent_images(thread.id).expect("read").is_empty());
 }
 
-/// Two messages with the same text each keep only their own images after a relaunch: the later one's, as in memory
-/// (`keep_images` replaces), never both sets on each bubble.
+/// Two messages sent before #326 with the same text each show only the later send's images after a relaunch (their
+/// rows have no send number), never both sets on each bubble.
 #[test]
-fn a_repeated_message_shows_only_the_later_images() {
+fn a_repeated_old_message_shows_only_the_later_images() {
     let row = |name: &str, saved_at: i64| SentImage {
         shown: "fix this\n\nAttached: x.png".into(),
+        nth: None,
         name: name.into(),
         data: image_bombs::png(4, 4),
         saved_at,
     };
-    let by = super::image_viewer::from_store(vec![row("first.png", 1), row("second.png", 2)]);
-    let names: Vec<&str> = by["fix this\n\nAttached: x.png"].iter().map(|(n, _)| n.as_ref()).collect();
-    assert_eq!(names, ["second.png"]);
+    let mut sent = super::sent_message::SentMessages::default();
+    sent.load(vec![row("first.png", 1), row("second.png", 2)], Vec::new());
+    let items = [super::thread_model::Item::Prompt("fix this\n\nAttached: x.png".into())];
+    let both = [items[0].clone(), items[0].clone()];
+    for (items, ix) in [(&items[..], 0), (&both[..], 1)] {
+        let got = sent.get(items, ix).expect("found by text");
+        let names: Vec<&str> = got.images.iter().map(|(n, _)| n.as_ref()).collect();
+        assert_eq!(names, ["second.png"]);
+    }
 }

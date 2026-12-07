@@ -57,7 +57,7 @@ pub(in crate::workspace) fn fits(provider: Provider, model: &str) -> bool {
     }
 }
 
-/// The text a prompt is stored and shown as: what the agent got, plus the names of its files.
+/// A queued prompt's pill: its text, plus the names of its files (a sent one draws them as chips, `sent_message.rs`).
 pub(in crate::workspace) fn shown_prompt(text: &str, attachments: &[Attachment]) -> String {
     if attachments.is_empty() {
         return text.to_owned();

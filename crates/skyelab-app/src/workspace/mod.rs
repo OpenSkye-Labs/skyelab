@@ -68,6 +68,7 @@ mod mermaid;
 mod mermaid_block;
 pub(crate) mod onboarding;
 mod plan_menu;
+mod sent_message;
 mod settings_tab;
 mod setup_flow;
 mod shown_text;

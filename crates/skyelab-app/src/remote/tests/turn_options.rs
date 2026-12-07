@@ -2,7 +2,7 @@
 //! mode, under this machine's bound account, and gets the files; anything this machine doesn't offer is refused
 //! before a thread exists.
 
-use super::calls::{connect_hello, error_of, sharing_workspace};
+use super::calls::{Fixture, connect_hello, error_of, sharing_workspace};
 use super::*;
 use skyelab_protocol::{TurnOptions, WireAttachment};
 
@@ -80,13 +80,17 @@ fn picks_reach_the_agent_and_the_account_stays_this_machines(cx: &mut TestAppCon
         .project_model(project_id)
         .expect("model");
     assert_eq!(default, Default::default());
-    wait_until(cx, "the file reached the agent", |_| {
-        while let Ok(msg) = client.inbox.try_recv() {
-            if let ServerMessage::Event(e) = msg {
-                events.push(e);
-            }
-        }
-        events.iter().any(|e| e.payload_json.contains("notes.txt"))
+    kept_with_its_send(&f, thread_id, "notes.txt", cx);
+}
+
+/// The sent file is kept with its send on this machine (#326: the prompt no longer names it in an "Attached:" line).
+fn kept_with_its_send(f: &Fixture, thread_id: i64, name: &str, cx: &mut VisualTestContext) {
+    wait_until(cx, "the file is kept with its send", |_| {
+        let s = f.store.lock().expect("lock");
+        s.sent_images(thread_id)
+            .expect("read")
+            .iter()
+            .any(|i| i.name == name)
     });
 }
 
@@ -184,23 +188,14 @@ fn files_alone_start_a_thread(cx: &mut TestAppContext) {
             }),
         },
     );
-    match client.reply(2, &mut events, cx) {
+    let thread_id = match client.reply(2, &mut events, cx) {
         ServerMessage::Response {
-            result: Answer::ThreadStarted { .. },
+            result: Answer::ThreadStarted { thread_id },
             ..
-        } => {}
+        } => thread_id,
         other => panic!("a files-only start was refused: {other:?}"),
-    }
-    wait_until(cx, "the file reached the agent", |_| {
-        while let Ok(msg) = client.inbox.try_recv() {
-            if let ServerMessage::Event(e) = msg {
-                events.push(e);
-            }
-        }
-        events
-            .iter()
-            .any(|e| e.payload_json.contains("only-file.txt"))
-    });
+    };
+    kept_with_its_send(&f, thread_id, "only-file.txt", cx);
 }
 
 #[gpui::test]

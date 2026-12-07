@@ -1,5 +1,5 @@
 //! #248.3: a sent image sits once, inside its message's bubble: no "Attached:" line repeats its name there, while a
-//! file with no thumbnail keeps its line.
+//! file with no thumbnail keeps its line. A message sent before #326, as its row and images were stored then.
 
 use super::thread_model::{Items, Record, apply};
 use gpui::TestAppContext;
@@ -13,11 +13,12 @@ fn the_thumbnail_is_inside_the_bubble_and_not_named_again(cx: &mut TestAppContex
         skyelab_agent::Attachment::new("pasted-1.png", png).expect("a PNG"),
         skyelab_agent::Attachment::new("notes.txt", b"hi".to_vec()).expect("text"),
     ];
-    let shown = super::thread::composer::shown_prompt("look at this", &files);
+    let shown = "look at this\n\nAttached: pasted-1.png, notes.txt".to_owned();
     let mut items = Items::default();
     apply(&mut items, &Record::Prompt(shown.clone()));
     one.view.update(cx, |v, cx| {
-        v.keep_images(&shown, &files);
+        let rows = super::sent_message::SentMessages::old_rows(&shown, &files);
+        v.sent.load(rows, Vec::new());
         v.items = items;
         v.lists.reset(v.items.len(), cx);
         cx.notify();

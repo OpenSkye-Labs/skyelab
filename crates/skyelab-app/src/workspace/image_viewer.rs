@@ -32,58 +32,6 @@ pub(in crate::workspace) fn images_of(attachments: &[Attachment]) -> Sent {
         .collect()
 }
 
-/// A message's image attachments as the store keeps them with its thread (#252).
-pub(in crate::workspace) fn to_store(
-    shown: &str,
-    attachments: &[Attachment],
-) -> Vec<skyelab_store::SentImage> {
-    attachments
-        .iter()
-        .filter(|a| matches!(a.kind, AttachmentKind::Image(_)))
-        .map(|a| skyelab_store::SentImage {
-            shown: shown.to_owned(),
-            name: a.name.clone(),
-            data: a.data.clone(),
-            saved_at: 0,
-        })
-        .collect()
-}
-
-/// Keeps `images` with thread `thread`. Best effort: a store that refuses them leaves the message's file names.
-pub(in crate::workspace) fn save(
-    store: &super::SharedStore,
-    thread: i64,
-    images: &[skyelab_store::SentImage],
-) {
-    if let Err(e) = super::lock(store).and_then(|s| s.save_sent_images(thread, images)) {
-        eprintln!("skyelab: the sent images weren't kept: {e:#}");
-    }
-}
-
-/// Stored sent images by message, as the thumbnails draw them: each checked again as an attachment (its size cap
-/// and kind by content) and decoded through the image limits.
-pub(in crate::workspace) fn from_store(
-    rows: Vec<skyelab_store::SentImage>,
-) -> std::collections::HashMap<String, Sent> {
-    // A message sent again with the same text shows the later send's images, as `keep_images` keeps them.
-    let mut by: std::collections::HashMap<String, (i64, Sent)> = Default::default();
-    for r in rows {
-        let Ok(a) = Attachment::new(r.name, r.data) else {
-            continue;
-        };
-        if let Some(image) = image_of(&a) {
-            let (at, sent) = by.entry(r.shown).or_insert((r.saved_at, Vec::new()));
-            if *at != r.saved_at {
-                (*at, *sent) = (r.saved_at, Vec::new());
-            }
-            sent.push((a.name.into(), image));
-        }
-    }
-    by.into_iter()
-        .map(|(shown, (_, sent))| (shown, sent))
-        .collect()
-}
-
 /// An image attachment as GPUI may draw it, through the shared decode gate; `None` for other kinds.
 pub(in crate::workspace) fn image_of(a: &Attachment) -> Option<Result<Arc<Image>, Refused>> {
     match a.kind {
@@ -103,8 +51,8 @@ pub(in crate::workspace) fn refused_why(refused: Refused) -> &'static str {
     }
 }
 
-/// A shown prompt (`shown_prompt`) without the names of the images its bubble draws: they'd show twice (#248).
-/// Other files keep their "Attached:" line.
+/// A prompt stored before #326 without the names of the images its bubble draws: they'd show twice (#248). Other
+/// files keep its "Attached:" line.
 pub(in crate::workspace) fn without_images(shown: &str, images: &Sent) -> String {
     let (text, files) = match shown.rsplit_once("\n\nAttached: ") {
         Some((text, files)) => (text, files),
@@ -327,16 +275,4 @@ fn refused_tile(id: u64, i: usize, name: &str, refused: Refused, cx: &App) -> An
         )
         .test_support()
         .into_any_element()
-}
-
-impl super::thread::ThreadView {
-    /// Keeps a sent message's images for its thumbnails.
-    // shortcut: keyed by the message's shown text, so two identical messages show the later one's images; key by
-    // row if that ever matters.
-    pub(in crate::workspace) fn keep_images(&mut self, shown: &str, attachments: &[Attachment]) {
-        let images = images_of(attachments);
-        if !images.is_empty() {
-            self.sent_images.insert(shown.to_owned(), images);
-        }
-    }
 }

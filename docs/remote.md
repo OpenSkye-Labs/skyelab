@@ -136,7 +136,7 @@ over 8 MiB keeps its seq but arrives as a short notice to open the thread on its
 Disconnect.
 
 **Machine resources (1.9)**: [remote-resources.md](remote-resources.md). **One thread view (1.10)**, picks and
-files: [remote-thread-view.md](remote-thread-view.md).
+files: [remote-thread-view.md](remote-thread-view.md), with a sent message's chips (1.15).
 
 **Per-device scopes and remote Add project (1.11)**: what each approved device may do, checked here on every call, and
 browsing folders and adding projects on another machine, in [remote-projects.md](remote-projects.md). **Terminals

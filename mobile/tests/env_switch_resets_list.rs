@@ -61,6 +61,7 @@ fn events(n: i64, tag: &str) -> Vec<ThreadEvent> {
             kind: "prompt".into(),
             payload_json: serde_json::Value::String(format!("{tag} {seq}")).to_string(),
             created_at: 0,
+            sent: None,
         })
         .collect()
 }
