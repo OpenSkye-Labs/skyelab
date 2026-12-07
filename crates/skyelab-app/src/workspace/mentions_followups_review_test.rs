@@ -1,5 +1,6 @@
 //! Review of #351's fixes: a PR gh's search found by its body text still shows, Go to source lands on an image-only
-//! reply's row with an earlier Find open, and only search-like `#` words go to GitHub.
+//! reply's row with an earlier Find open, and only search-like `#` words go to GitHub. Go to source shows the quoted
+//! row itself, not merely one above it.
 
 use super::composer_menu::{ContextPick, MenuKind};
 use super::timeline_focus_reveal_test::rooted_thread;
@@ -121,5 +122,18 @@ fn go_to_source_lands_on_the_row_with_an_earlier_find_open(cx: &mut TestAppConte
     view.update_in(cx, |v, window, cx| v.go_to_quote_source(id, window, cx));
     cx.update(|window, _| window.refresh());
     settle(cx);
-    assert!(top(cx) <= ix, "ROW_NOT_REVEALED: top {} reply {ix}", top(cx));
+    assert!(shown(&view, ix, cx), "ROW_NOT_REVEALED: top {} reply {ix}", top(cx));
+}
+
+/// Whether row `ix` is drawn inside the list's viewport (a jump to another row, row 0 say, leaves it out).
+pub(super) fn shown(
+    view: &gpui::Entity<super::thread::ThreadView>,
+    ix: usize,
+    cx: &mut gpui::VisualTestContext,
+) -> bool {
+    view.read_with(cx, |v, _| {
+        let list = v.own_list();
+        list.item_is_above_viewport(ix) == Some(false)
+            && list.item_is_below_viewport(ix) == Some(false)
+    })
 }

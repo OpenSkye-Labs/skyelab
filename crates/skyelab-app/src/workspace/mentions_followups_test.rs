@@ -212,5 +212,6 @@ fn go_to_source_on_an_image_only_reply_lands_on_its_row(cx: &mut TestAppContext)
     view.update_in(cx, |v, window, cx| v.go_to_quote_source(chip.id, window, cx));
     cx.update(|window, _| window.refresh());
     settle(cx);
-    assert!(top(cx) <= ix, "ROW_NOT_REVEALED: top {} reply {ix}", top(cx));
+    let shown = super::mentions_followups_review_test::shown(&view, ix, cx);
+    assert!(shown, "ROW_NOT_REVEALED: top {} reply {ix}", top(cx));
 }
