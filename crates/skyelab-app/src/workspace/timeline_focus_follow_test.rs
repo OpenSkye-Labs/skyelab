@@ -21,7 +21,8 @@ fn tab_between_controls_in_view_keeps_following(cx: &mut TestAppContext) {
     tab_to(cx, "Copy table", true);
     settle(cx);
     let rect = seen_rect(&view, cx);
-    for label in ["Copy table", "Copy code"] {
+    // The code block after the table: its header's Wrap lines comes before its Copy (#333).
+    for label in ["Copy table", "Wrap lines"] {
         let at = bounds_of(cx, label).expect("drawn");
         assert!(shown(at, rect), "precondition: {label} {at:?} is in view");
     }
@@ -29,7 +30,7 @@ fn tab_between_controls_in_view_keeps_following(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("tab");
     cx.run_until_parked();
     settle(cx);
-    assert_eq!(focused(cx).as_deref(), Some("Copy code"));
+    assert_eq!(focused(cx).as_deref(), Some("Wrap lines"));
     let after = top(&view, cx);
     assert!(
         after.0 == before.0 && (after.1 - before.1).abs() <= 0.5,

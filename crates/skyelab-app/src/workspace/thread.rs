@@ -164,6 +164,8 @@ pub struct ThreadView {
     pub(super) mode: Mode,
     /// Full access was picked and waits for the user to confirm it.
     pub(super) confirm_bypass: bool,
+    /// The permissions popover's segments, one per `Mode::ALL` entry, so it opens on the picked one.
+    pub(super) mode_focus: Vec<gpui::FocusHandle>,
     /// Mode writes run one at a time, each writing the newest pick, so two quick picks can't land out of order.
     mode_writes: Arc<Mutex<()>>,
     mode_now: Arc<std::sync::atomic::AtomicUsize>,
@@ -398,6 +400,7 @@ impl ThreadView {
             details: Default::default(),
             mode: Mode::Default,
             confirm_bypass: false,
+            mode_focus: Mode::ALL.iter().map(|_| cx.focus_handle()).collect(),
             mode_writes: Arc::default(),
             mode_now: Arc::default(),
             grant: None,

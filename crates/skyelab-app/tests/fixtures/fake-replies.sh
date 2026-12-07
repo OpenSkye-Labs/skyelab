@@ -161,6 +161,11 @@ case "$1" in
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Here is the flow:\\n\\n```mermaid\\nflowchart LR\\n    A[User prompt] --> B{Bound account?}\\n    B -- yes --> C[Start agent]\\n    B -- no --> D[Ask the user]\\n    C --> E[(Thread store)]\\n```\\n\\nAnd one that does not parse:\\n\\n```mermaid\\nnot a diagram ->->\\n```\\n\\nA plain block:\\n\\n```rust\\nfn main() {}\\n```"}]},"parent_tool_use_id":null}\n'
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
     ;;
+  codeheader)
+  # #333: a fence with a file name and a line too long for the lane (the header's label and Wrap lines).
+  printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The entry point:\\n\\n```rust src/main.rs\\nfn main() { println!(\\"a line far wider than the reply lane it sits in, so with Wrap lines on it wraps and with it off it scrolls sideways\\"); }\\n```\\n\\nAnd a block with no language:\\n\\n```\\nplain text\\n```"}]},"parent_tool_use_id":null}\n'
+  printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"total_cost_usd":0,"result":"done"}\n'
+    ;;
   filetable)
   # #187's reply: a table of file:line links, lines and code (four process.argv reads), then 30 more lines so the
   # timeline scrolls (the Scroll to end pill); the turn line reads "Worked for 6s · 65.3k in · 486 out · $0.0421".

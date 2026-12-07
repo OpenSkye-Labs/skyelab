@@ -119,7 +119,8 @@ impl ThreadView {
         )
     }
 
-    /// The strip under the card: where it runs (machine, account, checkout) on the left, the git state on the right.
+    /// The strip under the card, T3's: where it runs (machine, checkout) and the account on the left; the git state and
+    /// the permissions on the right.
     pub(in crate::workspace) fn render_footer(
         &self,
         window: &mut Window,
@@ -171,12 +172,34 @@ impl ThreadView {
                 };
                 (measure(floor, whole, &family, window, cx) + px(1.)).max(BRANCH_FLOOR)
             });
-        let end = self.render_footer_end(true, true, true, branch_floor, cx);
+        // Full access always says so (#310): its name is in the end's widths. Another mode's name gets room last.
+        let bypass = self.mode == skyelab_agent::Mode::Bypass && !side;
+        let end = self.render_footer_end(true, true, true, bypass, branch_floor, cx);
         let end_min = measure(end, whole, &family, window, cx);
-        let end = self.render_footer_end(true, true, false, branch_floor, cx);
+        let end = self.render_footer_end(true, true, false, bypass, branch_floor, cx);
         let end_short = measure(end, whole, &family, window, cx).min(end_min);
-        let end = self.render_footer_end(true, false, true, branch_floor, cx);
+        let end = self.render_footer_end(true, false, true, bypass, branch_floor, cx);
         let end_max = measure(end, whole, &family, window, cx).max(end_min);
+        let perms_label = match bypass {
+            true => px(0.),
+            false => {
+                let named = measure(
+                    self.render_mode_picker(false, cx),
+                    whole,
+                    &family,
+                    window,
+                    cx,
+                );
+                let icon = measure(
+                    self.render_mode_picker(true, cx),
+                    whole,
+                    &family,
+                    window,
+                    cx,
+                );
+                named - icon
+            }
+        };
         // The label rule (#175, #252): a chip shows its whole label or moves into the "…", in the order room goes
         // out. A side chat runs in its thread's checkout, which that thread's footer shows (#236: the room goes to
         // the account).
@@ -198,6 +221,7 @@ impl ThreadView {
             checkout_menu: checkout_w.filter(|_| picks),
             checkout_word: checkout_w.filter(|_| !picks),
             more: more_w,
+            perms_label,
         });
         // The checkout's word after a send is always drawn (#261); a draft's menu only with its label.
         let checkout_shown = checkout_w.filter(|_| !picks || labels.checkout);
@@ -212,6 +236,13 @@ impl ThreadView {
             true => (end_min, end_max),
             false => (end_short, end_max - (end_min - end_short)),
         };
+        let perms = bypass || labels.perms;
+        let named = if perms && !bypass {
+            perms_label
+        } else {
+            px(0.)
+        };
+        let (end_floor, end_ceil) = (end_floor + named, end_ceil + named);
         let owned = self.owned_by(window);
         let view_id = cx.entity_id();
         // The row's width, read by the next frame's choice. Only the owner window measures, or two windows of
@@ -231,6 +262,7 @@ impl ThreadView {
             .absolute()
             .size_full()
             .child(measure_row);
+        let checkout = checkout_shown.map(|w| (w, self.render_checkout(picks, cx)));
         let theme = cx.theme();
         let fg = if theme.is_dark() {
             theme.muted_foreground
@@ -306,6 +338,15 @@ impl ThreadView {
                     }),
             )
             .children(machine_w.filter(|_| labels.machine).map(|_| divider(0)))
+            // T3's order: where it runs (machine, checkout), then SkyeLab's account chip.
+            .children(checkout.map(|(w, el)| {
+                tag(2, el)
+                    .flex_shrink_0()
+                    // Whole, never cut: the fit moves a draft's menu into the "…" before it would be.
+                    .min_w(w)
+                    .max_w(w)
+            }))
+            .children(checkout_shown.map(|_| divider(1)))
             // The account gives way last, its name capped here, as an inline badge doesn't cap it (fitting.md).
             // It is the window's only account chip (#69): never a dot alone or a stub ("● …"), whatever the width.
             .child(
@@ -335,18 +376,9 @@ impl ThreadView {
                         .max_w(account_w)
                 }),
             )
-            .children(checkout_shown.map(|_| divider(1)))
-            // Only the room left over: it never makes the branch give way.
-            .children(checkout_shown.map(|w| {
-                tag(2, self.render_checkout(picks, cx))
-                    .flex_basis(px(0.))
-                    .flex_grow(1.)
-                    // Whole, never cut: the fit moves a draft's menu into the "…" before it would be.
-                    .min_w(w)
-            }))
             // After the account, before the machine: a cut branch never leaves the account at its floor (#69).
             .child(
-                self.render_footer_end(false, false, labels.meter, branch_floor, cx)
+                self.render_footer_end(false, false, labels.meter, perms, branch_floor, cx)
                     .debug_selector(move || format!("footer-item-3-{view}"))
                     .ml_auto()
                     .flex_basis(end_floor)

@@ -18,7 +18,14 @@ pub struct NewScratchThreadFor {
 
 /// The scratch project's name for an account labeled `label`.
 pub(super) fn project_name(label: &str) -> String {
-    format!("Scratch · {label}")
+    format!("{PREFIX}{label}")
+}
+
+const PREFIX: &str = "Scratch · ";
+
+/// Whether `name` is a scratch project's (as [`project_name`] makes them).
+pub(super) fn is_scratch_name(name: &str) -> bool {
+    name.starts_with(PREFIX)
 }
 
 impl Workspace {

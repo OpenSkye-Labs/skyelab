@@ -191,3 +191,8 @@ Part of [kit.md](kit.md).
   part's last gap, the heading's top gap after it) and moved everything under it. `TextView::joined(above, below)`
   draws a part's first and last block as they sit inside the whole; test with the sum of the rows' heights across a
   split (`a_streamed_reply_split_into_rows_keeps_its_height`).
+- **Unwrapped text that scrolls sideways** (a code block with Wrap lines off, #333): `whitespace_nowrap()` alone
+  isn't enough, since a block child stretches to the scroller's width and the scroll max stays 0. Make the scroller a
+  `flex()` row and its one child `flex_none().min_w_full()`, so the line's own width is what scrolls; keep the
+  header's buttons outside the scroller (they're Tab stops; the a11y audit allows only control-free sideways
+  scrollers). The edge fades read the last layout's scroll, so a test draws one more frame before checking them.
