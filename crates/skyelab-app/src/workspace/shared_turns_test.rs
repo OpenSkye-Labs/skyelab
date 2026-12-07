@@ -202,8 +202,11 @@ fn rel_never_follows_a_link_the_agent_names() {
 /// rewind is refused while a turn runs there.
 #[test]
 fn a_turn_start_waits_for_a_rewind_holding_its_repo() {
-    let held = hold_root(root("rewound")).expect("free");
-    assert!(hold_root(root("rewound")).is_err(), "TWO_REWINDS_AT_ONCE");
+    let held = hold_root(root("rewound"), None).expect("free");
+    assert!(
+        hold_root(root("rewound"), None).is_err(),
+        "TWO_REWINDS_AT_ONCE"
+    );
     let start = std::thread::spawn(|| start_when_free("t", root("rewound")));
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
@@ -214,27 +217,26 @@ fn a_turn_start_waits_for_a_rewind_holding_its_repo() {
     start.join().expect("started");
     assert!(running().iter().any(|r| r.key == "t"), "started once free");
     assert!(
-        hold_root(root("rewound")).is_err(),
+        hold_root(root("rewound"), None).is_err(),
         "REWIND_WHILE_A_TURN_RUNS"
     );
     ended("t");
-    drop(hold_root(root("rewound")).expect("free again"));
+    drop(hold_root(root("rewound"), None).expect("free again"));
 }
 
 #[test]
-fn settle_waits_for_a_stopped_turns_own_end_and_gives_up_on_a_running_one() {
-    start_in(&mut running(), "settle-a", root("settle"));
-    // Still running past the limit: it says so instead of hanging.
-    assert!(!settle("settle-a", std::time::Duration::from_millis(50)));
-    // Its end is counted a moment later, as `after_turn` does off the UI thread.
-    let ender = std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        ended_in(&mut running(), "settle-a");
-    });
+fn the_asking_threads_own_stale_entry_does_not_block_its_rewind_but_another_threads_does() {
+    start_in(&mut running(), "own-key", root("own"));
     assert!(
-        settle("settle-a", std::time::Duration::from_secs(5)),
-        "SETTLE_GAVE_UP"
+        hold_root(root("own"), None).is_err(),
+        "strict: any running entry refuses"
     );
-    ender.join().expect("ender");
-    assert!(settle("not-running", std::time::Duration::ZERO));
+    drop(hold_root(root("own"), Some("own-key")).expect("STALE_OWN_ENTRY_BLOCKED"));
+    start_in(&mut running(), "other-key", root("own"));
+    assert!(
+        hold_root(root("own"), Some("own-key")).is_err(),
+        "OTHER_THREAD_NOT_BLOCKED"
+    );
+    ended_in(&mut running(), "own-key");
+    ended_in(&mut running(), "other-key");
 }

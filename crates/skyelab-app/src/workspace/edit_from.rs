@@ -264,7 +264,7 @@ impl Workspace {
             let turn = turn.context("no checkpoint before this message")?;
             let cwd = lock(&store)?.thread(id)?.context("the thread is gone")?.cwd;
             // From the claim check through the last write, no turn starts in the repo (the fork's included).
-            let _held = shared_turns::hold_for_rewind(&cwd)?;
+            let _held = shared_turns::hold_for_rewind(&cwd, None)?;
             let src = revert_allowed(&config(), &store, id, turn)?;
             anyhow::Ok(skyelab_git::rewind(&src.cwd, &plan, false)?)
         });
