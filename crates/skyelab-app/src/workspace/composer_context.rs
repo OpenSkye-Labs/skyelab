@@ -147,7 +147,13 @@ impl ThreadView {
     pub(in crate::workspace) fn take_contexts(&mut self, text: String, external: bool) -> String {
         let full = self.with_contexts(&text, external);
         if !external {
-            self.composer.contexts.clear();
+            let chips = std::mem::take(&mut self.composer.contexts);
+            self.composer.extras.recalled.clear();
+            // Keyed as history reads a sent prompt back (`recallable`).
+            if !chips.is_empty() {
+                let key = full.trim().to_owned();
+                self.composer.extras.sent_chips.insert(key, (text, chips));
+            }
         }
         full
     }

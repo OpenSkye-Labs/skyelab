@@ -79,6 +79,11 @@ pub(crate) struct ComposerExtras {
     saved_files: Vec<(String, usize)>,
     /// The history entry shown: its index among this thread's prompts, and its text.
     history: Option<(usize, String)>,
+    /// Prompts sent since the app started that carried chips: the sent text → what was typed, and the chips. Recall
+    /// brings them back as chips (an older prompt comes back as the text it sent).
+    pub sent_chips: HashMap<String, (String, Vec<super::composer_context::ContextChip>)>,
+    /// The chips the shown history entry brought back, which leave with it.
+    pub recalled: Vec<u64>,
     /// The thread this one was forked or handed off from: its id, and the link's label ("Forked from …" or
     /// "Continued from …").
     pub forked_from: Option<(i64, SharedString)>,
@@ -261,8 +266,21 @@ impl ThreadView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = entry.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
-        self.composer.extras.history = entry;
+        let recalled = std::mem::take(&mut self.composer.extras.recalled);
+        self.composer.contexts.retain(|c| !recalled.contains(&c.id));
+        let sent = entry.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
+        let (text, chips) = match self.composer.extras.sent_chips.get(&sent) {
+            Some((typed, chips)) => (typed.clone(), chips.clone()),
+            None => (sent, Vec::new()),
+        };
+        // Checked again (`push_context`): a thread or PR chip comes back only on the account it was picked under.
+        for c in chips {
+            if self.push_context(c.kind, c.label, c.text, c.bound, cx) {
+                let id = self.composer.next_context - 1;
+                self.composer.extras.recalled.push(id);
+            }
+        }
+        self.composer.extras.history = entry.map(|(i, _)| (i, text.clone()));
         self.set_prompt(text, window, cx);
         cx.notify();
     }
