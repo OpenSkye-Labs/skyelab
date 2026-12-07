@@ -44,18 +44,16 @@ impl ThreadView {
         );
         let on_sent = self.on_sent.take();
         let unsaved = self.unsaved.clone();
-        let shown = super::composer::shown_prompt(&text, &attachments);
-        self.keep_images(&shown, &attachments);
         // Claude folds any message sent into a running turn into that turn (one result answers both), so one sent
         // from another device or agent mid-turn is a steer too.
         let joins = self.turn_running() && account.provider == skyelab_core::Provider::Claude;
-        let images = crate::workspace::image_viewer::to_store(&shown, &attachments);
         let record = if steer || joins {
-            Record::Steer(shown)
+            Record::Steer(text.clone())
         } else {
-            Record::Prompt(shown)
+            Record::Prompt(text.clone())
         };
         self.push(&record, cx);
+        let kept = self.sent.keep(&self.items, &text, &attachments);
         // Given back to the composer if the agent refuses it (lesson: a send must never lose what was typed).
         let draft = (text.clone(), attachments.clone());
         // Chained, so quick follow-ups reach the store and claude in the order they were sent.
@@ -126,7 +124,7 @@ impl ThreadView {
                     }
                     // Behind any held replies, and held itself if the store refuses it.
                     let held = unsaved.push_and_save(&store, id, Some(record), None).0;
-                    crate::workspace::image_viewer::save(&store, id, &images);
+                    crate::workspace::sent_message::save(&store, id, &kept);
                     Ok((held, idle))
                 })
                 .await;

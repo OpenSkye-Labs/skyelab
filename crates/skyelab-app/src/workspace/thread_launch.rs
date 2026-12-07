@@ -25,9 +25,7 @@ impl ThreadView {
     ) {
         self.prompt.update(cx, |p, cx| p.set_value("", window, cx));
         self.restore_draft(window, cx); // set_value emits no Change
-        let shown = super::composer::shown_prompt(&text, &attachments);
-        self.keep_images(&shown, &attachments);
-        self.push(&Record::Prompt(shown), cx);
+        self.push(&Record::Prompt(text.clone()), cx);
         // The prompt just cancelled any resume scheduled for a usage limit's reset (`push`).
         let resume = resume.map(|t| Thread {
             limit_resume_at: None,
@@ -78,9 +76,12 @@ impl ThreadView {
         self.stop_requested = false;
         self.launches += 1;
         self.tick_while_working(cx); // a rerun pushes no prompt, so nothing else restarts it
-        let shown = super::composer::shown_prompt(&text, &attachments);
-        let images = crate::workspace::image_viewer::to_store(&shown, &attachments);
-        let record = Record::Prompt(shown);
+        // Its prompt row is pushed by now; a rerun's kept its chips when it was first sent.
+        let kept = match again {
+            true => Default::default(),
+            false => self.sent.keep(&self.items, &text, &attachments),
+        };
+        let record = Record::Prompt(text.clone());
         let pick = self.composer.pick.clone();
 
         let bin = match account.provider {
@@ -237,7 +238,7 @@ impl ThreadView {
                             .context("earlier events of this thread aren't saved yet")?;
                         if !again {
                             append(&mut *lock(&store)?, thread.id, &record)?;
-                            crate::workspace::image_viewer::save(&store, thread.id, &images);
+                            crate::workspace::sent_message::save(&store, thread.id, &kept);
                         }
                         if is_new {
                             lock(&store)?.set_thread_model(thread.id, &pick)?;

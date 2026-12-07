@@ -206,10 +206,19 @@ pub(super) fn prompt_row<V: ItemsView>(
     use crate::ui::TestSupportExt as _;
     use crate::ui::v_flex;
     use gpui::relative;
-    let images = this.sent_images(text);
-    // Its images draw inside the bubble, so the "Attached:" line drops their names (T3's user message).
-    let body = super::thread_find::prompt_body(this, text);
-    let named = if body.is_empty() { text } else { &body };
+    let sent = this.sent(ix);
+    let images = sent.map(|s| &s.images).filter(|i| !i.is_empty());
+    // Its chips and images draw inside the bubble (T3's user message): an older "Attached:" line drops their names.
+    let body = super::thread_find::prompt_body(this, ix, text);
+    let chips = sent.and_then(|s| super::sent_message::chips(this, key, s, cx));
+    let files = sent
+        .and_then(|s| s.meta.as_ref())
+        .map(|m| m.files.join(", "));
+    let named = match files.as_deref() {
+        _ if !body.is_empty() => &body,
+        Some(files) if !files.is_empty() => files, // files alone: named by them
+        _ => text,
+    };
     // T3 folds a long message to 11rem behind a fade; find's reveal opens it (`thread_find::reveal_match`).
     let fold_key = format!("prompt:{key}");
     let long = long_prompt(&body);
@@ -230,7 +239,7 @@ pub(super) fn prompt_row<V: ItemsView>(
                 // Named for a screen reader, and AXShowMenu opens its menu (#168), as on the reply.
                 .id(("prompt", key))
                 // A bubble holding image buttons is a group: a label's children aren't reachable.
-                .role(if images.is_some() || long {
+                .role(if images.is_some() || chips.is_some() || long {
                     gpui::accesskit::Role::Group
                 } else {
                     gpui::accesskit::Role::Label
@@ -260,6 +269,7 @@ pub(super) fn prompt_row<V: ItemsView>(
                             .when(folded, |d| d.child(fade(bubble))),
                     )
                 })
+                .children(chips)
                 .children(images.map(|images| super::image_viewer::thumbnails(key, images, cx)))
                 .children(toggle)
                 .test_support(),

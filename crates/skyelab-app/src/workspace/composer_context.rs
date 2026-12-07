@@ -207,6 +207,17 @@ impl ThreadView {
     pub(in crate::workspace) fn take_contexts(&mut self, text: String, external: bool) -> String {
         let full = self.with_contexts(&text, external);
         if !external {
+            // Its bubble draws these chips again (`sent_message.rs`).
+            let contexts = (self.chips_in(&text).into_iter())
+                .filter(|c| self.chip_allowed(c.bound.as_ref()))
+                .map(|c| crate::workspace::sent_message::SentContext {
+                    kind: c.kind,
+                    label: super::composer_inline::label_of(&c.chip_label()),
+                    text: c.text.clone(),
+                    thread: c.thread,
+                })
+                .collect();
+            self.sent.note(&full, text.trim(), contexts);
             self.composer.contexts.clear();
             self.composer.open_file = None;
         }

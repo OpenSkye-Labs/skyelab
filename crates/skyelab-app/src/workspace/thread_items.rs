@@ -81,8 +81,8 @@ pub(super) trait ItemsView: Sized + 'static {
     fn files_root(&self) -> Option<&std::path::Path> {
         None
     }
-    /// The images a message with this shown text carried, while this tab still holds them.
-    fn sent_images(&self, _text: &str) -> Option<&super::image_viewer::Sent> {
+    /// The chips, files and images prompt row `ix` was sent with, when this tab holds them.
+    fn sent(&self, _ix: usize) -> Option<&super::sent_message::SentMessage> {
         None
     }
     /// Shows a file a reply links to in the Preview tab, at `line`.

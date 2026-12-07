@@ -29,8 +29,10 @@ fn sends_keep_their_chips_apart_and_a_resave_replaces_its_own() {
     let s = Store::open_in_memory().expect("store");
     let id = thread(&s);
     s.save_sent_message(id, &message(0, "first")).expect("save");
-    s.save_sent_message(id, &message(1, "second")).expect("save");
-    s.save_sent_message(id, &message(0, "first again")).expect("save");
+    s.save_sent_message(id, &message(1, "second"))
+        .expect("save");
+    s.save_sent_message(id, &message(0, "first again"))
+        .expect("save");
     let kept: Vec<(i64, String)> = (s.sent_messages(id).expect("read").into_iter())
         .map(|m| (m.nth, m.meta))
         .collect();
@@ -48,7 +50,10 @@ fn sends_keep_their_chips_apart_and_a_resave_replaces_its_own() {
     .expect("save");
     assert_eq!(s.sent_images(id).expect("read")[0].nth, Some(1));
     s.delete_thread(id).expect("delete");
-    assert!(s.sent_messages(id).expect("read").is_empty(), "gone with the thread");
+    assert!(
+        s.sent_messages(id).expect("read").is_empty(),
+        "gone with the thread"
+    );
 }
 
 #[test]
@@ -75,5 +80,8 @@ fn images_kept_before_v33_still_read_first_with_no_send_number() {
     let read: Vec<(String, Option<i64>)> = (s.sent_images(id).expect("read").into_iter())
         .map(|i| (i.name, i.nth))
         .collect();
-    assert_eq!(read, [("old.png".into(), None), ("new.png".into(), Some(0))]);
+    assert_eq!(
+        read,
+        [("old.png".into(), None), ("new.png".into(), Some(0))]
+    );
 }
