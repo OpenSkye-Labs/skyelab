@@ -4,10 +4,17 @@ use anyhow::{Result, bail};
 use base64::Engine as _;
 use serde_json::{Value, json};
 
-/// The biggest file one attachment may be. Claude's API takes images up to 5 MB.
+/// The biggest file other than an image one attachment may be: PDFs and text go to the agent whole.
 pub const MAX_ATTACHMENT_BYTES: usize = 5 << 20;
-/// The most files one prompt may carry.
-pub const MAX_ATTACHMENTS: usize = 10;
+/// The biggest image one attachment may be (T3's limit).
+pub const MAX_IMAGE_BYTES: usize = 10 << 20;
+/// The most bytes all of one prompt's files may add up to (T3's limit).
+pub const MAX_TOTAL_BYTES: usize = 80 << 20;
+/// The biggest image Claude's API takes: the composer shrinks a bigger PNG or JPEG to fit, and refuses other images
+/// over it for a Claude account.
+pub const CLAUDE_MAX_IMAGE_BYTES: usize = 5 << 20;
+/// The most files one prompt may carry (T3's limit).
+pub const MAX_ATTACHMENTS: usize = 100;
 
 /// What an attachment is, which decides the block it becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,14 +39,19 @@ impl Attachment {
     /// Checks `data` (the cap, then its kind by content) and keeps it. Other binary files are refused.
     pub fn new(name: impl Into<String>, data: Vec<u8>) -> Result<Self> {
         let name = name.into();
-        if data.len() > MAX_ATTACHMENT_BYTES {
+        let kind = sniff(&data);
+        let (cap, what) = match kind {
+            Some(Kind::Image(_)) => (MAX_IMAGE_BYTES, "images"),
+            _ => (MAX_ATTACHMENT_BYTES, "files"),
+        };
+        if data.len() > cap {
             bail!(
-                "{name} is {} MB; attachments can be up to {} MB",
+                "{name} is {} MB; {what} can be up to {} MB",
                 data.len().div_ceil(1 << 20),
-                MAX_ATTACHMENT_BYTES >> 20
+                cap >> 20
             );
         }
-        let kind = match sniff(&data) {
+        let kind = match kind {
             Some(kind) => kind,
             None if std::str::from_utf8(&data).is_ok() => Kind::Text,
             None => bail!("{name} isn't an image, a PDF or a text file"),
@@ -192,10 +204,17 @@ pub(crate) fn acp_prompt_blocks(text: &str, attachments: &[Attachment]) -> Resul
     Ok(Value::Array(blocks))
 }
 
-/// Refuses a prompt with more than [`MAX_ATTACHMENTS`] files.
-pub(crate) fn check_count(attachments: &[Attachment]) -> Result<()> {
+/// Refuses a prompt with more than [`MAX_ATTACHMENTS`] files, or more than [`MAX_TOTAL_BYTES`] of them in all.
+pub fn check_limits(attachments: &[Attachment]) -> Result<()> {
     if attachments.len() > MAX_ATTACHMENTS {
         bail!("a message can carry up to {MAX_ATTACHMENTS} files");
+    }
+    let total: usize = attachments.iter().map(|a| a.data.len()).sum();
+    if total > MAX_TOTAL_BYTES {
+        bail!(
+            "a message can carry up to {} MB of files",
+            MAX_TOTAL_BYTES >> 20
+        );
     }
     Ok(())
 }

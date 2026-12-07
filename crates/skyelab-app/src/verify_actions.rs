@@ -11,7 +11,7 @@ const VERIFY_ACTION_GAP: std::time::Duration = std::time::Duration::from_secs(2)
 /// `/loop-verify-ui` can't send input to a topmost window. `keys:` types keystrokes into the focus,
 /// `click:x;y` clicks at a window point (entries are comma-separated, hence the `;`), `hover:x;y` only moves the mouse
 /// there (hover cards), `drag:x;y;x2;y2` drags with the left button, and `scroll:x;y;lines` scrolls the wheel there
-/// (positive: up), `resize:w;h` resizes the window's content to that size with no mouse input, `wait` sends nothing
+/// (positive: up), `drop:x;y;path|path` drops those files or folders there as a Finder drag does, `resize:w;h` resizes the window's content to that size with no mouse input, `wait` sends nothing
 /// (one more gap). `window:N` sends the entries after it to the Nth workspace window (0 is the first, in open order).
 pub(crate) fn dispatch_verify_actions(cx: &mut App) {
     if !cfg!(debug_assertions) {
@@ -125,6 +125,18 @@ pub(crate) fn dispatch_verify_actions(cx: &mut App) {
                     };
                     return;
                 }
+                if let Some(at) = entry.strip_prefix("drop:") {
+                    let mut parts = at.splitn(3, ';');
+                    let point = parts
+                        .next()
+                        .zip(parts.next())
+                        .and_then(|(x, y)| parse_point(&format!("{x};{y}")));
+                    match (point, parts.next()) {
+                        (Some(position), Some(paths)) => drop_files(window, cx, position, paths),
+                        _ => eprintln!("SKYELAB_VERIFY_ACTIONS: bad drop {at}"),
+                    }
+                    return;
+                }
                 if let Some(at) = entry.strip_prefix("resize:") {
                     // The mouse stays where it was: a resize with no input, as a window drag by its edge.
                     match parse_point(at) {
@@ -180,6 +192,36 @@ fn parse_point(at: &str) -> Option<gpui::Point<gpui::Pixels>> {
         gpui::px(x.trim().parse().ok()?),
         gpui::px(y.trim().parse().ok()?),
     ))
+}
+
+/// A file drop at `position` of the `|`-separated `paths`: enter, then release a moment later, as the platform sends a
+/// Finder drag. The release only reaches a drop target once a frame has painted it under the drag.
+fn drop_files(
+    window: &mut gpui::Window,
+    cx: &mut App,
+    position: gpui::Point<gpui::Pixels>,
+    paths: &str,
+) {
+    use gpui::{ExternalPaths, FileDropEvent, PlatformInput as P};
+    let paths = ExternalPaths(paths.split('|').map(std::path::PathBuf::from).collect());
+    window.dispatch_event(P::FileDrop(FileDropEvent::Entered { position, paths }), cx);
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(300))
+                .await;
+            _ = cx.update(|window, cx| {
+                window.dispatch_event(P::FileDrop(FileDropEvent::Pending { position }), cx);
+                window.refresh();
+            });
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(300))
+                .await;
+            _ = cx.update(|window, cx| {
+                window.dispatch_event(P::FileDrop(FileDropEvent::Submit { position }), cx)
+            });
+        })
+        .detach();
 }
 
 /// A click of `button` at `position` (`rclick:` is the right one): move there, press, release.

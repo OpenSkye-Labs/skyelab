@@ -26,6 +26,8 @@ pub struct DraftRow {
     pub text: String,
     pub updated_at: i64,
     pub files: usize,
+    /// The files' bytes added up, so a restore can be checked against a message's total before it is taken.
+    pub bytes: usize,
 }
 
 impl Store {
@@ -113,7 +115,8 @@ impl Store {
     pub fn drafts_with_prefix(&self, prefix: &str) -> Result<Vec<DraftRow>> {
         let mut stmt = self.conn.prepare(
             "SELECT d.owner, d.text, d.updated_at,
-                    (SELECT COUNT(*) FROM draft_files f WHERE f.owner = d.owner)
+                    (SELECT COUNT(*) FROM draft_files f WHERE f.owner = d.owner),
+                    (SELECT COALESCE(SUM(length(f.data)), 0) FROM draft_files f WHERE f.owner = d.owner)
              FROM drafts d WHERE substr(d.owner, 1, length(?1)) = ?1
              ORDER BY d.updated_at DESC, d.owner DESC",
         )?;
@@ -123,6 +126,7 @@ impl Store {
                 text: r.get(1)?,
                 updated_at: r.get(2)?,
                 files: r.get::<_, i64>(3)? as usize,
+                bytes: r.get::<_, i64>(4)? as usize,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

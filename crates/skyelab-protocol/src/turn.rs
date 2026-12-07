@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// The minor version that added `options` to `start_thread` / `send_message` and `Project::provider`.
 pub const TURN_OPTIONS_SINCE_MINOR: u32 = 10;
-/// Most attachments one message carries over the wire (the agent's own cap).
+/// Most attachments one message carries over the wire; the composer holds a thread on another machine to it.
 pub const MAX_WIRE_ATTACHMENTS: usize = 10;
 /// Most decoded bytes all of one message's attachments add up to. Base64 makes that about 5.4 MB on the wire, under
 /// the daemon's message cap.

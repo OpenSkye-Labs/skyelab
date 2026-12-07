@@ -47,7 +47,7 @@ fn paste_garbage(view: &gpui::Entity<super::ThreadView>, cx: &mut VisualTestCont
             vec![0xFF, 0x00, 0xFE, 0x01],
         ))],
     };
-    view.update(cx, |t, cx| t.attach_clipboard(&garbage, cx));
+    view.update_in(cx, |t, window, cx| t.attach_clipboard(&garbage, window, cx));
     cx.run_until_parked();
     assert!(error(view, cx).is_some(), "the refused paste says why");
 }
@@ -55,7 +55,9 @@ fn paste_garbage(view: &gpui::Entity<super::ThreadView>, cx: &mut VisualTestCont
 #[gpui::test]
 fn pasted_tiff_attaches_as_png(cx: &mut gpui::TestAppContext) {
     let (_home, _dir, _config, view, cx) = view_with(cx, None);
-    let taken = view.update(cx, |t, cx| t.attach_clipboard(&tiff_paste(40, 30), cx));
+    let taken = view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&tiff_paste(40, 30), window, cx)
+    });
     assert!(taken);
     cx.run_until_parked();
     let (name, kind, data) = view.read_with(cx, |t, _| {
@@ -104,7 +106,7 @@ fn a_dropped_tiff_file_attaches_as_png(cx: &mut gpui::TestAppContext) {
     let (home, _dir, _config, view, cx) = view_with(cx, None);
     let file = home.path().join("scan.tiff");
     std::fs::write(&file, noise(20, 10, image::ImageFormat::Tiff)).expect("write");
-    view.update(cx, |t, cx| t.attach_paths(vec![file], cx));
+    view.update_in(cx, |t, window, cx| t.attach_paths(vec![file], window, cx));
     settle(cx, |cx| {
         view.read_with(cx, |t, _| !t.composer.attachments.is_empty())
     });
@@ -133,7 +135,9 @@ fn a_paste_that_isnt_an_image_says_so(cx: &mut gpui::TestAppContext) {
 fn attach_error_clears_on_the_next_attach(cx: &mut gpui::TestAppContext) {
     let (_home, _dir, _config, view, cx) = view_with(cx, None);
     paste_garbage(&view, cx);
-    view.update(cx, |t, cx| t.attach_clipboard(&tiff_paste(4, 4), cx));
+    view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&tiff_paste(4, 4), window, cx)
+    });
     cx.run_until_parked();
     assert_eq!(error(&view, cx), None);
 }
@@ -184,7 +188,7 @@ fn a_dropped_tiff_over_the_cap_attaches_shrunk(cx: &mut gpui::TestAppContext) {
     let tiff = noise(1500, 1000, image::ImageFormat::Tiff);
     assert!(tiff.len() > MAX_ATTACHMENT_BYTES);
     std::fs::write(&file, tiff).expect("write");
-    view.update(cx, |t, cx| t.attach_paths(vec![file], cx));
+    view.update_in(cx, |t, window, cx| t.attach_paths(vec![file], window, cx));
     settle(cx, |cx| {
         view.read_with(cx, |t, _| {
             !t.composer.attachments.is_empty() || t.composer.attach_error.is_some()
@@ -221,8 +225,8 @@ fn a_png_paste_lands_before_a_send_right_after_it(cx: &mut gpui::TestAppContext)
         ))],
     };
     // Same update, no run_until_parked: a send in the next keystroke takes the chip with it.
-    let n = view.update(cx, |t, cx| {
-        t.attach_clipboard(&png, cx);
+    let n = view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&png, window, cx);
         t.composer.attachments.len()
     });
     assert_eq!(n, 1);
@@ -249,9 +253,9 @@ fn a_tiff_declaring_huge_sides_is_refused_before_decoding() {
 #[gpui::test]
 fn two_pastes_converting_at_once_get_their_own_names(cx: &mut gpui::TestAppContext) {
     let (_home, _dir, _config, view, cx) = view_with(cx, None);
-    view.update(cx, |t, cx| {
-        t.attach_clipboard(&tiff_paste(4, 4), cx);
-        t.attach_clipboard(&tiff_paste(4, 4), cx);
+    view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&tiff_paste(4, 4), window, cx);
+        t.attach_clipboard(&tiff_paste(4, 4), window, cx);
     });
     cx.run_until_parked();
     let mut names = view.read_with(cx, |t, _| {

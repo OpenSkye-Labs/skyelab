@@ -1,6 +1,6 @@
 //! The composer's key bindings: the `@` `/` `$` menu's keys, steer, interrupt, stop, stash and the docked question.
 
-use super::composer_state::{MenuAccept, MenuClose, MenuDown, MenuUp, SteerPrompt};
+use super::composer_state::{MenuAccept, MenuClose, MenuDown, MenuUp, PasteInline, SteerPrompt};
 use gpui::{App, KeyBinding};
 
 const INTERRUPT_KEY: &str = if cfg!(target_os = "macos") {
@@ -12,6 +12,12 @@ const STOP_KEY: &str = if cfg!(target_os = "macos") {
     "cmd-alt-."
 } else {
     "ctrl-alt-."
+};
+
+const PASTE_INLINE_KEY: &str = if cfg!(target_os = "macos") {
+    "cmd-shift-v"
+} else {
+    "ctrl-shift-v"
 };
 
 /// Set on the composer while a menu is open, so its keys reach the menu before the text field.
@@ -34,6 +40,8 @@ pub(in crate::workspace) fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", MenuAccept, menu),
         KeyBinding::new("escape", MenuClose, menu),
         KeyBinding::new(STEER_KEY, SteerPrompt, Some(super::thread::CONTEXT)),
+        // T3's inline paste: long text goes into the prompt instead of becoming a file.
+        KeyBinding::new(PASTE_INLINE_KEY, PasteInline, Some(PROMPT_CONTEXT)),
         // Stop has no button (T3 has none either): the palette and this key.
         KeyBinding::new(
             INTERRUPT_KEY,

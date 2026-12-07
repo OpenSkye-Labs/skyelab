@@ -12,13 +12,13 @@ fn prompt(view: &gpui::Entity<super::thread::ThreadView>, cx: &mut VisualTestCon
 #[gpui::test]
 fn long_paste_becomes_a_chip_and_can_go_back_to_text(cx: &mut gpui::TestAppContext) {
     let (_home, _dir, _config, view, cx) = view_with(cx, None);
-    let long = "line\n".repeat(skyelab_core::prompt::LONG_PASTE_LINES);
-    let taken = view.update(cx, |t, cx| {
-        t.attach_clipboard(&ClipboardItem::new_string("short".into()), cx)
+    let long = "line\n".repeat(skyelab_core::prompt::LONG_PASTE_BYTES.div_ceil(5));
+    let taken = view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&ClipboardItem::new_string("short".into()), window, cx)
     });
     assert!(!taken, "a short paste goes into the prompt as usual");
-    let taken = view.update(cx, |t, cx| {
-        t.attach_clipboard(&ClipboardItem::new_string(long.clone()), cx)
+    let taken = view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&ClipboardItem::new_string(long.clone()), window, cx)
     });
     assert!(taken, "a long paste is taken as a file");
     let names = view.read_with(cx, |t, _| {
@@ -31,8 +31,8 @@ fn long_paste_becomes_a_chip_and_can_go_back_to_text(cx: &mut gpui::TestAppConte
     assert_eq!(names, ["pasted-text.txt"]);
     assert_eq!(prompt(&view, cx), "", "none of it lands in the prompt");
     // A second long paste gets its own name.
-    view.update(cx, |t, cx| {
-        t.attach_clipboard(&ClipboardItem::new_string(long.clone()), cx)
+    view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&ClipboardItem::new_string(long.clone()), window, cx)
     });
     let n = view.read_with(cx, |t, _| t.composer.attachments.len());
     assert_eq!(n, 2);
@@ -52,14 +52,14 @@ fn long_paste_becomes_a_chip_and_can_go_back_to_text(cx: &mut gpui::TestAppConte
 #[gpui::test]
 fn a_long_paste_with_no_room_for_a_chip_goes_into_the_prompt(cx: &mut gpui::TestAppContext) {
     let (_home, _dir, _config, view, cx) = view_with(cx, None);
-    let long = "line\n".repeat(skyelab_core::prompt::LONG_PASTE_LINES);
+    let long = "line\n".repeat(skyelab_core::prompt::LONG_PASTE_BYTES.div_ceil(5));
     for _ in 0..skyelab_agent::MAX_ATTACHMENTS {
-        view.update(cx, |t, cx| {
-            t.attach_clipboard(&ClipboardItem::new_string(long.clone()), cx)
+        view.update_in(cx, |t, window, cx| {
+            t.attach_clipboard(&ClipboardItem::new_string(long.clone()), window, cx)
         });
     }
-    let taken = view.update(cx, |t, cx| {
-        t.attach_clipboard(&ClipboardItem::new_string(long.clone()), cx)
+    let taken = view.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&ClipboardItem::new_string(long.clone()), window, cx)
     });
     assert!(
         !taken,
