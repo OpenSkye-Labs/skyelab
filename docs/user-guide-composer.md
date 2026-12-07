@@ -59,15 +59,16 @@
 - **`#`** (titled **Threads and their pull requests**) lists this project's other threads and the pull requests
   linked to them, then the repo's open pull requests, read with the thread's account's own GitHub login (none
   without one). Picking a thread adds a chip with
-  its title and last reply (up to 2,000 characters); picking a pull request adds a chip with its link (and the title
-  of the thread it belongs to). Dragging a thread from the sidebar onto the composer adds it the same way. Each chip is sent after your message as a code block, like a terminal excerpt; click
+  its title and last reply (up to 2,000 characters); picking a thread's pull request adds a chip with its link and
+  that thread's title, and picking one of the repo's other pull requests a chip with its number and link only. Dragging a thread from the sidebar onto the composer adds it the same way. Each chip is sent after your message as a code block, like a terminal excerpt; click
   it to read the text, × to drop it. Hover a thread or pull request chip for the same card its sidebar row shows. Only threads that ran on this composer's account, in a folder where that
   account may still run, are listed, so another account's work never ends up in this account's prompt.
 - **Cite** a reply: select text in one of the agent's replies (drag over it, or double-click a word) and a small
   **Cite in composer** button shows where you let go (a reply's right-click menu has **Quote into composer** for
   the whole reply). It adds the selection as a quote chip; the message sends it as a Markdown quote (`> …`) before
   what you typed, so you can ask about exactly that part. Scrolling hides the button. Click the chip to add a
-  comment (sent right after the quote) or **Go to source**, which finds the quoted words in the thread.
+  comment (sent right after the quote) or **Go to source**, which finds the quoted words in the thread
+  (again each time you click it). The sent message's quote chip shows your comment under the quote.
 - **Stash** a prompt for later: <kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd> off macOS) sets aside what the composer holds (text,
   files and chips) and empties it. A **Stash** tab with the count sits on the composer's top-right edge; click it (or
   press <kbd>⌘S</kbd> in an empty composer) to list the stashed prompts, newest first. With only one stashed,
