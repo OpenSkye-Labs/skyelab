@@ -83,10 +83,11 @@ impl SentMessages {
 
     /// Notes the chips of a send whose agent text is `sent`, typed as `body`.
     pub(crate) fn note(&mut self, sent: &str, body: &str, contexts: Vec<SentContext>) {
+        // An earlier send of this text refused before its push left its chips here: never this one's.
+        self.pending.retain(|(t, _)| t != sent);
         if find_markers(body).is_empty() {
             return; // nothing to draw but its text and files, which the push has
         }
-        self.pending.retain(|(t, _)| t != sent);
         if self.pending.len() == MAX_PENDING {
             self.pending.remove(0);
         }
@@ -247,14 +248,14 @@ pub(super) fn body(sent: Option<&SentMessage>, text: &str) -> String {
 }
 
 /// One chip under a bubble's text: its kind (`None`: a file), label, and what a click shows or opens.
-struct Chip {
+pub(super) struct Chip {
     kind: Option<ChipKind>,
-    label: String,
+    pub(super) label: String,
     text: Option<String>,
     thread: Option<i64>,
 }
 
-fn chips_of(sent: &SentMessage) -> Vec<Chip> {
+pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let Some(meta) = &sent.meta else {
         return Vec::new();
     };
@@ -264,9 +265,16 @@ fn chips_of(sent: &SentMessage) -> Vec<Chip> {
         text: Some(c.text.clone()),
         thread: c.thread,
     });
-    let images: Vec<&str> = sent.images.iter().map(|(n, _)| n.as_ref()).collect();
+    // Each image draws as its thumbnail: one name per image is left out, so a file sharing its name keeps its chip.
+    let mut images: Vec<&str> = sent.images.iter().map(|(n, _)| n.as_ref()).collect();
     let files = (meta.files.iter())
-        .filter(|n| !images.contains(&n.as_str()))
+        .filter(|n| match images.iter().position(|i| i == n) {
+            Some(at) => {
+                images.remove(at);
+                false
+            }
+            None => true,
+        })
         .map(|n| Chip {
             kind: None,
             label: n.clone(),

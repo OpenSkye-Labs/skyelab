@@ -59,3 +59,67 @@ fn a_held_send_never_lands_on_an_earlier_send(cx: &mut TestAppContext) {
     assert_eq!(messages.len(), 1, "{messages:?}");
     assert!(messages[0].meta.contains("first.png"), "{messages:?}");
 }
+
+/// A chip send refused after its chips were taken leaves them pending; a later send of the same text without chips
+/// never takes them.
+#[test]
+fn a_later_send_never_shows_a_refused_send_chips() {
+    use super::thread::composer::composer_context::ChipKind;
+    use super::thread::composer::composer_inline::marker_of;
+    let mut sent = super::sent_message::SentMessages::default();
+    let context = super::sent_message::SentContext {
+        kind: ChipKind::Terminal,
+        label: "Terminal 2".into(),
+        text: "error: boom".into(),
+        thread: None,
+    };
+    let body = format!("look at {}", marker_of("Terminal 2", 1));
+    sent.note("look at it", &body, vec![context]); // refused: never pushed
+    sent.note("look at it", "look at it", Vec::new());
+    let items = [super::thread_model::Item::Prompt("look at it".into())];
+    let kept = sent.keep(&items, "look at it", &[]);
+    assert!(kept.message.is_none(), "STALE: {:?}", kept.message);
+    assert!(sent.get(&items, 0).is_none(), "the bubble draws its text only");
+}
+
+/// A text file and an image sharing a name: the image draws as its thumbnail, the text file keeps its chip.
+#[test]
+fn a_file_sharing_an_image_name_keeps_its_chip() {
+    let files = [
+        Attachment::new("data.txt", b"rows".to_vec()).expect("text"),
+        Attachment::new("data.txt", image_bombs::png(4, 4)).expect("a PNG"),
+    ];
+    let mut sent = super::sent_message::SentMessages::default();
+    let items = [super::thread_model::Item::Prompt("see".into())];
+    sent.keep(&items, "see", &files);
+    let got = sent.get(&items, 0).expect("kept");
+    assert_eq!(got.images.len(), 1);
+    let chips: Vec<String> = (super::sent_message::chips_of(got).into_iter())
+        .map(|c| c.label)
+        .collect();
+    assert_eq!(chips, ["data.txt"], "the text file's chip");
+}
+
+/// A message of files alone copies their names, not an empty string.
+#[gpui::test]
+fn a_files_only_message_copies_its_file_names(cx: &mut TestAppContext) {
+    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+    let (one, cx) = one_view(cx, skyelab_core::Provider::Claude, bin, None);
+    let notes = vec![Attachment::new("notes.txt", b"hi".to_vec()).expect("text")];
+    one.view.update_in(cx, |v, window, cx| {
+        let account = v.config.accounts[0].clone();
+        v.launch(String::new(), notes, account, None, window, cx)
+    });
+    wait_until(cx, "the turn ended", |cx| {
+        one.view.read_with(cx, |v, _| v.thread.is_some() && !v.working())
+    });
+    cx.run_until_parked();
+    let tree = crate::ui::test_support::tree(cx);
+    let copy = (tree.iter().find(|s| s.label().is_some_and(|l| l.starts_with("Copy message"))))
+        .expect("the prompt's Copy");
+    assert_eq!(copy.label(), Some("Copy message: notes.txt"));
+    let at = copy.bounds().center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+    assert_eq!(copied.as_deref(), Some("notes.txt"));
+}

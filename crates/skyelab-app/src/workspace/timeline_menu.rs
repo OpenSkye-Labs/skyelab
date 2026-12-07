@@ -224,7 +224,9 @@ pub(super) fn prompt_row<V: ItemsView>(
     let long = long_prompt(&body);
     let folded = long && !this.is_expanded(&fold_key);
     let toggle = long.then(|| fold_toggle(key, folded, fold_key, cx));
-    let shown_text = shown(false, text);
+    // A files-only message has no text: Copy takes its file names, as its bubble is named.
+    let copied = if text.is_empty() { named } else { text };
+    let shown_text = shown(false, copied);
     let first = super::timeline_text::first_words(&shown_text);
     let actions = actions(key, window, cx);
     let theme = cx.theme();
@@ -274,7 +276,7 @@ pub(super) fn prompt_row<V: ItemsView>(
                 .children(toggle)
                 .test_support(),
             false,
-            text,
+            copied,
             cx,
         ))
         .child(
