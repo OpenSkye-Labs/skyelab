@@ -67,6 +67,7 @@ mod mcp_sign_in;
 mod mermaid;
 mod mermaid_block;
 pub(crate) mod onboarding;
+mod plan_menu;
 mod settings_tab;
 mod setup_flow;
 mod shown_text;

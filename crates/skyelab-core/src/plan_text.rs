@@ -63,6 +63,19 @@ pub fn file_name(plan: &str) -> String {
     format!("{}.md", if slug.is_empty() { "plan" } else { &slug })
 }
 
+/// The plan without its title heading when that opens it (the card's header shows it), else whole.
+pub fn without_title(plan: &str) -> &str {
+    let Some(t) = title(plan) else {
+        return plan;
+    };
+    let start = plan.trim_start_matches('\u{feff}').trim_start_matches(['\n', '\r', ' ', '\t']);
+    let (first, rest) = start.split_once('\n').unwrap_or((start, ""));
+    match title(first) {
+        Some(f) if f == t => rest.trim_start_matches(['\n', '\r']),
+        _ => plan,
+    }
+}
+
 /// The plan as a file holds it: one trailing newline.
 pub fn for_file(plan: &str) -> String {
     format!("{}\n", plan.trim_end())
@@ -93,6 +106,14 @@ mod tests {
         assert_eq!(file_name("# ???"), "plan.md");
         assert_eq!(file_name("# Ünïcode only"), "n-code-only.md");
         assert!(file_name(&format!("# {}", "a ".repeat(200))).len() <= 83);
+    }
+
+    #[test]
+    fn the_body_drops_only_an_opening_title() {
+        assert_eq!(without_title("# Plan A\n\n1. Do it"), "1. Do it");
+        assert_eq!(without_title("Intro\n# Plan A"), "Intro\n# Plan A");
+        assert_eq!(without_title("No heading"), "No heading");
+        assert_eq!(without_title("# Only"), "");
     }
 
     #[test]
