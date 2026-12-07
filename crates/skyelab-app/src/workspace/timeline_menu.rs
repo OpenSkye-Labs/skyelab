@@ -217,7 +217,7 @@ pub(super) fn prompt_row<V: ItemsView>(
     let toggle = long.then(|| fold_toggle(key, folded, fold_key, cx));
     let shown_text = shown(false, text);
     let first = super::timeline_text::first_words(&shown_text);
-    let actions = actions(key, window, cx);
+    let actions = actions(key, "prompt-actions", window, cx);
     let theme = cx.theme();
     let (bubble, muted) = (theme.secondary, theme.muted_foreground);
     v_flex()
@@ -269,7 +269,6 @@ pub(super) fn prompt_row<V: ItemsView>(
         ))
         .child(
             actions
-                .debug_selector(|| "prompt-actions".into())
                 .text_color(muted)
                 .children(this.items().sent_at(ix).map(ui::clock))
                 .child(
@@ -293,21 +292,32 @@ pub(super) fn prompt_row<V: ItemsView>(
 const MESSAGE: &str = "message-row";
 
 /// A message's actions row (copy, time, fork), T3's: hidden until its message is hovered or one of its controls has
-/// the keyboard focus (`in_focus` on the tracked handle is GPUI's focus-within). Faded out, never `invisible()`: it
-/// still paints and keeps its accessibility nodes, so a screen reader or agent-desktop presses it without hovering.
-fn actions(key: u64, window: &mut Window, cx: &mut App) -> gpui::Stateful<gpui::Div> {
+/// the keyboard focus (`contains_focused` on the tracked handle, read from the last frame; a focus change redraws the
+/// window). Faded out, never `invisible()`: it still paints and keeps its accessibility nodes, so a screen reader or
+/// agent-desktop presses it without hovering.
+fn actions(
+    key: u64,
+    selector: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui::Stateful<gpui::Div> {
     let focus = window
         .use_keyed_state(("message-actions", key), cx, |_, cx| cx.focus_handle())
         .read(cx)
         .clone();
+    let focused = focus.contains_focused(window, cx);
     crate::ui::h_flex()
         .id(("message-actions", key))
         .track_focus(&focus)
         .gap_1()
         .text_size(crate::ui::META)
-        .opacity(0.)
+        .opacity(if focused { 1. } else { 0. })
         .group_hover(MESSAGE, |s| s.opacity(1.))
-        .in_focus(|s| s.opacity(1.))
+        // Tests find a revealed row by `<selector>-focused`.
+        .debug_selector(|| match focused {
+            true => format!("{selector}-focused"),
+            false => selector.into(),
+        })
 }
 
 /// Whether a prompt is taller than T3's folded height (11rem, about 8 lines in the bubble).
@@ -420,8 +430,7 @@ pub(super) fn reply_row<V: ItemsView>(
                 cx,
             ))
             .child(
-                actions(key, window, cx)
-                    .debug_selector(|| "message-copy".into())
+                actions(key, "message-copy", window, cx)
                     .text_color(muted)
                     .child(super::tool_cards::copy_reply(("copy-msg", key), text))
                     .children(reply_at.map(ui::clock))

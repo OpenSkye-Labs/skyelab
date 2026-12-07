@@ -53,9 +53,17 @@ fn message_actions_are_reachable_without_hovering(cx: &mut TestAppContext) {
     });
     assert!(sent.is_some(), "a sent prompt is dated");
 
-    // The keyboard reaches them too (the row shows while one has the focus).
+    // The keyboard reaches them too, and the row shows while one has the focus.
+    assert!(cx.debug_bounds("prompt-actions-focused").is_none(), "nothing focused yet");
     tab_to(cx, &prompt, false);
     assert_eq!(focused(cx).as_deref(), Some(prompt.as_str()));
+    // A full redraw (the timeline is a cached view; a reused one keeps no debug selectors).
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("prompt-actions-focused").is_some(),
+        "FOCUSED_ACTIONS_STAY_TRANSPARENT"
+    );
     tab_to(cx, &reply, false);
     assert_eq!(focused(cx).as_deref(), Some(reply.as_str()));
 }

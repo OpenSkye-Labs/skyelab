@@ -36,8 +36,12 @@ Rules for popups and hover-only controls, each with the bug that taught it.
   same update, there is no focus-out, and the test passed while the live app closed Settings (2026-12-06).
 - Actions that show only on hover or keyboard focus (a message's copy / time / fork row, T3's `group-hover` plus
   `focus-within`): `.group(name)` on the message, and on the actions wrapper `.opacity(0.)`,
-  `.group_hover(name, |s| s.opacity(1.))`, then `.track_focus(&handle)` with `.in_focus(|s| s.opacity(1.))`.
-  `in_focus` is GPUI's focus-within: it applies while the tracked handle *contains* the focused one, so a Tab onto a
-  button inside shows the row. Keep the handle per row (`window.use_keyed_state((.., key), ..)`), and fade with
-  opacity, never `invisible()`: a hidden div skips paint, so its buttons drop out of the accessibility tree and
-  agent-desktop can't press them without hovering (`timeline_menu::actions`, #332).
+  `.group_hover(name, |s| s.opacity(1.))`, then `.track_focus(&handle)` and full opacity while
+  `handle.contains_focused(window, cx)`, so a Tab onto a button inside shows the row. Not `.in_focus`: despite its
+  name it applies while the element is *inside* a focused one (`within_focused`), never when a child has the focus
+  (gpui-pre 0.3.14; #346's review). The focus change redraws the window, so the check is fresh. Keep the handle per
+  row (`window.use_keyed_state((.., key), ..)`), and fade with opacity, never `invisible()`: a hidden div skips paint,
+  so its buttons drop out of the accessibility tree and agent-desktop can't press them without hovering
+  (`timeline_menu::actions`, #332). A test of the reveal reads `<selector>-focused` after `window.refresh()`: an
+  element holds one `debug_selector` (a caller's call replaces the helper's), and a cached view reused by a plain
+  `window.draw` records no selectors.
