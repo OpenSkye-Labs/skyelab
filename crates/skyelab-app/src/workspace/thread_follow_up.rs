@@ -7,6 +7,24 @@ use gpui::Context;
 use skyelab_core::Account;
 
 impl ThreadView {
+    /// [`Self::follow_up`] of queued message `id`, with the chips it was queued with.
+    pub(in crate::workspace) fn follow_up_queued(
+        &mut self,
+        id: u64,
+        text: String,
+        attachments: Vec<skyelab_agent::Attachment>,
+        steer: bool,
+        account: &Account,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.sent.release(id);
+        let sent = self.follow_up(text.clone(), attachments, steer, account, cx);
+        if !sent {
+            self.sent.hold(&text, id); // put back in the queue: its chips wait there again
+        }
+        sent
+    }
+
     /// Sends `text` to the running agent, into its turn with `steer`. `false` when it was refused here; the caller then
     /// keeps the prompt. A binding that moved, found where it is sent, ends the agent ([`ThreadView::end_refused`]).
     pub(in crate::workspace) fn follow_up(

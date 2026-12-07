@@ -441,6 +441,7 @@ fn sent_event(e: skyelab_store::Event, sent: Option<String>) -> ThreadEvent {
         payload_json: e.payload_json,
         created_at: e.created_at,
         sent,
+        pushed: false,
     };
     let len = encoded_len(&ev);
     if len > MAX_REPLY_BYTES {

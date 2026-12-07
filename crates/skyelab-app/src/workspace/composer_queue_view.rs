@@ -39,6 +39,8 @@ impl ThreadView {
             }
             let rows = self.items.len();
             if let Some(q) = self.composer.queue.take(id) {
+                // shortcut: sent again through the composer, so its bubble shows the text without the queued chips.
+                self.sent.drop_held(id);
                 self.set_prompt(q.text, window, cx);
                 self.composer.attachments = q.attachments;
                 self.submit(Submit::Send, window, cx);
@@ -74,7 +76,14 @@ impl ThreadView {
             return cx.notify();
         }
         if let Some(q) = self.composer.queue.take(id)
-            && !self.follow_up(q.text.clone(), q.attachments.clone(), true, &account, cx)
+            && !self.follow_up_queued(
+                q.id,
+                q.text.clone(),
+                q.attachments.clone(),
+                true,
+                &account,
+                cx,
+            )
         {
             self.composer.queue.put_back(q); // not taken: it stays first in line
         }
@@ -115,6 +124,7 @@ impl ThreadView {
             self.stash_prompt(&super::composer_stash::StashPrompt, window, cx);
         }
         if let Some(q) = self.composer.queue.take(id) {
+            self.sent.drop_held(id);
             self.set_prompt(q.text, window, cx);
             self.composer.attachments.extend(q.attachments);
             self.focus_prompt(window, cx);
@@ -124,6 +134,7 @@ impl ThreadView {
 
     pub(in crate::workspace) fn remove_queued(&mut self, id: u64, cx: &mut Context<Self>) {
         self.composer.queue.take(id);
+        self.sent.drop_held(id);
         cx.notify();
     }
 

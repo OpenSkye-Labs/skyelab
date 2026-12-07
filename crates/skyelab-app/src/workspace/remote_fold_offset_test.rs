@@ -18,6 +18,7 @@ fn event(seq: i64, record: Record) -> skyelab_client::ThreadEvent {
         payload_json,
         created_at: 0,
         sent: None,
+        pushed: false,
     }
 }
 

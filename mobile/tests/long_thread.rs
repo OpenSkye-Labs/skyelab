@@ -20,6 +20,7 @@ fn prompt(seq: i64, text: &str) -> ThreadEvent {
         payload_json: serde_json::Value::String(text.into()).to_string(),
         created_at: 0,
         sent: None,
+        pushed: false,
     }
 }
 

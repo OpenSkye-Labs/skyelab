@@ -32,6 +32,7 @@ fn event() -> ThreadEvent {
         payload_json: r#"{"text":"hi"}"#.into(),
         created_at: 1_700_000_000_000,
         sent: None,
+        pushed: false,
     }
 }
 

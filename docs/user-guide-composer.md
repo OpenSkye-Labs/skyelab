@@ -33,7 +33,9 @@
   your text.
 - **Your sent message keeps its chips**: under its text, a chip for each context and file it carried, and its images
   as thumbnails, also after you quit and reopen SkyeLab. Click a chip to see its text (a file's, or the context the
-  agent got) under the chips; a thread or pull request chip opens its thread. The context's text isn't repeated in
+  agent got) under the chips, with a Copy button for the whole text (a long one shows its start); a thread or pull
+  request chip opens its thread. A queued message keeps its own chips, and a fork keeps those of the messages it
+  copies. The context's text isn't repeated in
   the message itself. Images and text files are kept with the thread in SkyeLab's own data folder (readable by your
   user only) and deleted with it. SkyeLab keeps up to 256 MB of sent files over all threads; past that the oldest go,
   and their chips say no preview was kept. On another machine's thread a message shows its chips too, but no

@@ -177,6 +177,7 @@ impl FakeSource {
             payload_json,
             created_at: 0,
             sent: None,
+            pushed: false,
         });
     }
 
