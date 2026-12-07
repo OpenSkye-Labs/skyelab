@@ -201,6 +201,10 @@ pub(in crate::workspace) fn make_fork(
         &context,
         kept,
     )?;
+    // Under the copied history, before anything the fork's own turns add.
+    let forked = Record::Agent(Event::Divider(skyelab_agent::Divider::Forked));
+    let (kind, payload) = forked.to_row();
+    s.append_event(fork.id, kind, &payload)?;
     // Same account and provider, so the source's model and effort carry over (a handoff's don't).
     s.set_thread_model(fork.id, &pick)?;
     set_new_mode(&s, &mut fork, prefs, &project.path)?;

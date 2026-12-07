@@ -24,7 +24,8 @@ actions!(
         MenuAccept,
         MenuClose,
         SteerPrompt,
-        AttachFiles
+        AttachFiles,
+        PasteInline
     ]
 );
 

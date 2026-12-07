@@ -12,6 +12,7 @@ mod claude;
 mod codex;
 pub mod codex_hook;
 mod cursor;
+mod divider;
 mod event;
 mod event_todo;
 mod git_text;
@@ -48,8 +49,12 @@ pub mod mcp;
 mod models;
 mod permission;
 
-pub use attach::{Attachment, Kind as AttachmentKind, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS};
+pub use attach::{
+    Attachment, CLAUDE_MAX_IMAGE_BYTES, Kind as AttachmentKind, MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_TOTAL_BYTES, check_limits,
+};
 pub use claude::{PLAN_TOOL, QUESTION_TOOL};
+pub use divider::{Divider, ModelPick};
 pub use event::{
     Block, DeltaKind, Event, McpServer, TODO_TOOL, Todo, TodoStatus, Usage, interrupted,
     session_gone, todos, turn_cost,
@@ -172,7 +177,7 @@ pub fn start_with_bin(bin: &Path, config: &AccountsConfig, launch: &Launch) -> R
             bail!("refusing {what} {v:?}");
         }
     }
-    attach::check_count(attachments)?;
+    attach::check_limits(attachments)?;
     let cursor_prompt = match account.provider {
         Provider::Claude => None,
         Provider::Codex => {

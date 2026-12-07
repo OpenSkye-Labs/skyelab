@@ -269,6 +269,13 @@ impl Render for UiGallery {
                     .child(
                         EmptyState::new("No threads yet")
                             .hint(format!("Start one with {}", super::keys("⌘N"))),
+                    )
+                    .child(
+                        super::SystemDivider::new(
+                            "g-system-divider",
+                            "Context compacted 27k → 1.2k tokens",
+                        )
+                        .icon(super::SkyeIcon::ChevronsDownUp),
                     ),
             )
             .child(

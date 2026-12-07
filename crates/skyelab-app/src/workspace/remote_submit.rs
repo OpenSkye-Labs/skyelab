@@ -4,6 +4,18 @@ use super::ThreadView;
 use gpui::{Context, Window};
 
 impl ThreadView {
+    /// A prompt sent again from the timeline (Send again, Retry); a refusal shows why.
+    pub(in crate::workspace) fn send_again(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(why) = self.submit_remote(text, window, cx) {
+            self.show_error(anyhow::anyhow!(why), cx);
+        }
+    }
+
     /// A remote client's prompt or follow-up, sent exactly as cmd-enter sends it. The user's draft is kept.
     /// `Err` says why it was refused (no default here, ended thread, account turned off).
     pub(in crate::workspace) fn submit_remote(

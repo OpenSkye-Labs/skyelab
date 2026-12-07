@@ -198,19 +198,22 @@ fn a_refused_follow_up_keeps_its_text_and_files(cx: &mut TestAppContext) {
 #[gpui::test]
 fn racing_reads_stay_within_the_cap(cx: &mut TestAppContext) {
     let (home, _dir, _config, view, cx) = view_with(cx, None);
-    let files: Vec<PathBuf> = (0..6)
+    // Two reads that each fit alone and overrun the cap together.
+    let files: Vec<PathBuf> = (0..=skyelab_agent::MAX_ATTACHMENTS / 2)
         .map(|i| {
             let p = home.path().join(format!("{i}.txt"));
             std::fs::write(&p, "x").expect("write");
             p
         })
         .collect();
-    view.update(cx, |t, cx| {
-        t.attach_paths(files.clone(), cx);
-        t.attach_paths(files.clone(), cx);
+    view.update_in(cx, |t, window, cx| {
+        t.attach_paths(files.clone(), window, cx);
+        t.attach_paths(files.clone(), window, cx);
     });
     settle(cx, |cx| {
-        view.read_with(cx, |t, _| t.composer.attachments.len() >= 10)
+        view.read_with(cx, |t, _| {
+            t.composer.attachments.len() >= skyelab_agent::MAX_ATTACHMENTS
+        })
     });
     for _ in 0..30 {
         cx.run_until_parked();
@@ -240,6 +243,28 @@ fn codex_takes_no_pdf_and_defaults_stay_with_their_provider() {
     assert!(
         fits(Provider::Antigravity, "claude-sonnet-4-5"),
         "Antigravity hosts Claude models too"
+    );
+}
+
+/// #324: an image may be 10 MiB, but Claude's API takes 5 MB, so a Claude account refuses a bigger one up front.
+#[test]
+fn claude_refuses_an_image_over_its_5_mb_cap() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    let gif = |len: usize| {
+        let mut d = b"GIF89a".to_vec();
+        d.resize(len, 0);
+        Attachment::new("a.gif", d).expect("gif")
+    };
+    let claude = account(root, "a", Provider::Claude);
+    let fits_cap = gif(skyelab_agent::CLAUDE_MAX_IMAGE_BYTES);
+    assert!(unfit(&claude, &[fits_cap]).is_none());
+    let over = [gif(skyelab_agent::CLAUDE_MAX_IMAGE_BYTES + 1)];
+    let why = unfit(&claude, &over).expect("refused");
+    assert!(why.contains("5 MB") && why.contains("a.gif"), "{why}");
+    assert!(
+        unfit(&account(root, "c", Provider::Codex), &over).is_none(),
+        "Codex takes it"
     );
 }
 

@@ -67,7 +67,7 @@ pub enum Event {
     RateLimit {
         limited: bool,
         resets_at: Option<i64>,
-        /// Which window this reading is (Claude's `rateLimitType`: `five_hour`, `seven_day`, …), when it says.
+        /// Which window this reading is (Claude's `rateLimitType`, e.g. `five_hour`), when it says.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         window: Option<String>,
         /// How much of that window is used, 0 to 1, when it says.
@@ -125,11 +125,12 @@ pub enum Event {
         name: String,
         running: bool,
     },
-    /// Claude's predicted next prompt after a turn (`--prompt-suggestions`), shown as the empty composer's ghost text.
-    /// Never stored, like [`Event::Hook`].
+    /// Claude's next-prompt guess (`--prompt-suggestions`): the empty composer's ghost text. Never stored.
     Suggestion {
         text: String,
     },
+    /// A lifecycle divider: see [`crate::Divider`].
+    Divider(crate::Divider),
     /// The session `--resume` named doesn't exist any more (another config dir, or its history was deleted).
     SessionGone,
     /// Any line we don't model, or that doesn't parse: the raw JSON, or the raw text as a JSON string.
@@ -323,6 +324,13 @@ impl Event {
                 session_id: i.session_id,
                 model: i.model,
             }),
+            (Some("system"), Some("compact_boundary")) => {
+                let m = &v["compact_metadata"];
+                Some(Event::Divider(crate::Divider::Compacted {
+                    before: m["pre_tokens"].as_u64(),
+                    after: m["post_tokens"].as_u64(),
+                }))
+            }
             (Some("system"), Some("thinking_tokens" | "status")) => return None,
             (Some("system"), Some("task_updated" | "background_tasks_changed")) => return None,
             // A hook run shows while it runs, by name; its output (the account's own text) is never kept.

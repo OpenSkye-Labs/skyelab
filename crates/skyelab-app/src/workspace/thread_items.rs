@@ -51,6 +51,10 @@ pub(super) trait ItemsView: Sized + 'static {
     fn resend(&self) -> Option<super::timeline_menu::Resend<Self>> {
         None
     }
+    /// Sends an interrupted turn's prompt again (its divider's Retry); `None` where no turn can start.
+    fn retry(&self) -> Option<super::timeline_menu::Resend<Self>> {
+        None
+    }
     fn answer(&mut self, id: &str, decision: Decision, window: &mut Window, cx: &mut Context<Self>);
     /// Whether a pending call to `tool` offers "Allow for this project" (a local thread's own agent).
     fn offers_project_rule(&self, _tool: &str) -> bool {
@@ -369,15 +373,8 @@ pub(super) fn render_row<V: ItemsView>(
                 .child(text.clone())
                 .into_any_element(),
         ),
-        Item::Interrupted => column(
-            div()
-                .debug_selector(|| "interrupted-note".into())
-                .px_1()
-                .text_size(ui::META)
-                .text_color(theme.muted_foreground)
-                .child("(interrupted)")
-                .into_any_element(),
-        ),
+        Item::Interrupted => column(super::lifecycle_rows::interrupted(this, ix, key, cx)),
+        Item::Divider(d) => column(super::lifecycle_rows::divider(d, key)),
         Item::Output { id, text } => tight(tool_cards::render_output(this, id, text, cx)),
         // The turn's fold header says it already; a turn that only thought still says it answered nothing.
         Item::Done { .. } if divider_folded => {

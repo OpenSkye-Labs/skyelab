@@ -200,9 +200,9 @@ fn paste_as_text_while_dictating_ends_it_and_keeps_both(cx: &mut TestAppContext)
     let thread = project_thread(&f, &ws, cx);
     let h = install(Fake::default(), cx);
     type_at(&thread, "", 0, cx);
-    let long = "line\n".repeat(skyelab_core::prompt::LONG_PASTE_LINES);
-    let taken = thread.update(cx, |t, cx| {
-        t.attach_clipboard(&gpui::ClipboardItem::new_string(long.clone()), cx)
+    let long = "line\n".repeat(skyelab_core::prompt::LONG_PASTE_BYTES.div_ceil(5));
+    let taken = thread.update_in(cx, |t, window, cx| {
+        t.attach_clipboard(&gpui::ClipboardItem::new_string(long.clone()), window, cx)
     });
     assert!(taken, "the long paste is attached");
     cx.simulate_keystrokes(MIC_KEY);

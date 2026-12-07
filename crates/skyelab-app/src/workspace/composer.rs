@@ -234,8 +234,8 @@ impl ThreadView {
             // It floats over the timeline (`floating_stack`), so it is raised in both themes.
             .shadow(ui::motion::overlay_shadow(1., theme.is_dark()))
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.border_color(cx.theme().ring))
-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
-                this.attach_paths(paths.paths().to_vec(), cx)
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                this.attach_paths(paths.paths().to_vec(), window, cx)
             }))
             // A row dragged from the Files tab: a mention, as Add to prompt puts it.
             .drag_over::<crate::workspace::files::DraggedFile>(|style, _, _, cx| {

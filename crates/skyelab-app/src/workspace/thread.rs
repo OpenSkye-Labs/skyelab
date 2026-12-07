@@ -136,6 +136,8 @@ pub struct ThreadView {
     /// Nothing to send to: the agent never reported a session id to resume, or a reopened
     /// thread's row is still loading.
     pub(super) read_only: bool,
+    /// The pick the last turn ran with, once the user changes it: the next prompt stores the switch.
+    pub(super) switched_from: Option<skyelab_store::ModelChoice>,
     pub(super) wt: super::thread_worktree::WorktreeState,
     /// The header's branch picker, on the folder this view opened on.
     pub(super) branch_picker: Entity<super::branch_picker::BranchPicker>,
@@ -384,6 +386,7 @@ impl ThreadView {
             stop_requested: false,
             launches: 0,
             read_only: false,
+            switched_from: None,
             wt: Default::default(),
             resume_refused: None,
             unsaved: Default::default(),

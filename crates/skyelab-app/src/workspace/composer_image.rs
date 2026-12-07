@@ -1,9 +1,9 @@
 //! Images the agent can't take as they are: a TIFF (what macOS puts on the clipboard for a copied image), or a PNG
-//! or JPEG over the attachment cap, is decoded and sent as a PNG, halved until it fits.
+//! or JPEG over Claude's image cap (for every provider, so a thread switched to Claude can still send it), is decoded and sent as a PNG, halved until it fits.
 
 use crate::ui::image_limits::{self, Refused};
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
-use skyelab_agent::{Attachment, MAX_ATTACHMENT_BYTES};
+use skyelab_agent::{Attachment, CLAUDE_MAX_IMAGE_BYTES};
 
 /// The biggest file read from disk to attach: a bigger one is refused unread. Over the attachment cap so that a
 /// large image can still be read and shrunk.
@@ -17,7 +17,7 @@ pub(super) fn needs_conversion(data: &[u8]) -> bool {
     match image::guess_format(data) {
         Ok(ImageFormat::Tiff) => true,
         // A GIF over the cap stays refused: re-encoding would drop its animation.
-        Ok(ImageFormat::Png | ImageFormat::Jpeg) => data.len() > MAX_ATTACHMENT_BYTES,
+        Ok(ImageFormat::Png | ImageFormat::Jpeg) => data.len() > CLAUDE_MAX_IMAGE_BYTES,
         _ => false,
     }
 }
@@ -48,7 +48,7 @@ fn decode(name: &str, data: &[u8]) -> Result<DynamicImage, String> {
     })
 }
 
-/// `img` as a PNG of at most [`MAX_ATTACHMENT_BYTES`], halving both sides until it fits.
+/// `img` as a PNG of at most [`CLAUDE_MAX_IMAGE_BYTES`], halving both sides until it fits.
 fn png_under_cap(name: &str, img: &DynamicImage) -> Result<Vec<u8>, String> {
     let mut div = 1;
     loop {
@@ -66,13 +66,13 @@ fn png_under_cap(name: &str, img: &DynamicImage) -> Result<Vec<u8>, String> {
         DynamicImage::ImageRgba8(rgba)
             .write_to(&mut std::io::Cursor::new(&mut png), ImageFormat::Png)
             .map_err(|e| format!("{name}: {e}"))?;
-        if png.len() <= MAX_ATTACHMENT_BYTES {
+        if png.len() <= CLAUDE_MAX_IMAGE_BYTES {
             return Ok(png);
         }
         if img.width().max(img.height()) / (div * 2) < MIN_SIDE {
             return Err(format!(
                 "{name} is over {} MB even scaled down; crop it and try again",
-                MAX_ATTACHMENT_BYTES >> 20
+                CLAUDE_MAX_IMAGE_BYTES >> 20
             ));
         }
         div *= 2;

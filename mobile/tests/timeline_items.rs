@@ -241,3 +241,19 @@ fn rows_are_compact() {
         "{agent}"
     );
 }
+
+#[test]
+fn lifecycle_dividers_draw_their_words() {
+    let compacted = Item::Divider(skyelab_agent::Divider::Compacted {
+        before: Some(27_445),
+        after: Some(1_192),
+    });
+    assert_eq!(
+        row_lines(&compacted, false),
+        vec!["— Context compacted 27k → 1.2k tokens —".to_owned()]
+    );
+    assert_eq!(
+        row_lines(&Item::Interrupted, false),
+        vec!["— Run interrupted —".to_owned()]
+    );
+}

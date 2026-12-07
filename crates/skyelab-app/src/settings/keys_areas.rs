@@ -52,6 +52,7 @@ const TABLE: &[(Area, &[&str])] = &[
             "SendPrompt",
             "SteerPrompt",
             "AttachFiles",
+            "PasteInline",
             "StashPrompt",
             "HistoryUp",
             "HistoryDown",

@@ -256,6 +256,9 @@ impl ItemsView for ThreadView {
     fn items(&self) -> &super::super::thread_model::Items {
         &self.items
     }
+    fn retry(&self) -> Option<crate::workspace::timeline_menu::Resend<Self>> {
+        (!self.read_only && !self.turn_running()).then_some(Self::send_again)
+    }
     fn resend(&self) -> Option<crate::workspace::timeline_menu::Resend<Self>> {
         if self.remote.is_some() {
             return None;
@@ -266,11 +269,7 @@ impl ItemsView for ThreadView {
             Some(_) => self.provider(),
             None => self.folder_account.as_ref().map(|a| a.provider),
         };
-        (provider == Some(skyelab_core::Provider::Claude)).then_some(|this, text, window, cx| {
-            if let Err(why) = this.submit_remote(text, window, cx) {
-                this.show_error(anyhow::anyhow!(why), cx);
-            }
-        })
+        (provider == Some(skyelab_core::Provider::Claude)).then_some(Self::send_again)
     }
     fn sent_images(&self, text: &str) -> Option<&crate::workspace::image_viewer::Sent> {
         self.sent_images.get(text)

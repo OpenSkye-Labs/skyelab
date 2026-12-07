@@ -1,8 +1,9 @@
-//! The composer's file chips: an image chip shows its image, decoded once through the shared gate, and opens the
-//! viewer (T3's `ComposerImageThumbnail`); one over the limits says why instead.
+//! The composer's attachments: images in a tray of thumbnails, decoded once through the shared gate, each opening the
+//! viewer (T3's `ComposerImageThumbnail`), or saying why not when over the limits; other files as chips.
 
 use super::thread::ThreadView;
 use crate::ui;
+use crate::ui::A11yScrollArea as _;
 use crate::ui::ActiveTheme as _;
 use crate::ui::Button;
 use crate::ui::SkyeIcon;
@@ -16,123 +17,168 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 impl ThreadView {
-    /// Removable chips for the attached files, above the prompt. An image chip shows the image and opens it in the
-    /// viewer (T3's `ComposerImageThumbnail`), or says why it can't.
+    /// The attached files above the prompt: images as a tray of square thumbnails, each with its own × (T3's
+    /// `ComposerAttachmentMediaRow`), then other files as removable chips. A tile opens its image in the viewer, or
+    /// says why it can't.
     pub(super) fn render_attachments(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // Before the early return: an emptied composer lets go of its images.
         let thumbs = self.composer.thumbs.of(&self.composer.attachments);
         if self.composer.attachments.is_empty() {
             return None;
         }
-        let theme = cx.theme();
+        let (mut tiles, mut chips) = (Vec::new(), Vec::new());
+        for (ix, (a, thumb)) in self.composer.attachments.iter().zip(thumbs).enumerate() {
+            let name = SharedString::from(a.name.clone());
+            match thumb {
+                Some(thumb) => tiles.push(self.render_tile(ix, name, thumb, cx)),
+                None => chips.push(self.render_chip(ix, name, cx)),
+            }
+        }
+        let row = || h_flex().flex_wrap().items_center().gap_2();
         Some(
-            h_flex()
-                .flex_wrap()
-                .items_center()
-                .gap_1p5()
+            // Two rows of tiles, then it scrolls: many images never push the prompt and Send out of the window.
+            v_flex()
+                .id("composer-attachments")
+                .debug_selector(|| "composer-attachments".into())
+                .max_h(px(160.))
+                .overflow_y_scroll()
+                .a11y_scroll_area()
+                .gap_2()
                 .px_3()
                 .pt_3()
-                .children(
-                    self.composer
-                        .attachments
-                        .iter()
-                        .zip(thumbs)
-                        .enumerate()
-                        .map(|(ix, (a, thumb))| {
-                            let name = SharedString::from(a.name.clone());
-                            let chip = h_flex()
-                                .id(SharedString::from(format!("attachment-{ix}")))
-                                .max_w(px(220.))
-                                .gap_1()
-                                .rounded(ui::RADIUS)
-                                .border_1()
-                                .border_color(theme.border)
-                                .bg(theme.muted)
-                                .text_size(ui::META);
-                            let label = div().min_w_0().truncate().child(name.clone());
-                            let chip = match thumb {
-                                None => chip
-                                    .role(gpui::accesskit::Role::Group)
-                                    .aria_label(format!("Attachment {name}"))
-                                    .h(px(28.))
-                                    .pl_2()
-                                    .child(
-                                        Icon::new(SkyeIcon::File)
-                                            .size_3()
-                                            .text_color(theme.muted_foreground),
-                                    )
-                                    .child(label),
-                                Some(Ok(image)) => chip
-                                    .role(gpui::accesskit::Role::Button)
-                                    .aria_label(format!("Open image {name}"))
-                                    .h(px(40.))
-                                    .pl_1()
-                                    .cursor_pointer()
-                                    .child(
-                                        div()
-                                            .debug_selector(|| "composer-image-thumb".into())
-                                            .flex_none()
-                                            .size(px(30.))
-                                            .rounded(ui::RADIUS)
-                                            .overflow_hidden()
-                                            .child(
-                                                img(image.clone())
-                                                    .size_full()
-                                                    .object_fit(ObjectFit::Cover),
-                                            ),
-                                    )
-                                    .child(label)
-                                    .on_click({
-                                        let name = name.clone();
-                                        move |_, window, cx| {
-                                            crate::workspace::image_viewer::open(
-                                                image.clone(),
-                                                name.clone(),
-                                                window,
-                                                cx,
-                                            )
-                                        }
-                                    }),
-                                Some(Err(refused)) => {
-                                    let why = crate::workspace::image_viewer::refused_why(refused);
-                                    chip.role(gpui::accesskit::Role::Image)
-                                        .aria_label(format!("Image {name}, {}", why.to_lowercase()))
-                                        .h(px(40.))
-                                        .pl_2()
-                                        .child(
-                                            Icon::new(SkyeIcon::Image)
-                                                .size_3()
-                                                .text_color(theme.muted_foreground),
-                                        )
-                                        .child(
-                                            v_flex().min_w_0().child(label).child(
-                                                div()
-                                                    .debug_selector(|| {
-                                                        "composer-image-refused".into()
-                                                    })
-                                                    .text_color(theme.muted_foreground)
-                                                    .child(why),
-                                            ),
-                                        )
-                                }
-                            };
-                            chip.test_support().child(
-                                Button::new(SharedString::from(format!("remove-attachment-{ix}")))
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(Icon::new(SkyeIcon::X))
-                                    .tooltip("Remove")
-                                    .accessibility_label(format!("Remove {name}"))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.remove_attachment(ix, cx);
-                                        this.restore_draft(window, cx);
-                                    })),
-                            )
-                        }),
-                )
+                .when(!tiles.is_empty(), |d| d.child(row().children(tiles)))
+                .when(!chips.is_empty(), |d| {
+                    d.child(row().gap_1p5().children(chips))
+                })
                 .into_any_element(),
         )
+    }
+
+    /// One image in the tray: a 64 px square of the image (or why it can't be shown) with a × at its corner.
+    fn render_tile(
+        &self,
+        ix: usize,
+        name: SharedString,
+        thumb: Result<Arc<gpui::Image>, Refused>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let tile = div()
+            .id(SharedString::from(format!("attachment-{ix}")))
+            .debug_selector(|| "composer-image-tile".into())
+            .relative()
+            .flex_none()
+            .size(px(64.))
+            .rounded(ui::RADIUS)
+            .overflow_hidden()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background);
+        let tile = match thumb {
+            Ok(image) => tile
+                .role(gpui::accesskit::Role::Button)
+                .aria_label(format!("Open image {name}"))
+                .cursor_pointer()
+                .child(
+                    div()
+                        .debug_selector(|| "composer-image-thumb".into())
+                        .size_full()
+                        .child(img(image.clone()).size_full().object_fit(ObjectFit::Cover)),
+                )
+                .on_click({
+                    let name = name.clone();
+                    move |_, window, cx| {
+                        crate::workspace::image_viewer::open(
+                            image.clone(),
+                            name.clone(),
+                            window,
+                            cx,
+                        )
+                    }
+                }),
+            Err(refused) => {
+                let why = crate::workspace::image_viewer::refused_why(refused);
+                tile.role(gpui::accesskit::Role::Image)
+                    .aria_label(format!("Image {name}, {}", why.to_lowercase()))
+                    .tooltip(ui::Tooltip::text(format!("{name}: {why}")))
+                    .child(
+                        div()
+                            .size_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                Icon::new(SkyeIcon::Image)
+                                    .size_4()
+                                    .text_color(theme.muted_foreground),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .debug_selector(|| "composer-image-refused".into())
+                            .absolute()
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .px_1()
+                            .bg(theme.background.opacity(0.85))
+                            .text_size(ui::MICRO)
+                            .text_color(theme.foreground)
+                            .truncate()
+                            .child(why),
+                    )
+            }
+        };
+        tile.test_support()
+            .child(
+                div()
+                    .absolute()
+                    .top_1()
+                    .right_1()
+                    .child(self.remove_button(ix, &name, cx).secondary()),
+            )
+            .into_any_element()
+    }
+
+    /// One file other than an image: its icon and name, and a ×.
+    fn render_chip(&self, ix: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        h_flex()
+            .id(SharedString::from(format!("attachment-{ix}")))
+            .debug_selector(|| "composer-file-chip".into())
+            .role(gpui::accesskit::Role::Group)
+            .aria_label(format!("Attachment {name}"))
+            .max_w(px(220.))
+            .h(px(28.))
+            .pl_2()
+            .gap_1()
+            .rounded(ui::RADIUS)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .text_size(ui::META)
+            .child(
+                Icon::new(SkyeIcon::File)
+                    .size_3()
+                    .text_color(theme.muted_foreground),
+            )
+            .child(div().min_w_0().truncate().child(name.clone()))
+            .test_support()
+            .child(self.remove_button(ix, &name, cx).ghost())
+            .into_any_element()
+    }
+
+    fn remove_button(&self, ix: usize, name: &str, cx: &mut Context<Self>) -> Button {
+        Button::new(SharedString::from(format!("remove-attachment-{ix}")))
+            .xsmall()
+            .icon(Icon::new(SkyeIcon::X))
+            .tooltip("Remove")
+            .accessibility_label(format!("Remove {name}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.remove_attachment(ix, cx);
+                this.restore_draft(window, cx);
+            }))
     }
 }
 

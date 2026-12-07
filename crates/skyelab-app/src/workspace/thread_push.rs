@@ -21,6 +21,9 @@ impl ThreadView {
         if let Record::Agent(skyelab_agent::Event::Assistant { content }) = record {
             self.report_edits(content);
         }
+        if matches!(record, Record::Prompt(_)) {
+            self.note_switch(cx);
+        }
         // A prompt with no turn running starts one (a steer or queued send joins it).
         if matches!(record, Record::Prompt(_) | Record::Steer(_)) {
             self.composer.extras.suggestion = None; // it guessed this message; the next turn brings its own
