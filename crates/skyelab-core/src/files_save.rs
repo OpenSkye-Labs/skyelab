@@ -58,9 +58,43 @@ pub fn save_text(root: &Path, path: &Path, text: &str, base: Option<&str>) -> Re
     imp::save(&root, rel, text.as_bytes(), base.map(str::as_bytes))
 }
 
+/// What [`create_text`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Created {
+    Written,
+    /// A file is already there: nothing was written (ask, then [`replace_text`] over it).
+    Exists,
+}
+
+/// Writes `text` to a new file `path` of `root` (relative, or absolute under it); its folder must already be inside
+/// `root` ([`inside`]). A file already at `path` is left alone and [`Created::Exists`] comes back; a link or anything
+/// else there is an error, so it is never offered for [`replace_text`].
+pub fn create_text(root: &Path, path: &Path, text: &str) -> Result<Created> {
+    let name = path.file_name().context(NOT_INSIDE)?;
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+    let dir = inside(root, parent.unwrap_or(Path::new("."))).context(NOT_INSIDE)?;
+    let root = root.canonicalize().context(NOT_INSIDE)?;
+    let rel = dir.strip_prefix(&root).context(NOT_INSIDE)?.join(name);
+    imp::create(&root, &rel, text.as_bytes())
+}
+
+/// Writes `text` over the regular file `path` of `root`, a path below it with no `..`. Unlike [`save_text`] it never
+/// resolves links: a link at `path` (or in a folder of it) is refused, so a planted `plan.md -> .git/config` can't
+/// redirect what the user agreed to replace.
+pub fn replace_text(root: &Path, path: &Path, text: &str) -> Result<()> {
+    if !path
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
+        anyhow::bail!(NOT_INSIDE);
+    }
+    let root = root.canonicalize().context(NOT_INSIDE)?;
+    imp::save(&root, path, text.as_bytes(), None).map(|_| ())
+}
+
 #[cfg(unix)]
 mod imp {
-    use super::{NOT_INSIDE, Saved, holds};
+    use super::{Created, NOT_INSIDE, Saved, holds};
     use anyhow::{Context as _, Result, bail};
     use rustix::fd::OwnedFd;
     use rustix::fs::{AtFlags, Mode, OFlags};
@@ -82,6 +116,33 @@ mod imp {
                 .context(NOT_INSIDE)?;
         }
         Ok(dir)
+    }
+
+    pub(super) fn create(root: &Path, rel: &Path, bytes: &[u8]) -> Result<Created> {
+        let name = rel.file_name().context(NOT_INSIDE)?;
+        let dir = open_parent(root, rel)?;
+        // EXCL with NOFOLLOW: a link planted at the name is "there", never followed.
+        let flags =
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let fd = match rustix::fs::openat(&dir, name, flags, Mode::from_raw_mode(0o644)) {
+            Ok(fd) => fd,
+            Err(rustix::io::Errno::EXIST) => {
+                let st = rustix::fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW)
+                    .context("Can't save this file.")?;
+                if !rustix::fs::FileType::from_raw_mode(st.st_mode).is_file() {
+                    bail!("Something other than a file is already there.");
+                }
+                return Ok(Created::Exists);
+            }
+            Err(e) => return Err(e).context("Can't save this file."),
+        };
+        let mut out = std::fs::File::from(fd);
+        if let Err(e) = out.write_all(bytes).and_then(|()| out.sync_all()) {
+            // A half-written file would read as "already there" next time.
+            let _ = rustix::fs::unlinkat(&dir, name, AtFlags::empty());
+            return Err(e).context("Can't save this file.");
+        }
+        Ok(Created::Written)
     }
 
     pub(super) fn save(
@@ -153,9 +214,34 @@ mod imp {
 
 #[cfg(not(unix))]
 mod imp {
-    use super::{NOT_INSIDE, Saved};
+    use super::{Created, NOT_INSIDE, Saved};
     use anyhow::{Context as _, Result, bail};
     use std::path::Path;
+
+    // shortcut: by path, like `save` below (a folder swapped for a junction after the check could redirect it).
+    pub(super) fn create(root: &Path, rel: &Path, bytes: &[u8]) -> Result<Created> {
+        let full = root.join(rel);
+        let mut out = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&full)
+        {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if !std::fs::symlink_metadata(&full).is_ok_and(|m| m.is_file()) {
+                    bail!("Something other than a file is already there.");
+                }
+                return Ok(Created::Exists);
+            }
+            Err(e) => return Err(e).context("Can't save this file."),
+        };
+        if let Err(e) = std::io::Write::write_all(&mut out, bytes) {
+            drop(out);
+            let _ = std::fs::remove_file(&full); // a half-written file would read as "already there"
+            return Err(e).context("Can't save this file.");
+        }
+        Ok(Created::Written)
+    }
 
     // shortcut: Windows saves by path (a random, exclusive temp file, then a rename), so a folder swapped for a
     // junction between the check and the rename could redirect it; handle-relative writes need NtCreateFile.

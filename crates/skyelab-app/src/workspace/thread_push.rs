@@ -40,7 +40,18 @@ impl ThreadView {
         }
         let old = self.items.len();
         let readers = self.lists.streamed_readers(record, &self.items);
+        use skyelab_agent::timeline::fold::{Fold, fold_key, fold_key_of};
+        let live = fold_key_of(&self.items, Fold::Live);
         if let Some(first) = apply(&mut self.items, record) {
+            // A live row the reader opened stays open as its turn's finished line: the box doesn't snap shut.
+            let done = self.items.len() - 1;
+            if matches!(
+                self.items.last(),
+                Some(crate::workspace::thread_model::Item::Done { .. })
+            ) && self.expanded.remove(&live)
+            {
+                self.expanded.insert(fold_key(&self.items, done));
+            }
             if self.items.len() > old {
                 let now = Appeared::now(cx);
                 self.appeared = Some(arrived_from(self.appeared, old, record, now));

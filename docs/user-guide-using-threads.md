@@ -22,7 +22,7 @@ it to the account you picked and lists it as the project **Scratch · <account>*
   chips** below); deleting a file's last chip removes the file. Claude gets them as image and
   document blocks. A PNG or JPEG over 5 MB is scaled down to fit Claude's 5 MB image limit for every account, so
   the image still works if you switch the thread to Claude; a GIF or WebP over 5 MB is refused on a Claude account.
-  Codex gets images and text files, not PDFs. A thread on another machine keeps that machine's limits.
+  Codex gets images and text files, not PDFs. A thread on another machine takes up to 10 files and 4 MB in all per message.
 - **Context chips.** Terminal output (**Add to prompt**), a thread or pull request from **`#`**, diff comments, an
   issue, a side chat's answer and a **Quote** go into the prompt at the caret as chips, like files. The caret steps
   over a chip, <kbd>Backspace</kbd> deletes it whole and undo brings it back; copy and paste in the composer and the

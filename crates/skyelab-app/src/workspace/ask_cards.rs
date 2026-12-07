@@ -379,17 +379,25 @@ pub(super) fn render_plan<V: ItemsView>(
     cx: &mut Context<V>,
 ) -> AnyElement {
     let plan = a.raw["plan"].as_str().unwrap_or_default().to_owned();
+    // T3's: titled by the plan's first heading, which then leaves the body; the menu has Copy, Download, Save.
+    let title = skyelab_core::plan_text::title(&plan).unwrap_or_else(|| "Proposed plan".into());
+    let menu = super::plan_menu::plan_menu(&a.id, &plan, this.files_root());
+    let plan = skyelab_core::plan_text::without_title(&plan).to_owned();
     // Settled, it keeps the plan under its answer (T3's card stays): the call's row that held it is not drawn.
     if let Some(d) = a.decision {
         return v_flex()
             .gap_1()
-            .child(settled_row(
-                a,
-                ("Proposed plan", "Proposed plan"),
-                settled_label(&a.tool, d),
-                d,
-                cx,
-            ))
+            .child(
+                h_flex()
+                    .child(div().flex_1().min_w_0().child(settled_row(
+                        a,
+                        (&title, &title),
+                        settled_label(&a.tool, d),
+                        d,
+                        cx,
+                    )))
+                    .child(menu),
+            )
             .child(div().pl_8().child(plan_body(this, a, &plan, window, cx)))
             .into_any_element();
     }
@@ -431,7 +439,10 @@ pub(super) fn render_plan<V: ItemsView>(
                         .size_4()
                         .text_color(theme.muted_foreground),
                 )
-                .child("Proposed plan")
+                .child(div().min_w_0().truncate().child(ui::body_text(
+                    SharedString::from(format!("plan-title-{}", a.id)),
+                    title,
+                )))
                 // Like the other asks: it waits on the user, nothing runs.
                 .when(answerable, |d| {
                     d.child(
@@ -445,7 +456,9 @@ pub(super) fn render_plan<V: ItemsView>(
                                 "Waiting for approval",
                             )),
                     )
-                }),
+                })
+                .child(div().flex_1())
+                .child(menu),
         )
         .child(plan_body(this, a, &plan, window, cx))
         .children(actions)

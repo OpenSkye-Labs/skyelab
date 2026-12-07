@@ -146,3 +146,48 @@ fn restore_past_the_chip_cap_is_refused_and_keeps_the_entry(cx: &mut TestAppCont
     assert_eq!(chips, 8);
     assert!(notice.is_some_and(|n| n.contains("up to 8 chips")));
 }
+
+#[gpui::test]
+fn restore_past_the_byte_total_is_refused_and_keeps_the_entry(cx: &mut TestAppContext) {
+    setup(cx);
+    let f = fixture(true);
+    let (ws, cx) = open_workspace(&f, cx);
+    let thread = project_thread(&f, &ws, cx);
+    let five = || vec![b'a'; 5 << 20]; // the biggest text file one attachment may be
+    thread.update_in(cx, |t, window, cx| {
+        t.prompt
+            .update(cx, |p, cx| p.set_value("later", window, cx));
+        t.composer.attachments = (0..8)
+            .map(|i| Attachment::new(format!("s{i}.txt"), five()).expect("file"))
+            .collect();
+        t.focus_prompt(window, cx);
+    });
+    cx.simulate_keystrokes(STASH_KEY);
+    wait_until(cx, "stashed", |cx| {
+        stored(&f).len() == 1 && shown_rows(cx) == 1
+    });
+    assert_eq!(
+        stored(&f)[0].bytes,
+        8 * (5 << 20),
+        "the row adds its files' bytes up"
+    );
+    // Nine more held: 17 files is under 100, but 85 MiB is over the 80 MiB a message carries.
+    thread.update(cx, |t, _| {
+        t.composer.attachments = (0..9)
+            .map(|i| Attachment::new(format!("h{i}.txt"), five()).expect("file"))
+            .collect();
+    });
+    let owner = stored(&f)[0].owner.clone();
+    thread.update_in(cx, |t, window, cx| t.restore_stash(owner, window, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        stored(&f).len(),
+        1,
+        "TOTAL_LOST_ENTRY: the stash was taken past the byte total"
+    );
+    let (files, notice) = thread.read_with(cx, |t, _| {
+        (t.composer.attachments.len(), t.composer.notice.clone())
+    });
+    assert_eq!(files, 9);
+    assert!(notice.is_some_and(|n| n.contains("80 MB")));
+}

@@ -214,6 +214,12 @@ impl ThreadView {
         {
             return self.advance_question(window, cx);
         }
+        // The caps once more before anything is taken: a read or a stash restore that finished late may have passed
+        // them, and a send the agent refuses would clear the composer first.
+        if !external && let Some(why) = self.over_caps() {
+            self.composer.notice = Some(why.into());
+            return cx.notify();
+        }
         // Another machine's thread goes to that machine (`thread_remote.rs`).
         if self.remote.is_some() {
             return self.remote_submit(how, window, cx);

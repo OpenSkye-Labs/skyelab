@@ -170,3 +170,18 @@ impl ThreadView {
         cx.notify();
     }
 }
+
+impl ThreadView {
+    /// "Label · id" of the account the thread was started with, from its store row.
+    #[cfg(all(test, unix))] // only the unix-only thread tests read it
+    pub fn badge(&self) -> Option<gpui::SharedString> {
+        let id = &self.thread.as_ref()?.account_id;
+        let label = self
+            .config
+            .accounts
+            .iter()
+            .find(|a| &a.id == id)
+            .map_or("Unknown account", |a| a.label.as_str());
+        Some(format!("{label} · {id}").into())
+    }
+}

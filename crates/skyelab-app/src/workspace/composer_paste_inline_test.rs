@@ -32,3 +32,23 @@ fn the_inline_key_pastes_long_text_into_the_prompt(cx: &mut TestAppContext) {
     assert_eq!(files, 0, "INLINE_ATTACHED: the inline paste made a file");
     assert_eq!(prompt.len(), long.len(), "INLINE_CUT: the prompt holds the whole paste");
 }
+
+#[gpui::test]
+fn the_inline_key_refuses_a_paste_that_would_take_the_prompt_over_its_limit(cx: &mut TestAppContext) {
+    let (one, cx) = super::composer_image_chip_test::composer_with(vec![], cx);
+    let view = one.view.clone();
+    let held = "y".repeat(skyelab_core::prompt::MAX_PROMPT_CHARS - 10);
+    view.update_in(cx, |t, window, cx| {
+        t.prompt.update(cx, |p, cx| p.set_value(held.clone(), window, cx));
+        t.focus_prompt(window, cx);
+    });
+    cx.write_to_clipboard(ClipboardItem::new_string("z".repeat(20))); // fits alone, not with the prompt
+    cx.run_until_parked();
+    cx.simulate_keystrokes(KEY);
+    cx.run_until_parked();
+    let (prompt, notice) = view.read_with(cx, |t, cx| {
+        (t.prompt.read(cx).value().to_string(), t.composer.notice.clone())
+    });
+    assert_eq!(prompt, held, "OVER_PASTED: nothing goes in when the prompt would pass the limit");
+    assert!(notice.is_some(), "the composer says why");
+}

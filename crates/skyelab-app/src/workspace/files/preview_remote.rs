@@ -84,12 +84,10 @@ impl PreviewPanel {
 /// load files from its hrefs).
 pub(in crate::workspace) fn image(full: &Path) -> anyhow::Result<Arc<gpui::Image>> {
     // The cap again: the file may have grown since it was checked.
+    let file = skyelab_core::files::open_file(full).context("Can't read this file.")?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(
-        &mut std::io::Read::take(
-            std::fs::File::open(full).context("Can't read this file.")?,
-            skyelab_core::files::MAX_IMAGE_BYTES + 1,
-        ),
+        &mut std::io::Read::take(file, skyelab_core::files::MAX_IMAGE_BYTES + 1),
         &mut bytes,
     )
     .context("Can't read this file.")?;

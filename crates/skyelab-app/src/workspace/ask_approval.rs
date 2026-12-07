@@ -56,24 +56,26 @@ pub(super) fn drawn_by_call<V: ItemsView>(this: &V, a: &ApprovalItem) -> bool {
         a,
         |key| this.is_expanded(key),
         this.docks_asks(&a.id),
+        this.live_turn(),
     )
 }
 
-/// [`drawn_by_call`] for `items`, given which fold keys are open and whether the dock holds `a`.
+/// [`drawn_by_call`] for `items`, given which fold keys are open, whether the dock holds `a` and the last turn runs.
 pub(super) fn hidden_ask(
     items: &super::thread_model::Items,
     a: &ApprovalItem,
     open: impl Fn(&str) -> bool,
     docked: bool,
+    running: bool,
 ) -> bool {
-    use super::timeline_fold::{fold_key, folded_by};
+    use super::timeline_fold::{fold_key_of, fold_of};
     let Some(ci) = super::shell_card::call_of(items, a) else {
         return false;
     };
     let Item::Tool(call) = &items[ci] else {
         return false;
     };
-    let call_shown = folded_by(items, ci).is_none_or(|done| open(&fold_key(items, done)));
+    let call_shown = fold_of(items, ci, running).is_none_or(|f| open(&fold_key_of(items, f)));
     (call_shown || a.rule.is_none())
         && super::html_card::page_of(call).is_none()
         && (a.decision.is_some() || docked)

@@ -11,7 +11,7 @@ use super::thread::ThreadView;
 use crate::ui;
 use gpui::{App, AppContext as _, Context, Global, SharedString, Window, actions};
 use serde::{Deserialize, Serialize};
-use skyelab_agent::{Attachment, MAX_ATTACHMENTS};
+use skyelab_agent::Attachment;
 use std::path::PathBuf;
 
 actions!(skyelab, [StashPrompt]);
@@ -79,6 +79,7 @@ pub(crate) struct StashRow {
     pub owner: String,
     pub snippet: SharedString,
     pub files: usize,
+    pub bytes: usize,
     pub chips: usize,
     pub at: i64,
 }
@@ -147,6 +148,7 @@ impl ThreadView {
                             chips: stashed.chips.len(),
                             owner: r.owner,
                             files: r.files,
+                            bytes: r.bytes,
                             at: r.updated_at,
                         }
                     })
@@ -251,17 +253,23 @@ impl ThreadView {
         if self.read_only {
             return;
         }
-        // Check the caps before taking it out: past them a chip or a file would be lost, or the send refused.
+        // Check the caps before taking it out: past them a chip or a file would be lost, or the send refused. The
+        // thread's own caps (a remote thread's are the wire's) and the bytes too, or a send past them clears the
+        // composer and is then refused.
         let row = PromptStash::rows(cx).iter().find(|r| r.owner == owner);
-        let (chips, files) = row.map_or((0, 0), |r| (r.chips, r.files));
+        let (chips, files, bytes) = row.map_or((0, 0, 0), |r| (r.chips, r.files, r.bytes));
+        let (max_files, max_bytes) = self.attachment_caps();
         let composer = &mut self.composer;
+        let held: usize = composer.attachments.iter().map(|a| a.data.len()).sum();
         if composer.contexts.len() + chips > MAX_CONTEXTS
-            || composer.attachments.len() + files > MAX_ATTACHMENTS
+            || composer.attachments.len() + files > max_files
+            || held + bytes > max_bytes
         {
             composer.notice = Some(
                 format!(
                     "Remove some chips or files first: a message carries up to {MAX_CONTEXTS} chips and \
-                     {MAX_ATTACHMENTS} files."
+                     {max_files} files of {} MB in all.",
+                    max_bytes >> 20
                 )
                 .into(),
             );

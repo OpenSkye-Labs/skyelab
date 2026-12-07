@@ -134,6 +134,18 @@ pub(super) trait ItemsView: Sized + 'static {
     fn child_ask(&self, _id: i64) -> Option<super::panels::Ask> {
         None
     }
+    /// The row key find wants scrolled into view inside its fold's box, until a box takes it.
+    fn take_box_reveal(&mut self, _rows: &[u64]) -> Option<u64> {
+        None
+    }
+    /// Whether this thread's last turn is still running: its work folds into one live row (`timeline_fold`).
+    fn live_turn(&self) -> bool {
+        false
+    }
+    /// Opens subagent card `id`'s timeline in a right-panel tab; false where there is none (it opens in place).
+    fn open_subagent(&mut self, _id: &str, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
+        false
+    }
     /// Whether an agent process runs: a subagent can outlive its turn (Claude's background tasks), not its agent.
     fn agent_alive(&self) -> bool {
         true
@@ -207,11 +219,19 @@ pub(super) fn render_item<V: ItemsView>(
     #[cfg(test)]
     ROWS_BUILT.with(|n| n.set(n.get() + 1));
     let _render = crate::debug_renders::count("timeline row");
-    let row = timeline_fold::fold_row(this, ix, |this, cx| render_row(this, ix, window, cx), cx);
-    super::find_marks::mark_row(this, ix, row, cx)
+    let row = timeline_fold::fold_row(this, ix, window, cx);
+    // T3's viewed images: under the run of work that read them, folded or not.
+    match super::viewed_images::strip(this, ix, cx) {
+        Some(images) => v_flex()
+            .w_full()
+            .child(row)
+            .child(images)
+            .into_any_element(),
+        None => row,
+    }
 }
 
-fn render_row<V: ItemsView>(
+pub(super) fn render_row<V: ItemsView>(
     this: &mut V,
     ix: usize,
     window: &mut Window,
