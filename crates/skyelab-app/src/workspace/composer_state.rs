@@ -126,7 +126,7 @@ pub(crate) struct Composer {
     pub converting: usize,
     /// The docked ask (`ask_dock.rs`) the user folded away, and the placeholder last set.
     pub dock_collapsed: Option<String>,
-    pub dock_placeholder: Option<&'static str>,
+    pub dock_placeholder: Option<SharedString>,
     /// The docked question whose answers were sent (a second Submit waits).
     pub dock_sent: Option<String>,
     /// When a pick last moved the docked question on: the Next/Submit button under the pointer changed meaning, so

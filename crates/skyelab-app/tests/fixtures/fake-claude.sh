@@ -219,6 +219,7 @@ while IFS= read -r line; do
         *'"content":"hang fail'*) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"result":"API Error: 500 overloaded","total_cost_usd":0}\n' ;;
         *) printf '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":4200,"terminal_reason":"aborted_streaming","errors":["Error: Request was aborted."],"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}\n' ;;
       esac ;;
+    *'"content":"suggest'*) sh "$R" suggest "$*" ;;
     *'"content":"turn long'*) sh "$R" turn-long ;;
     *'"content":"turn'*)
       total=$(awk "BEGIN{print $total + 0.0125}") in_total=$((in_total + 1200)) out_total=$((out_total + 80))

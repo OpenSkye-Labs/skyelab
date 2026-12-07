@@ -44,6 +44,8 @@ fn message_actions_are_reachable_without_hovering(cx: &mut TestAppContext) {
     // Nothing hovered: both rows' copy buttons are still nodes a screen reader or agent-desktop can press.
     let reply = label_starting(cx, "Copy reply: ");
     let prompt = label_starting(cx, "Copy message: ");
+    // #329: Edit from here sits in the same row, beside Copy.
+    label_starting(cx, "Edit from here: ");
     assert!(cx.debug_bounds("prompt-actions").is_some(), "the prompt's actions row is drawn");
     let sent = thread.read_with(cx, |t, _| {
         let ix = t.items.iter().position(|i| matches!(i, super::thread_model::Item::Prompt(_)));
@@ -51,9 +53,17 @@ fn message_actions_are_reachable_without_hovering(cx: &mut TestAppContext) {
     });
     assert!(sent.is_some(), "a sent prompt is dated");
 
-    // The keyboard reaches them too (the row shows while one has the focus).
+    // The keyboard reaches them too, and the row shows while one has the focus.
+    assert!(cx.debug_bounds("prompt-actions-focused").is_none(), "nothing focused yet");
     tab_to(cx, &prompt, false);
     assert_eq!(focused(cx).as_deref(), Some(prompt.as_str()));
+    // A full redraw (the timeline is a cached view; a reused one keeps no debug selectors).
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("prompt-actions-focused").is_some(),
+        "FOCUSED_ACTIONS_STAY_TRANSPARENT"
+    );
     tab_to(cx, &reply, false);
     assert_eq!(focused(cx).as_deref(), Some(reply.as_str()));
 }

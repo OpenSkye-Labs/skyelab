@@ -63,3 +63,10 @@ and #122, #124, #125 and #127 once each.
   GitHub doesn't close an issue that is half fixed.
 - **Each point gets a regression test at the reporter's conditions** where a test can reach it (the Changes list at
   #122's window: `changes_list_width_test`).
+
+## More fake-claude prompts
+
+CLAUDE.md lists most of `fake-claude.sh`'s prompts; it is at its size cap, so newer ones are here.
+
+- `suggest`: a plain turn, then, only when the launch passed `--prompt-suggestions true` (Settings → Chat → Labs →
+  Suggest next prompt), Claude Code's `prompt_suggestion` line "run the tests next" (the composer's ghost text).

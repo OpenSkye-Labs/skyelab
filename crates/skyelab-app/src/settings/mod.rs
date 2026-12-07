@@ -450,8 +450,10 @@ mod privacy;
 mod project_scope;
 pub use page::Section;
 pub(crate) use skyelab_ui::focus_scroll as scroll;
+mod error_banner;
 mod source_control;
 mod threads;
+mod threads_composer;
 mod visual_replies;
 pub(crate) mod widgets;
 

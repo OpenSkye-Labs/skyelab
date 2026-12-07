@@ -3,6 +3,8 @@
 //! (machine, checkout, account on the left; changes, branch, permissions on the right). Behavior lives in `composer_state.rs`.
 
 // The composer's parts. Their `super::` paths name the workspace's modules through the imports below.
+// The test modules, kept apart so this file stays under its size cap.
+include!("composer_test_mods.rs");
 #[path = "composer_attach.rs"]
 mod composer_attach;
 #[path = "composer_chips.rs"]
@@ -19,6 +21,7 @@ pub(crate) mod composer_context;
 mod composer_context_pick;
 #[path = "composer_draft.rs"]
 mod composer_draft;
+pub(in crate::workspace) use composer_draft::recallable;
 #[path = "composer_footer.rs"]
 mod composer_footer;
 #[path = "composer_footer_end.rs"]
@@ -29,58 +32,31 @@ mod composer_footer_fit;
 mod composer_footer_more;
 #[path = "composer_inline.rs"]
 pub(in crate::workspace) mod composer_inline;
-#[cfg(all(test, unix))] // the fake agent is a shell script
-#[path = "composer_inline_test.rs"]
-mod composer_inline_test;
 #[path = "composer_keys.rs"]
 mod composer_keys;
-#[cfg(test)]
-#[path = "composer_keys_context_test.rs"]
-mod composer_keys_context_test;
 #[path = "composer_machine.rs"]
 mod composer_machine;
 #[path = "composer_mentions.rs"]
 pub(in crate::workspace) mod composer_mentions;
-#[cfg(test)]
-#[path = "composer_mentions_test.rs"]
-mod composer_mentions_test;
 #[path = "composer_menu.rs"]
 pub(in crate::workspace) mod composer_menu;
-#[cfg(test)]
-#[path = "composer_menu_test.rs"]
-mod composer_menu_test;
 #[path = "composer_model.rs"]
 mod composer_model;
 #[path = "composer_model_chip.rs"]
 mod composer_model_chip;
-#[cfg(all(test, unix))]
-#[path = "composer_paste_test.rs"]
-mod composer_paste_test;
 #[path = "composer_picker.rs"]
 mod composer_picker;
 #[path = "composer_picker_keys.rs"]
 mod composer_picker_keys;
 #[path = "composer_popover.rs"]
 mod composer_popover;
-#[cfg(all(test, unix))] // the fake agent is a shell script
-#[path = "composer_press_test.rs"]
-mod composer_press_test;
 pub(in crate::workspace) use composer_clear::new_session_after;
 #[path = "composer_queue.rs"]
 mod composer_queue;
-#[cfg(test)]
-#[path = "composer_queue_test.rs"]
-mod composer_queue_test;
 #[path = "composer_queue_view.rs"]
 mod composer_queue_view;
 #[path = "composer_quote.rs"]
 mod composer_quote;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "composer_restore_test.rs"]
-mod composer_restore_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "composer_review_test.rs"]
-mod composer_review_test;
 #[path = "composer_send.rs"]
 mod composer_send;
 #[path = "composer_stash.rs"]
@@ -89,38 +65,13 @@ pub(in crate::workspace) mod composer_stash;
 mod composer_stash_view;
 #[path = "composer_state.rs"]
 pub(in crate::workspace) mod composer_state;
-#[cfg(all(test, unix))]
-#[path = "composer_swap_test.rs"]
-mod composer_swap_test;
+#[path = "composer_suggest.rs"]
+pub(in crate::workspace) mod composer_suggest;
 #[path = "composer_voice.rs"]
 pub(in crate::workspace) mod composer_voice;
 #[cfg(all(test, target_os = "macos"))] // dictation is macOS only
 #[path = "composer_voice_test.rs"]
 mod composer_voice_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "context_chips_test.rs"]
-mod context_chips_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "live_rebind_test.rs"]
-mod live_rebind_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "model_picker_keys_test.rs"]
-mod model_picker_keys_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "prompt_stash_test.rs"]
-mod prompt_stash_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "quote_selection_test.rs"]
-mod quote_selection_test;
-#[cfg(all(test, unix))] // the fake agent is a shell script
-#[path = "send_shortcut_test.rs"]
-mod send_shortcut_test;
-#[cfg(test)]
-#[path = "side_commands_test.rs"]
-mod side_commands_test;
-#[cfg(all(test, unix))] // the fake agents are shell scripts
-#[path = "stash_account_test.rs"]
-mod stash_account_test;
 
 pub(in crate::workspace) use composer_machine::{machine_chip, machine_name};
 
@@ -275,6 +226,8 @@ impl ThreadView {
                     .key_context(self.prompt_context(menu.is_some()).as_str())
                     .on_action(cx.listener(Self::send_alternate))
                     .on_action(cx.listener(Self::edit_queued_key))
+                    .on_action(cx.listener(Self::accept_suggestion))
+                    .on_action(cx.listener(Self::dismiss_suggestion))
                     // A press on the padding around the prompt focuses it, as T3's composer surface does; a window that
                     // only borrows the prompt hands it over through its own control.
                     .when(owned, |d| {

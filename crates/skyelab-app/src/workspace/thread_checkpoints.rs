@@ -45,10 +45,11 @@ pub(super) fn after_turn(cwd: &Path, key: &str, next: bool) {
             skyelab_git::capture_checkpoint(cwd, key, last + 1),
         )
     });
-    let others = shared_turns::ended(key);
-    if next {
-        shared_turns::started(cwd, key);
-    }
+    let others = if next {
+        shared_turns::ended_and_next(cwd, key)
+    } else {
+        shared_turns::ended(key)
+    };
     let turn = match taken {
         Some((turn, Ok(_))) => turn,
         Some((_, Err(e))) => return note(cwd, &e),

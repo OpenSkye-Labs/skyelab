@@ -10,8 +10,7 @@ use crate::workspace::thread_extras::prefs;
 use gpui::{AnyElement, Context, div, prelude::*};
 use skyelab_agent::{CLAUDE_EFFORTS, CLAUDE_MODELS, Mode};
 use skyelab_core::thread_defaults::ThreadField;
-use skyelab_core::{DiffSettings, FollowUp, Provider, SendShortcut, ThreadSettings};
-use std::rc::Rc;
+use skyelab_core::{DiffSettings, Provider, ThreadSettings};
 
 /// The permission modes a new thread may start in, in the composer's order. Unset shows the first: Ask, the default.
 pub(super) fn mode_options() -> Vec<(Option<String>, String)> {
@@ -254,6 +253,21 @@ impl Settings {
                 })),
             cx,
         )];
+        let labs = [setting(
+            true,
+            "Suggest next prompt",
+            "After a Claude turn, the empty composer shows Claude's guess at your next message: Tab takes it, Esc \
+             dismisses it. Each costs one cached request on the thread's own account. A running Claude session picks \
+             it up when it next starts.",
+            Switch::new("chat-suggest-next")
+                .checked(t.suggest_next_prompt)
+                .accessibility_label("Suggest next prompt")
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    let on = *on;
+                    this.set_threads(move |t| t.suggest_next_prompt = on, cx)
+                })),
+            cx,
+        )];
         let composer = [
             setting(
                 true,
@@ -304,62 +318,14 @@ impl Settings {
                     cx,
                 ))
                 .child(self.render_visual_replies(cx))
+                .child(section(
+                    "Labs",
+                    "Experiments, off until you turn them on.",
+                    labs,
+                    cx,
+                ))
             })
             .into_any_element()
-    }
-
-    /// Settings → Chat's send shortcut menu (T3's three choices).
-    fn send_shortcut_choice(&self, now: SendShortcut, cx: &Context<Self>) -> AnyElement {
-        let m = if cfg!(target_os = "macos") {
-            "⌘"
-        } else {
-            "Ctrl"
-        };
-        let choices = [
-            (SendShortcut::Enter, "Enter".to_owned()),
-            (
-                SendShortcut::ModEnterMultiline,
-                format!("{m} + Enter for multiline prompts"),
-            ),
-            (SendShortcut::ModEnter, format!("{m} + Enter always")),
-        ];
-        let key = |v: SendShortcut| Some(format!("{v:?}"));
-        let label = choices
-            .iter()
-            .find(|(v, _)| *v == now)
-            .map(|(_, l)| l.clone())
-            .unwrap_or_default();
-        let options = choices.iter().map(|(v, l)| (key(*v), l.clone())).collect();
-        let pick: super::project_scope::Pick = Rc::new(move |this, picked, cx| {
-            if let Some((v, _)) = choices.iter().find(|(v, _)| key(*v) == picked) {
-                let v = *v;
-                this.set_threads(move |t| t.send_shortcut = v, cx);
-            }
-        });
-        let shown = ("Send shortcut", label);
-        self.dropdown("chat-send-shortcut", shown, key(now), options, pick, cx)
-    }
-
-    /// Settings → Chat's follow-up behavior menu (T3's Queue or Steer).
-    fn follow_up_choice(&self, now: FollowUp, cx: &Context<Self>) -> AnyElement {
-        let choices = [(FollowUp::Queue, "Queue"), (FollowUp::Steer, "Steer")];
-        let key = |v: FollowUp| Some(format!("{v:?}"));
-        let label = choices
-            .iter()
-            .find(|(v, _)| *v == now)
-            .map_or("", |(_, l)| l);
-        let options = choices
-            .iter()
-            .map(|(v, l)| (key(*v), (*l).to_owned()))
-            .collect();
-        let pick: super::project_scope::Pick = Rc::new(move |this, picked, cx| {
-            if let Some((v, _)) = choices.iter().find(|(v, _)| key(*v) == picked) {
-                let v = *v;
-                this.set_threads(move |t| t.follow_up = v, cx);
-            }
-        });
-        let shown = ("Follow-up behavior", label.to_owned());
-        self.dropdown("chat-follow-up", shown, key(now), options, pick, cx)
     }
 
     pub(super) fn render_diffs(&self, cx: &mut Context<Self>) -> AnyElement {

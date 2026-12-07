@@ -1,6 +1,8 @@
 //! What a thread has beyond running its agent: the defaults new threads start with (Settings → Threads), generated
 //! titles and forks. Drafts and prompt history are the composer's (`composer_draft.rs`).
 
+#[path = "edit_from.rs"]
+pub(super) mod edit_from;
 #[path = "fork.rs"]
 pub(super) mod fork;
 #[path = "handoff.rs"]

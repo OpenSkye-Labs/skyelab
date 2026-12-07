@@ -10,7 +10,12 @@ pub(crate) const TOGGLE_BOTTOM_KEY: &str = if MAC { "cmd-j" } else { "ctrl-j" };
 pub(crate) const NEW_TERMINAL_KEY: &str = if MAC { "cmd-alt-t" } else { "ctrl-alt-t" };
 pub(crate) const OPEN_SETTINGS_KEY: &str = if MAC { "cmd-," } else { "ctrl-," };
 pub(crate) const OPEN_BROWSER_KEY: &str = if MAC { "cmd-alt-b" } else { "ctrl-alt-b" };
-pub(crate) const OPEN_DEVICES_KEY: &str = if MAC { "cmd-shift-d" } else { "ctrl-alt-d" };
+pub(crate) const OPEN_DEVICES_KEY: &str = if MAC {
+    // ⌘⇧D dictates (T3's key); ⌘⌥D is macOS's Dock toggle.
+    "cmd-alt-shift-d"
+} else {
+    "ctrl-alt-d"
+};
 pub(crate) const GO_BACK_KEY: &str = go_back_key(MAC);
 pub(crate) const GO_FORWARD_KEY: &str = go_forward_key(MAC);
 pub(crate) const FILE_PICKER_KEY: &str = if MAC { "cmd-p" } else { "ctrl-p" };

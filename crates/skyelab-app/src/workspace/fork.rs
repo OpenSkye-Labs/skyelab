@@ -25,6 +25,19 @@ pub struct ForkThread {
     pub turns: usize,
 }
 
+/// The action for reply row `ix` of a thread with a row here (a remote view has none: no fork).
+pub(in crate::workspace) fn of(
+    view: &crate::workspace::thread::ThreadView,
+    ix: usize,
+) -> Option<ForkThread> {
+    let id = view.thread.as_ref()?.id;
+    let done = crate::workspace::timeline_fold::reply_of(&view.items, ix)?;
+    let turns = (view.items[..=done].iter())
+        .filter(|i| matches!(i, Item::Done { .. }))
+        .count();
+    Some(ForkThread { id, turns })
+}
+
 /// The reply row's fork button.
 pub(in crate::workspace) fn button(action: ForkThread) -> AnyElement {
     div()
@@ -122,43 +135,8 @@ impl Workspace {
             a.turns,
             super::prefs::get(cx),
         );
-        let task = cx.background_spawn(async move {
-            let config = config();
-            let mut s = lock(&store)?;
-            let src = s.thread(id)?.context("the thread is gone")?;
-            let project = s.project(src.project_id)?.context("its project is gone")?;
-            if let Some(why) = crate::workspace::thread::history_refusal(&src) {
-                bail!(why);
-            }
-            let cwd = start_folder(&src, &project.path);
-            if let Err(e) = config.thread_account(&cwd, Some(&src.account_id)) {
-                bail!("This thread can't be forked here: {e:#}");
-            }
-            let events = s.events_since(id, 0)?;
-            let kept = cut(&events, turns);
-            let context = context_prompt(&src.title, kept);
-            let pick = s.thread_model(id)?;
-            let mut fork = s.create_fork(
-                &NewThread {
-                    project_id: project.id,
-                    title: &src.title,
-                    cwd: &cwd,
-                    account_id: &src.account_id,
-                    status: "stopped",
-                },
-                id,
-                &context,
-                kept,
-            )?;
-            // Under the copied history, before anything the fork's own turns add.
-            let forked = Record::Agent(Event::Divider(skyelab_agent::Divider::Forked));
-            let (kind, payload) = forked.to_row();
-            s.append_event(fork.id, kind, &payload)?;
-            // Same account and provider, so the source's model and effort carry over (a handoff's don't).
-            s.set_thread_model(fork.id, &pick)?;
-            set_new_mode(&s, &mut fork, &prefs, &project.path)?;
-            Ok(fork)
-        });
+        let task = cx
+            .background_spawn(async move { make_fork(&store, &config(), id, turns, &prefs, None) });
         cx.spawn_in(window, async move |this, cx| {
             let done = task.await;
             let _ = this.update_in(cx, |ws, window, cx| {
@@ -175,6 +153,65 @@ impl Workspace {
         })
         .detach();
     }
+}
+
+/// Copies thread `id`'s history up to its `turns`-th finished turn (none for 0) into a new thread under the same
+/// account, refused when that account may no longer run in the folder. `draft` goes into the fork's composer.
+/// Blocking (the store): run off the UI thread.
+pub(in crate::workspace) fn make_fork(
+    store: &crate::workspace::SharedStore,
+    config: &skyelab_core::AccountsConfig,
+    id: i64,
+    turns: usize,
+    prefs: &skyelab_core::ThreadSettings,
+    draft: Option<&str>,
+) -> anyhow::Result<skyelab_store::Thread> {
+    let mut s = lock(store)?;
+    let src = s.thread(id)?.context("the thread is gone")?;
+    let project = s.project(src.project_id)?.context("its project is gone")?;
+    if let Some(why) = crate::workspace::thread::history_refusal(&src) {
+        bail!(why);
+    }
+    let cwd = start_folder(&src, &project.path);
+    if let Err(e) = config.thread_account(&cwd, Some(&src.account_id)) {
+        bail!("This thread can't be forked here: {e:#}");
+    }
+    let events = s.events_since(id, 0)?;
+    // Before the first prompt: nothing to copy, and no context prompt for an empty history.
+    let kept = if turns == 0 {
+        &events[..0]
+    } else {
+        cut(&events, turns)
+    };
+    let context = if kept.is_empty() {
+        String::new()
+    } else {
+        context_prompt(&src.title, kept)
+    };
+    let pick = s.thread_model(id)?;
+    let mut fork = s.create_fork(
+        &NewThread {
+            project_id: project.id,
+            title: &src.title,
+            cwd: &cwd,
+            account_id: &src.account_id,
+            status: "stopped",
+        },
+        id,
+        &context,
+        kept,
+    )?;
+    // Under the copied history, before anything the fork's own turns add.
+    let forked = Record::Agent(Event::Divider(skyelab_agent::Divider::Forked));
+    let (kind, payload) = forked.to_row();
+    s.append_event(fork.id, kind, &payload)?;
+    // Same account and provider, so the source's model and effort carry over (a handoff's don't).
+    s.set_thread_model(fork.id, &pick)?;
+    set_new_mode(&s, &mut fork, prefs, &project.path)?;
+    if let Some(text) = draft {
+        s.set_draft_text(&format!("thread:{}", fork.id), text)?;
+    }
+    Ok(fork)
 }
 
 /// Where a fork or handoff of `src` starts: where `src` runs (its worktree, as T3's fork keeps it), or `project` once

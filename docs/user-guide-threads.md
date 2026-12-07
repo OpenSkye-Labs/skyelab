@@ -31,7 +31,17 @@ Sending (or emptying the composer) removes the draft. Threads on another machine
 In an empty composer, <kbd>↑</kbd> shows this thread's last prompt; <kbd>↑</kbd> again goes further back. <kbd>↓</kbd>
 walks forward and ends at an empty composer. In a prompt with several lines, the arrows move the caret first, so you
 can still edit it. Text you typed yourself is never replaced; the keys move the caret as usual. Files attached to an
-earlier prompt aren't brought back.
+earlier prompt aren't brought back. Its context chips (terminal output, threads, quotes and the rest) come back as
+chips, checked against the composer's account again, for the latest 50 prompts with chips this thread sent since
+SkyeLab started. Any other prompt comes back as the text it sent, its chips' content included as plain text.
+
+## Suggested next prompt (Labs)
+
+Turn on **Settings → Chat → Labs → Suggest next prompt** and, after a Claude turn, the empty composer shows Claude's
+guess at your next message in grey. <kbd>Tab</kbd> takes it into the composer to edit or send; <kbd>Esc</kbd> drops
+it. Claude Code makes the guess in the thread's own session (its `--prompt-suggestions` option), so it runs under the
+thread's account and costs one cached request on that account's plan per turn. It is off by default, and a running
+session picks the setting up when it next starts. Codex, Cursor and Antigravity threads don't suggest.
 
 ## Defaults for new threads
 
@@ -88,6 +98,26 @@ either thread removes it for both, and is refused while the other thread's agent
 folder once that worktree is gone. It copies no checkpoints.
 If the thread's account is turned off for that folder (or removed, or its login changed), nothing is forked. A second click while a fork of the
 same thread is being made (from any window) does nothing, so a double click makes one fork.
+
+### Edit from here
+
+Under one of your sent messages, the pen button (**Edit from here**, beside Copy in the row that shows on hover or
+keyboard focus) takes the conversation back to just before that
+message so you can change it. It asks first. SkyeLab can't rewind an agent's session in place (Claude Code could resume
+at an earlier message, but SkyeLab doesn't keep the ids it needs; Codex, Cursor and Antigravity can't), so for every
+provider it makes a fork as above, with the conversation up to before the message, under the same account, and puts
+the message in the fork's composer. The original thread is not changed. You pick what happens to the files:
+
+- **Keep files**: the folder stays as it is.
+- **Revert files too**: puts the files back as they were before the message, your own edits since included, with the
+  Changes tab's checkpoint rewind; the confirm lists every file it restores or deletes. It isn't offered when there is
+  no checkpoint from before the message, when the thread's turns and checkpoints don't line up (turns from before
+  checkpoints began, a turn that ended without finishing, such as a crash or a missing session's retry, or a message
+  a fork copied from its source), or when another thread worked in the folder since. While the files are put back, a
+  message sent in that folder (in the new fork too) waits until they are done.
+
+It is refused while the thread runs a turn, and when the thread's account may no longer run in the folder (nothing is
+forked and no file changes).
 
 ## Continue in the other provider
 
