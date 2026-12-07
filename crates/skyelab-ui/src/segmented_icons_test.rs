@@ -52,13 +52,18 @@ fn icon_items_are_named_and_arrows_move_between_them(cx: &mut TestAppContext) {
         handles: (0..3).map(|_| cx.focus_handle()).collect(),
     });
     cx.run_until_parked();
-    let names: Vec<String> = cx.update(|window, _| {
+    // Left to right: the snapshot's own order isn't the layout's.
+    let mut items: Vec<_> = cx.update(|window, _| {
         crate::test_support::snapshots(window)
             .into_iter()
             .filter(|s| s.role() == Some(Role::RadioButton))
-            .filter_map(|s| s.label().map(str::to_owned))
             .collect()
     });
+    items.sort_by(|a, b| f32::from(a.bounds().left()).total_cmp(&f32::from(b.bounds().left())));
+    let names: Vec<String> = items
+        .iter()
+        .filter_map(|s| s.label().map(str::to_owned))
+        .collect();
     assert_eq!(names, ["Ask", "Plan", "Full access"], "each icon has a name");
 
     let first = view.read_with(cx, |v, _| v.handles[0].clone());
