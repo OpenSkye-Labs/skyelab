@@ -1,12 +1,16 @@
 //! Suggested next prompt (Labs, T3's docs/user/composer.md): with Settings → Chat → Suggest next prompt on, a Claude
 //! launch adds `--prompt-suggestions` and Claude sends a predicted next message after each turn
 //! ([`skyelab_agent::Event::Suggestion`]). The empty composer shows it as its placeholder; Tab takes it, Esc drops it.
-//! It comes from the thread's own session, so it runs under the thread's account and costs no separate call.
+//! It comes from the thread's own session, so it runs under the thread's account: SkyeLab makes no call of its own,
+//! and Claude spends one cached request a turn on it.
 
 use super::thread::ThreadView;
 use gpui::{App, Context, KeyBinding, SharedString, Window, actions};
 
 actions!(skyelab, [AcceptSuggestion, DismissSuggestion]);
+
+/// Claude asks for under 20 words; anything far longer isn't a next prompt.
+const MAX_CHARS: usize = 500;
 
 pub(in crate::workspace) fn bind_keys(cx: &mut App) {
     let input = Some("ComposerPrompt > SkyeTextInput");
@@ -44,12 +48,23 @@ impl ThreadView {
     pub(in crate::workspace) fn shown_suggestion(&self, cx: &App) -> Option<SharedString> {
         let s = self.composer.extras.suggestion.clone()?;
         let idle = !self.turn_running() && !self.starting && self.dock().is_none();
-        (idle && self.prompt.read(cx).value().is_empty() && !self.read_only).then_some(s)
+        // The stash list, a menu or dictation owns Tab and Esc while open.
+        let keys_free = self.composer.stash_open.is_none()
+            && self.composer.menu.is_none()
+            && !self.composer.dictation.active();
+        let on = crate::workspace::thread_extras::prefs::get(cx).suggest_next_prompt;
+        let empty = self.prompt.read(cx).value().is_empty();
+        (on && idle && keys_free && empty && !self.read_only).then_some(s)
     }
 
     /// A turn ended with Claude's guess at the next prompt; a newer one replaces it.
     pub(in crate::workspace) fn on_suggestion(&mut self, text: String, cx: &mut Context<Self>) {
         if crate::workspace::thread_extras::prefs::get(cx).suggest_next_prompt {
+            // Agent text: hidden characters show as tokens, and a runaway guess is cut.
+            let text: String = skyelab_core::hidden_text::reveal(&text)
+                .chars()
+                .take(MAX_CHARS)
+                .collect();
             self.composer.extras.suggestion = Some(text.into());
             cx.notify();
         }

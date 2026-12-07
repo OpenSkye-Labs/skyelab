@@ -101,7 +101,7 @@ More: [threads](user-guide-using-threads.md), [git and the diff](user-guide-git.
 
 - **Terminal:** <kbd>⌥⌘T</kbd> opens a terminal in the project, on the project's account.
 - **Browser:** <kbd>⌥⌘B</kbd> opens a browser tab. Agents get their own private tabs; see [browser](user-guide-browser.md).
-- **Devices:** <kbd>⇧⌘D</kbd> lists your iOS simulators and Android emulators. Agents can use a booted one.
+- **Devices:** <kbd>⌥⇧⌘D</kbd> lists your iOS simulators and Android emulators. Agents can use a booted one.
 
 ## 8. Other machines
 

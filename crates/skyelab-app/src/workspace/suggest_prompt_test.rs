@@ -79,3 +79,35 @@ fn tab_takes_the_suggestion_and_esc_drops_it(cx: &mut gpui::TestAppContext) {
     cx.simulate_keystrokes("tab");
     assert_ne!(prompt(&thread, cx), GUESS);
 }
+
+/// The stash list owns Esc and Tab while open, suggestion or not; and with Labs off a held guess doesn't show.
+#[gpui::test]
+fn the_stash_list_keeps_its_keys_and_labs_off_hides_the_guess(cx: &mut gpui::TestAppContext) {
+    let f = fixture();
+    let (_ws, thread, cx) = open_thread(&f, cx);
+    cx.update(|_, cx| prefs::edit(|t| t.suggest_next_prompt = true, cx))
+        .detach();
+    wait_until(cx, "the switch on", |cx| {
+        cx.update(|_, cx| prefs::get(cx).suggest_next_prompt)
+    });
+    thread.update_in(cx, |t, window, cx| {
+        t.composer.extras.suggestion = Some(GUESS.into());
+        t.composer.stash_open = Some(0);
+        t.focus_prompt(window, cx);
+        cx.notify();
+    });
+    assert_ne!(placeholder(&thread, cx), GUESS, "GUESS_OVER_THE_LIST");
+    cx.simulate_keystrokes("escape");
+    let (open, held) = thread.read_with(cx, |t, _| {
+        (t.composer.stash_open, t.composer.extras.suggestion.is_some())
+    });
+    assert_eq!((open, held), (None, true), "ESC_ATE_BY_SUGGESTION");
+    assert_eq!(placeholder(&thread, cx), GUESS);
+    cx.update(|_, cx| prefs::edit(|t| t.suggest_next_prompt = false, cx))
+        .detach();
+    wait_until(cx, "the switch off", |cx| {
+        cx.update(|_, cx| !prefs::get(cx).suggest_next_prompt)
+    });
+    thread.update(cx, |_, cx| cx.notify());
+    assert_ne!(placeholder(&thread, cx), GUESS, "SHOWN_WITH_LABS_OFF");
+}

@@ -111,3 +111,21 @@ fn edit_from_here_never_runs_under_a_turned_off_account(cx: &mut gpui::TestAppCo
     assert!(forks(&f, src).is_empty(), "FORKED_UNDER_ANOTHER_ACCOUNT");
     assert!(f.project.join("b.rs").exists(), "REVERTED_UNDER_ANOTHER_ACCOUNT");
 }
+
+/// A prompt sent while an earlier one waited for its turn's end (Codex queues it: `Prompt A, Prompt B, Done A`) has
+/// no point just before it, so it offers no Edit from here rather than cutting or reverting at A's start.
+#[gpui::test]
+fn a_queued_prompt_offers_no_edit(cx: &mut gpui::TestAppContext) {
+    let f = repo();
+    let (_ws, a, cx) = open_thread_with(&f, true, cx);
+    send_text(&a, "write a.rs", cx);
+    wait_until(cx, "turn A ends", |cx| idle(&a, cx));
+    let offered = a.update(cx, |t, _| {
+        let p = (t.items.iter())
+            .position(|i| matches!(i, Item::Prompt(p) if p == "write a.rs"))
+            .expect("prompt A");
+        t.items.insert(p + 1, Item::Prompt("write b.rs".into()));
+        (t.edit_from(p).is_some(), t.edit_from(p + 1).is_some())
+    });
+    assert_eq!(offered, (true, false), "QUEUED_PROMPT_OFFERED");
+}

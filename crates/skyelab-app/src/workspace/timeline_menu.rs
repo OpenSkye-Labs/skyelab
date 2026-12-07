@@ -252,7 +252,7 @@ pub(super) fn prompt_row<V: ItemsView>(
         .children(this.edit_from(ix).map(|a| {
             div()
                 .opacity(0.6)
-                .child(super::thread_extras::edit_from::button(a))
+                .child(super::thread_extras::edit_from::button(key, a))
         }))
         .when(
             this.resend().is_some()

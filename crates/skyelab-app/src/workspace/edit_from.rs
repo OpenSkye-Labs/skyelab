@@ -43,12 +43,21 @@ pub(in crate::workspace) fn of(
     ix: usize,
 ) -> Option<EditFromHere> {
     let id = view.thread.as_ref()?.id;
-    if view.remote.is_some() {
+    if view.remote.is_some() || view.is_side_chat() {
         return None;
     }
     let Item::Prompt(shown) = view.items.get(ix)? else {
         return None;
     };
+    // A prompt sent while an earlier one still waited for its turn's end (Codex queues it): its events sit inside
+    // that turn, so no cut or checkpoint is "just before" it.
+    let since_done = view.items[..ix]
+        .iter()
+        .rev()
+        .take_while(|i| !matches!(i, Item::Done { .. }));
+    if since_done.into_iter().any(|i| matches!(i, Item::Prompt(_))) {
+        return None;
+    }
     let count = |items: &[Item]| {
         (items.iter())
             .filter(|i| matches!(i, Item::Done { .. }))
@@ -64,13 +73,14 @@ pub(in crate::workspace) fn of(
 }
 
 /// The message row's button.
-pub(in crate::workspace) fn button(action: EditFromHere) -> AnyElement {
-    Button::new(SharedString::from(format!("edit-from-{}", action.turns)))
+pub(in crate::workspace) fn button(key: u64, action: EditFromHere) -> AnyElement {
+    let first = crate::workspace::timeline_text::first_words(&action.text);
+    Button::new(SharedString::from(format!("edit-from-{key}")))
         .ghost()
         .xsmall()
         .icon(Icon::new(crate::ui::SkyeIcon::PenLine))
         .tooltip("Edit from here")
-        .accessibility_label(format!("Edit from message {}", action.turns + 1))
+        .accessibility_label(format!("Edit from here: {first}"))
         .on_click(move |_, window, cx| crate::workspace::dispatch(action.boxed_clone(), window, cx))
         .into_any_element()
 }
@@ -122,10 +132,11 @@ impl Workspace {
                 cx,
             );
         }
-        let (store, a) = (self.backend.store.clone(), a.clone());
+        let (store, config, a) = (self.backend.store.clone(), self.accounts_job(cx), a.clone());
         let b = a.clone();
         let task = cx.background_spawn(async move {
             let src = lock(&store)?.thread(b.id)?.context("the thread is gone")?;
+            config().thread_account(&src.cwd, Some(&src.account_id))?;
             let key = thread_checkpoints::key(&src);
             anyhow::Ok(plan(&src.cwd, &key, &b, &store))
         });
@@ -163,45 +174,23 @@ impl Workspace {
             self.accounts_job(cx),
             super::prefs::get(cx),
         );
-        let a = a.clone();
+        let (a, b, checks) = (a.clone(), a.clone(), revert.is_some());
         let task = cx.background_spawn(async move {
             let config = config();
-            let fork =
-                super::fork::make_fork(&store, &config, a.id, a.turns, &prefs, Some(&a.text))?;
-            let Some(plan) = revert else {
-                return anyhow::Ok((fork, None));
-            };
-            let src = lock(&store)?.thread(a.id)?.context("the thread is gone")?;
-            // The source's own folder, under its own account, asked again right before writing.
-            let reverted = (config
-                .thread_account(&src.cwd, Some(&src.account_id))
-                .map(|_| ()))
-            .and_then(|()| {
-                let turn = a.turns as u32 + 1;
-                if shared_claims::rewind_blocked(
-                    &src.cwd,
-                    &thread_checkpoints::key(&src),
-                    turn,
-                    &store,
-                ) {
-                    anyhow::bail!(shared_claims::rewind_refusal(turn));
-                }
-                Ok(skyelab_git::rewind(&src.cwd, &plan, false)?)
-            });
-            Ok((fork, reverted.err()))
+            // A refused revert forks nothing either: the user asked for both.
+            if checks {
+                revert_allowed(&config, &store, b.id, b.turns as u32 + 1)?;
+            }
+            super::fork::make_fork(&store, &config, b.id, b.turns, &prefs, Some(&b.text))
         });
         cx.spawn_in(window, async move |this, cx| {
             let done = task.await;
             let _ = this.update_in(cx, |ws, window, cx| match done {
-                Ok((fork, failed)) => {
+                Ok(fork) => {
                     ws.thread_started(&fork, cx);
                     ws.open_thread(&OpenThread { id: fork.id }, window, cx);
-                    if let Some(e) = failed {
-                        ws.say(
-                            format!("Forked, but the files weren't reverted: {e:#}"),
-                            window,
-                            cx,
-                        );
+                    if let Some(plan) = revert {
+                        ws.revert_files(&a, plan, window, cx);
                     }
                 }
                 Err(e) => ws.say(format!("Couldn't edit from here: {e:#}"), window, cx),
@@ -209,6 +198,55 @@ impl Workspace {
         })
         .detach();
     }
+
+    /// The fork exists: rewinds the source's files, every check asked again right before writing.
+    fn revert_files(
+        &mut self,
+        a: &EditFromHere,
+        plan: RewindPlan,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.edit_busy(a.id, cx) {
+            let why = "Forked, but a turn started in the thread, so the files weren't reverted.";
+            return self.say(why, window, cx);
+        }
+        let (store, config, id, turn) = (
+            self.backend.store.clone(),
+            self.accounts_job(cx),
+            a.id,
+            a.turns as u32 + 1,
+        );
+        let task = cx.background_spawn(async move {
+            let src = revert_allowed(&config(), &store, id, turn)?;
+            anyhow::Ok(skyelab_git::rewind(&src.cwd, &plan, false)?)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Err(e) = task.await {
+                let _ = this.update_in(cx, |ws, window, cx| {
+                    let why = format!("Forked, but the files weren't reverted: {e:#}");
+                    ws.say(why, window, cx)
+                });
+            }
+        })
+        .detach();
+    }
+}
+
+/// Thread `id`'s row, when its own account may still run in its folder and no other thread worked there since turn
+/// `turn` began. Blocking (the store, git): run off the UI thread.
+fn revert_allowed(
+    config: &skyelab_core::AccountsConfig,
+    store: &crate::workspace::SharedStore,
+    id: i64,
+    turn: u32,
+) -> anyhow::Result<skyelab_store::Thread> {
+    let src = lock(store)?.thread(id)?.context("the thread is gone")?;
+    config.thread_account(&src.cwd, Some(&src.account_id))?;
+    if shared_claims::rewind_blocked(&src.cwd, &thread_checkpoints::key(&src), turn, store) {
+        anyhow::bail!(shared_claims::rewind_refusal(turn));
+    }
+    Ok(src)
 }
 
 /// "Edit from here?": what happens, and the file choice.
@@ -217,8 +255,8 @@ fn ask(a: EditFromHere, files: Files, window: &mut Window, cx: &mut Context<Work
     let (note, plan) = match files {
         Files::Revert(plan) => (
             format!(
-                "Revert files too also puts this folder's files back as they were before the message (your own edits \
-                 since included). {}",
+                "Revert files too puts this folder's files back as they were before the message, your own edits \
+                 since included. {}",
                 changes_model::rewind_message(&plan, false)
             ),
             Some(plan),

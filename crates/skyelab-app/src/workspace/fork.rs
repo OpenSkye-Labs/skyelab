@@ -203,7 +203,7 @@ pub(in crate::workspace) fn make_fork(
     )?;
     // Same account and provider, so the source's model and effort carry over (a handoff's don't).
     s.set_thread_model(fork.id, &pick)?;
-    set_new_mode(&s, &mut fork, &prefs, &project.path)?;
+    set_new_mode(&s, &mut fork, prefs, &project.path)?;
     if let Some(text) = draft {
         s.set_draft_text(&format!("thread:{}", fork.id), text)?;
     }

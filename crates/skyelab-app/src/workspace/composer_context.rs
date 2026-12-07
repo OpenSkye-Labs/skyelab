@@ -16,6 +16,8 @@ use skyelab_core::terminal_context;
 
 /// The most excerpts one message carries; a new one past it replaces the oldest.
 pub(crate) const MAX_CONTEXTS: usize = 8;
+/// How many sent prompts' chips ArrowUp recall keeps.
+const SENT_CHIPS_KEPT: usize = 50;
 
 /// Where a chip's text came from. Serialized into the prompt stash: rename a variant only with an alias.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -151,8 +153,12 @@ impl ThreadView {
             self.composer.extras.recalled.clear();
             // Keyed as history reads a sent prompt back (`recallable`).
             if !chips.is_empty() {
-                let key = full.trim().to_owned();
-                self.composer.extras.sent_chips.insert(key, (text, chips));
+                let held = &mut self.composer.extras.sent_chips;
+                held.push((full.trim().to_owned(), text, chips));
+                // The newest ones only: chip text can be long terminal output.
+                if held.len() > SENT_CHIPS_KEPT {
+                    held.remove(0);
+                }
             }
         }
         full
