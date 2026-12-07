@@ -1,10 +1,92 @@
 //! A finished turn's fold, T3's and Synara's "Worked for 4m 20s ›": the turn's work rows (tools, thinking, output,
 //! todos, the text between them) fold behind one header drawn above the first of them. The final reply, questions,
-//! approvals and notes stay. A running turn has no fold yet; one that ends in an error result, or with no result
-//! (stopped, crashed), never folds. These are the rules; each app draws the header.
+//! approvals and notes stay. A turn that ends in an error result (failed, or stopped with Stop) folds the same way. A
+//! running turn folds its work into one live row (T3's `work-live`) that names its latest row; a turn with no result
+//! that no longer runs (crashed) never folds, as nothing says it ended. These are the rules; each app draws the header.
 
 use super::{Item, Items};
+use crate::DeltaKind;
 use std::ops::Range;
+
+/// Which fold hides a row: the finished turn whose divider is the row given, or the running turn's live row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fold {
+    Done(usize),
+    Live,
+}
+
+/// The fold that hides row `ix`, if any; `running` says the trailing turn is still running.
+pub fn fold_of(items: &[Item], ix: usize, running: bool) -> Option<Fold> {
+    folded_by(items, ix)
+        .map(Fold::Done)
+        .or_else(|| (running && live_folded(items, ix)).then_some(Fold::Live))
+}
+
+/// The row a fold's header (or live row) is drawn above.
+pub fn head(items: &[Item], fold: Fold) -> Option<usize> {
+    match fold {
+        Fold::Done(done) => fold_head(items, done),
+        Fold::Live => (live_start(items)..items.len()).find(|&j| live_folded(items, j)),
+    }
+}
+
+/// The rows a fold hides, in order: what its opened box shows.
+pub fn folded_rows(items: &[Item], fold: Fold) -> Vec<usize> {
+    match fold {
+        Fold::Done(done) => (turn_start(items, done)..done)
+            .filter(|&j| folded_by(items, j) == Some(done))
+            .collect(),
+        Fold::Live => (live_start(items)..items.len())
+            .filter(|&j| live_folded(items, j))
+            .collect(),
+    }
+}
+
+/// The expanded-set key of a fold. The live one is keyed by its turn's prompt row, so it stays put through the turn.
+pub fn fold_key_of(items: &Items, fold: Fold) -> String {
+    match fold {
+        Fold::Done(done) => fold_key(items, done),
+        Fold::Live => {
+            let prompt = live_start(items).checked_sub(1).map_or(0, |p| items.key(p));
+            format!("live:{prompt}")
+        }
+    }
+}
+
+/// The newest row the running turn's live row hides: the row it names.
+pub fn live_latest(items: &[Item]) -> Option<usize> {
+    (live_start(items)..items.len())
+        .rev()
+        .find(|&j| live_folded(items, j))
+}
+
+/// Where the trailing turn starts: after the last prompt or divider. Empty when the last row is a divider.
+fn live_start(items: &[Item]) -> usize {
+    turn_start(items, items.len())
+}
+
+/// Whether row `ix` folds into the trailing turn's live row (the caller knows the turn runs): its work, streaming
+/// thinking too, but not its newest text, which may be the reply.
+fn live_folded(items: &[Item], ix: usize) -> bool {
+    let start = live_start(items);
+    let Some(item) = items.get(ix).filter(|_| ix >= start) else {
+        return false;
+    };
+    let thinking = matches!(
+        item,
+        Item::Live {
+            kind: DeltaKind::Thinking,
+            ..
+        }
+    );
+    (thinking || work(item)) && reply(items, start, items.len()) != Some(ix)
+}
+
+/// The running turn's live head and its newest text: when either moves, rows between change height.
+pub fn live_bounds(items: &[Item]) -> (Option<usize>, Option<usize>) {
+    let start = live_start(items);
+    (head(items, Fold::Live), reply(items, start, items.len()))
+}
 
 /// The expanded-set key of the turn whose divider is row `done`, by the divider's row key so it stays with the turn
 /// when rows go in above it. No agent id has this shape.
@@ -22,6 +104,13 @@ pub fn rows_of(items: &Items, key: &str) -> Option<Range<usize>> {
     let row = |k: &str| k.parse().ok().and_then(|k| items.position(k));
     if let Some(done) = key.strip_prefix("files:") {
         return row(done).map(|done| done..done + 1);
+    }
+    if let Some(prompt) = key.strip_prefix("live:") {
+        let start = match prompt {
+            "0" => 0,
+            p => row(p)? + 1,
+        };
+        return Some(start..items.len());
     }
     match key.strip_prefix("fold:").and_then(row) {
         Some(done) => Some(turn_start(items, done)..done + 1),
@@ -76,22 +165,13 @@ pub fn folded_by(items: &[Item], ix: usize) -> Option<usize> {
         + items[ix + 1..]
             .iter()
             .position(|i| matches!(i, Item::Done { .. }))?;
-    let Item::Done {
-        is_error: false, ..
-    } = items[done]
-    else {
-        return None;
-    };
     let start = turn_start(items, done);
     (ix >= start && reply(items, start, done) != Some(ix)).then_some(done)
 }
 
 /// The first row the turn ending at `done` folds: its header is drawn above it. `None` when nothing folds.
 pub fn fold_head(items: &[Item], done: usize) -> Option<usize> {
-    let Some(Item::Done {
-        is_error: false, ..
-    }) = items.get(done)
-    else {
+    let Some(Item::Done { .. }) = items.get(done) else {
         return None;
     };
     let start = turn_start(items, done);
@@ -113,3 +193,7 @@ pub fn reply_of(items: &[Item], ix: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+#[path = "fold_live_test.rs"]
+mod tests;
