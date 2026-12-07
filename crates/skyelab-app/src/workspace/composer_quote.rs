@@ -159,6 +159,10 @@ impl ThreadView {
         let row = c
             .row
             .and_then(|key| (0..self.items.len()).find(|&ix| self.items.key(ix) == key));
+        // Nothing to find (an image alone): straight to its row, whatever an open Find holds.
+        if let Some(ix) = row.filter(|_| needle.is_empty()) {
+            return self.reveal_row(ix, cx);
+        }
         self.find_in_thread(&FindInThread, window, cx);
         if let Some(input) = self.timeline.find.input.clone() {
             // Counted as a new query each time, so a repeat scrolls back to the quote's first match.

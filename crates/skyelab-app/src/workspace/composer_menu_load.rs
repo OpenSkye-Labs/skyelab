@@ -7,18 +7,27 @@ use gpui::{AppContext as _, Context};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// Whether a `#` query looks like words to search for: a code word (`#[derive`, `#!/bin/sh`, `#include <x>`) is
+/// never sent to GitHub.
+fn searchable(query: &str) -> bool {
+    !query.is_empty()
+        && query
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
 /// How long the `#` query must rest before gh searches for it.
 const SEARCH_DELAY: Duration = Duration::from_millis(300);
 
 impl ThreadView {
-    /// The `#` menu's query changed: search the repo's open pull requests for it (the first list holds at most 50),
-    /// with the same account's gh. Another machine's thread or an empty query: none.
+    /// The `#` menu's query changed: search the repo's open pull requests for it past the first list, with the same
+    /// account's gh. Another machine's thread, or a query that isn't words: none.
     pub(in crate::workspace) fn search_repo_prs(&mut self, cx: &mut Context<Self>) {
         let query = match self.composer.menu.as_ref() {
             Some(m) if m.kind == MenuKind::Context && self.remote.is_none() => m.query.trim(),
             _ => return,
         };
-        let read = (!query.is_empty())
+        let read = searchable(query)
             .then(|| self.repo_pr_read(query.to_owned(), Some(SEARCH_DELAY), cx))
             .flatten();
         if let Some(menu) = self.composer.menu.as_mut() {
@@ -71,5 +80,25 @@ impl ThreadView {
             });
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_words_are_searched() {
+        for q in ["old", "release-notes", "v1.2", "1234", "ünïcode"] {
+            assert!(super::searchable(q), "{q}");
+        }
+        for q in [
+            "",
+            "[derive",
+            "!/bin/sh",
+            "include<x>",
+            "a:b",
+            "repo:evil/x",
+        ] {
+            assert!(!super::searchable(q), "{q}");
+        }
     }
 }

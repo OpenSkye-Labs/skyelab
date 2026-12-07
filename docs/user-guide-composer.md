@@ -58,8 +58,8 @@
   whole, and copying it copies its text. What is sent, saved as a draft, stashed or queued is the same plain text.
 - **`#`** (titled **Threads and their pull requests**) lists this project's other threads and the pull requests
   linked to them, then the repo's open pull requests, read with the thread's account's own GitHub login (none
-  without one). That list holds the 50 most recent; type after `#` and GitHub is searched for the rest (its title and
-  text), with the same login. Picking a thread adds a chip with
+  without one). That list holds the 50 most recent; type a word after `#` (letters,
+  digits, `-`, `_` or `.`) and GitHub is searched for the rest (title and text), with the same login. Picking a thread adds a chip with
   its title and last reply (up to 2,000 characters); picking a thread's pull request adds a chip with its link and
   that thread's title (it reads `PR #7`, and a click opens its thread), and picking one of the repo's other pull
   requests a chip with its number and link only. That one reads `owner/repo#7`: it has no thread, so a click shows

@@ -326,7 +326,12 @@ impl ThreadView {
                 let linked = linked_prs(&s.list_threads(project)?, &account, &config, &p.path);
                 (p.path, linked)
             };
-            read_repo_prs(&config, &path, &account, &gh, &linked, &query)
+            let found_for = (!query.is_empty()).then(|| query.to_lowercase());
+            let mut items = read_repo_prs(&config, &path, &account, &gh, &linked, &query)?;
+            for i in &mut items {
+                i.found_for.clone_from(&found_for);
+            }
+            anyhow::Ok(items)
         };
         Some(cx.spawn(async move |this, cx| {
             if let Some(delay) = delay {

@@ -71,6 +71,9 @@ pub(crate) struct MenuItem {
     /// An `@` model row (T3's model mention): this model id. Picking it inserts a `model:<provider>/<id>` reference
     /// for the agent to read; the thread's own model stays as it is.
     pub model: Option<String>,
+    /// A `#` pull request row gh's search returned for this query (lowercased): it matched by its text, which the
+    /// label may not hold, so it ranks as a match for that query.
+    pub found_for: Option<String>,
 }
 
 /// What a `#` (or `@` thread) row adds: a thread's gist, the pull request linked to a thread (both by thread id), or
@@ -97,7 +100,9 @@ pub(crate) fn rank(items: &[MenuItem], query: &str) -> Vec<usize> {
         .enumerate()
         .filter_map(|(i, item)| match &item.model {
             Some(id) => model_matches(&item.label, id, &q).then_some((0, item.label.len(), i)),
-            None => score(&item.label.to_lowercase(), &q).map(|s| (s + 1, item.label.len(), i)),
+            None => (score(&item.label.to_lowercase(), &q))
+                .or_else(|| (item.found_for.as_deref() == Some(q.trim())).then_some(4))
+                .map(|s| (s + 1, item.label.len(), i)),
         })
         .collect();
     scored.sort();

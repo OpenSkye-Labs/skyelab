@@ -65,3 +65,6 @@ mod stash_account_test;
 #[cfg(all(test, unix))] // the fake agents and gh are shell scripts
 #[path = "mentions_followups_test.rs"]
 mod mentions_followups_test;
+#[cfg(all(test, unix))] // the fake agents and gh are shell scripts
+#[path = "mentions_followups_review_test.rs"]
+mod mentions_followups_review_test;

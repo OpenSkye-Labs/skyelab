@@ -274,7 +274,8 @@ pub(super) fn chips_of(sent: &SentMessage) -> Vec<Chip> {
     let contexts = meta.contexts.iter().map(|c| Chip {
         kind: Some(c.kind),
         label: c.label.clone(),
-        // A quote's comment shows under the quoted text, as the agent got it: the quote is clipped, not the comment.
+        // A quote's comment shows under the quoted text, as the agent got it; each is clipped on its own, so a long
+        // quote never hides the comment.
         text: Some(match c.comment.as_str() {
             "" => clip(&c.text),
             note => format!("{}\n\nComment: {}", clip(&c.text), clip(note)),
