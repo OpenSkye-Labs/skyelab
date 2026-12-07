@@ -129,6 +129,11 @@ impl SentMessages {
         self.pending.push((text, meta));
     }
 
+    /// Queued send `id` left the queue unsent (removed, or back in the composer): its chips go with it.
+    pub(crate) fn drop_held(&mut self, id: u64) {
+        self.held.retain(|(i, ..)| *i != id);
+    }
+
     /// Keeps the send whose prompt row (`shown`) was just pushed onto `items`: its chips and files for its bubble, and
     /// what the store keeps of them.
     pub(crate) fn keep(&mut self, items: &[Item], shown: &str, attachments: &[Attachment]) -> Kept {
@@ -403,10 +408,7 @@ pub(super) fn chips<V: ItemsView>(
                 .gap_1()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .when(cut, |r| {
-                    let n = t.chars().count();
-                    r.child(format!("Showing the start of {n} characters."))
-                })
+                .when(cut, |r| r.child("Preview cut; Copy has the full text."))
                 .child(
                     crate::ui::CopyButton::new(SharedString::from(format!("sent-chip-copy-{key}")))
                         .value(t.clone())

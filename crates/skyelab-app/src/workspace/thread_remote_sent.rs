@@ -67,14 +67,12 @@ impl ThreadView {
             };
             let events = match pending.recv_async().await {
                 Ok(events) => events,
-                Err(_) => {
-                    let owed = (seq, text, nth);
-                    let _ = this.update(cx, |this, cx| {
-                        this.sent.owed.push(owed);
-                        this.remote_sent_retry(cx); // back already
-                    });
+                // Only a dropped connection is owed: the env's next change once it is back retries it.
+                Err(skyelab_client::Error::NotConnected | skyelab_client::Error::Stopped) => {
+                    let _ = this.update(cx, |this, _| this.sent.owed.push((seq, text, nth)));
                     return;
                 }
+                Err(_) => return,
             };
             let sent = events
                 .into_iter()

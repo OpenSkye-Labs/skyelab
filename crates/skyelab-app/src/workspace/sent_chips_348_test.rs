@@ -88,3 +88,30 @@ fn a_long_context_chip_copies_its_full_text(cx: &mut TestAppContext) {
     let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
     assert_eq!(copied.as_deref(), Some(kept.as_str()), "CUT: Copy gives the whole context");
 }
+
+/// A queued send removed unsent lets go of its chips: sixteen of them never push out one still queued.
+#[test]
+fn a_removed_queued_send_never_pushes_out_a_queued_ones_chips() {
+    use super::thread::composer::composer_context::ChipKind;
+    use super::thread::composer::composer_inline::marker_of;
+    let mut sent = super::sent_message::SentMessages::default();
+    let note = |sent: &mut super::sent_message::SentMessages, text: &str| {
+        let context = super::sent_message::SentContext {
+            kind: ChipKind::Terminal,
+            label: "Terminal 2".into(),
+            text: "error: boom".into(),
+            thread: None,
+        };
+        sent.note(text, &format!("look {}", marker_of("Terminal 2", 1)), vec![context]);
+    };
+    note(&mut sent, "kept");
+    sent.hold("kept", 1);
+    for id in 2..40 {
+        note(&mut sent, "removed");
+        sent.hold("removed", id);
+        sent.drop_held(id);
+    }
+    sent.release(1);
+    let items = [Item::Prompt("kept".into())];
+    assert!(sent.keep(&items, "kept", &[]).message.is_some(), "EVICTED: the queued send keeps its chips");
+}

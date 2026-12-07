@@ -112,6 +112,7 @@ impl ThreadView {
                 self.composer.notice =
                     Some("Send or clear your draft first; the agent isn't running.".into());
             } else if let Some(q) = self.composer.queue.take(id) {
+                self.sent.drop_held(id);
                 self.set_prompt(q.text.clone(), window, cx);
                 self.composer.attachments = q.attachments;
             }
@@ -160,6 +161,7 @@ impl ThreadView {
 
     pub(in crate::workspace) fn remove_queued(&mut self, id: u64, cx: &mut Context<Self>) {
         self.composer.queue.take(id);
+        self.sent.drop_held(id);
         cx.notify();
     }
 
